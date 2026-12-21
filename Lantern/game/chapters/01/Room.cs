@@ -164,6 +164,8 @@ public partial class Room : SatchelScreen
     {
         var (strip,pose)=outfit.Pose(visit.Hero,visit.Gear,idle,jog,clock);
         Figure(strip,new(pose*Outfit.Width,0,Outfit.Width,54),x,y);
+        Slash(x,y);
+        DrawNearer();
     }
     // Everyone stands in the same light, with a dark contact point at the feet.
     void Figure(Image sheet,Rect2I cell,int x,int y,bool seated=false)
@@ -281,6 +283,8 @@ public partial class Room : SatchelScreen
         DrawNight();
         if(visit.Memory){
             if(visit.EchoWarning)Ring(visit.EchoMark,42,"ff795c");
+            Box(View.Left+10,Foot(244),Width("Back / M   Leave memory")+16,17,"8a5a35");
+            Box(View.Left+11,Foot(245),Width("Back / M   Leave memory")+14,15,"2a1f30");
             Label("Back / M   Leave memory",View.Left+18,Foot(249),"gold");
         }
         if(visit.Credits)DrawCredits();

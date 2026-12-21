@@ -74,15 +74,12 @@ public partial class Room
             }
         }
         if(visit.heart is V h){
-            int x=(int)h.X,y=(int)h.Y-10;
-            Oval(x-3,y,4,4,"fa4c52");Oval(x+3,y,4,4,"fa4c52");
-            for(int j=0;j<7;j++)Box(x-6+j,y+j,13-2*j,1,"ee4349");
+            int x=(int)h.X,y=(int)h.Y;
+            frame.Contact(x,y,7,2,.45f);
+            Heart(x-5,y-13+(int)(2*Math.Sin(clock*4)),1);
         }
         Hero();
-        if(visit.Hero.Fight.Shot is Bolt bolt){
-            int a=(int)bolt.Position.X,b=(int)bolt.Position.Y-19;
-            Oval(a,b,9,9,"47253c");Oval(a,b,7,7,bolt.Reflected?"63efff":"ff9c43");Oval(a,b,4,4,"fff9cd");
-        }
+        if(visit.Hero.Fight.Shot is Bolt bolt)DrawShot(bolt);
         DrawHealth();
         int width=Width(hall.Name);
         Box(234-width/2,Head(6),width+12,15,"191423");

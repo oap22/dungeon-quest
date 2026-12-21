@@ -16,6 +16,7 @@ public partial class Room
     {
         var words=request.Split(' ',StringSplitOptions.RemoveEmptyEntries);
         string save=File.ReadAllText(OS.GetEnvironment("LANTERN_LOOK_SAVE"));
+        if(words[1]=="roster"){visit=Visit.Resume(save);Roster(words[0]);GetTree().Quit();return;}
         var sheet=new Canvas(View.Width*2,View.Height*((words.Length)/2));
         for(int i=1;i<words.Length;i++){
             string word=words[i],label=null;

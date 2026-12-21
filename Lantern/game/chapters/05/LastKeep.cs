@@ -58,7 +58,7 @@ public partial class Room
                     Ring(new(u,v),7,"ba8550");
                     Diamond(u,v,t.Index==0?"fff6ad":"72ead6");
                 }
-                Box(135,Foot(249),210,9,"221420");Box(138,Foot(251),(int)(204*foes[0].Life/20),5,"e3a048");
+                BossBar(foes[0].Life/20,"e3a048",foes[0].Flash>0);
             }
             return;
         }

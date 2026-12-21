@@ -58,7 +58,7 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
     internal float Clock,Arc;
     internal int Riddle,Round;
     internal bool Kneeling,Shattered;
-    internal bool Echo=>Species=="Caelan" && !Shattered && Battle.Foes[0].Life is >0 and <=7.8f;
+    internal bool Echo=>Species=="Caelan" && !Shattered && Battle.Foes.Length>0 && Battle.Foes[0].Life is >0 and <=7.8f;
     internal bool Twins=>Species=="Twins";
     internal bool Lesson=>Species is "Glass" or "Wind";
     internal Vector2 Mark;
