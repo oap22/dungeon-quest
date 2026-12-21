@@ -1,111 +1,136 @@
 using System;
 using System.Numerics;
 void Check(bool ok) { if (!ok) throw new Exception("Movement check failed"); }
-for (int i=0;i<8;i++) {
-    var s=new StreetRun();
-    var d=new Vector2(MathF.Cos(i*MathF.PI/4),MathF.Sin(i*MathF.PI/4));
-    var start=s.Feet;
-    s.Step(d,false,1f/60);
-    Check(s.Feet==start && s.Facing==i);
-    for(int j=0;j<15;j++) s.Step(d,false,1f/60);
-    float expected = i%2==0 ? 22.75f : 19.3375f;
-    Check(Math.Abs(s.Travel-expected)<.01);
-    Check(Vector2.Distance(s.Feet,start+d*expected)<.01);
-    s.Step(Vector2.Zero,false,1f/60);
-    Check(!s.Moving && s.Facing==i);
+for (int i = 0; i < 8; i++)
+{
+    var s = new StreetRun();
+    var d = new Vector2(MathF.Cos(i * MathF.PI / 4), MathF.Sin(i * MathF.PI / 4));
+    var start = s.Feet;
+    s.Step(d, false, 1f / 60);
+    Check(s.Feet == start && s.Facing == i);
+    for (int j = 0; j < 15; j++) s.Step(d, false, 1f / 60);
+    float expected = i % 2 == 0 ? 22.75f : 19.3375f;
+    Check(Math.Abs(s.Travel - expected) < .01);
+    Check(Vector2.Distance(s.Feet, start + d * expected) < .01);
+    s.Step(Vector2.Zero, false, 1f / 60);
+    Check(!s.Moving && s.Facing == i);
 }
-var game=new StreetRun();
-void Walk(int x, int y, int ticks) {for(int j=0;j<ticks;j++) game.Step(new(x,y),false,1f/60);}
-void Use()=>game.Step(Vector2.Zero,true,1f/60);
-Walk(1,0,520); Use(); Check(!game.Open && game.Feet.X<473 && !game.Moving);
-Walk(-1,0,238); Use(); Use(); Check(game.HasKey);
-Walk(1,0,480); Use(); Check(game.Open && !game.HasKey);
-Walk(1,0,120); Check(game.Won);
+var game = new StreetRun();
+void Walk(int x, int y, int ticks) { for (int j = 0; j < ticks; j++) game.Step(new(x, y), false, 1f / 60); }
+void Use() => game.Step(Vector2.Zero, true, 1f / 60);
+Walk(1, 0, 520); Use(); Check(!game.Open && game.Feet.X < 473 && !game.Moving);
+Walk(-1, 0, 238); Use(); Use(); Check(game.HasKey);
+Walk(1, 0, 480); Use(); Check(game.Open && !game.HasKey);
+Walk(1, 0, 120); Check(game.Won);
 Console.WriteLine("8 taps, 8 holds, directional travel, release, wall, chest, gate and flag passed");
 
-var turn=new StreetRun();
-void Tick(Vector2 dir) => turn.Step(dir,false,1f/60);
-for(int j=0;j<5;j++) Tick(Vector2.UnitX);
-var before=turn.Feet;
+var turn = new StreetRun();
+void Tick(Vector2 dir) => turn.Step(dir, false, 1f / 60);
+for (int j = 0; j < 5; j++) Tick(Vector2.UnitX);
+var before = turn.Feet;
 Tick(-Vector2.UnitY);
-Check(turn.Feet.X>before.X && turn.Feet.Y<before.Y && turn.Facing==7);
-for(int j=0;j<3;j++) Tick(-Vector2.UnitY);
-Check(turn.Facing==6);
-float x=turn.Feet.X;
-for(int j=0;j<8;j++) Tick(Vector2.UnitY);
-Check(Math.Abs(turn.Feet.X-x)<.001 && turn.Facing==2);
+Check(turn.Feet.X > before.X && turn.Feet.Y < before.Y && turn.Facing == 7);
+for (int j = 0; j < 3; j++) Tick(-Vector2.UnitY);
+Check(turn.Facing == 6);
+float x = turn.Feet.X;
+for (int j = 0; j < 8; j++) Tick(Vector2.UnitY);
+Check(Math.Abs(turn.Feet.X - x) < .001 && turn.Facing == 2);
 Tick(Vector2.Zero);
-before=turn.Feet;
-for(int j=0;j<10;j++) Tick(new Vector2(.1f,.1f));
-Check(turn.Feet==before);
+before = turn.Feet;
+for (int j = 0; j < 10; j++) Tick(new Vector2(.1f, .1f));
+Check(turn.Feet == before);
 Console.WriteLine("Cardinals travel 22.75 and diagonals 19.3375 screen pixels in 13 moving ticks. Turn, reversal, neutral passed.");
-foreach (float rate in new[]{.7f,1f,1.8f}) {
-    game=new StreetRun { Rate=rate };
-    Walk(1,0,600);
-    Check(game.Feet.X<473 && !game.Moving);
-    for(int i=0;i<600 && game.Feet.X>60;i++) Walk(-1,0,1);
+foreach (float rate in new[] { .7f, 1f, 1.8f })
+{
+    game = new StreetRun { Rate = rate };
+    Walk(1, 0, 600);
+    Check(game.Feet.X < 473 && !game.Moving);
+    for (int i = 0; i < 600 && game.Feet.X > 60; i++) Walk(-1, 0, 1);
     Use();
     Check(game.HasKey);
-    Walk(1,0,600);
+    Walk(1, 0, 600);
     Use();
     Check(game.Open);
-    Walk(1,0,160);
+    Walk(1, 0, 160);
     Check(game.Won);
 }
 Console.WriteLine("Key and flag route passed at minimum, default and maximum speeds.");
 
-foreach(float rate in new[]{.7f,1f,1.8f}) {
-    foreach(var (direction,speed) in new[]{
+foreach (float rate in new[] { .7f, 1f, 1.8f })
+{
+    foreach (var (direction, speed) in new[]{
         (Vector2.UnitX,105f),(Vector2.One,89.25f),
-        (new Vector2(.9238795f,.3826834f),97.125f)}) {
-        var s=new StreetRun{Rate=rate};
-        var origin=s.Feet;
-        for(int j=0;j<13;j++) s.Step(direction,false,1f/60);
-        Check(Math.Abs(Vector2.Distance(s.Feet,origin)-speed*rate/6)<.001);
+        (new Vector2(.9238795f,.3826834f),97.125f)})
+    {
+        var s = new StreetRun { Rate = rate };
+        var origin = s.Feet;
+        for (int j = 0; j < 13; j++) s.Step(direction, false, 1f / 60);
+        Check(Math.Abs(Vector2.Distance(s.Feet, origin) - speed * rate / 6) < .001);
     }
 }
 Console.WriteLine("Axis, two-button diagonal and intermediate stick pace verified at three rates.");
 
-foreach(int seed in new[]{47,83,7}) {
-    var village=new Town(seed);
-    var player=new StreetRun(village);
-    var replay=new StreetRun(new Town(seed));
-    Check(village.People.Length==17 && village.Clear(player.Feet));
-    for(int i=0;i<7200;i++) {
-        var d=i%900<300?Vector2.UnitX:i%900<540?-Vector2.UnitY:Vector2.Zero;
-        player.Step(d,false,1f/60);
-        replay.Step(d,false,1f/60);
+foreach (int seed in new[] { 47, 83, 7 })
+{
+    var village = new Town(seed);
+    var player = new StreetRun(village);
+    var replay = new StreetRun(new Town(seed));
+    Check(village.People.Length == 17 && village.Clear(player.Feet));
+    for (int i = 0; i < 7200; i++)
+    {
+        var d = i % 900 < 300 ? Vector2.UnitX : i % 900 < 540 ? -Vector2.UnitY : Vector2.Zero;
+        player.Step(d, false, 1f / 60);
+        replay.Step(d, false, 1f / 60);
         Check(village.Clear(player.Feet));
-        for(int id=0;id<village.People.Length;id++) {
-            var p=village.People[id];
-            Check(village.Clear(p.Feet,p));
-            Check(p.Feet==replay.Village.People[id].Feet);
-            if(p.Radius==0) Check(p.Feet==p.Home);
+        for (int id = 0; id < village.People.Length; id++)
+        {
+            var p = village.People[id];
+            Check(village.Clear(p.Feet, p));
+            Check(p.Feet == replay.Village.People[id].Feet);
+            if (p.Radius == 0) Check(p.Feet == p.Home);
         }
     }
-    foreach(var p in village.People) {
-        if(p.Radius>0) Check(p.Distance>25);
-        var beside=p.Feet+new Vector2(0,16);
-        var start=p.Feet;
-        village.Step(beside,true,1f/60);
+    foreach (var p in village.People)
+    {
+        if (p.Radius > 0) Check(p.Distance > 25);
+        // A point directly south can now belong to another resident's conversation range.
+        var beside = p.Feet;
+        for (int j = 0; j < 16; j++)
+        {
+            var angle = j * MathF.PI / 8;
+            var candidate = p.Feet + 16 * new Vector2(MathF.Sin(angle), MathF.Cos(angle));
+            if (village.Clear(candidate) && Array.TrueForAll(village.People,
+                other => other == p || Vector2.Distance(other.Feet, candidate) > 16.01f))
+            {
+                beside = candidate;
+                break;
+            }
+        }
+        Check(village.Clear(beside));
+        var start = p.Feet;
+        village.Step(beside, true, 1f / 60);
         Check(village.Prompt(beside).Contains(p.Name));
-        for(int j=0;j<60;j++) village.Step(beside,false,1f/60);
-        Check(start==p.Feet);
+        for (int j = 0; j < 60; j++) village.Step(beside, false, 1f / 60);
+        Check(start == p.Feet);
     }
 }
 Console.WriteLine("Three 120-second town traces passed: resident bounds, separation, replay, wandering, posts and conversations.");
 
 var pending = new System.Collections.Generic.Queue<Vector2>();
 var reached = new System.Collections.Generic.HashSet<Vector2>();
-pending.Enqueue(new(320,530));
-while (pending.TryDequeue(out var point)) {
+pending.Enqueue(new(320, 530));
+while (pending.TryDequeue(out var point))
+{
     if (!Town.Street(point) || !reached.Add(point)) continue;
-    pending.Enqueue(point + Vector2.UnitX*5);
-    pending.Enqueue(point - Vector2.UnitX*5);
-    pending.Enqueue(point + Vector2.UnitY*5);
-    pending.Enqueue(point - Vector2.UnitY*5);
+    pending.Enqueue(point + Vector2.UnitX * 5);
+    pending.Enqueue(point - Vector2.UnitX * 5);
+    pending.Enqueue(point + Vector2.UnitY * 5);
+    pending.Enqueue(point - Vector2.UnitY * 5);
 }
-foreach(int y in new[]{205,505,805})
-    foreach(int doorX in new[]{160,320,480,800,960})
-        Check(reached.Contains(new(doorX,y)));
+foreach (int y in new[] { 205, 505, 805 })
+    foreach (int doorX in new[] { 160, 320, 480, 800, 960 })
+        Check(reached.Contains(new(doorX, y)));
 Console.WriteLine("All 15 frontages reachable from spawn through static terrain.");
+
+GearChecks.Run();
+SaveChecks.Run();

@@ -4,14 +4,19 @@ using System.Numerics;
 public sealed class StreetRun
 {
     public Town Village { get; }
-    public StreetRun(Town village=null)
+    public StreetRun(Town village = null)
     {
-        Village=village;
-        if(village!=null) Feet=new(322,531);
+        Village = village;
+        if (village != null) Feet = new(322, 531);
     }
+    // World pixels per second at the default speed slider setting.
     public const float Speed = 105f;
-    public static readonly Vector2 Chest = new(56, 215), Keeper = new(280,198), Flag = new(564,222);
-    public Vector2 Feet { get; private set; } = new(150,231);
+    public const float StickDeadZoneSquared = .06f;
+    const float TapSeconds = .05001f;
+    const float DiagonalReduction = .15f;
+    const float TurnRadiansPerSecond = 36 * Octant;
+    public static readonly Vector2 Chest = new(56, 215), Keeper = new(280, 198), Flag = new(564, 222);
+    public Vector2 Feet { get; private set; } = new(150, 231);
     public int Facing { get; private set; } // clockwise from east
     public bool HasKey { get; private set; }
     public bool Open { get; private set; }
@@ -25,63 +30,95 @@ public sealed class StreetRun
     static float Turn(float current, float target, float limit)
     {
         float arc = MathF.IEEERemainder(target - current, MathF.Tau);
-        return MathF.IEEERemainder(current + Math.Clamp(arc,-limit,limit), MathF.Tau);
+        return MathF.IEEERemainder(current + Math.Clamp(arc, -limit, limit), MathF.Tau);
     }
     string message = "";
-    bool Near(Vector2 point) => Vector2.Distance(Feet,point) <= 26;
-    bool AtGate => Math.Abs(Feet.X-482)<25 && Math.Abs(Feet.Y-222)<28;
-    public string Hint => Village!=null ? Village.Prompt(Feet) : Won ? "Flag reached!   Y / R   Retry" :
-        messageTime>0 ? message :
+    bool Near(Vector2 point) => Vector2.Distance(Feet, point) <= 26;
+    bool AtGate => Math.Abs(Feet.X - 482) < 25 && Math.Abs(Feet.Y - 222) < 28;
+    public string Hint => Village != null ? Village.Prompt(Feet) : Won ? "Flag reached!   Y / R   Retry" :
+        messageTime > 0 ? message :
         Near(Chest) && !HasKey && !Open ? "A / E   Take key" :
         AtGate && !Open ? HasKey ? "A / E   Open gate" : "Locked · Find the chest to the left" :
         Near(Keeper) ? "A / E   Talk to the Keykeeper" :
         Open ? "Reach the flag  >" : HasKey ? "Open the gate  >" : "<  Find the chest";
 
-    void Say(string text) { message=text; messageTime=1.6f; }
-    bool Clear(Vector2 p)
+    void Say(string text) { message = text; messageTime = 1.6f; }
+    internal bool CanStand(Vector2 p)
     {
-        if (Village!=null) return Village.Clear(p);
-        if (p.X<10 || p.X>590 || p.Y<185 || p.Y>258) return false;
-        if (Math.Abs(p.X-482)<10 && (!Open || Math.Abs(p.Y-222)>16)) return false;
-        if (Math.Abs(p.X-Chest.X)<16 && Math.Abs(p.Y-Chest.Y)<8) return false;
-        return Vector2.DistanceSquared(p,Keeper)>110;
+        if (Village != null) return Village.Clear(p);
+        if (p.X < 10 || p.X > 590 || p.Y < 185 || p.Y > 258) return false;
+        if (Math.Abs(p.X - 482) < 10 && (!Open || Math.Abs(p.Y - 222) > 16)) return false;
+        if (Math.Abs(p.X - Chest.X) < 16 && Math.Abs(p.Y - Chest.Y) < 8) return false;
+        return Vector2.DistanceSquared(p, Keeper) > 110;
     }
+    internal SaveGame.Player Capture() => new(Feet, Facing, HasKey, Open, Won, Moving, Travel, Clock,
+        Rate, held, messageTime, heading, poseAngle, message);
+
+    internal void RestoreState(SaveGame.Player state)
+    {
+        Feet = state.Feet;
+        Facing = state.Facing;
+        HasKey = state.HasKey;
+        Open = state.Open;
+        Won = state.Won;
+        Moving = state.Moving;
+        Travel = state.Travel;
+        Clock = state.Clock;
+        Rate = state.Rate;
+        held = state.Held;
+        messageTime = state.MessageTime;
+        heading = state.Heading;
+        poseAngle = state.PoseAngle;
+        message = state.Message;
+    }
+
     public void Step(Vector2 input, bool use, float dt)
     {
-        Moving=false;
+        Moving = false;
         if (Won) return;
-        Clock+=dt;
-        messageTime-=dt;
-        Village?.Step(Feet,use,dt);
-        if (Village==null && use) {
-            if (Near(Chest) && !Open && !HasKey) { HasKey=true; Say("Brass key found"); }
-            else if (AtGate && HasKey) { Open=true; HasKey=false; Say("Gate open"); }
+        Clock += dt;
+        messageTime -= dt;
+        Village?.Step(Feet, use, dt);
+        if (Village == null && use)
+        {
+            if (Near(Chest) && !Open && !HasKey) { HasKey = true; Say("Brass key found"); }
+            else if (AtGate && HasKey) { Open = true; HasKey = false; Say("Gate open"); }
             else if (Near(Keeper)) Say(Open ? "Follow the pennant east." : HasKey ? "Take the key east." : "Check the chest by the forge.");
         }
-        if (input.LengthSquared()<0.06f) { held=0; return; }
-        float target = MathF.Atan2(input.Y,input.X);
-        float arc = MathF.Abs(MathF.IEEERemainder(target-heading, MathF.Tau));
+        if (input.LengthSquared() < StickDeadZoneSquared) { held = 0; return; }
+        UpdateHeading(input, dt);
+        held += dt;
+        if (held <= TapSeconds) return;
+        Move(dt);
+    }
+
+    void UpdateHeading(Vector2 input, float dt)
+    {
+        float target = MathF.Atan2(input.Y, input.X);
+        float arc = MathF.Abs(MathF.IEEERemainder(target - heading, MathF.Tau));
         // Follow stick angles continuously. Reverse immediately to avoid a sideways hop.
-        heading = held == 0 || arc > 3.5f*Octant
-            ? target : Turn(heading,target,36*Octant*dt);
-        poseAngle = held == 0 ? target : Turn(poseAngle,target,36*Octant*dt);
+        heading = held == 0 || arc > 3.5f * Octant
+            ? target : Turn(heading, target, TurnRadiansPerSecond * dt);
+        poseAngle = held == 0 ? target : Turn(poseAngle, target, TurnRadiansPerSecond * dt);
         float octant = poseAngle / Octant;
-        if (held == 0 || Math.Abs(Math.IEEERemainder(octant-Facing,8))>0.58)
-            Facing=((int)MathF.Round(octant)+8)%8;
-        held+=dt;
-        if (held<=0.05001f) return;
+        if (held == 0 || Math.Abs(Math.IEEERemainder(octant - Facing, 8)) > 0.58)
+            Facing = ((int)MathF.Round(octant) + 8) % 8;
+    }
+
+    void Move(float dt)
+    {
         // Ease the pace down between the cardinal axes without snapping stick input.
         float diagonal = MathF.Sin(2 * heading);
-        float pace = Speed * Rate * (1 - 0.15f * diagonal * diagonal);
-        var delta = new Vector2(MathF.Cos(heading),MathF.Sin(heading)) * pace * dt;
-        var old=Feet;
-        var x=Feet+new Vector2(delta.X,0);
-        if (Clear(x)) Feet=x;
-        var y=Feet+new Vector2(0,delta.Y);
-        if (Clear(y)) Feet=y;
-        float distance=Vector2.Distance(old,Feet);
-        Moving=distance>0.0001f;
-        Travel+=distance;
-        if (Open && Vector2.Distance(Feet,Flag)<14) { Won=true; Moving=false; }
+        float pace = Speed * Rate * (1 - DiagonalReduction * diagonal * diagonal);
+        var delta = new Vector2(MathF.Cos(heading), MathF.Sin(heading)) * pace * dt;
+        var old = Feet;
+        var x = Feet + new Vector2(delta.X, 0);
+        if (CanStand(x)) Feet = x;
+        var y = Feet + new Vector2(0, delta.Y);
+        if (CanStand(y)) Feet = y;
+        float distance = Vector2.Distance(old, Feet);
+        Moving = distance > 0.0001f;
+        Travel += distance;
+        if (Open && Vector2.Distance(Feet, Flag) < 14) { Won = true; Moving = false; }
     }
 }
