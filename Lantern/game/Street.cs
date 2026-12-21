@@ -112,13 +112,13 @@ public partial class Street : Node2D
         if (e is InputEventJoypadMotion { Axis: JoyAxis.TriggerRight } trigger)
         {
             bool down = TriggerDown(trigger.AxisValue, attackDown);
-            if (down && !attackDown && !paused) run.Swing(gear);
+            if (down && !attackDown && !paused) { ReadGuard(); run.Swing(gear); }
             attackDown = down;
             return;
         }
         if (Button(e, JoyButton.Start, Key.Escape)) { Pause(!paused || closing); return; }
         if (paused) { if (!closing) MenuInput(e); return; }
-        if (Button(e, JoyButton.B, Key.Space)) run.Swing(gear);
+        if (Button(e, JoyButton.B, Key.Space)) { ReadGuard(); run.Swing(gear); }
         if (Button(e, JoyButton.Back, Key.Tab)) switchMap = true;
         if (Button(e, JoyButton.Y, Key.R)) restart = true;
         if (Button(e, JoyButton.X, Key.H)) run.Heal(gear);
@@ -135,6 +135,19 @@ public partial class Street : Node2D
         }
         if (!paused && Button(e, JoyButton.A, Key.E)) interact = true;
     }
+    void ReadGuard()
+    {
+        run.GuardHeld = guardDown || Input.IsKeyPressed(Key.Shift);
+        if (!run.Braced(gear)) return;
+        V aim = V.Zero;
+        foreach (int id in Input.GetConnectedJoypads())
+        {
+            var stick = new V(Input.GetJoyAxis(id, JoyAxis.RightX), Input.GetJoyAxis(id, JoyAxis.RightY));
+            if (stick.LengthSquared() > aim.LengthSquared()) aim = stick;
+        }
+        run.AimGuard(aim, gear);
+    }
+
     readonly StickFilter stickFilter = new();
     V ReadDirection()
     {
@@ -177,7 +190,7 @@ public partial class Street : Node2D
             Follow(1);
             switchMap = restart = paused = interact = false;
         }
-        run.GuardHeld = guardDown || Input.IsKeyPressed(Key.Shift);
+        ReadGuard();
         run.Rate = rate;
         run.Step(ReadDirection(), interact, (float)dt, gear);
         interact = false;
@@ -189,7 +202,7 @@ public partial class Street : Node2D
         {
             string destination = run.Fight.Gallery ? "Town" : "Gallery";
             help.Text = Input.GetConnectedJoypads().Count > 0
-                ? $"LT Guard  RT Attack  LB/RB Weapon  X Heal  View {destination}"
+                ? $"LT Guard  RS Aim  RT Hit  LB/RB Weapon  X Heal  View {destination}"
                 : $"Shift Guard  Space Attack  Q/F Weapon  H Heal  Tab {destination}";
             if (run.Fight.Gallery && gear.Item(Inventory.ShieldSlot) == "" && run.Hearts > 0 && !run.Fight.Cleared)
                 status.Text = "Gloam Gallery   ·   Equip a shield to reflect shots";
@@ -498,16 +511,13 @@ public partial class Street : Node2D
         int last = 0;
         for (int i = 0; i < 1200 && !run.Fight.Cleared; i++)
         {
-            // Follow the second firing lane, then turn to guard before the shot arrives.
-            var wing = run.Fight.Foes[0];
-            if (wing.Life < EnemyStats.Gloamwing.Health && run.Fight.Shot == null)
-            {
-                run.GuardHeld = false; // Sprint to the new lane, then hold LT again.
-                V input = run.Feet.Y > wing.Enemy.Y + 2 ? -V.UnitY : V.UnitX;
-                run.Step(input, false, 1f / 60, gear);
-                Render();
-            }
-            else _PhysicsProcess(1.0 / 60);
+            // Track the shooter with the right stick and close the gap between shots.
+            var delta = run.Fight.Foes[0].Enemy - run.Feet;
+            run.GuardHeld = guardDown;
+            run.AimGuard(V.Normalize(delta), gear);
+            var walk = run.Fight.Shot == null && delta.Length() > 78 ? V.Normalize(delta) : V.Zero;
+            run.Step(walk, false, 1f / 60, gear);
+            Render();
             if (proof != "" && i % 3 == 0) frame.SavePng(System.IO.Path.Combine(proof, $"wing{i}.png"));
             last = i;
         }

@@ -210,6 +210,16 @@ public sealed class StreetRun
         Move(braced ? dt * GuardSpeed : dt);
     }
 
+    public void AimGuard(Vector2 stick, Inventory gear)
+    {
+        // Retain the last shield angle at rest and resist jitter between octants.
+        if (!Braced(gear) || stick.LengthSquared() < .35f * .35f) return;
+        float octant = MathF.Atan2(stick.Y, stick.X) / Octant;
+        if (Math.Abs(Math.IEEERemainder(octant - Facing, 8)) <= .58) return;
+        Facing = ((int)MathF.Round(octant) + 8) % 8;
+        poseAngle = MathF.IEEERemainder(Facing * Octant, MathF.Tau);
+    }
+
     public int TravelDirection => ((int)MathF.Round(heading / Octant) + 8) % 8;
 
     void UpdateHeading(Vector2 input, float dt, bool braced)

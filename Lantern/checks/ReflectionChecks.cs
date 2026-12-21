@@ -106,21 +106,76 @@ static class ReflectionChecks
         Console.WriteLine($"PASS 64 routes: {moving} moving casts, {pauses} pauses, {drifts} drifting shots");
     }
 
+    static void CheckGuardAim()
+    {
+        var gear = new Inventory();
+        var hero = StreetRun.Gallery();
+        hero.GuardHeld = true;
+        hero.AimGuard(Aim(4), gear);
+        Check(hero.Facing == 0, "no shield");
+        gear.Equip(1);
+        hero.GuardHeld = false;
+        hero.AimGuard(Aim(4), gear);
+        Check(hero.Facing == 0, "unbraced");
+        hero.GuardHeld = true;
+        hero.AimGuard(Aim(4) * .3f, gear);
+        hero.AimGuard(new Vector2(1, .45f), gear);
+        Check(hero.Facing == 0, "dead zone and octant jitter");
+        for (int i = 0; i < 16; i++)
+        {
+            hero.AimGuard(i < 8 ? Aim(2) : Aim(3), gear);
+            hero.Step(Vector2.UnitX, false, Dt, gear);
+        }
+        Check(hero.Facing == 3 && hero.Feet.X > Encounter.Entrance.X && hero.Feet.Y == Encounter.Entrance.Y,
+            "retarget without changing travel");
+        hero.Swing(gear);
+        hero.AimGuard(Aim(6), gear);
+        Check(hero.SwingFacing == 3 && !hero.Guarding(gear), "committed swing");
+        for (int i = 0; i < 20; i++) hero.Step(Vector2.Zero, false, Dt, gear);
+        Check(hero.Facing == 6 && hero.Guarding(gear), "recover facing new aim");
+        Console.WriteLine("PASS guard aim, drift rejection, strafe and swing recovery");
+    }
+
+    static void CheckReturnCount(int slot, int expected)
+    {
+        var gear = new Inventory();
+        gear.Equip(slot);
+        var room = GuardedGallery();
+        room.Fight.FlightSeed = 14;
+        var wing = room.Fight.Foes[0];
+        int hits = 0;
+        for (int i = 0; i < 1800 && !room.Fight.Cleared; i++)
+        {
+            var delta = wing.Enemy - room.Feet;
+            room.AimGuard(Vector2.Normalize(delta), gear);
+            var walk = room.Fight.Shot == null && delta.Length() > 78 ? Vector2.Normalize(delta) : Vector2.Zero;
+            float before = wing.Life;
+            room.Step(walk, false, Dt, gear);
+            if (wing.Life < before) hits++;
+        }
+        Check(room.Fight.Cleared && hits == expected && room.Hearts == 3, "shield-only clear");
+        Console.WriteLine($"PASS {Inventory.Name(gear.Item(Inventory.ShieldSlot))}: {hits} returns");
+    }
+
     public static void Run()
     {
+        CheckGuardAim();
+        CheckReturnCount(1, 4);
+        CheckReturnCount(2, 6);
         CheckRoutes();
         CheckFlight();
         foreach (int slot in new[] { 1, 2 })
         {
             var gear = new Inventory();
             gear.Equip(slot);
-            float damage = slot == 1 ? 3 : 2;
+            float damage = slot == 1 ? 1.5f : 1;
             for (int facing = 0; facing < 8; facing++)
                 for (int offset = -1; offset <= 1; offset++)
                 {
                     var hero = StreetRun.Gallery();
-                    hero.Step(Aim(facing), false, Dt, gear);
                     hero.GuardHeld = true;
+                    hero.AimGuard(Aim(facing), gear);
+                    hero.AimGuard(Vector2.Zero, gear);
                     var direction = Aim(facing + offset);
                     hero.Fight.Shot = new Bolt { Position = hero.Feet + direction * 15, Direction = -direction };
                     hero.Step(-Aim(facing), false, Dt, gear);

@@ -54,7 +54,11 @@ public partial class Street
                 new Vector2I(x - WingSize / 2, y - hover - WingSize / 2));
             int width = EnemyStats.Gloamwing.Health * 7;
             Box(x - width / 2 - 1, y - 55, width + 2, 5, "1b1022");
-            for (int i = 0; i < foe.Life; i++) Box(x - width / 2 + i * 7, y - 54, 6, 3, foe.Flash > 0 ? "fffce2" : "ed7495");
+            for (int i = 0; i < foe.Life; i++)
+            {
+                int fill = Mathf.CeilToInt(6 * Math.Min(1, foe.Life - i));
+                Box(x - width / 2 + i * 7, y - 54, fill, 3, foe.Flash > 0 ? "fffce2" : "ed7495");
+            }
         }
         if (foe.Flash > 0) HitBurst(x, y - 22, foe.Flash / .16f, false);
     }
@@ -64,7 +68,7 @@ public partial class Street
         int x = Mathf.RoundToInt(shot.Position.X), y = Mathf.RoundToInt(shot.Position.Y) - 20;
         string rim = shot.Reflected ? "268dff" : "f25627";
         string core = shot.Reflected ? "79edff" : "ffbc48";
-        if (shot.ReturnDamage == 3)
+        if (shot.OakReturn)
         {
             Box(x - 8, y, 17, 1, core);
             Box(x, y - 8, 1, 17, core);
