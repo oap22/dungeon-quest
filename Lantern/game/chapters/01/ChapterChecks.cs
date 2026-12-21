@@ -414,7 +414,7 @@ public partial class Room
         MillProof.Fight(visit);
         Check(visit.Progress.GalleryClear,"defeat Gloamwing");
         Center();Combat("gallery");
-        Tick(300,n);Check(m.Room==3,"sealed");
+        Check(m.Room==3,"Gallery before sanctuary");
         Button(JoyButton.Start);Button(JoyButton.RightShoulder);Shot("journal");
         Button(JoyButton.RightShoulder);Shot("chart");
         Check(Items.Slots.Contains("map"),"chart in bag");
@@ -423,6 +423,21 @@ public partial class Room
         var restored=Visit.Resume(System.IO.File.ReadAllText(ChapterFile(3)));
         Check(restored.Heard.SequenceEqual(visit.Heard),"journal saved");
         Check(restored.Mill.Room==3 && restored.Mill.Map && restored.Armed && restored.Bread==1,"save");
+        Until(n,()=>m.Room==4);Shot("rootlings");
+        MillProof.Fight(visit);
+        Center();
+        Until(n,()=>m.Room==5);
+        MillProof.Stag(visit,Shot);
+        Check(visit.AldrenFallen && !visit.Progress.Spring,"defeat before reward");
+        visit=Visit.Resume(visit.Save());m=visit.Mill;mill=null;
+        Check(visit.AldrenFallen && !visit.Progress.Spring && visit.Shrine.Phase==Sanctuary.Move.Quiet,"reward pending");
+        Center();
+        Until(m.Y>130?n:s,()=>visit.NearSpring);
+        Shot("relic");
+        Tick(1,default,true);
+        visit=Visit.Resume(visit.Save());m=visit.Mill;mill=null;
+        Check(visit.Progress.Spring && visit.Progress.Victories.Length==1,"Relic of Spring");
+        Until(s,()=>m.Room==4);Until(s,()=>m.Room==3);
         Until(s,()=>m.Room==2);Until(s,()=>m.Room==1);
         Until(w,()=>m.X<=320);Until(s,()=>m.Y>=157);Until(w,()=>m.X<=169);Until(s,()=>m.Y>=202);
         Until(w,()=>m.X<=111);Until(s,()=>m.Room==0);Until(s,()=>m.Room==-1);
@@ -434,6 +449,7 @@ public partial class Room
         Check(rows.Exists(r=>r.Index==4) && rows.Exists(r=>r.Index==7),"manual saves on title");
         PaintTitle();Shot("slots");
         GD.Print("PASS bridge, splash, greeting, wave, walk-up, window pan, hold, return and departure");
+        GD.Print("PASS Riverside both ways, Mudbell, Gloamwing, Rootlings, Aldren and separate relic reload");
         GD.Print("PASS Chapter from title through stranger, shops, mill, sluice, map, Vault, Gallery, save and return");
         GetTree().Quit();
     }

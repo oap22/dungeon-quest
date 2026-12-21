@@ -27,6 +27,7 @@ public sealed class Encounter
     internal Func<Vector2,Vector2> Boundary;
     internal Vector2 Constrain(Vector2 p)=>Boundary?.Invoke(p) ?? Inside(p);
     internal Vector2 FlightOffset;
+    internal Action<StreetRun,Inventory,float> Pattern;
     internal bool Original => Boundary==null && !Gallery && Foes.Length == 1;
     internal EnemyStats Stats(Foe foe) => Gallery ? EnemyStats.Gloamwing :
         IsBoss(foe) ? EnemyStats.Mudbell : EnemyStats.SmallCrab;
@@ -82,10 +83,11 @@ public sealed class Encounter
     internal void Step(StreetRun hero, Inventory gear, float dt)
     {
         Impact = Math.Max(0, Impact - dt);
-        foreach (var foe in Foes) UpdateFoe(foe, hero, gear, dt);
+        if(Pattern!=null)Pattern(hero,gear,dt);
+        else foreach (var foe in Foes) UpdateFoe(foe, hero, gear, dt);
         if (Cleared) Shot = null;
         Shot?.Advance(this, hero, gear, dt);
-        if (!Original) Separate(hero.Feet);
+        if (!Original && Pattern==null) Separate(hero.Feet);
     }
 
     // Keep bodies apart so the smaller claws remain visible around the boss.

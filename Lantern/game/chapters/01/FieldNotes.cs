@@ -113,8 +113,8 @@ public partial class Room
         Rim(new(40,58,245,152),"ac713f","211925");
         var m=visit.Mill;
         if(visit.Map==Visit.Place.Mill && m.Room>=0){
-            var rooms=Enumerable.Range(0,4).Select(i=>new DungeonChart.Room(i,0,-i,(visit.Progress.MillVisits & 1<<i)!=0)).ToArray();
-            var doors=Enumerable.Range(0,3).Select(i=>new DungeonChart.Door(i,i+1)).ToArray();
+            var rooms=Enumerable.Range(0,6).Select(i=>new DungeonChart.Room(i,0,-i,(visit.Progress.MillVisits & 1<<i)!=0)).ToArray();
+            var doors=Enumerable.Range(0,5).Select(i=>new DungeonChart.Door(i,i+1)).ToArray();
             DrawRooms(new DungeonChart(rooms,doors,m.Room,m.Map).Visible(),"Old Mill");
         }else{
             if(areaMap==null)PrepareAreaMap();

@@ -11,8 +11,25 @@ public partial class Room
         cx=cy=0;
         if(fight==null){DrawEquipped(x,y);cx=ox;cy=oy;return;}
         bool drawn=false;
+        if(visit.Map==Visit.Place.Mill && visit.Mill.Room>=4){
+            SanctuaryFloor();
+            if(visit.Shrine is Sanctuary shrine){
+                if(shrine.Phase!=Sanctuary.Move.Quiet && shrine.Stag.Enemy.Y>y){
+                    DrawEquipped(x,y);
+                    drawn=true;
+                }
+                Stag(shrine);
+            }
+            if(visit.NearSpring)Label("A / E    Take the Relic of Spring",160,244);
+        }
+        if(visit.Map==Visit.Place.Mill && visit.Mill.Room is 3 or 4 && fight.Cleared)
+            Box(224,35,33,32,"141225");
         foreach(var foe in fight.Foes.Where(f=>f.Life>0).OrderBy(f=>f.Enemy.Y)){
             if(!drawn && foe.Enemy.Y-oy>y){DrawEquipped(x,y);drawn=true;}
+            if(visit.Map==Visit.Place.Mill && visit.Mill.Room>=4){
+                if(visit.Mill.Room==4)Rootling(foe);
+                continue;
+            }
             bool wing=fight.Gallery, boss=fight.IsBoss(foe);
             string id=wing?"gloamwing":boss?"mudbell":"crab";
             int size=wing||boss?80:52;

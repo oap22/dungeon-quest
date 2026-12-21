@@ -80,6 +80,7 @@ public sealed partial class Visit
         }
         if(s.Armed)v.EquipLoan();
         v.Mill.Restore(s.Mill);
+        if(s.Version==1 && s.Mill.Room>3)throw new InvalidDataException("Invalid legacy room");
         for(int i=0;i<s.Bread;i++)v.Pack("bread");
         if(s.Potion)v.Pack("potion");
         if(v.Mill.Map)v.Pack("map");

@@ -172,7 +172,7 @@ public sealed partial class Visit
             return;
         }
         if(!Locked && Map==Place.Mill && Hero.Fight!=null){
-            FightInMill(dt,input,attack,guard,aim);
+            FightInMill(dt,input,attack,guard,aim,talk);
             return;
         }
         bool busy=Locked || !Armed || (Map==Place.Mill && Mill.PushPose>=0);

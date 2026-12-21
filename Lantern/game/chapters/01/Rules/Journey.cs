@@ -11,17 +11,27 @@ public sealed partial class Visit
         public bool RiverChest {get;set;}
         public int MillVisits {get;set;}
         public int Deaths {get;set;}
+        public bool RootsClear {get;set;}
+        public string[] Victories {get;set;}=Array.Empty<string>();
+        public bool Spring {get;set;}
         public bool Mudbell {get;set;}
         public bool VaultClear {get;set;}
         public bool GalleryClear {get;set;}
     }
 
     internal Journey Progress {get;private set;}=new();
+    internal Sanctuary Shrine {get;private set;}
+    internal bool AldrenFallen=>Progress.Victories.Length>0;
+    internal bool NearSpring=>Shrine?.Phase==Sanctuary.Move.Quiet && AldrenFallen &&
+        !Progress.Spring && Vector2.Distance(Hero.Feet,Sanctuary.Altar)<32;
     internal float Revival {get;private set;}
 
     void ValidateProgress()
     {
-        if(Progress.Health is <=0 or >StreetRun.MaxHearts || Progress.Deaths<0 || Progress.BankClears is <0 or >7 || Progress.MillVisits is <0 or >15 ||
+        if(Progress.Health is <=0 or >StreetRun.MaxHearts || Progress.Deaths<0 || Progress.BankClears is <0 or >7 || Progress.MillVisits is <0 or >63 ||
+           Progress.Victories==null || Progress.Victories.Length>1 ||
+           AldrenFallen && (Progress.Victories[0]!="Aldren" || !Mill.Map) ||
+           Progress.Spring && !AldrenFallen ||
            Progress.VaultClear && !Progress.Mudbell ||
            !Mill.Map && (Progress.Mudbell || Progress.GalleryClear))
             throw new InvalidDataException("Invalid journey");
@@ -30,23 +40,61 @@ public sealed partial class Visit
     void EnterMillRoom()
     {
         if(Mill.Room>=0)Progress.MillVisits|=(1<<(Mill.Room+1))-1;
+        Shrine=null;
+        lunges.Clear();
         Encounter battle=Mill.Room switch {
             2=>Encounter.Vault(),
             3=>Encounter.ShootingGallery(),
+            4=>new Encounter{Foes=new[]{
+                new Foe{Life=3,Enemy=new(199,133)},new Foe{Life=3,Enemy=new(315,116)}
+            }},
+            5=>new Encounter(),
             _=>null
         };
-        if(battle!=null){
+        if(Mill.Room==5)Shrine=new Sanctuary(battle,AldrenFallen);
+        else if(battle!=null){
             if(Mill.Room==2 && Progress.Mudbell)battle.Foes[0].Life=0;
             if(Mill.Room==3)battle.FlightSeed=471;
-            if(Mill.Room==2?Progress.VaultClear:Progress.GalleryClear)
+            if(Mill.Room==4)battle.Pattern=Rootlings;
+            if(Mill.Room==2?Progress.VaultClear:Mill.Room==3?Progress.GalleryClear:Progress.RootsClear)
                 foreach(var foe in battle.Foes)foe.Life=0;
         }
         Hero.EnterEncounter(battle,new(Mill.X,Mill.Y),Mill.Y<150?2:6);
     }
 
-    void FightInMill(float dt,Vector2 input,bool attack,bool guard,Vector2 aim)
+    readonly System.Collections.Generic.Dictionary<Foe,Vector2> lunges=new();
+    void Rootlings(StreetRun hero,Inventory gear,float dt)
+    {
+        var room=hero.Fight;
+        foreach(var root in room.Foes){
+            if(root.Life<=0)continue;
+            root.Flash=Math.Max(0,root.Flash-dt);
+            var d=hero.Feet-root.Enemy;
+            var direction=d.LengthSquared()>.01f?Vector2.Normalize(d):Vector2.UnitX;
+            if(!root.HitThisSwing && hero.Hits(-d,gear)){
+                root.HitThisSwing=true;
+                room.Damage(root,-direction,.5f,6,false);
+                if(root.Life<=0)continue;
+            }
+            if(root.Attack==0){
+                if(d.Length()<88 && !Array.Exists(room.Foes,f=>f.Life>0 && f.Attack>0)){root.Attack=2.55f;lunges[root]=direction;}
+                continue;
+            }
+            root.Attack=Math.Max(0,root.Attack-dt);
+            if(root.Attack is >1.42f and <1.86f){
+                root.Enemy=Encounter.Inside(root.Enemy+lunges[root]*dt*196);
+                if(d.Length()<23){
+                    room.ResolveHit(hero,gear,-direction,Encounter.AttackKind.Melee,1);
+                    root.Attack=1.42f;
+                }
+            }
+        }
+    }
+
+    void FightInMill(float dt,Vector2 input,bool attack,bool guard,Vector2 aim,bool use)
     {
         var battle=Hero.Fight;
+        if(use && NearSpring)Progress.Spring=true;
         Hero.GuardHeld=guard;
         Hero.AimGuard(aim,Gear);
         if(attack)Hero.Swing(Gear);
@@ -54,11 +102,16 @@ public sealed partial class Visit
         if(Mill.Room==2){
             Progress.Mudbell=battle.Foes[0].Life==0;
             Progress.VaultClear=battle.Cleared;
-        }else Progress.GalleryClear=battle.Cleared;
+        }else if(Mill.Room==3)Progress.GalleryClear=battle.Cleared;
+        else if(Mill.Room==4)Progress.RootsClear=battle.Cleared;
+        else if(battle.Cleared && !AldrenFallen){
+            Progress.Victories=new[]{"Aldren"};
+            Hero.ChangeHealth(StreetRun.MaxHearts);
+        }
         Progress.Health=Hero.Hearts;
         if(Hero.Hearts==0){
             Progress.Deaths++;
-            Progress.VaultClear=Progress.GalleryClear=false;
+            Progress.VaultClear=Progress.GalleryClear=Progress.RootsClear=false;
             Hero.ChangeHealth(StreetRun.MaxHearts);
             Progress.Health=Hero.Hearts;
             Revival=3;

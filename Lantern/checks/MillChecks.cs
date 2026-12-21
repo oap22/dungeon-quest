@@ -22,6 +22,17 @@ static class MillChecks
         visit=Visit.Resume(visit.Save());
         MillProof.Fight(visit);
         if(!Visit.Resume(visit.Save()).Hero.Fight.Cleared)throw new Exception("Gallery did not stay clear");
+        void North(){
+            int room=visit.Mill.Room;
+            for(int i=0;i<600 && visit.Mill.Room==room;i++)
+                visit.Step(1f/60,new Vector2(Math.Clamp(240-visit.Mill.X,-1,1),-1),false);
+            for(int i=0;i<100 && visit.Transitioning;i++)visit.Step(1f/60,Vector2.Zero,false);
+            if(visit.Mill.Room!=room+1)throw new Exception("No north exit");
+        }
+        North();
+        MillProof.Fight(visit);
+        North();
+        MillProof.Stag(visit);
         Console.WriteLine($"PASS mill combat, death, chart, gates and reload with {visit.Hero.Hearts} hearts");
     }
 }
