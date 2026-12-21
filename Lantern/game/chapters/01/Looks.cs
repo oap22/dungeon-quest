@@ -7,7 +7,7 @@ using V=System.Numerics.Vector2;
 // Fast art review. Draws named places without playing through the story.
 // LANTERN_LOOK="outdir place[@x,y][+seconds][=label] ..."
 // Places: Bridge Green Inn Store Apothecary Bakery Riverside Mill:3, a district
-// such as deepwood, a hall such as mines/3. Add ! to start the hall's fight.
+// such as deepwood, a hall such as mines/3, a menu page such as Journal, or Title. Add ! to start the hall's fight.
 // LANTERN_LOOK_SAVE names the save that supplies story progress.
 public partial class Room
 {
@@ -27,6 +27,20 @@ public partial class Room
                 var p=placed[1].Split(',');
                 at=new(float.Parse(p[0]),float.Parse(p[1]));
             }
+            if(word.StartsWith("Title")){
+                // Title:N stands for a save with N victories, Title:Slots for the load list.
+                OpenTitle();
+                if(word.EndsWith("Slots")){
+                    rows.Clear();choosingSlot=true;
+                    for(int j=0;j<chapterSlots.Length;j++){dates[j]="Dec 21  14:58";rows.Add(new(chapterSlots[j],Choice.Slot,j));}
+                    rows.Add(new("Back",Choice.Back));
+                }else if(word.Split(':') is {Length:2} count)titleVictories=int.Parse(count[1]);
+                titleTime=7+seconds;
+                Picture(PaintTitle);
+                continue;
+            }
+            paused=Enum.TryParse<Page>(word,out var menu);
+            if(paused){openness=1;boardY=0;page=Page.Inventory;SelectPage(menu);word="Green";}
             visit=Visit.Peek(save,word.TrimEnd('!'),at,word.EndsWith('!'));
             mill=null;titleActive=false;clock=7;
             for(float t=0;t<seconds;t+=1f/60){
@@ -34,15 +48,19 @@ public partial class Room
                 StepPlayer(1f/60,V.Zero,V.Zero);
                 clock+=1f/60;
             }
-            var watch=System.Diagnostics.Stopwatch.StartNew();
-            Render();
-            double first=watch.Elapsed.TotalMilliseconds;
-            watch.Restart();
-            for(int j=0;j<10;j++)Render();
-            label??=words[i].Replace('/','-').Replace(':','-').TrimEnd('!');
-            GD.Print($"{label} first {first:F1} ms, then {watch.Elapsed.TotalMilliseconds/10:F2} ms");
-            frame.SavePng(Path.Combine(words[0],label+".png"));
-            sheet.BlitRect(frame,Canvas.Window,new((i-1)%2*View.Width,(i-1)/2*View.Height));
+            Picture(Render);
+
+            void Picture(Action paint){
+                var watch=System.Diagnostics.Stopwatch.StartNew();
+                paint();
+                double first=watch.Elapsed.TotalMilliseconds;
+                watch.Restart();
+                for(int j=0;j<10;j++)paint();
+                label??=words[i].Replace('/','-').Replace(':','-').TrimEnd('!');
+                GD.Print($"{label} first {first:F1} ms, then {watch.Elapsed.TotalMilliseconds/10:F2} ms");
+                frame.SavePng(Path.Combine(words[0],label+".png"));
+                sheet.BlitRect(frame,Canvas.Window,new((i-1)%2*View.Width,(i-1)/2*View.Height));
+            }
         }
         sheet.SavePng(Path.Combine(words[0],"sheet.png"));
         GetTree().Quit();

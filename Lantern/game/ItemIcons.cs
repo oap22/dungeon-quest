@@ -11,6 +11,15 @@ public static class ItemIcons
         image.BlendRect(icon, new Rect2I(0, 0, 24, 24), new(x - 12, y - 12));
     }
 
+    /// <summary>Carve the outline of a missing item into an empty slot.</summary>
+    public static void Ghost(Canvas image, string id, int x, int y)
+    {
+        if (!Cache.TryGetValue(id, out var icon)) Cache[id] = icon = Build(id);
+        var wood = Canvas.Ink("7a5140");
+        for (int j = 0; j < 24; j++) for (int i = 0; i < 24; i++)
+                if (icon.GetPixel(i, j) is { A: 1 } c) image.Tint(x - 12 + i, y - 12 + j, wood, .16f + c.Luminance * .3f);
+    }
+
     // Each non-space character is a pixel. Add a dark border after painting.
     static readonly Dictionary<char, string> Palette = new()
     {
@@ -147,66 +156,158 @@ public static class ItemIcons
             for (int y = 0; y < rows.Length; y++) for (int x = 0; x < rows[y].Length; x++)
                     if (rows[y][x] != ' ') Dot((24 - width) / 2 + x, (24 - rows.Length) / 2 + y, Palette[rows[y][x]]);
         }
-        if (WeaponIcon(id)) PaintWeapon(id, Dot);
-        if (id is "sunmirror" or "greatshield" or "armor") PaintEquipment(id, Dot);
-        using var mask = art.GetRegion(new Rect2I(0, 0, 24, 24));
-        for (int y = 1; y < 23; y++) for (int x = 1; x < 23; x++)
-                if (mask.GetPixel(x, y).A > 0)
-                    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++)
-                            if (mask.GetPixel(x + i, y + j).A == 0) Dot(x + i, y + j, "16121d");
+        if (Heads.ContainsKey(id)) PaintWeapon(id, Dot);
+        if (id is "sunmirror" or "greatshield" or "armor") PaintPlate(id, Dot);
+        Finish(art);
         return art;
     }
 
-    static bool WeaponIcon(string id) => id is "trident" or "crescent" or "winter" or "saber" or "rapier" or
-        "thornlash" or "maul" or "fang" or "sting" or "starfall" or "dawnbringer";
-
-    static void PaintWeapon(string id, System.Action<int,int,string> dot)
+    // One light from the upper left, a rim tinted by the material and a small shadow.
+    static void Finish(Image art)
     {
-        string metal = id switch { "winter" => "95dfff", "saber" => "8ffff0", "rapier" => "fff1bd",
-            "thornlash" => "82d275", "maul" => "c9d8e0", "fang" => "c7f3ed", "sting" => "b9db58",
-            "starfall" => "c4adff", "dawnbringer" => "ffe178", "crescent" => "ffb37c", _ => "55dcf3" };
-        void Line(int x0,int y0,int x1,int y1,string c,int width=0)
-        {
-            int n=System.Math.Max(System.Math.Abs(x1-x0),System.Math.Abs(y1-y0));
-            for(int i=0;i<=n;i++) { int x=x0+(x1-x0)*i/System.Math.Max(1,n), y=y0+(y1-y0)*i/System.Math.Max(1,n);
-                for(int a=-width;a<=width;a++)for(int b=-width;b<=width;b++)dot(x+a,y+b,c); }
-        }
-        // Warm leather grip, dark wrapped haft, then the weapon's unmistakable head.
-        Line(15,8,7,17,"211622",1); Line(15,8,7,17,"81432b");
-        Line(13,10,10,13,"e6aa58"); Line(14,9,12,11,"402339");
-        switch(id)
-        {
-            case "trident": Line(15,8,17,3,metal,1); Line(15,8,13,3,metal,1); Line(15,8,15,2,"e7ffff"); Line(15,8,19,6,metal); break;
-            case "crescent": Line(15,8,20,3,metal,1); Line(20,3,21,7,metal); Line(20,3,17,2,metal); break;
-            case "winter": Line(15,8,20,3,metal,1); Line(19,4,22,4,"d7faff"); Line(20,3,20,1,"fff1bd"); break;
-            case "thornlash": Line(15,8,20,3,metal); Line(17,6,21,6,metal); Line(19,4,18,2,metal); break;
-            case "maul": Line(15,8,18,7,"9fb2c5",2); Line(16,6,21,8,"d9e8e9",2); Line(18,7,18,9,"ff9c48"); break;
-            case "starfall": Line(15,8,20,3,metal); Line(20,3,21,7,metal); Line(20,3,17,3,metal); Line(17,3,17,7,metal); dot(20,2,"fff1bd"); break;
-            case "fang": Line(15,8,20,4,metal); Line(20,4,20,7,"fff0b4"); Line(17,6,21,5,"7ce4dd"); break;
-            case "sting": Line(15,8,20,3,metal); Line(20,3,18,5,"ecff9a"); dot(21,2,"ecff9a"); break;
-            default: Line(15,8,21,3,metal, id=="dawnbringer"?1:0); Line(19,4,21,5,"e9ffff"); break;
-        }
+        var cut = new Canvas(art);
+        Canvas.Forget(art);
+        bool Solid(int x, int y) => x is >= 0 and < 24 && y is >= 0 and < 24 && cut.GetPixel(x, y).A > 0;
+        var night = Canvas.Ink("110e1c");
+        for (int y = 0; y < 24; y++) for (int x = 0; x < 24; x++)
+            {
+                if (Solid(x, y))
+                {
+                    var c = cut.GetPixel(x, y);
+                    if (!Solid(x - 1, y - 1)) c = c.Lerp(Colors.White, .22f);
+                    else if (!Solid(x + 1, y + 1)) c = c.Lerp(night, .3f);
+                    art.SetPixel(x, y, c);
+                    continue;
+                }
+                Color? near = null;
+                for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++)
+                        if (Solid(x + i, y + j)) near ??= cut.GetPixel(x + i, y + j);
+                if (near is { } ink) art.SetPixel(x, y, ink.Lerp(night, .88f));
+                else if (Solid(x - 2, y - 2) || Solid(x - 1, y - 2)) art.SetPixel(x, y, new Color(night, .4f));
+            }
     }
 
-    static void PaintEquipment(string id, System.Action<int,int,string> dot)
+    // Four flat tones per material, from the lit side to the foot.
+    static readonly Dictionary<string, string[]> Heads = new()
     {
-        if(id=="armor")
+        ["trident"] = ["d6ffff", "62dcec", "2c93b3", "1c5577"],
+        ["crescent"] = ["fff0d8", "ffb37c", "b9603f", "6d3034"],
+        ["winter"] = ["f4ffff", "a6e4ff", "5b9fd8", "36609c"],
+        ["saber"] = ["f2ffff", "9deee6", "4fa9b5", "2d6684"],
+        ["rapier"] = ["fffff2", "e6dcc0", "a79b94", "655f72"],
+        ["thornlash"] = ["d3f58f", "7fc961", "3f8a4c", "245540"],
+        ["maul"] = ["dbe6ea", "93a5b4", "566477", "333a50"],
+        ["fang"] = ["f2fffa", "aee0d6", "639ba4", "3a6076"],
+        ["sting"] = ["eaff9c", "a9c94b", "68842f", "3c5230"],
+        ["starfall"] = ["f6ecff", "c4adff", "7e68c8", "4b3c86"],
+        ["dawnbringer"] = ["fffbd6", "ffe178", "e09b3c", "955530"]
+    };
+
+    static void PaintWeapon(string id, System.Action<int, int, string> dot)
+    {
+        var metal = Heads[id];
+        string[] gold = ["fff0b0", "ffcf6a", "c17c35", "744029"], wood = ["e0a05c", "a86539", "6f3b2c", "482630"];
+        // a runs up the weapon, c runs across it. Negative c faces the light.
+        string Tone(string[] ramp, float c, float half) => ramp[(int)System.Math.Clamp((c / half + 1) * 2, 0, 3)];
+        string Head(float a, float c)
         {
-            string[] rows={"    gggggg","   gsswssg","  gsbwwbsg","  gsbssbsg","   ggbbgg","  sbbbbbbs"," sbbgbbgbbs"," sbbbbbbbbs","  gggggg"};
-            for(int y=0;y<rows.Length;y++)for(int x=0;x<rows[y].Length;x++)if(rows[y][x]!=' ')dot(x+4,y+7,Palette[rows[y][x]]);
-            return;
-        }
-        bool mirror=id=="sunmirror"; int top=mirror?3:2, bottom=mirror?21:22;
-        for(int y=top;y<=bottom;y++)
-        {
-            int half=mirror?8:9-(y-top)/3; if(half<3)half=3;
-            for(int x=12-half;x<=12+half;x++)
+            float side = System.Math.Abs(c), bend;
+            switch (id)
             {
-                bool edge=x==12-half||x==12+half||y==top||y==bottom;
-                dot(x,y,edge?"211622":mirror?(x<12?"fff2a5":"56a9bc"):(x<12?"6f8998":"344957"));
+                case "trident":
+                    if (a is >= 8 and < 10.4f && side < 6.8f) return Tone(metal, a < 9 ? 1 : -1, 2);
+                    if (a is >= 9 and < 17 && System.Math.Abs(side - 5.6f) < 1.5f - System.Math.Max(0, a - 14.5f) * .5f) return Tone(metal, side * System.Math.Sign(c) - 5.6f * System.Math.Sign(c), 1.5f);
+                    return a is >= 9 and < 21.5f && side < 1.9f - System.Math.Max(0, a - 17.5f) * .45f ? Tone(metal, c, 1.7f) : null;
+                case "crescent":
+                    float outer = new Vector2(a - 11.5f, c).Length(), inner = new Vector2(a - 16.4f, c).Length();
+                    if (outer < 9 && inner > 7.6f) return outer > 7.6f ? metal[0] : inner < 9 ? metal[3] : Tone(metal, c, 8);
+                    return a is >= 5.5f and < 8 && side < 3 ? Tone(gold, c, 3) : null;
+                case "winter":
+                    bend = (a > 17 ? (22 - a) * .7f : 2.9f) + (a % 4 < 1.4f && a < 17 ? 1.1f : 0);
+                    return a is >= 5 and < 22 && side < bend ? side < .6f ? metal[1] : Tone(metal, c, bend) : null;
+                case "saber":
+                    bend = (a - 4) * (20 - a) * .045f;
+                    return a is >= 4 and < 22 && System.Math.Abs(c + bend) < (a > 17 ? (22.5f - a) * .4f : 1.9f) ? Tone(metal, c + bend, 1.9f) : null;
+                case "rapier":
+                    if (a is >= 5 and < 22 && side < 1.05f) return Tone(metal, c, 1.05f);
+                    float cup = new Vector2(a - 2.4f, c).Length();
+                    return cup is < 4.8f and > 3 ? Tone(gold, c - a + 2, 5) : null;
+                case "thornlash":
+                    bend = 3.4f * System.MathF.Sin((a - 3) * .62f);
+                    if (a is >= 3 and < 21.5f && System.Math.Abs(c - bend) < 1.5f - System.Math.Max(0, a - 17) * .22f) return Tone(metal, c - bend, 1.5f);
+                    return a is > 5 and < 20 && a % 3 < 1 && System.Math.Abs(c - bend) < 2.9f ? metal[0] : null;
+                case "maul":
+                    if (a is < 10 or > 19.5f || side > 7.4f) return null;
+                    if (side < 2.1f && a is > 12 and < 17.6f) return a > 15.5f ? "fff3a8" : a > 13.5f ? "ffb04a" : "e2622f";
+                    return side is > 4.6f and < 5.8f ? Tone(gold, c, 7) : a > 18.3f ? metal[0] : Tone(metal, c - (a - 14) * .5f, 7);
+                case "fang":
+                    bend = 1.6f + (a - 4) * .19f;
+                    return a is >= 4 and < 21 && c > -1.7f - (a - 4) * .04f && c < bend && c < (20.5f - a) * 1.5f - 1 ? c > bend - 1.3f ? metal[0] : Tone(metal, c, 3) : null;
+                case "sting":
+                    bend = -(a - 4) * (a - 4) * .022f;
+                    if (a is < 3.5f or > 21 || System.Math.Abs(c - bend - 2) > 3.3f - (a - 4) * .19f) return null;
+                    return a > 16 ? metal[0] : a % 3 < .8f ? metal[3] : Tone(metal, c - bend - 2, 3);
+                case "starfall":
+                    float limb = new Vector2(a - 4, c).Length();
+                    if (side < 10.4f && a > 8 && limb is > 10.4f and < 13) return side < 2 ? Tone(gold, c, 2) : limb > 12.2f ? metal[0] : Tone(metal, c, 9);
+                    return side < 10 && a is > 7.6f and < 8.7f ? "e9e2ff" : null;
+                default:
+                    if (a is >= 3 and < 5.2f && side < 6.4f || a is >= 5 and < 7 && side is > 4.6f and < 6.6f) return Tone(gold, c, 6);
+                    bend = a > 18 ? (22.4f - a) * .75f : 3.1f;
+                    return a is >= 5 and < 22 && side < bend ? side < .8f ? "ffffff" : Tone(metal, c, bend) : null;
             }
         }
-        if(mirror){for(int k=0;k<4;k++){dot(12+k,7+k,"fffbd0");dot(11-k,14-k,"a7fff1");}dot(12,12,"ffffff");}
-        else {for(int y=8;y<17;y++)dot(12,y,y%2==0?"c9d8e0":"637687");dot(12,5,"ffe08b");}
+        bool onehand = id is "saber" or "fang" or "sting";
+        float haft = id switch { "trident" => 10, "crescent" => 12, "maul" => 11, "starfall" => -9, "winter" => 5, _ => 3.6f };
+        for (int y = 1; y < 23; y++) for (int x = 1; x < 23; x++)
+            {
+                float a = (x - y) * .707f + 8, c = (x + y - 23) * .707f, side = System.Math.Abs(c);
+                string ink = null;
+                if (a > -5.6f && a < haft && side < 1.5f) ink = (int)(a + 9) % 3 == 0 && a < 4 ? wood[3] : Tone(wood, c, 1.5f);
+                if (a is > -6.6f and < -4.2f && side < 1.7f && haft > 0) ink = Tone(gold, c, 1.7f);
+                if ((onehand || id == "winter") && a is >= 2.6f and < 4.8f && side < (onehand ? 4 : 5.6f)) ink = Tone(gold, c, 4);
+                ink = Head(a, c) ?? ink;
+                if (id is "saber" or "winter" && a is >= 2.6f and < 4.6f && side < 1.2f) ink = "5fe6d8";
+                dot(x, y, ink);
+            }
+    }
+
+    static void PaintPlate(string id, System.Action<int, int, string> dot)
+    {
+        for (int y = 1; y < 23; y++) for (int x = 1; x < 23; x++)
+            {
+                float u = x - 11.5f, v = y - 11.5f, side = System.Math.Abs(u);
+                string ink = null;
+                if (id == "sunmirror")
+                {
+                    float r = new Vector2(u, v).Length();
+                    bool ray = r < 11 && (side < 1 || System.Math.Abs(v) < 1 || System.Math.Abs(side - System.Math.Abs(v)) < 1);
+                    if (r < 9.2f || ray) ink = u + v < -5 ? "fff0b0" : u + v < 4 ? "f0b652" : "a8662f";
+                    if (r < 6.9f) ink = u + v < -6 ? "3f7f9d" : u + v < -2 ? "7fc4d4" : u + v < .5f ? "f4ffff" : u + v < 2.5f ? "a9e6e8" : u + v < 6 ? "5ba5bd" : "37708f";
+                }
+                else if (id == "greatshield")
+                {
+                    float half = v < 3 ? 8.6f : 8.6f - (v - 3) * (v - 3) * .115f;
+                    if (System.Math.Abs(v) > 10.6f || side > half) continue;
+                    bool rim = side > half - 1.7f || v < -9;
+                    bool cross = side < 1.2f || System.Math.Abs(v + 3) < 1.2f;
+                    ink = rim ? u < 0 || v < -9 ? "ffd98a" : "a8693a" : cross ? u + v < -1 ? "fff0c0" : "cf8f48"
+                        : u < -4 ? "9db7c6" : u < 0 ? "6f8ba3" : u < 4 ? "4d657f" : "384a63";
+                    if (new Vector2(u, v + 3).Length() < 2.6f) ink = u + v < -3 ? "ffffff" : "e2a24e";
+                }
+                else
+                {
+                    // Pauldrons, gorget, breastplate and a belted fauld.
+                    float half = v < -4 ? 10.4f : v < 4 ? 6.8f - (v + 4) * .18f : 5.6f + (v - 4) * .45f;
+                    if (v is < -8.5f or > 9.5f || side > half || v < -6.5f && side is < 3 or > 9 || v is > -5 and < -3 && side is > 6.9f and < 7.6f) continue;
+                    ink = side > 7 ? v < -6 ? "f2fbff" : u < 0 ? "a8bfcd" : "6d839b"
+                        : u < -4 ? "c9dbe4" : u < -1 ? "98b0c2" : u < 3 ? "6f87a0" : "4a5d78";
+                    if (side < 1 && v < 4) ink = "ffd98a";
+                    if (v is > 3.6f and < 5.4f) ink = u < 0 ? "d9984c" : "8f5733";
+                    if (v > 5.4f && (int)(side + .5f) % 3 == 0) ink = "3a4a63";
+                    if (v is > -7 and < -5 && side < 4) ink = u < 0 ? "ffd98a" : "b97a3e";
+                }
+                dot(x, y, ink);
+            }
     }
 }

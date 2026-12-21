@@ -111,13 +111,34 @@ public partial class Street
 }
 public abstract partial class SatchelScreen
 {
+    /// <summary>A worn sheet with darker, uneven borders.</summary>
+    protected void Parchment(Rect2I area, bool blank = false) => Parchment(board, area, blank);
+    protected static void Parchment(Canvas target, Rect2I area, bool blank = false)
+    {
+        void Mark(int x, int y, int w, string color) => target.FillRect(new(x, y, w, 1), Canvas.Ink(color));
+        string[] tone = blank ? ["55494a", "4a3f43", "3c333a", "5d5150"] : ["dcb676", "cfa465", "b88850", "e6c58a"];
+        for (int y = 0; y < area.Size.Y; y++)
+        {
+            int edge = Math.Min(y, area.Size.Y - 1 - y), at = area.Position.Y + y;
+            int wear = 3 + (y / 3 * 7 + y / 11 * 5) % 5;
+            Mark(area.Position.X, at, area.Size.X, tone[edge < 2 ? 2 : edge < 6 ? 1 : 0]);
+            if (edge < 2) continue;
+            Mark(area.Position.X, at, wear + 3, tone[1]); Mark(area.End.X - wear - 3, at, wear + 3, tone[1]);
+            Mark(area.Position.X, at, wear / 2 + 1, tone[2]); Mark(area.End.X - wear / 2 - 1, at, wear / 2 + 1, tone[2]);
+        }
+        for (int i = 0; i < area.Size.X * area.Size.Y / 260; i++)
+        {
+            int x = 8 + (i * 67 + i * i) % (area.Size.X - 24), y = 6 + i * 29 % (area.Size.Y - 12);
+            Mark(area.Position.X + x, area.Position.Y + y, 3 + i % 6, i % 3 == 0 ? tone[3] : tone[1]);
+        }
+    }
     protected void Pin(int x, int y)
     {
         for (int j = -5; j <= 5; j++)
         {
             int half = 5 - Math.Abs(j);
             Ink(new(x - half, y + j, half * 2 + 1, 1), "321627");
-            if (half > 0) Ink(new(x - half + 1, y + j, half * 2 - 1, 1), "df3842");
+            if (half > 0) Ink(new(x - half + 1, y + j, half * 2 - 1, 1), j < 0 ? "f05250" : "b3283c");
         }
         Ink(new(x - 1, y - 1, 3, 3), "fff2b0");
     }
@@ -130,18 +151,32 @@ public abstract partial class SatchelScreen
         int spanX = chart.Rooms.Max(r => r.X) - minX, spanY = chart.Rooms.Max(r => r.Y) - minY;
         int step = Math.Min(36, Math.Min(220 / (spanX + 1), 136 / (spanY + 1)));
         Vector2I Center(int id) => new(162 + (2 * (rooms[id].X - minX) - spanX) * step / 2, 134 + (2 * (rooms[id].Y - minY) - spanY) * step / 2);
-        Ink(new(44, 62, 237, 144), chart.HasMap ? "cba568" : "55494a");
+        Parchment(new(44, 62, 237, 144), !chart.HasMap);
+        // Shadows first, so no room darkens its neighbour.
+        foreach (var r in chart.Rooms)
+        {
+            int w = Math.Max(2, step / 3);
+            Ink(new(Center(r.Id) - Vector2I.One * (w - 2), Vector2I.One * (2 * w + 1)), chart.HasMap ? "8d6640" : "241c28");
+        }
         foreach (var door in chart.Doors)
         {
             var a = Center(door.A); var b = Center(door.B);
-            Ink(new(Math.Min(a.X, b.X) - 1, a.Y - 1, Math.Abs(a.X - b.X) + 3, 3), "261e29");
-            Ink(new(b.X - 1, Math.Min(a.Y, b.Y) - 1, 3, Math.Abs(a.Y - b.Y) + 3), "261e29");
+            foreach (var (grow, tone) in new[] { (2, "332130"), (1, "a9764a") })
+            {
+                Ink(new(Math.Min(a.X, b.X) - grow, a.Y - grow, Math.Abs(a.X - b.X) + 2 * grow + 1, 2 * grow + 1), tone);
+                Ink(new(b.X - grow, Math.Min(a.Y, b.Y) - grow, 2 * grow + 1, Math.Abs(a.Y - b.Y) + 2 * grow + 1), tone);
+            }
         }
         foreach (var r in chart.Rooms)
         {
             var point = Center(r.Id);
             int w = Math.Max(2, step / 3);
             Rim(new(point.X - w, point.Y - w, 2 * w + 1, 2 * w + 1), "332130", r.Visited || r.Id == chart.Current ? "f2d590" : "957c64");
+            bool seen = r.Visited || r.Id == chart.Current;
+            if (w < 4) continue;
+            Ink(new(point.X - w + 1, point.Y - w + 1, 2 * w - 1, 1), seen ? "fff3c6" : "b39a7c");
+            Ink(new(point.X - w + 1, point.Y - w + 1, 1, 2 * w - 1), seen ? "fff3c6" : "b39a7c");
+            Ink(new(point.X - w + 1, point.Y + w - 2, 2 * w - 1, 2), seen ? "c99a5b" : "6f5a50");
         }
         var here = Center(chart.Current); Pin(here.X, here.Y);
         TextAt(299, 65, title, 15, "ffdb8e");

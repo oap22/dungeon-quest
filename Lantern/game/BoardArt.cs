@@ -1,88 +1,92 @@
 using Godot;
 using System;
 
-/// <summary>One stable wood grain pattern shared by both journal pages.</summary>
+/// <summary>One timber board shared by all menu pages, lit from the upper left.</summary>
 static class BoardArt
 {
     public static Image Paint()
     {
-        var wood = Image.CreateEmpty(480, 270, false, Image.Format.Rgba8);
+        var wood = new Canvas(480, 270);
         var rng = new Random(153);
-        void Block(int x, int y, int w, int h, string hex) =>
-            wood.FillRect(new Rect2I(x, y, w, h), Color.FromHtml(hex));
-        void Rivet(int x, int y)
-        {
-            Block(x - 2, y - 2, 6, 6, "181522");
-            Block(x - 1, y - 2, 4, 5, "8d5938");
-            Block(x - 1, y - 2, 3, 2, "e8bd70");
-        }
-        void Split(int x, int y, int direction)
-        {
-            for (int n = 0; n < 5; n++)
-            {
-                int len = rng.Next(2, 8);
-                if (direction < 0) x -= len;
-                Block(x, y + 2, len, 1, "875436");
-                Block(x, y, len, 2, "271921");
-                if (direction > 0) x += len;
-                y += rng.Next(-1, 2) * 2;
-            }
-        }
+        void Block(int x, int y, int w, int h, string hex) => wood.FillRect(new(x, y, w, h), Canvas.Ink(hex));
 
-        Block(16, 17, 450, 244, "110f19");
-        Block(14, 11, 450, 246, "231822");
-        string[] colors = { "553226", "482a26", "613628", "4f2c25", "583226", "482828" };
+        // The board is a thick slab. Its foot and right side stay in shade.
+        Block(15, 13, 455, 251, "150e17");
+        Block(17, 250, 451, 12, "3b2121");
+        Block(17, 256, 451, 1, "4f2d25");
+        Block(17, 261, 451, 1, "24151b");
+        Block(462, 15, 6, 244, "2e1b1f");
+        for (int x = 40; x < 460; x += 61) Block(x + rng.Next(20), 257, 2, 5, "20131a");
+        Block(13, 10, 451, 246, "1d131c");
+        string[] colors = ["5a3428", "522f27", "603829", "553127", "5c3528", "502e27"];
         for (int i = 0; i < 6; i++)
         {
-            int y = 14 + 40 * i;
-            int x = 16 + rng.Next(3);
-            int end = 462 - rng.Next(3);
-            Block(x, y, end - x, 39, colors[i]);
-            Block(x, y, end - x, 2, "936044");
-            Block(x, y + 36, end - x, 3, "301c20");
-            for (int j = 0; j < 86; j++)
+            int y = 12 + 40 * i, h = i < 5 ? 40 : 42;
+            var tone = Canvas.Ink(colors[i]);
+            Block(15, y, 447, h, colors[i]);
+            // Long fibres follow the plank. Short ones would read as noise.
+            for (int j = 0; j < 30; j++)
             {
-                int u = rng.Next(x, end - 32), v = y + 2 * rng.Next(1, 18);
-                Block(u, v, 2 * rng.Next(2, 16), 2, j % 3 == 0 ? "693c2b" : "462626");
+                int u = rng.Next(10, 440), v = y + rng.Next(4, h - 5), n = rng.Next(18, 90);
+                var ink = tone.Lerp(Canvas.Ink(j % 3 == 0 ? "8b5638" : "2b1820"), .22f);
+                wood.FillRect(new(u, v, Math.Min(n, 462 - u), 1), ink);
             }
-            Split(34, y + 13, 1); Split(446, y + 28, -1);
-            int knot = rng.Next(218, 234);
-            Block(knot - 5, y + 21, 14, 6, "74432e");
-            Block(knot - 7, y + 21, 14, 4, "301d21");
-            Block(knot - 4, y + 20, 8, 2, "482623");
-        }
-        // Splits run along the grain, branching near worn seams.
-        foreach (var (x, y) in new[] { (176, 30), (250, 45), (217, 88), (376, 62), (214, 157), (219, 204), (369, 238) })
-        {
-            Split(x, y, 1);
-            Split(x + 12, y - 3, 1);
-            Block(x + 7, y - 2, 4, 4, "2b1a1c");
-        }
-        foreach (int x in new[] { 18, 444 })
-        {
-            Block(x, 13, 17, 242, "281a20");
-            Block(x + 2, 13, 13, 239, "76432d");
-            Block(x + 2, 15, 2, 235, "bd8050");
-            for (int j = 0; j < 22; j++) Block(x + 4 + rng.Next(5) * 2, rng.Next(21, 228), 2, rng.Next(3, 20), "543026");
-            foreach (int y in new[] { 18, 121, 231 })
+            // Fibres part around a knot.
+            int knot = new[] { 214, 100, 224, 120, 226, 300 }[i], mid = y + 20;
+            for (int j = -5; j <= 5; j++)
             {
-                int left = x < 100 ? x - 2 : x - 4;
-                Block(left, y, 22, 20, "1b1722");
-                Block(left + 1, y, 20, 17, "45404a");
-                Block(left + 2, y, 18, 2, "81726a");
-                Block(left + 2, y + 13, 18, 3, "302d38");
-                Rivet(left + 10, y + 8);
+                int half = (int)(Math.Sqrt(25 - j * j) * 2.2);
+                Block(knot - half, mid + j, half * 2, 1, j < 0 ? "6d422e" : "452720");
+                if (Math.Abs(j) < 4) Block(knot - half + 4, mid + j, Math.Max(1, half * 2 - 8), 1, j < 0 ? "3c2220" : "5b3527");
+                if (Math.Abs(j) < 2) Block(knot - 2, mid + j, 5, 1, "24141b");
             }
+            Block(15, y, 447, 1, "95613f");
+            Block(15, y + 1, 447, 1, "754632");
+            Block(15, y + h - 3, 447, 1, "3c2220");
+            Block(15, y + h - 2, 447, 2, "20131a");
         }
-        // Dark leather insets leave visible timber between compartments.
-        Block(36, 218, 407, 24, "291c20");
-        Block(36, 219, 407, 1, "955c36");
-        // Inlaid brass stops on the lower rail.
-        foreach(int x in new[]{42,436}){
-            Block(x-3,229,7,1,"815137");
-            Block(x-1,227,3,5,"a86c3e");
-            Block(x,227,1,3,"ffda83");
+        // The lower rail is carved in, with brass stops at its ends.
+        Block(36, 218, 407, 24, "271a20");
+        Block(36, 218, 407, 3, "140d15");
+        Block(36, 241, 407, 1, "99623f");
+        foreach (int x in new[] { 42, 436 })
+        {
+            Block(x - 3, 229, 7, 1, "815137");
+            Block(x - 1, 227, 3, 5, "a86c3e");
+            Block(x, 227, 1, 3, "ffda83");
         }
-        return wood;
+        // Rounded posts throw a shadow on the planks beside them.
+        string[] post = ["2a1a1f", "c08a58", "a56c43", "8c5636", "82502f", "7a4a31", "6c402d", "5b3428", "482923", "2e1a1f"];
+        foreach (int x in new[] { 15, 443 })
+        {
+            for (int i = 0; i < 18; i++) Block(x + i, 11, 1, 244, post[Math.Min(9, i < 3 ? i : 2 + (i - 2) / 2)]);
+            for (int j = 0; j < 26; j++)
+            {
+                int u = x + 3 + rng.Next(12), v = rng.Next(20, 226);
+                Block(u, v, 1, rng.Next(8, 26), j % 2 == 0 ? "5d3729" : "9b6440");
+            }
+            Block(x, 11, 18, 1, "d09a64");
+            if (x < 100)
+                for (int i = 0; i < 5; i++) for (int y = 12; y < 252; y++)
+                        wood.Tint(x + 18 + i, y, Canvas.Ink("0b0914"), .5f - i * .1f);
+            foreach (int y in new[] { 17, 121, 231 }) Strap(x - 3, y);
+        }
+        void Strap(int x, int y)
+        {
+            Block(x + 2, y + 3, 23, 19, "120c14");
+            Block(x, y, 24, 19, "17131f");
+            Block(x + 1, y + 1, 22, 17, "4c4a58");
+            Block(x + 1, y + 1, 22, 1, "a09a9c");
+            Block(x + 1, y + 2, 1, 15, "7d7a84");
+            Block(x + 22, y + 2, 1, 16, "2f2e3b");
+            Block(x + 1, y + 15, 22, 3, "302f3c");
+            Block(x + 9, y + 6, 7, 7, "1c1824");
+            Block(x + 9, y + 5, 6, 6, "8d5938");
+            Block(x + 9, y + 5, 5, 4, "d29a58");
+            Block(x + 10, y + 5, 2, 2, "ffe9ae");
+        }
+        // A lit upper edge finishes the slab.
+        Block(33, 10, 410, 1, "c08a58");
+        return wood.Image;
     }
 }
