@@ -241,7 +241,7 @@ public partial class Room : SatchelScreen
         Stamp("fire",46,50,new((int)(clock*12)%12*40,0,40,32));
         Person("Bram","02",240,94);
         Actor("01",179,94);
-        if(!visit.Quest && visit.Time<1.2f && visit.Scene==Visit.Beat.Free)
+        if(visit.Scene==Visit.Beat.Wave)
         {
             int lift=(int)MathF.Round(10*MathF.Sin(MathF.PI*Math.Clamp((visit.Time-.1f)/.95f,0,1)));
             Stamp("wave",240,55,new(lift*26,0,26,24));

@@ -4,7 +4,7 @@ using System.Numerics;
 public sealed partial class Visit
 {
     public enum Place { Bridge, Green, Inn, Mill, Store, Bakery, Apothecary }
-    public enum Beat { Arrival, Splash, NellaApproach, Greeting, Part, Free, Depart }
+    public enum Beat { Arrival, Splash, NellaApproach, Greeting, Part, Free, Wave, Approach, Depart }
     public Place Map { get; private set; }
     public Beat Scene { get; private set; }
     public Vector2 Feet { get; private set; }=new(53,235);
@@ -70,6 +70,13 @@ public sealed partial class Visit
         if(Mill.ChangingRoom){Mill.Arrive();return;}
         if(Mill.Leaving)Mill.ReturnToRoad();
         Map=destination;Feet=landing;Facing=direction;
+        // Frame both the door and the bar under black. The fade finishes
+        // before the wave clock starts, so Bram's hand is visible throughout.
+        if(Map==Place.Inn && !entered && !Quest){
+            Camera=Vector2.Zero;
+            Next(Beat.Wave);
+            return;
+        }
         Next(Beat.Free);
         Follow(1);
     }
@@ -210,6 +217,13 @@ public sealed partial class Visit
                 Camera=new(185+26*Ease(Time/1.5f),67);
                 if(NellaFeet.X>=716)Next(Beat.Free);
                 return;
+            case Beat.Wave:
+                if(Time>=1.2f)Next(Beat.Approach);
+                return;
+            case Beat.Approach:
+                Move(new(240,Math.Max(138,Feet.Y-dt*65)));
+                if(Feet.Y<=138){Moving=false;Next(Beat.Free);}
+                return;
             case Beat.Depart:
                 var focus=Vector2.Clamp(StrangerFeet-new Vector2(240,138),new(0,0),new(192,120));
                 Camera=Vector2.Lerp(Camera,Time<8.2f?focus:Vector2.Clamp(Feet-new Vector2(240,138),Vector2.Zero,new(192,120)),blend);
@@ -320,7 +334,7 @@ public sealed partial class Visit
             if(p.X>=240 && p.X<=282 && p.Y>=550)return;
             foreach(var resident in residents)if(Contact(p,resident))return;
         }
-        if(Scene==Beat.Arrival)Distance+=Vector2.Distance(Feet,p);
+        if(Scene is Beat.Arrival or Beat.Approach)Distance+=Vector2.Distance(Feet,p);
         Moving|=Feet!=p;
         Feet=p;
     }

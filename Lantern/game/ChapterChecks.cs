@@ -136,9 +136,28 @@ public partial class Room
         legacy.Remove("Heard");
         legacy.Remove("Items");
         Check(Visit.Resume(legacy.ToJsonString()).Heard.Count==0,"legacy save");
-        Walk(545,235);Use("Tavern");
-        Check(visit.Map==Visit.Place.Inn && visit.Feet.Y==254 && visit.Heard.Count==0,"free inn entry");
-        Walk(240,140);Use("Bram");
+        Walk(545,235);
+        Check(visit.Target=="Tavern","tavern door");
+        Tick(1,default,true);Shot("Tavern");
+        for(int i=0;i<120 && visit.Transitioning;i++){
+            var before=visit.Map;
+            Tick();
+            if(before!=visit.Map){
+                Render();
+                Check(visit.Darkness==1 && frame.GetPixel(240,130)==Colors.Black,"inn under black");
+            }
+        }
+        Check(visit.Map==Visit.Place.Inn && visit.Scene==Visit.Beat.Wave && visit.Time==0
+            && visit.Darkness==0 && visit.Camera==V.Zero,"wave starts after fade");
+        Tick(34);Shot("wave");
+        Check(visit.Scene==Visit.Beat.Wave && visit.Feet.Y==254,"wait for Bram");
+        Tick(90);Shot("walk-up");
+        Check(visit.Scene==Visit.Beat.Approach && visit.Moving && visit.Feet.Y is >138 and <254,"approach");
+        Tick(100);Shot("bar");
+        Check(!visit.Locked && visit.Feet.Y==138 && visit.Heard.Count==0 && visit.Target=="Bram","wait for A");
+        Use("Bram");
+        Walk(240,347);Use("Door");Use("Tavern");
+        Check(visit.Feet.Y==254 && !visit.Locked,"no repeat wave after greeting");
         Walk(240,300);Walk(600,300);Walk(600,138);Tick(30);Shot("booth");Use("Stranger");
         Check(visit.Quest && !visit.Armed,"quest");
         Check(visit.Heard.SequenceEqual(new[]{Visit.Lead.Window,Visit.Lead.Mill,Visit.Lead.Weapon}),"key dialogue");
