@@ -25,7 +25,7 @@ public partial class Room
         // Round relative to the same camera sample, once, at the foot pivot.
         int x=(int)Math.Round(visit.Feet.X-visit.Camera.X)+cx;
         int y=(int)Math.Round(visit.Feet.Y-visit.Camera.Y)+cy;
-        if(visit.Armed){
+        if(visit.Armed && !(visit.BesideLocal && visit.Line!="")){
             DrawEquipped(x-cx,y-cy);
             return;
         }
@@ -176,7 +176,28 @@ public partial class Room
             if(x>=0 && x<480 && y>=0 && y<270)
                 frame.SetPixel(x,y,frame.GetPixel(x,y).Lerp(new Color("c5e5f2"),amount));
         }
-        if(visit.Progress.Still || visit.Progress.Blessed)return;
+        bool restored=visit.Progress.Blessed;
+        if(restored){
+            // Leave the homecoming and the first daylight minute clear.
+            if(visit.Progress.Farewell<5 || morningClock%265<120)return;
+            float shower=Math.Clamp(Math.Min(morningClock%265-120,265-morningClock%265)/24,0,1);
+            for(int j=0;j<(int)(105*shower);j++){
+                int y=(int)((clock*93+137*j)%272);
+                int x=(int)((clock*11+j*57)%480);
+                Drop(x,y,.39f);Drop(x,y+1,.23f);
+            }
+            return;
+        }
+        if(visit.Progress.Still)return;
+        if(visit.Progress.Area is "greyhold" or "glacier" or "frostroad" or "watch"){
+            int flakes=visit.Progress.Taken.Contains("glacier:Relic of Winter")?68:244;
+            for(int j=0;j<flakes;j++){
+                int y=(int)((clock*(19+j%19)+j*83+540-cy)%270);
+                int x=(int)((clock*(7+j%13)+j*41+970-cx+7*Math.Sin(clock+j))%480);
+                Drop(x,y,.75f);if(j%3==0)Drop(x+1,y,.55f);
+            }
+            return;
+        }
         if(visit.Fallen>=2){
             float flash=clock%11;
             bool lightning=visit.Fallen>=3 && (flash<.08f || flash is >.19f and <.24f);

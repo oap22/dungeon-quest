@@ -83,7 +83,10 @@ public partial class Room
     void Portrait(string name,int x,int y,Image target=null)
     {
         target??=frame;
-        string id=name switch {"Oswin"=>"keeper","Mari"=>"03","Stranger"=>"hood","Bram"=>"02","Pip"=>"08","Nella"=>"05","Farmer"=>"15",_=>"idle-s"};
+        string id=name switch {
+            "Hilda"=>"15","Freya"=>"06","Iris" or "Elowen"=>"12","Zahra"=>"05",
+            "Maren" or "Oren"=>"03","Auren"=>"hood","Eirik"=>"07",
+            "Oswin"=>"keeper","Mari"=>"03","Stranger"=>"hood","Bram"=>"02","Pip"=>"08","Nella"=>"05","Farmer"=>"15",_=>"idle-s"};
         var face=art["face"+id];
         target.BlendRect(art["cameo"],new(0,0,49,49),new(x-24,y-24));
         for(int j=-18;j<=18;j++){
@@ -93,7 +96,7 @@ public partial class Room
     }
     void PreparePortraits()
     {
-        foreach(var id in "keeper 03 hood 02 08 05 15 idle-s".Split()){
+        foreach(var id in "keeper 03 hood 02 08 05 06 07 12 15 idle-s".Split()){
             var im=art[id].GetRegion(new(12,id=="08"?10:2,24,24));
             im.Resize(48,48,Image.Interpolation.Nearest);
             art["face"+id]=im;

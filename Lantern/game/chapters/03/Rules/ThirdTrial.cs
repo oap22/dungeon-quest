@@ -29,6 +29,7 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
         if(Nerath)return Hook();
         return false;
     }
+    internal override void Collected()=>World.ThirdFarewell(Species);
     internal override void Start(bool cleared)
     {
         if(cleared||Species=="")return;

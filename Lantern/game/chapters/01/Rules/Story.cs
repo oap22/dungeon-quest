@@ -62,6 +62,8 @@ public sealed partial class Visit
             if(AldrenFallen)entries.Add("The mill turns again. The water is clear.");
             if(MetPip)
                 entries.Add("Nella brought only half the usual bread to the inn.");
+            if(Progress.InsigniaReturned)entries.Add("Hilda remembered every soldier of Eirik's company.");
+            else if(Progress.Taken.Contains("glacier:Frostwalker Greaves"))entries.Add("Silver wings on the collars of Eirik's company.");
             if(Progress.Historian)entries.Add("Zahra recorded how King Azhar gave a child his last water.");
             if(Known.HasFlag(Clue.Bread)) entries.Add("The same grain yields half the flour.");
             if(Known.HasFlag(Clue.Water)) entries.Add("Only crops fed by mill water are failing.");

@@ -57,7 +57,7 @@ public sealed partial class Visit
         Challenge.Collected();
         if(h.Guardian!="" && Fallen==6 && SixRelics){
             Say("Voice","Come home.");
-            Advance();
+            if(Line=="")Advance();
         }
         if(h.Guardian=="Caelan")StartWalk(true);
     }

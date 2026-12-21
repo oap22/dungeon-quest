@@ -10,7 +10,7 @@ public partial class Room : SatchelScreen
     Visit visit = new();
     ImageTexture screen;
     int cx,cy;
-    float clock;
+    float clock,morningClock;
     readonly Image[] idle=new Image[8], jog=new Image[8];
     bool talk, stickHeld, attackDown, guardDown, attack;
     public override void _Notification(int what)
@@ -130,6 +130,7 @@ public partial class Room : SatchelScreen
         StepPlayer(dt,move,aim);
         select=0;talk=false;
         clock+=dt;
+        morningClock=visit.Progress.Farewell==5?morningClock+dt:0;
         Checkpoint(dt);
         Score();
         Render(); screen.Update(frame);

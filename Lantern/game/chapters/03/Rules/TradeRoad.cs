@@ -2,6 +2,30 @@ using System;
 
 public sealed partial class Visit
 {
+    internal void ThirdFarewell(string name)
+    {
+        switch(name){
+            case "Commander Eirik":
+                Say("Eirik","My shield... turn it outwards. Nothing must reach her.");
+                Say("Traveller","The same silver wing on every collar.");
+                break;
+            case "Nerath":
+                Say("Nerath","I held back the sea for so long. Then I slept, and all her tides came in at once.");
+                Say("Nerath","Take this. The shore belongs to them again.");
+                break;
+            case "Azhar":
+                Say("Azhar","Even now, they kneel.");
+                Say("Azhar","Rise, my friends. I have kept you waiting long enough.");
+                Say("Azhar","Let the water flow. Leave the crown.");
+                break;
+            case "Ylvara":
+                Say("Traveller","There are others up there. Flying in the lights.");
+                Say("Traveller","She's going home.");
+                break;
+            default:return;
+        }
+        Advance();
+    }
     static partial void RegisterThird()
     {
         country["crossroads"]=country["crossroads"] with {North="junction"};

@@ -67,6 +67,12 @@ public partial class Room
             Label("INN",x-9,y-32,"gold");
             Oval(x+13,y-9,5,6,"ffac47");Oval(x+13,y-10,3,4,"fff6ae");
         }
+        if(visit.Progress.Area=="greyhold"){
+            Person("Hilda","15",312,286);
+            Person("Oren","03",454,211);
+            if(visit.Progress.InsigniaReturned)
+                for(int i=0;i<5;i++)Diamond(294+i*8-cx,298-cy,"c1e3fa");
+        }
         if(visit.Local!=""){
             if(visit.Local=="Iris"){
                 int x=531-cx,y=250-cy;
@@ -82,6 +88,10 @@ public partial class Room
                 int x=526-cx,y=245-cy;
                 Oval(x,y,22,8,"685446");Box(x-17,y-12,34,13,"c7995f");
                 Box(x-10,y-43,14,30,"c5a776");Oval(x-4,y-50,8,10,"deb875");
+                if(visit.Progress.Taken.Contains("tomb:Relic of Memory")){
+                    Oval(x,y+4,30,7,"216680");Oval(x,y+3,25,4,"46a7ae");
+                    for(int i=0;i<5;i++)Box(x+7,y-29+(int)(visit.Time*20+i*7)%31,2,3,"bdffff");
+                }
                 Stroke(x,y-40,x+14,y-31,5,"e6c590");Oval(x+15,y-25,5,6,"cead77");Box(x+10,y-21,10,10,"bd935c");
             }
             Person(visit.Local,visit.Local switch{"Maren"=>"03","Zahra"=>"05","Iris"=>"12","Freya"=>"06",_=>"07"},498,285);

@@ -32,7 +32,7 @@ public sealed partial class Visit
             if(LastTarget() is {Length:>0} end)return end;
             string night=NightTarget();
             if(night!="")return night;
-            if(BesideLocal)return Local;
+            if(BesideLocal)return Resident;
             string hidden="";
             SecretTarget(ref hidden);
             if(hidden!="")return hidden;
@@ -413,6 +413,12 @@ public sealed partial class Visit
     void Move(Vector2 p)
     {
         if(Map==Place.Country?!Current.Open(p):!Walkable(Map,p))return;
+        if(Map==Place.Country){
+            // Allow a traveller saved inside an older non-solid resident to step away.
+            bool Blocks(Vector2 npc)=>Contact(p,npc) && Vector2.DistanceSquared(p,npc)<Vector2.DistanceSquared(Feet,npc);
+            if(Local!="" && Blocks(new(498,285)))return;
+            if(Progress.Area=="greyhold" && (Blocks(new(312,286)) || Blocks(new(454,211))))return;
+        }
         if(Map==Place.Inn){
             foreach(var guest in patrons)if(Contact(p,guest))return;
             if(Contact(p,new(324,ServerY)))return;

@@ -71,6 +71,9 @@ public sealed partial class Visit
            Map!=Place.Country && Progress.Area!="")
             throw new System.IO.InvalidDataException("Invalid road or settlement");
         if(Progress.ElowenBottle && !Progress.Visited.Contains("elderhollow"))throw new System.IO.InvalidDataException("Invalid bottle");
+        if(Progress.InsigniaReturned && (!Progress.Visited.Contains("greyhold") ||
+            !Progress.Taken.Contains("glacier:Relic of Winter") || !Progress.Taken.Contains("glacier:Frostwalker Greaves")))
+            throw new System.IO.InvalidDataException("Invalid insignia return");
         if(Progress.Historian && !Progress.Visited.Contains("sunhaven") ||
            Progress.Lighthouse && (!Progress.Visited.Contains("shoals") || !Progress.Taken.Contains("undertow:Tidehook")))
             throw new System.IO.InvalidDataException("Invalid regional history");
