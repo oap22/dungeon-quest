@@ -4,7 +4,7 @@ A traveller walks into town in the rain. A stranger in the tavern promises treas
 
 Dungeon Quest is a solo, top-down action RPG and a reinforcement learning environment. The campaign is handcrafted. The research question is whether an agent can learn in generated adventures and finish that campaign without seeing it during training.
 
-**Current state** — The [playable town](Lantern/README.md) has three streets, 15 buildings and 17 residents. Press View or Tab once for the V5 course and twice for the Lantern Vault three-crab mini-boss fight. Three presses from town enter Gloam Gallery for shield reflection practice.
+**Chapter One** starts at the Willowbrook title screen. [Play the chapter](Lantern/README.md) through the tavern, village green and old mill to the sealed gate in Gloam Gallery. You can walk back to town. The separate combat practice scene remains available for development.
 
 ## Start here
 

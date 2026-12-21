@@ -1,6 +1,31 @@
-# Lantern Rain town playtest
+# Chapter One · The Failing Harvest
 
-Launch Play.command on the Mac. The prepared playtest includes Godot .NET 4.5.1 and the arm64 .NET 8 runtime. Connect the Xbox controller before or after launching. The bottom hint switches when Godot detects a controller.
+Open Play.command in the prepared Mac folder. Select New Game with Enter, A or a click. Move with WASD, arrows or the left stick. Use E or A to talk, enter, advance and confirm. Select replies with up and down. J or Y opens the journal.
+
+Cross the bridge, enter the tavern and walk around the long table to the stranger by the right window. Exit south and continue east. The bakery and apothecary are optional. Oswin’s shop faces the docks south of the bakery. Walk around the building to its river side. Take the plank bridge north between the shops, pass the farmer and follow the track upstream.
+
+Walk through the mill and down the north stairs. Hold north against the sled until the diamonds meet. Wait for the lift, cross east, collect the chart and enter the north arch. Continue through Lantern Vault to Gloam Gallery. The sealed gate ends the current route. Retrace your steps south to go home. No enemies or victory state are active.
+
+Continue resumes the latest readable chapter save. Load Game offers area checkpoints and the autosave. These local files are separate from practice saves. New Game replaces the autosave once the arrival finishes and replaces each area checkpoint when you enter that area. The shop counters are short interactions. Prices and quantities are temporary. Food and medicine are carried only.
+
+## Developer checks
+
+With Godot mono 4.5.1 and .NET 8 in runtime, run from Lantern.
+
+```sh
+source env.sh
+dotnet build game
+dotnet run --project checks
+mkdir -p shots/chapter
+LANTERN_CHAPTER_TEST="$PWD/shots/chapter" ./Play.command --headless --quit-after 3
+LANTERN_TITLE_TEST=yes ./Play.command --headless --quit-after 3
+```
+
+Check the PASS lines. The chapter check drives shared movement through the route, attempts to bypass the map, saves in the gallery and returns to the green. Both checks use temporary saves. Keep the campaign and its captures outside training.
+
+## Separate town practice scene
+
+Use `./Play.command res://Street.tscn` for the original practice controls below.
 
 Tap to face, hold to run, release to idle. Explore Bell Street, Lantern Row and Dock Street. Use Fountain Lane or the outer alleys to cross between them. Walk close to a resident to talk. Eight keep their posts and nine roam, including four children. Restart to vary their routes. The first launch uses seed 47 for repeatable comparisons. Buildings are exteriors only.
 
@@ -72,7 +97,7 @@ For example, to slow the courier, lower Ren’s pace from 32 pixels per second i
 
 ## Local development
 
-Run from the source Lantern directory. The local runtime symlink points to a sibling runtime directory with the SDK, dotnet host and Godot_mono.app. Use source env.sh, dotnet build game, dotnet run --project checks and LANTERN_TEST=yes ./Play.command --headless --quit-after 5. Check for the PASS line. The smoke check directly supplies button events and drives directional simulation inputs. It does not exercise physical hardware. To capture, set LANTERN_CAPTURE to an existing absolute folder, run Play.command headless, and use preview.swift on shots/ with the desired destination directory as its first argument.
+Run from the source Lantern directory. The local runtime symlink points to a sibling runtime directory with the SDK, dotnet host and Godot_mono.app. Use source env.sh, dotnet build game, dotnet run --project checks and LANTERN_TEST=yes ./Play.command --headless --quit-after 5 res://Street.tscn. Check for the PASS line. The smoke check directly supplies button events and drives directional simulation inputs. It does not exercise physical hardware. To capture, set LANTERN_CAPTURE to an existing absolute folder, run Play.command headless, and use preview.swift on shots/ with the desired destination directory as its first argument.
 
 ## Rebuild the playtest from a checkout
 

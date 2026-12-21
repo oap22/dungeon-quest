@@ -1,0 +1,300 @@
+using System;
+using System.Numerics;
+
+public sealed partial class Visit
+{
+    public enum Place { Bridge, Green, Inn, Mill }
+    public enum Beat { Arrival, Splash, NellaApproach, Greeting, Part, Free, Wave, Approach, Look, Hold, Return, Depart }
+    public Place Map { get; private set; }
+    public Beat Scene { get; private set; }
+    public Vector2 Feet { get; private set; }=new(53,235);
+    public Vector2 Camera { get; private set; }=new(0,38);
+    public string Facing { get; private set; }="e";
+    public float Distance { get; private set; }
+    public bool Moving { get; private set; }
+    public float Time { get; private set; }
+    public float Notice { get; private set; }
+    public bool Locked => Transitioning || Scene!=Beat.Free || Line.Length>0 || Journal;
+    bool entered;
+    public string Target {
+        get {
+            if(Locked)return "";
+            bool Near(float x,float y,float r=35)=>Vector2.Distance(Feet,new(x,y))<=r;
+            if(Map==Place.Bridge){
+                if(Near(544,201,48))return "Tavern";
+                if(Near(491,254))return "Pip";
+            }
+            if(Map==Place.Green){
+                if(Near(208,510,41))return "Oswin";
+                if(Near(585,273,36))return "Mari";
+                if(Near(190,272,26))return "Bakery";
+                if(Near(387,34,44))return "Mill road";
+                if(Near(340,110,29))return "Corn";
+                if(Near(166,306,42))return "Nella";
+                if(Near(385,104))return "Farmer";
+                if(Near(431,122,31))return "Wheat";
+            }
+            if(Map==Place.Inn){
+                if(!Quest && Near(600,132,39))return "Stranger";
+                if(Near(240,130))return "Bram";
+                if(Near(240,349,37))return "Door";
+            }
+            return "";
+        }
+    }
+    void Next(Beat beat){Scene=beat;Time=0;}
+    public bool Transitioning => travelTime>0;
+    public bool Sliding => Transitioning && !door;
+    public float Slide => Ease(1-travelTime/SlideDuration);
+    public float Darkness => !Transitioning || !door ? 0 :
+        Ease((.36f-Math.Abs(travelTime-.36f))/.30f);
+    const float SlideDuration=.56f;
+    float travelTime;
+    bool door;
+    Place destination;
+    Vector2 landing;
+    string direction;
+    void Transfer(Place map,Vector2 where,string facing)
+    {
+        destination=map;landing=where;direction=facing;
+        // Only the connected outdoor maps share a scrolling boundary.
+        door=(Map,map) is not ((Place.Bridge,Place.Green) or (Place.Green,Place.Bridge));
+        travelTime=door ? .72f:SlideDuration;
+        Moving=false;
+    }
+    void Arrive()
+    {
+        Map=destination;Feet=landing;Facing=direction;
+        Next(Beat.Free);
+        Follow(1);
+        if(Map==Place.Inn && !entered){
+            entered=true;Camera=Vector2.Zero;Next(Beat.Wave);
+        }
+    }
+    void Enter()=>Transfer(Place.Inn,new(240,254),"n");
+    void Exit()=>Transfer(Place.Bridge,new(544,226),"s");
+    static float Ease(float t){t=Math.Clamp(t,0,1);return t*t*(3-2*t);}
+    public Vector2 StrangerFeet=>Glide(Time);
+    internal static Vector2 Glide(float t)
+    {
+        // Lift from the seat, clear the table's left edge, then arc into the aisle.
+        if(t<.5f)return new(600,103-9*Ease(t/.5f));
+        // Match the speed into and out of each bend so the hem keeps drifting.
+        if(t<1.1f){
+            float u=(t-.5f)/.6f;
+            return new(600-42*u*u*(2-u),94);
+        }
+        if(t<1.37f){
+            float a=(t-1.1f)*MathF.PI/.54f;
+            return new(558-12*MathF.Sin(a),106-12*MathF.Cos(a));
+        }
+        if(t<1.58f)return new(546,106+15*(t-1.37f)/.21f);
+        if(t<1.89f){
+            float a=(t-1.58f)*MathF.PI/.62f;
+            return new(530+16*MathF.Cos(a),121+16*MathF.Sin(a));
+        }
+        if(t<4.9f)return new(530-266*(t-1.89f)/3.01f,137);
+        if(t<5.3f){
+            float a=(t-4.9f)*MathF.PI/.8f;
+            return new(264-24*MathF.Sin(a),161-24*MathF.Cos(a));
+        }
+        return new(240,161+(t-5.3f)*100);
+    }
+    // Nella steps between Bram and the puddle and stops facing the traveller.
+    static readonly Vector2 Delivery=new(580,222),GreetingSpot=new(444,235);
+    public Vector2 NellaFeet {
+        get {
+            if(Scene==Beat.Greeting)return GreetingSpot;
+            if(Scene==Beat.Part){
+                float d=Math.Max(0,Time-.16f)*105;
+                return GreetingSpot+new Vector2(d,-5*Ease(d/45));
+            }
+            if(Scene!=Beat.NellaApproach)return Delivery;
+            float u=Math.Clamp((Time-.12f)/1.52f,0,1);
+            // Ease the first and last stride, keeping a steady pace between them.
+            float progress=u<.1f?5*u*u:u>.9f?.9f-5*(1-u)*(1-u):u-.05f;
+            float dx=(Delivery.X-GreetingSpot.X)*progress/.9f;
+            return new(Delivery.X-dx,Delivery.Y+8*Ease(dx/38)+5*Ease((dx-95)/41));
+        }
+    }
+    void Follow(float weight)
+    {
+        Vector2 target=Map switch {
+            Place.Inn=>Vector2.Clamp(Feet-new Vector2(240,138),new(-216,0),new(192,120)),
+            Place.Green=>Vector2.Clamp(Feet-new Vector2(240,160),Vector2.Zero,new(320,370)),
+            _=>Vector2.Clamp(Feet-new Vector2(195,168),Vector2.Zero,new(240,90))
+        };
+        Camera=Vector2.Lerp(Camera,target,weight);
+    }
+    public void Step(float dt,Vector2 input,bool talk,int select=0,bool journal=false)
+    {
+        if(Transitioning){
+            travelTime=Math.Max(0,travelTime-dt);
+            if(Map!=destination && travelTime<=(door ? .36f:0))Arrive();
+            return;
+        }
+        if(Map==Place.Mill){
+            if(Journal){if(talk||journal)Journal=false;return;}
+            if(journal){Journal=true;return;}
+            Mill.Update(dt,input);
+            if(Mill.Leaving){
+                Mill.ReturnToRoad();
+                Transfer(Place.Green,new(387,64),"s");
+            }
+            return;
+        }
+        if(Map==Place.Inn){
+            float next=(ServiceTime+dt)%7;
+            if(!Contact(Feet,new(324,ServerAt(next))))ServiceTime=next;
+        }
+        Moving=false;Notice=Math.Max(0,Notice-dt);
+        if(Journal){if(talk||journal)Journal=false;return;}
+        if(Line.Length>0){
+            if(Options.Length>0)Selected=(Selected+select+Options.Length)%Options.Length;
+            if(talk){if(Options.Length>0)ReplyTo(Selected);else Advance();}
+            return;
+        }
+        Time+=dt;
+        float blend=1-MathF.Exp(-dt*8);
+        switch(Scene){
+            case Beat.Arrival:
+                Move(new(Math.Min(406,Feet.X+dt*83),235));
+                Follow(blend);
+                if(Feet.X>=406){Follow(1);Outside();}
+                return;
+            case Beat.Splash:
+                if(Time>=1.2f){Next(Beat.Free);Advance();}
+                return;
+            case Beat.NellaApproach:
+                Camera=new(211-26*Ease(Time/1.7f),67);
+                if(Time>=1.78f){Next(Beat.Greeting);Advance();}
+                return;
+            case Beat.Part:
+                Camera=new(185+26*Ease(Time/1.5f),67);
+                if(NellaFeet.X>=716)Next(Beat.Free);
+                return;
+            case Beat.Wave:
+                if(Time>=1.2f)Next(Beat.Approach);
+                return;
+            case Beat.Approach:
+                Move(new(240,Math.Max(138,Feet.Y-dt*65)));
+                if(Feet.Y<=138){Next(Beat.Free);Welcome();}
+                return;
+            case Beat.Look:
+                Camera=new(192*Ease(Time/1.35f),0);
+                if(Time>=1.35f)Next(Beat.Hold);
+                return;
+            case Beat.Hold:
+                if(Time>=1.7f)Next(Beat.Return);
+                return;
+            case Beat.Return:
+                Camera=new(192*(1-Ease(Time/1.35f)),0);
+                if(Time>=1.35f)Next(Beat.Free);
+                return;
+            case Beat.Depart:
+                var focus=Vector2.Clamp(StrangerFeet-new Vector2(240,138),new(0,0),new(192,120));
+                Camera=Vector2.Lerp(Camera,Time<8.2f?focus:Vector2.Clamp(Feet-new Vector2(240,138),Vector2.Zero,new(192,120)),blend);
+                if(Time>=9.05f){Next(Beat.Free);Quest=true;Notice=5;}
+                return;
+        }
+        if(journal){Journal=true;return;}
+        if(talk && Target!=""){Speak();return;}
+        if(input.LengthSquared()>=.04f){
+            Facing=Math.Abs(input.X)>Math.Abs(input.Y)?input.X>0?"e":"w":input.Y>0?"s":"n";
+            var delta=Vector2.Normalize(input)*(dt*92);
+            Move(new(Feet.X+delta.X,Feet.Y));
+            Move(new(Feet.X,Feet.Y+delta.Y));
+        }
+        if(Map==Place.Green && Feet.Y<=32 && Armed)GoUpstream();
+        else if(Map==Place.Bridge && Feet.X>=708)Transfer(Place.Green,new(22,340),"e");
+        else if(Map==Place.Green && Feet.X<=10)Transfer(Place.Bridge,new(692,236),"w");
+        else if(Map==Place.Bridge && Feet.Y<=202 && Math.Abs(Feet.X-544)<20)Enter();
+        else if(Map==Place.Inn && Feet.Y>=357 && Math.Abs(Feet.X-240)<29)Exit();
+        else Follow(blend);
+    }
+    // Footprints are smaller than the range for starting a conversation.
+    static readonly Vector2[] residents={new(166,306),new(385,104),new(442,322),new(543,465)};
+    static readonly Vector2[] patrons={new(185,130),new(277,130),new(77,221),new(124,221),new(386,228),new(431,228)};
+    static bool Contact(Vector2 a,Vector2 b)=>Vector2.DistanceSquared(a,b)<18*18;
+    public float ServiceTime { get; private set; }
+    static int ServerAt(float t)=>120+(int)(94*(Math.Clamp(t/2,0,1)-Math.Clamp((t-3)/2,0,1)));
+    public int ServerY=>ServerAt(ServiceTime);
+
+    // Feet are the contact point. Leave space for boots at ledges and solid sides.
+    internal static ReadOnlySpan<Vector2> Trees=>treeBases;
+    static readonly Vector2[] treeBases={new(61,265),new(309,238),new(681,211),
+        new(55,531),new(330,479),new(761,479)};
+    static readonly Vector2[] bank={new(0,625),new(116,596),new(296,548),
+        new(352,536),new(400,533),new(450,538),new(520,553),new(650,589),new(800,623)};
+
+    static bool OnShore(Vector2 p)
+    {
+        if(p.Y<=533)return true;
+        // The deck joins two narrow fingers. No crossing the gap below the deck.
+        if(p.X>=119 && p.X<=289)
+            return p.Y<=560 || (p.Y<=608 &&
+                (p.X>=142 && p.X<=165 || p.X>=250 && p.X<=272));
+        for(int i=1;i<bank.Length;i++){
+            var a=bank[i-1];var b=bank[i];
+            if(p.X<=b.X)return p.Y<=a.Y+(p.X-a.X)*(b.Y-a.Y)/(b.X-a.X);
+        }
+        return false;
+    }
+
+    internal static bool Walkable(Place map,Vector2 p)
+    {
+        bool In(int left,int top,int right,int bottom)=>
+            p.X>=left && p.X<=right && p.Y>=top && p.Y<=bottom;
+        switch(map){
+            case Place.Bridge:
+                // Above the parapet, keep to the dry side of each willow.
+                if(p.Y<198){
+                    if(!In(24,76,95,198) && !In(360,76,431,198))return false;
+                    if(In(87,178,380,198) || In(60,155,106,182) || In(344,153,390,180))return false;
+                    return true;
+                }
+                if(!In(24,198,716,296))return false;
+                if(In(87,198,380,296))return In(87,213,380,250);
+                return !In(432,198,651,207) || In(526,198,562,207);
+            case Place.Green:
+                if(!In(7,30,792,625) || !OnShore(p))return false;
+                if(p.X<=12 && Math.Abs(p.Y-340)>30)return false;
+                // Irrigation channel, banks, fences and the plank crossing.
+                if(In(0,0,351,85) || In(257,62,289,171) || In(429,0,800,139))return false;
+                if(In(266,134,800,175) && !In(372,134,402,175))return false;
+                // Bakery and bread stand, apothecary, riverside shop.
+                if(In(103,101,276,278) || In(107,272,165,301) ||
+                   In(487,104,626,272) || In(124,339,296,511))return false;
+                foreach(var tree in Trees)
+                    if(Math.Abs(p.X-tree.X)<=13 && Math.Abs(p.Y-tree.Y+5)<=9)return false;
+                // Both market stalls and the handcart.
+                return !In(491,366,582,442) && !In(650,352,742,429) && !In(660,476,726,522);
+            case Place.Inn:
+                if(!In(-175,133,650,362))return false;
+                if(p.X < -60 && !In(-175,233,-60,254))return false;
+                if(In(-175,311,-20,362) || In(173,326,205,362) || In(275,326,307,362))return false;
+                if(In(5,133,177,225) || In(330,148,480,232))return false;
+                if(In(492,219,532,265) || In(616,219,658,265))return false;
+                return !In(11,219,55,266) && !In(142,219,186,266)
+                    && !In(303,219,347,266) && !In(425,219,469,266);
+            default:return false;
+        }
+    }
+
+    void Move(Vector2 p)
+    {
+        if(!Walkable(Map,p))return;
+        if(Map==Place.Inn){
+            foreach(var guest in patrons)if(Contact(p,guest))return;
+            if(Contact(p,new(324,ServerY)))return;
+        }else if(Map==Place.Bridge){
+            if(Contact(p,new(491,254)))return;
+        }else{
+            if(p.X>=240 && p.X<=282 && p.Y>=550)return;
+            foreach(var resident in residents)if(Contact(p,resident))return;
+        }
+        Distance+=Vector2.Distance(Feet,p);
+        Moving|=Feet!=p;
+        Feet=p;
+    }
+}

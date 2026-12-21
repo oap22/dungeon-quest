@@ -1,0 +1,250 @@
+using System.Linq;
+using Godot;
+using System;
+using System.Collections.Generic;
+using V = System.Numerics.Vector2;
+
+public partial class Room : Sprite2D
+{
+    readonly Dictionary<string,Image> art = new();
+    readonly Image frame = Image.CreateEmpty(480,270,false,Image.Format.Rgba8);
+    Visit visit = new();
+    ImageTexture screen;
+    int cx,cy;
+    float clock;
+    bool talk, journal, stickHeld;
+    int select;
+    public override void _Ready()
+    {
+        string root=ProjectSettings.GlobalizePath("res://art/chapter/");
+        foreach (var key in "willowbrook oswin-return oswin keeper room mari hall counter tables hood seats beer fire wave floor snug meadow panel cameo type dark gold exit mantle back trim light feast casks".Split())
+            Load(key,root+key+".png");
+        foreach(var key in terrain.Concat(new[]{"west","east","shade","yard"}))Load(key,root+key+".png");
+        var town=root+"../";
+        foreach (var id in "01 02 03 04 05 06 07 08 09 12 13 14 15 16".Split()) Load(id,town+"town/"+id+".png");
+        foreach (var d in "n e s w".Split())
+            foreach (var mode in new[]{"run-","idle-"}) Load(mode+d,town+mode+d+".png");
+        Load("tree",town+"town/tree.png");
+        PrepareLeaves("tree",new(0,0,64,80));
+        PrepareLeaves("west",new(0,0,200,190));
+        PrepareLeaves("east",new(260,0,220,190));
+        art["mantle"].Resize(58*24,65*5,Image.Interpolation.Nearest);
+        MeasureFont(); PreparePortraits();
+        screen=ImageTexture.CreateFromImage(frame);
+        Texture=screen;
+        var proof=OS.GetEnvironment("LANTERN_CHAPTER_TEST");
+        saveRoot=ProjectSettings.GlobalizePath("user://");
+        if(proof!="" || OS.GetEnvironment("LANTERN_TITLE_TEST")=="yes"){
+            saveRoot=System.IO.Directory.CreateTempSubdirectory("chapter-test-").FullName;
+            try{
+                OpenTitle();
+                if(proof!="")CheckChapter(proof);else CheckTitle();
+            }catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
+            return;
+        }
+        OpenTitle();
+    }
+    void Load(string key,string file)
+    {
+        var im=Image.LoadFromFile(file);
+        if(im==null || im.IsEmpty()) throw new Exception(file);
+        im.Convert(Image.Format.Rgba8);
+        art[key]=im;
+    }
+    public override void _Input(InputEvent e)
+    {
+        if(titleActive){TitleInput(e);return;}
+        if (e is InputEventKey {Pressed:true,Echo:false} k)
+        {
+            if(k.Keycode==Key.J)journal=true;
+            if(k.Keycode==Key.Up || k.Keycode==Key.W)select=-1;
+            if(k.Keycode==Key.Down || k.Keycode==Key.S)select=1;
+            if(k.Keycode==Key.E || k.Keycode==Key.Enter || k.Keycode==Key.Space) talk=true;
+        }
+        if(e is InputEventJoypadButton {Pressed:true} button){
+            if(button.ButtonIndex==JoyButton.A)talk=true;
+            if(button.ButtonIndex==JoyButton.Y)journal=true;
+            if(button.ButtonIndex==JoyButton.DpadUp)select=-1;
+            if(button.ButtonIndex==JoyButton.DpadDown)select=1;
+        }
+    }
+    public override void _Process(double delta)
+    {
+        if(titleActive){AdvanceTitle((float)delta);return;}
+        int Down(Key a,Key b)=>Input.IsKeyPressed(a)||Input.IsKeyPressed(b)?1:0;
+        V move=new(Down(Key.D,Key.Right)-Down(Key.A,Key.Left),Down(Key.S,Key.Down)-Down(Key.W,Key.Up));
+        var pads=Input.GetConnectedJoypads();
+        if(move==V.Zero && pads.Count>0) move=new(Input.GetJoyAxis(pads[0],JoyAxis.LeftX),Input.GetJoyAxis(pads[0],JoyAxis.LeftY));
+        float dt=Math.Min(.05f,(float)delta);
+        if(pads.Count>0){
+            float axis=Input.GetJoyAxis(pads[0],JoyAxis.LeftY);
+            if(!stickHeld && Math.Abs(axis)>.6f){select=Math.Sign(axis);stickHeld=true;}
+            if(Math.Abs(axis)<.35f)stickHeld=false;
+        }
+        visit.Step(dt,move,talk,select,journal);
+        select=0;journal=false;
+        clock+=dt; talk=false;
+        Checkpoint(dt);
+        Render(); screen.Update(frame);
+    }
+    void Stamp(string key,int x=0,int y=0,Rect2I? crop=null)
+    {
+        var a=art[key];
+        frame.BlendRect(a,crop??new Rect2I(Vector2I.Zero,a.GetSize()),new(x-cx,y-cy));
+    }
+    void Actor(string key,int x,int y,int row=0,int col=-1,bool sitting=false)
+    {
+        if(col<0)col=(int)(clock*3+x)%12;
+        if(!sitting)for(int i=-3;i<=3;i++){
+            int w=10-Math.Abs(i)*2;
+            frame.FillRect(new Rect2I(x-cx-w,y-cy+i,w*2,1).Intersection(new(0,0,480,270)),new Color("341d22"));
+        }
+        Stamp(key,x-24,y-47,new(col*48,row*54,48,sitting?35:54));
+    }
+    // Sample the route further back for each successive fold. The trailing
+    // edge rounds a corner about half a second after the shoulders.
+    void Train(float t)
+    {
+        var now=Visit.Glide(t);
+        float phase=t*6;
+        Color deep=new("151122"),light=new("514867"),rim=new("776887"),
+              thread=new("8c80a9"),edge=new("110f20");
+        for(int i=64;i>=0;i--){
+            float u=i/64f;
+            var lag=Visit.Glide(t-.55f*u)-now;
+            float wave=MathF.Sin(phase-7*u);
+            int x=(int)MathF.Round(now.X+5+lag.X*.73f+u*wave*2)-cx;
+            if(x<0 || x>=480)continue;
+            int top=(int)MathF.Round(now.Y-32+12*u+lag.Y*.38f+u*wave*3)-cy;
+            int len=(int)(26-15*u+3*u*MathF.Sin(phase-10*u));
+            for(int j=0;j<len;j++){
+                int y=top+j;
+                if(y<0 || y>=270)continue;
+                float v=(float)j/len;
+                if(u>.77f+.23f*MathF.Sin(v*8+1)*MathF.Sin(v*8+1))continue;
+                float fold=MathF.Cos(v*15-2*u+.6f*wave);
+                var color=deep.Lerp(light,.4f+.29f*fold);
+                if(j==0)color=rim;
+                if(j==len-2)color=thread;
+                if(j==len-1)color=edge;
+                frame.SetPixel(x,y,color);
+            }
+        }
+    }
+    void Mage(bool moving)
+    {
+        float t=moving?visit.Time:0;
+        var feet=moving?visit.StrangerFeet:new V(600,103);
+        int x=(int)MathF.Round(feet.X),y=(int)MathF.Round(feet.Y);
+        int row=0,col=(int)(clock*14)%24;
+        if(t>=.5f && t<.8f){row=3;col=(int)((t-.5f)*80);}
+        else if(t>=1.1f && t<1.37f){row=4;col=(int)((t-1.1f)*24/.27f);}
+        else if(t>=1.37f && t<1.58f)row=2;
+        else if(t>=1.58f && t<1.89f){row=3;col=(int)((t-1.58f)*24/.31f);}
+        else if(t>=.8f && t<4.9f)row=1;
+        else if(t>=4.9f && t<5.3f){row=4;col=(int)((t-4.9f)*60);}
+        else if(t>=5.3f)row=2;
+        int top=y-56-(int)MathF.Round(Math.Min(t*2,1)*1.5f*MathF.Sin(t*4));
+        var cell=new Rect2I(Math.Clamp(col,0,23)*58,row*65,58,65);
+        if(visit.Target=="Stranger")Outline("mantle",x-29,top,cell);
+        if(t>=1.35f){
+            for(int j=-2;j<=2;j++){
+                int w=12-2*Math.Abs(j);
+                var shadow=new Rect2I(x-cx-w,y-cy+j,2*w,1).Intersection(new(0,0,480,270));
+                if(shadow.HasArea())frame.FillRect(shadow,new Color("291c2b"));
+            }
+            for(int i=0;i<7;i++){
+                float age=(t*1.6f+i*.37f)%1;
+                int px=x-cx+(int)(MathF.Sin(i*7)*12+age*(t<5?22:0));
+                int py=y-cy-3-(int)(age*(t<5?13:27));
+                if(px>=0 && px<480 && py>=0 && py<270)
+                    frame.SetPixel(px,py,frame.GetPixel(px,py).Lerp(new Color("b1baf2"),1-age));
+            }
+        }
+        Stamp("mantle",x-29,top,cell);
+    }
+    readonly Image curtain=Image.CreateEmpty(480,270,false,Image.Format.Rgba8);
+    void Render()
+    {
+        cx=(int)Math.Round(visit.Camera.X); cy=(int)Math.Round(visit.Camera.Y);
+        if(visit.Sliding){SlideOutside();return;}
+        if(visit.Map==Visit.Place.Mill){
+            cx=cy=0;
+            (mill??=new Mill(visit)).Render(frame);
+        }
+        else if(visit.Counter!="")Counter();
+        else if(visit.Map==Visit.Place.Inn)Interior();
+        else Outdoors(visit.Map==Visit.Place.Bridge);
+        Guide();
+        Dialogue();
+        if(visit.Darkness>0){
+            curtain.Fill(new Color(0,0,0,visit.Darkness));
+            frame.BlendRect(curtain,new(0,0,480,270),Vector2I.Zero);
+        }
+    }
+    void Interior()
+    {
+        foreach(int x in new[]{-480,0,480})Stamp("floor",x,270);
+        Stamp("hall");
+        Stamp("exit",0,270,new(0,0,480,120));
+        Stamp("back");
+        Stamp("casks");
+        Stamp("hall",480,0,new(288,0,192,270));
+        Stamp("casks",480,0,new(288,0,67,115));
+        Stamp("hall",-216,0,new(0,0,216,270));
+        Stamp("fire",-170,50,new((int)(clock*12)%12*40,0,40,32));
+        Stamp("snug",-216,114,new(0,0,216,255));
+        Stamp("fire",46,50,new((int)(clock*12)%12*40,0,40,32));
+        Person("Bram","02",240,94);
+        Actor("01",179,94);
+        if(visit.Scene==Visit.Beat.Wave)
+        {
+            int lift=(int)MathF.Round(10*MathF.Sin(MathF.PI*Math.Clamp((visit.Time-.1f)/.95f,0,1)));
+            Stamp("wave",240,55,new(lift*26,0,26,24));
+        }
+        Stamp("counter");
+        Stamp("seats");
+        // Guests face the bar, leaving Bram's sightline clear.
+        Actor("06",185,130,6,-1,true);
+        Actor("03",277,130,6,-1,true);
+        int[] xs={40,91,141,362,405,447};
+        string[] ids={"04","07","13","14","15","01"};
+        for(int i=0;i<6;i++){
+            int dir=(i%3) switch {0=>3,1=>0,_=>9};
+            int talkBeat=(int)(clock*2+i)%9;
+            if(i%3==1)dir=talkBeat<4?9:3;
+            Actor(ids[i],xs[i],(i<3?176:183)-(talkBeat==0?1:0),dir,-1,true);
+        }
+        bool departing=visit.Scene==Visit.Beat.Depart;
+        if(departing && visit.Time>=.5f && visit.Time<8.2f)Train(visit.Time);
+        if(!visit.Quest && (!departing || visit.Time<1.35f))Mage(departing);
+        Stamp("tables",192,0,new(0,0,480,120));
+        Stamp("feast");
+        Stamp("trim");
+        Stamp("light");
+        for(int i=0;i<6;i++){
+            int lift=(int)(Math.Max(0,Math.Sin(clock*1.6+i*2)-.45)*33);
+            int side=i%3==2?-1:1;
+            Stamp("beer",xs[i]+side*(12-lift/3)-5,(i<3?156:163)-lift);
+        }
+        Actor("16",77,221,6,-1,true);
+        Actor("07",124,221,6,-1,true);
+        Actor("04",386,228,6,-1,true);
+        Actor("15",431,228,6,-1,true);
+        // Server carries ale from the counter, sets it down, then walks back.
+        float t=visit.ServiceTime;
+        float d=Math.Clamp(t/2,0,1)-Math.Clamp((t-3)/2,0,1);
+        int sy=visit.ServerY;
+        bool walking=t<2 || (t>=3 && t<5);
+        int stride=(int)((t<3?d:1-d)*94*24/20)%24;
+        Actor("12",324,sy,walking?(t<2?1:7)+stride/12:3,walking?stride%12:-1);
+        if(t<2.5f || t>5.7f){
+            float reach=Math.Clamp((t-2)*2,0,1);
+            if(t>5)reach=0;
+            Stamp("beer",329+(int)(reach*13),sy-31);
+        }
+        if(t>=2.5f && t<5.7f)Stamp("beer",342,183);
+        Hero();
+        if(departing && visit.Time>=1.35f && visit.Time<8.2f)Mage(true);
+    }
+}

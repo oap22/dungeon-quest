@@ -23,33 +23,7 @@ public partial class Street
         foreach (var sheet in new[] { small, smallStruck })
             sheet.Resize(sheet.GetWidth() / 80 * 52, sheet.GetHeight() / 80 * 52, Image.Interpolation.Nearest);
         using var court = LoadArt("court");
-        frame.Fill(Color.FromHtml("0d1020"));
-        for (int side = 0; side < 2; side++)
-        {
-            frame.BlitRect(court, new Rect2I(side * 48, 0, 224, 180), new Vector2I(16 + 224 * side, 58));
-            court.FlipX();
-        }
-        // Recessed arch with iron bars and two courses of overhanging stone.
-        var random = new Random(37);
-        string[] stone = { "26344c", "2d3850", "35415a", "28354e" };
-        for (int row = 0; row < 4; row++)
-            for (int x = 16 + row % 2 * 8; x < 450; x += 18)
-            {
-                int y = 24 + row * 9;
-                Box(x, y, 17, 8, stone[random.Next(4)]);
-                Box(x + 1, y, 15, 1, "465369");
-                Box(x + 2, y + 7, 14, 1, "1a233b");
-                Box(x + random.Next(2, 14), y + 2, 2, 1, "212940");
-            }
-        for (int y = 0; y < 44; y++)
-        {
-            int w = y < 21 ? (int)Math.Sqrt(441 - (21 - y) * (21 - y)) : 21;
-            Box(240 - w, 24 + y, 2 * w + 1, 1, "596076");
-            Box(243 - w, 24 + y, 2 * w - 5, 1, "131627");
-        }
-        for (int x = 226; x <= 254; x += 7) Box(x, 36, 2, 31, "43455a");
-        Box(223, 48, 35, 3, "664638");
-        for (int i = 0; i < 3; i++) Box(215 - i * 4, 67 + i * 3, 50 + i * 8, 2, stone[2 - i]);
+        SanctuaryArt.Vault(frame,court);
         vault = (Image)frame.Duplicate();
     }
 
