@@ -27,6 +27,9 @@ public sealed partial class Visit
                 Say("Pip","I told him to jump the other way. Know what he did?");
                 Say("Bram","I turned around, of course.");
                 break;
+            case "Stranger" when Progress.RegionMap:
+                Say("Stranger","Keep the chart. Bram knows when the bridge will be down.");
+                break;
             case "Stranger" when Progress.Spring:
                 Say("Stranger","One of seven. Although I imagine the people here have long forgotten what they are.");
                 Say("Traveller","The water is clear. Why is it still raining?");

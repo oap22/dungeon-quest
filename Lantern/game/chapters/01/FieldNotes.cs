@@ -29,7 +29,7 @@ public partial class Room
     {
         areaMap?.Dispose();areaMap=null;
         attack=talk=stickHeld=false;
-        select=journalRow=0;
+        select=journalRow=notePage=0;
     }
     protected override void DrawCurrency()
     {
@@ -44,13 +44,14 @@ public partial class Room
     protected override void TextAt(int x,int y,string text,int size=11,string color="f5e4bf")
         =>PrintOn(board,text,x,y+2,color=="f5e4bf"?"type":"gold");
 
-    int journalRow,setting;
+    int journalRow,setting,notePage,notePages=1;
     protected override void BrowseExtra(int dx,int dy)
     {
         if(page==Page.Chest){BrowseChest(dx,dy);return;}
         if(page==Page.Journal){
             int count=1+Speakers().Length;
             journalRow=(journalRow+dy+count)%count;
+            notePage=dy!=0?0:(notePage+notePages+dx)%notePages;
         }else{
             setting=(setting+dy+3)%3;
             if(dx!=0)ChangeSetting(dx);
@@ -83,15 +84,16 @@ public partial class Room
             Ink(new(221,104,208,1),"71513f");
             top=125;
         }
-        foreach(string entry in entries){
-            Ink(new(163,top+4,4,4),"d9a15b");
-            foreach(string line in Wrap(entry,259)){
-                TextAt(174,top,line);
-                top+=11;
-            }
-            top+=5;
+        var lines=entries.SelectMany(entry=>Wrap(entry,255).Select((line,i)=>(line,first:i==0))).ToArray();
+        int rows=(208-top)/12;
+        notePages=Math.Max(1,(lines.Length+rows-1)/rows);
+        notePage=Math.Min(notePage,notePages-1);
+        foreach(var (line,first) in lines.Skip(rows*notePage).Take(rows)){
+            if(first)Ink(new(163,top+4,4,4),"d9a15b");
+            TextAt(174,top,line);
+            top+=12;
         }
-        TextAt(40,225,"D-pad   Browse      LB / RB   Tabs      B   Inventory");
+        TextAt(40,225,notePages>1?$"Left / Right   Page {notePage+1} of {notePages}     Up / Down   Speaker":"D-pad   Browse      LB / RB   Tabs      B   Inventory");
     }
 
     Image areaMap;
@@ -117,9 +119,13 @@ public partial class Room
         var m=visit.Mill;
         if(visit.Chamber!=null)DrawRooms(visit.Chart(),visit.Temple.Name);
         else if(visit.Map==Visit.Place.Mill && m.Room>=0){
-            var rooms=Enumerable.Range(0,6).Select(i=>new DungeonChart.Room(i,0,-i,(visit.Progress.MillVisits & 1<<i)!=0)).ToArray();
-            var doors=Enumerable.Range(0,5).Select(i=>new DungeonChart.Door(i,i+1)).ToArray();
+            var rooms=Enumerable.Range(0,7).Select(i=>new DungeonChart.Room(i,i==6?1:0,i==6?-1:-i,(visit.Progress.MillVisits & 1<<i)!=0)).ToArray();
+            var doors=Enumerable.Range(0,5).Select(i=>new DungeonChart.Door(i,i+1)).Append(new DungeonChart.Door(1,6)).ToArray();
             DrawRooms(new DungeonChart(rooms,doors,m.Room,m.Map).Visible(),"Old Mill");
+            if(m.Map && !visit.Progress.Cache){
+                ItemIcons.Draw(board,"coin",189,167);
+                TextAt(299,191,"Coin   Treasure");
+            }
         }else{
             if(areaMap==null)PrepareAreaMap();
             var size=areaMap.GetSize();
@@ -128,6 +134,20 @@ public partial class Room
             TextAt(296,72,Location,12,"ffdb99");
             TextAt(296,96,"Current area");
             Pin(302,137);TextAt(315,131,"You are here");
+            if(visit.Progress.RegionMap && visit.Map is Visit.Place.Inn or Visit.Place.Green or Visit.Place.Bridge){
+                Ink(new(294,120,145,88),"51322e");
+                Ink(new(296,122,141,84),"815438");
+                TextAt(302,129,"Weald",11,"ffdb99");
+                TextAt(393,129,"Peaks",11,"ffdb99");
+                for(int i=0;i<34;i++){
+                    Ink(new(332+i,144+i/2,2,2),"d4b574");
+                    Ink(new(400-i,144+i/2,2,2),"d4b574");
+                }
+                Ink(new(365,160,3,22),"d4b574");
+                Ink(new(299,170,135,4),"5c9baa");
+                for(int i=0;i<5;i++)Ink(new(361,167+i*2,11,1),"ecc18c");
+                TextAt(335,185,"Willowbrook",11,"ffdb99");
+            }
         }
         TextAt(40,225,"LB / RB   Tabs      B   Inventory");
     }

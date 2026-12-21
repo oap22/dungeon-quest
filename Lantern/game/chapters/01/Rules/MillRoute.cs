@@ -7,7 +7,7 @@ public sealed class MillRoute
     internal State Capture()=>new(Room,X,Y,Weight,Drain,Map);
     internal void Restore(State s)
     {
-        if(s==null || s.Room is <-1 or >5 || s.X is <24 or >448 || s.Y is <78 or >260 ||
+        if(s==null || s.Room is <-1 or >6 || s.X is <24 or >448 || s.Y is <78 or >260 ||
             s.Weight is <111 or >180 || s.Drain is <0 or >LiftTicks || s.Weight!=111 && s.Drain!=0 ||
             s.Map && s.Drain!=LiftTicks || s.Room>=2 && !s.Map)
             throw new System.IO.InvalidDataException("Invalid mill save");
@@ -124,7 +124,7 @@ public sealed class MillRoute
         0 => x>=152 && (x<=328 || x<=380 && y>=204 && y<=227) && y>=78 && y<=237,
         1 => y>=88 && y<=237 && x>=50 && x<=425 && !(x<95 && y<122 || x>390 && y>183)
             && (x<=171 || x>=308 || docked && y>=137 && y<=173),
-        2 or 3 or 4 or 5 => Encounter.Inside(new(x,y))==new Vector2(x,y),
+        2 or 3 or 4 or 5 or 6 => Encounter.Inside(new(x,y))==new Vector2(x,y),
         _ => false
     };
 
@@ -132,14 +132,20 @@ public sealed class MillRoute
     {
         X=(int)MathF.Round(feet.X);
         Y=(int)MathF.Round(feet.Y);
+        if(Room==6){
+            if(X<=36 && Math.Abs(Y-151)<28 && input.X<-.3f)Enter(1,403,151);
+            return;
+        }
+        if(!cleared && Room is 3 or 5)return;
         if(Math.Abs(X-240)>=23)return;
-        if(Y<=85 && input.Y<-.3f && cleared && Room<5)Enter(Room+1,240,208);
+        if(Y<=85 && input.Y<-.3f && (cleared || Room==2) && Room<5)Enter(Room+1,240,208);
         if(Y>=221 && input.Y>.3f){
             if(Room>=3)Enter(Room-1,240,99);
             else Enter(1,358,106);
         }
     }
 
+    internal void Lift()=>Enter(-1,286,198);
     internal void Respawn()=>Enter(0,240,220);
 
     public void Step(int dx, int dy)
@@ -161,6 +167,7 @@ public sealed class MillRoute
         else if(Room>=2)return; // Encounter owns movement and exits.
         else
         {
+            if(x>425 && Map && Math.Abs(y-151)<25){Enter(6,60,151);return;}
             if(y<88 && Map && Math.Abs(x-358)<20){Enter(2,240,208);return;}
             if (y>=237 && Math.Abs(x-111)<18) { Enter(0,240,94); return; }
             if(!OnFloor(Room,x,y,Docked))return;

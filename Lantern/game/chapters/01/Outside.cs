@@ -73,6 +73,11 @@ public partial class Room
             foreach(var key in terrain)Stamp(key);
             Trees(false,bridge);
             Stamp("shade");Stamp("yard");
+            if(visit.Scene==Visit.Beat.Arrival && visit.Time<2.8f){
+                Box(163,22,154,27,"221c2b");Box(169,24,142,1,"c19558");
+                string title="Willowbrook";
+                Label(title,240-Width(title)/2,31,"gold");
+            }
             bool part=visit.Scene==Visit.Beat.Part;
             bool before=visit.Scene==Visit.Beat.Arrival;
             int pip=before?446:491;
@@ -161,11 +166,20 @@ public partial class Room
                 if(!drawn && visit.Feet.Y<y){Hero();drawn=true;}
             }
             Before(104);Person("Farmer","15",385,104);
-            Before(306);Person("Nella","05",166,306);
             Before(322);Actor("09",442,322,3);
             Before(465);Actor("14",543,465,6);
             Before(592);Actor("13",261,592,3);
             if(!drawn)Hero();
+        }
+        if(visit.Moving && visit.Scene==Visit.Beat.Free && !visit.Progress.Blessed){
+            int x=(int)visit.Feet.X,y=(int)visit.Feet.Y;
+            bool wet=bridge?Math.Abs(x-480)<44 && Math.Abs(y-253)<14:
+                Math.Abs(x-385)<26 && Math.Abs(y-350)<12;
+            if(wet){
+                float t=visit.Distance%17/17;
+                for(int i=-3;i<=3;i++)
+                    Box(x-cx+(int)(i*(3+3*t)),y-cy-(int)(t*(1-t)*(20+8*Math.Abs(i))),2,2,"c2f4ff");
+            }
         }
         Trees(true,bridge);
         Sprinkle(bridge);

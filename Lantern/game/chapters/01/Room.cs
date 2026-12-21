@@ -17,6 +17,7 @@ public partial class Room : SatchelScreen
     {
         if(what==NotificationApplicationFocusOut)attackDown=guardDown=attack=false;
     }
+    bool Horizontal=>visit.InShop && visit.Map!=Visit.Place.Store && visit.Options.Length==2;
     int select;
     public override void _Ready()
     {
@@ -83,6 +84,9 @@ public partial class Room : SatchelScreen
             return;
         }
         if(paused){if(!closing)MenuInput(e);return;}
+        if(visit.ChartReveal>0 && Button(e,JoyButton.A,Key.E)){
+            Pause(true);SelectPage(Page.Map);return;
+        }
         if(!visit.Locked && visit.Hero.Fight!=null && Button(e,JoyButton.Y,Key.R)){
             visit.Hero.Special(visit.Gear);return;
         }
@@ -95,14 +99,14 @@ public partial class Room : SatchelScreen
         if(!visit.Locked && Button(e,JoyButton.B,Key.Space)){attack=true;return;}
         if (e is InputEventKey {Pressed:true,Echo:false} k)
         {
-            if(k.Keycode==Key.Up || k.Keycode==Key.W)select=-1;
-            if(k.Keycode==Key.Down || k.Keycode==Key.S)select=1;
+            if(Horizontal?k.Keycode is Key.Left or Key.A:k.Keycode is Key.Up or Key.W)select=-1;
+            if(Horizontal?k.Keycode is Key.Right or Key.D:k.Keycode is Key.Down or Key.S)select=1;
             if(k.Keycode==Key.E || k.Keycode==Key.Enter || k.Keycode==Key.Space) talk=true;
         }
         if(e is InputEventJoypadButton {Pressed:true} button){
             if(button.ButtonIndex==JoyButton.A)talk=true;
-            if(button.ButtonIndex==JoyButton.DpadUp)select=-1;
-            if(button.ButtonIndex==JoyButton.DpadDown)select=1;
+            if(button.ButtonIndex==(Horizontal?JoyButton.DpadLeft:JoyButton.DpadUp))select=-1;
+            if(button.ButtonIndex==(Horizontal?JoyButton.DpadRight:JoyButton.DpadDown))select=1;
         }
     }
     public override void _Process(double delta)
@@ -121,7 +125,7 @@ public partial class Room : SatchelScreen
         if(move.Length()<deadZone/100f)move=V.Zero;
         float dt=Math.Min(.05f,(float)delta);
         if(pads.Count>0){
-            float axis=Input.GetJoyAxis(pads[0],JoyAxis.LeftY);
+            float axis=Input.GetJoyAxis(pads[0],Horizontal?JoyAxis.LeftX:JoyAxis.LeftY);
             if(!stickHeld && Math.Abs(axis)>.6f){select=Math.Sign(axis);stickHeld=true;}
             if(Math.Abs(axis)<.35f)stickHeld=false;
         }
@@ -137,7 +141,12 @@ public partial class Room : SatchelScreen
     }
     void StepPlayer(float dt,V move,V aim)
     {
+        float before=visit.Hero.Hearts;
         visit.Step(dt,move,talk,select,attack,guardDown || Input.IsKeyPressed(Key.Shift),aim);
+        if(visit.Map is Visit.Place.Riverside or Visit.Place.Mill && visit.Hero.Hearts<before){
+            var pads=Input.GetConnectedJoypads();
+            if(pads.Count>0)Input.StartJoyVibration(pads[0],.22f,.35f,.11f);
+        }
         var next=visit.FollowMemory(dt);
         if(next!=visit){visit=next;mill=null;}
         attack=false;
@@ -232,13 +241,20 @@ public partial class Room : SatchelScreen
             cx=cy=0;
             (mill??=new Mill(visit,DrawBattle)).Render(frame);
             if(visit.Mill.Room>=0)DrawHealth();
+            if(visit.ChartReveal>0){
+                int x=visit.Mill.X,y=visit.Mill.Y-63;
+                Box(x-13,y-10,26,20,"482536");Box(x-12,y-9,24,18,"ffdb91");
+                Stroke(x-8,y+4,x+7,y-5,2,"765034");
+                Box(x+5,y-6,4,4,"ae4134");
+                Box(169,238,142,20,"201724");Label("A / E   View map",188,244,"gold");
+            }
         }
         else if(visit.Map==Visit.Place.Riverside)DrawRiver();
         else if(visit.Map==Visit.Place.Country)DrawCountry();
         else if(visit.Counter!="")Counter();
         else if(visit.Map==Visit.Place.Inn)Interior();
         else Outdoors(visit.Map==Visit.Place.Bridge);
-        if(!visit.Locked && visit.Chamber==null)DrawSecretEntry();
+        if((!visit.Locked || visit.Map==Visit.Place.Green) && visit.Chamber==null)DrawSecretEntry();
         if(visit.Hero.Fight!=null)DrawSignature();
         if(visit.Progress.Area is "ironhaven" or "keep/14"){
             bool town=visit.Progress.Area=="ironhaven";
@@ -276,6 +292,7 @@ public partial class Room : SatchelScreen
         Stamp("fire",-170,50,new((int)(clock*12)%12*40,0,40,32));
         Stamp("snug",-216,114,new(0,0,216,255));
         Stamp("fire",46,50,new((int)(clock*12)%12*40,0,40,32));
+        FurnishInn();
         Person("Bram","02",240,94);
         Actor("01",179,94);
         if(visit.Scene==Visit.Beat.Wave)
@@ -294,25 +311,25 @@ public partial class Room : SatchelScreen
             int dir=(i%3) switch {0=>3,1=>0,_=>9};
             int talkBeat=(int)(clock*2+i)%9;
             if(i%3==1)dir=talkBeat<4?9:3;
-            Actor(ids[i],xs[i],(i<3?176:183)-(talkBeat==0?1:0),dir,-1,true);
+            Actor(ids[i],xs[i],(i<3?193:200)-(talkBeat==0?1:0),dir,-1,true);
         }
         bool departing=visit.Scene==Visit.Beat.Depart;
         if(departing && visit.Time>=.5f && visit.Time<8.2f)Train(visit.Time);
         if(visit.GuestInBooth && (!departing || visit.Time<1.35f))Mage(departing);
         if(visit.Progress.Farewell==5){Actor("hood",600,102);Diamond(600-cx,105-cy,"fbe393");}
         Stamp("tables",192,0,new(0,0,480,120));
-        Stamp("feast");
+        Stamp("feast",0,17);
         Stamp("trim");
         Stamp("light");
         for(int i=0;i<6;i++){
             int lift=(int)(Math.Max(0,Math.Sin(clock*1.6+i*2)-.45)*33);
             int side=i%3==2?-1:1;
-            Stamp("beer",xs[i]+side*(12-lift/3)-5,(i<3?156:163)-lift);
+            Stamp("beer",xs[i]+side*(12-lift/3)-5,(i<3?173:180)-lift);
         }
-        Actor("16",77,221,6,-1,true);
-        Actor("07",124,221,6,-1,true);
-        Actor("04",386,228,6,-1,true);
-        Actor("15",431,228,6,-1,true);
+        Actor("16",77,238,6,-1,true);
+        Actor("07",124,238,6,-1,true);
+        Actor("04",386,245,6,-1,true);
+        Actor("15",431,245,6,-1,true);
         // Server carries ale from the counter, sets it down, then walks back.
         float t=visit.ServiceTime;
         float d=Math.Clamp(t/2,0,1)-Math.Clamp((t-3)/2,0,1);
@@ -325,7 +342,7 @@ public partial class Room : SatchelScreen
             if(t>5)reach=0;
             Stamp("beer",329+(int)(reach*13),sy-31);
         }
-        if(t>=2.5f && t<5.7f)Stamp("beer",342,183);
+        if(t>=2.5f && t<5.7f)Stamp("beer",342,200);
         Hero();
         if(departing && visit.Time>=1.35f && visit.Time<8.2f)Mage(true);
     }

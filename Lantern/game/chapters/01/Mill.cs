@@ -41,7 +41,7 @@ partial class Mill
 
     void Outside(Image img, int f)
     {
-        int wheel=owner.AldrenFallen?f:0;
+        int wheel=owner.AldrenFallen?f:f/4;
         img.BlitRect(Art("mill/wheel"), new Rect2I(wheel/2%16*144,wheel/32%12*150,144,150), new(52,40));
         for (int i=0; i<120; i++)
         {

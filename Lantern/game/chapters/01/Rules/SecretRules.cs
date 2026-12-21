@@ -56,6 +56,7 @@ public sealed partial class Visit
             if(Progress.AdventurerCloak){Say("Traveller","Seven lights shine below.");Advance();return;}
             int clears=SecretClears();
             if(clears==7){Progress.AdventurerCloak=true;Progress.SevenWellClaimed=true;Award("adventurer");Say("Traveller","Seven lights answer from the well. A dark blue cloak waits below, embroidered with their marks.");}
+            else if(AldrenFallen && clears==0)Say("Traveller","Clear water again. I can hear them singing at the tavern.");
             else Say("Traveller",$"The old well is quiet. {clears} of seven lights have answered.");
             Advance();
             return;

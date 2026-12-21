@@ -19,7 +19,8 @@ public sealed partial class Visit
     public float Distance { get; private set; }
     public bool Moving { get; private set; }
     public float Time { get; private set; }
-    public bool Locked => Credits || Transitioning || Scene!=Beat.Free || Line.Length>0;
+    internal float ChartReveal {get;private set;}
+    public bool Locked => ChartReveal>0 || Credits || Transitioning || Scene!=Beat.Free || Line.Length>0;
     bool entered;
     public bool InShop=>Map is Place.Store or Place.Bakery or Place.Apothecary;
     partial void SecretTarget(ref string target);
@@ -55,7 +56,6 @@ public sealed partial class Visit
                 if(Near(190,272,26))return "Bakery";
                 if(Near(387,34,44))return "Mill road";
                 if(Near(340,110,29))return "Corn";
-                if(Near(166,306,42))return "Nella";
                 if(Near(385,104))return "Farmer";
                 if(Near(431,122,31))return "Wheat";
             }
@@ -179,12 +179,16 @@ public sealed partial class Visit
     internal void RestHero()
     {
         travelDirection=Array.IndexOf(Directions,Map==Place.Mill?Mill.Facing:Facing);
-        Hero.Rest(travelDirection);
+        Hero.Rest(ChartReveal>0?2:travelDirection);
     }
 
     public void Step(float dt,Vector2 input,bool talk,int select=0,
         bool attack=false,bool guard=false,Vector2 aim=default)
     {
+        if(ChartReveal>0){
+            ChartReveal=Math.Max(0,ChartReveal-dt);
+            return;
+        }
         if(Credits){
             CreditTime+=dt;
             if(CreditTime>22 || talk && CreditTime>4){Credits=false;Progress.Farewell=5;}
@@ -230,7 +234,9 @@ public sealed partial class Visit
             return;
         }
         if(Map==Place.Mill){
+            bool owned=Mill.Map;
             Mill.Update(dt,input,pace);
+            if(!owned && Mill.Map){ChartReveal=1.35f;Hero.Rest(2);}
             if(Mill.ChangingRoom)Transfer(Map,Feet,Facing);
             else if(Mill.Leaving){
                 Transfer(Place.Riverside,RiverPoint(28),"s");
@@ -282,7 +288,7 @@ public sealed partial class Visit
                 return;
             case Beat.Approach:
                 Move(new(240,Math.Max(138,Feet.Y-dt*65)));
-                if(Feet.Y<=138){Moving=false;Next(Beat.Free);}
+                if(Feet.Y<=138){Moving=false;Next(Beat.Free);entered=true;Facing="n";Welcome();}
                 return;
             case Beat.Look:
                 Camera=Vector2.Lerp(barCamera,WindowCamera,Ease(Time/1.35f));
@@ -335,13 +341,12 @@ public sealed partial class Visit
         else if(Map==Place.Green && Feet.Y<=32 && Armed)GoUpstream();
         else if(Map==Place.Bridge && Feet.X>=708)Transfer(Place.Green,new(22,340),"e");
         else if(Map==Place.Green && Feet.X<=10)Transfer(Place.Bridge,new(692,236),"w");
-        else if(Map==Place.Bridge && Feet.Y<=202 && Math.Abs(Feet.X-544)<20)Enter();
         else if(Map==Place.Inn && Feet.Y>=357 && Math.Abs(Feet.X-240)<29)Exit();
         else Follow(blend);
     }
     // Footprints are smaller than the range for starting a conversation.
-    static readonly Vector2[] residents={new(166,306),new(385,104),new(442,322),new(543,465)};
-    static readonly Vector2[] patrons={new(185,130),new(277,130),new(77,221),new(124,221),new(386,228),new(431,228)};
+    static readonly Vector2[] residents={new(385,104),new(442,322),new(543,465)};
+    static readonly Vector2[] patrons={new(185,130),new(277,130),new(77,238),new(124,238),new(386,245),new(431,245)};
     static bool Contact(Vector2 a,Vector2 b)=>Vector2.DistanceSquared(a,b)<18*18;
     public float ServiceTime { get; private set; }
     static int ServerAt(float t)=>120+(int)(94*(Math.Clamp(t/2,0,1)-Math.Clamp((t-3)/2,0,1)));
@@ -405,9 +410,9 @@ public sealed partial class Visit
             case Place.Apothecary: return In(170,MariFront,287,229);
             case Place.Inn:
                 if(!In(-175,133,650,362))return false;
-                if(p.X < -60 && !In(-175,233,-60,254))return false;
+                if(p.X < -60 && !In(-175,233,-60,254) && !In(-175,133,-162,254) && !In(-175,133,-60,162))return false;
                 if(In(-175,311,-20,362) || In(173,326,205,362) || In(275,326,307,362))return false;
-                if(In(5,133,177,225) || In(330,148,480,232))return false;
+                if(In(5,150,177,242) || In(330,165,480,249))return false;
                 if(In(492,219,532,265) || In(616,219,658,265))return false;
                 return !In(11,219,55,266) && !In(142,219,186,266)
                     && !In(303,219,347,266) && !In(425,219,469,266);
@@ -424,6 +429,13 @@ public sealed partial class Visit
             if(Local!="" && Blocks(new(498,285)))return;
             if(Progress.Area=="greyhold" && (Blocks(new(312,286)) || Blocks(new(454,211))))return;
         }
+        if(Map==Place.Green && AldrenFallen){
+            bool Cart(int x,int y)=>Math.Abs(p.X-x)<29 && Math.Abs(p.Y-y)<13 &&
+                Vector2.DistanceSquared(p,new(x,y))<Vector2.DistanceSquared(Feet,new(x,y));
+            if(Cart(326,111) || Cart(475,308))return;
+        }
+        if(Map==Place.Green && Math.Abs(p.X-704)<23 && Math.Abs(p.Y-285)<13 &&
+           Vector2.DistanceSquared(p,new(704,285))<Vector2.DistanceSquared(Feet,new(704,285)))return;
         if(Map==Place.Inn){
             foreach(var guest in patrons)if(Contact(p,guest))return;
             if(Contact(p,new(324,ServerY)))return;

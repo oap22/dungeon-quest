@@ -69,13 +69,28 @@ public partial class Room
         Stroke(243,81,164,58,3,"956034");Stroke(243,81,310,54,3,"956034");
         for(int i=0;i<22;i++){
             int x=133+i*23%59,y=32+i*11%33;
-            Stroke(x,y,x-5,y+10,2,"536239");Stroke(x,y,x+5,y+10,2,"536239");
+            Box(x-1,y+5,3,10,"80562f");
+            for(int j=0;j<12;j++){
+                int w=j/2-j%4/2;
+                Box(x-w,y+j,2*w+1,1,"284738");Box(x-w,y+j,w+1,1,j%4==0?"8c9940":"536531");
+            }
         }
         for(int i=0;i<6;i++){
             int x=286+i*11,y=33+i*7%20;
-            Stroke(x,y,x-9,y+11,2,"854727");Stroke(x,y,x+9,y+14,2,"854727");
+            for(int j=0;j<16;j++){
+                int w=j*3/4;
+                Box(x-w,y+j,w*2+1,1,"763b31");Box(x-w,y+j,w,1,j<5?"ffe7b3":"bd6132");
+                Box(x+w,y+j,1,1,"472431");
+            }
         }
         for(int i=0;i<252;i++)Box(114+i,97+(int)(Math.Sin(i*.048)*5),1,4,"547d79");
+        for(int i=0;i<9;i++)Box(231,91+i*2,13,1,i%2==0?"644632":"ad6a32");
+        for(int i=-1;i<=1;i++){
+            int x=235+i*14;
+            Box(x-5,111,11,8,"82552d");
+            for(int j=0;j<7;j++)Box(x-j,105+j,1+j*2,1,"943827");
+            Box(x-1,114,3,5,"4e3529");
+        }
         void Key(string text,int x,int y){
             Box(x-4,y-3,Width(text)+8,15,"563c30");
             Label(text,x,y);

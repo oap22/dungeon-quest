@@ -9,6 +9,7 @@ public partial class Room
         var fight=visit.Hero.Fight;
         int ox=cx,oy=cy;
         cx=cy=0;
+        if(visit.Map==Visit.Place.Mill && visit.Mill.Room==1)MillDetails();
         if(fight==null){DrawEquipped(x,y);cx=ox;cy=oy;return;}
         bool drawn=false;
         if(visit.Map==Visit.Place.Mill && visit.Mill.Room>=4){
@@ -24,6 +25,7 @@ public partial class Room
         }
         if(visit.Map==Visit.Place.Mill && visit.Mill.Room is 3 or 4 && fight.Cleared)
             Box(224,35,33,32,"141225");
+        if(visit.Map==Visit.Place.Mill)MillDetails();
         foreach(var foe in fight.Foes.Where(f=>f.Life>0).OrderBy(f=>f.Enemy.Y)){
             if(!drawn && foe.Enemy.Y-oy>y){DrawEquipped(x,y);drawn=true;}
             if(visit.Map==Visit.Place.Mill && visit.Mill.Room>=4){
@@ -31,8 +33,9 @@ public partial class Room
                 continue;
             }
             bool wing=fight.Gallery, boss=fight.IsBoss(foe);
-            string id=wing?"gloamwing":boss?"mudbell":"crab";
-            int size=wing||boss?80:52;
+            bool small=wing && visit.Map==Visit.Place.Riverside;
+            string id=small?"riverwing":wing?"gloamwing":boss?"mudbell":"crab";
+            int size=small?48:wing||boss?80:52;
             if(!art.ContainsKey(id)){
                 Load(id,ProjectSettings.GlobalizePath(wing?"res://art/gloamwing.png":"res://art/mudbell.png"));
                 var sheet=art[id];
@@ -53,14 +56,15 @@ public partial class Room
             }else if(foe.Attack>Encounter.Recovery)
                 pose=8+(int)(11*(1-(foe.Attack-Encounter.Recovery)/Encounter.Windup));
             else if(foe.Attack>0)pose=19+(int)(9*(1-foe.Attack/Encounter.Recovery));
-            int rise=wing?62+(int)(2*Math.Sin(clock*8)):size*4/5;
+            int rise=wing?size*4/5+(int)(2*Math.Sin(clock*8)):size*4/5;
             Stamp(id,px-size/2,py-rise,new(pose*size,(foe.Facing+2)%8*size,size,size));
             int widthBar=boss?120:wing?44:22;
             int left=(boss?240:px)-widthBar/2,top=boss?29:py-rise+4;
             Box(left-1,top-1,widthBar+2,5,"1c101b");
-            Box(left,top,(int)Math.Ceiling(widthBar*foe.Life/fight.Stats(foe).Health),3,
+            Box(left,top,(int)Math.Ceiling(widthBar*foe.Life/(small?3:fight.Stats(foe).Health)),3,
                 foe.Flash>0?"ffffbf":boss?"efa549":"f36e54");
         }
+        DrawFirstLoot(ox,oy);
         if(!drawn)DrawEquipped(x,y);
         if(fight.Shot is Bolt shot){
             int sx=(int)shot.Position.X-ox,sy=(int)shot.Position.Y-oy-20;
@@ -96,8 +100,11 @@ public partial class Room
             }
         }
         if(visit.Revival>0){
-            Box(139,26,202,18,"271934");
-            Label("A whisper draws you back.",152,30);
+            const string whisper="A whisper draws you back.";
+            int width=Width(whisper);
+            Box(225-width/2,23,width+30,23,"160f21");
+            Box(230-width/2,24,width+20,1,"89435e");
+            Label(whisper,240-width/2,30,"gold");
         }
     }
 }

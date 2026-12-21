@@ -178,6 +178,8 @@ public partial class Room
         legacy.Remove("Items");
         Check(Visit.Resume(legacy.ToJsonString()).Heard.Count==0,"legacy save");
         Walk(545,235);
+        Tick(32,-V.UnitY);
+        Check(!visit.Transitioning && visit.Map==Visit.Place.Bridge,"explicit tavern entry");
         Check(visit.Target=="Tavern","tavern door");
         Tick(1,default,true);Shot("Tavern");
         for(int i=0;i<120 && visit.Transitioning;i++){
@@ -190,15 +192,15 @@ public partial class Room
         }
         Check(visit.Map==Visit.Place.Inn && visit.Scene==Visit.Beat.Wave && visit.Time==0
             && visit.Darkness==0 && visit.Camera==V.Zero,"wave starts after fade");
-        Tick(34);Shot("wave");
+        Tick(34,V.UnitY);Shot("wave");
         Check(visit.Scene==Visit.Beat.Wave && visit.Feet.Y==254,"wait for Bram");
         Tick(90);Shot("walk-up");
         Check(visit.Scene==Visit.Beat.Approach && visit.Moving && visit.Feet.Y is >138 and <254,"approach");
         Tick(100);Shot("bar");
-        Check(!visit.Locked && visit.Feet.Y==138 && visit.Heard.Count==0 && visit.Target=="Bram","wait for A");
+        Check(visit.Locked && visit.Feet.Y==138 && visit.Heard.Count==0 && visit.Speaker=="Bram","automatic welcome");
         var bar=visit.Camera;
         var atBar=visit.Feet;
-        Tick(1,default,true);Shot("Bram");
+        Tick(1,V.UnitY);Shot("Bram");
         Tick(1,default,true);
         Check(visit.Options.Length==3,"Bram choices");
         Tick(1,default,true);Tick(1,default,true);
@@ -227,6 +229,10 @@ public partial class Room
         Check(visit.Camera==bar && visit.Feet==atBar && visit.Target=="Bram","return control at bar");
         Tick(1,default,true);Tick(1,default,true);
         Check(!visit.Locked && visit.Camera==bar && visit.Heard.Count==1,"no repeat pan");
+        Walk(240,300);Walk(-12,300);Walk(-12,245);Walk(-169,245);Walk(-169,143);
+        Check(visit.Feet.X< -160 && visit.Feet.Y<150,"second hearth access");
+        Shot("second-fireplace");
+        Walk(-169,245);Walk(-12,245);Walk(-12,300);Walk(240,300);
         Walk(240,347);Use("Door");Use("Tavern");
         Check(visit.Feet.Y==254 && !visit.Locked,"no repeat wave after greeting");
         Walk(240,300);Walk(600,300);Walk(600,138);Tick(30);Shot("booth");
@@ -269,11 +275,16 @@ public partial class Room
         void Leave(){Walk(240,220);Use("Door");}
         Shop("Bakery",202,180);
         Check(visit.Target=="Nella","bread counter");
-        Tick(1,default,true);Tick(1,default,true);
+        Tick(1,default,true);
+        Button(JoyButton.DpadRight);Tick(1,default,false);
+        Check(visit.Selected==1,"horizontal shop choices");
+        Button(JoyButton.DpadLeft);Tick(1,default,false);
+        Check(visit.Selected==0,"return to loaf");
+        Tick(1,default,true);
         Check(visit.HandingBread && visit.Bread==1,"bakery handoff");
         Shot("bread-handoff");Finish();Leave();
-        Check(visit.Heard.Count==3,"skip sales");
-        Walk(166,313);Use("Nella");
+        Check(visit.Heard.Count==4 && visit.Heard.Contains(Visit.Lead.Flour),"bakery clue recorded once");
+        Walk(166,313);Check(visit.Target!="Nella","no duplicate baker");
         Walk(191,329);Walk(385,350);Walk(586,350);Walk(586,286);Shop("Apothecary",214,161);Use("Mari");Leave();
         Check(visit.Bread==1 && visit.Potion && visit.Coins==1,"purchases");
         Walk(586,350);Walk(385,350);Walk(385,524);Walk(209,524);Shop("General store",240,168);
@@ -382,6 +393,17 @@ public partial class Room
             Finish();
             Check(visit.Progress.Deaths==0,"river survival");
         }
+        var roadStart=visit.Save();
+        var probe=System.Text.Json.Nodes.JsonNode.Parse(roadStart).AsObject();
+        probe["X"]=Visit.RiverChest.X;probe["Y"]=Visit.RiverChest.Y;
+        visit=Visit.Resume(probe.ToJsonString());
+        Check(visit.BesideChest && V.Distance(visit.Feet,Visit.RiverChest)>=15,"chest collision and legacy recovery");
+        int beforeChest=visit.Coins;
+        Button(JoyButton.A);Tick(1,default,true);
+        Check(visit.Progress.RiverChest && visit.Coins==beforeChest+1,"chest at full health");
+        visit=Visit.Resume(visit.Save());
+        Check(!visit.BesideChest,"chest stayed open");
+        visit=Visit.Resume(roadStart);
         RiverWalk(-1);
         Check(visit.Map==Visit.Place.Mill,"upstream");
         var m=visit.Mill;
@@ -426,19 +448,49 @@ public partial class Room
         Check(m.Y==120,"approach pedestal from north");
         Tick(30,s);
         Check(m.Y==120,"empty pedestal still solid");
-        Check(m.Map,"chart");Shot("map");
+        Check(m.Map && visit.ChartReveal>0,"chart");Shot("map");Finish();
         void Center(){
             for(int i=0;i<480 && Math.Abs(m.X-240)>2;i++)Tick(1,m.X<240?e:w);
             Tick(5);
             Check(Math.Abs(m.X-240)<=3,"line up with arch");
         }
+        Until(e,()=>m.X>=406);
+        Until(s,()=>m.Y>=151);
+        Until(e,()=>m.Room==6);
+        Shot("wheel-room");
+        foreach(int x in new[]{128,223,318}){
+            Until(e,()=>m.X>=x);
+            Until(n,()=>m.Y<=134);
+            Tick(1,default,true);
+        }
+        Check(visit.Progress.Sluices==7,"connected sluices");
+        Until(e,()=>m.X>=400);Until(s,()=>m.Y>=153);
+        Tick(20,s);
+        Check(m.Y<=158 && visit.AtCache,"solid coffer within reach");
+        int gold=visit.Coins;
+        Tick(1,default,true);Tick(1,default,true);
+        Check(visit.Progress.Cache && visit.Coins==gold+3,"one treasure award");
+        visit=Visit.Resume(visit.Save());m=visit.Mill;mill=null;
+        Check(visit.Progress.Cache && m.Room==6,"saved cache");
+        Shot("wheel-room-open");
+        Until(w,()=>m.Room==1);Until(n,()=>m.Y<=106);Until(w,()=>m.X<=358);
         Until(n,()=>m.Room==2);Shot("vault");
+        var exitProbe=new MillRoute();
+        exitProbe.Restore(m.Capture());
+        exitProbe.TrackFight(new(240,84),n,false);
+        Check(exitProbe.ChangingRoom,"crab room open");
+        exitProbe.Arrive();
+        exitProbe.TrackFight(new(240,222),s,false);
+        Check(!exitProbe.ChangingRoom,"gallery retreat locked");
         MillProof.Fight(visit);
         Check(visit.Progress.Mudbell && visit.Progress.VaultClear,"defeat Mudbell and both crabs");
         Center();Combat("vault");
         Until(n,()=>m.Room==3);Shot("gallery");
         MillProof.Fight(visit);
         Check(visit.Progress.GalleryClear,"defeat Gloamwing");
+        Check(visit.Progress.FallenFoes.Contains(20) && visit.Progress.FallenFoes.Contains(30),"miniboss loot");
+        var cleared=Visit.Resume(visit.Save());
+        Check(cleared.Progress.Prizes.Count==visit.Progress.Prizes.Count,"persistent loot");
         Center();Combat("gallery");
         Check(m.Room==3,"Gallery before sanctuary");
         Button(JoyButton.Start);Button(JoyButton.RightShoulder);Shot("journal");
@@ -450,6 +502,16 @@ public partial class Room
         Check(restored.Heard.SequenceEqual(visit.Heard),"journal saved");
         Check(restored.Mill.Room==3 && restored.Mill.Map && restored.Armed && restored.Bread==1,"save");
         Until(n,()=>m.Room==4);Shot("rootlings");
+        var casualty=Visit.Resume(visit.Save());
+        for(int i=0;i<1800 && casualty.Mill.Room==4;i++){
+            var toward=casualty.Hero.Fight.Foes[0].Enemy-casualty.Hero.Feet;
+            casualty.Step(1f/60,toward.Length()>5?V.Normalize(toward):V.Zero,false);
+        }
+        for(int i=0;i<360 && casualty.Locked;i++)casualty.Step(1f/60,V.Zero,false);
+        Check(casualty.Mill.Room==0,"rootlings return player to entrance");
+        var afterDeath=Visit.Resume(casualty.Save()).Progress;
+        Check(afterDeath.Mudbell && afterDeath.GalleryClear && !afterDeath.VaultClear &&
+            !afterDeath.RootsClear,"miniboss victories survive death and reload");
         MillProof.Fight(visit);
         Center();
         Until(n,()=>m.Room==5);
@@ -463,6 +525,10 @@ public partial class Room
         Tick(1,default,true);
         visit=Visit.Resume(visit.Save());m=visit.Mill;mill=null;
         Check(visit.Progress.Spring && visit.Progress.Victories.Length==1,"Relic of Spring");
+        var returnSave=visit.Save();
+        Tick(1,default,true);Finish();
+        Check(m.Room==-1 && visit.Progress.Spring,"relic lift");
+        visit=Visit.Resume(returnSave);m=visit.Mill;mill=null;
         Until(s,()=>m.Room==4);Until(s,()=>m.Room==3);
         Until(s,()=>m.Room==2);Until(s,()=>m.Room==1);
         Until(w,()=>m.X<=320);Until(s,()=>m.Y>=157);Until(w,()=>m.X<=169);Until(s,()=>m.Y>=202);
@@ -479,6 +545,8 @@ public partial class Room
         Tick(1,default,true);
         for(int i=0;i<10 && !visit.Unfolded;i++)Tick(1,default,true);
         Check(visit.Unfolded,"trade map");Shot("trade-map");Finish();
+        Button(JoyButton.Start);Button(JoyButton.RightShoulder);Button(JoyButton.RightShoulder);
+        Shot("trade-map-pause");Button(JoyButton.Start);
         Walk(600,300);Walk(240,300);Walk(240,140);
         Check(visit.Target=="Bram","free night");
         Tick(1,default,true);Tick(1,default,true);

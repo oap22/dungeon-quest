@@ -18,6 +18,8 @@ public sealed partial class Visit
         public float Health {get;set;}=StreetRun.MaxHearts;
         public int BankClears {get;set;}
         public bool RiverChest {get;set;}
+        public int Sluices {get;set;}
+        public bool Cache {get;set;}
         public int MillVisits {get;set;}
         public int Deaths {get;set;}
         public bool RootsClear {get;set;}
@@ -41,7 +43,9 @@ public sealed partial class Visit
 
     void ValidateProgress()
     {
-        if(Progress.Health is <=0 or >StreetRun.MaxHearts || Progress.Deaths<0 || Progress.BankClears is <0 or >7 || Progress.MillVisits is <0 or >63 ||
+        if(Progress.Health is <=0 or >StreetRun.MaxHearts || Progress.Deaths<0 || Progress.BankClears is <0 or >7 || Progress.MillVisits is <0 or >127 ||
+           Progress.Sluices is <0 or >7 || Progress.Cache && Progress.Sluices!=7 ||
+           (Progress.Sluices!=0 || Mill.Room==6) && !Mill.Map ||
            Progress.Victories==null || Progress.Victories.Length>7 ||
            AldrenFallen && (Progress.Victories[0]!="Aldren" || !Mill.Map) ||
            Progress.FirstDream && !Progress.RegionMap || Progress.RegionMap && !Progress.Spring ||
@@ -53,7 +57,7 @@ public sealed partial class Visit
 
     void EnterMillRoom()
     {
-        if(Mill.Room>=0)Progress.MillVisits|=(1<<(Mill.Room+1))-1;
+        if(Mill.Room>=0)Progress.MillVisits|=Mill.Room==6?64:(1<<(Mill.Room+1))-1;
         Shrine=null;
         lunges.Clear();
         Encounter battle=Mill.Room switch {
@@ -63,6 +67,7 @@ public sealed partial class Visit
                 new Foe{Life=3,Enemy=new(199,133)},new Foe{Life=3,Enemy=new(315,116)}
             }},
             5=>new Encounter(),
+            6=>new Encounter{Foes=Array.Empty<Foe>(),Boundary=CacheFloor},
             _=>null
         };
         if(Mill.Room==5)Shrine=new Sanctuary(battle,AldrenFallen && !Memory);
@@ -108,11 +113,21 @@ public sealed partial class Visit
     void FightInMill(float dt,Vector2 input,bool attack,bool guard,Vector2 aim,bool use)
     {
         var battle=Hero.Fight;
+        if(Shrine!=null)Shrine.Dust=Math.Max(0,Shrine.Dust-dt);
+        if(Mill.Room==6){
+            if(use)OperateSluice();
+            Hero.Step(input,false,dt,Gear);
+            Mill.TrackFight(Hero.Feet,input,true);
+            if(Mill.ChangingRoom)Transfer(Map,Feet,Facing);
+            return;
+        }
+        if(use && AtLift){Mill.Lift();Transfer(Map,Feet,Facing);return;}
         if(use && NearSpring)Progress.Spring=true;
         Hero.GuardHeld=guard;
         Hero.AimGuard(aim,Gear);
         if(attack)Hero.Swing(Gear);
-        Hero.Step(input,false,dt,Gear);
+        if(Mill.Room==5)Hero.Step(input,false,dt,Gear);
+        else FightWithLoot(input,dt,Mill.Room*10);
         if(Mill.Room==2){
             Progress.Mudbell=battle.Foes[0].Life==0;
             Progress.VaultClear=battle.Cleared;
@@ -125,12 +140,12 @@ public sealed partial class Visit
         Progress.Health=Hero.Hearts;
         if(Hero.Hearts==0){
             Progress.Deaths++;
-            Progress.VaultClear=Progress.GalleryClear=Progress.RootsClear=false;
+            Progress.VaultClear=Progress.RootsClear=false;
             Hero.ChangeHealth(StreetRun.MaxHearts);
             Progress.Health=Hero.Hearts;
-            Revival=3;
+            Revival=4.5f;
             Mill.Respawn();
-        }else Mill.TrackFight(Hero.Feet,input,battle.Cleared);
+        }else Mill.TrackFight(Hero.Feet,input,battle.Cleared && (Shrine==null || Shrine.Phase==Sanctuary.Move.Quiet));
         if(Mill.ChangingRoom)Transfer(Map,Feet,Facing);
     }
 }

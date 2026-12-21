@@ -131,7 +131,7 @@ public sealed partial class Visit
             if(index==2){Advance();return;}
             if(index==1 && Quest && !Armed){
                 Say("Oswin","Nothing grows right downstream anymore. Find out what happened to our water.");
-                Say("Oswin","The sword and shield are rusty. Bring them back when the wheel turns again.");
+                Say("Oswin","When the wheel turns again, meet Bram at the tavern. He'll want to hear what you found.");
                 Say(Lead.Chart);
                 pages.Enqueue(()=>{EquipLoan();Advance();});
             }
@@ -144,6 +144,9 @@ public sealed partial class Visit
             }
             Coins--;
             if(Counter=="room"){Bread++;HandingBread=true;}else {if(Potion)Progress.ExtraFills++;Potion=true;}
+        }
+        if(Map==Place.Bakery && !AldrenFallen && !Known.HasFlag(Clue.Bread)){
+            Say(Lead.Flour);Learn(Clue.Bread);
         }
         string answer=Options[index].Answer;
 
@@ -186,7 +189,9 @@ public sealed partial class Visit
             case "Oswin":
                 Facing="n";
                 Speaker="Oswin";
-                Line="Mind the globe. Last fellow spun it so hard he lost an island.";
+                Line=AldrenFallen && !Progress.FirstDream?
+                    "I heard my brother's wheel turning this morning. Bram heard it all the way from the tavern.":
+                    "Mind the globe. Last fellow spun it so hard he lost an island.";
                 Options=new[]{
                     new Reply("How are you doing?","A little stiff. Bram says I should retire. I keep telling him I already did."),
                     new Reply("What can you do to help me?",!Quest?
@@ -200,6 +205,11 @@ public sealed partial class Visit
                 bool loaf=Map==Place.Bakery;
                 Facing="n";
                 string who=loaf?"Nella":"Mari";
+                if(loaf && AldrenFallen)Say(who,"The flour bins are full again. Bram saved you a seat by the fire.");
+                if(!loaf && AldrenFallen && !Progress.FirstDream)Say(who,"The well runs clear again. Even the mint by the bank has come back.");
+                if(loaf && !AldrenFallen && (Bread==2 || Coins==0) && !Known.HasFlag(Clue.Bread)){
+                    Say(Lead.Flour);Learn(Clue.Bread);
+                }
                 if(loaf?Bread==2:Filled>=Bottles)Say(who,loaf?"Two loaves are enough for that little pack.":"Your bottle is still full.");
                 else if(Coins==0)Say(who,"Keep your last things. Come by when you have a coin.");
                 else pages.Enqueue(()=>{

@@ -27,6 +27,11 @@ public partial class Room
         luggageRow=Math.Min(luggageRow,Math.Max(0,(withdrawing?chest:bag).Length-1));
         Column(40,"Bag",bag,!withdrawing);
         Column(242,"Inn chest",chest,withdrawing);
+        if(visit.Mill.Map){
+            string keys="Key items    Mill chart"+(visit.Progress.Spring?"    Relic of Spring":"")+(visit.Progress.RegionMap?"    Trade map":"");
+            Ink(new(40,212,400,13),"281e23");
+            TextAt(42,211,keys,11,"ffdb99");
+        }
         TextAt(40,225,notice==""?"Arrows   Browse     A / Enter   Transfer     B   Inventory":notice);
 
         void Column(int x,string name,string[] contents,bool active)

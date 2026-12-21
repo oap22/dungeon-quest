@@ -65,6 +65,13 @@ public sealed partial class Visit
             };
             s=s with {Y=y};
         }
+        if(s?.Place==Place.Inn && s.X is >=5 and <=177 && s.Y is >225 and <=242)
+            s=s with {Y=270};
+        if(s?.Place==Place.Inn && s.X is >=330 and <=480 && s.Y is >232 and <=249)
+            s=s with {Y=270};
+        // Move legacy saves off the newly solid river chest.
+        if(s?.Place==Place.Riverside && Math.Abs(s.X-RiverChest.X)<15 && Math.Abs(s.Y-RiverChest.Y)<12)
+            s=s with {X=RiverBounds(new(s.X,s.Y)).X};
         if(s is not {Version:1 or 2} ||
            s.Version==2 && (s.Items==null || s.Heard==null) ||
            (s.Known & ~(Clue.Bread|Clue.Water|Clue.Wheat))!=0 || !Enum.IsDefined(s.Place) ||
@@ -84,9 +91,11 @@ public sealed partial class Visit
         if(s.Version==1 && s.Mill.Room>3)throw new InvalidDataException("Invalid legacy room");
         for(int i=0;i<s.Bread;i++)v.Pack("bread");
         if(s.Version==2 && s.Progress!=null)v.Progress=s.Progress;
+        v.ValidateLoot();
+        int earned=v.Progress.GoldTaken.Count+(v.Progress.Cache?3:0)+(v.Progress.RiverCoin?1:0);
         if(v.Progress.Taken==null || v.Progress.ExtraFills is <0 or >3 || !s.Potion && v.Progress.ExtraFills!=0 ||
            v.Filled>v.Bottles || v.Progress.Drunk<0 ||
-           (long)s.Coins+s.Bread+v.Filled+v.Progress.Drunk+(v.Progress.ElowenBottle?1:0)!=3)
+           (long)s.Coins+s.Bread+v.Filled+v.Progress.Drunk+(v.Progress.ElowenBottle?1:0)!=3+earned)
             throw new InvalidDataException("Invalid purchases");
         for(int i=0;i<v.Filled;i++)v.Pack("potion");
         if(v.Progress.Taken==null || v.Progress.Chest==null || v.Progress.Chest.Any(string.IsNullOrEmpty))

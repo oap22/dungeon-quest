@@ -87,6 +87,8 @@ public partial class Room
     {
         int x=(int)foe.Enemy.X,y=(int)foe.Enemy.Y;
         int lift=foe.Attack>0?13:0;
+        Box(x-15,y-lift-38,31,5,"1c101b");
+        Box(x-14,y-lift-37,(int)Math.Ceiling(29*foe.Life/3),3,"e86852");
         Oval(x,y,17,5,"171726");
         for(int d=-1;d<=1;d+=2){
             for(int i=0;i<3;i++){
@@ -121,7 +123,29 @@ public partial class Room
             }
             return;
         }
+        if(shrine.ImpactPoint is V hit){
+            for(int j=0;j<9;j++){
+                float a=j*2.4f;
+                int u=(int)hit.X,v=(int)hit.Y;
+                for(int k=1;k<6;k++){
+                    int x1=u+(int)(Math.Cos(a+k%2*.75)*10),y1=v+(int)(Math.Sin(a+k%2*.75)*9);
+                    Stroke(u,v,x1,y1,2,"1a1929");Stroke(u,v+1,x1,y1+1,1,"64584d");
+                    u=x1;v=y1;
+                }
+                if(shrine.Dust>0){
+                    float t=1-shrine.Dust/.7f;
+                    Oval(u,v-(int)(Math.Sin(t*Math.PI)*17),2+(int)(4*t),2,"bd9873");
+                }
+            }
+        }
         bool white=phase==Sanctuary.Move.Bow;
+        if(white){
+            for(int j=0;j<48;j++){
+                float t=(2.6f-shrine.Time+j*.043f)%2;
+                int a=(int)p.X+(int)(Math.Cos(j*2.4f+t)*t*48),b=(int)p.Y-(int)(t*67);
+                Box(a,b,2,3,j%2==0?"fff5ab":"89f9bf");
+            }
+        }
         int x=(int)p.X,y=(int)p.Y;
         if(phase==Sanctuary.Move.Rear)Ring(p,61,"ff8959");
         if(phase==Sanctuary.Move.Ripple){

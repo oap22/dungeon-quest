@@ -11,6 +11,8 @@ internal sealed class Sanctuary
     internal static readonly Vector2[] Pillars={new(139,111),new(341,111),new(139,192),new(341,192)};
     internal static readonly Vector2 Altar=new(240,130);
     internal const int Life=8;
+    internal Vector2? ImpactPoint;
+    internal float Dust;
     int pattern;
     readonly Encounter room;
     internal readonly Foe Stag;
@@ -85,6 +87,7 @@ internal sealed class Sanctuary
                 break;
             case Move.Rear:
                 if(Time==0){
+                    ImpactPoint=Stag.Enemy;Dust=.7f;
                     if(offset.Length()<61)Hurt();
                     Begin(Move.Recover,1.65f);
                 }
