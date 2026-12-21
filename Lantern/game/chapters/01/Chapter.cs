@@ -74,6 +74,7 @@ public partial class Room
                 frame.FillRect(new(bx,by,2,2),bubble);
             }
         }
+        ShopLifeDetails();
         Person(visit.Map switch {Visit.Place.Store=>"Oswin",Visit.Place.Bakery=>"Nella",_=>"Mari"},actor,x,y+5);
         Stamp(key,x-26,y,new(x-26-dx,y-dy,52,20));
         if(visit.HandingBread){

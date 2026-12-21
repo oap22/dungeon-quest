@@ -114,7 +114,7 @@ public partial class Room
         int n=visit.Options.Length;
         int h=54+Math.Max(0,lines.Count-2)*11+(n>0?6+n*12:0);
         int top=259-h;
-        if(n==0 && visit.Feet.Y-cy>top+9 && visit.Scene!=Visit.Beat.Arrival)top=10;
+        if(n==0 && (visit.Map==Visit.Place.Mill?visit.Shrine?.Stag.Enemy.Y:visit.Feet.Y-cy)>top+9 && visit.Scene!=Visit.Beat.Arrival)top=10;
         if(visit.InShop && visit.Map!=Visit.Place.Store){
             // Keep the shelves and both characters visible above the counter prompt.
             if(n==2){
@@ -131,7 +131,8 @@ public partial class Room
             top=265-h;
         }
         Panel(top,h,inset);
-        Portrait(visit.Speaker,left-31,top+27);
+        if(visit.Speaker=="Aldren")AldrenPortrait(left-31,top+27);
+        else Portrait(visit.Speaker,left-31,top+27);
         Label(visit.Speaker.ToUpperInvariant(),left,top+10,"gold");
         int divider=left+Width(visit.Speaker.ToUpperInvariant())+10;
         Box(divider,top+13,right-divider,1,"71513f");

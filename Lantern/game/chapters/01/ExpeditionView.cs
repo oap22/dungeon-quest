@@ -9,6 +9,40 @@ public partial class Room
     partial void FourthDetails();
     partial void FifthDetails();
     partial void SecretDetails();
+    Image hallLight;
+    string lightSource;
+    void LightMasonry()
+    {
+        string door=visit.Temple.Door;
+        if(lightSource!=door){
+            lightSource=door;
+            hallLight??=Image.CreateEmpty(480,270,false,Image.Format.Rgba8);
+            var tint=new Color(door switch{
+                "grove" or "thorncourt"=>"97d68a",
+                "undertow" or "blackwake"=>"6cd1cc",
+                "tomb" or "khepra"=>"f1c27a",
+                "reach" or "crystalabyss"=>"92cfff",
+                _=>"f58950"
+            });
+            var shade=new Color("0f1020");
+            var grain=new Random(172);
+            for(int y=0;y<270;y++)for(int x=0;x<480;x++){
+                float edge=Math.Min(Math.Min(x,479-x),Math.Min(y,269-y));
+                float recess=Math.Max(0,1-Math.Abs(edge-52)/23);
+                float beam=(x+y*.29f-156)/34;
+                float strength=Math.Max(0,1-beam*beam)*Math.Max(0,1-y/196f);
+                var pixel=strength>0?tint:shade;
+                pixel.A=(float)grain.NextDouble()*.042f+(strength>0?.17f*strength:.34f*recess);
+                hallLight.SetPixel(x,y,pixel);
+            }
+        }
+        frame.BlendRect(hallLight,new(0,0,480,270),Vector2I.Zero);
+        for(int i=0;i<18;i++){
+            int y=48+(i*37+(int)(clock*4))%103;
+            if(Math.Sin(clock+i)>.2)Box(143-y*3/10+(i*17)%27,y,1,1,"b39b76");
+        }
+    }
+
     void DrawHall()
     {
         var hall=visit.Chamber;
@@ -41,6 +75,7 @@ public partial class Room
                     Oval(a+random.Next(35),b+random.Next(28),6,4,j%2==0?"2b5846":"366d4d");
             }
         }
+        LightMasonry();
         void Passage(string id,int x,int y,int w,int h){
             if(id=="")return;
             Box(x,y,w,h,"161425");

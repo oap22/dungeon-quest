@@ -3,7 +3,7 @@ using System.Numerics;
 
 internal sealed class Sanctuary
 {
-    internal enum Move { Bound, Scrape, Charge, Stunned, Rear, Recover, Ripple, Thorns, Bow, Quiet }
+    internal enum Move { Bound, Scrape, Charge, Stunned, Rear, Recover, Ripple, Thorns, Bow, Farewell, Release, Quiet }
     internal Move Phase {get;private set;}
     internal float Time {get;private set;}
     internal Vector2 Target {get;private set;}
@@ -13,6 +13,18 @@ internal sealed class Sanctuary
     internal const int Life=8;
     internal Vector2? ImpactPoint;
     internal float Dust;
+    internal const float BowSeconds=3.4f, ReleaseSeconds=3.2f;
+    internal bool Ending=>Phase is Move.Bow or Move.Farewell or Move.Release;
+    int lineIndex;
+    internal (string Speaker,string Text) Farewell=>Phase!=Move.Farewell?("",""):lineIndex switch{
+        0=>("Aldren","Listen. Do you hear it?"),
+        1=>("Traveller","The wheel. It's turning again."),
+        _=>("Aldren","I'd forgotten the sound. Thank you.")
+    };
+    internal void NextLine()
+    {
+        if(Phase==Move.Farewell && ++lineIndex==3)Begin(Move.Release,ReleaseSeconds);
+    }
     int pattern;
     readonly Encounter room;
     internal readonly Foe Stag;
@@ -56,8 +68,12 @@ internal sealed class Sanctuary
             room.Damage(Stag,-toward,gear.Item(Inventory.WeaponSlot)=="rusty-sword"?.5f:1,0,false);
         }
         if(Stag.Life<=0){
-            if(Phase==Move.Bow && Time==0)Begin(Move.Quiet,0);
-            else if(Phase is not (Move.Bow or Move.Quiet))Begin(Move.Bow,2.6f);
+            if(Phase==Move.Bow && Time==0)Begin(Move.Farewell,0);
+            else if(Phase==Move.Release && Time==0)Begin(Move.Quiet,0);
+            else if(!Ending && Phase!=Move.Quiet){
+                room.Shot=null;
+                Begin(Move.Bow,BowSeconds);
+            }
             return;
         }
         void Hurt()=>room.ResolveHit(hero,gear,-toward,Encounter.AttackKind.Melee,1);

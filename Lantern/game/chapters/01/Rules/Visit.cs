@@ -20,7 +20,7 @@ public sealed partial class Visit
     public bool Moving { get; private set; }
     public float Time { get; private set; }
     internal float ChartReveal {get;private set;}
-    public bool Locked => ChartReveal>0 || Credits || Transitioning || Scene!=Beat.Free || Line.Length>0;
+    public bool Locked => Shrine?.Ending==true || ChartReveal>0 || Credits || Transitioning || Scene!=Beat.Free || Line.Length>0;
     bool entered;
     public bool InShop=>Map is Place.Store or Place.Bakery or Place.Apothecary;
     partial void SecretTarget(ref string target);
@@ -185,6 +185,13 @@ public sealed partial class Visit
     public void Step(float dt,Vector2 input,bool talk,int select=0,
         bool attack=false,bool guard=false,Vector2 aim=default)
     {
+        if(Map==Place.Mill && Shrine?.Ending==true){
+            if(Shrine.Phase!=Sanctuary.Move.Farewell)
+                FightInMill(dt,Vector2.Zero,false,false,default,false);
+            else if(talk)Shrine.NextLine();
+            (Speaker,Line)=Shrine.Farewell;
+            return;
+        }
         if(ChartReveal>0){
             ChartReveal=Math.Max(0,ChartReveal-dt);
             return;

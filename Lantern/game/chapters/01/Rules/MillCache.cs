@@ -3,7 +3,7 @@ using System.Numerics;
 public sealed partial class Visit
 {
     internal bool AtLift=>Mill.Room==5 && Shrine?.Phase==Sanctuary.Move.Quiet &&
-        Progress.Spring && !Memory && Vector2.Distance(Hero.Feet,Sanctuary.Altar)<32;
+        Progress.Spring && !Memory && Vector2.Distance(Hero.Feet,Sanctuary.Altar)<34;
     internal static readonly Vector2[] Wheels={new(128,121),new(223,121),new(318,121)};
     internal static readonly Vector2 Coffer=new(401,171);
     Vector2 CacheFloor(Vector2 p)

@@ -321,6 +321,7 @@ public partial class Room : SatchelScreen
         Stamp("feast",0,17);
         Stamp("trim");
         Stamp("light");
+        TavernMaterialDetails();
         for(int i=0;i<6;i++){
             int lift=(int)(Math.Max(0,Math.Sin(clock*1.6+i*2)-.45)*33);
             int side=i%3==2?-1:1;

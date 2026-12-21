@@ -43,6 +43,38 @@ partial class Mill
     {
         int wheel=owner.AldrenFallen?f:f/4;
         img.BlitRect(Art("mill/wheel"), new Rect2I(wheel/2%16*144,wheel/32%12*150,144,150), new(52,40));
+        // Spray breaks into irregular arcs around the wheel and catches light
+        // as it turns. The old channel stays dark behind the bright droplets.
+        for(int i=0;i<68;i++)
+        {
+            int phase=(f*3+i*17)%116;
+            int side=i%2==0?-1:1;
+            int x=117+side*(24+phase/3)+((i*11+f)%7)-3;
+            int y=126-phase/2+(int)(3*Math.Sin((i+f*.12)*.7));
+            if(x<82 || x>174 || y<32 || y>170)continue;
+            int size=phase<24?2:1;
+            img.FillRect(new Rect2I(x,y,size,size),new Color(phase<24?"d9f0d7":"91c1bd"));
+            if(i%5==0 && y+4<177)img.SetPixel(x+side,y+4,new Color("e6edc9"));
+        }
+        // Small reed clumps grow from the wet edge, with moving tips and
+        // reflected green light. Keep the machinery silhouette unobstructed.
+        for(int i=0;i<13;i++)
+        {
+            int x=72+i*13;
+            int rootY=181+(i%3)*3;
+            int sway=(int)Math.Round(Math.Sin(f*.08+i*1.7)*2);
+            img.FillRect(new Rect2I(x,rootY-8+sway,1,8),new Color("526c45"));
+            img.FillRect(new Rect2I(x-2,rootY-11+sway,2,3),new Color(i%3==0?"b9c16b":"80964d"));
+            if(i%3==0)img.SetPixel(x+1,rootY-5,new Color("d4cc7e"));
+        }
+        // Wet stones at the foot of the wheel scatter a few distinct glints.
+        for(int i=0;i<21;i++)
+        {
+            int x=87+(i*29+f*2)%83;
+            int y=177+(i*13)%18;
+            img.SetPixel(x,y,new Color(i%4==0?"d4dfbd":"86a9a0"));
+            if(i%4==0)img.SetPixel(x+1,y,new Color("b5d0b9"));
+        }
         for (int i=0; i<120; i++)
         {
             int x = 84+i*37%66, y = (i*67+f*3)%288;

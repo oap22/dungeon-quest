@@ -11,10 +11,28 @@ internal static class MillProof
         var shrine=visit.Shrine;
         Vector2 side=default;
         var seen=new System.Collections.Generic.HashSet<Sanctuary.Move>();
+        int lines=0;
         for(int i=0;i<9000 && !visit.Transitioning;i++){
             var phase=shrine.Phase;
             if(seen.Add(phase))capture?.Invoke("stag-"+phase);
-            if(phase==Sanctuary.Move.Quiet)return;
+            if(shrine.Ending && visit.CanSave)throw new Exception("Save during farewell");
+            if(phase==Sanctuary.Move.Farewell){
+                string speaker=lines==1?"Traveller":"Aldren";
+                if(visit.Speaker!=speaker || visit.Line=="" || lines>=3)throw new Exception($"Farewell dialogue {lines}: {visit.Speaker} / {visit.Line} ({visit.Map})");
+                capture?.Invoke("farewell-"+lines);
+                lines++;
+                visit.Step(1f/60,Vector2.Zero,true);
+                continue;
+            }
+            if(phase==Sanctuary.Move.Quiet){
+                if(lines!=3 || !seen.Contains(Sanctuary.Move.Release))throw new Exception("Skipped farewell");
+                return;
+            }
+            if(phase==Sanctuary.Move.Bow && shrine.Time is >1.49f and <=1.507f)capture?.Invoke("kneel");
+            if(phase==Sanctuary.Move.Release && shrine.Time is >2.39f and <=2.407f)capture?.Invoke("spring-dissolve");
+            if(phase==Sanctuary.Move.Release && shrine.Time is >1.59f and <=1.607f)capture?.Invoke("spring-light");
+            if(phase==Sanctuary.Move.Thorns && shrine.Time is >.89f and <=.907f)capture?.Invoke("root-spikes");
+            if(shrine.Dust is >.49f and <=.507f)capture?.Invoke("shockwave");
             var d=shrine.Stag.Enemy-hero.Feet;
             var aim=d.Length()>0?Vector2.Normalize(d):Vector2.UnitY;
             bool block=hero.Fight.Shot is {Reflected:false} b && Vector2.Distance(b.Position,hero.Feet)<48;
@@ -24,7 +42,6 @@ internal static class MillProof
                 if(Vector2.Dot(side,new Vector2(240,153)-hero.Feet)<0)side=-side;
             }
             var move=phase switch{
-                Sanctuary.Move.Bow when d.Length()<76 => side,
                 Sanctuary.Move.Scrape when shrine.Time<.45f => side,
                 Sanctuary.Move.Charge when Math.Abs(Vector2.Dot(d,side))<42 => side,
                 Sanctuary.Move.Rear when d.Length()<72 => Vector2.Normalize(new Vector2(240,153)-hero.Feet),

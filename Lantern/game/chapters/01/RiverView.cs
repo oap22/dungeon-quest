@@ -34,6 +34,12 @@ public partial class Room
             Paint(shore+7,y,320,1,y<1200?"465553":"3f6663");
             Paint(shore+7,y,4+rng.Next(15),1,"668075");
             Paint(shore+8,y,1+rng.Next(5),1,"91a580");
+            if(rng.Next(3)==0){
+                int ripple=shore+24+rng.Next(265);
+                Paint(ripple,y,7+rng.Next(28),1,"527471");
+                Paint(ripple+2,y+1,3+rng.Next(11),1,"78958a");
+                if(rng.Next(4)==0)Paint(ripple+5,y-1,2,1,"bfd0a4");
+            }
             for(int j=0;j<38;j++){
                 int a=rng.Next(-360,425);
                 bool path=Math.Abs(a)<42,water=a>125;
@@ -45,14 +51,24 @@ public partial class Room
                     Paint(x+a+1,y-3,1,2,"c4c85b");
                 }
             }
+            for(int j=0;j<5;j++){
+                int a=x+136+rng.Next(26,276);
+                Paint(a,y,1,2,"526b3d");
+                Paint(a-2,y-2,2,2,"91a65a");
+                Paint(a+1,y-3,2,2,j%3==0?"d8cb75":"c2c46a");
+            }
             if(y>2310 || y<500){
                 for(int j=0;j<24;j++){
                     int a=x-120-rng.Next(262);
                     if(y>2310){
                         Paint(a,y-10,2,14,"42592f");
                         Paint(a-3,y-6,7,2,"6d8c34");
+                        Paint(a-4,y-8,3,2,"82963b");
+                        Paint(a+2,y-9,3,2,"a1a744");
                         Paint(a+1,y-8,2,5,"ecac35");
                         Paint(a-1,y-11,3,2,"c6b858");
+                        Paint(a-3,y-4,2,1,"b7b950");
+                        if(j%3==0)Paint(a+2,y-5,2,1,"f1d06a");
                         continue;
                     }
                     Paint(a,y,2,6,"584628");
@@ -91,6 +107,10 @@ public partial class Room
             Paint(left,y,7,1,"779380");
             for(int j=0;j<17;j++)
                 Paint(left+rng.Next(7,x+130-left),y,rng.Next(2,12),1,j%3==0?"648482":"314c55");
+            if(y<655 || y>733)for(int j=0;j<12;j++){
+                int fx=left+8+rng.Next(110);
+                Paint(fx,y,2+rng.Next(5),1,j%3==0?"c6d8c1":"8eb3a8");
+            }
             if(y<649 || y>739){
                 int lip=Math.Min(y-636,752-y);
                 for(int j=-112;j<125;j++){
@@ -99,6 +119,30 @@ public partial class Room
             }
             Paint(x-44,y,89,1,"372529");
             Paint(x-42,y,85,1,y%9==0?"432d26":y%9==1?"d29252":y%9<4?"a46739":"915434");
+            // Individual boards have split highlights, dark checks and worn
+            // end grain. Repeating fasteners and lashings make the crossing
+            // read as a built, weathered bridge rather than a brown stripe.
+            if(y%9<5){
+                int grain=x-34+(y*13%51);
+                Paint(grain,y,8+(y*7%17),1,y%3==0?"d59a58":"bd8048");
+                if(y%4==0)Paint(grain+3,y,5,1,"e0ad6b");
+                if(y%7==1)Paint(x-7,y,3,1,"633b32");
+                if(y%9==2){
+                    Paint(x-41,y,2,1,"dba56a");
+                    Paint(x+39,y,2,1,"dba56a");
+                }
+            }
+            if(y%18==0){
+                foreach(int nail in new[]{-34,34}){
+                    Paint(x+nail-2,y-1,5,3,"3d2b2d");
+                    Paint(x+nail-1,y,3,1,"d8b176");
+                    Paint(x+nail-1,y-1,1,1,"f2d297");
+                }
+            }
+            if(y%29<2){
+                Paint(x-46,y,3,1,"d1a16a");
+                Paint(x+43,y,3,1,"d1a16a");
+            }
             foreach(int k in new[]{-40,38}){
                 Paint(x+k,y,4,1,"563327");
                 if(y%17==0){
@@ -169,6 +213,14 @@ public partial class Room
                 Box(x,y-cy,4+seed%11,1,"83aaa1");
                 Box(x+4,y-cy+2,3,1,"608f91");
             }
+        }
+        for(int i=0;i<11;i++){
+            int age=(int)(clock*13+i*23)%78;
+            int y=(i*313+(int)(clock*14))%Visit.RiverLength;
+            if(y<cy || y>cy+270)continue;
+            int x=Bend(y)+157+(i*53+age*3)%251-cx;
+            Box(x,y-cy,4,2,i%3==0?"b4b65c":"80964f");
+            Box(x+1,y-cy-1,2,1,"d3c976");
         }
         if(Math.Abs(cy+135-1190)<260){
             int baseX=Bend(1190)+205-cx;

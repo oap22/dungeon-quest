@@ -182,6 +182,8 @@ public partial class Room
             }
         }
         Trees(true,bridge);
+        VillageWeatherDetails(bridge);
+        if(visit.Map==Visit.Place.Green)GreenLifeDetails();
         Sprinkle(bridge);
     }
     void Sprinkle(bool bridge)
