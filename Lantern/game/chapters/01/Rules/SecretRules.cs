@@ -89,6 +89,9 @@ public sealed partial class Visit
         foreach(var door in SecretDoors.Where(sites.ContainsKey)){
             var site=sites[door];
             if(site.Rooms.Length<6 || site.Rooms[1].Object!="Map" || site.Rooms[^1].Gear=="")throw new InvalidDataException("Incomplete secret reward route");
+            var mapTest=new Visit();string mapRoom=door+"/1";mapTest.Map=Place.Country;mapTest.Progress.Area=mapRoom;
+            mapTest.Progress.Visited.Add(mapRoom);mapTest.Progress.Clears.Add(mapRoom);mapTest.EnterHall();mapTest.Collect();
+            if(!mapTest.Progress.Taken.Contains(door+":Map"))throw new InvalidDataException("Secret map pickup failed: "+door);
             string final=door+"/"+(site.Rooms.Length-1);
             var test=new Visit();
             test.Progress.Area=final;test.Progress.Visited.Add(final);test.Map=Place.Country;test.Feet=new(240,110);test.Facing="n";
@@ -100,6 +103,12 @@ public sealed partial class Visit
                 test.Challenge.Tick(test.Hero,test.Gear,1/60f);
             }
             if(foe.Attack<=0)throw new InvalidDataException("Secret boss action cycle did not advance");
+            var rewardTest=new Visit();rewardTest.Map=Place.Country;rewardTest.Progress.Area=final;
+            rewardTest.Progress.Visited.Add(final);rewardTest.Progress.Clears.Add(final);rewardTest.EnterHall();
+            for(int slot=0;slot<Inventory.BagSize;slot++)rewardTest.Gear.Slots[slot]="bread";
+            rewardTest.Collect();
+            if(!rewardTest.Progress.Taken.Contains(door+":"+site.Rooms[^1].Object) || !rewardTest.Progress.Chest.Contains(site.Rooms[^1].Gear))
+                throw new InvalidDataException("Secret reward full-pack fallback failed: "+door);
         }
         if(SecretDoors.All(sites.ContainsKey)){
             foreach(var door in SecretDoors){
