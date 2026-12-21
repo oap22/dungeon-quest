@@ -50,6 +50,16 @@ public partial class Room
             throw new Exception("Lost campaign progress at restart");
         if(frame.SavePng(System.IO.Path.Combine(directory,"restart.png"))!=Error.Ok)throw new Exception("restart capture");
         GD.Print("PASS fresh process Continue to Elderhollow after Spring and first dream");
+        string morning=System.IO.Path.Combine(directory,"postgame.json");
+        if(System.IO.File.Exists(morning)){
+            Visit.WriteSave(ChapterFile(3),System.IO.File.ReadAllText(morning));
+            OpenTitle();
+            _Input(new InputEventJoypadButton{Pressed=true,ButtonIndex=JoyButton.A});
+            AdvanceTitle(1.2f);
+            if(!visit.Progress.Blessed || !visit.Progress.AdventurerCloak || visit.Progress.Farewell!=5)
+                throw new Exception("Lost the morning after credits");
+            GD.Print("PASS fresh process Continue after credits, cloak and blessing");
+        }
         GetTree().Quit();
     }
 

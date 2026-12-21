@@ -105,6 +105,7 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         else if(V.Challenge is SecretTrial){Equip("rusty-sword");Equip("greatshield");}
         else Equip("hammer");
         int deaths=P.Deaths;
+        if(V.Chamber.Enemy!="")capture(V,V.Chamber.Enemy+"-entry");
         if(V.Target is "Caelan" or "Stranger")Use(V.Target);
         int phase=-1;
         for(int i=0;i<12000 && !battle.Cleared;i++){

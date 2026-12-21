@@ -32,6 +32,7 @@ public sealed partial class Visit
             if(LastTarget() is {Length:>0} end)return end;
             string night=NightTarget();
             if(night!="")return night;
+            if(BesideLocal)return Local;
             string hidden="";
             SecretTarget(ref hidden);
             if(hidden!="")return hidden;

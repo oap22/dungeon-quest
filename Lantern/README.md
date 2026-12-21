@@ -7,6 +7,8 @@ Open Play.command on Apple Silicon macOS. Choose New Game, or Continue to resume
 | Move or tap to face | WASD or arrows | Left stick |
 | Interact, talk, choose | E or Enter | A |
 | Attack | Space | RT or B |
+| Weapon signature, hold and release to charge | R | Y |
+| Leave a postgame memory | M | View |
 | Guard with a shield | Hold Shift | Hold LT and aim with the right stick |
 | Cycle available weapons | Q or F | LB or RB |
 | Drink a potion | H | X |
@@ -37,8 +39,8 @@ Omit `--through` to include all listed chapters. Each build compiles an isolated
 ### Add a chapter
 
 1. Add the next two-digit folder beside [01](game/chapters/01). Give it a Room.tscn entry, a uniquely named Godot script, plain C# in Rules, and local art. Use a distinct namespace for new types. Keep shared movement, inventory and combat in Shared. Keep extension work inside the new section until it is ready.
-2. Append the next number to order.txt. At the previous chapter's completion trigger, use `Campaign.Scene(current + 1)` to resolve the next scene. A null result keeps the previous endpoint playable. Keep dependencies one-way so older builds compile without later code. Chapter One currently ends at the sealed Gallery gate.
-3. Test both cutoffs from fresh output folders. Exercise the previous save, transfer inventory and story progress using the previous section's save reader, and verify return travel where applicable. Preserve the existing chapter-1 save filenames. No Chapter Two transition or story content exists yet.
+2. Append the next number to order.txt. At the previous chapter's completion trigger, use `Campaign.Scene(current + 1)` to resolve the next scene. A null result keeps the previous endpoint playable. Keep dependencies one-way so older builds compile without later code. The first prefix covers the mill and first homecoming. The final prefix includes all five chapters.
+3. Test both cutoffs from fresh output folders. Exercise the previous save, transfer inventory and story progress using the previous section's save reader, and verify return travel where applicable. Preserve the existing chapter-1 save filenames.
 
 ### Run the checks
 

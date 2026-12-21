@@ -17,6 +17,11 @@ public partial class Room
         proof.Play();
         Visit.WriteSave(Path.Combine(directory,"morning-"+route+".json"),proof.V.Save());
         GD.Print("PASS escort, dreams, Cathedral, drawing, ritual, credits and morning "+route);
+        if(route=="third-weald-first-coast-expanse-reach"){
+            proof.Postgame();
+            Visit.WriteSave(Path.Combine(directory,"postgame.json"),proof.V.Save());
+            GD.Print("PASS awakened memory isolation and all seven secrets after credits");
+        }
         visit=previous;
     }
 }

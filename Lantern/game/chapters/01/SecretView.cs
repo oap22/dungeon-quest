@@ -26,6 +26,19 @@ public partial class Room
         }else if(visit.Temple.Door=="armory"){
             for(int i=0;i<6;i++){Box(72+i*58,73,20,82,"514c55");Box(77+i*58,83,10,63,"c9b777");}
         }
+        string hue=visit.Temple.Door switch{"burrow"=>"a4644b","thorncourt"=>"ad4567","blackwake"=>"2e8876",
+            "crucible"=>"d76430","armory"=>"7b88a9","khepra"=>"9369a2",_=>"4798ba"};
+        foreach(var foe in visit.Hero.Fight.Foes){
+            if(foe.Life<=0)continue;
+            int x=(int)foe.Enemy.X,y=(int)foe.Enemy.Y;
+            if(foe.Attack is >0 and <.9f)Ring(foe.Enemy,75,"ff9654");
+            Sentinel(x,y,hue,foe.Flash>0,visit.Chamber.Gear!="",foe.Attack<.5f);
+            if(visit.Temple.Door=="burrow"){
+                Oval(x-10,y-38,5,6,"784a43");Oval(x+10,y-38,5,6,"784a43");
+                Oval(x,y-27,5,3,"d89480");Box(x-2,y-28,4,2,"221921");
+                Stroke(x-6,y-3,x-24,y-8,2,"c48272");
+            }
+        }
     }
     partial void DrawSecretEntry()
     {
@@ -36,31 +49,26 @@ public partial class Room
             for(int i=0;i<7;i++)Box(x-3+i%4*2,y-26+i/4*4,1,1,"f2c967");
         }
         if(visit.Map==Visit.Place.Green){
-            // Waterfall and cave remain visible as a landmark; the interaction clue appears only once armed.
-            Box(455,449,154,8,"625745");Box(475,417,8,34,"3f795d");Box(500,413,8,38,"56826a");
-            for(int i=0;i<7;i++)Box(477+i*17,421+(i%2)*8,7,27,"86d8d2");
-            Box(525,426,34,20,"171d28");
+            int u=530-cx,v=535-cy;
+            for(int i=0;i<9;i++){
+                Box(u-40+i*10,v+22,10,23,"427d83");
+                Box(u-39+i*10,v+22+(i*3+(int)(clock*19))%16,6,6,"b4dfe0");
+            }
+            int a=704-cx,b=310-cy;
+            Oval(a,b,21,9,"62534b");Box(a-20,b-12,40,12,"928776");
+            Oval(a,b-13,21,10,"bbad96");Oval(a,b-13,15,6,"262237");
+            for(int j=-1;j<=1;j+=2)Box(a+j*18-2,b-38,5,26,"71482f");
+            Box(a-22,b-38,44,5,"633a27");Box(a,b-35,1,21,"d8b382");
         }
-        if(visit.Map==Visit.Place.Country && visit.Progress.Area=="deepwood"){
-            Box(357,211,31,44,"524c47");Box(362,218,21,30,"211f28");Box(357,211,31,5,"9f9b8e");
-        }
-        if(visit.Map==Visit.Place.Country && visit.Progress.Area=="shoals"){
-            Box(330,205,68,30,"594638");Box(344,182,7,28,"8b704e");Box(387,183,6,24,"8b704e");
-        }
-        if(visit.Map==Visit.Place.Country && visit.Progress.Area=="mines"){
-            Box(199,121,82,39,"34323b");Box(206,124,67,31,"171a23");Box(219,127,7,22,"d27c39");Box(242,126,5,24,"ea9c4b");
-        }
-        if(visit.Map==Visit.Place.Country && visit.Progress.Area=="glassdunes"){
-            Box(205,116,70,54,"a88048");Box(212,122,56,42,"573e38");Box(219,129,42,35,"211c25");
-            for(int i=0;i<6;i++)Box(222+i*6,124,3,5,"d5b75d");
-        }
-        if(visit.Map==Visit.Place.Country && visit.Progress.Area=="glacier"){
-            Box(201,127,79,32,"47798b");Box(207,120,67,38,"a3e4e6");Box(221,127,39,34,"172630");
-            Box(224,129,4,19,"dbffff");Box(252,127,5,21,"dbffff");
-        }
-        if(visit.Map==Visit.Place.Country && visit.Progress.Area=="hollow"){
-            Box(203,117,76,53,"55525b");Box(210,123,62,43,"c5b887");Box(217,130,48,36,"28242c");
-            for(int i=0;i<7;i++)Box(224+i*5,133,2,3,"f1d47b");
+        if(visit.Map==Visit.Place.Country && visit.Progress.Area is "deepwood" or "shoals" or "mines" or "glassdunes" or "glacier" or "hollow"){
+            int x=410-cx,y=203-cy;
+            Oval(x,y,29,8,"2a2633");
+            for(int j=-4;j<=4;j++){
+                int h=36-j*j;
+                Box(x+j*6-3,y-h,6,h,Math.Abs(j)>2?"625860":"242132");
+                Box(x+j*6-3,y-h,6,6,"998575");
+            }
+            Diamond(x,y-30,"f7c26d");
         }
     }
 }

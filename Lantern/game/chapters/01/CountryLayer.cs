@@ -67,6 +67,25 @@ public partial class Room
             Label("INN",x-9,y-32,"gold");
             Oval(x+13,y-9,5,6,"ffac47");Oval(x+13,y-10,3,4,"fff6ae");
         }
+        if(visit.Local!=""){
+            if(visit.Local=="Iris"){
+                int x=531-cx,y=250-cy;
+                for(int i=0;i<70;i++){
+                    int half=10+i/11;
+                    Box(x-half,y-70+i,half*2,1,(i/15)%2==0?"c9af90":"97483b");
+                    Box(x-half,y-70+i,4,1,"534153");
+                }
+                Box(x-15,y-88,30,18,"342d40");Box(x-10,y-86,20,12,visit.Progress.Lighthouse?"ffed93":"4d5965");
+                for(int j=0;j<15;j++)Box(x-j,y-103+j,j*2+1,1,"ac4d3d");
+            }
+            if(visit.Local=="Zahra"){
+                int x=526-cx,y=245-cy;
+                Oval(x,y,22,8,"685446");Box(x-17,y-12,34,13,"c7995f");
+                Box(x-10,y-43,14,30,"c5a776");Oval(x-4,y-50,8,10,"deb875");
+                Stroke(x,y-40,x+14,y-31,5,"e6c590");Oval(x+15,y-25,5,6,"cead77");Box(x+10,y-21,10,10,"bd935c");
+            }
+            Person(visit.Local,visit.Local switch{"Maren"=>"03","Zahra"=>"05","Iris"=>"12","Freya"=>"06",_=>"07"},498,285);
+        }
         Hero();
         Sprinkle(false);
         DrawHealth();

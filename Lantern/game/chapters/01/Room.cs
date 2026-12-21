@@ -131,6 +131,7 @@ public partial class Room : SatchelScreen
         select=0;talk=false;
         clock+=dt;
         Checkpoint(dt);
+        Score();
         Render(); screen.Update(frame);
     }
     void StepPlayer(float dt,V move,V aim)

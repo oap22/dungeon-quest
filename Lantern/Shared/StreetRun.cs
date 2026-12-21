@@ -107,6 +107,7 @@ public sealed class StreetRun
     {
         string weapon = gear.Item(Inventory.WeaponSlot);
         if (Hearts == 0 || Won || weapon == "") return;
+        if(weapon=="starfall"){Special(gear);return;}
         if (SwingTime > 0)
         {
             // Accept a single slightly early press without enabling auto-fire.

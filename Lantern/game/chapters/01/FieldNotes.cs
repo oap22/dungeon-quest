@@ -10,7 +10,7 @@ public partial class Room
     protected override Page[] Tabs=>visit.AtInn?innTabs:chapterTabs;
     protected override Inventory Items=>visit.Gear;
     protected override string Location=>visit.Current?.Name ?? (visit.Map==Visit.Place.Mill?"Old Mill":visit.Map==Visit.Place.Riverside?"Mill road":"Willowbrook");
-    protected override string Detail=>$"Chapter {visit.Current?.Chapter??ChapterNumber}";
+    protected override string Detail=>$"Chapter {visit.StoryChapter}";
     // Keep manual saves separate from the three automatic checkpoints and autosave.
     protected override string SlotFile(int index)=>ChapterFile(index+4);
     protected override Inventory Preview(string file)=>Visit.Resume(File.ReadAllText(file)).Gear;
@@ -65,7 +65,7 @@ public partial class Room
         if(page==Page.Settings){DrawSettings();return;}
         Rim(new(39,54,401,158),"805036","281e23");
         var speakers=Speakers();
-        TextAt(43,56,$"CHAPTER {ChapterNumber}    /    {Visit.ChapterTitle.ToUpperInvariant()}",11,"ffdb99");
+        TextAt(43,56,$"CHAPTER {visit.StoryChapter}    /    {visit.StoryName}",11,"ffdb99");
         Ink(new(151,73,1,132),"71513f");
         for(int i=0;i<=speakers.Length;i++){
             int y=80+i*21;

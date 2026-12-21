@@ -5,6 +5,8 @@ using System.Collections.Generic;
 public sealed partial class Visit
 {
     public const int ChapterNumber=1;
+    internal int StoryChapter=>Progress.CastleOpen?5:Progress.Passage?4:Progress.SecondDream?3:Progress.FirstDream?2:1;
+    internal string StoryName=>Progress.Blessed?"WHEN THE RAIN STOPS":StoryChapter switch{2=>"BEYOND THE RIVER",3=>"THE FRACTURED KINGDOM",4=>"THE HOLLOW KINGDOM",5=>"THE VEILED KING",_=>ChapterTitle.ToUpperInvariant()};
     public const string ChapterTitle="The Failing Harvest";
     public MillRoute Mill { get; } = new();
     public Inventory Gear { get; } = new() { Slots = new string[Inventory.SlotCount] };
@@ -55,10 +57,12 @@ public sealed partial class Visit
             if(Progress.Drawing)entries.Add(Progress.Blessed?"A picture of the day Willowbrook saved you.":"A picture of the day you saved Willowbrook.");
             if(Progress.Letter)entries.Add("The stranger left a sealed letter and a larger map.");
             else if(Progress.RegionMap)entries.Add("Beyond the drawbridge lie the Weald and the Peaks.");
+            if(Progress.Lighthouse)entries.Add("Three lights answered Iris from the bay.");
             if(Progress.Spring)entries.Add("The white stag left the Relic of Spring.");
             if(AldrenFallen)entries.Add("The mill turns again. The water is clear.");
             if(MetPip)
                 entries.Add("Nella brought only half the usual bread to the inn.");
+            if(Progress.Historian)entries.Add("Zahra recorded how King Azhar gave a child his last water.");
             if(Known.HasFlag(Clue.Bread)) entries.Add("The same grain yields half the flour.");
             if(Known.HasFlag(Clue.Water)) entries.Add("Only crops fed by mill water are failing.");
             if(Known.HasFlag(Clue.Wheat)) entries.Add("Ripe wheat has nearly empty husks.");
@@ -163,6 +167,7 @@ public sealed partial class Visit
     }
     void Speak()
     {
+        if(BesideLocal){LocalStory();return;}
         if(Target=="Memories"){Album();return;}
         if(FarewellTalk(Target) || NightTalk(Target) || HarvestConversation(Target))return;
         switch(Target){
