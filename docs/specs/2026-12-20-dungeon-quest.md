@@ -85,7 +85,7 @@ The numbered decisions capture Owen’s accepted choices. Q numbers refer to the
 
 ### Shields
 
-17. An equipped shield passively blocks frontal attacks while the traveller is not attacking. No block input or toggle is required. It reflects incoming projectiles and stops melee strikes such as sword blows. Successful blocks still knock the traveller back. (Q17)
+17. An equipped shield passively blocks frontal attacks while the traveller is not attacking. No block input or toggle is required. Guarded projectiles deal zero damage and reflect. A guarded melee strike deals ¼ damage through the buckler and ⅛ through the oak shield. Successful blocks still knock the traveller back. (Q17)
 
 18. A blocked projectile travels in the direction the traveller faces at impact. Verify that when a projectile is blocked while facing north, it leaves the shield heading north regardless of the incoming angle. (Q18)
 

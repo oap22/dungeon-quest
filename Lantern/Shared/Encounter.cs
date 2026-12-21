@@ -119,14 +119,25 @@ public sealed class Encounter
         }
         bool beforeContact = crab.Attack > Recovery;
         crab.Attack = Math.Max(0, crab.Attack - dt);
-        if ((Impact > 0 && Crabs.Length > 1) || !beforeContact || crab.Attack > Recovery || distance > ClawReach || !InArc(-delta, crab.Facing, .65f)) return;
-        Blocked = hero.SwingTime == 0 && gear.Item(Inventory.ShieldSlot) != "" &&
-            InArc(delta, hero.Facing, .7071067f);
+        if (!beforeContact || crab.Attack > Recovery || distance > ClawReach || !InArc(-delta, crab.Facing, .65f)) return;
+        ResolveHit(hero, gear, direction, AttackKind.Melee, 1);
+    }
+
+    internal enum AttackKind { Melee, Projectile }
+
+    // towardSource points from the hero to the attacker or incoming shot.
+    internal void ResolveHit(StreetRun hero, Inventory gear, Vector2 towardSource, AttackKind kind, float hearts)
+    {
+        if (Impact > 0 || hero.Hearts == 0) return;
+        string shield = gear.Item(Inventory.ShieldSlot);
+        Blocked = hero.SwingTime == 0 && shield != "" && InArc(towardSource, hero.Facing, .7071067f);
+        float fraction = !Blocked ? 1 : kind == AttackKind.Projectile ? 0 :
+            shield == "shield" ? .125f : .25f;
         Impact = ProtectionSeconds;
         GuardFacing = hero.Facing;
         if (Blocked) HitStop = .045f;
         // One impact window prevents overlapping claws from taking three hearts at once.
-        float push = !Blocked ? UnshieldedPush : gear.Item(Inventory.ShieldSlot) == "shield" ? OakPush : BucklerPush;
-        hero.ReceiveBlow(-direction * push, Blocked);
+        float push = !Blocked ? UnshieldedPush : shield == "shield" ? OakPush : BucklerPush;
+        hero.ReceiveBlow(-Vector2.Normalize(towardSource) * push, Blocked, hearts * fraction);
     }
 }

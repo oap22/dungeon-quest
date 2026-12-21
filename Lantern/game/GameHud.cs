@@ -31,7 +31,9 @@ public partial class Street
                 {
                     char mark = Heart[y][x];
                     if (mark == ' ') continue;
-                    string color = mark == '#' ? "201321" : i >= run.Hearts ? "473848" : mark switch
+                    // Drain the eleven interior columns from right to left.
+                    bool empty = x - .5f >= (run.Hearts - i) * 11;
+                    string color = mark == '#' ? "201321" : empty ? "473848" : mark switch
                     {
                         'w' => "fff2cd",
                         'h' => "ff8e77",

@@ -7,12 +7,12 @@ using System.Text.Json;
 // dialogue and speed profiles come from the current build on load.
 public static class SaveGame
 {
-    const int CurrentVersion = 2;
+    const int CurrentVersion = 3;
     static readonly JsonSerializerOptions Options = new() { WriteIndented = true, IncludeFields = true };
     public sealed record Session(StreetRun Run, Inventory Gear, bool Rain, float Camera, float CameraY);
     internal sealed record Player(Vector2 Feet, int Facing, bool HasKey, bool Open, bool Won,
         bool Moving, float Travel, float Clock, float Rate, float Held, float MessageTime,
-        float Heading, float PoseAngle, string Message, int Hearts = StreetRun.MaxHearts, bool KeeperSpeaking = false,
+        float Heading, float PoseAngle, string Message, float Hearts = StreetRun.MaxHearts, bool KeeperSpeaking = false,
         float SwingTime = 0, int SwingFacing = 0, Encounter Fight = null, float SwingDuration = .4f, bool Queued = false);
     sealed record Person(string Name, Vector2 Feet, Vector2 Goal, float Wait, float Distance, int Facing, bool Walking);
     sealed record Village(uint RandomState, int SpeakingIndex, float Conversation, Person[] People);
@@ -63,6 +63,8 @@ public static class SaveGame
             }
         }
         catch (JsonException e) { throw new InvalidDataException("Unreadable save.", e); }
+        // Version two stored whole hearts, which read exactly as floats.
+        if (snapshot?.Version == 2) snapshot = snapshot with { Version = CurrentVersion };
         Validate(snapshot);
         var town = RestoreTown(snapshot.Town);
         var run = new StreetRun(town);

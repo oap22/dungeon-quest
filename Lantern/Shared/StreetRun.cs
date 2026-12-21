@@ -6,7 +6,7 @@ public sealed class StreetRun
     public Encounter Fight { get; private set; }
     public static StreetRun Dungeon() => new() { Fight = Encounter.Vault(), Feet = Encounter.Entrance };
 
-    internal void ReceiveBlow(Vector2 push, bool blocked)
+    internal void ReceiveBlow(Vector2 push, bool blocked, float damage)
     {
         if (Fight.Crabs.Length == 1)
         {
@@ -17,8 +17,8 @@ public sealed class StreetRun
             Fight.Push = push;
             Fight.PushTime = Encounter.PushSeconds;
         }
-        if (!blocked) ChangeHealth(-1);
-        Say(blocked ? "Blocked!" : Hearts == 0 ? "Defeated" : "Hit!");
+        ChangeHealth(-damage);
+        Say(Hearts == 0 ? "Defeated" : !blocked ? "Hit!" : damage > 0 ? "Glancing hit" : "Blocked!");
     }
 
     public Town Village { get; }
@@ -43,8 +43,8 @@ public sealed class StreetRun
     public float Travel { get; private set; }
     public float Clock { get; private set; }
     public const int MaxHearts = 3;
-    public int Hearts { get; private set; } = MaxHearts;
-    public void ChangeHealth(int delta) => Hearts = Math.Clamp(Hearts + delta, 0, MaxHearts);
+    public float Hearts { get; private set; } = MaxHearts;
+    public void ChangeHealth(float delta) => Hearts = Math.Clamp(Hearts + delta, 0, MaxHearts);
     bool keeperSpeaking;
     public string SpeakerName => Village?.Speaker?.Name ??
         (keeperSpeaking && messageTime > 0 && !Won ? "Keykeeper" : "");

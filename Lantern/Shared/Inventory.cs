@@ -68,8 +68,8 @@ public sealed class Inventory
     {
         ["sword"] = new("Sword", "A balanced blade for the road.", WeaponSlot),
         ["axe"] = new("Axe", "A heavy axe with a broad edge.", WeaponSlot),
-        ["shield"] = new("Shield", "Oak guard. Less recoil.", ShieldSlot),
-        ["buckler"] = new("Buckler", "Light guard. More recoil.", ShieldSlot),
+        ["shield"] = new("Shield", "Takes 1/8 melee damage.", ShieldSlot),
+        ["buckler"] = new("Buckler", "Takes 1/4 melee damage.", ShieldSlot),
         ["cloak"] = new("Cloak", "A wool cloak for cold nights.", ClothingSlot),
         ["tunic"] = new("Tunic", "A simple linen tunic.", ClothingSlot),
         ["potion"] = new("Potion", "A small bottle of restorative brew."),

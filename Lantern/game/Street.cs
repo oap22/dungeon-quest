@@ -230,6 +230,25 @@ public partial class Street : Node2D
         Weather(offset);
         DrawHud();
     }
+    void CaptureGuards(string output)
+    {
+        foreach (var (slot, name) in new[] { (-1, "direct"), (2, "buckler"), (1, "oak") })
+        {
+            run = StreetRun.Dungeon();
+            run.Fight.Crabs[0].Enemy = run.Feet + new V(31, 0);
+            gear = new Inventory();
+            if (slot >= 0) gear.Equip(slot);
+            for (int i = 0; i < 78; i++)
+            {
+                run.Step(V.Zero, false, 1f / 60, gear);
+                if (i % 2 != 0) continue;
+                Render();
+                if (frame.SavePng(System.IO.Path.Combine(output, name + i + ".png")) != Error.Ok)
+                    throw new Exception("Guard capture");
+            }
+        }
+    }
+
     // Synchronized equipment review using the same fixed steps as play.
     void CaptureDuel(string output, bool axe)
     {
@@ -248,7 +267,7 @@ public partial class Street : Node2D
             if (frame.SavePng(System.IO.Path.Combine(output, weapon + i + ".png")) != Error.Ok)
                 throw new Exception("Duel capture");
         }
-        if (!run.Fight.Blocked || run.Hearts != 3 || run.Fight.Crabs[0].Life != 2)
+        if (!run.Fight.Blocked || run.Hearts != 2.875f || run.Fight.Crabs[0].Life != 2)
             throw new Exception("Expected a guard and one " + weapon + " hit");
     }
 
@@ -369,6 +388,7 @@ public partial class Street : Node2D
             frame.SavePng(System.IO.Path.Combine(proof, "vaultClear.png"));
             CaptureDuel(proof, false);
             CaptureDuel(proof, true);
+            CaptureGuards(proof);
         }
         _Input(new InputEventJoypadButton { ButtonIndex = JoyButton.Y, Pressed = true });
         _PhysicsProcess(1.0 / 60);

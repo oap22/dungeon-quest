@@ -42,6 +42,11 @@ public static class SaveChecks
             SaveGame.Write(file, new(street, bag, false, 0, 0));
             var resumed = SaveGame.Read(file);
             Require(resumed.Run.HasKey && resumed.Run.Village == null && !resumed.Rain, "V5 key and weather");
+            var previous = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file));
+            previous["Version"] = 2;
+            previous["Hero"]["Hearts"] = 2;
+            File.WriteAllText(file, previous.ToJsonString());
+            Require(SaveGame.Read(file).Run.Hearts == 2, "version two whole hearts");
             var legacy = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file));
             legacy["Version"] = 1;
             legacy["Hero"]["HasKey"] = false;
