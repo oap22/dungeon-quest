@@ -14,6 +14,25 @@ Continue resumes the latest readable chapter save. Load Game offers manual saves
 
 ## Developer checks
 
+### Build a cumulative Mac playable
+
+Put the Godot .NET app and .NET 8 SDK under `runtime/Godot_mono.app` and `runtime/sdk`. From Lantern, run the following with a fresh destination.
+
+```sh
+python3 -m unittest test_package
+python3 package.py --through 1 "/tmp/Dungeon Quest"
+```
+
+Omit `--through` to include all listed chapters. Each build compiles an isolated copy containing the selected prefix of [order.txt](game/chapters/order.txt). The package carries the runtime, compiled game, scene files and art. The SDK build tools, developer captures and saves stay out. Keep local builds outside Git.
+
+### Add a chapter
+
+1. Add the next two-digit folder beside [01](game/chapters/01). Give it a Room.tscn entry, a uniquely named Godot script, plain C# in Rules, and local art. Use a distinct namespace for new types. Keep shared movement, inventory and combat in Shared. Keep extension work inside the new section until it is ready.
+2. Append the next number to order.txt. At the previous chapter's completion trigger, use `Campaign.Scene(current + 1)` to resolve the next scene. A null result keeps the previous endpoint playable. Keep dependencies one-way so older builds compile without later code. Chapter One currently ends at the sealed Gallery gate.
+3. Test both cutoffs from fresh output folders. Exercise the previous save, transfer inventory and story progress using the previous section's save reader, and verify return travel where applicable. Preserve the existing chapter-1 save filenames. No Chapter Two transition or story content exists yet.
+
+### Run the checks
+
 With Godot mono 4.5.1 and .NET 8 in runtime, run from Lantern.
 
 ```sh

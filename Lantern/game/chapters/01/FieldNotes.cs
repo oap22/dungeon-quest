@@ -9,7 +9,7 @@ public partial class Room
     protected override Page[] Tabs=>chapterTabs;
     protected override Inventory Items=>visit.Gear;
     protected override string Location=>visit.Map==Visit.Place.Mill?"Old Mill":"Willowbrook";
-    protected override string Detail=>"Chapter 1";
+    protected override string Detail=>$"Chapter {ChapterNumber}";
     // Keep manual saves separate from the three automatic checkpoints and autosave.
     protected override string SlotFile(int index)=>ChapterFile(index+4);
     protected override Inventory Preview(string file)=>Visit.Resume(File.ReadAllText(file)).Gear;
@@ -59,7 +59,7 @@ public partial class Room
             if(dx!=0)ChangeSetting(dx);
         }
     }
-    const int ChapterNumber=1;
+    const int ChapterNumber=Visit.ChapterNumber;
     IGrouping<string,Visit.Quote>[] Speakers()=>visit.Heard.Select(Visit.Source)
         .Where(q=>q.Chapter==ChapterNumber).GroupBy(q=>q.Speaker).ToArray();
     protected override void DrawExtra()
@@ -67,7 +67,7 @@ public partial class Room
         if(page==Page.Settings){DrawSettings();return;}
         Rim(new(39,54,401,158),"805036","281e23");
         var speakers=Speakers();
-        TextAt(43,56,$"CHAPTER {ChapterNumber}    /    THE FAILING HARVEST",11,"ffdb99");
+        TextAt(43,56,$"CHAPTER {ChapterNumber}    /    {Visit.ChapterTitle.ToUpperInvariant()}",11,"ffdb99");
         Ink(new(151,73,1,132),"71513f");
         for(int i=0;i<=speakers.Length;i++){
             int y=80+i*21;

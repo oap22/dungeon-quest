@@ -16,7 +16,7 @@ public partial class Room
 
     readonly string[] chapterSlots={"Willowbrook","Old Mill","Vault","Autosave","Slot I","Slot II","Slot III","Quicksave"};
     readonly string[] dates=new string[8];
-    string ChapterFile(int slot)=>Path.Combine(saveRoot,$"chapter-1-{slot}.json");
+    string ChapterFile(int slot)=>Path.Combine(saveRoot,$"chapter-{Visit.ChapterNumber}-{slot}.json");
     void RefreshSlots(){
         for(int i=0;i<chapterSlots.Length;i++){
             string path=ChapterFile(i);

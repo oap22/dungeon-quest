@@ -230,7 +230,7 @@ function village(full){
   }
   if(process.argv.includes('--chapter')){
     // Preserve the campaign's separate tree layers and shop fronts.
-    const path=root+'chapter/meadow.png'
+    const path=root+'../chapters/01/art/chapter/meadow.png'
     const {out}=read(path)
     for(let y=0;y<143;y++)p.copy(out,(y*W+426)*4,(y*W+426)*4,(y*W+800)*4)
     write(path,W,H,[out])

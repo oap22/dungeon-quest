@@ -76,6 +76,9 @@ public partial class Room
             Shot(target);
             Finish();
         }
+        Check(SceneFilePath==Campaign.Scene(Visit.ChapterNumber),"campaign entry");
+        for(int i=1;Campaign.Scene(i) is string scene;i++)
+            Check(ResourceLoader.Exists(scene),"missing chapter "+i);
         Shot("title");
         selection=rows.FindIndex(row=>row.Action==Choice.New);
         _Input(new InputEventJoypadButton{Pressed=true,ButtonIndex=JoyButton.A});

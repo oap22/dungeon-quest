@@ -11,7 +11,8 @@ partial class Mill
     Image Art(string file)
     {
         if (art.TryGetValue(file,out var cached)) return cached;
-        var img = Image.LoadFromFile(ProjectSettings.GlobalizePath("res://art/" + file + ".png"));
+        var root=file.StartsWith("mill/",StringComparison.Ordinal)?"res://chapters/01/art/":"res://art/";
+        var img = Image.LoadFromFile(ProjectSettings.GlobalizePath(root + file + ".png"));
         if (img == null || img.IsEmpty()) throw new Exception(file);
         img.Convert(Image.Format.Rgba8);
         return art[file] = img;

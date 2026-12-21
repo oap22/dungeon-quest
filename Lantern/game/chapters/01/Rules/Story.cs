@@ -4,6 +4,8 @@ using System.Collections.Generic;
 
 public sealed partial class Visit
 {
+    public const int ChapterNumber=1;
+    public const string ChapterTitle="The Failing Harvest";
     public MillRoute Mill { get; } = new();
     public Inventory Gear { get; } = new() { Slots = new string[Inventory.SlotCount] };
     // Story progress tracks the loan even when the sword is in the bag.
@@ -24,12 +26,12 @@ public sealed partial class Visit
     public enum Lead { Flour=1, Water=2, Window=3, Mill=4, Weapon=5, Chart=6 }
     public record Quote(int Chapter,string Speaker,string Text);
     public static Quote Source(Lead lead)=>lead switch {
-        Lead.Flour => new(1,"Nella","A sack of grain used to fill both these bins. Now it barely fills one. Same weight, half the flour."),
-        Lead.Water => new(1,"Farmer","The spring feeds the good rows. The failing ones get their water from the abandoned mill."),
-        Lead.Window => new(1,"Bram","That hooded fellow by the window has news of an adventure. I have a feeling that would be of interest for you."),
-        Lead.Mill => new(1,"Stranger","There is an old mill upstream. Beneath it lies something considerably older."),
-        Lead.Weapon => new(1,"Stranger","I would suggest acquiring a weapon first. The village shopkeeper should be able to accommodate you."),
-        Lead.Chart => new(1,"Oswin","My brother kept a chart of the old waterways. He never brought it home."),
+        Lead.Flour => new(ChapterNumber,"Nella","A sack of grain used to fill both these bins. Now it barely fills one. Same weight, half the flour."),
+        Lead.Water => new(ChapterNumber,"Farmer","The spring feeds the good rows. The failing ones get their water from the abandoned mill."),
+        Lead.Window => new(ChapterNumber,"Bram","That hooded fellow by the window has news of an adventure. I have a feeling that would be of interest for you."),
+        Lead.Mill => new(ChapterNumber,"Stranger","There is an old mill upstream. Beneath it lies something considerably older."),
+        Lead.Weapon => new(ChapterNumber,"Stranger","I would suggest acquiring a weapon first. The village shopkeeper should be able to accommodate you."),
+        Lead.Chart => new(ChapterNumber,"Oswin","My brother kept a chart of the old waterways. He never brought it home."),
         _=>throw new ArgumentOutOfRangeException(nameof(lead))
     };
     readonly List<Lead> heard=new();

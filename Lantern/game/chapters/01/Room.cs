@@ -20,11 +20,11 @@ public partial class Room : SatchelScreen
     int select;
     public override void _Ready()
     {
-        string root=ProjectSettings.GlobalizePath("res://art/chapter/");
+        string root=ProjectSettings.GlobalizePath("res://chapters/01/art/chapter/");
         foreach (var key in "willowbrook oswin-return oswin keeper room mari hall counter tables hood seats beer fire wave floor snug meadow panel cameo type dark gold exit mantle back trim light feast casks".Split())
             Load(key,root+key+".png");
         foreach(var key in terrain.Concat(new[]{"west","east","shade","yard"}))Load(key,root+key+".png");
-        var town=root+"../";
+        var town=ProjectSettings.GlobalizePath("res://art/");
         foreach (var id in "01 02 03 04 05 06 07 08 09 12 13 14 15 16".Split()) Load(id,town+"town/"+id+".png");
         foreach (var d in Visit.Directions)
             foreach (var mode in new[]{"run-","idle-"}) Load(mode+d,town+mode+d+".png");
