@@ -11,7 +11,8 @@ public partial class Street
     {
         Rim(new(40, 58, 245, 152), "ac713f", "211925");
         Rim(new(43, 61, 239, 146), "8e5830", "d6ae71");
-        if (ActiveDungeon != null) DrawRooms(ActiveDungeon.Visible());
+        if (run.Fight != null) DrawRooms(new DungeonChart(new[] { new DungeonChart.Room(0, 0, 0, true) }, Array.Empty<DungeonChart.Door>(), 0, false));
+        else if (ActiveDungeon != null) DrawRooms(ActiveDungeon.Visible());
         else DrawOverworld();
         TextAt(40, 225, "LB / RB   Switch tabs      Tab   Next      B   Inventory", 10);
     }

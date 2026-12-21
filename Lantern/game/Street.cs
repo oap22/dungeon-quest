@@ -135,19 +135,35 @@ public partial class Street : Node2D
         }
         if (restart || switchMap)
         {
-            bool town = (run.Village != null) != switchMap;
-            run = new(town ? new Town(Random.Shared.Next()) : null);
+            // View cycles Town -> V5 -> Vault -> Town. Retry stays in place.
+            int scene = run.Village != null ? 0 : run.Fight == null ? 1 : 2;
+            if (switchMap) scene = (scene + 1) % 3;
+            run = scene switch
+            {
+                0 => new(new Town(Random.Shared.Next())),
+                1 => new(),
+                _ => StreetRun.Dungeon()
+            };
             Follow(1);
             switchMap = restart = paused = interact = false;
         }
         run.Rate = rate;
-        run.Step(ReadDirection(), interact, (float)dt);
+        run.Step(ReadDirection(), interact, (float)dt, gear);
         interact = false;
         Follow(.14f);
         Render();
         screen.Update(frame);
         status.Text = run.Hint;
-        help.Text = $"{(Input.GetConnectedJoypads().Count > 0 ? "B Swing   Menu Pack   Y retry   X rain   LB/RB" : "Space Swing   Esc Pack   R retry   T rain   −/+")}  speed {rate:P0}    View / Tab   {(run.Village == null ? "Town" : "V5")}";
+        if (run.Fight != null)
+        {
+            help.Text = Input.GetConnectedJoypads().Count > 0
+                ? "B Swing    Menu Pack    Y Retry    View Town"
+                : "Space Swing    Esc Pack    R Retry    Tab Town";
+            if (gear.Item(Inventory.WeaponSlot) == "" && run.Hearts > 0 && run.Fight.Life > 0)
+                status.Text = "Equip a weapon in the pack";
+            return;
+        }
+        help.Text = $"{(Input.GetConnectedJoypads().Count > 0 ? "B Swing   Menu Pack   Y retry   X rain   LB/RB" : "Space Swing   Esc Pack   R retry   T rain   −/+")}  speed {rate:P0}    View / Tab   {(run.Village == null ? "Vault" : "V5")}";
     }
     void Box(int x, int y, int w, int h, string color)
     {
@@ -161,7 +177,7 @@ public partial class Street : Node2D
             ? (int)Math.Round(world - view) : (int)Math.Round(world) - (int)Math.Round(view);
         int x = Project(feet.X, camera), y = Project(feet.Y, cameraY);
         if (x < -width / 2 || x >= 480 + width / 2 || y < -6 || y >= 318) return;
-        if (rain)
+        if (rain && run.Fight == null)
         {
             int lamp = feet.X < 145 ? 52 : feet.X < 340 ? 242 : 416;
             float slope = Math.Clamp((feet.X - lamp) / 65f, -1, 1);
@@ -208,6 +224,7 @@ public partial class Street : Node2D
     {
         tick = (int)(run.Clock * 35);
         int offset = (int)Math.Round(camera);
+        if (run.Fight != null) { RenderVault(); DrawHud(); return; }
         if (run.Village != null) RenderTown(offset);
         else RenderStreet(offset);
         Weather(offset);
@@ -301,6 +318,29 @@ public partial class Street : Node2D
         Walk(-1, 52); A(); Walk(1, 450); A(); Walk(1, 110);
         if (!run.Won) throw new Exception("Route");
         GD.Print("PASS Xbox button events, loaded strips, street route, flag");
+        _Input(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Pressed = true });
+        _PhysicsProcess(1.0 / 60);
+        gear = new Inventory();
+        gear.Equip(1);
+        if (run.Fight == null || camera != 0 || cameraY != 0) throw new Exception("Vault entry");
+        string proof = OS.GetEnvironment("LANTERN_VAULT");
+        for (int i = 0; i < 600 && run.Fight.Life > 0; i++)
+        {
+            if (i > 290 && V.Distance(run.Feet, run.Fight.Enemy) <= 32 && run.SwingTime <= 0)
+                _Input(new InputEventJoypadButton { ButtonIndex = JoyButton.B, Pressed = true });
+            _PhysicsProcess(1.0 / 60);
+            if (proof != "" && i % 3 == 0 && i >= 195)
+                frame.SavePng(System.IO.Path.Combine(proof, $"vault{i}.png"));
+        }
+        if (run.Fight.Life != 0 || run.Hearts == 0) throw new Exception("Vault clear");
+        if (proof != "") frame.SavePng(System.IO.Path.Combine(proof, "vaultClear.png"));
+        _Input(new InputEventJoypadButton { ButtonIndex = JoyButton.Y, Pressed = true });
+        _PhysicsProcess(1.0 / 60);
+        if (run.Fight?.Life != Encounter.MaxLife || run.Hearts != StreetRun.MaxHearts) throw new Exception("Vault retry");
+        _Input(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Pressed = true });
+        _PhysicsProcess(1.0 / 60);
+        if (run.Village == null) throw new Exception("Town return");
+        GD.Print("PASS Xbox View enters fixed vault, B defeats Mudbell");
         GetTree().Quit();
     }
 }

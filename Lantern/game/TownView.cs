@@ -54,6 +54,7 @@ public partial class Street
     }
     void Follow(float blend)
     {
+        if (run.Fight != null) { camera = cameraY = 0; return; }
         bool town = run.Village != null;
         float x = town ? Math.Clamp(run.Feet.X - 240, 0, Town.Width - 480) : Math.Clamp(run.Feet.X - 355, 0, 120);
         float y = town ? Math.Clamp(run.Feet.Y - 200, 0, Town.Height - 270) : 0;

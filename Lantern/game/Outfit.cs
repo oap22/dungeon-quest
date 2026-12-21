@@ -275,16 +275,16 @@ sealed class Outfit
                                 cuff ? lit ? "c98443" : "804027" :
                                 lit ? "805037" : "492935";
                             // The mantle covers the upper sleeve. Keep the forearm
-                        // free to cross it when the hand rises for a strike.
-                        int px = pt.X + x, py = pt.Y + y;
-                        if (!cuff && py <= 21 && (uint)px < 48 && py >= 0)
-                        {
-                            var cloth = body.GetPixel(px, py);
-                            bool cloak = cloth.R > cloth.G * 2.35f && cloth.B > cloth.G * .65f;
-                            bool tunic = cloth.G > cloth.R * 1.5f && cloth.B >= cloth.G;
-                            if (cloth.A > 0 && (cloak || tunic)) continue;
-                        }
-                        Dot(px, py, shade);
+                            // free to cross it when the hand rises for a strike.
+                            int px = pt.X + x, py = pt.Y + y;
+                            if (!cuff && py <= 21 && (uint)px < 48 && py >= 0)
+                            {
+                                var cloth = body.GetPixel(px, py);
+                                bool cloak = cloth.R > cloth.G * 2.35f && cloth.B > cloth.G * .65f;
+                                bool tunic = cloth.G > cloth.R * 1.5f && cloth.B >= cloth.G;
+                                if (cloth.A > 0 && (cloak || tunic)) continue;
+                            }
+                            Dot(px, py, shade);
                         }
                 }
             }

@@ -4,6 +4,16 @@ Launch Play.command on the Mac. The prepared playtest includes Godot .NET 4.5.1 
 
 Tap to face, hold to run, release to idle. Explore Bell Street, Lantern Row and Dock Street. Use Fountain Lane or the outer alleys to cross between them. Walk close to a resident to talk. Eight keep their posts and nine roam, including four children. Restart to vary their routes. The first launch uses seed 47 for repeatable comparisons. Buildings are exteriors only.
 
+Press View or Tab twice from town to enter the Lantern Vault. The cycle is town, V5, vault, town. Switching resets the scene and keeps equipped gear.
+
+## Lantern Vault
+
+Face the Mudbell and swing with B or Space. Land three hits to clear the room. The sword reaches farther and the axe sweeps wider with more knockback. The dotted line shows where the claw will strike. Sidestep after the windup begins, or equip a shield and face the attack without swinging. A block still pushes you back. An unblocked claw costs one heart. Defeat returns you to the entrance after a short pause. Use Y or R for an immediate rematch. Save slots preserve the enemy and swing timing.
+
+Tune reach, windup, recovery and knockback in [Encounter](Shared/Encounter.cs). [VaultView](game/VaultView.cs) draws the fixed room and the original Mudbell atlas. This is a single encounter for testing combat.
+
+## V5
+
 Switch maps to play the V5 course. Get the key from the chest on the left, open the gate on the right and reach the pennant. Try rolling the stick between diagonals, brushing the chest, stopping at the lock and speaking to the Keykeeper.
 
 | Action | Xbox | Keyboard |
@@ -24,7 +34,7 @@ At 100%, straight travel is 105 native pixels per second and diagonal travel is 
 
 Press Menu or Escape to pause. Use the left stick, D-pad, arrows or mouse to select a cell. Press A or Enter twice to pick up and place an item. Two left clicks do the same. X, E or right-click equips or removes gear. B or Backspace cancels. Menu or Escape closes the board.
 
-While paused, click Inventory, Saves or Map. Cycle with LB/RB or Shift+Tab/Tab. The map shows your position across the full town or V5 street. Dungeon rooms are currently a preview fixture only. Without a dungeon map you see the current and visited rooms. Collecting the map reveals ordinary rooms and passages. Undiscovered secrets stay hidden. On Saves, use up and down to select a row. Choose one of three manual slots or Quicksave. A or Enter saves, X or E loads. Y or F5 targets Quicksave. Repeat the action to confirm a load or overwrite. Saves live under Godot user://saves and persist across launches. Load manually after launching. The equipped weapon, shield and clothing appear on the player. Occupied slots preview saved gear. Three hearts show health. Older saves start at full health. Swings are animation tests with no hit detection or damage. Items are not yet consumable.
+While paused, click Inventory, Saves or Map. Cycle with LB/RB or Shift+Tab/Tab. The map shows your position across the full town or V5 street. The vault shows its single room. Without a dungeon map you see the current and visited rooms. Collecting the map reveals ordinary rooms and passages. Undiscovered secrets stay hidden. On Saves, use up and down to select a row. Choose one of three manual slots or Quicksave. A or Enter saves, X or E loads. Y or F5 targets Quicksave. Repeat the action to confirm a load or overwrite. Saves live under Godot user://saves and persist across launches. Load manually after launching. The equipped weapon, shield and clothing appear on the player. Occupied slots preview saved gear. Three hearts show health. Older saves start at full health. Swings deal damage only in the vault. Items are not yet consumable.
 
 ## Checking the weapon poses
 
