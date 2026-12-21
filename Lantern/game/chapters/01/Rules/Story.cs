@@ -57,6 +57,7 @@ public sealed partial class Visit
             if(Progress.Drawing)entries.Add(Progress.Blessed?"A picture of the day Willowbrook saved you.":"A picture of the day you saved Willowbrook.");
             if(Progress.Letter)entries.Add("The stranger left a sealed letter and a larger map.");
             else if(Progress.RegionMap)entries.Add("Beyond the drawbridge lie the Weald and the Peaks.");
+            if(Tidehook)entries.Add("A coiled Tidehook lay inside the cathedral chart case.");
             if(Progress.Lighthouse)entries.Add("Three lights answered Iris from the bay.");
             if(Progress.Spring)entries.Add("The white stag left the Relic of Spring.");
             if(AldrenFallen)entries.Add("The mill turns again. The water is clear.");

@@ -5,6 +5,9 @@ public sealed partial class Visit
     internal void ThirdFarewell(string name)
     {
         switch(name){
+            case "Tidebound" when Chamber.Object=="Map":
+                Say("Traveller","The chart was wrapped around a coil of rope. The hook still holds.");
+                break;
             case "Commander Eirik":
                 Say("Eirik","My shield... turn it outwards. Nothing must reach her.");
                 Say("Traveller","The same silver wing on every collar.");
@@ -43,7 +46,7 @@ public sealed partial class Visit
         country.Add("greyhold",new(3,"Greyhold",South:"frostroad",West:"watch",North:"glacier",Settlement:true));
         country.Add("glacier",new(3,"Frostbound Reach",South:"watch"));
         RegisterSite(3,"Sunken Cathedral","undertow",v=>new ThirdTrial(v),
-            new(0,0,"Tide Gate"),new(0,-1,"Flooded Gallery","Map","Tidebound"),
+            new(0,0,"Tide Gate"),new(0,-1,"Pilgrim's Hall","Map","Tidebound"),
             new(-1,-1,"Anchor Court","Tidehook","Abyssal Lancer","Map",Gear:"trident"),new(1,-1,"Starwell","Star Chart","Eel","Map"),
             new(0,-2,"Tide Engine","Flood Valve","Tidebound","Tidehook|Star Chart"),
             new(0,-3,"Nerath's Deep","Relic of the Tides","Nerath","Flood Valve",Guardian:"Nerath"));
@@ -53,7 +56,7 @@ public sealed partial class Visit
             new(0,-2,"Royal Passage","Glyph of Seven","Sand Wraith","Sunmirror|Open Cistern"),
             new(0,-3,"Azhar's Rest","Relic of Memory","Azhar","Glyph of Seven",Guardian:"Azhar"));
         RegisterSite(3,"Frozen Citadel","glacier",v=>new ThirdTrial(v),
-            new(0,0,"Ice Gate"),new(0,-1,"Whiteout Hall","Map","Frostling"),
+            new(0,0,"Ice Gate"),new(0,-1,"Frozen Guardhouse","Map","Frostling"),
             new(-1,-1,"Broken Causeway","Frostwalker Greaves","Commander Eirik","Map",Gear:"winter"),new(1,-1,"Warm Watch","Ember Brazier","Frostling","Map"),
             new(0,-2,"Storm Stair","Four Braziers","Winter Knight","Frostwalker Greaves|Ember Brazier"),
             new(0,-3,"Ylvara's Aerie","Relic of Winter","Ylvara","Four Braziers",Guardian:"Ylvara"));

@@ -74,7 +74,7 @@ public sealed partial class Visit
         bool atEntrance=door=="burrow"?Map==Place.Green && Vector2.Distance(Feet,new(530,535))<58:Map==Place.Country && Progress.Area==SecretHomes[door] && Vector2.Distance(Feet,District.Center)<58;
         if(atEntrance){ToDistrict(destination,new(410,36),"n");handled=true;}
     }
-    bool HasAnywhere(string item)=>Progress.Taken.Any(x=>x.EndsWith(":"+item,StringComparison.Ordinal)) || Gear.Slots.Any(x=>x==item);
+    bool HasAnywhere(string item)=>item=="Tidehook" && Tidehook || Progress.Taken.Any(x=>x.EndsWith(":"+item,StringComparison.Ordinal)) || Gear.Slots.Any(x=>x==item);
     partial void ValidateSecrets()
     {
         foreach(var key in Progress.Clears.Where(x=>sites.ContainsKey(x) && SecretDoors.Contains(sites[x].Door)))

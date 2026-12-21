@@ -179,7 +179,7 @@ public sealed class Encounter
         }
     }
 
-    internal Func<Foe,float> LifeFloor;
+    internal Func<Foe,float> LifeFloor {get;set;}
     internal void Damage(Foe foe, Vector2 direction, float damage, float push, bool heavy)
     {
         foe.Life = Math.Max(LifeFloor?.Invoke(foe)??0, foe.Life - damage);

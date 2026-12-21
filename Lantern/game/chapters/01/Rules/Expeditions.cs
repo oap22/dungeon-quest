@@ -36,6 +36,8 @@ public sealed partial class Visit
         return new DungeonChart(nodes,edges.ToArray(),Array.IndexOf(site.Rooms,Chamber),Has("Map")).Visible();
     }
 
+    // The chart case holds the hook. Keep the original Anchor Court key for saved trident ownership.
+    internal bool Tidehook=>Progress.Taken.Contains("undertow:Map") || Progress.Taken.Contains("undertow:Tidehook");
     internal bool Has(string item)=>Progress.Taken.Contains(Temple.Door+":"+item);
     internal bool Available=>Chamber.Object!="" && !Has(Chamber.Object) && Hero.Fight.Cleared;
     internal bool Unlocked(Hall h)=>h.Requires=="" || h.Requires.Split('|').All(Has);
@@ -43,7 +45,7 @@ public sealed partial class Visit
     internal static Vector2 FloorPoint(Vector2 p)=>Vector2.Clamp(p,new(64,56),new(416,233));
     internal Trial Challenge {get;private set;}
     internal string RoomPrompt=>Challenge?.Prompt is {Length:>0} prompt?prompt:
-        Available && Vector2.Distance(Feet,Plinth)<34?Chamber.Object:"";
+        Available && Vector2.Distance(Feet,Plinth)<34?Chamber.Gear=="trident"?"Abyssal Trident":Chamber.Object:"";
 
     void Collect()
     {

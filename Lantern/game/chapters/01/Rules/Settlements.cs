@@ -35,7 +35,7 @@ public sealed partial class Visit
                 break;
             case "Iris":
                 if(Progress.Lighthouse)Say(Local,"Even through the storm, you can see the light from the graveyard.");
-                else if(Progress.Taken.Contains("grove:Ember Lantern") && Progress.Taken.Contains("undertow:Tidehook")){
+                else if(Progress.Taken.Contains("grove:Ember Lantern") && Tidehook){
                     Say(Local,"Hold the hook steady. Here, a little of that embershine...");
                     Say(Local,"There! Three lights out on the bay. They're answering us!");
                     Progress.Lighthouse=true;

@@ -75,7 +75,7 @@ public sealed partial class Visit
             !Progress.Taken.Contains("glacier:Relic of Winter") || !Progress.Taken.Contains("glacier:Frostwalker Greaves")))
             throw new System.IO.InvalidDataException("Invalid insignia return");
         if(Progress.Historian && !Progress.Visited.Contains("sunhaven") ||
-           Progress.Lighthouse && (!Progress.Visited.Contains("shoals") || !Progress.Taken.Contains("undertow:Tidehook")))
+           Progress.Lighthouse && (!Progress.Visited.Contains("shoals") || !Tidehook))
             throw new System.IO.InvalidDataException("Invalid regional history");
         ValidateTemples();
     }

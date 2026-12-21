@@ -21,7 +21,7 @@ internal sealed partial class ThirdTrial
     internal int Post=>NearestFire(World.Hero.Feet);
     internal bool OnPost=>Vector2.Distance(World.Hero.Feet,Posts[Post])<39;
     internal bool Wet(Vector2 p)=>Vector2.Distance(p,Posts[NearestFire(p)])>=39;
-    string HookPrompt=>!World.Has("Tidehook")?"":Sea==Tide.Hook?"Grapple":
+    string HookPrompt=>!World.Tidehook?"":Sea==Tide.Hook?"Grapple":
         (Sea is Tide.Rising or Tide.Flood) && OnPost && !anchored?"Anchor":"";
     bool Hook()
     {

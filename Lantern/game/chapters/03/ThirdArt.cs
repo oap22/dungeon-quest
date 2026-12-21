@@ -20,6 +20,7 @@ public partial class Room
             if(trial.Boss)RestoredGuardian(trial);
             return;
         }
+        if(trial.Duel){DrawDuel(trial,foes[0]);return;}
         if(trial.Executioner){DrawCourt(trial,foes);return;}
         if(!trial.Boss){
             var f=foes[0];
