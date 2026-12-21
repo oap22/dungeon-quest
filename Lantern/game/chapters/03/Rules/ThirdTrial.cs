@@ -10,6 +10,26 @@ internal sealed class ThirdTrial(Visit visit):Trial(visit)
     internal bool Azhar=>Species=="Azhar";
     internal bool Ylvara=>Species=="Ylvara";
     internal bool Boss=>Nerath||Azhar||Ylvara;
+    internal override string Prompt
+    {
+        get{
+            if(!Boss)return "";
+            if(Azhar&&World.Gear.Slots.Take(Inventory.BagSize).Contains("sunmirror")&&
+                Vector2.Distance(World.Feet,new(240,145))<42)return "Sunmirror";
+            if(Ylvara&&World.Gear.Item(7)=="lantern"&&
+                new[]{new Vector2(115,85),new Vector2(365,85),new Vector2(115,205),new Vector2(365,205)}.Any(p=>Vector2.Distance(World.Feet,p)<37))return "Ember Brazier";
+            if(Nerath&&World.Gear.Item(20)=="trident"&&
+                new[]{new Vector2(105,92),new Vector2(375,92),new Vector2(105,200),new Vector2(375,200)}.Any(p=>Vector2.Distance(World.Feet,p)<37))return "Anchor";
+            return "";
+        }
+    }
+    internal override bool Use()
+    {
+        if(Prompt=="Sunmirror"){Window=Math.Max(Window,2.4f);foreach(var add in Battle.Foes.Skip(1))add.Life=0;return true;}
+        if(Prompt=="Ember Brazier"){Window=Math.Max(Window,1.8f);Clock=Math.Max(0,Clock-.8f);return true;}
+        if(Prompt=="Anchor"){Window=Math.Max(Window,1.65f);return true;}
+        return false;
+    }
     internal override void Start(bool cleared)
     {
         if(cleared||Species=="")return;
@@ -29,7 +49,7 @@ internal sealed class ThirdTrial(Visit visit):Trial(visit)
             if(Clock<.45f)Pressure=World.Feet.X;
             bool endangered=Nerath?Math.Abs(World.Feet.X-Pressure)<85:Azhar?Vector2.Distance(World.Feet,new(240,145))<62:Math.Abs(World.Feet.Y-145)<28;
             if(Clock>span-.55f&&Clock<span-.48f&&endangered)Hit(boss.Enemy);
-            if(Window>0)Strike(boss,gear.Item(20)=="rusty-sword"?.5f:1);
+            if(Window>0)Strike(boss,gear.Item(20)=="rusty-sword"?.5f:gear.Item(20)=="trident"?2:1);
             if(Azhar&&Clock>2.6f&&Cycle%2==0){
                 foreach(var add in Battle.Foes.Skip(1))if(add.Life>0)Strike(add,1);
                 if(Battle.Shot==null)Shoot(boss.Enemy,World.Feet);

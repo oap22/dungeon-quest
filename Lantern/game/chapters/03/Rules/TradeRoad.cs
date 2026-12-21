@@ -7,11 +7,11 @@ public sealed partial class Visit
         country["crossroads"]=country["crossroads"] with {North="junction"};
         country.Add("junction",new(3,"Sevenfold Junction",West:"saltroad",East:"caravan",North:"frostroad",South:"crossroads"));
         country.Add("saltroad",new(3,"Salt Road",East:"junction",West:"salthaven"));
-        country.Add("shoals",new(3,"Tidal Shoals",East:"salthaven",North:"undertow"));
-        country.Add("salthaven",new(3,"Salthaven",East:"saltroad",North:"shoals",Settlement:true));
+        country.Add("shoals",new(3,"Tidal Shoals",East:"salthaven",North:"undertow",South:"salthaven"));
+        country.Add("salthaven",new(3,"Salthaven",West:"shoals",East:"saltroad",North:"shoals",Settlement:true));
         country.Add("undertow",new(3,"Drowned Coast",South:"shoals"));
         country.Add("caravan",new(3,"Caravan Road",West:"junction",East:"sunhaven"));
-        country.Add("glassdunes",new(3,"Glass Dunes",East:"sunhaven",North:"tomb"));
+        country.Add("glassdunes",new(3,"Glass Dunes",East:"sunhaven",North:"tomb",South:"sunhaven"));
         country.Add("sunhaven",new(3,"Sunhaven",West:"caravan",North:"glassdunes",Settlement:true));
         country.Add("tomb",new(3,"Tomb of Kings",South:"glassdunes"));
         country.Add("frostroad",new(3,"Frost Road",South:"junction",North:"greyhold"));
@@ -25,7 +25,7 @@ public sealed partial class Visit
             new(0,-3,"Nerath's Deep","Relic of the Tides","Nerath","Flood Valve",Guardian:"Nerath"));
         RegisterSite(3,"Sunken Crown","tomb",v=>new ThirdTrial(v),
             new(0,0,"Tomb Gate"),new(0,-1,"Caravan Ledger","Map","Sand Wraith"),
-            new(-1,-1,"Hall of Mirrors","Sunmirror","Mummy","Map",Gear:"crescent"),new(1,-1,"Cistern","Open Cistern","Sentinel","Map"),
+            new(-1,-1,"Hall of Mirrors","Sunmirror","Mummy","Map",Gear:"sunmirror"),new(1,-1,"Cistern","Open Cistern","Sentinel","Map",Gear:"crescent"),
             new(0,-2,"Royal Passage","Glyph of Seven","Sand Wraith","Sunmirror|Open Cistern"),
             new(0,-3,"Azhar's Rest","Relic of Memory","Azhar","Glyph of Seven",Guardian:"Azhar"));
         RegisterSite(3,"Winter Crown","glacier",v=>new ThirdTrial(v),
