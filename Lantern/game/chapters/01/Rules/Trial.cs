@@ -9,6 +9,7 @@ internal abstract class Trial(Visit visit)
     internal readonly int Rank=visit.Progress.Victories.Length;
     internal virtual string Prompt=>"";
     internal virtual bool Allows(Visit.Hall next)=>true;
+    internal virtual bool SignatureAllowed(Foe foe)=>Species!=World.Chamber.Guardian;
     internal virtual void Collected(){}
     internal virtual bool Use()=>false;
     internal abstract void Start(bool cleared);

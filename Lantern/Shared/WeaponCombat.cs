@@ -1,0 +1,32 @@
+using System;
+
+/// <summary>Shared combat tuning for campaign weapons. Upgrade zero preserves the practice baseline.</summary>
+public static class WeaponCombat
+{
+    public readonly record struct Profile(string Id, int Hands, float Damage, float Range,
+        float ArcCosine, float SwingSeconds, float SpecialSeconds, string Signature);
+
+    static readonly Profile[] Profiles =
+    {
+        new("sword",1,1,39,.60f,.30f,0,""), new("rusty-sword",1,.5f,39,.60f,.30f,0,""),
+        new("axe",2,1,35,.45f,.55f,0,""), new("hammer",2,2,35,.45f,.65f,0,"Armor break"),
+        new("trident",2,1.25f,55,.88f,.48f,.75f,"Piercing charge"),
+        new("crescent",2,1.5f,42,.18f,.68f,.9f,"Charged spin"),
+        new("winter",2,1.35f,42,.45f,.58f,.85f,"Frost wave"),
+        new("saber",1,.75f,37,.72f,.24f,.65f,"Lunge"),
+        new("rapier",1,.9f,45,.93f,.25f,.55f,"Riposte"),
+        new("thornlash",1,.65f,64,.18f,.38f,.8f,"Entangle"),
+        new("maul",2,2,38,.55f,.72f,0,"Heat burst"),
+        new("fang",1,1,39,.55f,.30f,.8f,"Phantom step"),
+        new("sting",1,.65f,25,.82f,.20f,0,"Poison"),
+        new("starfall",2,1.5f,0,1,.4f,.8f,"Prismatic arrow"),
+        new("dawnbringer",1,1.1f,40,.58f,.32f,.75f,"Radiant edge")
+    };
+    public static Profile For(string id)
+    {
+        foreach (var profile in Profiles) if (profile.Id == id) return profile;
+        return Profiles[0];
+    }
+    public static bool IsKnown(string id) => Array.Exists(Profiles, p => p.Id == id);
+    public static float Damage(string id, int upgrade) => For(id).Damage * (1 + Math.Clamp(upgrade,0,3) * .15f);
+}
