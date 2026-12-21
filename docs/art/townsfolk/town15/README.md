@@ -2,7 +2,7 @@
 
 Run `node cast.cjs` here with Node 22 or later. The input is the four cardinal Shopkeeper sheets in the parent directory, using the neutral gesture. Sample at the same 4×4 resolution and coverage threshold as grid-study/b.png. Each resident retains the painted lighting, boots, sleeve motion and gait. Costume, face and hair accents are drawn on the medium grid. Children have shorter bodies with a separate head scale.
 
-Each 576 × 648 atlas contains 48 × 54 cells with foot pivot (24, 47). There are three rows per direction, ordered south, east, north and west. Play the first row at 3 fps for a four-second idle. Advance the next two rows by distance, 24 frames per 20 world pixels for adults or 14 for children. Some accessories only appear from the front.
+Each 576 × 648 atlas contains 48 × 54 cells with foot pivot (24, 47). There are three rows per direction, ordered south, east, north and west. Play the first row at each resident’s idle rate of 2.4 to 3.76 fps. Advance the next two rows by distance, 24 frames per 20 world pixels for adults or 15 for children. Some accessories only appear from the front.
 
 | Sheet | Resident |
 |---|---|
@@ -22,3 +22,5 @@ Each 576 × 648 atlas contains 48 × 54 cells with foot pivot (24, 47). There ar
 | 14 | Elderly woman with silver bun |
 | 15 | Male courier in teal cap |
 | 16 | Woman guard with teal plume |
+
+The smith strikes on idle poses 5 and 10. The baker lifts her tray, the courier cradles a package and the fisherman carries a pail. These are visual actions with no gameplay events. Rebuild all sheets after changing builds.cjs or chores.cjs.

@@ -17,7 +17,28 @@ Switch maps to play the V5 course. Get the key from the chest on the left, open 
 | Pause | Menu | Escape |
 | Resume | B or Menu | Backspace or Escape |
 
-At 100%, straight travel is 105 native pixels per second and diagonal travel is 89.25. Stick angles in between ease smoothly between those speeds. LB and RB span 70% to 180%. The minimum straight speed matches the original maximum. Movement follows a normalized stick angle with short rounded turns. A direct reversal changes travel immediately while the sprite turns. The 50 ms tap threshold and radial dead zone near 0.245 remain experimental. Reruns preserve the selected speed. Nothing is recorded.
+At 100%, straight travel is 105 native pixels per second and diagonal travel is 89.25. Stick angles in between ease smoothly between those speeds. LB and RB span 70% to 180%. The minimum straight speed matches the original maximum. Movement follows a normalized stick angle with short rounded turns. A direct reversal changes travel immediately while the sprite turns. The 50 ms tap threshold and radial dead zone near 0.245 remain experimental. Reruns preserve the selected speed. Saving is manual.
+
+## Pack and saves
+
+Press Menu or Escape to pause. Use the left stick, D-pad, arrows or mouse to select a cell. Press A or Enter twice to pick up and place an item. Two left clicks do the same. X, E or right-click equips or removes gear. B or Backspace cancels. Menu or Escape closes the board.
+
+While paused, RB or Tab switches to the save journal. Choose one of three manual slots or Quicksave. A or Enter saves, X or E loads. Y or F5 targets Quicksave. Repeat the action to confirm a load or overwrite. Saves live under Godot user://saves and persist across launches. Load manually after launching. The current build includes starter gear and equipment state. Combat effects, consuming items and changing the player artwork with gear remain future work.
+
+## Where to tweak the game
+
+| Change | Source |
+| --- | --- |
+| Run speed, turning, tap threshold and diagonal penalty | [StreetRun](Shared/StreetRun.cs) constants, UpdateHeading and Move |
+| Residents, home positions, patrol radius, dialogue, pace | [Town](Shared/Town.cs) People and UpdateResident |
+| Item labels, legal equipment, starter loadout | [Inventory](Shared/Inventory.cs) Catalog, Fits and StarterSlots |
+| Saved fields and version | [SaveGame](Shared/SaveGame.cs) Snapshot and Session |
+| Input and overwrite confirmation | [Satchel](game/Satchel.cs) MenuInput and StateAction |
+| Board slide times, layout, materials | [SatchelView](game/SatchelView.cs), [BoardArt](game/BoardArt.cs) |
+| Walk cadence, prop depth, fountain loop | [TownView](game/TownView.cs) |
+| Town art pipeline | [Workflow and style profile](../docs/art/town-workflow.md) |
+
+For example, to slow the courier, lower Ren’s pace from 32 pixels per second in Town.People. Leave the stride alone. The renderer uses distance traveled, so the feet automatically slow down. A zero radius keeps a resident at their post. Keep resident names and order stable for existing save files. Change CurrentVersion when making incompatible changes.
 
 ## Local development
 
