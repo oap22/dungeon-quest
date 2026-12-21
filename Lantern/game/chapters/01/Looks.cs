@@ -5,7 +5,7 @@ using System.Linq;
 using V=System.Numerics.Vector2;
 
 // Fast art review. Draws named places without playing through the story.
-// LANTERN_LOOK="outdir place[@x,y][+seconds][^gift][~Speaker[?]][=label] ..."
+// LANTERN_LOOK="outdir place[@x,y][+seconds][^gift][~Speaker[?]|~talkN][=label] ..."
 // Places: Bridge Green Inn Store Apothecary Bakery Riverside Mill:3, a district
 // such as deepwood, a hall such as mines/3, a menu page such as Journal, Title, a dream
 // (FirstDream SecondDream Six Seven), Letter, Drawing or Credits. Add ! to start the hall's fight.
@@ -46,10 +46,16 @@ public partial class Room
                 Picture(PaintTitle);
                 continue;
             }
-            paused=Enum.TryParse<Page>(word,out var menu);
-            if(paused){openness=1;boardY=0;page=Page.Inventory;SelectPage(menu);word="Green";}
+            // Map:deepwood opens a page while standing in that place.
+            string[] opened=word.Split(':');
+            paused=Enum.TryParse<Page>(opened[0],out var menu);
+            if(paused){openness=1;boardY=0;page=Page.Inventory;SelectPage(menu);word=opened.Length>1?opened[1]:"Green";}
             visit=Visit.Peek(save,word.TrimEnd('!'),at,word.EndsWith('!'));
-            if(who!=null)visit.Voice(who);
+            // ~talk presses the action button once, ~talk3 three times.
+            if(who!=null && who.StartsWith("talk")){
+                int presses=who=="talk"?1:int.Parse(who[4..]);
+                for(int j=0;j<presses;j++)visit.Step(1f/60,V.Zero,true);
+            }else if(who!=null)visit.Voice(who);
             mill=null;titleActive=false;clock=7;
             if(gift!=null)visit.Gain(gift);
             for(float t=0;t<seconds;t+=1f/60){

@@ -15,10 +15,11 @@ public sealed partial class Visit
         "pass"=>"Miner","library"=>"Archivist","shoals"=>"Iris","quarter"=>"Finn",_=>""};
     internal string Neighbor=>Progress.Area!="greyhold"?"":Vector2.Distance(Feet,new(312,286))<30?"Hilda":
         Vector2.Distance(Feet,new(454,211))<30?"Oren":"";
-    internal string Resident=>Neighbor!=""?Neighbor:Local!="" && Vector2.Distance(Feet,new(498,285))<32?Local:"";
+    internal string Resident=>Neighbor!=""?Neighbor:Wayside() is {Length:>0} near?near:Local!="" && Vector2.Distance(Feet,new(498,285))<32?Local:"";
     internal bool BesideLocal=>Resident!="";
     void LocalStory()
     {
+        if(WealdStory(Resident)){Advance();return;}
         switch(Resident){
             case "Hilda":
                 if(Progress.InsigniaReturned)Say("Hilda","I knew all their names. I'll make sure the children know them too.");
@@ -55,7 +56,6 @@ public sealed partial class Visit
                 else{Say(Local,"Azhar gave that child the last water in his own flask. I've kept the records of his reign for fifty years.");Progress.Historian=true;}
                 break;
             case "Freya":Say(Local,Progress.Blessed?"Hoofprints in the new snow. The herd came back.":"I found a knight frozen with his shield raised. He was facing down the mountain, away from her.");break;
-            case "Rowan":Say(Local,Progress.Taken.Contains("grove:Relic of Growth")?"A leaf, right there at the tip.":"Tobin planted this himself. Nothing takes root anymore.");break;
             case "Miner":Say(Local,Progress.Taken.Contains("mines:Relic of Flame")?"The stone is cool. We're opening the lifts again.":"The water boils before it reaches the forge.");break;
             case "Archivist":Say("Inscription","Seven names. One oath. Beneath them, another name has been scraped away.");break;
         }

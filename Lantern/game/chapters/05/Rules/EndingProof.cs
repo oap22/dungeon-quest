@@ -218,7 +218,7 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
     }
     void Optional(string site)
     {
-        if(site!="burrow")Walk(410,260);
+        if(site!="burrow"){Walk(410,260);Walk(322,250);}
         Use(site=="burrow"?"Waterfall cave":"Hidden entrance");
         Need(P.Area==site,"secret entrance");
         Walk(410,8);

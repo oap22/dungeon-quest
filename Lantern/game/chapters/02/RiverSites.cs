@@ -113,7 +113,10 @@ internal sealed partial class RiverPaint
                 Pillar(372,74,16,58,0x6a766c);Pillar(432,74,16,40,0x6a766c,true);
                 Rect(366,8,44,11,Ink);Rect(367,9,42,9,0x6a766c);Rect(367,9,42,2,0x97a28e);Rect(396,18,12,4,0x4c5852);
                 foreach(var (x,y,r) in new[]{(410,64,9),(420,70,6),(398,72,5)})Boulder(x,y,r);
-                Ivy(370,18,34);Ivy(404,18,14);Mushrooms(392,78);
+                Ivy(370,18,34);Ivy(404,18,14);
+                // The vault fell in, so the old lane ends here.
+                foreach(var (x,y,r) in new[]{(398,44,12),(420,46,13),(440,56,10),(394,60,13),(414,64,15),(430,70,10),(396,74,9),(412,76,7)})Rock(x,y,r,0x6a766c);
+                Ivy(406,44,12);Mushrooms(384,78);
                 foreach(var (x,w,h) in new[]{(124,40,22),(166,32,14),(200,34,26)}){Slant(x,208,w,6,12);Masonry(x,208-h,w,h,0x626e66,9);for(int i=0;i<w/6;i++){int a=x+Next(w-4);Disc(a,208-h,5,2,0x47694a);Rect(a-3,206-h,5,1,0x86a562);}}
                 Fern(120,212,13);Fern(238,212,14);Mushrooms(184,212);
                 Pond(410,486,44,21);Fallen(372,462,58);Fern(452,470,16);Fern(364,478,14);
@@ -193,7 +196,7 @@ internal sealed partial class RiverPaint
         for(int j=0;j<42;j++){int half=j<30?11:(int)Math.Sqrt(Math.Max(0,122-(j-30)*(j-30)));Rect(x-half-2,y-j,2*half+4,1,0x3a2824);Rect(x-half,y-j,2*half,1,0x15131f);}
         for(int i=0;i<15;i++){double a=i*2.4,r=Math.Sqrt((i+.5)/15);int u=x+(int)(Math.Cos(a)*50*r)-6,v=y-112+(int)(Math.Sin(a)*30*r);if(Edge(u,v)<-8)Oak(u,v+30,50,0);}
         raised=false;
-        Wash(x,y-12,24,22,0x5ad8b0,.42);Rect(x-5,y-20,2,2,0xb8ffd8);Rect(x+4,y-20,2,2,0xb8ffd8);
+        Wash(x,y-12,24,22,0x5ad8b0,.42);
         for(int i=0;i<4;i++)Mushrooms(x-28+i*18,y+4);
     }
 }
