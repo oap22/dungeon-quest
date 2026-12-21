@@ -58,7 +58,7 @@ public sealed partial class Visit
         else if(Feet.X>=809 && place.East!="" && (place.East!="keep" || Progress.CastleOpen))ToDistrict(place.East,new(35,260),"e");
         else if(Feet.Y<=11 && !ClosedPass && place.North!="")ToDistrict(place.North,sites.ContainsKey(Progress.Area)?new(240,Arena.Bottom-23):new(410,485),"n");
         else if(Feet.Y>=509 && place.South!=""){
-            if(place.South=="home")Transfer(Place.Green,new(930,64),"s");
+            if(place.South=="home")Transfer(Place.Green,new(856,345),"w");
             else ToDistrict(place.South,Progress.Area=="walls"?new(486,242):new(410,35),"s");
         }
     }

@@ -72,6 +72,9 @@ public sealed partial class Visit
         // Move legacy saves off the newly solid river chest.
         if(s?.Place==Place.Riverside && Math.Abs(s.X-RiverChest.X)<15 && Math.Abs(s.Y-RiverChest.Y)<12)
             s=s with {X=RiverBounds(new(s.X,s.Y)).X};
+        // The drawbridge used to run north. Its deck and the water east of it are river now.
+        if(s?.Place==Place.Green && s.X>820 && !Walkable(s.Place,new(s.X,s.Y)))
+            s=s with {X=TownBank.X,Y=TownBank.Y};
         if(s is not {Version:1 or 2} ||
            s.Version==2 && (s.Items==null || s.Heard==null) ||
            (s.Known & ~(Clue.Bread|Clue.Water|Clue.Wheat))!=0 || !Enum.IsDefined(s.Place) ||
@@ -124,6 +127,7 @@ public sealed partial class Visit
         v.ValidateThird();
         v.ValidateChronicle();
         v.ValidateNight();
+        v.ValidateNights();
         v.RestHero();
         if(v.Chamber!=null)v.EnterHall();
         else if(v.Map==Place.Country)v.EnterPatrol();

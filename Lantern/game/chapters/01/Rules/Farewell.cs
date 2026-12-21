@@ -22,7 +22,8 @@ public sealed partial class Visit
             case "Bram":
                 Say("Bram","I was beginning to think you'd forgotten us.");
                 if(Progress.Farewell==0)Progress.Farewell=1;
-                RestAtInn();break;
+                if(Map==Place.Inn)pages.Enqueue(RestTillMorning);else RestAtInn();
+                break;
             case "Pip":
                 if(Progress.Farewell<=1){
                     Say("Pip","You kept it?");

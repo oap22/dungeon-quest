@@ -10,7 +10,7 @@ public sealed partial class Visit
     }
 
     public enum Place { Bridge, Green, Inn, Mill, Store, Bakery, Apothecary, Riverside, Country }
-    public enum Beat { Arrival, Splash, NellaApproach, Greeting, Part, Free, Wave, Approach, Look, Hold, Return, Depart, FirstDream, SecondDream, Six, Seven }
+    public enum Beat { Arrival, Splash, NellaApproach, Greeting, Part, Free, Wave, Approach, Look, Hold, Return, Depart, FirstDream, SecondDream, Six, Seven, Sleep, Lowering }
     public Place Map { get; private set; }
     public Beat Scene { get; private set; }
     public Vector2 Feet { get; private set; }=new(53,235);
@@ -58,12 +58,13 @@ public sealed partial class Visit
                 if(Near(340,110,29))return "Corn";
                 if(Near(385,104))return "Farmer";
                 if(Near(431,122,31))return "Wheat";
-                if(!Progress.FirstDream && Near(930,258,38))return "Drawbridge";
+                if(!Progress.BridgeDown && Near(876,345,40))return "Drawbridge";
             }
             if(Map==Place.Inn){
                 if(Progress.Farewell==5 && Near(600,132,39))return "Memories";
                 if(GuestInBooth && Near(600,132,39))return "Stranger";
                 if(Near(240,130))return "Bram";
+                if(Near(StairFoot.X,StairFoot.Y,26))return "Stairs";
                 if(Near(240,349,37))return "Door";
             }
             return "";
@@ -73,7 +74,7 @@ public sealed partial class Visit
     public bool Transitioning => travelTime>0;
     const float FadeOut=.42f, FadeIn=.82f, Hold=.12f;
     const float Duration=FadeOut+Hold+FadeIn;
-    public float Darkness=>Ease(Math.Min((Duration-travelTime)/FadeOut,travelTime/FadeIn));
+    public float Darkness=>Math.Max(SleepShade,Ease(Math.Min((Duration-travelTime)/FadeOut,travelTime/FadeIn)));
     float travelTime;
     bool arrived;
     Place destination;
@@ -228,6 +229,10 @@ public sealed partial class Visit
         }
         Explore(dt,input,talk,select,Hero.Braced(Gear)?StreetRun.GuardSpeed:1);
         bool mill=Map==Place.Mill;
+        if(Scene==Beat.Sleep && Moving){
+            Hero.ChapterPose(Feet,Array.IndexOf(Directions,Facing),true,Distance,dt,Gear,false,default,false);
+            return;
+        }
         if(busy || Locked || (mill && Mill.PushPose>=0)){RestHero();return;}
         // Centering both sticks after aiming retains the last facing.
         if(input.LengthSquared()<.04f)travelDirection=Hero.Facing;
@@ -275,16 +280,16 @@ public sealed partial class Visit
         float blend=1-MathF.Exp(-dt*8);
         switch(Scene){
             case Beat.SecondDream:
-                if(Time>=8 || talk && Time>1.5f){
+                if(Time>=8.5f || talk && Time>1.5f){
                     Progress.SecondDream=true;
-                    Next(Beat.Free);
-                    Say("Bram","You were talking in your sleep. Something about a heartbeat.");
-                    Advance();
+                    WakeUpstairs();
                 }
                 return;
             case Beat.FirstDream:
-                if(Time>=7 || talk && Time>1.5f)FinishDream();
+                if(Time>=7.5f || talk && Time>1.5f)FinishDream();
                 return;
+            case Beat.Sleep:StepSleep(dt,talk);return;
+            case Beat.Lowering:LowerBridge(dt,talk);return;
             case Beat.Arrival:
                 Move(new(Math.Min(406,Feet.X+dt*83),235));
                 Follow(blend);
@@ -330,11 +335,10 @@ public sealed partial class Visit
             if(handled)return;
         }
         if(talk && Target=="Inn"){
-            RestAtInn();
-            Say("Traveller","A warm bed and a dry change of clothes. I feel rested.");
-            Advance();
+            RestTillMorning();
             return;
         }
+        if(BridgeReady){Next(Beat.Lowering);return;}
         if(talk && Target!=""){Speak();return;}
         var delta=Vector2.Zero;
         if(input.LengthSquared()>=.04f){
@@ -352,7 +356,7 @@ public sealed partial class Visit
             Distance+=Vector2.Distance(previous,Feet);
         }
         if(Map==Place.Country){RoadExit();Follow(blend);}
-        else if(Map==Place.Green && Progress.FirstDream && Feet.Y<=40 && Feet.X>BridgeWest && HasCrossroads)
+        else if(Map==Place.Green && Progress.BridgeDown && Feet.X>=GreenWidth-14 && HasCrossroads)
             ToDistrict("crossroads",new(410,480),"n");
         else if(Map==Place.Bridge && Feet.X<=27 && input.X<0){
             Feet=new(40,Feet.Y);
@@ -360,7 +364,7 @@ public sealed partial class Visit
             Advance();
         }
         else if(InShop && Feet.Y>=225 && Math.Abs(Feet.X-240)<27)LeaveShop();
-        else if(Map==Place.Green && Feet.Y<=32 && Armed && Feet.X<BridgeWest)GoUpstream();
+        else if(Map==Place.Green && Feet.Y<=32 && Armed)GoUpstream();
         else if(Map==Place.Bridge && Feet.X>=708)Transfer(Place.Green,new(22,340),"e");
         else if(Map==Place.Green && Feet.X<=10)Transfer(Place.Bridge,new(692,236),"w");
         else if(Map==Place.Inn && Feet.Y>=357 && Math.Abs(Feet.X-240)<29)Exit();
@@ -377,8 +381,14 @@ public sealed partial class Visit
     // Feet are the contact point. Leave space for boots at ledges and solid sides.
     internal static ReadOnlySpan<Vector2> Trees=>treeBases;
     static readonly Vector2[] treeBases={new(61,265),new(309,238),new(681,211),
-        new(55,531),new(330,479),new(761,479),new(843,470),new(985,405),new(905,562)};
-    internal const float GreenWidth=1040,BridgeWest=890,BridgeEast=970;
+        new(55,531),new(330,479),new(761,479),new(843,470),
+        // The far bank, on both sides of the trade road.
+        new(1066,292),new(1137,300),new(1074,456),new(1139,448)};
+    // The market road crosses the river on a deck that runs due east.
+    internal const int GreenWidth=1160,BridgeWest=896,BridgeEast=1030,BridgeTop=318,BridgeBottom=372;
+    /// <summary>Last step before the bar of the raised bridge.</summary>
+    internal const float BridgeStop=864;
+    internal static readonly Vector2 TownBank=new(850,345);
     static readonly Vector2[] bank={new(0,625),new(116,596),new(296,548),
         new(352,536),new(400,533),new(450,538),new(520,553),new(650,589),new(800,623),new(GreenWidth,636)};
 
@@ -416,13 +426,13 @@ public sealed partial class Visit
                 if(In(87,198,380,296))return In(87,213,380,250);
                 return !In(432,198,651,207) || In(526,198,562,207);
             case Place.Green:
-                if(!In(7,30,1005,625) || !OnShore(p))return false;
-                // River, bridge deck and winch towers.
-                if(p.X>820 && p.Y<256)return p.X>=BridgeWest && p.X<=BridgeEast;
+                if(!In(7,30,GreenWidth-6,625) || !OnShore(p))return false;
+                // River, deck, gate posts and the far road between its verges.
+                if(p.X>870)return p.X<=BridgeEast+12?p.Y>=BridgeTop+7 && p.Y<=BridgeBottom-5:p.Y>=317 && p.Y<=373;
                 if(p.X<=12 && Math.Abs(p.Y-340)>30)return false;
                 // Irrigation channel, banks, fences and the plank crossing.
-                if(In(0,0,351,85) || In(257,62,289,171) || In(429,0,821,139))return false;
-                if(In(266,134,821,175) && !In(372,134,402,175))return false;
+                if(In(0,0,351,85) || In(257,62,289,171) || In(429,0,870,139))return false;
+                if(In(266,134,870,175) && !In(372,134,402,175))return false;
                 // Bakery and bread stand, apothecary, riverside shop.
                 if(In(103,101,276,278) || In(107,272,165,301) ||
                    In(487,104,626,272) || In(124,339,296,511))return false;
@@ -459,7 +469,7 @@ public sealed partial class Visit
                 Vector2.DistanceSquared(p,new(x,y))<Vector2.DistanceSquared(Feet,new(x,y));
             if(Cart(326,111) || Cart(475,308))return;
         }
-        if(Map==Place.Green && !Progress.FirstDream && p.X>820 && p.Y<256)return;
+        if(Map==Place.Green && !Progress.BridgeDown && p.X>BridgeStop && p.X>Feet.X)return;
         if(Map==Place.Green && Math.Abs(p.X-704)<23 && Math.Abs(p.Y-285)<13 &&
            Vector2.DistanceSquared(p,new(704,285))<Vector2.DistanceSquared(Feet,new(704,285)))return;
         if(Map==Place.Inn){

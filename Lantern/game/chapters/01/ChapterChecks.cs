@@ -599,15 +599,85 @@ public partial class Room
         Walk(600,300);Walk(240,300);Walk(240,140);
         Check(visit.Target=="Bram","free night");
         Tick(1,default,true);Tick(1,default,true);
-        Check(visit.Dreaming,"first dream");Tick(270);Shot("first-dream");Finish();
+        Check(!visit.Dreaming && visit.Line.Contains("stairs"),"Bram offers the room");
+        Tick(1,default,true);
+        Check(visit.Scene==Visit.Beat.Sleep && visit.Night==Visit.Nap.Stairs && !visit.CanSave,"to the stairs");
+        int day=visit.Progress.Day,falling=0,beside=0,lying=0;
+        bool climbed=false,dark=false;
+        while(visit.Scene==Visit.Beat.Sleep && falling<900){
+            Tick();falling++;
+            climbed|=visit.Night==Visit.Nap.Stairs && V.Distance(visit.Feet,Visit.StairFoot)<8;
+            if(visit.Upstairs){if(visit.InBed)lying++;else beside++;}
+            if(visit.Upstairs && visit.InBed && !visit.LampLit)dark=true;
+            if(falling is 100 or 260 or 330 or 420)Shot("sleep-"+falling);
+        }
+        Check(climbed && beside>60 && lying>120 && dark,"stairs, bedroom, bed and lamp before the dream");
+        Check(falling is >=480 and <=720,"eight to twelve seconds before the dream: "+falling);
+        Check(visit.Scene==Visit.Beat.FirstDream && visit.Darkness>.9f && visit.Progress.Day==day+1,"dream fades in");
+        Check(visit.Dreaming,"first dream");Tick(270);Shot("first-dream");
+        Check(visit.Darkness==0,"clear dream");
+        for(int i=0;i<600 && !visit.Upstairs;i++)Tick();
+        Check(visit.InBed && visit.Progress.FirstDream,"wake in the same bed");
+        Tick(110);Shot("morning");
+        Check(visit.CardShade==1 && visit.DayCard=="Day 2, morning","morning card");
+        for(int i=0;i<600 && visit.Line=="";i++)Tick();
+        Check(visit.Speaker=="Bram" && visit.Line.Contains("drawbridge") && visit.Map==Visit.Place.Inn && visit.Feet.Y==138,"Bram after waking");
+        Finish();
+        // The action button moves the night along.
+        var hasty=Visit.Resume(visit.Save());
+        hasty.Step(1f/60,V.Zero,true);
+        int presses=0;
+        for(int i=0;i<300 && hasty.Locked;i++){hasty.Step(1f/60,V.Zero,i%14==0);presses++;}
+        Check(presses<200 && hasty.Progress.Day==day+2 && hasty.Map==Visit.Place.Bridge && hasty.Facing=="s" && hasty.CanSave,
+            "a later rest ends outside the tavern");
+        Check(Visit.Resume(hasty.Save()).Progress.Day==day+2,"saved day");
+        var undated=System.Text.Json.Nodes.JsonNode.Parse(visit.Save()).AsObject();
+        undated["Progress"].AsObject().Remove("Day");undated["Progress"].AsObject().Remove("BridgeDown");
+        Check(Visit.Resume(undated.ToJsonString()).Progress is {Day:1,BridgeDown:false},"save without a day");
         Check(visit.Progress.FirstDream && visit.Progress.RegionMap,"morning");
         Checkpoint(2);
         GD.Print("PASS harvest, booth, regional map, free night and first dream");
         Walk(240,350);Use("Door");
-        Walk(544,230);Walk(712,234);Walk(90,330);Walk(385,346);Walk(930,346);Shot("east-road");Walk(930,38);
+        Walk(544,230);Walk(712,234);Walk(90,330);Walk(385,346);
+        // Before the night the leaf stands up and shuts the road.
+        var evening=System.Text.Json.Nodes.JsonNode.Parse(visit.Save()).AsObject();
+        evening["Progress"]["FirstDream"]=false;
+        evening["X"]=845;evening["Y"]=345;
+        var early=Visit.Resume(evening.ToJsonString());
+        foreach(var way in new[]{V.UnitX,new V(1,-.4f),new V(1,.4f)})for(int i=0;i<240;i++)early.Step(1f/60,way,false);
+        Check(early.Map==Visit.Place.Green && early.Feet.X<=Visit.BridgeStop && early.BridgeAngle>1,"raised bridge blocks");
+        early=Visit.Resume(evening.ToJsonString());
+        Check(early.Target=="Drawbridge","raised bridge explains itself");
+        // Saves from the bridge that ran north, and from the bank that is water now.
+        foreach(var (oldX,oldY) in new[]{(930,64),(900,200),(995,276),(985,430),(1003,600)}){
+            evening["Progress"]["FirstDream"]=true;
+            evening["X"]=oldX;evening["Y"]=oldY;
+            var moved=Visit.Resume(evening.ToJsonString());
+            Check(moved.Feet==Visit.TownBank && Visit.Walkable(Visit.Place.Green,moved.Feet),"old bridge save "+oldX);
+        }
+        Walk(775,346);
+        Check(visit.Progress.BridgeDown && visit.BridgeAngle==0,"the bridge comes down");
+        var lowering=Visit.Resume(evening.ToJsonString());
+        lowering.Step(1f/60,V.Zero,false);
+        Check(lowering.Scene==Visit.Beat.Lowering,"lowering starts by the river");
+        float angle=lowering.BridgeAngle;
+        for(int i=0;i<100;i++)lowering.Step(1f/60,V.UnitX,false);
+        Check(lowering.BridgeAngle<angle && lowering.BridgeAngle>0 && lowering.Feet==Visit.TownBank,"half down");
+        for(int i=0;i<150;i++)lowering.Step(1f/60,V.Zero,false);
+        Check(!lowering.Locked && Visit.Resume(lowering.Save()).Progress.BridgeDown,"lowered once");
+        Walk(960,346);Shot("east-road");
+        Tick(60,V.UnitY);Check(visit.Feet.Y<Visit.BridgeBottom,"south rail");
+        Tick(90,-V.UnitY);Check(visit.Feet.Y>Visit.BridgeTop,"north rail");
+        Walk(960,346);Walk(1200,346);
         if(Campaign.Scene(2)!=null){
             Check(visit.Progress.Area=="crossroads","cross drawbridge");
             Shot("drawbridge");
+            Walk(410,520);
+            Check(visit.Map==Visit.Place.Green && visit.Facing=="w" && visit.Feet.X<Visit.BridgeWest,"back on the town side");
+            Shot("town-side");
+            Walk(1200,346);
+            Check(visit.Progress.Area=="crossroads","cross again");
+            GD.Print($"PASS stairs, bedroom, {falling/60f:F1} s before the dream, day card, raised bridge, lowering, both crossings, old bridge saves");
             Walk(410,260);Shot("crossroads");
             Walk(8,260);
             Check(visit.Progress.Area=="mossroad","west road");
@@ -641,6 +711,12 @@ public partial class Room
             if(System.IO.File.Exists(postgame)){
                 var previous=visit;
                 visit=Visit.Resume(System.IO.File.ReadAllText(postgame));
+                var rested=System.Text.Json.Nodes.JsonNode.Parse(visit.Save()).AsObject();
+                rested["Place"]=(int)Visit.Place.Inn;rested["X"]=240;rested["Y"]=140;
+                var guest=Visit.Resume(rested.ToJsonString());
+                int nights=guest.Progress.Day;
+                for(int i=0;i<600 && (i==0 || guest.Locked);i++)guest.Step(1f/60,V.Zero,i==0 || guest.Line!="");
+                Check(guest.Map==Visit.Place.Bridge && guest.Progress.Day==nights+1 && nights>4,"a night after the credits");
                 Button(JoyButton.Start);Button(JoyButton.RightShoulder);Shot("ui-list");
                 PressKey(Key.Enter);Shot("ui-notes");
                 Check(reading && noteLimit>0,"long journal");

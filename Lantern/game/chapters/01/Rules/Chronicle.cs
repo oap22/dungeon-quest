@@ -52,7 +52,10 @@ public sealed partial class Visit
                 Say("Letter","Three have fallen. The sickness spreads faster than I feared.");
                 Say("Letter","Make haste, before the storm takes what remains. We shall meet beyond the mountains.");
                 Say("Bram","I'll leave the fire burning for you tonight.");
-                pages.Enqueue(()=>{Unfolded=false;RestAtInn();Progress.Letter=true;Next(Beat.SecondDream);});
+                pages.Enqueue(()=>{Unfolded=false;Progress.Letter=true;SleepUpstairs(Beat.SecondDream,()=>{
+                    Say("Bram","You were talking in your sleep. Something about a heartbeat.");
+                    Advance();
+                });});
                 break;
             default:return false;
         }

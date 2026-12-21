@@ -7,9 +7,9 @@ public partial class Room
     static bool Crop(int x,int y)=>y<140 && (x is >=426 and <816 || x is >=282 and <358);
     void Drought(Canvas g)
     {
-        for(int y=0;y<170;y++)for(int x=0;x<842;x++){
+        for(int y=0;y<170;y++)for(int x=0;x<910;x++){
             var c=g.GetPixel(x,y);
-            bool ditch=y is >=61 and <82 && x<284 || y is >=61 and <168 && x is >=262 and <284 || y is >=146 and <168 && x>=262;
+            bool ditch=y is >=61 and <82 && x<284 || y is >=61 and <168 && x is >=262 and <284 || y is >=146 and <168 && x>=262 && RiverDepth(x,y)<=0;
             if(ditch && Watery(c)){
                 // Cracked mud with a last dark trickle.
                 float n=Noise(x,y,7);
@@ -32,12 +32,12 @@ public partial class Room
             g.SetPixel(x,y,source.GetPixel(702+Fold(702-x,96),y));
         }
     }
-    static readonly (int X,int Y,int U,int V)[] bunting={(268,186,498,186),(286,418,500,376),(576,376,656,362),(622,190,690,246)};
+    static readonly (int X,int Y,int U,int V)[] bunting={(268,186,498,186),(286,418,500,376),(576,376,656,362)};
     static Vector2I Line((int X,int Y,int U,int V) b,float t)=>new((int)(b.X+(b.U-b.X)*t),(int)(b.Y+(b.V-b.Y)*t+22*4*t*(1-t)*.6f));
     void Harvest(Canvas g)
     {
         // The channel runs high and bright.
-        for(int y=60;y<170;y++)for(int x=0;x<842;x++){
+        for(int y=60;y<170;y++)for(int x=0;x<900;x++){
             var c=g.GetPixel(x,y);
             if(Watery(c) && (y<82 || y>145 || x is >260 and <285))g.SetPixel(x,y,c.Lerp(Canvas.Ink("5fc0cc"),.3f));
         }

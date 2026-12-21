@@ -5,19 +5,28 @@ using System;
 public partial class Room
 {
     const int Plate=800;
+    // The river runs from north to south. Both banks are straight where the road meets them.
+    static float[] near,far;
+    static void Survey()
+    {
+        near=new float[640];far=new float[640];
+        for(int y=0;y<640;y++){
+            float free=Math.Clamp((Math.Abs(y-345)-50)/70f,0,1);
+            float Shore(int seed)=>free*(44*(Noise(seed,y,74)-.5f)+14*(Noise(seed+4,y,23)-.5f))+5*(Noise(seed+8,y,7)-.5f);
+            near[y]=Visit.BridgeWest+4+Shore(3);far[y]=Visit.BridgeEast-4+Shore(17);
+        }
+    }
     // Depth of the river at a point. Negative values are dry land.
     static float RiverDepth(int x,int y)
     {
-        float a=x-838-12*(Noise(3,y,41)-.5f)-5*(Noise(9,y,9)-.5f),b=238-y-10*(Noise(x,5,37)-.5f)-4*(Noise(x,8,9)-.5f);
-        const float corner=58;
-        if(a>corner || b>corner || a<-30 || b<-30)return Math.Min(a,b);
-        float u=Math.Max(0,corner-a),v=Math.Max(0,corner-b);
-        return corner-MathF.Sqrt(u*u+v*v);
+        if(near==null)Survey();
+        y=Math.Clamp(y,0,639);
+        return Math.Min(x-near[y],far[y]-x);
     }
     static int Fold(int value,int size){value=Mathf.PosMod(value,size*2);return value<size?value:size*2-1-value;}
     static float RoadGap(float x,float y)
     {
-        (float X,float Y)[] bend={(770,345),(840,344),(890,326),(916,300),(930,266),(930,232)};
+        (float X,float Y)[] bend={(770,345),(850,345),(1040,345),(1090,344),(1180,341)};
         float best=1e9f;
         for(int i=1;i<bend.Length;i++){
             var (px,py)=bend[i-1];float u=bend[i].X-px,v=bend[i].Y-py;
@@ -30,22 +39,25 @@ public partial class Room
     Canvas Meadow()
     {
         var plate=art["meadow"];
-        var g=new Canvas((int)Visit.GreenWidth,640);
+        var g=new Canvas(Visit.GreenWidth,640);
         g.BlitRect(plate,new(0,0,Plate,640),Vector2I.Zero);
         var source=new Canvas(plate);
         for(int y=0;y<640;y++)for(int x=Plate;x<g.Width;x++){
             float depth=RiverDepth(x,y);
             int mirror=2*Plate-1-x,seam=x-Plate-(int)(Noise(x,y,8)*16);
             Color c;
-            if(depth>0 || y is >=150 and <=163 && x<856){
+            if(depth>0 || y is >=150 and <=163 && x<near[y]+3){
                 c=source.GetPixel(312+Fold(x-Plate,240),592+Fold(y,40));
                 if(depth>0){
                     if(depth<2.2f)c=Canvas.Ink(Noise(x,y,5)>.35f?"a8cfc8":"5c98a4");
-                    else if(depth<11 && x<880 && y<200)c=c.Darkened(.34f*(1-depth/11));
+                    else if(depth<11 && x<960)c=c.Darkened(.34f*(1-depth/11));
                 }
             }else if(y is >140 and <174 && seam<24 && depth<-6 || seam<(y<140?12:18))c=source.GetPixel(mirror,y);
             else c=source.GetPixel(627+Fold(x-830,170),172+Fold(y-172,140));
-            if(depth is <=0 and >-7){
+            // The pond ends in a point under the last of the painted bank.
+            float shore=y-632-(x-Plate)*.2f-3*(Noise(x,3,9)-.5f);
+            if(shore>-3 && depth<=0)c=shore>0?source.GetPixel(312+Fold(x-Plate,240),592+Fold(y,40)):Canvas.Ink(shore>-1?"4c3a35":"5f8a3b");
+            if(depth is <=0 and >-7 && y is <150 or >163){
                 c=Canvas.Ink(depth>-3?"4c3a35":depth>-5?"6e5238":Hash(x,y/2)%3==0?"87a243":"5f8a3b");
             }
             float road=RoadGap(x,y)-24-7*(Noise(x,y,15)-.5f)-(Hash(x/3,y/2)&1);
@@ -58,21 +70,29 @@ public partial class Room
             }
             g.SetPixel(x,y,c);
         }
-        // Banks, stones and flowers. The road and bridgehead stay clear.
-        for(int i=0;i<230;i++){
-            int x=Plate+Hash(i,61)%236,y=176+Hash(i,62)%452;
+        // Banks, stones and flowers. The road and both bridgeheads stay clear.
+        for(int i=0;i<430;i++){
+            int x=Plate+Hash(i,61)%356,y=176+Hash(i,62)%456;
+            if(i%3==0){
+                // Every third plant grows on a shore.
+                y=20+Hash(i,62)%612;
+                x=(int)(i%2==0?near[y]-Hash(i,63)%7:far[y]+Hash(i,63)%7);
+                if(y is >144 and <172)continue;
+            }
             float depth=RiverDepth(x,y),road=RoadGap(x,y);
-            if(road<37 || depth>2)continue;
-            if(depth>-9){if(i%3==0)Rock(g,x,y,4+i%4,3+i%2);else Reeds(g,x,y+2,Hash(i,3));}
-            else if(i%6==0){
+            if(road<41 || depth>2)continue;
+            if(depth>-9){if(i%2==0)Rock(g,x,y,4+i%4,3+i%2);else Reeds(g,x,y+2,Hash(i,3));}
+            else if(i%6==1){
                 for(int k=0;k<4;k++){int a=x+Hash(i,k)%13,b=y+Hash(k,i)%7;Dab(g,a,b+1,1,2,"3f6a38");Dab(g,a-1,b,3,1,i%4==0?"f0e6c4":"e6b64c");Dab(g,a,b-1,1,1,"fff2c0");}
-            }else if(i%11==0)Rock(g,x,y,3+i%3,2);
-            else if(i%5==0)Tuft(g,x,y,Hash(i,7));
+            }else if(i%11==1)Rock(g,x,y,3+i%3,2);
+            else if(i%5==1)Tuft(g,x,y,Hash(i,7));
         }
-        for(int y=176;y<560;y+=26)foreach(int x in new[]{1008+Hash(y,1)%14,1027}){
-            if(RiverDepth(x,y)>-14)continue;
-            g.Contact(x+3,y,17,4,.4f);
-            g.BlendRect(art["bush"],new(0,0,40,24),new(x-20,y-22));
+        // A wood closes the far bank. Only the trade road goes through it.
+        for(int y=30;y<636;y+=22)for(int k=0;k<4;k++){
+            int x=1062+k*30+Hash(y,k)%17,b=y+Hash(k,y)%9;
+            if(RiverDepth(x-20,b)>-12 || b is >282 and <412)continue;
+            g.Contact(x+3,b,17,4,.4f);
+            g.BlendRect(art["bush"],new(0,0,40,24),new(x-20,b-22));
         }
         return g;
     }
@@ -81,101 +101,168 @@ public partial class Room
         Dab(g,x-1,y-1,w+2,h+2,"2b2028");Dab(g,x,y,w,h,"6d4a3a");
         Dab(g,x,y,Math.Max(1,w/3),h,"96694a");Dab(g,x,y,w,1,"d0a070");Dab(g,x+w-2,y,2,h,"4c3230");
     }
-    static void Boards(Canvas g,int left,int right,int top,int bottom)
-    {
-        for(int y=top;y<bottom;y+=8){
-            int tone=Hash(y,71)%3;
-            Dab(g,left,y,right-left,8,"3f2c2b");
-            Dab(g,left,y,right-left,7,tone==0?"80593f":tone==1?"8a6248":"775240");
-            Dab(g,left,y,right-left,1,"ad8059");Dab(g,left,y+6,right-left,1,"5e4133");
-            for(int i=0;i<5;i++)Dab(g,left+6+Hash(y,i)%(right-left-20),y+2+Hash(i,y)%3,6+Hash(i,y)%9,1,"654633");
-            foreach(int x in new[]{left+9,right-11}){Dab(g,x,y+3,2,2,"35313a");Dab(g,x,y+3,1,1,"a9a4a0");}
-        }
-    }
     static void Chain(Canvas g,int x,int y,int u,int v,int sag)
     {
         int steps=Math.Max(Math.Abs(u-x),Math.Abs(v-y));
-        for(int i=0;i<=steps;i++){
+        for(int pass=0;pass<2;pass++)for(int i=0;i<=steps;i++){
             float t=i/(float)steps;
             int a=(int)(x+(u-x)*t),b=(int)(y+(v-y)*t+4*sag*t*(1-t));
-            Dab(g,a-1,b-1,3,3,"241d28");
-            if(i%4<3)Dab(g,a,b,i%4==1?2:1,1,"b8b0ab");
+            if(pass==0)Dab(g,a-1,b-1,3,3,"241d28");
+            else if(i%4<3)Dab(g,a,b,1,1,i%4==1?"d6cfc8":"968f94");
         }
+    }
+    const int LeafLong=136,LeafWide=Visit.BridgeBottom-Visit.BridgeTop;
+    static Canvas leaf;
+    // The walking surface, seen from above. Planks lie across the way over.
+    static Canvas Leaf()
+    {
+        if(leaf!=null)return leaf;
+        leaf=new Canvas(LeafLong,LeafWide);
+        for(int x=0;x<LeafLong;x+=8){
+            int tone=Hash(x,71)%3;
+            Dab(leaf,x,0,8,LeafWide,"3f2c2b");
+            Dab(leaf,x,0,7,LeafWide,tone==0?"93694a":tone==1?"9d7352":"886043");
+            Dab(leaf,x,0,1,LeafWide,"c79668");Dab(leaf,x+6,0,1,LeafWide,"664735");
+            for(int i=0;i<5;i++)Dab(leaf,x+2+Hash(i,x)%3,6+Hash(x,i)%(LeafWide-18),1,4+Hash(i,x+3)%8,"74513b");
+            foreach(int y in new[]{8,LeafWide-10}){Dab(leaf,x+3,y,2,2,"35313a");Dab(leaf,x+3,y,1,1,"b5b0aa");}
+        }
+        // Side beams with iron straps keep carts on the deck.
+        foreach(int y in new[]{0,LeafWide-6}){
+            Dab(leaf,0,y,LeafLong,6,"2b2028");Dab(leaf,0,y+1,LeafLong,4,"7a5240");Dab(leaf,0,y+1,LeafLong,1,"dcab78");
+            for(int x=14;x<LeafLong;x+=30){Dab(leaf,x,y,5,6,"3a3542");Dab(leaf,x,y,5,1,"a19ca4");}
+        }
+        Dab(leaf,LeafLong-4,0,4,LeafWide,"3a3542");Dab(leaf,LeafLong-4,0,1,LeafWide,"a8a3a5");
+        return leaf;
+    }
+    const float Lean=.82f;
+    // A point of the leaf on the ground picture: along the deck, then across it.
+    static Vector2I LeafPoint(float along,float across,float angle)=>new(
+        (int)MathF.Round(Visit.BridgeWest+along*MathF.Cos(angle)),
+        (int)MathF.Round(Visit.BridgeTop+across-along*MathF.Sin(angle)*Lean));
+    /// <summary>Paint the leaf at any angle, from flat over the water to upright.</summary>
+    static void PaintLeaf(Canvas g,int ox,int oy,float angle)
+    {
+        var deck=Leaf();
+        float cos=MathF.Cos(angle),sin=MathF.Sin(angle);
+        const int thick=8;
+        // Shade on the water below.
+        int reach=(int)(LeafLong*cos);
+        for(int x=6;x<reach-2;x++)for(int y=0;y<LeafWide+16;y++){
+            int a=Visit.BridgeWest+x,b=Visit.BridgeTop+y;
+            if(RiverDepth(a,Math.Clamp(b,0,639))>0)g.Tint(a-ox,b-oy,Canvas.Ink("0c1628"),(.3f+.28f*cos)*(y>LeafWide+11?.6f:1));
+        }
+        // The near side beam shows how thick the leaf is.
+        float step=angle==0?1:.5f;
+        for(float u=0;u<LeafLong;u+=step)for(int t=thick;t>=0;t--){
+            var p=LeafPoint(u,LeafWide,angle);
+            int i=(int)u;
+            string tone=t==thick?"1c1620":i%30 is >13 and <19?"3a3542":t<2?"8a5e45":t<5?"60412f":"46302a";
+            g.SetPixel(p.X+(int)(t*sin)-ox,p.Y+(int)(t*Math.Max(cos,.25f))-oy,Canvas.Ink(tone));
+        }
+        float light=1-.2f*sin;
+        for(float u=0;u<LeafLong;u+=step)for(int v=0;v<LeafWide;v++){
+            var p=LeafPoint(u,v,angle);
+            var c=deck.GetPixel((int)u,v);
+            g.SetPixel(p.X-ox,p.Y-oy,angle==0?c:new Color(c.R*light,c.G*light,c.B*light));
+        }
+        if(angle==0)return;
+        // A pale rim keeps the standing leaf apart from the water.
+        for(int v=0;v<LeafWide;v++){var p=LeafPoint(LeafLong,v,angle);Dab(g,p.X-ox,p.Y-oy,2,1,"c9c1b4");}
     }
     void Crossing(Canvas g,bool lowered)
     {
-        const int left=882,right=978,hinge=234,end=98;
-        void Rails(int top,int bottom)
-        {
-            foreach(int x in new[]{left-9,right+1}){
-                for(int y=top;y<bottom;y++)for(int i=0;i<9;i++)g.Tint(x+9+i,y+5,Canvas.Ink("101a2c"),.3f-i*.03f);
-                Timber(g,x,top,8,bottom-top);
-                for(int y=bottom-6;y>top+18;y-=36){Timber(g,x-2,y-26,12,28);Dab(g,x-3,y-28,14,3,"d0a070");}
+        const int west=Visit.BridgeWest,east=Visit.BridgeEast,top=Visit.BridgeTop,bottom=Visit.BridgeBottom;
+        // Stone abutments meet the road on both banks.
+        foreach(int from in new[]{west-16,east-4})for(int y=top-8;y<bottom+14;y++)for(int x=from;x<from+20;x++){
+            // The road runs on between the stones, so no wall crosses the way.
+            if(y>=top+1 && y<bottom-1){
+                if(x>=west+4 && x<east)continue;
+                var earth=g.GetPixel(from==west-16?west-26-x%9:east+24+x%9,y);
+                g.SetPixel(x,y,Hash(x/3,y/2)%9==0?earth.Darkened(.12f):earth);
+                continue;
             }
+            int row=(y-top+8)/7,block=(x+row%2*5)/10;
+            bool joint=(y-top+8)%7==6 || (x+row%2*5)%10==0,face=y>=bottom+6;
+            Dab(g,x,y,1,1,joint?"3d3a44":face?"5d5860":(y-top+8)%7==0?"b9ae98":block%3==0?"7d777a":"8d877f");
         }
-        // The far span stands on piles whatever the leaf does.
-        for(int x=left-8;x<right+22;x++)for(int j=0;j<14;j++)g.Tint(x,end+j,Canvas.Ink("0c1628"),.6f-j*.04f);
-        foreach(int x in new[]{left+4,(left+right)/2-5,right-14}){Timber(g,x,end,10,15);Dab(g,x-2,end+15,14,1,"a8cfc8");}
-        Boards(g,left,right,0,end);
-        Rails(0,end);
-        // Stone landing.
-        for(int y=hinge-6;y<hinge+14;y++)for(int x=left-26;x<right+26;x++){
-            int row=(y-hinge+6)/7,block=(x+row%2*9)/18;
-            bool joint=(y-hinge+6)%7==6 || (x+row%2*9)%18==0;
-            Dab(g,x,y,1,1,joint?"3d3a44":(y-hinge+6)%7==0?"b9ae98":block%3==0?"7d777a":"8d877f");
+        for(int y=top-8;y<bottom+14;y++)for(int i=0;i<7;i++)g.Tint(west+4+i,y,Canvas.Ink("0c1628"),.5f-i*.06f);
+        if(lowered)PaintLeaf(g,0,0,0);
+        // Winch drum beside the north post.
+        g.CastBlock(866,304,20,8,14,.4f);
+        Timber(g,866,290,4,15);Timber(g,882,290,4,15);
+        for(int j=0;j<9;j++)Dab(g,869,291+j,14,1,j%3==2?"3a3542":j<3?"b8b0ab":"7d777a");
+        Dab(g,860,295,6,2,"96694a");Dab(g,860,290,2,7,"96694a");
+    }
+    // Moving parts and tall posts are drawn with the people, so the traveller can pass behind them.
+    void BridgeBehind()
+    {
+        if(cx+View.Right<840)return;
+        if(!visit.Progress.BridgeDown)PaintLeaf(frame,cx,cy,visit.BridgeAngle);
+        GatePost(false);
+    }
+    void GatePost(bool south)
+    {
+        if(cx+View.Right<840)return;
+        float angle=visit.BridgeAngle;
+        int x=Visit.BridgeWest-9-cx,y=(south?Visit.BridgeBottom+9:Visit.BridgeTop-3)-cy;
+        const int tall=54;
+        frame.CastBlock(x-3,y,16,8,36,.42f);
+        var end=LeafPoint(LeafLong*.56f,south?LeafWide-3:3,angle)-new Vector2I(cx,cy);
+        void Hang()=>Chain(frame,x+12,y-tall+10,end.X,end.Y,angle==0?5:angle<1?3:0);
+        if(!south)Hang();
+        for(int j=0;j<12;j++)Dab(frame,x-4,y-11+j,19,1,j%6==5?"3d3a44":j<6?"9c948f":"79726f");
+        Timber(frame,x,y-tall,11,tall-10);
+        for(int b=y-tall+16;b<y-14;b+=18){Dab(frame,x-1,b,13,3,"3a3542");Dab(frame,x-1,b,13,1,"8f8a92");}
+        Dab(frame,x-4,y-tall-5,19,6,"2b2028");Dab(frame,x-3,y-tall-4,17,3,"b98a60");
+        Disc(frame,x+12,y-tall+8,5,5,"2b2028");Disc(frame,x+12,y-tall+8,3,3,"8a8488");
+        if(south)Hang();
+        // Lantern on the town side.
+        Dab(frame,x-8,y-40,8,2,"2f2234");Dab(frame,x-9,y-38,6,8,"2f2234");Dab(frame,x-8,y-37,4,6,"ffc25e");Dab(frame,x-7,y-36,2,3,"fff3b8");
+        if(!south || visit.Progress.BridgeDown || visit.Scene==Visit.Beat.Lowering && visit.Time>.35f)return;
+        // A striped bar shuts the road while the leaf is up.
+        int a=x-7,upper=Visit.BridgeTop-22-cy,lower=y-18;
+        for(int b=upper;b<lower;b++){
+            bool red=(b-upper)/9%2==0;
+            Dab(frame,a-1,b,7,1,"2b2028");Dab(frame,a,b,5,1,red?"b5483c":"e6d6b0");Dab(frame,a,b,1,1,red?"e0705a":"fff3d0");
         }
-        if(lowered){
-            for(int y=end;y<hinge;y++)for(int i=0;i<16;i++)g.Tint(right+i,y+6,Canvas.Ink("0c1628"),.5f-i*.03f);
-            Boards(g,left,right,end-2,hinge);
-            Dab(g,left,end-3,right-left,3,"4b4852");Dab(g,left,end-3,right-left,1,"a8a3a5");
-            Rails(end,hinge-6);
-        }else{
-            // The raised leaf shows its framed underside. Water fills the gap beyond it.
-            const int top=142;
-            for(int x=left;x<right;x++)for(int y=top;y<hinge;y++){
-                int board=(x-left)/8,seam=(x-left)%8;
-                Dab(g,x,y,1,1,seam==7?"2f2027":seam==0?"85604a":board%3==0?"5f4236":"694a3b");
-            }
-            Dab(g,left-2,top-3,right-left+4,5,"2b2028");Dab(g,left-1,top-2,right-left+2,3,"b98a60");
-            for(int k=0;k<2;k++)for(int i=0;i<=78;i++){
-                int x=k==0?left+4+i*(right-left-12)/78:right-8-i*(right-left-12)/78;
-                Dab(g,x-1,top+8+i,7,3,"2f2027");Dab(g,x,top+8+i,5,2,"96694a");
-            }
-            foreach(int y in new[]{top+6,hinge-14}){Timber(g,left+1,y,right-left-2,7);for(int x=left+8;x<right-4;x+=20)Dab(g,x,y+3,2,2,"b8b0ab");}
-        }
-        // Winch towers carry the chains on both sides of the road.
-        foreach(int side in new[]{-1,1}){
-            int x=side<0?left-26:right+14;
-            g.CastBlock(x,hinge+12,12,8,60,.42f);
-            for(int j=0;j<14;j++)Dab(g,x-4,hinge-1+j,20,1,j%7==6?"3d3a44":j<7?"9c948f":"79726f");
-            Timber(g,x,hinge-84,12,84);
-            for(int y=hinge-70;y<hinge-8;y+=24){Dab(g,x-1,y,14,3,"3a3542");Dab(g,x-1,y,14,1,"8f8a92");}
-            Dab(g,x-4,hinge-90,20,6,"2b2028");Dab(g,x-3,hinge-89,18,3,"b98a60");
-            int pulley=side<0?x+13:x-2;
-            Disc(g,pulley,hinge-76,6,6,"2b2028");Disc(g,pulley,hinge-76,4,4,"8a8488");Disc(g,pulley,hinge-76,1,1,"2b2028");
-            if(lowered)Chain(g,pulley,hinge-73,side<0?left-4:right+4,end+12,7);
-            else Chain(g,pulley,hinge-80,side<0?left+3:right-4,144,0);
-        }
-        if(!lowered){
-            // A bar and a red pennant close the empty landing.
-            foreach(int x in new[]{left+4,right-10})Timber(g,x,hinge-9,6,24);
-            Timber(g,left+2,hinge-5,right-left-4,5);
-            for(int i=0;i<9;i++)Dab(g,(left+right)/2-9+i,hinge+i/2,19-i*2,1,i<2?"d8604a":"9c3a38");
-        }
+        Dab(frame,a-1,upper-1,7,1,"2b2028");
+        for(int b=upper+2;b<lower+16;b++)frame.Tint(a+7+(b&1),b+6,Canvas.Ink("12142b"),.35f);
+    }
+    // The far road leads on: a signpost, a lantern and wheel ruts out of the frame.
+    void FarBank()
+    {
+        if(cx+View.Right<1040)return;
+        int x=1092-cx,y=309-cy;
+        Signpost(x,y,"Town","Trade Road");
+        frame.Contact(1052-cx,388-cy,9,3,.45f);
+        Timber(frame,1049-cx,350-cy,5,38);
+        Dab(frame,1046-cx,342-cy,11,2,"2f2234");Dab(frame,1047-cx,344-cy,9,9,"2f2234");Dab(frame,1048-cx,345-cy,7,7,"ffc25e");Dab(frame,1050-cx,346-cy,3,4,"fff3b8");
     }
     void EastWater()
     {
-        // Slow glints run downstream, out of the way of the deck.
-        for(int i=0;i<150;i++){
-            int x=842+Hash(i,81)%196,y=(int)(Hash(i,82)%232+clock*9)%232;
-            if(RiverDepth(x,y)<5 || x is >868 and <1000 && (y<100 || visit.Progress.FirstDream || y>138))continue;
+        // Slow glints run downstream. The lowered deck hides the water below it.
+        for(int i=0;i<230;i++){
+            int y=(int)(Hash(i,82)%640+clock*(9+i%4))%640,x=896+Hash(i,81)%140;
+            if(y-cy<View.Top || y-cy>=View.Bottom || RiverDepth(x,y)<6)continue;
+            if(y is >=Visit.BridgeTop-2 and <Visit.BridgeBottom+12 && (visit.BridgeAngle<1 || x<940))continue;
             x+=(int)(3*MathF.Sin(clock*1.6f+i))-cx;
             for(int j=0;j<4+i%4;j++)frame.Tint(x+j,y-cy,Colors.White,.15f);
         }
-        foreach(int x in new[]{862,998}){
-            int a=x-cx,b=242-cy;
-            Box(a-3,b-17,7,2,"2f2234");Box(a-2,b-15,5,7,"ffc25e");Box(a-1,b-14,3,4,"fff3b8");
-            if(!visit.Progress.Blessed)frame.Glow(a,b-6,34,20,new("ffb45a"),.6f);
+        // The far edge of the leaf throws up spray when it lands.
+        float since=visit.Time-2.6f;
+        if(visit.Scene!=Visit.Beat.Lowering || since is <0 or >.6f)return;
+        for(int i=0;i<34;i++){
+            float t=since/.6f;
+            int a=1024+Hash(i,5)%14+(int)((Hash(i,6)%21-10)*t),b=Visit.BridgeTop+Hash(i,7)%62-(int)(t*(1-t)*(26+Hash(i,8)%30));
+            Box(a-cx,b-cy,2,2,i%3==0?"c9b48c":"cfecfc");
+        }
+    }
+    // Pools of light, laid over the evening tone.
+    void BridgeLight()
+    {
+        if(visit.Progress.Blessed || cx+View.Right<840)return;
+        foreach(var (x,y) in new[]{(882,282),(882,348),(1052,352)}){
+            frame.Glow(x-cx,y-cy,22,18,new("ffb45a"),.7f);frame.Glow(x-cx,y+34-cy,42,15,new("ffb45a"),.5f);
         }
     }
 }

@@ -8,7 +8,7 @@ using V=System.Numerics.Vector2;
 // LANTERN_LOOK="outdir place[@x,y][+seconds][^gift][~Speaker[?]][=label] ..."
 // Places: Bridge Green Inn Store Apothecary Bakery Riverside Mill:3, a district
 // such as deepwood, a hall such as mines/3, a menu page such as Journal, Title, a dream
-// (FirstDream SecondDream Six Seven), Letter, Drawing or Credits. Add ! to start the hall's fight.
+// (FirstDream SecondDream Six Seven), Lowering, Night, Rest, Letter, Drawing or Credits. Add ! to start the hall's fight.
 // A gift is coin, heart or an item id, shown as the player receives it.
 // LANTERN_LOOK_SAVE names the save that supplies story progress.
 public partial class Room
@@ -90,6 +90,19 @@ public sealed partial class Visit
         var v=Resume(save);
         v.Facing="s";
         v.Progress.Area="crossroads"; // The road home always passes here.
+        if(name=="Lowering"){
+            // Use +seconds to stop the leaf part way down.
+            v.Map=Place.Green;v.Feet=at??new(800,345);v.Facing="e";
+            v.Progress.BridgeDown=false;v.Next(Beat.Lowering);
+            v.Follow(1);
+            return v;
+        }
+        if(name is "Night" or "Rest"){
+            // A whole night upstairs, or a rest that ends outside the tavern. Pick the moment with +seconds.
+            v.Map=Place.Inn;v.Feet=new(240,138);v.Facing="n";v.Follow(1);
+            if(name=="Night")v.SleepUpstairs(Beat.FirstDream,v.MorningAfter);else v.RestTillMorning();
+            return v;
+        }
         if(name is "Letter" or "Drawing" or "Credits" || Enum.TryParse<Beat>(name,out _)){
             Enum.TryParse(name,out Beat beat);
             v.Map=name=="Credits"?Place.Green:Place.Inn;

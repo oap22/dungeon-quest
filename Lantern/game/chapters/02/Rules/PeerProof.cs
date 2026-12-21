@@ -146,7 +146,15 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         Walk(410,260);Walk(346,219);
         View("inn");
         Check(Game.Target=="Inn","inn sign");
-        Tick(talk:true);Tick(talk:true);Finish();
+        int day=P.Day;
+        string area=P.Area;
+        Tick(talk:true);
+        Check(Game.Scene==Visit.Beat.Sleep,"rest");
+        for(int i=0;i<100;i++)Tick();
+        Check(Game.Darkness==1 && Game.CardShade==1 && Game.DayCard==$"Day {day+1}, morning","day card");
+        capture(Game,area+"-day-card");
+        Finish();
+        Check(P.Day==day+1 && P.Area==area && Game.Current.Open(Feet) && Game.Target=="","outside the inn door");
         Check(Game.Hero.Hearts==StreetRun.MaxHearts,"inn healing");
     }
     void Scout()
@@ -183,8 +191,8 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
     {
         Route(P.Area=="ironhaven"?"WW":"EE");
         Door('S');
-        // The drawbridge lands on the far side of the market.
-        Walk(930,346);Walk(385,346);Walk(90,330);Walk(8,340);
+        // The drawbridge lands east of the market.
+        Walk(385,346);Walk(90,330);Walk(8,340);
         Walk(470,235);
         Check(Game.Target=="Pip","awning");
         Tick(talk:true);capture(Game,"awning");
@@ -197,10 +205,12 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
             if(Game.Speaker=="Letter")capture(Game,"letter");
             Tick(talk:true);
         }
-        Check(Game.Scene==Visit.Beat.SecondDream,"second dream");
+        bool bed=false;
+        for(int i=0;i<900 && Game.Scene==Visit.Beat.Sleep;i++){Tick();bed|=Game.Upstairs && Game.InBed;}
+        Check(bed && Game.Scene==Visit.Beat.SecondDream,"second dream");
         for(int i=0;i<300;i++)Tick();
         capture(Game,"three-fallen");
-        for(int i=0;i<240 && Game.Locked;i++)Tick(talk:Game.Line!="");
+        for(int i=0;i<900 && Game.Locked;i++)Tick(talk:Game.Line!="");
         Check(P.Letter && P.SecondDream && P.PipAtAwning,"second morning");
         Game=Visit.Resume(Game.Save());
     }

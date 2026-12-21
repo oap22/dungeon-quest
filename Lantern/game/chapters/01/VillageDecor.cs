@@ -97,7 +97,12 @@ public partial class Room
     (bool Harvest,bool Lowered) villageState;
     Canvas Willowbrook()
     {
-        var state=(visit.AldrenFallen,visit.Progress.FirstDream);
+        var state=(visit.AldrenFallen,visit.Progress.BridgeDown);
+        if(village!=null && villageState==(state.AldrenFallen,false) && state.BridgeDown){
+            // Lay the leaf on the finished picture. A new picture would stall the landing.
+            villageState=state;
+            PaintLeaf(village,0,0,0);
+        }
         if(village==null || villageState!=state){villageState=state;village=Village();}
         return village;
     }
@@ -136,26 +141,12 @@ public partial class Room
         Shadow(g,113,298,22,.4f,new Rect2I(0,2,47,20));
         g.Contact(136,299,25,2,.4f);
         g.BlitRect(art["meadow"],new(113,275,46,22),new(113,275));
-        foreach(var (x,y) in new[]{(499,437),(659,423)}){
-            Shadow(g,x,y,66,.42f,new Rect2I(0,2,79,24),new Rect2I(5,26,5,40),new Rect2I(69,26,5,40),new Rect2I(2,46,74,20));
-            // The awning keeps its own counter dry and dark.
-            for(int j=y-40;j<y-20;j++)for(int i=x+2;i<x+76;i++){
-                var c=g.GetPixel(i,j);
-                if(c.G>c.R && c.G>c.B)g.Tint(i,j,Canvas.Ink("26263a"),.55f);
-                else if(j<y-32)g.Tint(i,j,Canvas.Ink("26263a"),.3f);
-            }
-            for(int i=0;i<3;i++){
-                Dab(g,x+31+i*13,y-25,11,5,"6d4129");Dab(g,x+31+i*13,y-25,11,1,"c08a50");
-                for(int k=0;k<4;k++){
-                    string fruit=i==0?"c9b14a":i==1?"7fa04a":"a8568a";
-                    Dab(g,x+32+i*13+k*2+k/2,y-28,2,3,fruit);
-                    Dab(g,x+32+i*13+k*2+k/2,y-28,1,1,"f0dc9a");
-                }
-            }
-        }
+        Stall(g,537,440,"loaf","apple","cabbage","carrot");
+        Stall(g,697,426,"cabbage","carrot","apple","loaf");
         Shadow(g,670,514,30,.42f,new Rect2I(0,2,42,22),new Rect2I(2,18,8,12),new Rect2I(32,18,9,12));
         g.Contact(704,290,24,8,.42f);
-        Shadow(g,682,290,42,.4f,new Rect2I(0,4,44,5),new Rect2I(2,4,5,38),new Rect2I(37,4,5,38),new Rect2I(0,26,44,16));
+        // One solid shadow. The outline of the posts looked like a fence on the grass.
+        g.CastBlock(684,293,41,12,26,.4f);
 
         Puddle(g,409,259,23,6);Puddle(g,575,346,23,6);Puddle(g,337,376,23,6);
         Puddle(g,100,523,22,6);
@@ -180,6 +171,84 @@ public partial class Room
         if(villageState.Harvest)Harvest(g);else Drought(g);
         return g;
     }
+    // A market stall: awning, dark shelter and crates tilted towards the customer.
+    // The counter reaches the traveller's waist.
+    static void Stall(Canvas g,int x,int y,params string[] goods)
+    {
+        const int half=42;
+        g.CastBlock(x-half,y,half*2,18,34,.42f);
+        g.Contact(x+2,y,half+5,5,.5f);
+        // Shelter behind the counter, with a shelf of jars.
+        Dab(g,x-half+2,y-56,half*2-4,42,"1d1624");
+        for(int i=0;i<10;i++)Dab(g,x-half+4+i*8,y-52,7,32,i%2==0?"2c2030":"271c2b");
+        Dab(g,x-half+4,y-42,half*2-8,2,"5b3b30");
+        for(int i=0;i<9;i++){
+            int a=x-half+8+i*8,h=3+Hash(i,x)%4;
+            Dab(g,a,y-42-h,4,h,i%3==0?"6f8a86":i%3==1?"8a5a3c":"7a6a4c");Dab(g,a,y-42-h,1,h,"b9ae98");
+        }
+        // Counter: a lit ledge over upright boards.
+        Dab(g,x-half,y-17,half*2,17,"2b1b20");
+        for(int i=0;i<12;i++){
+            int a=x-half+1+i*7;
+            Dab(g,a,y-15,i==11?5:6,14,i%3==0?"7a4c34":i%3==1?"84543a":"6f4430");Dab(g,a,y-15,1,14,"a8714a");
+        }
+        for(int i=x-half+1;i<x+half-1;i++)for(int j=0;j<3;j++)g.Tint(i,y-13+j,Canvas.Ink("14102a"),.42f-j*.12f);
+        Dab(g,x-half-2,y-18,half*2+4,5,"2b1b20");Dab(g,x-half-1,y-17,half*2+2,3,"b07a4a");Dab(g,x-half-1,y-17,half*2+2,1,"e8b87c");
+        // Crates.
+        for(int k=0;k<goods.Length;k++)Crate(g,x-half+3+k*20,y-17,goods[k],k+x);
+        // Posts and awning come last, in front of the shelter.
+        foreach(int a in new[]{x-half,x+half-4}){Dab(g,a-1,y-58,6,58,"2b1b20");Dab(g,a,y-58,4,57,"7a4c34");Dab(g,a,y-58,1,57,"c08a55");}
+        const int rows=22;
+        for(int j=0;j<rows;j++){
+            int wide=half-1+j*5/rows;
+            for(int i=-wide;i<=wide;i++){
+                int stripe=(int)MathF.Floor((i+wide)*11f/(wide*2+1));
+                bool red=stripe%2==0;
+                // Each stripe hangs in a small round fold.
+                float along=(i+wide)*11f/(wide*2+1)-stripe;
+                if(j>=rows-3 && Math.Abs(along-.5f)>.5f-(rows-1-j)*.12f-.12f)continue;
+                string ink=j==0?"2b1b20":j<3?red?"d8604a":"fff0cc":j>=rows-6?red?"8d342c":"c9ae84":red?"b5402f":"efd9a6";
+                Dab(g,x+i,y-76+j,1,1,ink);
+            }
+        }
+        Dab(g,x-half,y-78,half*2,3,"2b1b20");Dab(g,x-half+1,y-78,half*2-2,2,"b07a4a");Dab(g,x-half+1,y-78,half*2-2,1,"e8b87c");
+        for(int i=x-half+4;i<x+half-4;i++)for(int j=0;j<4;j++)g.Tint(i,y-54+j,Canvas.Ink("0e0b18"),.5f-j*.1f);
+    }
+    // An open crate 19 wide. The back is higher, so the goods face the street.
+    static void Crate(Canvas g,int x,int y,string goods,int seed)
+    {
+        Dab(g,x-1,y-19,20,20,"2b1b20");Dab(g,x,y-18,18,2,"96694a");Dab(g,x,y-16,18,12,"3a2526");
+        void Row(int step,int count,int shift,int b,Action<int,int,int> draw){for(int i=0;i<count;i++)draw(x+shift+i*step,b,i+seed+b);}
+        switch(goods){
+            case "loaf":
+                void Loaf(int a,int b,int i){
+                    Disc(g,a,b,5,3,"5b2f1f");Disc(g,a,b-1,4,2,"c57a34");Dab(g,a-3,b-3,5,1,"f0b765");
+                    foreach(int c in new[]{-2,1})Dab(g,a+c,b-2,1,2,"f7d9a0");
+                }
+                Row(8,2,5,y-14,Loaf);Row(9,2,5,y-8,Loaf);break;
+            case "apple":
+                void Apple(int a,int b,int i){
+                    Disc(g,a,b,3,3,"4d1420");Disc(g,a,b,2,2,i%4==0?"9fae3c":"c8322e");Dab(g,a-1,b-2,2,2,i%4==0?"d7dc7a":"f07a5a");Dab(g,a,b-4,1,2,"5b3b22");
+                }
+                Row(6,3,3,y-15,Apple);Row(6,2,6,y-11,Apple);Row(6,3,3,y-7,Apple);break;
+            case "cabbage":
+                void Cabbage(int a,int b,int i){
+                    Disc(g,a,b,5,4,"24432f");Disc(g,a,b,4,3,"5c9a48");Disc(g,a-1,b-1,2,2,"a9d06c");
+                    Dab(g,a-4,b+1,3,1,"8cbc5c");Dab(g,a+2,b-1,1,3,"3f7a3c");Dab(g,a-1,b-2,1,4,"dcecae");
+                }
+                Row(9,2,4,y-14,Cabbage);Row(9,2,5,y-8,Cabbage);break;
+            default:
+                // Bunches with their tops at the back and roots towards the street.
+                for(int i=0;i<5;i++){
+                    int a=x+1+i*3+i/2;
+                    for(int j=0;j<4;j++)Dab(g,a-1+(j+i)%3,y-18+j,2,1,j%2==0?"7fb04a":"3f7a3c");
+                    Dab(g,a-1,y-14,4,10,"6d2c18");Dab(g,a,y-14,2,10,"e8792c");Dab(g,a,y-14,1,8,"ffb05c");Dab(g,a+1,y-10,1,1,"a84c1c");Dab(g,a+1,y-7,1,1,"a84c1c");
+                }
+                break;
+        }
+        // Front board.
+        Dab(g,x-1,y-5,20,6,"2b1b20");Dab(g,x,y-4,18,4,"8a5a3c");Dab(g,x,y-4,18,1,"d9a268");Dab(g,x+2,y-2,1,1,"3a2526");Dab(g,x+15,y-2,1,1,"3a2526");
+    }
     // Banks for the irrigation channel and ragged edges for the crops.
     void Fields(Canvas g)
     {
@@ -202,7 +271,7 @@ public partial class Room
         }
         for(int x=0;x<282;x++){Bank(x,62,1,0,1);if(x<264)Bank(x,79,1,0,-1);}
         for(int y=62;y<166;y++){if(y>79)Bank(264,y,0,1,1);Bank(281,y,0,1,-1);}
-        for(int x=266;x<800;x++){Bank(x,148,1,0,1);Bank(x,165,1,0,-1);}
+        for(int x=266;x<892;x++){Bank(x,148,1,0,1);Bank(x,165,1,0,-1);}
         // Fence shadows ripple on the channel.
         foreach(var (from,to) in new[]{(284,360),(427,494),(620,626)})
             for(int x=from;x<to;x++)for(int j=0;j<3;j++)
@@ -338,7 +407,7 @@ public partial class Room
             Pool(222,516,58,18,1.5f);Pool(210,474,74,28,1);Pool(187,433,18,14,.8f);Pool(240,433,18,14,.8f);
             foreach(int side in new[]{0,1}){
                 // A lantern hangs from each market awning.
-                int x=573+side*160,y=404-side*14;
+                int x=573+side*160,y=397-side*14;
                 Pool(x-34,y+38,50,17,1.3f);Pool(x,y,24,20,1.1f);
                 Box(x-1-cx,y-9-cy,1,5,"2f2234");Box(x-3-cx,y-4-cy,6,8,"3a2a30");
                 Box(x-2-cx,y-3-cy,4,6,"ffc25e");Box(x-1-cx,y-2-cy,2,3,"fff3b8");

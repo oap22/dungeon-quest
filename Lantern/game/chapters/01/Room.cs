@@ -290,6 +290,7 @@ public partial class Room : SatchelScreen
             Label("Back / M   Leave memory",View.Left+18,Foot(249),"gold");
         }
         if(visit.Credits)DrawCredits();
+        if(visit.Upstairs)DrawBedroom();
         if(visit.Dreaming)DrawDream();
         if(visit.WalkingDream)DrawWalk();
         if(visit.Unfolded)DrawParchment();
@@ -298,6 +299,7 @@ public partial class Room : SatchelScreen
         if(visit.Darkness>0){
             frame.Wash(Colors.Black,visit.Darkness);
         }
+        DrawDayCard();
     }
     void Interior()
     {
@@ -308,6 +310,7 @@ public partial class Room : SatchelScreen
         frame.Show(art["tavern"+dawn],cx+216,cy);
         // Furniture that hides people is painted again over them.
         void Over(int x,int y,int width,int height)=>Stamp("tavern-front"+dawn,x,y,new(x+216,y-50,width,height));
+        DrawStairwell();
         for(int i=0;i<2;i++){
             int x=i==0?46:-170;
             Stamp("fire",x,50,new(((int)(clock*12)+i*5)%12*40,0,40,32));

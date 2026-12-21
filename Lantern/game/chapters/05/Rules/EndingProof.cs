@@ -79,20 +79,19 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         }
         Finish();
     }
-    // The drawbridge lands on the far side of the market.
     void West()
     {
-        if(V.Map==Visit.Place.Green && Feet.X>800){Walk(930,346);Walk(385,346);Walk(90,330);Walk(8,340);}
+        if(V.Map==Visit.Place.Green && Feet.X>800){Walk(385,346);Walk(90,330);Walk(8,340);}
     }
     void Home()
     {
         West();Walk(544,234);Use("Tavern");Walk(240,140);Use("Bram");
     }
     void Leave(){Walk(240,350);Use("Door");Walk(544,234);}
-    void East(){Walk(712,234);Walk(90,330);Walk(385,346);Walk(930,346);}
+    void East(){Walk(712,234);Walk(90,330);Walk(385,346);Walk(842,340);}
     void Passage()
     {
-        Leave();East();Walk(995,276);Use("Stranger");Walk(930,300);Walk(930,38);
+        Leave();East();Use("Stranger");Walk(1200,346);
         Door('N');Walk(410,260);Walk(502,205);Use("Northern Passage");
         Route("NNN");
     }
@@ -186,7 +185,7 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         Need(P.SevenDream,"dream seven");
         Route("SSSSSSS");
         West();Walk(544,234);Use("Tavern");Walk(240,285);Walk(108,286);Use("Pip");
-        Walk(240,285);Walk(240,140);Use("Bram");Passage();
+        Walk(240,285);Walk(240,140);int day=P.Day;Use("Bram");Need(P.Still && P.Day==day+1,"the still night");Passage();
         Need(P.CastleOpen,"castle");
         Route("EN");Take('N');Take('W');Door('E');Take('E');Door('W');
         Take('N');Take('N');Door('N');
@@ -256,12 +255,12 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         }
         Walk(600,300);Walk(240,300);Leave();
         Walk(712,234);Walk(90,330);Walk(385,330);Walk(385,524);Walk(530,535);
-        Optional("burrow");Walk(385,524);Walk(385,346);Walk(930,346);Walk(930,38);
+        Optional("burrow");Walk(385,524);Walk(385,346);Walk(1200,346);
         Route("WWN");Optional("thorncourt");Route("SEEEEN");Optional("crucible");
         Route("SWWNWWNNE");Optional("blackwake");Route("WSSEEEEN");Optional("khepra");
         Route("SWWNNNWNNN");Optional("crystalabyss");Route("SSSESSS");
         Walk(410,260);Walk(502,205);Use("Northern Passage");Route("NN");Optional("armory");
-        Route("SSSSS");Walk(930,346);Walk(639,350);Walk(704,310);Use("Well");
+        Route("SSSSS");Walk(639,350);Walk(704,310);Use("Well");
         Need(P.AdventurerCloak && P.Blessed && P.Victories.Length==7,"seven secrets");
         V=Visit.Resume(V.Save());
     }
