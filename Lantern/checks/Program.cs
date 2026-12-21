@@ -11,6 +11,7 @@ if(Environment.GetEnvironmentVariable("LANTERN_PEERS") is string file){
 SceneryChecks.Run();
 CampaignSaveChecks.Run();
 MillChecks.Run();
+ThirdChecks.Run();
 void Check(bool ok) { if (!ok) throw new Exception("Movement check failed"); }
 for (int i = 0; i < 8; i++)
 {
