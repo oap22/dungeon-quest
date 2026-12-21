@@ -40,7 +40,7 @@ public sealed partial class Visit
     {
         if(Progress.Searching && !SixRelics || Progress.Escort && (!Progress.Searching || Progress.Reunited) ||
            Progress.Reunited && !Progress.Searching || Progress.HeardKnight && !Progress.Reunited ||
-           Progress.Passage && !Progress.HeardKnight || Fallen==7 && !Progress.Passage ||
+           Progress.Visited.Contains("walls") && !Progress.Passage || Progress.Passage && !Progress.HeardKnight || Fallen==7 && !Progress.Passage ||
            Progress.SevenDream && !Valor || Progress.Drawing && !Progress.SevenDream ||
            Progress.Still && !Progress.Drawing || Progress.CastleOpen && !Progress.Still ||
            Progress.Armor && Fallen!=7 || Progress.Blessed && !Progress.CastleOpen)

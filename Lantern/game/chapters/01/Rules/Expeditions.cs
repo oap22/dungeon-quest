@@ -51,7 +51,9 @@ public sealed partial class Visit
         if(h.Object=="Heavy switch" && Gear.Item(20)!="hammer")return;
         if(h.Object=="Fountain")RestAtInn();
         if(!Progress.Taken.Add(Temple.Door+":"+h.Object))return;
-        if(h.Gear!="" && !Pack(h.Gear))Progress.Chest.Add(h.Gear);
+        if(h.Gear!="")Award(h.Gear);
+        if(h.Object=="Wardens' arms")Award("greatshield");
+        if(h.Object=="Rest")RestAtInn();
         Challenge.Collected();
         if(h.Guardian!="" && Fallen==6 && SixRelics){
             Say("Voice","Come home.");
@@ -60,8 +62,15 @@ public sealed partial class Visit
         if(h.Guardian=="Caelan")StartWalk(true);
     }
 
+    internal void Award(string gear)
+    {
+        if(!Pack(gear))Progress.Chest.Add(gear);
+    }
+
     IEnumerable<string> EarnedGear()=>chambers.Values.Where(pair=>pair.Hall.Gear!="" &&
-        Progress.Taken.Contains(pair.Site.Door+":"+pair.Hall.Object)).Select(pair=>pair.Hall.Gear);
+        Progress.Taken.Contains(pair.Site.Door+":"+pair.Hall.Object)).Select(pair=>pair.Hall.Gear)
+        .Concat(Progress.Taken.Contains("gardens:Wardens' arms")?new[]{"greatshield"}:Array.Empty<string>())
+        .Concat(Progress.Armor?new[]{"armor"}:Array.Empty<string>());
 
     void ValidateTemples()
     {
@@ -109,7 +118,7 @@ public sealed partial class Visit
     void StepHall(float dt,Vector2 input,bool talk,bool attack,bool guard,Vector2 aim)
     {
         if(talk){
-            if(!Challenge.Use() && RoomPrompt!="")Collect();
+            if(!Challenge.Use() && Available && Vector2.Distance(Feet,Plinth)<34)Collect();
             if(Locked)return;
         }
         Hero.GuardHeld=guard;
@@ -133,6 +142,7 @@ public sealed partial class Visit
             ToDistrict(Key(site,site.Rooms[0]),new(240,205),"n");
             return;
         }
+        if(Locked)return;
         void Door(string id,Vector2 point,string facing){
             if(id=="")return;
             if(id==Temple.Door){ToDistrict(id,new(410,36),"s");return;}

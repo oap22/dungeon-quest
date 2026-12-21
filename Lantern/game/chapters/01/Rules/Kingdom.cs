@@ -22,8 +22,10 @@ public sealed partial class Visit
     }
 
     static readonly Dictionary<string,District> country=new();
-    static Visit(){RegisterSecond();RegisterThird();RegisterSecrets();}
+    static Visit(){RegisterSecond();RegisterThird();RegisterFourth();RegisterFifth();RegisterSecrets();}
     static partial void RegisterThird();
+    static partial void RegisterFourth();
+    static partial void RegisterFifth();
     static partial void RegisterSecrets();
     static partial void RegisterSecond();
     internal static bool HasCrossroads=>country.ContainsKey("crossroads");
@@ -53,7 +55,7 @@ public sealed partial class Visit
         else if(Feet.Y<=11 && !ClosedPass && place.North!="")ToDistrict(place.North,sites.ContainsKey(Progress.Area)?new(240,210):new(410,485),"n");
         else if(Feet.Y>=509 && place.South!=""){
             if(place.South=="home")Transfer(Place.Bridge,new(48,232),"e");
-            else ToDistrict(place.South,new(410,35),"s");
+            else ToDistrict(place.South,Progress.Area=="walls"?new(486,242):new(410,35),"s");
         }
     }
 

@@ -6,6 +6,8 @@ public partial class Room
 {
     partial void RiverDetails();
     partial void ThirdDetails();
+    partial void FourthDetails();
+    partial void FifthDetails();
     partial void SecretDetails();
     void DrawHall()
     {
@@ -56,6 +58,8 @@ public partial class Room
         Passage(visit.Current.South,213,233,54,36);
         RiverDetails();
         ThirdDetails();
+        FourthDetails();
+        FifthDetails();
         SecretDetails();
         if(visit.Available){
             Oval(240,131,19,8,"282332");
