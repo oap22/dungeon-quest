@@ -21,6 +21,8 @@ internal sealed partial class ThirdLandscape
             B(a+i,y+2,3,5,lit?"fff2ae":"8ca6a8");
         }
         B(a,y+8,width,2,Oak);Beam(a-5,y+19,width+10,5);
+        Dim(a-1,y-2,width+2,2,.4f);Dim(a-4,y+24,width+9,3,.38f);
+        if(lit)lights.Add((x,y+12,31));
     }
     void Arch(int x,int y,int r,int h,string rim,string shade,bool door=false)
     {
@@ -45,10 +47,12 @@ internal sealed partial class ThirdLandscape
             B(x-r+8,y-j,2*r-16,1,"91664b");
         }
         E(x+6,y-16,2,2,Brass);
+        Dim(x-r+7,y-h-r+9,2*r-13,h/3+3,.34f);
     }
     void Timber(int x,int y,int w,int h)
     {
         Blocks(x,y,w,h,6,"392936","89503d","76433b","b36b46");
+        Dim(x+w*3/4,y,w/4,h,.24f);Dim(x,y+h-9,w,4,.22f);
         for(int i=0;i<w-6;i+=29)Beam(x+i,y,6,h);
         Beam(x+w-6,y,6,h);Beam(x-2,y+h-6,w+4,7);Beam(x-2,y,w+4,7);
     }
@@ -83,6 +87,12 @@ internal sealed partial class ThirdLandscape
                 B(a+offset,y-j,rng.Next(1,6),1,offset<len/2?"bdd6e6":"a3c3db");
             }
         }
+        // The far slope turns away from the light. The eaves shade the wall.
+        for(int j=1;j<height;j++){
+            int from=x+w*5/8+(j%14<7?2:0),to=x+w-inset*j/height;
+            Dim(from,y-j,to-from,1,.24f);
+        }
+        Dim(x+inset/2,y+7,w-inset,5,.5f);Dim(x+inset/2,y+12,w-inset,3,.26f);
         Beam(x+inset-2,y-height-3,w-2*inset+6,5);
         if(icy)for(int i=0;i<w;i+=4)B(x+i,y-1,4,rng.Next(3,8),Snow);
     }
@@ -99,9 +109,16 @@ internal sealed partial class ThirdLandscape
             L(x,y-2,x+s*r/2,y-h/3,Ink,3);
         }
         Beam(x-r,y,r*2+6,6);
+        Dim(x-r+4,y+6,r*2-4,4,.46f);
+    }
+    void Ground(int x,int y,int w,int depth=34,int reach=30)
+    {
+        canvas.CastBlock(x,y,w,depth,reach,.44f);
+        Dim(x-2,y,w+5,3,.45f);
     }
     void Pier(int x,int y,int w)
     {
+        Dim(x-4,y+2,w+9,14,.42f);
         for(int i=0;i<w;i+=23){
             Beam(x+i,y,8,17);B(x+i,y+10,8,4,"33535a");
             B(x+i-3,y+16,15,1,"77bcb2");
@@ -110,7 +127,7 @@ internal sealed partial class ThirdLandscape
     }
     void SailLoft()
     {
-        Pier(201,163,151);
+        Ground(201,164,151);
         Timber(201,103,150,57);
         Tiles(194,104,164,54,16,true);
         Gable(251,104,46,62,false);Casement(254,75,21);
@@ -121,7 +138,7 @@ internal sealed partial class ThirdLandscape
         L(249,88,270,99,Ink,3);B(269,103,1,36,Brass);
         E(269,137,4,4,Ink);E(269,136,2,2,Honey);
         for(int i=0;i<4;i++)Beam(299-i*2,160+i*5,49+i*4,5);
-        Pier(473,160,142);Timber(473,92,142,65);
+        Ground(473,157,142);Timber(473,92,142,65);
         Tiles(466,96,156,41,43);
         for(int i=0;i<3;i++)Casement(493+i*49,116,21,i!=1);
         for(int i=0;i<3;i++){
@@ -166,6 +183,7 @@ internal sealed partial class ThirdLandscape
     {
         B(x-2,y-1,w+4,h+2,"6c3635");B(x,y,w,h,"d4945d");
         B(x+w-16,y,16,h,"ad5c42");B(x,y,w,8,"975039");
+        B(x,y+8,3,h-8,"efb67b");Dim(x,y+8,w-16,4,.2f);
         for(int i=0;i<w*h/65;i++)B(x+rng.Next(w-12),y+rng.Next(h),rng.Next(2,10),1,i%3==0?"bd754b":"e1a56b");
         Blocks(x-2,y+h-9,w+4,10,5,"914637","ad5d40","bb6c42","e5a55d");
         Blocks(x-4,y-5,w+8,9,9,"875143","ebae66","dc9552","f5cd86");
@@ -173,6 +191,7 @@ internal sealed partial class ThirdLandscape
     }
     void SunCourt()
     {
+        Ground(190,178,163);
         Plaster(218,76,83,82);Plaster(190,114,163,63);
         for(int x=233;x<300;x+=24)Arch(x,111,10,10,"faaf67","8f4937");
         for(int x=213;x<350;x+=54)Arch(x,176,21,26,"ffcb7b","964938",x==321);
@@ -188,6 +207,7 @@ internal sealed partial class ThirdLandscape
             B(557+j,91-h,1,h,j%11==0?"b69455":j<-16?"51aaa0":j<17?"367f80":"275269");
         }
         B(556,24,3,26,Oak);E(557,37,5,6,Brass);
+        Ground(467,178,162);
         Plaster(471,97,158,80);Plaster(467,68,48,108);
         for(int i=0;i<3;i++)Casement(537+i*34,122,16,false);
         Arch(491,119,15,23,Brass,"7b3831");
@@ -199,6 +219,7 @@ internal sealed partial class ThirdLandscape
     }
     void Hold()
     {
+        Ground(198,178,155);Ground(472,177,139);
         Stone(198,99,155,78);
         Tiles(189,105,171,68,23,true,true);
         Stone(217,20,22,38);B(214,15,28,6,Ink);B(213,13,29,4,Snow);
@@ -217,5 +238,7 @@ internal sealed partial class ThirdLandscape
     {
         Blocks(x,y,w,h,10,Ink,"515971","424964","768296");
         B(x-2,y-4,w+4,5,Snow);B(x,y+2,w,3,"303247");
+        Dim(x+w*4/5,y+3,w/5,h-3,.26f);B(x,y+4,1,h-5,"93a3b9");
+        if(!sea && h>30)for(int i=0;i<w;i+=3)B(x+i,y+h-1-rng.Next(4),3,4,Snow);
     }
 }
