@@ -257,41 +257,31 @@ sealed class Outfit
             var elbow = shoulder.Lerp(wrist, .54f) + outward * 1.5f + new Vector2(0, 2);
             if (right && d is 0 or 4 && progress < 0) elbow = new Vector2(d == 0 ? 26 : 20, 26);
             if (right && d is 5 or 6 or 7 && progress < 0) elbow = new Vector2(33, 23);
-            void Segment(Vector2 from, Vector2 to, bool cuff)
+            // Outline the entire bent arm first. Stamping outlined dots
+            // in sequence erased the previous dot's fill along the forearm.
+            void Segment(Vector2 from, Vector2 to, bool cuff, bool outline)
             {
                 int steps = Math.Max(1, Mathf.CeilToInt(from.DistanceTo(to)));
                 for (int i = 0; i <= steps; i++)
                 {
                     var pt = At(from.Lerp(to, (float)i / steps));
-                    for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++)
+                    int radius = outline ? 2 : 1;
+                    for (int y = -radius; y <= radius; y++)
+                        for (int x = -radius; x <= radius; x++)
                         {
-                            int r = x * x + y * y;
-                            if (r > 5) continue;
-                            string shade = r >= 4 ? "201724" : cuff ?
-                                (y < 0 ? "e1a156" : y == 0 ? "86422d" : "4a2929") :
-                                (y < 0 ? "92613e" : y == 0 ? "633628" : "392132");
+                            if (x * x + y * y > 5) continue;
+                            bool lit = Math.Abs(to.Y - from.Y) > Math.Abs(to.X - from.X) ? x < 0 : y < 0;
+                            string shade = outline ? "201724" :
+                                cuff ? lit ? "c98443" : "804027" :
+                                lit ? "805037" : "492935";
                             Dot(pt.X + x, pt.Y + y, shade);
                         }
                 }
             }
-            Segment(shoulder, elbow, false);
-            Segment(elbow, wrist, true);
-        }
-        void Glove(Vector2I fist)
-        {
-            string[] leather = { " ### ", "#hhl#", "#lml#", "#mdm#", " ### " };
-            for (int y = 0; y < 5; y++) for (int x = 0; x < 5; x++)
-                {
-                    char c = leather[y][x];
-                    if (c != ' ') Dot(fist.X + x - 2, fist.Y + y - 2, c switch
-                    {
-                        'h' => "ffcd83",
-                        'l' => "cf8547",
-                        'm' => "91472a",
-                        'd' => "623028",
-                        _ => "211523"
-                    });
-                }
+            Segment(shoulder, elbow, false, true);
+            Segment(elbow, wrist, true, true);
+            Segment(shoulder, elbow, false, false);
+            Segment(elbow, wrist, true, false);
         }
         void Weapon()
         {
@@ -390,7 +380,7 @@ sealed class Outfit
                     if (along is 0 or 1 && edge <= 1) color = along == 1 ? "ed9956" : "8f4125";
                     if (color != null) Dot(grip.X + x, grip.Y + y, color);
                 }
-            Glove(grip);
+            GripArt.Paint(grip, axis, Dot);
         }
         void Shield()
         {
@@ -401,7 +391,6 @@ sealed class Outfit
                 return;
             }
             Sleeve(false, arm);
-            Glove(arm);
             bool round = worn.Shield == "buckler";
             int w = d switch { 0 or 4 => 4, 2 or 6 => 8, _ => 6 };
             int guardView = swordSwing ? (d + 8 + Mathf.RoundToInt(key.Turn)) % 8 : d;

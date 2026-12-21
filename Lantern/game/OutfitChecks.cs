@@ -4,11 +4,34 @@ using System.IO;
 
 public partial class Street
 {
+    // Match the south-facing tunic, axe and shield used in the grip review.
+    void CaptureGrips(string output)
+    {
+        var items = new Inventory();
+        items.Equip(1);
+        items.Equip(3);
+        items.Equip(0);
+        var model = new Outfit();
+        using var review = Image.CreateEmpty(2 * Outfit.Width, 54 * 24, false, Image.Format.Rgba8);
+        for (int column = 0; column < 2; column++)
+        {
+            if (column == 1) items.Equip(0);
+            var strip = model.Strip(idle[2], items, 2, false);
+            for (int frameIndex = 0; frameIndex < 24; frameIndex++)
+            {
+                var source = frameIndex == 0 ? strip : model.Strike(idle, jog, 2, false, frameIndex, frameIndex / 23f);
+                review.BlitRect(source, new Rect2I(0, 0, Outfit.Width, 54), new(column * Outfit.Width, frameIndex * 54));
+            }
+        }
+        if (review.SavePng(Path.Combine(output, "Grips.png")) != Error.Ok) throw new IOException("Grip review");
+    }
+
     void CaptureGear(string output)
     {
         var individual = Path.Combine(output, "SwordFrames");
         Directory.CreateDirectory(individual);
         string[] directions = { "E", "SE", "S", "SW", "W", "NW", "N", "NE" };
+        CaptureGrips(output);
         var frames = new Image[24];
         for (int t = 0; t < frames.Length; t++)
         {
