@@ -3,8 +3,6 @@ using System.Numerics;
 
 public sealed class MillRoute
 {
-    internal Func<bool> TakeChart;
-    internal bool ChartBlocked { get; private set; }
     internal record State(int Room,int X,int Y,int Weight,int Drain,bool Map);
     internal State Capture()=>new(Room,X,Y,Weight,Drain,Map);
     internal void Restore(State s)
@@ -147,8 +145,6 @@ public sealed class MillRoute
     public void Step(int dx, int dy)
     {
         int x = X + dx, y = Y + dy;
-        if(ChartBlocked && (x<PedestalLeft || x>PedestalRight || y<PedestalBack || y>PedestalFront))
-            ChartBlocked=false;
         if (Room == -1)
         {
             if(y>260){Leaving=true;return;}
@@ -179,8 +175,7 @@ public sealed class MillRoute
             // Collect from any edge. The plinth stays solid after pickup.
             if(!Map && Docked && x>=PedestalLeft && x<=PedestalRight &&
                y>=PedestalBack && y<=PedestalFront){
-                Map=TakeChart?.Invoke() ?? true;
-                ChartBlocked=!Map;
+                Map=true;
             }
             if(OnPedestal(x,y))return;
         }

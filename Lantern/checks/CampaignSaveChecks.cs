@@ -30,7 +30,7 @@ static class CampaignSaveChecks
             Visit.WriteSave(path,data);
             var restored=Visit.Resume(File.ReadAllText(path));
             Require(restored.Armed && restored.Gear.Item(20)=="" && restored.Mill.Room==3 &&
-                restored.Gear.Slots.Count(x=>x=="map")==1,"gallery migration");
+                restored.Mill.Map && !restored.Gear.Slots.Contains("map"),"gallery migration");
             Visit.WriteSave(path,restored.Save());
             Require(File.ReadAllText(path+".v1.bak")==Gallery,"lost backup");
             Require(!File.Exists(path+".v1.1.bak"),"duplicate backup");
@@ -49,16 +49,37 @@ static class CampaignSaveChecks
             try{Visit.Resume(json.ToJsonString());throw new Exception("invalid Gallery position");}
             catch(InvalidDataException){}
         }
+        var legacy=JsonNode.Parse(Gallery);
+        var items=Visit.Resume(Gallery).Gear.Slots;
+        items[7]="map";
+        legacy["Items"]=System.Text.Json.JsonSerializer.SerializeToNode(items);
+        Require(Visit.Resume(legacy.ToJsonString()).Gear.Item(7)=="","legacy chart cell");
+        legacy["Items"][8]="map";
+        try{Visit.Resume(legacy.ToJsonString());throw new Exception("duplicate chart");}
+        catch(InvalidDataException){}
+        legacy["Items"][8]=null;
+        legacy["Place"]=(int)Visit.Place.Inn;
+        legacy["X"]=240;
+        legacy["Y"]=254;
+        var inn=Visit.Resume(legacy.ToJsonString());
+        Require(inn.Gear.Equip(20) && inn.Deposit(0) && inn.Armed,"stored loan");
+        inn=Visit.Resume(inn.Save());
+        Require(inn.Armed && inn.Progress.Chest.Single()=="rusty-sword","stored loan reload");
+        Array.Fill(inn.Gear.Slots,"bread",0,Inventory.BagSize);
+        Require(!inn.Withdraw(0) && inn.Progress.Chest.Count==1,"full bag lost stored loan");
+        inn.Gear.Slots[9]=null;
+        Require(inn.Withdraw(0) && inn.Gear.Item(9)=="rusty-sword" && !inn.Withdraw(0),"retrieve once");
         var v=Visit.Resume(Gallery);
+        Require(!v.Deposit(0) && !v.Withdraw(0),"remote chest");
         v.Hero.EnterEncounter(null,Vector2.Zero,0);
         v.Mill.Restore(new(1,337,145,111,72,false));
         Array.Fill(v.Gear.Slots,"bread",0,Inventory.BagSize);
         var before=v.Gear.Slots.ToArray();
         v.Step(1f/60,Vector2.UnitX,false);
-        Require(!v.Mill.Map && v.Mill.ChartBlocked && before.SequenceEqual(v.Gear.Slots),"full bag chart");
-        v.Gear.Slots[9]=null;
+        Require(v.Mill.Map && before.SequenceEqual(v.Gear.Slots),"full bag chart");
+
         for(int i=0;i<10;i++)v.Step(1f/60,Vector2.UnitX,false);
-        Require(v.Mill.Map && !v.Mill.ChartBlocked && v.Gear.Slots.Count(x=>x=="map")==1,"retry chart");
-        Console.WriteLine("PASS v1 backups, eight slots, failed backup, Gallery bounds, full bag chart retry");
+        Require(v.Mill.Map && before.SequenceEqual(v.Gear.Slots),"repeat chart contact");
+        Console.WriteLine("PASS v1 backups, eight slots, failed backup, Gallery bounds, full bag chart");
     }
 }

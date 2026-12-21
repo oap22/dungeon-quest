@@ -89,9 +89,8 @@ public partial class Room
         if(visit.Locked)return;
         string target=visit.Target;
         bool push=visit.Map==Visit.Place.Mill && visit.Mill.AtBar;
-        bool full=visit.Map==Visit.Place.Mill && visit.Mill.ChartBlocked;
-        if(target=="" && !push && !full && !saveError)return;
-        string hint=saveError?"Unable to save progress":full?"Make room for the chart":push?"Left stick    Push":"A    "+(target switch {
+        if(target=="" && !push && !saveError)return;
+        string hint=saveError?"Unable to save progress":push?"Left stick    Push":"A    "+(target switch {
             "Mill road"=>"Path", "Stranger"=>"???", "Door"=>"Door", _=>target
         });
         int width=Width(hint)+16;

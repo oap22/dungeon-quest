@@ -6,7 +6,8 @@ using System.Linq;
 public partial class Room
 {
     static readonly Page[] chapterTabs={Page.Inventory,Page.Journal,Page.Map,Page.Saves,Page.Settings};
-    protected override Page[] Tabs=>chapterTabs;
+    static readonly Page[] innTabs=chapterTabs.Append(Page.Chest).ToArray();
+    protected override Page[] Tabs=>visit.AtInn?innTabs:chapterTabs;
     protected override Inventory Items=>visit.Gear;
     protected override string Location=>visit.Current?.Name ?? (visit.Map==Visit.Place.Mill?"Old Mill":visit.Map==Visit.Place.Riverside?"Mill road":"Willowbrook");
     protected override string Detail=>$"Chapter {visit.Current?.Chapter??ChapterNumber}";
@@ -46,6 +47,7 @@ public partial class Room
     int journalRow,setting;
     protected override void BrowseExtra(int dx,int dy)
     {
+        if(page==Page.Chest){BrowseChest(dx,dy);return;}
         if(page==Page.Journal){
             int count=1+Speakers().Length;
             journalRow=(journalRow+dy+count)%count;
@@ -59,6 +61,7 @@ public partial class Room
         .Where(q=>q.Chapter==ChapterNumber).GroupBy(q=>q.Speaker).ToArray();
     protected override void DrawExtra()
     {
+        if(page==Page.Chest){DrawChest();return;}
         if(page==Page.Settings){DrawSettings();return;}
         Rim(new(39,54,401,158),"805036","281e23");
         var speakers=Speakers();

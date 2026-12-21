@@ -9,10 +9,10 @@ public abstract partial class SatchelScreen
     protected int cursor, heldSlot = -1, slot, stickX, stickY;
     protected enum Operation { None, Save, Load }
     protected Operation confirm;
-    protected enum Page { Inventory, Saves, Map, Journal, Settings }
+    protected enum Page { Inventory, Saves, Map, Journal, Settings, Chest }
     protected Page page;
     bool onSaves => page == Page.Saves;
-    protected Rect2I TabRect(Page tab) => Tabs.Length==3 ? new(108 + (int)tab * 89,25,86,24) : new(84+Array.IndexOf(Tabs,tab)*63,25,61,24);
+    protected Rect2I TabRect(Page tab) => Tabs.Length==3 ? new(108 + (int)tab * 89,25,86,24) : Tabs.Length==6 ? new(72+Array.IndexOf(Tabs,tab)*55,25,53,24) : new(84+Array.IndexOf(Tabs,tab)*63,25,61,24);
     protected string notice = "";
     readonly List<Label> captions = new();
     int used;
@@ -115,7 +115,7 @@ public abstract partial class SatchelScreen
     void Navigate(int dx, int dy)
     {
         confirm = Operation.None; notice = "";
-        if (page is Page.Journal or Page.Settings) { BrowseExtra(dx,dy); return; }
+        if (page is Page.Journal or Page.Settings or Page.Chest) { BrowseExtra(dx,dy); return; }
         if (page == Page.Map) return;
         if (onSaves) { slot = (slot + dy + 4) % 4; return; }
         if (cursor >= 20)
@@ -144,7 +144,7 @@ public abstract partial class SatchelScreen
         else if (Button(e, JoyButton.DpadUp, Key.Up) || KeyDown(Key.W)) Navigate(0, -1);
         else if (Button(e, JoyButton.A, Key.Enter) || KeyDown(Key.Space))
         {
-            if (page==Page.Settings) BrowseExtra(1,0); else if (onSaves) StateAction(Operation.Save); else if (page == Page.Inventory) SelectCell(false);
+            if(page==Page.Chest) BrowseExtra(0,0); else if (page==Page.Settings) BrowseExtra(1,0); else if (onSaves) StateAction(Operation.Save); else if (page == Page.Inventory) SelectCell(false);
         }
         else if (Button(e, JoyButton.X, Key.E))
         {
@@ -170,7 +170,7 @@ public abstract partial class SatchelScreen
             {
                 foreach (var tab in Tabs) if (TabRect(tab).HasPoint(p)) SelectPage(tab);
             }
-            else if (page is Page.Map or Page.Journal or Page.Settings) return;
+            else if (page is Page.Map or Page.Journal or Page.Settings or Page.Chest) return;
             else if (onSaves)
             {
                 if (click && SaveButton.HasPoint(p)) StateAction(Operation.Save);

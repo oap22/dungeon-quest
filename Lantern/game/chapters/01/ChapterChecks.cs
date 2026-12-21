@@ -432,7 +432,7 @@ public partial class Room
         Check(m.Room==3,"Gallery before sanctuary");
         Button(JoyButton.Start);Button(JoyButton.RightShoulder);Shot("journal");
         Button(JoyButton.RightShoulder);Shot("chart");
-        Check(Items.Slots.Contains("map"),"chart in bag");
+        Check(visit.Mill.Map && !Items.Slots.Contains("map"),"chart separate from bag");
         Button(JoyButton.Start);
         Checkpoint(2);
         var restored=Visit.Resume(System.IO.File.ReadAllText(ChapterFile(3)));
@@ -486,6 +486,15 @@ public partial class Room
             Walk(8,260);
             Check(visit.Progress.Area=="elderhollow" && visit.Progress.LastInn=="elderhollow","second settlement");
             Walk(410,260);Shot("elderhollow");
+            Button(JoyButton.Start);
+            Button(JoyButton.LeftShoulder);
+            Check(page==Page.Chest,"settlement chest");
+            Button(JoyButton.A);
+            Check(visit.Progress.Chest.Count==1,"deposit");
+            Button(JoyButton.DpadRight);Shot("inn-chest");
+            Button(JoyButton.A);
+            Check(visit.Progress.Chest.Count==0,"withdraw");
+            Button(JoyButton.Start);
             Checkpoint(2);
             System.IO.File.Copy(ChapterFile(3),System.IO.Path.Combine(directory,"chapter-two.json"),true);
             GD.Print("PASS drawbridge, crossroads, Mossroad and Elderhollow autosave");

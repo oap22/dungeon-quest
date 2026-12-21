@@ -83,19 +83,24 @@ public sealed partial class Visit
         if(s.Version==1 && s.Mill.Room>3)throw new InvalidDataException("Invalid legacy room");
         for(int i=0;i<s.Bread;i++)v.Pack("bread");
         if(s.Potion)v.Pack("potion");
-        if(v.Mill.Map)v.Pack("map");
+        if(s.Version==2 && s.Progress!=null)v.Progress=s.Progress;
+        if(v.Progress.Chest==null || v.Progress.Chest.Any(string.IsNullOrEmpty))
+            throw new InvalidDataException("Invalid chest");
         // Old saves use the placements above. New ones must contain exactly those items.
         if(s.Items!=null){
             // Before the loan had its own art, saves used the practice IDs.
             if(s.Version==1)for(int i=0;i<s.Items.Length;i++)
                 if(s.Items[i] is "sword" or "shield")s.Items[i]="rusty-"+s.Items[i];
+            // The old physical chart occupied one bag cell. Retire only that cell.
+            int chart=Array.IndexOf(s.Items,"map");
+            if(chart>=0 && chart<Inventory.BagSize && v.Mill.Map)s.Items[chart]=null;
             var saved=new Inventory { Slots=s.Items };
-            if(!saved.Valid() || !saved.Slots.Order().SequenceEqual(v.Gear.Slots.Order()))
+            if(!saved.Valid() || !saved.Slots.Concat(v.Progress.Chest).Where(id=>id!=null).Order()
+                .SequenceEqual(v.Gear.Slots.Where(id=>id!=null).Order()))
                 throw new InvalidDataException("Invalid chapter inventory");
             v.Gear.Slots=s.Items;
         }
         if(s.Version==2 && s.Progress!=null){
-            v.Progress=s.Progress;
             v.ValidateProgress();
             v.Hero.ChangeHealth(v.Progress.Health-v.Hero.Hearts);
         }

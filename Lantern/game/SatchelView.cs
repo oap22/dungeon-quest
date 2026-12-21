@@ -60,12 +60,12 @@ public abstract partial class SatchelScreen
             bool selected = page == tab;
             Rim(r, selected ? "ffd47c" : "895234", selected ? "78442c" : "332028");
             if (selected) Ink(new(r.Position.X + 3, 45, r.Size.X-6, 2), "eeae56");
-            int inset = Tabs.Length>3 ? (61-tab.ToString().Length*6)/2 : tab switch { Page.Inventory => 16, Page.Saves => 27, _ => 31 };
+            int inset = Tabs.Length>3 ? (r.Size.X-tab.ToString().Length*6)/2 : tab switch { Page.Inventory => 16, Page.Saves => 27, _ => 31 };
             TextAt(r.Position.X + inset, 28, tab.ToString(), 11, selected ? "fff0b8" : "d8baa0");
         }
         TextAt(40, 30, "LB/RB", 10, "efc081");
         ActionBox(CloseButton, "B");
-        if (page is Page.Journal or Page.Settings) DrawExtra();
+        if (page is Page.Journal or Page.Settings or Page.Chest) DrawExtra();
         else if (page == Page.Map) DrawMap();
         else if (onSaves)
         {

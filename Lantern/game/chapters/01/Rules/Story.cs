@@ -9,7 +9,7 @@ public sealed partial class Visit
     public MillRoute Mill { get; } = new();
     public Inventory Gear { get; } = new() { Slots = new string[Inventory.SlotCount] };
     // Story progress tracks the loan even when the sword is in the bag.
-    public bool Armed => Array.IndexOf(Gear.Slots,"rusty-sword")>=0;
+    public bool Armed => Array.IndexOf(Gear.Slots,"rusty-sword")>=0 || Progress.Chest.Contains("rusty-sword");
     bool Pack(string item)
     {
         int slot=Array.FindIndex(Gear.Slots,0,Inventory.BagSize,string.IsNullOrEmpty);

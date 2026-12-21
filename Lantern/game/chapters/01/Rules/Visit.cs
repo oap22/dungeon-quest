@@ -5,7 +5,6 @@ public sealed partial class Visit
 {
     public Visit()
     {
-        Mill.TakeChart=()=>Pack("map");
         Mill.ChangedRoom+=EnterMillRoom;
     }
 
@@ -78,7 +77,7 @@ public sealed partial class Visit
         if(Map==Place.Riverside)Hero.EnterEncounter(null,landing,Array.IndexOf(Directions,direction));
         Map=destination;Feet=landing;Facing=direction;
         if(Map==Place.Country)EnterDistrict();else Progress.Area="";
-        if(Map==Place.Inn)Progress.LastInn="home";
+        if(Map is Place.Inn or Place.Bridge or Place.Green)Progress.LastInn="home";
         if(Map==Place.Riverside)EnterRiver();
         // Frame both the door and the bar under black. The fade finishes
         // before the wave clock starts, so Bram's hand is visible throughout.

@@ -6,6 +6,7 @@ public sealed partial class Visit
 {
     internal sealed class Journey
     {
+        public System.Collections.Generic.List<string> Chest {get;set;}=new();
         public string Area {get;set;}="";
         public string LastInn {get;set;}="home";
         public System.Collections.Generic.List<string> Visited {get;set;}=new();
