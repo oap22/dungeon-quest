@@ -319,11 +319,14 @@ public partial class Room
                 }
                 for(int i=0;i<9;i++)for(int j=0;j<2;j++)g.Tint(a-1+i+j,b+j,Canvas.Ink("1a2a35"),.45f);
                 int tall=14+s%7,face=b-tall,size=s%5==0?4:5;
-                Dab(g,a-6,b+1,13,2,"4b4a30");
+                g.Contact(a+2,b+1,6,2,.36f);
                 Dab(g,a,face,2,tall,"3d6334");Dab(g,a,face,1,tall,"6f9643");
                 Dab(g,a-6,b-6,6,3,"4c7a38");Dab(g,a-6,b-7,4,2,"9db04f");Dab(g,a+2,b-9,6,3,"3a6234");Dab(g,a+2,b-10,4,1,"7d9f45");
                 Disc(g,a,face,size,4,"a8652a");Disc(g,a,face-1,size,4,s%7==0?"d08c2c":"e3a630");Disc(g,a-1,face-2,3,2,"f8d058");
-                Disc(g,a,face-1,2,2,"5e3526");Dab(g,a-1,face-2,2,1,"8b5636");
+                // Petal tips, and a seed disc that follows the light.
+                foreach(var (u,v) in new[]{(-size-1,-1),(size+1,0),(-2,-6),(2,-6),(-3,4),(3,4)})Dab(g,a+u,face+v,1,1,"e3a630");
+                int turn=s/16%3-1;
+                Disc(g,a+turn,face-1,2,2,"5e3526");Dab(g,a+turn-1,face-2,2,1,"8b5636");
             }
         }
         foreach(int y in new[]{3180,2750,360})Scarecrow(g,Bend(y)-151,y);

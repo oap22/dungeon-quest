@@ -76,14 +76,14 @@ public partial class Room
         PrepareLeaves("elm",new(0,0,64,80));
     }
     Canvas roadside;
-    bool roadsideFlooded;
+    (bool Flooded,bool Spilled) roadsideState;
     // The still parts of the bridge scene in one picture.
     Canvas Roadside()
     {
         var g=new Canvas(720,360);
         void Lay(string key)=>g.BlendRect(art[key],new(Vector2I.Zero,art[key].GetSize()),Vector2I.Zero);
         Lay("river");Lay("shallows");Lay("banks");
-        if(roadsideFlooded)Flood(g);
+        if(roadsideState.Flooded)Flood(g);
         // The piers stand in their own shade instead of a square fade.
         for(int x=96;x<374;x++){
             if(x is >150 and <318)continue;
@@ -100,7 +100,7 @@ public partial class Room
             g.Tint(x,205-(int)(9*MathF.Sin((x-98)/274f*MathF.PI))+j,Canvas.Ink("14152c"),.34f-j*.06f);
         g.Cast(art["west"],new(0,0,182,176),new(0,0),176,.34f,.24f);
         g.Cast(art["east"],new(278,0,190,174),new(278,0),174,.34f,.24f);
-        g.CastBlock(438,196,208,62,44,.4f);
+        g.CastBlock(438,196,206,62,44,.4f);
         // The porch side of the inn and the lane share worn earth and loose stones.
         for(int x=440;x<645;x++){
             if(x is >522 and <570)continue;
@@ -113,7 +113,7 @@ public partial class Room
             if(i%3==0)Rock(g,x,y,2+i%2,2);
             Tuft(g,x+4,y+1,Hash(i,44));
         }
-        Puddle(g,480,253,29,6);Puddle(g,636,243,17,4);
+        if(roadsideState.Spilled)Puddle(g,474,254,40,8);else Puddle(g,480,253,29,6);Puddle(g,636,243,17,4);
         foreach(var (from,to) in new[]{(0,81),(389,527),(577,716)}){
             var parts=new System.Collections.Generic.List<Rect2I>{new(0,5,to-from,3),new(0,13,to-from,3)};
             for(int x=from==0?0:2;x<to-from;x+=24)parts.Add(new(x,0,4,22));
@@ -139,8 +139,9 @@ public partial class Room
     void Outdoors(bool bridge)
     {
         if(bridge){
-            if(roadside==null || roadsideFlooded!=visit.Flooded){
-                roadsideFlooded=visit.Flooded;
+            var state=(visit.Flooded,visit.Progress.Blessed && visit.Progress.Farewell>=4);
+            if(roadside==null || roadsideState!=state){
+                roadsideState=state;
                 roadside=Roadside();
             }
             frame.BlitRect(roadside,new(cx+View.Left,cy+View.Top,View.Width,View.Height),Canvas.Window.Position);
@@ -180,10 +181,13 @@ public partial class Room
             if(visit.Flooded){
                 lift=42;
                 int x=491-cx,y=212-cy;
+                for(int j=0;j<9;j++)for(int i=-34;i<36;i++)frame.Tint(x+i+3,y-40+j,Canvas.Ink("12142b"),.5f-j*.05f);
                 for(int i=0;i<7;i++){
                     Box(x-34+i*10,y-61,10,18,i%2==0?"964434":"deb870");
+                    Box(x-34+i*10,y-59,10,5,i%2==0?"b4584a":"f3d79a");
                     Oval(x-29+i*10,y-43,5,4,i%2==0?"743534":"b68651");
                 }
+                Box(x-35,y-63,72,3,"3c2529");Box(x-35,y-63,72,1,"a87248");
                 for(int j=0;j<34;j++){
                     int a=Hash(j,51)%720+(int)(4*MathF.Sin(clock+j)),b=306+Hash(j,52)%50;
                     if(a is >90 and <376)continue;
@@ -192,8 +196,6 @@ public partial class Room
             }else if(visit.Progress.Blessed){
                 int stage=visit.Progress.Farewell;
                 if(stage>=4){
-                    Oval(472-cx,254-cy,39,7,"367077");
-                    Oval(472-cx,253-cy,35,4,"83b8bb");
                     lift=(int)(17*Math.Max(0,Math.Sin(clock*4)));
                     for(int j=0;j<20;j++){
                         float t=(clock*1.3f+j*.073f)%1;
