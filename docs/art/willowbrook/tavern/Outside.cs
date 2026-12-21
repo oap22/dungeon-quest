@@ -1,0 +1,160 @@
+using Godot;
+using System;
+
+public partial class Room
+{
+    void Outline(string key,int x,int y,Rect2I source)
+    {
+        var img=art[key];
+        var color=new Color("ffdd78");
+        for(int j=0;j<source.Size.Y;j++)for(int i=0;i<source.Size.X;i++){
+            if(img.GetPixel(source.Position.X+i,source.Position.Y+j).A<.4f)continue;
+            int a=x+i-cx,b=y+j-cy;
+            if(a<2||a>477||b<2||b>267)continue;
+            frame.FillRect(new(a-1,b-1,3,3),color);
+        }
+    }
+    void Person(string who,string id,int x,int y,int row=0,int pose=-1)
+    {
+        if(pose<0)pose=(int)(clock*3+x)%12;
+        if(visit.Target==who)Outline(id,x-24,y-47,new(pose*48,row*54,48,54));
+        Actor(id,x,y,row,pose);
+    }
+    void Hero()
+    {
+        if(visit.Sliding)return;
+        Actor((visit.Moving?"run-":"idle-")+visit.Facing,(int)visit.Feet.X,(int)visit.Feet.Y,0,
+            visit.Moving?(int)(visit.Distance/1.5f)%24:(int)(clock*12)%48);
+    }
+    // Cache opacity steps at load. Only foliage fades, never bark or ground shadows.
+    void PrepareLeaves(string id,Rect2I crop)
+    {
+        var source=art[id].GetRegion(crop);
+        for(int level=0;level<=10;level++){
+            var layer=(Image)source.Duplicate();
+            for(int y=0;y<crop.Size.Y;y++)for(int x=0;x<crop.Size.X;x++){
+                var c=source.GetPixel(x,y);
+                if(c.A==0 || (id=="tree"? y>=60 : c.G<=c.R || c.G<=c.B))continue;
+                c.A*=1-level*.052f;
+                layer.SetPixel(x,y,c);
+            }
+            art[id+level]=layer;
+        }
+        source.Dispose();
+    }
+    void Trees(bool foreground,bool bridge)
+    {
+        var feet=visit.Feet;
+        void Draw(string key,int x,int y,int left,int top,int radius,int height){
+            if((feet.Y<y)!=foreground)return;
+            float edge=Math.Min(radius+12-Math.Abs(feet.X-x),feet.Y-y+height);
+            float fade=Math.Clamp(edge/20,0,1);
+            fade*=Math.Clamp((y-feet.Y)/12,0,1);
+            if(visit.Sliding)fade=0;
+            Stamp(key+(int)Math.Round(10*fade),left,top);
+        }
+        if(bridge){
+            Draw("west",83,174,0,0,92,151);
+            Draw("east",367,172,260,0,92,151);
+        }else foreach(var tree in Visit.Trees){
+            int x=(int)tree.X,y=(int)tree.Y;
+            Draw("tree",x,y,x-32,y-76,30,74);
+        }
+    }
+    void SlideOutside()
+    {
+        // Join both live maps at their edges. Draw the traveller once over the seam.
+        bool east=visit.Map==Visit.Place.Bridge;
+        float u=visit.Slide;
+        int shift=(int)Math.Round(480*(east?u:1-u));
+        int startX=(int)visit.Feet.X-cx,startY=(int)visit.Feet.Y-cy;
+        int sourceY=cy;
+        cx=240+shift;cy=east?sourceY:68;
+        Outdoors(true);
+        cx=shift-480;cy=east?180:sourceY;
+        Outdoors(false);
+        cx=cy=0;
+        int x=(int)Math.Round(Mathf.Lerp(startX,east?22:452,u));
+        int y=(int)Math.Round(Mathf.Lerp(startY,east?160:168,u));
+        int stride=(int)((visit.Distance+u*(east?34:38))/1.5f)%24;
+        Actor(east?"run-e":"run-w",x,y,0,stride);
+    }
+    void Outdoors(bool bridge)
+    {
+        if(bridge){
+            foreach(var key in terrain)Stamp(key);
+            Trees(false,bridge);
+            Stamp("shade");Stamp("yard");
+            bool part=visit.Scene==Visit.Beat.Part;
+            bool before=visit.Scene==Visit.Beat.Arrival;
+            int pip=before?446:491;
+            int lift=0;
+            if(visit.Scene==Visit.Beat.Splash){
+                float jump=Math.Clamp((visit.Time-.15f)/.6f,0,1);
+                pip=446+(int)(45*jump);lift=(int)(15*MathF.Sin(jump*MathF.PI));
+                if(visit.Time>.72f && visit.Time<1.04f)
+                    for(int i=-4;i<=4;i++)Box(481+i*4-cx,250-cy-(int)(Math.Abs(i)*3*MathF.Sin((visit.Time-.72f)*9)),2,2,"cfecfc");
+            }
+            bool approach=visit.Scene==Visit.Beat.NellaApproach;
+            if(before || part || approach || visit.Scene==Visit.Beat.Greeting ||
+               visit.Scene==Visit.Beat.Splash || visit.Speaker is "Nella" or "Bram"){
+                int walk=part?(int)(visit.Time*105):0;
+                if(walk<22)Actor("02",540,211-walk,part?7:0);
+                var feet=visit.NellaFeet;
+                float distance=part?feet.X-444:580-feet.X;
+                bool walking=part?distance>0:approach && distance>0 && distance<136;
+                int step=(int)(distance*24/20)%24;
+                int row=part?3:9;
+                if(part && visit.Time<.16f)row=0;
+                if(walking)row+=1+step/12;
+                Actor("05",(int)Math.Round(feet.X),(int)Math.Round(feet.Y),row,walking?step%12:-1);
+            }
+            if(visit.Feet.Y<254-lift)Hero();
+            Person("Pip","08",pip,254-lift,before?9:3);
+            if(visit.Feet.Y>=254-lift)Hero();
+        }else{
+            Stamp("meadow");Trees(false,bridge);
+            // Draw in foot-height order when passing behind someone.
+            bool drawn=false;
+            void Before(int y){
+                if(!drawn && visit.Feet.Y<y){Hero();drawn=true;}
+            }
+            Before(104);Person("Farmer","15",385,104);
+            Before(306);Person("Nella","05",166,306);
+            Before(322);Actor("09",442,322,3);
+            Before(465);Actor("14",543,465,6);
+            Before(592);Actor("13",261,592,3);
+            if(!drawn)Hero();
+        }
+        Trees(true,bridge);
+        Sprinkle(bridge);
+    }
+    void Sprinkle(bool bridge)
+    {
+        void Drop(int x,int y,float amount){
+            if(x>=0 && x<480 && y>=0 && y<270 && (!visit.Sliding || (bridge?x+cx<720:x+cx>=0)))
+                frame.SetPixel(x,y,frame.GetPixel(x,y).Lerp(new Color("c5e5f2"),amount));
+        }
+        for(int i=0;i<105;i++){
+            int fall=(int)(clock*(115+i%5*17));
+            int y=(i*193+fall+810-cy)%278-7;
+            int x=(i*83+4800-cx-(fall/5)%480)%480;
+            int length=3+i%5;
+            for(int j=0;j<length;j++)
+                Drop(x-j/4,y+j,(.18f+.36f*j/length)*(i%3==0?1:.68f));
+        }
+        void Ripple(int x,int y){
+            float age=(clock*1.6f+x*.17f)%1;
+            int r=1+(int)(age*5);
+            float alpha=.8f*(1-age);
+            x-=cx;y-=cy;
+            Drop(x-r,y,alpha);Drop(x+r,y,alpha);
+            for(int i=1-r;i<r;i++){
+                Drop(x+i,y+1,alpha);Drop(x+i,y-1,alpha*.6f);
+            }
+        }
+        if(bridge){Ripple(463,252);Ripple(485,254);Ripple(496,250);}
+        else{Ripple(331,376);Ripple(412,259);Ripple(578,346);Ripple(100,523);}
+    }
+    static readonly string[] terrain="river shallows banks bridge inn".Split();
+}

@@ -239,8 +239,8 @@ function village(full){
   write(full?'return.png':'arrival.png',W,H,[p])
 }
 village(false);village(true)
-for(let key of ['03','06','05','08','09','13','14','15','idle-e','idle-w','idle-n']){
-  let {w,h,out}=read(root+(key.startsWith('idle-')?'':'town/')+key+'.png')
+for(let key of ['03','06','05','08','09','13','14','15','keeper','idle-e','idle-w','idle-n']){
+  let {w,h,out}=read(root+(key==='keeper'||key.startsWith('idle-')?'':'town/')+key+'.png')
   write(key+'.png',w,h,[out])
 }
 
@@ -720,3 +720,11 @@ function bakeryWalls(){
 }
 bakery()
 apothecary()
+
+const drawCollection = require('./oswin.cjs')
+for(let returned of [false,true]){
+  roomBase()
+  interiorFinish(false)
+  drawCollection({px,box,line,oval,board,post,molding,r,pick,mix},returned)
+  saveRoom(returned?'oswin-return':'oswin')
+}

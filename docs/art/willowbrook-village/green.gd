@@ -2,7 +2,7 @@ extends Sprite2D
 
 const VIEWS = {"green": Vector2i(96, 112), "bakery": Vector2i(28, 69),
 	"fields": Vector2i(133, 0), "market": Vector2i(290, 225), "docks": Vector2i(40, 370), "counter": Vector2i.ZERO,
-	"apothecary": Vector2i.ZERO}
+	"apothecary": Vector2i.ZERO, "merchant": Vector2i.ZERO}
 var plates := {}
 var elapsed := 0.0
 var last := -1
@@ -34,6 +34,8 @@ func inspect_target():
 				"wheat": prompt.text = "The heads look ripe, but the husks are empty."
 				_: return
 			if returned: prompt.text = "The grain is filling out again."
+		"merchant":
+			prompt.text = "Oswin   “That hinge? Royal, I’ll have you know.”"
 		"apothecary":
 			if handed_over:
 				prompt.text = "You need an empty bottle."
@@ -60,7 +62,7 @@ func _ready():
 	bg.bg_color = Color("261e2b")
 	prompt.add_theme_stylebox_override("normal", bg)
 	prompt.hide()
-	for key in ["room", "mari", "idle-n", "idle-w", "arrival", "return", "03", "06", "05", "08", "09", "13", "14", "15", "idle-e"]:
+	for key in ["oswin", "oswin-return", "keeper", "room", "mari", "idle-n", "idle-w", "arrival", "return", "03", "06", "05", "08", "09", "13", "14", "15", "idle-e"]:
 		var img := Image.load_from_file("res://" + key + ".png")
 		assert(img != null)
 		if key.length() == 2:
@@ -108,9 +110,20 @@ func _ready():
 		inspect_target()
 		assert(not offered and prompt.text.contains("empty bottle"))
 		print("Mari refill and full bottle prompts passed")
+		assert(plates.keeper.get_size() == Vector2i(2304,54))
+		assert(camera("merchant",0,false,387).get_data() == camera("merchant",48,false,387).get_data())
+		assert(camera("merchant",0,false,387).get_data() != camera("merchant",8,false,387).get_data())
+		var felt := Rect2i(192,124,97,22)
+		var offer = camera("merchant",8,false,387)
+		var after = camera("merchant",8,true,387)
+		assert(offer.get_region(felt).get_data() != after.get_region(felt).get_data())
+		offer.blit_rect(after,felt,felt.position)
+		assert(offer.get_data() == after.get_data())
+		print("Oswin poses, handoff and loop passed")
 		for i in 48:
 			var frame = render(i,false).get_region(Rect2i(VIEWS.green,Vector2i(480,270)))
 			save(frame,"frame%02d" % i)
+			save(camera("merchant",i,false,387),"frame-oswin%02d" % i)
 		print("Green proof complete, both loops wrap")
 		get_tree().quit()
 
@@ -148,7 +161,7 @@ func actor(img, key, x, y, tick, facing=0, lift=0):
 		var w = roundi(11*sqrt(1-j*j/13.0))
 		for i in range(-w,w+1):
 			img.set_pixel(x+i,y+j,img.get_pixel(x+i,y+j).darkened(.47))
-	var col = tick%48 if key.begins_with("idle-") else int(tick/4)%12
+	var col = tick%48 if key == "keeper" or key.begins_with("idle-") else int(tick/4)%12
 	img.blend_rect(plates[key],Rect2i(48*col,162*facing,48,54),Vector2i(x-24,y-47-lift))
 
 # Fixed poses for inspecting interaction distance. No campaign movement or inventory.
@@ -169,6 +182,27 @@ func cue(img, center, tick):
 			img.set_pixelv(point,c)
 
 func camera(key, tick, full, x):
+	if key == "merchant":
+		var display = plates["oswin-return" if full else "oswin"]
+		var shop = display.duplicate()
+		# Dust only catches light within a lantern’s pool, behind the actors.
+		for lamp in [178,302]:
+			for i in 24:
+				var phase = (tick%48)*TAU/48 + i*1.7 + lamp
+				var dx = (i*17)%61-30 + roundi(4*sin(phase))
+				var dy = (i*29)%72-19 + roundi(6*cos(phase))
+				var fade = maxf(0.0,1.0-Vector2(dx,dy-8).length()/37.0)
+				var point = Vector2i(lamp+dx,54+dy)
+				var dust = shop.get_pixelv(point).lerp(Color("ffe298"),fade*(.42+.31*cos(phase)))
+				shop.set_pixelv(point,dust)
+		actor(shop,"keeper",240,126,tick)
+		shop.blit_rect(display,Rect2i(214,121,52,14),Vector2i(214,121))
+		actor(shop,"idle-n",240,209,tick)
+		for x_lamp in [178,302]:
+			var t = (tick%48)*TAU/48 + x_lamp
+			var height = 4+roundi(sin(t*3)+cos(t*5))
+			shop.fill_rect(Rect2i(x_lamp-1,60-height,3,height),Color("fffacc"))
+		return shop
 	if key in ["counter", "apothecary"]:
 		var mari = key == "apothecary"
 		var source = plates.room

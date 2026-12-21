@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 620" width="960" height="620">
+<title>Willowbrook village layout study, north up</title>
+<defs>
+ <pattern id="corn" width="14" height="16" patternUnits="userSpaceOnUse"><rect width="14" height="16" fill="#557449"/><path d="M7 15V5L2 0M7 10L13 4" fill="none" stroke="#9cb655" stroke-width="3"/></pattern>
+ <pattern id="wheat" width="9" height="12" patternUnits="userSpaceOnUse"><rect width="9" height="12" fill="#cd9846"/><path d="M4 12V2L1 0M4 7L8 3" fill="none" stroke="#f0ca68" stroke-width="2"/></pattern>
+ <g id="roof"><rect x="-42" y="-28" width="84" height="48" fill="#4f4132" rx="3"/><path d="M-44 8L-36 -33H36L44 8Z" fill="#a65e45" stroke="#693f35" stroke-width="4"/><path d="M-36 -30H36" stroke="#edb674" stroke-width="5"/><path d="M-29 13H-18M18 13H29" stroke="#ffd47c" stroke-width="6"/></g>
+ <g id="tree"><ellipse rx="23" ry="18" fill="#355a43"/><circle cy="-9" r="18" fill="#548049"/><circle cx="-6" cy="-15" r="11" fill="#769947"/></g>
+ <style>text{font: bold 17px Georgia,serif;fill:#233e32;text-anchor:middle;paint-order:stroke;stroke:#d8dea7;stroke-width:4px;stroke-linejoin:round}.small{font: bold 12px sans-serif;letter-spacing:2px}</style>
+</defs>
+<rect width="960" height="620" fill="#b3c880"/>
+<path d="M170 -30Q290 65 192 252T230 528Q295 585 505 568T990 544" fill="none" stroke="#719766" stroke-width="115"/>
+<path d="M170 -30Q290 65 192 252T230 528Q295 585 505 568T990 544" fill="none" stroke="#488698" stroke-width="85"/>
+<path d="M243 139L417 139L417 204H740" fill="none" stroke="#488698" stroke-width="10"/>
+<rect x="285" y="34" width="215" height="98" fill="url(#corn)" rx="10"/><rect x="624" y="26" width="267" height="161" fill="url(#wheat)" rx="12"/>
+<g fill="none" stroke="#e6ca8c" stroke-linecap="round">
+ <path d="M-30 350H360Q395 350 469 366T690 352L980 327" stroke-width="31"/>
+ <path d="M284 352Q255 431 404 503M456 362L561 269L560 0M559 270L690 352M561 171H320M560 100H690M690 354L701 484H408" stroke-width="16"/>
+</g>
+<rect x="104" y="328" width="146" height="44" fill="#9d9788" stroke="#625957" stroke-width="5"/>
+<use href="#tree" x="116" y="304"/><use href="#tree" x="249" y="304"/>
+<use href="#roof" x="356" y="282"/><use href="#roof" x="468" y="234"/><use href="#roof" x="683" y="238"/>
+<use href="#roof" x="822" y="276"/><use href="#roof" x="813" y="419"/>
+<use href="#roof" x="376" y="429"/><use href="#roof" x="495" y="429"/>
+<path d="M373 502H470M392 502V563M446 502V556" stroke="#78563c" stroke-width="15" fill="none"/>
+<path d="M632 380h39v23h-39zm57 0h39v23h-39z" fill="#a54d38" stroke="#fce1a3" stroke-width="4"/>
+<use href="#tree" x="54" y="275"/><use href="#tree" x="29" y="300"/><use href="#tree" x="71" y="405"/><use href="#tree" x="31" y="418"/>
+<use href="#tree" x="582" y="400"/><use href="#tree" x="880" y="435"/><use href="#tree" x="921" y="420"/>
+<text x="109" y="61">↑ Old mill</text><text x="109" y="83" class="small">UPSTREAM</text>
+<text x="393" y="90">Corn</text><text x="756" y="104">Wheat</text><text x="554" y="154" class="small">FARM TRACK</text>
+<text x="69" y="356">Forest</text><text x="176" y="356">Bridge</text><text x="355" y="321">Tavern</text>
+<text x="466" y="275">Bakery</text><text x="684" y="279">Apothecary</text>
+<text x="589" y="349">Green</text><text x="688" y="429">Market</text><text x="823" y="315">Shop</text>
+<text x="810" y="460">Smithy</text><text x="434" y="466">Cottages</text><text x="417" y="532">Docks</text>
+<text x="758" y="582" style="font-size:31px;fill:#fff0cd;stroke:none">Willowbrook</text>
+<text x="85" y="590" class="small">N ↑ · STUDY 01</text>
+</svg>
