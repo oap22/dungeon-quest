@@ -10,6 +10,7 @@ Switch maps to play the V5 course. Get the key from the chest on the left, open 
 | --- | --- | --- |
 | Move | Left stick or D-pad | WASD or arrows |
 | Interact | A | E |
+| Swing weapon | B | Space |
 | Switch maps and reset position | View | Tab |
 | Restart | Y | R |
 | Adjust speed | LB or RB | Minus or equals |
@@ -17,13 +18,19 @@ Switch maps to play the V5 course. Get the key from the chest on the left, open 
 | Pause | Menu | Escape |
 | Resume | B or Menu | Backspace or Escape |
 
-At 100%, straight travel is 105 native pixels per second and diagonal travel is 89.25. Stick angles in between ease smoothly between those speeds. LB and RB span 70% to 180%. The minimum straight speed matches the original maximum. Movement follows a normalized stick angle with short rounded turns. A direct reversal changes travel immediately while the sprite turns. The 50 ms tap threshold and radial dead zone near 0.245 remain experimental. Reruns preserve the selected speed. Saving is manual.
+At 100%, straight travel is 105 native pixels per second and diagonal travel is 89.25. Stick angles in between ease smoothly between those speeds. LB and RB span 70% to 180%. The minimum straight speed matches the original maximum. Movement follows a normalized stick angle with short rounded turns. A direct reversal changes travel immediately while the sprite turns. A 50 ms tap turns in place. Stick movement starts at 0.27 and stops below 0.20. The camera allows three pixels of correction before tracking. Reruns preserve the selected speed. Saving is manual.
 
 ## Pack and saves
 
 Press Menu or Escape to pause. Use the left stick, D-pad, arrows or mouse to select a cell. Press A or Enter twice to pick up and place an item. Two left clicks do the same. X, E or right-click equips or removes gear. B or Backspace cancels. Menu or Escape closes the board.
 
-While paused, RB or Tab switches to the save journal. Choose one of three manual slots or Quicksave. A or Enter saves, X or E loads. Y or F5 targets Quicksave. Repeat the action to confirm a load or overwrite. Saves live under Godot user://saves and persist across launches. Load manually after launching. The current build includes starter gear and equipment state. Combat effects, consuming items and changing the player artwork with gear remain future work.
+While paused, RB or Tab switches to the save journal. Choose one of three manual slots or Quicksave. A or Enter saves, X or E loads. Y or F5 targets Quicksave. Repeat the action to confirm a load or overwrite. Saves live under Godot user://saves and persist across launches. Load manually after launching. The equipped weapon, shield and clothing appear on the player. Occupied slots preview saved gear. Three hearts show health. Older saves start at full health. Swings are animation tests with no hit detection or damage. Items are not yet consumable.
+
+## Checking the weapon poses
+
+Set LANTERN_POSES to an existing absolute directory and launch headless to export the synchronized carry and attack previews. Sword.png and Axe.png each hold 24 frames across and eight directions down, clockwise from east. A cell is 64 by 54 pixels with feet at (32, 47). The player keeps the weapon in the right hand. Adjust CarryGrip for wrist positions, CarryAxis for the haft, and Strike for weight transfer and timing. AttackStrip caches the standing strikes. Running strikes use the same poses over distance-driven legs. Keep the hand over the hilt and inspect opposite directions together.
+
+The art is original. [SLYNYRD’s movement study](https://www.slynyrd.com/blog/2025/10/2/pixelblog-58-top-down-character-animation-part-3) informed the reduced arm travel. [The attack study](https://www.slynyrd.com/blog/2025/5/23/pixelblog-56-top-down-character-attack-animation) informed the different holds for each weapon.
 
 ## Where to tweak the game
 
@@ -35,6 +42,9 @@ While paused, RB or Tab switches to the save journal. Choose one of three manual
 | Saved fields and version | [SaveGame](Shared/SaveGame.cs) Snapshot and Session |
 | Input and overwrite confirmation | [Satchel](game/Satchel.cs) MenuInput and StateAction |
 | Board slide times, layout, materials | [SatchelView](game/SatchelView.cs), [BoardArt](game/BoardArt.cs) |
+| Stick filtering and camera | [StickFilter](Shared/StickFilter.cs), [TownView](game/TownView.cs) Follow |
+| Health and speech | [StreetRun](Shared/StreetRun.cs), [GameHud](game/GameHud.cs) |
+| Grips and weapon angles | [Outfit](game/Outfit.cs), [AxeHead](game/AxeHead.cs) |
 | Walk cadence, prop depth, fountain loop | [TownView](game/TownView.cs) |
 | Town art pipeline | [Workflow and style profile](../docs/art/town-workflow.md) |
 

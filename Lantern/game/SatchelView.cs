@@ -63,7 +63,12 @@ public partial class Street
                 var rect = Entry(i);
                 Rim(rect, slot == i ? "ffd07a" : "95633f", slot == i ? "694032" : "2d2024");
                 TextAt(51, rect.Position.Y + 7, Slots[i]);
-                TextAt(151, rect.Position.Y + 7, dates[i], 10, "bfc8d2");
+                TextAt(113, rect.Position.Y + 8, dates[i], 9, "bfc8d2");
+                if (savedGear[i] != null) for (int item = 0; item < 3; item++)
+                    {
+                        var id = savedGear[i].Item(Inventory.WeaponSlot + item);
+                        if (id != "") ItemIcons.Draw(board, id, 202 + item * 28, rect.Position.Y + 15);
+                    }
             }
             Rim(new(286, 65, 151, 106), "865134", "321f23");
             TextAt(294, 71, "Current journey", 12, "f6ca79");

@@ -15,6 +15,7 @@ public partial class Street
     readonly List<Label> captions = new();
     int used;
     string saveRoot;
+    readonly Inventory[] savedGear = new Inventory[4];
     readonly string[] dates = new string[4];
     static readonly string[] GearTypes = { "Weapon", "Shield", "Clothing" };
     static readonly string[] Slots = { "Slot I", "Slot II", "Slot III", "Quicksave" };
@@ -29,7 +30,18 @@ public partial class Street
         for (int i = 0; i < 4; i++)
         {
             string path = SlotFile(i);
-            dates[i] = File.Exists(path) ? File.GetLastWriteTime(path).ToString("MMM d   HH:mm") : "Empty";
+            dates[i] = "Empty";
+            savedGear[i] = null;
+            if (!File.Exists(path)) continue;
+            try
+            {
+                savedGear[i] = SaveGame.Read(path).Gear;
+                dates[i] = File.GetLastWriteTime(path).ToString("MMM d  HH:mm");
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                dates[i] = "Unreadable";
+            }
         }
     }
     void Pause(bool open)
