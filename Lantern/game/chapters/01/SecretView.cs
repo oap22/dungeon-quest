@@ -1,4 +1,5 @@
 using Godot;
+using System;
 
 public partial class Room
 {
@@ -27,6 +28,12 @@ public partial class Room
     }
     partial void DrawSecretEntry()
     {
+        if(visit.Progress.AdventurerCloak){
+            int x=(int)Math.Round(visit.Feet.X-visit.Camera.X)+cx;
+            int y=(int)Math.Round(visit.Feet.Y-visit.Camera.Y)+cy;
+            Box(x-5,y-28,10,13,"17395d");
+            for(int i=0;i<7;i++)Box(x-3+i%4*2,y-26+i/4*4,1,1,"f2c967");
+        }
         if(visit.Map==Visit.Place.Green){
             // Waterfall and cave remain visible as a landmark; the interaction clue appears only once armed.
             Box(455,449,154,8,"625745");Box(475,417,8,34,"3f795d");Box(500,413,8,38,"56826a");
@@ -38,6 +45,21 @@ public partial class Room
         }
         if(visit.Map==Visit.Place.Country && visit.Progress.Area=="shoals"){
             Box(330,205,68,30,"594638");Box(344,182,7,28,"8b704e");Box(387,183,6,24,"8b704e");
+        }
+        if(visit.Map==Visit.Place.Country && visit.Progress.Area=="mines"){
+            Box(199,121,82,39,"34323b");Box(206,124,67,31,"171a23");Box(219,127,7,22,"d27c39");Box(242,126,5,24,"ea9c4b");
+        }
+        if(visit.Map==Visit.Place.Country && visit.Progress.Area=="glassdunes"){
+            Box(205,116,70,54,"a88048");Box(212,122,56,42,"573e38");Box(219,129,42,35,"211c25");
+            for(int i=0;i<6;i++)Box(222+i*6,124,3,5,"d5b75d");
+        }
+        if(visit.Map==Visit.Place.Country && visit.Progress.Area=="glacier"){
+            Box(201,127,79,32,"47798b");Box(207,120,67,38,"a3e4e6");Box(221,127,39,34,"172630");
+            Box(224,129,4,19,"dbffff");Box(252,127,5,21,"dbffff");
+        }
+        if(visit.Map==Visit.Place.Country && visit.Progress.Area=="hollow"){
+            Box(203,117,76,53,"55525b");Box(210,123,62,43,"c5b887");Box(217,130,48,36,"28242c");
+            for(int i=0;i<7;i++)Box(224+i*5,133,2,3,"f1d47b");
         }
     }
 }

@@ -28,6 +28,8 @@ public sealed partial class Visit
         public bool Mudbell {get;set;}
         public bool VaultClear {get;set;}
         public bool GalleryClear {get;set;}
+        public bool AdventurerCloak {get;set;}
+        public bool SevenWellClaimed {get;set;}
     }
 
     internal Journey Progress {get;private set;}=new();
