@@ -137,6 +137,7 @@ public partial class Street
             }
         }
     }
-    void DrawHero() => Actor(run.Moving ? jog[run.Facing] : idle[run.Facing],
-        run.Moving ? (int)Math.Round(run.Travel / 1.5f) % 24 : (int)(run.Clock * 12) % 48, run.Feet);
+    readonly Outfit outfit = new();
+    void DrawHero() => Actor(outfit.Strip(run.Moving ? jog[run.Facing] : idle[run.Facing], gear, run.Facing, run.Moving),
+        run.Moving ? (int)Math.Round(run.Travel / 1.5f) % 24 : (int)(run.Clock * 12) % 48, run.Feet, width: Outfit.Width);
 }

@@ -49,12 +49,15 @@ public partial class Street : Node2D
         status = Caption(4);
         help = Caption(250);
         saveRoot = ProjectSettings.GlobalizePath("user://saves");
+        string poses = OS.GetEnvironment("LANTERN_POSES");
+        if (poses != "") { CaptureGear(poses); return; }
         string menuShots = OS.GetEnvironment("LANTERN_MENU_CAPTURE");
         if (menuShots != "") { CaptureMenus(menuShots); return; }
         capture = OS.GetEnvironment("LANTERN_CAPTURE");
         if (!string.IsNullOrEmpty(capture))
         {
             // Same 60 Hz simulation as the interactive run, sampled at 35 fps.
+            gear.Equip(1);
             SaveOverview();
             int step = 0;
             for (int i = 0; i < 245; i++)
@@ -141,10 +144,10 @@ public partial class Street : Node2D
         var rect = new Rect2I(x - (int)Math.Round(camera), y, w, h).Intersection(new Rect2I(0, 0, 480, 270));
         if (rect.HasArea()) frame.FillRect(rect, Color.FromHtml(color));
     }
-    void Actor(Image strip, int pose, V feet, int row = 0)
+    void Actor(Image strip, int pose, V feet, int row = 0, int width = 48)
     {
         int x = (int)Math.Round(feet.X) - (int)Math.Round(camera), y = (int)Math.Round(feet.Y) - (int)Math.Round(cameraY);
-        if (x < -24 || x >= 504 || y < -6 || y >= 318) return;
+        if (x < -width / 2 || x >= 480 + width / 2 || y < -6 || y >= 318) return;
         if (rain)
         {
             int lamp = feet.X < 145 ? 52 : feet.X < 340 ? 242 : 416;
@@ -164,7 +167,7 @@ public partial class Street : Node2D
             for (int i = Math.Max(0, x - r); i <= Math.Min(479, x + r); i++)
                 frame.SetPixel(i, y + j, frame.GetPixel(i, y + j).Darkened(.56f));
         }
-        frame.BlendRect(strip, new Rect2I(pose * 48, row * 54, 48, 54), new Vector2I(x - 24, y - 47));
+        frame.BlendRect(strip, new Rect2I(pose * width, row * 54, width, 54), new Vector2I(x - width / 2, y - 47));
     }
     void Props()
     {
