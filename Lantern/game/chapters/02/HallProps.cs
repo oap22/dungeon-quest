@@ -48,15 +48,29 @@ internal sealed partial class RiverPaint
         Rect(x-5,y-49,3,9,Shade(c,26));Rect(x+2,y-49,3,9,Shade(c,-10));Rect(x-7,y-40,6,3,Shade(c,20));
         Rect(x-3,y-39,2,1,gold);Rect(x-6,y-31,12,2,gold);Rect(x-6,y-28,12,1,Shade(gold,-30));
     }
-    void Hearth(int x,int hot)
+    void Hearth(int x,int hot,bool flooded=false)
     {
         // Set into the wall. Coals light the floor in front.
         Rect(x-22,T-38,44,38,Ink);Rect(x-21,T-37,42,37,0x4d4049);Rect(x-21,T-37,42,2,0x8c7470);
         Rect(x-15,T-27,30,27,0x1d0f18);
-        for(int i=-14;i<14;i+=2){int h=7+Next(13);Rect(x+i,T-h,2,h,Shade(hot,-34));Rect(x+i,T-h*2/3,2,h*2/3,hot);Rect(x+i,T-h/3,2,h/3,0xffdf8a);}
+        if(flooded){
+            Rect(x-15,T-14,30,14,Shade(hot,-44));Rect(x-15,T-14,30,2,Shade(hot,40));
+            for(int i=0;i<6;i++)Rect(x-13+Next(20),T-11+i*2,6,1,Shade(hot,i%2*30-12));
+            Rect(x-3,T-27,6,14,Shade(hot,-14));Rect(x-2,T-27,2,14,Shade(hot,58));Rect(x-7,T-14,14,2,0xd8f6f0);
+        }else for(int i=-14;i<14;i+=2){int h=7+Next(13);Rect(x+i,T-h,2,h,Shade(hot,-34));Rect(x+i,T-h*2/3,2,h*2/3,hot);Rect(x+i,T-h/3,2,h/3,Shade(hot,70));}
         for(int i=-12;i<=12;i+=6)Rect(x+i,T-13,2,13,0x231821);
         Rect(x-18,T-30,36,3,0x6d5a5c);Rect(x-18,T-2,36,5,0x5b4a50);Rect(x-18,T-2,36,1,0x9a7a68);
         Wash(x,T+4,58,38,hot,.36);
+    }
+    // A channel runs beside each side wall and stops at the doors.
+    void Channels(int hot)
+    {
+        foreach(int x in new[]{L+3,R-11})foreach(var (a,b) in new[]{(T+22,92),(192,B-34)}){
+            Rect(x-2,a-1,12,b-a+2,Ink);Rect(x-2,a-1,1,b-a+2,0x8a6a66);
+            Rect(x,a+1,8,b-a-2,Shade(hot,-48));Rect(x+2,a+3,4,b-a-6,hot);
+            for(int y=a+5;y<b-6;y+=11)Rect(x+2+Next(2),y,3,5,Shade(hot,62));
+            Wash(x+4,(a+b)/2,24,(b-a)/2+8,hot,.26);
+        }
     }
     void Rack(int x,int blade)
     {
@@ -85,14 +99,14 @@ internal sealed partial class RiverPaint
         Rect(x+(d<0?-25:19),y-24,6,13,Ink);Rect(x+(d<0?-24:20),y-23,4,11,0x656c7b);Rect(x+(d<0?-24:20),y-23,4,2,0xa7adb6);
         Rect(x-6,y-23,2,11,0xa5834f);Rect(x+7,y-23,2,11,0xa5834f);
     }
-    void Bramble(int x,int y,int r)
+    void Bramble(int x,int y,int r,bool roses=true)
     {
         Ground(x+4,y+2,r+4,r/3+2,.55);
         for(int i=0;i<r;i++){
             int a=x+Next(r*2)-r,b=y-Next(r)-Math.Max(0,(r-Math.Abs(a-x))/2);
             Disc(a,b,7,5,0x1a2a2a);Disc(a,b-1,6,4,Shade(0x3d5c44,Next(16)-8));Rect(a-3,b-4,5,1,0x6b8c58);
         }
-        for(int i=0;i<r/2;i++){
+        for(int i=0;roses && i<r/2;i++){
             int a=x+Next(r*2-6)-r+3,b=y-3-Next(r);
             Disc(a,b,3,3,0x6e2b48);Disc(a,b-1,2,2,0xbb4f6d);Rect(a-1,b-2,2,1,0xf2a0aa);
         }
@@ -129,14 +143,7 @@ internal sealed partial class RiverPaint
                 foreach(int x in Bays)Hearth(x,0xe8622c);
                 Crate(6,B-9,30,12,0x6a5a5c);Barrel(50,B-7,0x6b4a3c,true);Crate(446,B-9,34,13,0x5f5358);
                 for(int i=0;i<3;i++)Rect(12+i*7,B-29,5,3,i==1?0xff9d48:0x9a7c78);
-                foreach(int x in new[]{L+3,R-11}){
-                    // A melt channel runs beside the wall and stops at each door.
-                    foreach(var (a,b) in new[]{(T+22,92),(192,B-34)}){
-                        Rect(x-1,a,10,b-a,Ink);Rect(x,a+1,8,b-a-2,0xa93a22);Rect(x+2,a+3,4,b-a-6,0xf07a30);
-                        for(int y=a+5;y<b-6;y+=11)Rect(x+2+Next(2),y,3,5,0xffd074);
-                        Rect(x-2,a,1,b-a,0x8a6a66);Wash(x+4,(a+b)/2,24,(b-a)/2+8,0xff7a30,.26);
-                    }
-                }
+                Channels(0xf07a30);
                 break;
             case "blackwake":
                 foreach(int x in Bays)Porthole(x,T-20,calm);

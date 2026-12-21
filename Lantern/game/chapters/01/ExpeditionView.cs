@@ -46,6 +46,7 @@ public partial class Room
             hallShell?.Dispose();
             var paint=new RiverPaint(View.Width,View.Height,107+hall.X*37+hall.Y*179,-View.Left,-View.Top).Shell(visit);
             if(visit.Challenge is SecretTrial)paint.Secret(visit);
+            if(visit.Challenge is RiverTrial)paint.Interior(visit);
             hallShell=paint.Bake();
             hallState=state;
         }

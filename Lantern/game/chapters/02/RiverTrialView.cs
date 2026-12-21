@@ -8,7 +8,7 @@ public partial class Room
         if(visit.Challenge is not RiverTrial t)return;
         string eye=t.Late?"d98eff":"ffd470";
         bool wood=visit.Temple.Door=="grove";
-        RiverInterior(wood);
+        RiverMotion(wood);
         if(t.Serpent){
             for(int i=0;i<4;i++){
                 var p=RiverTrial.Outlets[i];
@@ -27,17 +27,17 @@ public partial class Room
         }
         if(t.Alive && (t.Roots || t.Serpent) && t.Clock<t.Warning+.25f){
             // Sample the actual hit test along the boundary, including the safe strip.
-            for(int x=64;x<=416;x+=3)for(int y=56;y<=233;y+=3){
+            for(int x=Arena.Left;x<=Arena.Right;x+=3)for(int y=Arena.Top;y<=Arena.Bottom;y+=3){
                 if(!t.Threat(new V(x,y)))continue;
                 if(!t.Threat(new V(x-3,y)) || !t.Threat(new V(x+3,y)) ||
                    !t.Threat(new V(x,y-3)) || !t.Threat(new V(x,y+3)))
                     Box(x,y,2,2,t.Clock<t.Warning?"ffb950":"fff2a4");
             }
             var scatter=new Random(83);
-            for(int a=66;a<=416;a+=13)for(int b=56;b<=232;b+=13){
+            for(int a=Arena.Left+2;a<=Arena.Right;a+=13)for(int b=Arena.Top+2;b<=Arena.Bottom;b+=13){
                 int x=a+scatter.Next(5),y=b+scatter.Next(6);
                 int lean=scatter.Next(-5,6),length=scatter.Next(6,15);
-                if(y>233 || !t.Threat(new V(x,y)))continue;
+                if(y>Arena.Bottom || !t.Threat(new V(x,y)))continue;
                 bool rise=t.Clock>=t.Warning;
                 Oval(x,y,5,2,t.Roots?"202323":"371727");
                 string core=t.Serpent?t.Late?"ff89ea":"ff8537":"dcbc65";
@@ -137,8 +137,12 @@ public partial class Room
             }else RiverCreature(foe,t.Roots?i==1?"Rootling":"Spitter":visit.Chamber.Enemy,t);
         }
         if(t.Alive && (t.Roots || t.Serpent)){
-            Box(150,Foot(248),180,6,"191320");
-            Box(151,Foot(249),(int)(178*foes[0].Life/(t.Roots?8:6)),4,t.Opening>0?"f6ce60":"c34257");
+            // The prompt uses the rows below, so the bar sits just above it.
+            int top=Foot(238),life=(int)(178*foes[0].Life/(t.Roots?8:6));
+            string tone=t.Opening>0?"f6ce60":"c34257";
+            Box(149,top,182,9,"191320");Box(150,top+1,180,7,"6d5242");Box(151,top+2,178,5,"2a1c28");
+            Box(151,top+2,life,5,tone);Box(151,top+2,life,1,t.Opening>0?"fff0a8":"f0808a");
+            for(int d=0;d<2;d++){Diamond(149+d*181,top+4,"191320");Box(148+d*181,top+3,3,3,"e0b56a");}
         }
     }
 }
