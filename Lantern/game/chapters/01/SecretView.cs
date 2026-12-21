@@ -23,8 +23,6 @@ public partial class Room
             Box(142,62,196,8,"d2a55a");for(int i=0;i<6;i++)Oval(155+i*31,78,14,11,"bc8b35");
         }else if(visit.Temple.Door=="crystalabyss"){
             for(int i=0;i<8;i++){Box(72+i*42,62+(i%3)*43,11,45,"65d3db");Box(75+i*42,67+(i%3)*43,4,34,"e5ffff");}
-        }else if(visit.Temple.Door=="armory"){
-            for(int i=0;i<6;i++){Box(72+i*58,73,20,82,"514c55");Box(77+i*58,83,10,63,"c9b777");}
         }
         string hue=visit.Temple.Door switch{"burrow"=>"a4644b","thorncourt"=>"ad4567","blackwake"=>"2e8876",
             "crucible"=>"d76430","armory"=>"7b88a9","khepra"=>"9369a2",_=>"4798ba"};

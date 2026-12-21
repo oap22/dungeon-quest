@@ -219,6 +219,7 @@ public partial class Room
             if(lightning)frame.Wash(new Color(.81f,.91f,1),.24f);
             else frame.Wash(new Color(.05f,.06f,.16f),visit.Fallen*.061f);
         }
+        if(visit.Map==Visit.Place.Country && Stonework.Roofed(visit.Progress.Area))return;
         for(int i=0;i<187+visit.Fallen*224;i++){
             int fall=(int)(clock*(115+i%5*17));
             int y=Down(i*193+fall-cy);

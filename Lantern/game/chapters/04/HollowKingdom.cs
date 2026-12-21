@@ -3,7 +3,7 @@ using System;
 
 public partial class HollowKingdom:CountryLayer
 {
-    internal override Image Terrain(Visit visit,Image tree,Image meadow)=>Stonework.City(visit);
+    internal override Image Terrain(Visit visit,Image tree,Image meadow)=>Stonework.City(visit,tree);
 }
 
 public partial class Room
@@ -30,11 +30,12 @@ public partial class Room
             }
             return;
         }
-        if(t.Echo && t.Arc>0){
-            for(int y=56;y<230;y+=8)for(int x=65;x<415;x+=8)
+        var party=visit.Hero.Fight.Foes;
+        // Caelan leaves no foe behind once the chamber is cleared.
+        if(party.Length>0 && t.Echo && t.Arc>0){
+            for(int y=Arena.Top+5;y<Arena.Bottom;y+=8)for(int x=Arena.Left+1;x<Arena.Right;x+=8)
                 if(t.InEcho(new(x,y)))Diamond(x,y,"ff7149");
         }
-        var party=visit.Hero.Fight.Foes;
         if(hall.Guardian=="Caelan"){
             if(!visit.Progress.Armor && visit.Hero.Fight.Cleared)ItemIcons.Draw(frame,"armor",155,130);
         }
