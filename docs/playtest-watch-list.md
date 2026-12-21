@@ -26,3 +26,42 @@ Praised: the stag fight and its ending, the Gloamwing fight, the Rootling art an
 | The wheel turns before the fight is won. It should look corrupted or held by magic, then repaired. | Mill approach | Fixed in code 2026-12-21, replay to confirm. Glowing roots hold the wheel still until Aldren falls. |
 | The town looks almost the same after the fight. | Willowbrook | Fixed in code 2026-12-21, replay to confirm. Before: a dry channel and thin, grey crops. After: water, full wheat, sheaves, flags and more villagers. |
 | The drawbridge and the way to the next area are hard to find. Owen suggests going east. | Willowbrook | Fixed in code 2026-12-21, replay to confirm. The drawbridge now stands at the east end of the market road. It comes down after the first dream. A signpost and Bram point to it. |
+
+## Second playtest by Owen, 2026-12-21: Chapter I and the Weald
+
+Played on commit `e1a3100`. Praised: the Briar Knight fight. Keep it.
+
+### Decided by Owen
+
+- More items, with clear explanations. About one item and one buff per dungeon, two pickups at most.
+- After the first dungeon, the merchant (Oswin) takes back the rusty sword and shield and gives a warrior sword and shield. The new sword does 2 damage where the old one did 1.
+- The drawbridge goes directly east, off the right side of town. It visibly comes down. It must not look like a wall.
+- Merge `art/bigger-world` into `main` locally only after Owen plays and approves. No push.
+
+### Problems
+
+| Problem | Where | Area | Status |
+|---|---|---|---|
+| It is unclear when sleep starts, and the dream comes too fast. Show the stairs, the room and lying down, or say it in dialogue. Fade the dream in. | Willow & Wheat | Town | Open |
+| Resting at an inn is unclear. Go in and come out, or fade and show the day. | Every inn | Town | Open |
+| The drawbridge looks like a wall. | Willowbrook | Town | Open |
+| Something like a fence is attached to the well. | Willowbrook | Town | Open |
+| The groceries on the street look wrong. | Willowbrook, Elderhollow | Town | Open |
+| The barrier to the Peaks looks poor and the hero can walk past it. | Trade Road | Weald | Open |
+| The upper road looks open but is blocked. | Trade Road | Weald | Open |
+| The question marks in the talk with Elowen look wrong. | Elderhollow | Weald | Open |
+| The map shows only the current view. Show a wider area. | Map page | Weald | Open |
+| Rowan does not say what Tobin planted. | Deepwood | Weald | Open |
+| The eyes in the tree should talk and give ominous hints. | Weald | Weald | Open |
+| Trees overlap the stump with the eyes. | Weald | Weald | Open |
+| The stair in the ground gives no reply. It is the shut entrance to the Court of Thorns. | Deepwood | Weald | Open |
+| Few people to talk to, so the next goal is unclear. | Weald | Weald | Open |
+| Equal potions do not stack. | Inventory | Items | Open |
+| The map does not show over the head when taken. | Elder Sanctum | Items | Open |
+| Gold and chests are absent or hard to see. | Elder Sanctum | Items | Open |
+| Fountain, Ember Lantern, Thorns, braziers and Inscription explain nothing. All use the same green gem. | Elder Sanctum | Items | Open |
+| The inventory does not describe items and buffs well. | Inventory | Items | Open |
+| The Ember Lantern is too strong. Enemies back away and do nothing. | Elder Sanctum | Items | Open |
+| Enemies drop nothing. Some should drop health. | Elder Sanctum | Items | Open |
+| The archer shoots fireballs and does not face the hero. Use arrows. | Archive | Items | Open |
+| The inscription stand has no collision. | Archive | Items | Open |
