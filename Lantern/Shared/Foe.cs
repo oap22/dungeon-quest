@@ -16,10 +16,13 @@ public sealed class Foe
     public int Facing = 4;
     public float Attack, Flash;
     public bool HeavyHit, HitThisSwing;
+    public int Poison;
+    public float PoisonTime;
+    public float SlowTime;
 
     internal bool Valid(int maxLife) =>
         Encounter.Inside(Enemy) == Enemy && Recoil.LengthSquared() <= 257 &&
-        Facing is >= 0 and < 8 && Life >= 0 && Life <= maxLife &&
+        Facing is >= 0 and < 8 && Life >= 0 && Life <= maxLife && Poison is >= 0 and <= 3 && PoisonTime is >= 0 and <= 1 && SlowTime is >= 0 and <= 3 &&
         Attack >= 0 && Attack <= Encounter.Windup + Encounter.Recovery &&
         Flash is >= 0 and <= .16f;
 }
