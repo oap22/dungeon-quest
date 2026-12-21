@@ -28,15 +28,38 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
             var d=new Vector2(x,y)-Feet;
             if(d.Length()<1.1f)return;
             Tick(Vector2.Normalize(d));
+            if(Game.Chamber==null && !Game.Locked){
+                if(Math.Abs(Feet.Y-99)<1)View("north");
+                if(Math.Abs(Feet.Y-380)<1)View("south");
+                if(Math.Abs(Feet.X-190)<1 || Math.Abs(Feet.X-620)<1)View(Feet.X<410?"west":"east");
+            }
         }
         Check(Game.Locked,"walk to "+x+","+y);
         Finish();
+    }
+    // Observe the existing route without adding steps or changing the save.
+    readonly System.Collections.Generic.HashSet<string> seen=new();
+    void View(string phase)
+    {
+        if(Game.Current?.Chapter!=2)return;
+        string id=(Game.Chamber?.Name.Replace(' ','-')??P.Area)+"-"+phase+"-"+P.Victories.Length;
+        if(seen.Add(id))capture(Game,id);
     }
     void Door(char direction)
     {
         bool inside=Game.Chamber!=null;
         string from=P.Area;
+        View("entry");
         if(inside)Walk(240,145);else Walk(410,260);
+        View("center");
+        if(Game.Current?.Settlement==true && seen.Add(P.Area+"-tour-"+P.Victories.Length)){
+            var original=Game;
+            Game=Visit.Resume(Game.Save());
+            Walk(410,260);Walk(307,329);View("market");
+            Walk(410,260);Walk(166,251);View("lodge");
+            Walk(410,260);Walk(627,251);View("workshop");
+            Game=original;
+        }
         switch(direction){
             case 'N':Walk(inside?240:410,0);break;
             case 'S':Walk(inside?240:410,520);break;
@@ -48,6 +71,7 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
     void Route(string route){foreach(char door in route)Door(door);}
     void Claim()
     {
+        View("reward");
         Walk(240,131);
         Tick(talk:true);
         Check(Game.Has(Game.Chamber.Object),"pickup "+Game.Chamber.Object);
@@ -67,6 +91,7 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         var trial=(RiverTrial)Game.Challenge;
         var battle=Game.Hero.Fight;
         int deaths=P.Deaths;
+        View("encounter");
         if(trial.Roots || trial.Serpent)capture(Game,Game.Chamber.Enemy+trial.Rank);
         for(int i=0;i<5400 && !battle.Cleared;i++){
             Check(deaths==P.Deaths && P.Area==area,"defeat or exit");
@@ -101,9 +126,17 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
                 if(Game.Gear.Item(21)=="")Tick(Vector2.Normalize(delta));
                 Tick(attack:true);
             }else Tick(move,use,false,block,battle.Shot is {Reflected:false} bolt?-bolt.Direction:foe.Enemy-Feet);
+            if(trial.Roots || trial.Serpent){
+                if(trial.Clock>=trial.Warning && trial.Clock<trial.Warning+.18f)View("strike");
+                if(trial.Opening>0)View("opening");
+                if(i%15==0 && trial.Cycle==0)View("cycle-"+i);
+                if(trial.Cycle==1)View("repeat");
+            }else if(foe.Attack>1.65f)View("tell");
+            else if(foe.Attack>1.1f)View("strike");
             if((i==60 || i==105) && (trial.Roots || trial.Serpent))
                 capture(Game,Game.Chamber.Enemy+trial.Rank+(i==60?"-tell":"-impact"));
         }
+        View("cleared");
         Check(battle.Cleared && deaths==P.Deaths && P.Area==area,"combat");
         Finish();
     }
@@ -111,6 +144,7 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
     void Rest()
     {
         Walk(410,260);Walk(346,219);
+        View("inn");
         Check(Game.Target=="Inn","inn sign");
         Tick(talk:true);Tick(talk:true);Finish();
         Check(Game.Hero.Hearts==StreetRun.MaxHearts,"inn healing");
@@ -175,6 +209,7 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
     }
     internal void Play(bool westFirst)
     {
+        View("arrival");
         Route("NNN");Scout();
         Route("SSEEEENN");Scout();
         Route("S");Rest();Route("WWWW");Rest();
