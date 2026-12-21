@@ -4,6 +4,7 @@ using System.IO;
 
 public partial class Room
 {
+    partial void CheckThirdPeers(string directory);
     partial void CheckPeers(string directory)
     {
         var start=visit;
@@ -20,6 +21,7 @@ public partial class Room
             visit=Visit.Resume(File.ReadAllText(slot));
             GD.Print("PASS early visits, maps, wings, pickups, reload, "+string.Join(", ",visit.Progress.Victories));
         }
+        CheckThirdPeers(directory);
         visit=start;
     }
 }
