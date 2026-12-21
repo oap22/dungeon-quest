@@ -15,6 +15,14 @@ for (int i = 0; i < 8; i++)
     s.Step(Vector2.Zero, false, 1f / 60);
     Check(!s.Moving && s.Facing == i);
 }
+var filter = new StickFilter();
+Check(filter.Read(new(.24f, 0)) == Vector2.Zero);
+for (int frame = 0; frame < 120; frame++)
+    Check(filter.Read(new(.85f, frame % 2 == 0 ? .08f : -.08f)) == Vector2.UnitX);
+Check(filter.Read(new(.22f, 0)) == Vector2.UnitX);
+Check(filter.Read(-Vector2.UnitX) == -Vector2.UnitX);
+Check(filter.Read(new(.17f, 0)) == Vector2.Zero);
+Check(Vector2.Distance(filter.Read(Vector2.One), Vector2.Normalize(Vector2.One)) < .001f);
 var game = new StreetRun();
 void Walk(int x, int y, int ticks) { for (int j = 0; j < ticks; j++) game.Step(new(x, y), false, 1f / 60); }
 void Use() => game.Step(Vector2.Zero, true, 1f / 60);

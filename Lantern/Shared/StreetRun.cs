@@ -24,6 +24,13 @@ public sealed class StreetRun
     public bool Moving { get; private set; }
     public float Travel { get; private set; }
     public float Clock { get; private set; }
+    public const int MaxHearts = 3;
+    public int Hearts { get; private set; } = MaxHearts;
+    public void ChangeHealth(int delta) => Hearts = Math.Clamp(Hearts + delta, 0, MaxHearts);
+    bool keeperSpeaking;
+    public string SpeakerName => Village?.Speaker?.Name ??
+        (keeperSpeaking && messageTime > 0 && !Won ? "Keykeeper" : "");
+    public string Speech => Village?.Speaker?.Line ?? message;
     public float Rate = 1;
     float held, messageTime, heading, poseAngle;
     const float Octant = MathF.PI / 4;
@@ -42,7 +49,7 @@ public sealed class StreetRun
         Near(Keeper) ? "A / E   Talk to the Keykeeper" :
         Open ? "Reach the flag  >" : HasKey ? "Open the gate  >" : "<  Find the chest";
 
-    void Say(string text) { message = text; messageTime = 1.6f; }
+    void Say(string text, bool keeper = false) { keeperSpeaking = keeper; message = text; messageTime = 1.6f; }
     internal bool CanStand(Vector2 p)
     {
         if (Village != null) return Village.Clear(p);
@@ -52,7 +59,7 @@ public sealed class StreetRun
         return Vector2.DistanceSquared(p, Keeper) > 110;
     }
     internal SaveGame.Player Capture() => new(Feet, Facing, HasKey, Open, Won, Moving, Travel, Clock,
-        Rate, held, messageTime, heading, poseAngle, message);
+        Rate, held, messageTime, heading, poseAngle, message, Hearts, keeperSpeaking);
 
     internal void RestoreState(SaveGame.Player state)
     {
@@ -70,6 +77,8 @@ public sealed class StreetRun
         heading = state.Heading;
         poseAngle = state.PoseAngle;
         message = state.Message;
+        Hearts = state.Hearts;
+        keeperSpeaking = state.KeeperSpeaking;
     }
 
     public void Step(Vector2 input, bool use, float dt)
@@ -83,7 +92,7 @@ public sealed class StreetRun
         {
             if (Near(Chest) && !Open && !HasKey) { HasKey = true; Say("Brass key found"); }
             else if (AtGate && HasKey) { Open = true; HasKey = false; Say("Gate open"); }
-            else if (Near(Keeper)) Say(Open ? "Follow the pennant east." : HasKey ? "Take the key east." : "Check the chest by the forge.");
+            else if (Near(Keeper)) Say(Open ? "Follow the pennant east." : HasKey ? "Take the key east." : "Check the chest by the forge.", keeper: true);
         }
         if (input.LengthSquared() < StickDeadZoneSquared) { held = 0; return; }
         UpdateHeading(input, dt);

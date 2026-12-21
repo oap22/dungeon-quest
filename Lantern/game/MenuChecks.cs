@@ -54,6 +54,19 @@ public partial class Street
     async void CaptureMenus(string output)
     {
         SetPhysicsProcess(false);
+        saveRoot = Path.Combine(Path.GetTempPath(), "dq-preview-" + Guid.NewGuid().ToString("N"));
+        gear.Equip(1);
+        for (int n = 0; n < 27; n++)
+        {
+            run.Step(new System.Numerics.Vector2(1, -1), false, 1f / 60);
+            Follow(.14f);
+        }
+        interact = true;
+        _PhysicsProcess(1.0 / 60);
+        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        using (var talk = GetViewport().GetTexture().GetImage())
+            talk.SavePng(Path.Combine(output, "Talk.png"));
+        SaveGame.Write(SlotFile(0), new(run, gear, rain, camera, cameraY));
         Pause(true);
         for (int i = 0; i < 80; i++)
         {

@@ -56,9 +56,16 @@ public partial class Street
     {
         bool town = run.Village != null;
         float x = town ? Math.Clamp(run.Feet.X - 240, 0, Town.Width - 480) : Math.Clamp(run.Feet.X - 355, 0, 120);
-        float y = town ? Math.Clamp(run.Feet.Y - 210, 0, Town.Height - 270) : 0;
-        camera = Mathf.Lerp(camera, x, blend);
-        cameraY = Mathf.Lerp(cameraY, y, blend);
+        float y = town ? Math.Clamp(run.Feet.Y - 200, 0, Town.Height - 270) : 0;
+        // Keep small corrections inside a quiet area. Jump directly on map changes.
+        float Track(float current, float target)
+        {
+            if (blend == 1) return target;
+            float error = target - current;
+            return current + (error - Math.Clamp(error, -3f, 3f)) * blend;
+        }
+        camera = Track(camera, x);
+        cameraY = Track(cameraY, y);
     }
     void SaveOverview()
     {

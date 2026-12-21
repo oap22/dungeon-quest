@@ -67,6 +67,7 @@ public sealed class Town
     // Keep the generator's single state word so a reload preserves the next destination.
     uint randomState;
     Resident speaking;
+    public Resident Speaker => speaking;
     float conversation;
     internal int SpeakingIndex => speaking == null ? -1 : Array.IndexOf(People, speaking);
     internal float Conversation => conversation;

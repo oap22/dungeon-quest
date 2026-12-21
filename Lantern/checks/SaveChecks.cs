@@ -13,10 +13,17 @@ public static class SaveChecks
             string file = Path.Combine(dir, "slot.json");
             var run = new StreetRun(new Town(83)) { Rate = 1.4f };
             for (int i = 0; i < 170; i++) run.Step(i % 60 < 35 ? Vector2.UnitX : Vector2.UnitY, i % 47 == 0, 1f / 60);
+            run.ChangeHealth(-1);
             var bag = new Inventory();
             Require(bag.Equip(0), "equip axe");
             SaveGame.Write(file, new(run, bag, true, 321.5f, 14));
             var (loaded, inventory, rain, camera, cameraY) = SaveGame.Read(file);
+            Require(loaded.Hearts == 2, "health round trip");
+            var oldSave = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file));
+            oldSave["Hero"].AsObject().Remove("Hearts");
+            oldSave["Hero"].AsObject().Remove("KeeperSpeaking");
+            File.WriteAllText(file, oldSave.ToJsonString());
+            Require(SaveGame.Read(file).Run.Hearts == StreetRun.MaxHearts, "older saves start healthy");
             Require(inventory.Item(20) == "axe" && rain && camera == 321.5f && cameraY == 14, "metadata round trip");
             Require(loaded.Feet == run.Feet && loaded.Facing == run.Facing && loaded.Clock == run.Clock && loaded.Travel == run.Travel && loaded.Rate == run.Rate, "player round trip");
             for (int i = 0; i < 600; i++)

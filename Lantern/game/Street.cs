@@ -48,6 +48,12 @@ public partial class Street : Node2D
         AddChild(new Sprite2D { Centered = false, Texture = screen, TextureFilter = TextureFilterEnum.Nearest });
         status = Caption(4);
         help = Caption(250);
+        status.Position = new Vector2(65, 6);
+        speaker = Caption(0);
+        speaker.AddThemeColorOverride("font_color", Color.FromHtml("ffce73"));
+        speech = Caption(0);
+        speech.AddThemeFontSizeOverride("font_size", 11);
+        speaker.Visible = speech.Visible = false;
         saveRoot = ProjectSettings.GlobalizePath("user://saves");
         string poses = OS.GetEnvironment("LANTERN_POSES");
         if (poses != "") { CaptureGear(poses); return; }
@@ -98,20 +104,22 @@ public partial class Street : Node2D
         if (Button(e, JoyButton.RightShoulder, Key.Equal)) rate = Math.Min(1.8f, rate + .1f);
         if (!paused && Button(e, JoyButton.A, Key.E)) interact = true;
     }
-    static V ReadDirection()
+    readonly StickFilter stickFilter = new();
+    V ReadDirection()
     {
         static int Down(Key a, Key b) => Input.IsKeyPressed(a) || Input.IsKeyPressed(b) ? 1 : 0;
         var keys = new V(Down(Key.D, Key.Right) - Down(Key.A, Key.Left), Down(Key.S, Key.Down) - Down(Key.W, Key.Up));
-        if (keys != V.Zero) return keys;
+        if (keys != V.Zero) { stickFilter.Read(V.Zero); return keys; }
+        V strongest = V.Zero;
         foreach (int id in Input.GetConnectedJoypads())
         {
             int Press(JoyButton b) => Input.IsJoyButtonPressed(id, b) ? 1 : 0;
             var pad = new V(Press(JoyButton.DpadRight) - Press(JoyButton.DpadLeft), Press(JoyButton.DpadDown) - Press(JoyButton.DpadUp));
-            if (pad != V.Zero) return pad;
+            if (pad != V.Zero) { stickFilter.Read(V.Zero); return pad; }
             var stick = new V(Input.GetJoyAxis(id, JoyAxis.LeftX), Input.GetJoyAxis(id, JoyAxis.LeftY));
-            if (stick.LengthSquared() >= StreetRun.StickDeadZoneSquared) return stick;
+            if (stick.LengthSquared() > strongest.LengthSquared()) strongest = stick;
         }
-        return V.Zero;
+        return stickFilter.Read(strongest);
     }
     public override void _PhysicsProcess(double dt)
     {
@@ -146,7 +154,7 @@ public partial class Street : Node2D
     }
     void Actor(Image strip, int pose, V feet, int row = 0, int width = 48)
     {
-        int x = (int)Math.Round(feet.X) - (int)Math.Round(camera), y = (int)Math.Round(feet.Y) - (int)Math.Round(cameraY);
+        int x = (int)Math.Round(feet.X - camera), y = (int)Math.Round(feet.Y - cameraY);
         if (x < -width / 2 || x >= 480 + width / 2 || y < -6 || y >= 318) return;
         if (rain)
         {
@@ -198,6 +206,7 @@ public partial class Street : Node2D
         if (run.Village != null) RenderTown(offset);
         else RenderStreet(offset);
         Weather(offset);
+        DrawHud();
     }
     void RenderStreet(int offset)
     {
@@ -226,7 +235,7 @@ public partial class Street : Node2D
             int x = Mathf.PosMod(i * 113 - offset, 460) + 10, y = 186 + i * 23 % 80;
             if (run.Village != null)
             {
-                y = Mathf.PosMod(i * 73 - (int)cameraY, 270);
+                y = Mathf.PosMod(i * 73 - (int)Math.Round(cameraY), 270);
                 if (!Town.Street(new V(offset + x, cameraY + y))) continue;
             }
             foreach (int side in new[] { -1, 1 })
