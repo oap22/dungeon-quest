@@ -34,7 +34,7 @@ public partial class Room
         }
         bool eruption=t.King && t.Mark!=default && t.Time is >=1.25f and <1.41f && t.Warning==0 && (t.Phase!=4 || t.Active);
         if(t.Warning>0 || eruption){
-            for(int x=68;x<416;x+=8)for(int y=60;y<233;y+=8)
+            for(int x=Arena.Left+4;x<Arena.Right;x+=8)for(int y=Arena.Top+1;y<Arena.Bottom;y+=8)
                 if(t.Threat(new(x,y))){
                     if(eruption){
                         int h=2+(x*7+y*11)%13;
@@ -81,7 +81,7 @@ public partial class Room
         int b=y+(int)(Math.Sin(clock*3)*2);
         const string ink="180f25",gold="e4a249";
         string light=flash?"fffdf0":trial.Warning>0?"ff7854":"ffdc89";
-        Oval(x,y,19,5,ink);
+        Loom(x,y,19,58);
         if(trial.Phase>=3){
             // Seven fragments of the seal, released as the last circuit turns.
             for(int j=trial.Phase==4?trial.Index:0;j<7;j++){
@@ -93,11 +93,18 @@ public partial class Room
                 Oval(u,v,5,6,ink);Diamond(u,v,light);
             }
         }
+        // The hem of the robe drags on the seal and keeps his weight on it.
+        for(int j=0;j<7;j++){
+            int w=17+j-(j==6?3:0);
+            Box(x-w,y-5+j,2*w+1,1,ink);
+            if(j<5){Box(x-w+2,y-5+j,2*w-4,1,"512442");Box(x-w+2,y-5+j,w,1,"793047");Box(x-w+3,y-5+j,4,1,"9c4a5e");}
+            if(j==4)Box(x-w+2,y-1,2*w-4,1,gold);
+        }
         for(int i=-18;i<=18;i++){
-            int h=35-Math.Abs(i)/2;
-            Box(x+i,b-h,1,h-3-Math.Abs(i%5),ink);
-            Box(x+i,b-h+3,1,h-12,i%6==0?"34213f":Math.Abs(i)<8?"793047":"512442");
-            if(Math.Abs(i)==8 || Math.Abs(i)==16)Box(x+i,b-h+3,1,h-12,gold);
+            int h=35-Math.Abs(i)/2,n=y-8-b+h;
+            Box(x+i,b-h,1,n+3,ink);
+            Box(x+i,b-h+3,1,n,Math.Abs(i)==18?ink:i%6==0?"34213f":Math.Abs(i)<8?"793047":"512442");
+            if(Math.Abs(i)==8 || Math.Abs(i)==16)Box(x+i,b-h+3,1,n,gold);
         }
         for(int d=-1;d<=1;d+=2){
             int u=x+d*23,v=b-(trial.Warning>0?39:19);
