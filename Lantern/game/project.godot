@@ -1,6 +1,6 @@
 config_version=5
 [application]
-config/name="Dungeon Quest · Lantern Rain II"
+config/name="Dungeon Quest · Lantern Rain"
 run/main_scene="res://Street.tscn"
 [display]
 window/size/viewport_width=480

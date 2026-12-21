@@ -4,7 +4,7 @@ using V = System.Numerics.Vector2;
 
 public partial class Street : Node2D
 {
-    StreetRun run = new();
+    StreetRun run = new(new Town());
     readonly Image[] jog=new Image[8], idle=new Image[8];
     Image backdrop, storm, keeper, frame;
     ImageTexture screen;
@@ -37,6 +37,8 @@ public partial class Street : Node2D
         backdrop=LoadArt("shops");
         storm=Storm.Shade(backdrop);
         keeper=LoadArt("keeper");
+        LoadTown();
+        Follow(1);
         frame=Image.CreateEmpty(480,270,false,Image.Format.Rgba8);
         screen=ImageTexture.CreateFromImage(frame);
         AddChild(new Sprite2D { Centered=false,Texture=screen,TextureFilter=TextureFilterEnum.Nearest });
@@ -45,16 +47,17 @@ public partial class Street : Node2D
         capture=OS.GetEnvironment("LANTERN_CAPTURE");
         if (!string.IsNullOrEmpty(capture)) {
             // Same 60 Hz simulation as the interactive run, sampled at 35 fps.
+            SaveOverview();
             int step=0;
             for(int i=0;i<245;i++) {
                 while (step <= i*60/35) {
                     V dir = step switch {
-                        < 42 => -V.UnitX, < 88 => V.UnitX, < 118 => new V(1,-1),
-                        < 154 => V.One, < 239 => V.UnitX, < 274 => new V(1,-1),
-                        < 310 => new V(-1,1),
-                        _ => -V.UnitX
+                        < 28 => V.UnitY, < 280 => V.UnitX,
+                        < 325 => new V(1,-1), < 378 => V.UnitX,
+                        _ => V.Zero
                     };
                     run.Step(dir,false,1f/60);
+                    Follow(.14f);
                     step++;
                 }
                 Render();
@@ -69,6 +72,7 @@ public partial class Street : Node2D
         e is InputEventJoypadButton j && j.Pressed && j.ButtonIndex==pad ||
         e is InputEventKey k && k.Pressed && !k.Echo && k.Keycode==key;
     public override void _Input(InputEvent e) {
+        if (Button(e,JoyButton.Back,Key.Tab)) switchMap=true;
         if (Button(e,JoyButton.Start,Key.Escape)) paused=!paused;
         if (Button(e,JoyButton.B,Key.Backspace)) paused=false;
         if (Button(e,JoyButton.Y,Key.R)) restart=true;
@@ -91,37 +95,45 @@ public partial class Street : Node2D
         return V.Zero;
     }
     public override void _PhysicsProcess(double dt) {
-        if(restart) { run=new(); camera=0; restart=paused=interact=false; }
+        if(restart || switchMap) {
+            bool town=(run.Village!=null) != switchMap;
+            run=new(town?new Town(Random.Shared.Next()):null);
+            Follow(1);
+            switchMap=restart=paused=interact=false;
+        }
         run.Rate=rate;
         if(!paused) run.Step(ReadDirection(),interact,(float)dt);
         interact=false;
-        camera=Mathf.Lerp(camera,Math.Clamp(run.Feet.X-355,0,120),.14f);
+        Follow(.14f);
         Render();
         screen.Update(frame);
         status.Text=paused?"Paused   ·   Menu / Esc to resume":run.Hint;
-        help.Text=$"{(Input.GetConnectedJoypads().Count>0?"Stick / D-pad    Y retry    X rain    LB/RB":"WASD / arrows    R retry    T rain    −/+")}  speed {rate:P0}";
+        help.Text=$"{(Input.GetConnectedJoypads().Count>0?"Stick / D-pad    Y retry    X rain    LB/RB":"WASD / arrows    R retry    T rain    −/+")}  speed {rate:P0}    View / Tab   {(run.Village==null?"Town":"V5")}";
     }
     void Box(int x,int y,int w,int h,string color) {
         var rect=new Rect2I(x-(int)Math.Round(camera),y,w,h).Intersection(new Rect2I(0,0,480,270));
         if(rect.HasArea()) frame.FillRect(rect,Color.FromHtml(color));
     }
-    void Actor(Image strip,int pose,V feet) {
-        int x=(int)Math.Round(feet.X-camera),y=(int)Math.Round(feet.Y);
+    void Actor(Image strip,int pose,V feet,int row=0) {
+        int x=(int)Math.Round(feet.X)-(int)Math.Round(camera),y=(int)Math.Round(feet.Y)-(int)Math.Round(cameraY);
+        if(x < -24 || x>=504 || y < -6 || y>=318)return;
         if (rain) {
             int lamp=feet.X<145 ? 52 : feet.X<340 ? 242 : 416;
             float slope=Math.Clamp((feet.X-lamp)/65f,-1,1);
             for(int j=1;j<=10;j++) {
+                if(y+j<0 || y+j>=270)continue;
                 int cx=x+(int)(slope*j), r=j<4?6:4;
                 for(int i=Math.Max(0,cx-r);i<=Math.Min(479,cx+r);i++)
                     frame.SetPixel(i,y+j,frame.GetPixel(i,y+j).Darkened(.43f-.024f*j));
             }
         }
         for(int j=-3;j<=3;j++) {
+            if(y+j<0 || y+j>=270)continue;
             int r=(int)(12*Math.Sqrt(1-j*j/13.0));
             for(int i=Math.Max(0,x-r);i<=Math.Min(479,x+r);i++)
                 frame.SetPixel(i,y+j,frame.GetPixel(i,y+j).Darkened(.56f));
         }
-        frame.BlendRect(strip,new Rect2I(pose*48,0,48,54),new Vector2I(x-24,y-47));
+        frame.BlendRect(strip,new Rect2I(pose*48,row*54,48,54),new Vector2I(x-24,y-47));
     }
     void Props() {
         // Brass-bound chest and lock.
@@ -145,6 +157,11 @@ public partial class Street : Node2D
     void Render() {
         tick=(int)(run.Clock*35);
         int offset=(int)Math.Round(camera);
+        if(run.Village!=null) RenderTown(offset);
+        else RenderStreet(offset);
+        Weather(offset);
+    }
+    void RenderStreet(int offset) {
         frame.BlitRect(rain?storm:backdrop,new Rect2I(offset,0,480-offset,270),Vector2I.Zero);
         if(offset>0) {
             frame.BlitRect(rain?storm:backdrop,new Rect2I(0,0,offset,270),new Vector2I(480-offset,0));
@@ -153,18 +170,22 @@ public partial class Street : Node2D
                 for(int x=480;x<600;x+=18) Box(x,y,17,9,rain?((x+y)%4==0?"24304b":"202940"):((x+y)%4==0?"37435a":"31394c"));
             Box(488,174,112,6,"151e2e");
         }
-        void Hero()=>Actor(run.Moving?jog[run.Facing]:idle[run.Facing],
-            run.Moving?(int)Math.Round(run.Travel/1.5f)%24:(int)(run.Clock*12)%48,run.Feet);
-        if(run.Feet.Y<198) Hero();
+        if(run.Feet.Y<198) DrawHero();
         Actor(keeper,(int)(run.Clock*12)%48,StreetRun.Keeper);
-        if(run.Feet.Y>=198 && run.Feet.Y<215) Hero();
+        if(run.Feet.Y>=198 && run.Feet.Y<215) DrawHero();
         Props();
-        if(run.Feet.Y>=215) Hero();
+        if(run.Feet.Y>=215) DrawHero();
+    }
+    void Weather(int offset) {
         if(!rain) return;
         for(int i=0;i<35;i++) {
             int age=(tick+i*13)%37;
             if(age>10) continue;
             int x=Mathf.PosMod(i*113-offset,460)+10, y=186+i*23%80;
+            if(run.Village!=null) {
+                y=Mathf.PosMod(i*73-(int)cameraY,270);
+                if(!Town.Street(new V(offset+x,cameraY+y)))continue;
+            }
             foreach(int side in new[]{-1,1}) {
                 int px=x+side*(age/2+1);
                 frame.SetPixel(px,y,frame.GetPixel(px,y).Lightened(.23f-age*.02f));
@@ -179,6 +200,15 @@ public partial class Street : Node2D
         }
     }
     void Smoke() {
+        for(int i=0;i<480;i++){
+            run.Step(i<28?V.UnitY:V.UnitX,false,1f/60);
+            Follow(.14f);
+            if(i%8==0)Render();
+        }
+        if(run.Feet.X<700)throw new Exception("Town crossing");
+        _Input(new InputEventJoypadButton { ButtonIndex=JoyButton.Back,Pressed=true });
+        _PhysicsProcess(1.0/60);
+        if(run.Village!=null)throw new Exception("Map switch");
         foreach(var button in new[]{JoyButton.A,JoyButton.Y,JoyButton.X,JoyButton.Start,JoyButton.B,JoyButton.RightShoulder})
             _Input(new InputEventJoypadButton { ButtonIndex=button,Pressed=true });
         if(!interact || !restart || rain || paused || rate<1.09f) throw new Exception("Xbox buttons");

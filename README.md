@@ -4,7 +4,7 @@ A traveller walks into town in the rain. A stranger in the tavern promises treas
 
 Dungeon Quest is a solo, top-down action RPG and a reinforcement learning environment. The campaign is handcrafted. The research question is whether an agent can learn in generated adventures and finish that campaign without seeing it during training.
 
-**Current state** — The [V5 movement playtest](Lantern/README.md) includes the rainy street, an eight-way run, the key chest, a gate and a flag.
+**Current state** — The [playable town](Lantern/README.md) has three streets, 15 buildings and 17 residents. Press View or Tab to revisit the V5 key and gate course.
 
 ## Start here
 
