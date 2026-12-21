@@ -13,6 +13,8 @@ public sealed partial class Visit
         public int Deaths {get;set;}
         public bool RootsClear {get;set;}
         public string[] Victories {get;set;}=Array.Empty<string>();
+        public bool RegionMap {get;set;}
+        public bool FirstDream {get;set;}
         public bool Spring {get;set;}
         public bool Mudbell {get;set;}
         public bool VaultClear {get;set;}
@@ -31,6 +33,7 @@ public sealed partial class Visit
         if(Progress.Health is <=0 or >StreetRun.MaxHearts || Progress.Deaths<0 || Progress.BankClears is <0 or >7 || Progress.MillVisits is <0 or >63 ||
            Progress.Victories==null || Progress.Victories.Length>1 ||
            AldrenFallen && (Progress.Victories[0]!="Aldren" || !Mill.Map) ||
+           Progress.FirstDream && !Progress.RegionMap || Progress.RegionMap && !Progress.Spring ||
            Progress.Spring && !AldrenFallen ||
            Progress.VaultClear && !Progress.Mudbell ||
            !Mill.Map && (Progress.Mudbell || Progress.GalleryClear))

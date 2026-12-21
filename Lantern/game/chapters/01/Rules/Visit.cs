@@ -10,7 +10,7 @@ public sealed partial class Visit
     }
 
     public enum Place { Bridge, Green, Inn, Mill, Store, Bakery, Apothecary, Riverside }
-    public enum Beat { Arrival, Splash, NellaApproach, Greeting, Part, Free, Wave, Approach, Look, Hold, Return, Depart }
+    public enum Beat { Arrival, Splash, NellaApproach, Greeting, Part, Free, Wave, Approach, Look, Hold, Return, Depart, FirstDream }
     public Place Map { get; private set; }
     public Beat Scene { get; private set; }
     public Vector2 Feet { get; private set; }=new(53,235);
@@ -47,7 +47,7 @@ public sealed partial class Visit
                 if(Near(431,122,31))return "Wheat";
             }
             if(Map==Place.Inn){
-                if(!Quest && Near(600,132,39))return "Stranger";
+                if(GuestInBooth && Near(600,132,39))return "Stranger";
                 if(Near(240,130))return "Bram";
                 if(Near(240,349,37))return "Door";
             }
@@ -220,6 +220,9 @@ public sealed partial class Visit
         Time+=dt;
         float blend=1-MathF.Exp(-dt*8);
         switch(Scene){
+            case Beat.FirstDream:
+                if(Time>=7 || talk && Time>1.5f)FinishDream();
+                return;
             case Beat.Arrival:
                 Move(new(Math.Min(406,Feet.X+dt*83),235));
                 Follow(blend);
@@ -363,7 +366,7 @@ public sealed partial class Visit
             foreach(var guest in patrons)if(Contact(p,guest))return;
             if(Contact(p,new(324,ServerY)))return;
         }else if(Map==Place.Bridge){
-            if(Contact(p,new(491,254)))return;
+            if(Contact(p,new(491,254)) || AldrenFallen && Contact(p,new(453,254)))return;
         }else if(Map==Place.Green){
             if(p.X>=240 && p.X<=282 && p.Y>=550)return;
             foreach(var resident in residents)if(Contact(p,resident))return;

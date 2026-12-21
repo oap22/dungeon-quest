@@ -98,11 +98,25 @@ public partial class Room
                 if(walking)row+=1+step/12;
                 Actor("05",(int)Math.Round(feet.X),(int)Math.Round(feet.Y),row,walking?step%12:-1);
             }
+            if(visit.AldrenFallen){
+                lift=(int)(16*Math.Max(0,Math.Sin(clock*4)));
+                Actor("02",453,254-(int)(13*Math.Max(0,Math.Sin(clock*4-1))));
+                for(int i=0;i<10;i++){
+                    float t=(clock*1.3f+i*.051f)%1;
+                    Box(472+(int)((i%2==0?1:-1)*t*39)-cx,251-(int)(t*(1-t)*52)-cy,2,2,"a4c7cb");
+                }
+            }
             if(visit.Feet.Y<254-lift)Hero();
             Person("Pip","08",pip,254-lift,before?9:3);
             if(visit.Feet.Y>=254-lift)Hero();
         }else{
             Stamp("meadow");Trees(false,bridge);
+            if(visit.AldrenFallen){
+                HarvestCart(326-cx,111-cy);
+                HarvestCart(475-cx,308-cy);
+                Actor("07",307,120,3);
+                Actor("06",500,322);
+            }
             // Moving highlights on the water below the docks.
             if(cy+270>586)for(int i=0;i<180;i++){
                 int y=586+i*29%49;
@@ -135,7 +149,7 @@ public partial class Room
             if(x>=0 && x<480 && y>=0 && y<270)
                 frame.SetPixel(x,y,frame.GetPixel(x,y).Lerp(new Color("c5e5f2"),amount));
         }
-        for(int i=0;i<105;i++){
+        for(int i=0;i<105+visit.Progress.Victories.Length*126;i++){
             int fall=(int)(clock*(115+i%5*17));
             int y=(i*193+fall+810-cy)%278-7;
             int x=(i*83+4800-cx-(fall/5)%480)%480;

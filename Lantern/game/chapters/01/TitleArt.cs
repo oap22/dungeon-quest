@@ -92,7 +92,19 @@ public partial class Room
             float f = 1 - (x*x + y*y) / 289f;
             if (f > 0) frame.SetPixel(267+x, 115+y, frame.GetPixel(267+x, 115+y).Lerp(Colors.Gold, glow*f));
         }
-        for (int i = 0; i < 115; i++)
+        if(titleVictories>0){
+            // Grain barges have resumed trading beneath the stone bridge.
+            int x=315+(int)(12*Math.Sin(titleTime*.3)),y=196+(int)Math.Sin(titleTime*3);
+            for(int i=0;i<6;i++)Box(x-19+i,y+i,39-2*i,1,i==0?"c78f4a":"422f31");
+            for(int j=-2;j<=2;j++){
+                Oval(x+j*6,y-3,3,4,"885331");
+                Oval(x+j*6-1,y-4,2,3,"e5ab54");
+                Box(x+j*6-2,y-5,5,1,"ae763b");
+            }
+            Box(x-20,y,40,1,"eeb665");
+            for(int j=0;j<6;j++)Box(x-10+j*7%12,y+7+j*2,13,1,"99734d");
+        }
+        for (int i = 0; i < 115+titleVictories*130; i++)
         {
             int x = Mathf.PosMod(73*i + 13*i*i - t/2, 480);
             int y = (i*109 + t*(3+i%3)) % 267;

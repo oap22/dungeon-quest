@@ -51,6 +51,9 @@ public sealed partial class Visit
     public string[] Notes {
         get {
             var entries=new List<string>();
+            if(Progress.RegionMap)entries.Add("Beyond the drawbridge lie the Weald and the Peaks.");
+            if(Progress.Spring)entries.Add("The white stag left the Relic of Spring.");
+            if(AldrenFallen)entries.Add("The mill turns again. The water is clear.");
             if(MetPip)
                 entries.Add("Nella brought only half the usual bread to the inn.");
             if(Known.HasFlag(Clue.Bread)) entries.Add("The same grain yields half the flour.");
@@ -154,6 +157,7 @@ public sealed partial class Visit
     }
     void Speak()
     {
+        if(HarvestConversation(Target))return;
         switch(Target){
             case "Mill road":
                 if(Armed){GoUpstream();return;}

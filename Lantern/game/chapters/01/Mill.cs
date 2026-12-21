@@ -6,6 +6,7 @@ partial class Mill
 {
     readonly Dictionary<string,Image> art = new();
     readonly MillRoute route;
+    readonly Visit owner;
     readonly Action<int,int> drawHero;
     Image vault, gallery;
     Image Art(string file)
@@ -20,6 +21,7 @@ partial class Mill
 
     public Mill(Visit visit,Action<int,int> drawHero)
     {
+        owner=visit;
         route=visit.Mill;
         this.drawHero=drawHero;
         var flour=Art("mill/flour");
@@ -39,7 +41,8 @@ partial class Mill
 
     void Outside(Image img, int f)
     {
-        img.BlitRect(Art("mill/wheel"), new Rect2I(f/2%16*144,f/32%12*150,144,150), new(52,40));
+        int wheel=owner.AldrenFallen?f:0;
+        img.BlitRect(Art("mill/wheel"), new Rect2I(wheel/2%16*144,wheel/32%12*150,144,150), new(52,40));
         for (int i=0; i<120; i++)
         {
             int x = 84+i*37%66, y = (i*67+f*3)%288;

@@ -9,6 +9,8 @@ public partial class Room
     readonly record struct Row(string Text, Choice Action, int Index = -1);
     readonly List<Row> rows = new();
     Image willow;
+    int titleVictories;
+    readonly int[] victoriesBySlot=new int[8];
     bool titleActive, choosingSlot, titleStick;
     float titleTime, transition;
     int selection;
@@ -23,7 +25,7 @@ public partial class Room
             dates[i]=null;
             if(!File.Exists(path))continue;
             try{
-                Visit.Resume(File.ReadAllText(path));
+                victoriesBySlot[i]=Visit.Resume(File.ReadAllText(path)).Progress.Victories.Length;
                 dates[i]=File.GetLastWriteTime(path).ToString("MMM d  HH:mm");
             }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException){
                 dates[i]="Unreadable";
@@ -56,6 +58,7 @@ public partial class Room
                 latest = i;
             if (slots) rows.Add(new(chapterSlots[i], Choice.Slot, i));
         }
+        titleVictories=latest<0?0:victoriesBySlot[latest];
         if (slots) { rows.Add(new("Back", Choice.Back)); return; }
         if (latest >= 0) rows.Add(new("Continue", Choice.Continue, latest));
         rows.Add(new("New Game", Choice.New));

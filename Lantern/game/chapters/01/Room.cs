@@ -221,6 +221,8 @@ public partial class Room : SatchelScreen
         else if(visit.Counter!="")Counter();
         else if(visit.Map==Visit.Place.Inn)Interior();
         else Outdoors(visit.Map==Visit.Place.Bridge);
+        if(visit.Dreaming)DrawDream();
+        if(visit.Unfolded)DrawParchment();
         if(paused)DrawMenu();
         else {InteractionPrompt();Dialogue();}
         if(visit.Darkness>0){
@@ -263,7 +265,7 @@ public partial class Room : SatchelScreen
         }
         bool departing=visit.Scene==Visit.Beat.Depart;
         if(departing && visit.Time>=.5f && visit.Time<8.2f)Train(visit.Time);
-        if(!visit.Quest && (!departing || visit.Time<1.35f))Mage(departing);
+        if(visit.GuestInBooth && (!departing || visit.Time<1.35f))Mage(departing);
         Stamp("tables",192,0,new(0,0,480,120));
         Stamp("feast");
         Stamp("trim");
