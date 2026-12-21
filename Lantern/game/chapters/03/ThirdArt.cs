@@ -23,7 +23,8 @@ public partial class Room
             Sentinel((int)f.Enemy.X,(int)f.Enemy.Y,glow,f.Flash>0,visit.Chamber.Gear!="",f.Attack<.75f);
             return;
         }
-        if(trial.Boss){
+        if(trial.Ylvara)DrawWinter(trial,foes[0]);
+        else{
             if(trial.Clock>trial.Span-1.65f){
                 for(int a=68;a<416;a+=8)for(int b=60;b<230;b+=8){
                     bool hit=coast?Math.Abs(a-trial.Pressure)<85:desert?(a-240)*(a-240)+(b-145)*(b-145)<3844:Math.Abs(b-145)<28 || b>200;
@@ -47,13 +48,13 @@ public partial class Room
             else if(desert){Box(205,y-43,70,69,"bd8c42");Box(215,y-57,51,21,"ecd487");Box(222,y-35,36,11,"312840");Box(231,y-32,8,3,"bd3d6a");Box(251,y-32,8,3,"bd3d6a");}
             else{Oval(240,y,85,38,"4a6578");Oval(201,y-22,25,14,"e8faff");Oval(279,y-22,25,14,"e8faff");Box(226,y-18,28,8,"292d49");Box(234,y-16,5,3,"ff6e88");Box(249,y-16,5,3,"ff6e88");}
         }
-        if(!desert){
+        if(coast){
             foreach(int x in new[]{coast?105:115,coast?375:365})foreach(int y in new[]{coast?92:85,coast?200:205}){
                 Oval(x,y,16,7,"241b2c");Box(x-7,y-19,14,18,"90704c");Box(x-10,y-20,20,4,"deb465");
                 if(coast)Ring(new(x,y-17),8,"fff1ab");
                 else{Oval(x,y-24,7,8,"f7853a");Oval(x,y-21,4,5,"fff0aa");}
             }
-        }else Ring(new(240,145),40,"fff5aa");
+        }else if(desert)Ring(new(240,145),40,"fff5aa");
         if(trial.Window>0)Ring(foes[0].Enemy,34,"fff5ac");
         for(int i=0;i<trial.Tier+1;i++)Diamond(117+i*10,251,"bd7ed8");
         Box(150,249,180,6,"24132a");Box(151,250,(int)(178*foes[0].Life/(8+trial.Tier)),4,glow);

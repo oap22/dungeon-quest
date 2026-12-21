@@ -26,12 +26,31 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
         if(!t.Boss && Game.Chamber.Gear=="")Equip("hammer");
         if(t.Azhar)Equip("hammer");
         if(t.Nerath)Equip("trident");
+        int flights=0;
         if(t.Ylvara)Equip("winter");
         for(int i=0;i<7200 && !battle.Cleared;i++){
             Need(Game.Hero.Fight==battle,"lost fight");
             if(Game.Hero.Hearts<=1)Game.Drink();
             var foe=battle.Foes[0];
             var d=foe.Enemy-Game.Feet;
+            if(t.Ylvara && t.Move!=ThirdTrial.Frost.Exhausted){
+                if((flights&(1<<t.Flight))==0){
+                    flights|=1<<t.Flight;
+                    capture?.Invoke(Game,"Winter-"+t.Tier+"-"+t.Flight);
+                }
+                var goal=ThirdTrial.Fires[ThirdTrial.NearestFire(Game.Feet)];
+                if(t.Flight<2 && t.Frozen(goal)){
+                    foreach(var p in ThirdTrial.Fires)
+                        if(!t.Frozen(p) && (t.Frozen(goal) || Vector2.Distance(p,Game.Feet)<Vector2.Distance(goal,Game.Feet)))goal=p;
+                }
+                if(t.Move==ThirdTrial.Frost.Whiteout && t.Waves==0 && t.Clock>=4){
+                    Need(t.Warm(Game.Feet),"warmth before absolute winter");
+                    if(t.Clock<4.02f)capture?.Invoke(Game,"Whiteout-"+t.Tier);
+                }
+                var walk=goal-Game.Feet;
+                Tick(walk.Length()>8?Vector2.Normalize(walk):default,use:Game.Target=="Ember Brazier");
+                continue;
+            }
             if(t.Azhar && t.Clock>t.Span-1.55f && t.Clock<t.Span-.4f){
                 Tick(Game.Feet.X<316?Vector2.UnitX:Vector2.Zero);
                 continue;
@@ -46,6 +65,7 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
                 Tick(attack:true);
             }else Tick(delta.Length()>24?Vector2.Normalize(delta):default,use:act && Game.Target!="",guard:block,aim:aim);
         }
+        if(t.Ylvara)Need(flights==7 && t.Waves==2+t.Tier,"winter phases");
         Need(battle.Cleared,"timeout "+string.Join(',',battle.Foes.Select(f=>f.Life)));Finish();
     }
     void ClearSite(string door)
