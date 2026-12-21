@@ -161,6 +161,8 @@ public partial class Room : SatchelScreen
     {
         var (strip,pose)=outfit.Pose(visit.Hero,visit.Gear,idle,jog,clock);
         Figure(strip,new(pose*Outfit.Width,0,Outfit.Width,54),x,y);
+        Slash(x,y);
+        DrawNearer();
     }
     // Everyone stands in the same light, with a dark contact point at the feet.
     void Figure(Image sheet,Rect2I cell,int x,int y,bool seated=false)
