@@ -187,11 +187,14 @@ public partial class Room
         frame.BlendRect(stag,new(-34,-70,76,80),new(x-34,y-70));
     }
 
+    Canvas pinned;
     void Drawing()
     {
         // Pip's crayon drawing, pinned over the room.
-        frame.Wash(Canvas.Ink("0d1024"),.45f);
-        Sheet(new(112,Head(20),256,170));
+        if(pinned!=null){frame.Blend(pinned);return;}
+        pinned=Sheet(new(112,Head(20),256,170));
+        void Stroke(int x,int y,int u,int v,int size,string hex)=>Limb(pinned,x,y,u,v,size,hex);
+        void Box(int x,int y,int w,int h,string hex)=>pinned.FillRect(new(x,y,w,h),Canvas.Ink(hex));
         int o=Head(20)-10;
         for(int j=0;j<7;j++)Stroke(132,146+o+j*2,348,143+o+j*2,1,j%2==0?"5f9fae":"4f82a0");
         Stroke(150,131+o,149,73+o,2,"9c5330");Stroke(149,73+o,179,44+o,2,"8f4328");
@@ -210,13 +213,14 @@ public partial class Room
         Stroke(268,101+o,261,90+o,2,gold);Stroke(268,101+o,277,90+o,2,gold);Stroke(264,95+o,258,95+o,1,gold);Stroke(273,95+o,281,96+o,1,gold);
         for(int j=0;j<3;j++){
             int x=296+j*19,y=o+8;
-            Oval(x,102+y,7,7,"b9683c");Box(x-3,101+y,2,2,"4a2d32");Box(x+2,101+y,2,2,"4a2d32");
+            for(int k=-7;k<=7;k++){int w=(int)Math.Sqrt(56-k*k);Box(x-w,102+y+k,2*w+1,1,"b9683c");}Box(x-3,101+y,2,2,"4a2d32");Box(x+2,101+y,2,2,"4a2d32");
             Stroke(x,109+y,x,124+y,4,j==1?"a53c36":"555b98");
             Stroke(x-8,111+y,x+8,115+y,2,"70402b");
             for(int d=-1;d<=1;d+=2)Stroke(x,124+y,x+d*5,133+y,2,"75422e");
         }
         Stroke(313,119+o,285,60+o,5,"6f8f9c");Stroke(297,116+o,319,103+o,3,"8f5920");
-        Label("PIP",318,47+o,"dark");
+        PrintOn(pinned,"PIP",318,47+o,"dark");
+        frame.Blend(pinned);
     }
 
     void DrawWalk()

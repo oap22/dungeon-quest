@@ -14,6 +14,7 @@ public partial class Room
             string[] percent={"##  #","##  #","   # ","  #  "," #   ","#  ##","#  ##"};
             for(int y=0;y<7;y++)for(int x=0;x<5;x++)
                 if(percent[y][x]=='#')art[key].SetPixel(30+x,y+1,ink);
+            for(int i=1;i<6;i++){art[key].SetPixel(('+'-32)*6+i-1,5,ink);art[key].SetPixel(('+'-32)*6+2,i+2,ink);}
             for(int d=0;d<10;d++)
                 for(int x=0;x<5;x++){
                     byte bits=Convert.ToByte(Small[26+d].Substring(x*2,2),16);

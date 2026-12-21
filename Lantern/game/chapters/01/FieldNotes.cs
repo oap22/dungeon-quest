@@ -192,6 +192,7 @@ public partial class Room
     protected override void DrawMap()
     {
         Rim(new(40,58,245,152),"ac713f","211925");
+        Rim(new(290,58,150,152),"805036","241b21");
         var m=visit.Mill;
         if(visit.Chamber!=null)DrawRooms(visit.Chart(),visit.Temple.Name);
         else if(visit.Map==Visit.Place.Mill && m.Room>=0){
@@ -216,7 +217,7 @@ public partial class Room
             bool region=visit.Progress.RegionMap && visit.Map is Visit.Place.Inn or Visit.Place.Green or Visit.Place.Bridge;
             if(!region){Pin(302,137);TextAt(315,131,"You are here");}
             else{
-                Rim(new(293,119,147,90),"9a6440","3a2526");
+                Rim(new(293,119,144,88),"9a6440","3a2526");
                 TextAt(302,129,"Weald",11,"ffdb99");
                 TextAt(393,129,"Peaks",11,"ffdb99");
                 for(int i=0;i<34;i++){

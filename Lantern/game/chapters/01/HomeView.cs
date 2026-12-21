@@ -52,29 +52,29 @@ public partial class Room
         if(t>4)Prompt(visit.Scene==Visit.Beat.SecondDream?"The floor rises and falls like a chest.":"Something moves beneath the stone.",Foot(249),false);
     }
 
-    // A sheet of paper held over the scene, with a shadow and a curled foot.
-    void Sheet(Rect2I area)
+    // A sheet of paper held over the scene in its own pool of shade, painted once.
+    static Canvas Sheet(Rect2I area)
     {
-        frame.CastBlock(area.Position.X+2,area.End.Y,area.Size.X-2,area.Size.Y-6,9,.6f);
-        frame.FillRect(area.Grow(1),Canvas.Ink("4a2d32"));
-        SatchelScreen.Parchment(frame,area);
-        Box(area.Position.X+3,area.Position.Y+2,area.Size.X-8,1,"f7dfae");
+        var page=new Canvas();
+        for(int i=0;i<4;i++)page.FillRect(area.Grow(46-i*13),new Color(.04f,.045f,.11f,.18f+i*.13f));
+        page.FillRect(new(area.Position+new Vector2I(6,7),area.Size),new Color(.03f,.03f,.08f,.8f));
+        page.FillRect(area.Grow(1),Canvas.Ink("4a2d32"));
+        SatchelScreen.Parchment(page,area);
+        page.FillRect(new(area.Position+new Vector2I(3,2),new(area.Size.X-8,1)),Canvas.Ink("f7dfae"));
+        return page;
     }
 
     Canvas region;
     bool regionFlooded;
     void DrawParchment()
     {
-        frame.Wash(Canvas.Ink("0d1024"),.5f);
-        var area=new Rect2I(72,Head(14),336,184);
-        if(region==null || regionFlooded!=visit.Flooded)PaintRegion(area);
-        Sheet(area);
+        if(region==null || regionFlooded!=visit.Flooded)PaintRegion(new(72,Head(14),336,184));
         frame.Blend(region);
     }
     void PaintRegion(Rect2I area)
     {
         regionFlooded=visit.Flooded;
-        region=new Canvas();
+        region=Sheet(area);
         int top=area.Position.Y;
         void Ink(int x,int y,int w,int h,string hex)=>region.FillRect(new(x,top+y,w,h),Canvas.Ink(hex));
         void Road(int x,int y,int u,int v)
@@ -97,6 +97,12 @@ public partial class Room
                 Ink(x,4,1,h,"6d9691");Ink(x,4,1,h/2,"557f80");Ink(x,4+h,1,1,"7a6a4c");Ink(x,5+h,1,1,"efd49b");
             }
             for(int i=0;i<16;i++)Ink(88+i*61%300,8+i*5%8,7,1,"a9c8b6");
+        }
+        else for(int i=0;i<15;i++){
+            // Unnamed hills beyond the valley.
+            int x=88+i*113%293+i%3*4,y=10+(i*i*7+i*5)%43;
+            for(int j=0;j<11;j++){int h=j<6?j*(11-j)/5:(10-j)*(j+1)/5;Ink(x+j,y+8-h,1,1,"a9793f");Ink(x+j,y+9-h,1,2,j<5?"e6c58a":"c89a5c");}
+            Ink(x+12,y+8,4,1,"b48a55");
         }
         // Weald to the west, peaks to the east. Rows run from back to front.
         for(int i=0;i<30;i++){

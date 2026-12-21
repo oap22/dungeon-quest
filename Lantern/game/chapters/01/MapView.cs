@@ -10,6 +10,7 @@ public partial class Street
     protected override void DrawMap()
     {
         Rim(new(40, 58, 245, 152), "ac713f", "211925");
+        Rim(new(290, 58, 150, 152), "805036", "241b21");
         Rim(new(43, 61, 239, 146), "8e5830", "d6ae71");
         if (run.Fight != null) DrawRooms(new DungeonChart(new[] { new DungeonChart.Room(0, 0, 0, true) }, Array.Empty<DungeonChart.Door>(), 0, false),run.Fight.Gallery?"Gallery":"Dungeon");
         else if (ActiveDungeon != null) DrawRooms(ActiveDungeon.Visible());
