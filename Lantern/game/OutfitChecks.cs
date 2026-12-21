@@ -31,6 +31,7 @@ public partial class Street
         Directory.CreateDirectory(individual);
         string[] directions = { "E", "SE", "S", "SW", "W", "NW", "N", "NE" };
         CaptureGrips(output);
+        CaptureEquipmentGallery(output);
         var frames = new Image[24];
         for (int t = 0; t < frames.Length; t++)
         {
@@ -121,5 +122,31 @@ public partial class Street
         }
         GD.Print("PASS eight directions with three outfits");
         GetTree().Quit();
+    }
+
+    void CaptureEquipmentGallery(string output)
+    {
+        string[] weapons={"sword","rusty-sword","axe","hammer","trident","crescent","winter","saber","rapier","thornlash","maul","fang","sting","starfall","dawnbringer"};
+        string[] shields={"shield","buckler","rusty-shield","sunmirror","greatshield"};
+        string[] clothes={"cloak","tunic","armor"};
+        const int cellW=88,cellH=70,cols=5;
+        using var board=Image.CreateEmpty(cols*cellW,5*cellH,false,Image.Format.Rgba8);
+        board.Fill(Color.FromHtml("263044"));
+        var model=new Outfit();
+        Inventory Fresh(){var g=new Inventory();Array.Fill(g.Slots,"");return g;}
+        void Cell(int index,Inventory gear,string id)
+        {
+            int x=index%cols*cellW,y=index/cols*cellH;
+            var strip=model.Strip(idle[2],gear,2,false);
+            board.BlitRect(strip,new Rect2I(0,0,Outfit.Width,54),new(x+20,y+2));
+            ItemIcons.Draw(board,id,x+66,y+18);
+        }
+        int n=0;
+        foreach(var weapon in weapons){var g=Fresh();g.Slots[Inventory.WeaponSlot]=weapon;Cell(n++,g,weapon);}
+        foreach(var shield in shields){var g=Fresh();g.Slots[Inventory.WeaponSlot]="sword";g.Slots[Inventory.ShieldSlot]=shield;Cell(n++,g,shield);}
+        foreach(var clothing in clothes){var g=Fresh();g.Slots[Inventory.WeaponSlot]="sword";g.Slots[Inventory.ClothingSlot]=clothing;Cell(n++,g,clothing);}
+        string path=Path.Combine(output,"EquipmentGallery.png");
+        if(board.SavePng(path)!=Error.Ok)throw new IOException(path);
+        GD.Print("PASS isolated equipment gallery: weapons, shields and armor");
     }
 }

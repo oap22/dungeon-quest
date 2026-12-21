@@ -147,11 +147,66 @@ public static class ItemIcons
             for (int y = 0; y < rows.Length; y++) for (int x = 0; x < rows[y].Length; x++)
                     if (rows[y][x] != ' ') Dot((24 - width) / 2 + x, (24 - rows.Length) / 2 + y, Palette[rows[y][x]]);
         }
+        if (WeaponIcon(id)) PaintWeapon(id, Dot);
+        if (id is "sunmirror" or "greatshield" or "armor") PaintEquipment(id, Dot);
         using var mask = art.GetRegion(new Rect2I(0, 0, 24, 24));
         for (int y = 1; y < 23; y++) for (int x = 1; x < 23; x++)
                 if (mask.GetPixel(x, y).A > 0)
                     for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++)
                             if (mask.GetPixel(x + i, y + j).A == 0) Dot(x + i, y + j, "16121d");
         return art;
+    }
+
+    static bool WeaponIcon(string id) => id is "trident" or "crescent" or "winter" or "saber" or "rapier" or
+        "thornlash" or "maul" or "fang" or "sting" or "starfall" or "dawnbringer";
+
+    static void PaintWeapon(string id, System.Action<int,int,string> dot)
+    {
+        string metal = id switch { "winter" => "95dfff", "saber" => "8ffff0", "rapier" => "fff1bd",
+            "thornlash" => "82d275", "maul" => "c9d8e0", "fang" => "c7f3ed", "sting" => "b9db58",
+            "starfall" => "c4adff", "dawnbringer" => "ffe178", "crescent" => "ffb37c", _ => "55dcf3" };
+        void Line(int x0,int y0,int x1,int y1,string c,int width=0)
+        {
+            int n=System.Math.Max(System.Math.Abs(x1-x0),System.Math.Abs(y1-y0));
+            for(int i=0;i<=n;i++) { int x=x0+(x1-x0)*i/System.Math.Max(1,n), y=y0+(y1-y0)*i/System.Math.Max(1,n);
+                for(int a=-width;a<=width;a++)for(int b=-width;b<=width;b++)dot(x+a,y+b,c); }
+        }
+        // Warm leather grip, dark wrapped haft, then the weapon's unmistakable head.
+        Line(15,8,7,17,"211622",1); Line(15,8,7,17,"81432b");
+        Line(13,10,10,13,"e6aa58"); Line(14,9,12,11,"402339");
+        switch(id)
+        {
+            case "trident": Line(15,8,17,3,metal,1); Line(15,8,13,3,metal,1); Line(15,8,15,2,"e7ffff"); Line(15,8,19,6,metal); break;
+            case "crescent": Line(15,8,20,3,metal,1); Line(20,3,21,7,metal); Line(20,3,17,2,metal); break;
+            case "winter": Line(15,8,20,3,metal,1); Line(19,4,22,4,"d7faff"); Line(20,3,20,1,"fff1bd"); break;
+            case "thornlash": Line(15,8,20,3,metal); Line(17,6,21,6,metal); Line(19,4,18,2,metal); break;
+            case "maul": Line(15,8,18,7,"9fb2c5",2); Line(16,6,21,8,"d9e8e9",2); Line(18,7,18,9,"ff9c48"); break;
+            case "starfall": Line(15,8,20,3,metal); Line(20,3,21,7,metal); Line(20,3,17,3,metal); Line(17,3,17,7,metal); dot(20,2,"fff1bd"); break;
+            case "fang": Line(15,8,20,4,metal); Line(20,4,20,7,"fff0b4"); Line(17,6,21,5,"7ce4dd"); break;
+            case "sting": Line(15,8,20,3,metal); Line(20,3,18,5,"ecff9a"); dot(21,2,"ecff9a"); break;
+            default: Line(15,8,21,3,metal, id=="dawnbringer"?1:0); Line(19,4,21,5,"e9ffff"); break;
+        }
+    }
+
+    static void PaintEquipment(string id, System.Action<int,int,string> dot)
+    {
+        if(id=="armor")
+        {
+            string[] rows={"    gggggg","   gsswssg","  gsbwwbsg","  gsbssbsg","   ggbbgg","  sbbbbbbs"," sbbgbbgbbs"," sbbbbbbbbs","  gggggg"};
+            for(int y=0;y<rows.Length;y++)for(int x=0;x<rows[y].Length;x++)if(rows[y][x]!=' ')dot(x+4,y+7,Palette[rows[y][x]]);
+            return;
+        }
+        bool mirror=id=="sunmirror"; int top=mirror?3:2, bottom=mirror?21:22;
+        for(int y=top;y<=bottom;y++)
+        {
+            int half=mirror?8:9-(y-top)/3; if(half<3)half=3;
+            for(int x=12-half;x<=12+half;x++)
+            {
+                bool edge=x==12-half||x==12+half||y==top||y==bottom;
+                dot(x,y,edge?"211622":mirror?(x<12?"fff2a5":"56a9bc"):(x<12?"6f8998":"344957"));
+            }
+        }
+        if(mirror){for(int k=0;k<4;k++){dot(12+k,7+k,"fffbd0");dot(11-k,14-k,"a7fff1");}dot(12,12,"ffffff");}
+        else {for(int y=8;y<17;y++)dot(12,y,y%2==0?"c9d8e0":"637687");dot(12,5,"ffe08b");}
     }
 }

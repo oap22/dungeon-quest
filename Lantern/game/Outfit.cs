@@ -57,7 +57,8 @@ sealed class Outfit
         for (int t = 0; t < original.GetWidth() / 48; t++)
         {
             body.BlitRect(original, new Rect2I(t * 48, 0, 48, 54), Vector2I.Zero);
-            if (worn.Clothing != "cloak") ChangeCoat(body, worn.Clothing == "tunic", facing);
+            if (worn.Clothing == "armor") ChangeArmor(body, facing);
+            else if (worn.Clothing != "cloak") ChangeCoat(body, worn.Clothing == "tunic", facing);
             if (brace > 0) Hunker(body, facing, brace);
             DrawPose(result, body, facing, running, t, depth: brace);
         }
@@ -74,7 +75,8 @@ sealed class Outfit
         using var body = Image.CreateEmpty(48, 54, false, Image.Format.Rgba8);
         body.BlitRect(jog[facing], new Rect2I(pose * 48, 0, 48, 33), Vector2I.Zero);
         body.BlitRect(jog[legs], new Rect2I(stride * 48, 33, 48, 21), new(0, 33));
-        if (worn.Clothing != "cloak") ChangeCoat(body, worn.Clothing == "tunic", facing);
+        if (worn.Clothing == "armor") ChangeArmor(body, facing);
+        else if (worn.Clothing != "cloak") ChangeCoat(body, worn.Clothing == "tunic", facing);
         Hunker(body, facing, depth);
         action.Fill(Colors.Transparent);
         DrawPose(action, body, facing, true, pose, depth: depth);
@@ -131,6 +133,24 @@ sealed class Outfit
                     (c.R > .68f ? "65bdb0" : c.R > .42f ? "357b7b" : "214050") :
                     (c.R > .68f ? "b17749" : c.R > .42f ? "73482f" : "41293a")));
             }
+    }
+    static void ChangeArmor(Image image,int d)
+    {
+        for(int y=11;y<34;y++)for(int x=13;x<36;x++)
+        {
+            Color c=image.GetPixel(x,y); if(c.A==0)continue;
+            bool coat=c.R>c.G*2.35f&&c.B>c.G*.65f;
+            bool fabric=c.G>c.R*1.5f&&c.B>=c.G;
+            if(!coat&&!fabric)continue;
+            string hex=y<16?(x%4==0?"e9c77c":"98b3bd"):y<28?(x%4==0?"647e91":"a9c0c8"):"586e82";
+            image.SetPixel(x,y,Color.FromHtml(hex));
+        }
+        int side=d is 3 or 4 or 5?-1:1;
+        for(int y=14;y<24;y++)for(int x=0;x<48;x++)
+        {
+            if((x-24)*side<9||Math.Abs(x-24)>16)continue;
+            Color c=image.GetPixel(x,y); if(c.A>0 && c.R>c.G*2.35f)image.SetPixel(x,y,Colors.Transparent);
+        }
     }
     // Offsets are authored in sprite space. Keep a bent elbow in profile
     // and a high shoulder carry when the far wrist would disappear behind the cape.
@@ -374,7 +394,7 @@ sealed class Outfit
         {
             if (worn.Weapon == "") return;
 
-            bool axe = worn.Weapon is "axe" or "hammer";
+            bool axe = worn.Weapon is "axe" or "hammer" or "crescent" or "maul";
             Vector2 axis = CarryAxis(d, axe, running, t);
             if (swordSwing)
             {
@@ -467,6 +487,15 @@ sealed class Outfit
                             color = edge == 5 || along is 2 or 5 ? "24172a" : along == 4 ? "ffdf83" : "b97135";
                         if (along is 3 or 4 && edge <= 1) color = along == 4 ? "9affee" : "167693";
                     }
+                    string blade = worn.Weapon switch { "winter"=>"95dfff", "saber"=>"8ffff0", "rapier"=>"fff1bd",
+                        "thornlash"=>"82d275", "fang"=>"c7f3ed", "sting"=>"b9db58", "starfall"=>"c4adff",
+                        "dawnbringer"=>"ffe178", "crescent"=>"ffb37c", "trident"=>"55dcf3", "maul"=>"c9d8e0", _=>"d7eef5" };
+                    if (along is >= 15 and <= 18 && edge <= 2 && worn.Weapon is "winter" or "saber" or "rapier" or "thornlash" or "fang" or "sting" or "dawnbringer")
+                        color = edge==0?blade:edge==1?"211622":color;
+                    if (worn.Weapon == "trident" && along is 16 or 17 && edge <= 3) color=edge==2?"211622":blade;
+                    if (worn.Weapon == "starfall" && along is 14 or 15 && edge <= 4) color=edge==4?"211622":blade;
+                    if (worn.Weapon == "crescent" && along is 13 or 14 && edge <= 3) color=edge==3?"211622":blade;
+                    if (worn.Weapon == "maul" && along is >= 11 and <= 17 && edge <= 4) color=edge==4?"211622":along==14?"ff9744":blade;
                     if (color != null && worn.Weapon == "rusty-sword" && along >= 2)
                         color = RustyGear.Blade(along, cross, lightSide);
                     if (along is 0 or 1 && edge <= 1) color = along == 1 ? "ed9956" : "8f4125";
@@ -484,11 +513,12 @@ sealed class Outfit
             }
             Sleeve(false, arm);
             bool round = worn.Shield == "buckler";
-            int w = d switch { 0 or 4 => 4, 2 or 6 => 8, _ => 6 };
+            bool great = worn.Shield == "greatshield";
+            int w = great ? d is 2 or 6 ? 11:9 : d switch { 0 or 4 => 4, 2 or 6 => 8, _ => 6 };
             int guardView = swordSwing ? (d + 8 + Mathf.RoundToInt(key.Turn)) % 8 : d;
             bool back = worn.Weapon != "axe" && guardView is 5 or 6 or 7;
             if (swordSwing) w = Mathf.Clamp(Mathf.RoundToInt(4 + 4 * Math.Abs(Mathf.Sin((d + key.Turn) * Mathf.Pi / 4))) - (round ? 1 : 0), 3, 8);
-            int h = round ? 6 : 9;
+            int h = great ? 12 : round ? 6 : 9;
             if (round) w--;
             int cx = arm.X;
             int tilt = guardView is 0 or 1 or 7 ? 1 : guardView is 3 or 4 or 5 ? -1 : 0;
@@ -513,9 +543,12 @@ sealed class Outfit
                         if (x == 0 && Math.Abs(y) == 4) c = "ffc766";
                     }
                     if (edge == 1 && y is -5 or 2) c = "fff1bf";
+                    if(worn.Shield=="sunmirror" && edge>=2)c=x<0?"fff4a7":y%2==0?"a5f5ef":"4ea4bd";
+                    if(worn.Shield=="greatshield" && edge>=2 && crest<=4)c=crest==4?"22384a":crest==3?"dae7e9":"8299a7";
                     Dot(cx + x - tilt * y / 5, arm.Y + y, c);
                 }
             }
+            if(worn.Shield=="sunmirror") { Dot(cx,arm.Y-5,"ffffff"); Dot(cx+2,arm.Y-3,"fff5ae"); Dot(cx-2,arm.Y+2,"dbffff"); }
         }
         bool bladeBehind = progress is > .12f and < .88f ? d is 5 or 6 or 7 : d == 4 || d is 5 or 6 && IsSword;
         bool shieldBehind = d is 0 or 6 or 7;
