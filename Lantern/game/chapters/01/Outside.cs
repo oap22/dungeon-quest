@@ -109,6 +109,22 @@ public partial class Room
                     int a=18+j*32-cx,b=281+j%4-cy;
                     Box(a,b,32,6,"47747a");Box(a,b,32,1,"a4cbd1");
                 }
+            }else if(visit.Progress.Blessed){
+                int stage=visit.Progress.Farewell;
+                if(stage>=4){
+                    Oval(472-cx,254-cy,39,7,"367077");
+                    Oval(472-cx,253-cy,35,4,"83b8bb");
+                    lift=(int)(17*Math.Max(0,Math.Sin(clock*4)));
+                    for(int j=0;j<20;j++){
+                        float t=(clock*1.3f+j*.073f)%1;
+                        Box(472+(int)((j%2==0?1:-1)*t*39)-cx,251-(int)(t*(1-t)*68)-cy,2,2,"d3f3ff");
+                    }
+                }
+                Person("Bram","02",453,254-(visit.Credits?lift:0));
+                if(stage<=2 || stage==5){
+                    Box(560-cx,224-cy,14,15,"815239");Box(560-cx,227-cy,14,2,"c3ac78");
+                    Oval(567-cx,224-cy,7,3,"91cfe0");
+                }
             }else if(visit.AldrenFallen){
                 lift=(int)(16*Math.Max(0,Math.Sin(clock*4)));
                 Actor("02",453,254-(int)(13*Math.Max(0,Math.Sin(clock*4-1))));

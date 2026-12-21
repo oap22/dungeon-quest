@@ -236,6 +236,7 @@ public partial class Room : SatchelScreen
         if(!visit.Locked && visit.Chamber==null)DrawSecretEntry();
         if(visit.Hero.Fight!=null)DrawSignature();
         DrawNight();
+        if(visit.Credits)DrawCredits();
         if(visit.Dreaming)DrawDream();
         if(visit.WalkingDream)DrawWalk();
         if(visit.Unfolded)DrawParchment();

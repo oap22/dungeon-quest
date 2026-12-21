@@ -18,7 +18,7 @@ public sealed partial class Visit
     public float Distance { get; private set; }
     public bool Moving { get; private set; }
     public float Time { get; private set; }
-    public bool Locked => Transitioning || Scene!=Beat.Free || Line.Length>0;
+    public bool Locked => Credits || Transitioning || Scene!=Beat.Free || Line.Length>0;
     bool entered;
     public bool InShop=>Map is Place.Store or Place.Bakery or Place.Apothecary;
     partial void SecretTarget(ref string target);
@@ -27,6 +27,7 @@ public sealed partial class Visit
         get {
             if(Locked)return "";
             if(Chamber!=null)return RoomPrompt;
+            if(LastTarget() is {Length:>0} end)return end;
             string night=NightTarget();
             if(night!="")return night;
             string hidden="";
@@ -84,7 +85,7 @@ public sealed partial class Visit
         arrived=true;
         if(Mill.ChangingRoom){Mill.Arrive();return;}
         if(Mill.Leaving)Mill.ReturnToRoad();
-        if(Map==Place.Riverside)Hero.EnterEncounter(null,landing,Array.IndexOf(Directions,direction));
+        if(Map==Place.Riverside || Map==Place.Country && destination!=Place.Country)Hero.EnterEncounter(null,landing,Array.IndexOf(Directions,direction));
         Map=destination;Feet=landing;Facing=direction;
         if(Map==Place.Country)EnterDistrict();else Progress.Area="";
         if(Map is Place.Inn or Place.Bridge or Place.Green)Progress.LastInn="home";
@@ -180,6 +181,11 @@ public sealed partial class Visit
     public void Step(float dt,Vector2 input,bool talk,int select=0,
         bool attack=false,bool guard=false,Vector2 aim=default)
     {
+        if(Credits){
+            CreditTime+=dt;
+            if(CreditTime>22 || talk && CreditTime>4){Credits=false;Progress.Farewell=5;}
+            return;
+        }
         Revival=Math.Max(0,Revival-dt);
         if(WalkingDream){WalkDream(input,dt,talk);return;}
         if(!Locked && talk && NightTarget() is {Length:>0} target && NightTalk(target))return;

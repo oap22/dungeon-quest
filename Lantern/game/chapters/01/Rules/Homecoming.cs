@@ -56,7 +56,7 @@ public sealed partial class Visit
         return true;
     }
 
-    void RestAtInn()
+    internal void RestAtInn()
     {
         Hero.ChangeHealth(StreetRun.MaxHearts);
         Progress.Health=Hero.Hearts;

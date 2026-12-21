@@ -161,7 +161,7 @@ public sealed partial class Visit
     }
     void Speak()
     {
-        if(NightTalk(Target) || HarvestConversation(Target))return;
+        if(FarewellTalk(Target) || NightTalk(Target) || HarvestConversation(Target))return;
         switch(Target){
             case "Elowen":Elowen();return;
             case "Mill road":

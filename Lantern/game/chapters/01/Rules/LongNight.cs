@@ -17,6 +17,9 @@ public sealed partial class Visit
         public bool Still {get;set;}
         public bool CastleOpen {get;set;}
         public bool Armor {get;set;}
+        public bool OriginalBlade {get;set;}
+        public bool RitualSeen {get;set;}
+        public int Farewell {get;set;}
         public bool Blessed {get;set;}
     }
 
@@ -43,7 +46,10 @@ public sealed partial class Visit
            Progress.Visited.Contains("walls") && !Progress.Passage || Progress.Passage && !Progress.HeardKnight || Fallen==7 && !Progress.Passage ||
            Progress.SevenDream && !Valor || Progress.Drawing && !Progress.SevenDream ||
            Progress.Still && !Progress.Drawing || Progress.CastleOpen && !Progress.Still ||
-           Progress.Armor && Fallen!=7 || Progress.Blessed && !Progress.CastleOpen)
+           Progress.Armor && Fallen!=7 || Progress.Blessed!=Progress.Taken.Contains("keep:Return the relics") ||
+           Progress.Farewell<0 || Progress.Farewell>(Progress.Blessed?5:0) ||
+           Progress.Visited.Contains("keep") && !Progress.CastleOpen ||
+           Progress.RitualSeen && !Progress.Visited.Contains("keep/15"))
             throw new InvalidDataException("Invalid return");
     }
 

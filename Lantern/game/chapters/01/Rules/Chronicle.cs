@@ -12,7 +12,7 @@ public sealed partial class Visit
     }
 
     internal int Fallen=>Progress.Victories.Length;
-    internal bool Flooded=>Fallen>=3;
+    internal bool Flooded=>Fallen>=3 && !Progress.Blessed;
     internal bool BothRelics=>Progress.Taken.Contains("grove:Relic of Growth") &&
         Progress.Taken.Contains("mines:Relic of Flame");
     internal bool ClosedPass=>Progress.Area=="crossroads" && !Progress.SecondDream;

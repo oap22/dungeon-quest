@@ -1,0 +1,128 @@
+using System;
+using System.Linq;
+using System.Numerics;
+
+internal sealed class RoyalTrial(Visit visit):Trial(visit)
+{
+    internal bool King=>Species=="Auren";
+    internal bool Circuit=>Species is "Hammer" or "Mirror" or "Stars" or "Pedestals";
+    internal int Phase,Index;
+    internal float Time,Warning;
+    internal Vector2 Mark;
+    internal string Copy="";
+    internal bool Broken;
+    internal readonly Vector2[] Aim=new Vector2[4];
+    internal readonly Vector2[] Stations=Enumerable.Range(0,7).Select(i=>
+        new Vector2(240+128*MathF.Sin(i*MathF.Tau/7),146-67*MathF.Cos(i*MathF.Tau/7))).ToArray();
+    internal int Count=>Species=="Pedestals" || Phase==4?7:Phase==3?4:3;
+    internal Vector2 Focus=>King && Phase==2 && !Broken?new(286,166):Stations[Index*7/Count%7];
+    bool Near=>Vector2.Distance(World.Feet,Focus)<36;
+    internal bool Active=>!Battle.Cleared && (Circuit || King && Phase is 2 or 3 or 4 && Index<Count);
+    internal override string Prompt=>Battle.Cleared?"":King && Phase==0?"Stranger":!Active || !Near?"":Species switch{
+        "Pedestals"=>World.Progress.Victories[Index],"Hammer"=>"Forge hammer","Mirror"=>"Sunmirror","Stars"=>"Align lens",
+        _=>Phase==2?!Broken?"Show drawing":"Sunmirror":Phase==3?"Shatter pylon":"Redirect light"};
+    internal override bool Use()
+    {
+        if(Prompt=="")return false;
+        if(King && Phase==0){Phase=1;World.Reveal();return true;}
+        if(Phase==2 && !Broken){
+            Broken=true;
+            World.SpeakAtSeal("Pip","What drawing?");
+            return true;
+        }
+        if((Species=="Hammer" || Phase==3) && World.Gear.Item(20) is not ("hammer" or "maul")){
+            World.SpeakAtSeal("Traveller","Tempered iron. I remember the weight of the foundry hammer.");
+            return true;
+        }
+        if(++Index==Count && Circuit)Battle.Foes[0].Life=0;
+        return true;
+    }
+
+    internal override bool Allows(Visit.Hall next)=>!King || Phase==0 || Battle.Cleared;
+    internal override bool SignatureAllowed(Foe foe)=>!King && !Circuit && (Species!="Castellan" || foe!=Battle.Foes[0] || Battle.Foes.Skip(1).All(f=>f.Life<=0));
+    internal override void Collected()
+    {
+        if(King)World.Release();
+        if(World.Chamber.Object=="Rest at the seal"){
+            World.RestAtInn();
+            World.SpeakAtSeal("Traveller","The heartbeat. Beyond this door, there's no turning back.");
+        }
+    }
+    internal override void Start(bool cleared)
+    {
+        if(cleared || Species=="")return;
+        if(Circuit){Battle.Foes=new[]{new Foe{Life=1,Enemy=new(-200,-200)}};return;}
+        if(Species=="Perfect Knight")Copy=World.Gear.Item(20);
+        int n=Species switch{"Castellan"=>4,"Unwritten"=>3,"King's Guard"=>2,_=>1};
+        Battle.Foes=Enumerable.Range(0,n).Select(i=>new Foe{Enemy=i switch{
+            0=>new(240,102),1=>new(153,143),2=>new(327,143),_=>new(240,171)},
+            Life=King?20:Copy!=""?6:Species=="Castellan" && i==0?4:2}).ToArray();
+    }
+    internal override void Tick(StreetRun hero,Inventory gear,float dt)
+    {
+        if(Circuit || Battle.Cleared || King && Phase==0)return;
+        Time+=dt;
+        if(King){Ritual(hero,gear,dt);return;}
+        for(int i=0;i<Battle.Foes.Length;i++){
+            var f=Battle.Foes[i];
+            if(f.Life<=0)continue;
+            f.Flash=Math.Max(0,f.Flash-dt);
+            if(SignatureAllowed(f))Strike(f,WeaponCombat.Damage(gear.Item(20),0),4);
+            if(f.Life==0)continue;
+            var d=hero.Feet-f.Enemy;
+            float reach=Copy!=""?Math.Max(36,WeaponCombat.For(Copy).Range):i==1?72:i==2?55:41;
+            if(f.Attack<=0){
+                if(d.Length()<reach+22 || Species=="Binder"){
+                    Aim[i]=Unit(d);f.Attack=2.7f;
+                }else f.Enemy=Visit.FloorPoint(f.Enemy+Unit(d)*dt*46);
+            }else{
+                float last=f.Attack;
+                f.Attack=Math.Max(0,f.Attack-dt);
+                if(last>1.65f && f.Attack<=1.65f){
+                    if(Species=="Binder" || Copy=="starfall")Shoot(f.Enemy,hero.Feet);
+                    else{
+                        f.Enemy=Visit.FloorPoint(f.Enemy+Aim[i]*24);
+                        if(Vector2.Distance(hero.Feet,f.Enemy)<reach)Hit(f.Enemy);
+                    }
+                }
+            }
+        }
+    }
+    void Ritual(StreetRun hero,Inventory gear,float dt)
+    {
+        var king=Battle.Foes[0];
+        king.Flash=Math.Max(0,king.Flash-dt);
+        if(Phase==2 && !Broken)return;
+        if(!Active && Strike(king,WeaponCombat.For(gear.Item(20)).Damage)){
+            float threshold=Phase switch{1=>15,2=>10,3=>4,_=>0};
+            if(king.Life<=threshold){
+                king.Life=threshold;
+                Time=Warning=Index=0;
+                Battle.Shot=null;
+                if(++Phase==2)World.SpeakAtSeal("Bram","Stay. Everything's perfect now.");
+                else if(Phase==3)World.SpeakAtSeal("Auren","No. It's too early.");
+                else if(Phase==4)World.SpeakAtSeal("Auren","Seven bonds. One last breath.");
+                else World.LastChoice();
+                return;
+            }
+        }
+        if(Phase==4 && !Active)return;
+        if(Phase==3 && Time%4>3){
+            Battle.Push=Unit(king.Enemy-hero.Feet)*22;
+            Battle.PushTime=.06f;
+        }
+        if(Warning>0){
+            Warning=Math.Max(0,Warning-dt);
+            if(Warning==0 && Threat(hero.Feet))Hit(king.Enemy);
+        }else if(Time>2.55f){
+            Mark=hero.Feet;Warning=1.25f;Time=0;
+        }
+    }
+    internal bool Threat(Vector2 point)
+    {
+        var d=point-Mark;
+        return Phase switch{1=>Math.Abs(d.X)<18,2=>d.Length()<30,
+            3=>d.Length()<44 || Math.Abs(d.Y)<11,
+            _=>(Index%3) switch{0=>Math.Abs(d.Y)<21,1=>d.Length()<43,_=>Math.Abs(d.X)<21}};
+    }
+}

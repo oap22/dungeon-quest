@@ -116,6 +116,7 @@ public sealed partial class Visit
         return Challenge.Allows(next) && Unlocked(next) && (Hero.Fight.Cleared || next.Y>Chamber.Y || Math.Abs(next.X)<Math.Abs(Chamber.X));
     }
 
+    partial void RitualLoss(ref bool handled);
     void StepHall(float dt,Vector2 input,bool talk,bool attack,bool guard,Vector2 aim)
     {
         if(talk){
@@ -134,6 +135,9 @@ public sealed partial class Visit
             RestAtInn();
         }
         if(Hero.Hearts==0){
+            bool handled=false;
+            RitualLoss(ref handled);
+            if(handled)return;
             Progress.Deaths++;
             var site=Temple;
             Progress.Clears.RemoveWhere(key=>chambers[key].Site==site && chambers[key].Hall.Guardian=="" &&

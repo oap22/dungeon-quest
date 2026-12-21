@@ -2,7 +2,7 @@ using System;
 
 public sealed partial class Visit
 {
-    internal bool AtInn=>Map==Place.Inn || Current?.Settlement==true;
+    internal bool AtInn=>Progress.Area is "keep/14" or "keep/15" || Map==Place.Inn || Current?.Settlement==true;
 
     internal bool Deposit(int slot)
     {
