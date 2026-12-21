@@ -31,6 +31,15 @@ public sealed class StreetRun
     public string SpeakerName => Village?.Speaker?.Name ??
         (keeperSpeaking && messageTime > 0 && !Won ? "Keykeeper" : "");
     public string Speech => Village?.Speaker?.Line ?? message;
+    public const float SwingSeconds = .4f;
+    public float SwingTime { get; private set; }
+    public int SwingFacing { get; private set; }
+    public void Swing(Inventory gear)
+    {
+        if (Won || SwingTime > 0 || gear.Item(Inventory.WeaponSlot) == "") return;
+        SwingFacing = Facing;
+        SwingTime = SwingSeconds;
+    }
     public float Rate = 1;
     float held, messageTime, heading, poseAngle;
     const float Octant = MathF.PI / 4;
@@ -59,7 +68,7 @@ public sealed class StreetRun
         return Vector2.DistanceSquared(p, Keeper) > 110;
     }
     internal SaveGame.Player Capture() => new(Feet, Facing, HasKey, Open, Won, Moving, Travel, Clock,
-        Rate, held, messageTime, heading, poseAngle, message, Hearts, keeperSpeaking);
+        Rate, held, messageTime, heading, poseAngle, message, Hearts, keeperSpeaking, SwingTime, SwingFacing);
 
     internal void RestoreState(SaveGame.Player state)
     {
@@ -79,6 +88,8 @@ public sealed class StreetRun
         message = state.Message;
         Hearts = state.Hearts;
         keeperSpeaking = state.KeeperSpeaking;
+        SwingTime = state.SwingTime;
+        SwingFacing = state.SwingFacing;
     }
 
     public void Step(Vector2 input, bool use, float dt)
@@ -86,6 +97,7 @@ public sealed class StreetRun
         Moving = false;
         if (Won) return;
         Clock += dt;
+        SwingTime = Math.Max(0, SwingTime - dt);
         messageTime -= dt;
         Village?.Step(Feet, use, dt);
         if (Village == null && use)

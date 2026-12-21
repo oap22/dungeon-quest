@@ -145,6 +145,27 @@ public partial class Street
         }
     }
     readonly Outfit outfit = new();
-    void DrawHero() => Actor(outfit.Strip(run.Moving ? jog[run.Facing] : idle[run.Facing], gear, run.Facing, run.Moving),
-        run.Moving ? (int)Math.Round(run.Travel / 1.5f) % 24 : (int)(run.Clock * 12) % 48, run.Feet, width: Outfit.Width);
+    void DrawHero()
+    {
+        bool striking = run.SwingTime > 0 && gear.Item(Inventory.WeaponSlot) != "";
+        int d = striking ? run.SwingFacing : run.Facing;
+        int pose = run.Moving ? (int)Math.Round(run.Travel / 1.5f) % 24 : (int)(run.Clock * 12) % 48;
+        var source = run.Moving ? jog[d] : idle[d];
+        var strip = outfit.Strip(source, gear, d, run.Moving);
+        if (striking)
+        {
+            float progress = 1 - run.SwingTime / StreetRun.SwingSeconds;
+            if (run.Moving)
+            {
+                strip = outfit.Strike(idle, jog, d, true, pose, progress);
+                pose = 0;
+            }
+            else
+            {
+                strip = outfit.AttackStrip(idle, jog, d);
+                pose = Mathf.RoundToInt(progress * 23);
+            }
+        }
+        Actor(strip, pose, run.Feet, width: Outfit.Width);
+    }
 }

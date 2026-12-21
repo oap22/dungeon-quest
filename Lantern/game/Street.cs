@@ -78,6 +78,7 @@ public partial class Street : Node2D
                         < 378 => V.UnitX,
                         _ => V.Zero
                     };
+                    if (step is 91 or 232 or 296) run.Swing(gear);
                     run.Step(dir, false, 1f / 60);
                     Follow(.14f);
                     step++;
@@ -97,6 +98,7 @@ public partial class Street : Node2D
     {
         if (Button(e, JoyButton.Start, Key.Escape)) { Pause(!paused || closing); return; }
         if (paused) { if (!closing) MenuInput(e); return; }
+        if (Button(e, JoyButton.B, Key.Space)) run.Swing(gear);
         if (Button(e, JoyButton.Back, Key.Tab)) switchMap = true;
         if (Button(e, JoyButton.Y, Key.R)) restart = true;
         if (Button(e, JoyButton.X, Key.T)) rain = !rain;
@@ -145,7 +147,7 @@ public partial class Street : Node2D
         Render();
         screen.Update(frame);
         status.Text = run.Hint;
-        help.Text = $"{(Input.GetConnectedJoypads().Count > 0 ? "Menu  Pack    Y retry   X rain   LB/RB" : "Esc  Pack    R retry   T rain   −/+")}  speed {rate:P0}    View / Tab   {(run.Village == null ? "Town" : "V5")}";
+        help.Text = $"{(Input.GetConnectedJoypads().Count > 0 ? "B Swing   Menu Pack   Y retry   X rain   LB/RB" : "Space Swing   Esc Pack   R retry   T rain   −/+")}  speed {rate:P0}    View / Tab   {(run.Village == null ? "Town" : "V5")}";
     }
     void Box(int x, int y, int w, int h, string color)
     {
@@ -154,7 +156,10 @@ public partial class Street : Node2D
     }
     void Actor(Image strip, int pose, V feet, int row = 0, int width = 48)
     {
-        int x = (int)Math.Round(feet.X - camera), y = (int)Math.Round(feet.Y - cameraY);
+        // Keep resting residents locked to the same pixel grid as the street.
+        int Project(float world, float view) => width == Outfit.Width
+            ? (int)Math.Round(world - view) : (int)Math.Round(world) - (int)Math.Round(view);
+        int x = Project(feet.X, camera), y = Project(feet.Y, cameraY);
         if (x < -width / 2 || x >= 480 + width / 2 || y < -6 || y >= 318) return;
         if (rain)
         {
@@ -256,6 +261,17 @@ public partial class Street : Node2D
     }
     void Smoke()
     {
+        float startY = cameraY;
+        for (int i = 0; i < 90; i++)
+        {
+            run.Step(stickFilter.Read(new(.83f, i % 2 == 0 ? .07f : -.07f)), false, 1f / 60);
+            Follow(.14f);
+            if (cameraY != startY) throw new Exception("Jitter on horizontal run");
+        }
+        GD.Print("PASS no vertical camera drift under lateral stick noise");
+        stickFilter.Read(V.Zero);
+        run = new(new Town());
+        Follow(1);
         for (int i = 0; i < 480; i++)
         {
             run.Step(i < 28 ? V.UnitY : V.UnitX, false, 1f / 60);

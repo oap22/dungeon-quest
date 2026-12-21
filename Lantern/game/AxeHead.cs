@@ -19,11 +19,26 @@ static class AxeHead
         "    ###"
     };
 
+    // Foreshortened rear view. The silver bevel is the leading edge.
+    static readonly string[] Crown = {
+        "     ######  ",
+        "  ###wwwwww##",
+        " #wwwhhhsssww#",
+        "#wssmmmmdd###",
+        " #dmgagd##   ",
+        "  #dagad#    ",
+        "   #aaa#     ",
+        "    #g#      "
+    };
+    public static string Rear(int along, int cross) => Sample(Crown, 17 - along, cross + 5);
     public static string Pixel(int along, int cross)
     {
-        int row = 18 - along, col = cross + 4;
-        if ((uint)row >= Rows.Length || (uint)col >= Rows[row].Length) return null;
-        return Rows[row][col] switch
+        return Sample(Rows, 18 - along, cross + 4);
+    }
+    static string Sample(string[] rows, int row, int col)
+    {
+        if ((uint)row >= rows.Length || (uint)col >= rows[row].Length) return null;
+        return rows[row][col] switch
         {
             '#' => "171320",
             'd' => "303449",

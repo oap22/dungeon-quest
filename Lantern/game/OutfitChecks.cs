@@ -28,6 +28,8 @@ public partial class Street
                 }
             }
         }
+        var runs = Array.ConvertAll(circles, image => image.GetRegion(new Rect2I(0, 0, 480, 240)));
+        using var sheet = Image.CreateEmpty(24 * Outfit.Width, 54 * 8, false, Image.Format.Rgba8);
         var checker = new Outfit();
         var items = new Inventory();
         items.Equip(1);
@@ -45,13 +47,20 @@ public partial class Street
                     {
                         var offset = Vector2.Right.Rotated(d * Mathf.Pi / 4) * 86;
                         var pos = new Vector2I(88 + row * 240 + Mathf.RoundToInt(offset.X), 93 + Mathf.RoundToInt(offset.Y));
-                        circles[t].BlendRect(strip, new Rect2I(t * Outfit.Width, 0, Outfit.Width, 54), pos);
+                        var cutting = Outfit.CuttingDirection(d, row == 1, true, t);
+                        if (cutting.Dot(offset.Normalized()) < .975f) throw new Exception("Reversed weapon");
+                        runs[t].BlendRect(strip, new Rect2I(t * Outfit.Width, 0, Outfit.Width, 54), pos);
+                        var strike = checker.Strike(idle, jog, d, false, t, t / 23f);
+                        sheet.BlitRect(strike, new Rect2I(0, 0, Outfit.Width, 54), new(t * Outfit.Width, d * 54));
+                        circles[t].BlendRect(strike, new Rect2I(0, 0, Outfit.Width, 54), pos);
                     }
                     var lineup = frames[t];
                     lineup.BlendRect(strip, new Rect2I(t * Outfit.Width, 0, Outfit.Width, 54), new(d * 60 - 2, row * 64 + 5));
 
                 }
             }
+            if (row < 2 && sheet.SavePng(Path.Combine(output, row == 0 ? "Sword.png" : "Axe.png")) != Error.Ok)
+                throw new IOException("Attack strip");
         }
         for (int t = 0; t < frames.Length; t++)
         {
@@ -60,6 +69,8 @@ public partial class Street
             frames[t].Dispose();
             if (circles[t].SavePng(Path.Combine(output, $"circle-{t:000}.png")) != Error.Ok) throw new IOException(path);
             circles[t].Dispose();
+            if (runs[t].SavePng(Path.Combine(output, $"carry-{t:000}.png")) != Error.Ok) throw new IOException(path);
+            runs[t].Dispose();
         }
         GD.Print("PASS eight directions with three outfits");
         GetTree().Quit();
