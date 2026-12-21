@@ -81,6 +81,27 @@ sealed class Outfit
                     (c.R > .68f ? "b17749" : c.R > .42f ? "73482f" : "41293a")));
             }
     }
+    // Sword pitch in degrees, every third pose just like the hand anchors.
+    // The point lags the wrist on the backswing and rises on the forward step.
+    static readonly int[][] SwordPitch =
+    {
+        new[] { 43, 39, 27, 15, 10, 14, 23, 36 },
+        new[] { 62, 52, 48, 54, 63, 70, 73, 69 },
+        new[] { 60, 55, 53, 59, 69, 76, 75, 68 },
+        new[] { 48, 39, 32, 29, 34, 44, 52, 54 },
+        new[] { 43, 46, 40, 29, 20, 18, 24, 34 },
+        new[] { 28, 22, 17, 23, 33, 39, 41, 36 },
+        new[] { 66, 59, 52, 50, 55, 64, 72, 73 },
+        new[] { 58, 54, 43, 34, 30, 34, 44, 53 }
+    };
+
+    static float BladeAngle(int direction, int pose)
+    {
+        var pitch = SwordPitch[direction];
+        int i = pose / 3;
+        return Mathf.Lerp(pitch[i], pitch[(i + 1) % 8], pose % 3 / 3f);
+    }
+
     void DrawPose(Image target, Image body, int d, bool running, int t)
     {
         int origin = t * Width + 8;
@@ -89,6 +110,8 @@ sealed class Outfit
         var grip = At(hand.Weapon);
         // Extend the far wrist past the near shield in the west profile.
         if (d == 4) grip.X -= 5;
+        // Lift the far arm on the northwest stride so steel clears the cape.
+        if (d == 5) grip += new Vector2I(4, -2);
         var arm = At(hand.Shield);
         float swing = running ? Mathf.Cos(t * Mathf.Tau / 24) : 0;
         void Dot(int x, int y, string hex)
@@ -102,12 +125,13 @@ sealed class Outfit
             // Low guard in profile, upright guard when approaching the camera.
             int side = d is 0 or 5 or 6 or 7 ? 1 : -1;
             bool axe = worn.Weapon == "axe";
-            float angle = d switch { 0 => 23, 4 => 30, 1 or 3 => 41, 2 => 66, 6 => 61, _ => 48 };
-            angle = Mathf.DegToRad(angle + 6 * swing);
+            float angle = d switch { 0 => 23, 4 => 30, 1 => 60, 3 => 42, 2 => 74, 6 => 61, 5 => 32, _ => 48 };
+            angle = Mathf.DegToRad(running && !axe ? BladeAngle(d, t) : angle + 6 * swing);
+            // Open the guard away from the chest, with the point above the fist.
             Vector2 axis = new(side * Mathf.Cos(angle), -Mathf.Sin(angle));
             Vector2 across = new(-axis.Y, axis.X);
             // Sample every destination pixel so diagonal edges stay solid.
-            for (int y = -20; y <= 8; y++)
+            for (int y = -20; y <= 20; y++)
                 for (int x = -20; x <= 20; x++)
                 {
                     Vector2 delta = new(x, y);
@@ -119,12 +143,9 @@ sealed class Outfit
                         color = edge == 2 || along == -5 ? "191425" : along == -4 ? "ffc665" : cross < 0 ? "aa583a" : "633030";
                     if (axe)
                     {
-                        if (along is >= 3 and <= 15 && edge <= 2)
-                            color = edge == 2 ? "17182a" : cross == -1 ? "e6a856" : "88452a";
-                        int bladeWidth = along is 10 or 16 ? 4 : along is 11 or 15 ? 5 : 6;
-                        if (along is >= 10 and <= 16 && edge <= bladeWidth)
-                            color = edge == bladeWidth || along is 10 or 16 ? "161626" : edge == bladeWidth - 1 ? "e3ffff" : cross < 0 ? "96b1c2" : "50627f";
-                        if (along is >= 11 and <= 14 && edge <= 1) color = cross == -1 ? "ffdf87" : "b77832";
+                        if (along is >= 2 and <= 16 && edge <= 1)
+                            color = edge == 1 ? "2c1920" : along is 3 or 5 or 9 ? "e9a44d" : "b55c30";
+                        color = AxeHead.Pixel(along, cross * side) ?? color;
                     }
                     else
                     {
