@@ -118,7 +118,7 @@ public partial class Room
                 }
             }
             if(visit.Feet.Y<254-lift)Hero();
-            Person("Pip","08",pip,254-lift,before?9:3);
+            if(!visit.Gathering)Person("Pip","08",pip,254-lift,before?9:3);
             if(visit.Feet.Y>=254-lift)Hero();
         }else{
             Stamp("meadow");Trees(false,bridge);
@@ -160,6 +160,7 @@ public partial class Room
             if(x>=0 && x<480 && y>=0 && y<270)
                 frame.SetPixel(x,y,frame.GetPixel(x,y).Lerp(new Color("c5e5f2"),amount));
         }
+        if(visit.Progress.Still || visit.Progress.Blessed)return;
         if(visit.Fallen>=2){
             float flash=clock%11;
             bool lightning=visit.Fallen>=3 && (flash<.08f || flash is >.19f and <.24f);

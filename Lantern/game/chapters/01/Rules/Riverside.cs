@@ -31,7 +31,7 @@ public sealed partial class Visit
 
     void SetBank()
     {
-        int near=Array.FindIndex(banks,y=>Math.Abs(y-Feet.Y)<240);
+        int near=SafeWalk?-1:Array.FindIndex(banks,y=>Math.Abs(y-Feet.Y)<240);
         if(near==riverBank)return;
         riverBank=near;
         var encounter=Hero.Fight;

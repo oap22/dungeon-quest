@@ -51,6 +51,8 @@ public sealed partial class Visit
     public string[] Notes {
         get {
             var entries=new List<string>();
+            if(Missing)entries.Add("Someone is waiting for me in Willowbrook.");
+            if(Progress.Drawing)entries.Add(Progress.Blessed?"A picture of the day Willowbrook saved you.":"A picture of the day you saved Willowbrook.");
             if(Progress.Letter)entries.Add("The stranger left a sealed letter and a larger map.");
             else if(Progress.RegionMap)entries.Add("Beyond the drawbridge lie the Weald and the Peaks.");
             if(Progress.Spring)entries.Add("The white stag left the Relic of Spring.");
@@ -159,7 +161,7 @@ public sealed partial class Visit
     }
     void Speak()
     {
-        if(HarvestConversation(Target))return;
+        if(NightTalk(Target) || HarvestConversation(Target))return;
         switch(Target){
             case "Elowen":Elowen();return;
             case "Mill road":

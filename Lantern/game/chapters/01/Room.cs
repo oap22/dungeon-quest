@@ -230,7 +230,9 @@ public partial class Room : SatchelScreen
         else if(visit.Map==Visit.Place.Inn)Interior();
         else Outdoors(visit.Map==Visit.Place.Bridge);
         if(!visit.Locked && visit.Chamber==null)DrawSecretEntry();
+        DrawNight();
         if(visit.Dreaming)DrawDream();
+        if(visit.WalkingDream)DrawWalk();
         if(visit.Unfolded)DrawParchment();
         if(paused)DrawMenu();
         else {InteractionPrompt();Dialogue();}

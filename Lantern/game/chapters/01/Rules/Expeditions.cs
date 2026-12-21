@@ -53,6 +53,11 @@ public sealed partial class Visit
         if(!Progress.Taken.Add(Temple.Door+":"+h.Object))return;
         if(h.Gear!="" && !Pack(h.Gear))Progress.Chest.Add(h.Gear);
         Challenge.Collected();
+        if(h.Guardian!="" && Fallen==6 && SixRelics){
+            Say("Voice","Come home.");
+            Advance();
+        }
+        if(h.Guardian=="Caelan")StartWalk(true);
     }
 
     IEnumerable<string> EarnedGear()=>chambers.Values.Where(pair=>pair.Hall.Gear!="" &&
@@ -105,6 +110,7 @@ public sealed partial class Visit
     {
         if(talk){
             if(!Challenge.Use() && RoomPrompt!="")Collect();
+            if(Locked)return;
         }
         Hero.GuardHeld=guard;
         Hero.AimGuard(aim,Gear);

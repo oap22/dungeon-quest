@@ -9,7 +9,7 @@ public sealed partial class Visit
     }
 
     public enum Place { Bridge, Green, Inn, Mill, Store, Bakery, Apothecary, Riverside, Country }
-    public enum Beat { Arrival, Splash, NellaApproach, Greeting, Part, Free, Wave, Approach, Look, Hold, Return, Depart, FirstDream, SecondDream }
+    public enum Beat { Arrival, Splash, NellaApproach, Greeting, Part, Free, Wave, Approach, Look, Hold, Return, Depart, FirstDream, SecondDream, Six, Seven }
     public Place Map { get; private set; }
     public Beat Scene { get; private set; }
     public Vector2 Feet { get; private set; }=new(53,235);
@@ -27,6 +27,8 @@ public sealed partial class Visit
         get {
             if(Locked)return "";
             if(Chamber!=null)return RoomPrompt;
+            string night=NightTarget();
+            if(night!="")return night;
             string hidden="";
             SecretTarget(ref hidden);
             if(hidden!="")return hidden;
@@ -41,7 +43,7 @@ public sealed partial class Visit
             }
             if(Map==Place.Bridge){
                 if(Near(544,201,48))return "Tavern";
-                if(Flooded?Near(491,212):Near(491,254))return "Pip";
+                if(!Gathering && (Flooded?Near(491,212):Near(491,254)))return "Pip";
             }
             if(Map==Place.Green){
                 if(Near(208,510,41))return "General store";
@@ -87,6 +89,7 @@ public sealed partial class Visit
         if(Map==Place.Country)EnterDistrict();else Progress.Area="";
         if(Map is Place.Inn or Place.Bridge or Place.Green)Progress.LastInn="home";
         if(Map==Place.Riverside)EnterRiver();
+        if(Map==Place.Mill && Mill.Room==5)EnterMillRoom();
         // Frame both the door and the bar under black. The fade finishes
         // before the wave clock starts, so Bram's hand is visible throughout.
         if(Map==Place.Inn && !entered && !Quest){
@@ -178,6 +181,8 @@ public sealed partial class Visit
         bool attack=false,bool guard=false,Vector2 aim=default)
     {
         Revival=Math.Max(0,Revival-dt);
+        if(WalkingDream){WalkDream(input,dt,talk);return;}
+        if(!Locked && talk && NightTarget() is {Length:>0} target && NightTalk(target))return;
         if(!Locked && Chamber!=null){StepHall(dt,input,talk,attack,guard,aim);return;}
         if(!Locked && Map==Place.Riverside){
             RiverStep(dt,input,attack,guard,aim,talk);
@@ -400,7 +405,7 @@ public sealed partial class Visit
             foreach(var guest in patrons)if(Contact(p,guest))return;
             if(Contact(p,new(324,ServerY)))return;
         }else if(Map==Place.Bridge){
-            if(Flooded?Contact(p,new(491,212)):Contact(p,new(491,254)) || AldrenFallen && Contact(p,new(453,254)))return;
+            if(Flooded?!Gathering && Contact(p,new(491,212)):Contact(p,new(491,254)) || AldrenFallen && Contact(p,new(453,254)))return;
         }else if(Map==Place.Green){
             if(p.X>=240 && p.X<=282 && p.Y>=550)return;
             foreach(var resident in residents)if(Contact(p,resident))return;
