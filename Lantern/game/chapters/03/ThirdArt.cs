@@ -1,8 +1,19 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 
 public partial class Room
 {
+    readonly Dictionary<string,ThirdForm> thirdForms=new();
+    // Every pose is painted once and then only stamped.
+    ThirdForm Form(string pose,int half,int tall,Action<ThirdForm> paint)
+    {
+        if(!thirdForms.TryGetValue(pose,out var form)){
+            thirdForms[pose]=form=new(half,tall);
+            paint(form);
+        }
+        return form;
+    }
     partial void ThirdDetails()
     {
         if(visit.Challenge is not ThirdTrial trial)return;
