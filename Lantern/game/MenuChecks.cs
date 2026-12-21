@@ -1,0 +1,71 @@
+using Godot;
+using System;
+using System.IO;
+
+public partial class Street
+{
+    void CheckMenu()
+    {
+        void Press(JoyButton button) => _Input(new InputEventJoypadButton { ButtonIndex = button, Pressed = true });
+        void Click(Rect2I rect) => _Input(new InputEventMouseButton { Position = rect.GetCenter(), ButtonIndex = MouseButton.Left, Pressed = true });
+        void Expect(bool condition, string action)
+        {
+            if (!condition) throw new Exception("Menu check failed at " + action + ": " + notice);
+        }
+        // Never touch a player's actual slots in a smoke test.
+        var originalRoot = saveRoot;
+        saveRoot = Path.Combine(Path.GetTempPath(), "lantern-" + Guid.NewGuid().ToString("N"));
+        var start = run.Clock;
+        Press(JoyButton.Start);
+        _PhysicsProcess(1.0 / 60);
+        Expect(paused && run.Clock == start && boardY > 0, "opening");
+        for (int i = 0; i < 20; i++) _PhysicsProcess(1.0 / 60);
+        Expect(boardY == 0 && run.Clock == start, "pause");
+        Click(Cell(0)); Click(Cell(9));
+        Expect(gear.Item(9) == "axe" && gear.Item(0) == "", "mouse swap");
+        Press(JoyButton.X);
+        Expect(gear.Item(20) == "axe", "equip");
+        Press(JoyButton.RightShoulder);
+        for (int i = 0; i < 3; i++)
+        {
+            Press(JoyButton.A);
+            Expect(File.Exists(SlotFile(i)), "manual slot " + i);
+            Press(JoyButton.DpadDown);
+        }
+        Press(JoyButton.Y);
+        Expect(File.Exists(SlotFile(3)), "quicksave");
+        Click(SaveButton);
+        Expect(confirm == Operation.Save, "overwrite protection");
+        Press(JoyButton.B);
+        gear.Equip(20);
+        rain = false;
+        Click(LoadButton);
+        Expect(confirm == Operation.Load && gear.Item(20) == "", "load protection");
+        Click(LoadButton);
+        Expect(rain && gear.Item(20) == "axe" && run.Clock == start, "restore");
+        _PhysicsProcess(1.0 / 60);
+        Press(JoyButton.Start);
+        for (int i = 0; i < 15; i++) _PhysicsProcess(1.0 / 60);
+        Expect(!paused && run.Clock == start && boardY >= 260, "closing");
+        saveRoot = originalRoot;
+        GD.Print("PASS frozen pause, mouse move, Xbox equip, three slots, quicksave and restore");
+    }
+
+    async void CaptureMenus(string output)
+    {
+        SetPhysicsProcess(false);
+        Pause(true);
+        for (int i = 0; i < 80; i++)
+        {
+            if (i == 39) Flip();
+            if (i == 64) Pause(false);
+            _PhysicsProcess(1.0 / 60);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var picture = GetViewport().GetTexture().GetImage();
+            string file = Path.Combine(output, $"menu-{i:000}.png");
+            if (picture.SavePng(file) != Error.Ok) throw new IOException("Menu capture failed");
+            if (i == 30 || i == 56) File.Copy(file, Path.Combine(output, i == 30 ? "Pack.png" : "Journal.png"), true);
+        }
+        GetTree().Quit();
+    }
+}
