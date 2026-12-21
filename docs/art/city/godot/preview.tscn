@@ -1,0 +1,55 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://preview.gd" id="1_preview"]
+[ext_resource type="Texture2D" path="res://art/paving.png" id="2_paving"]
+[ext_resource type="Texture2D" path="res://art/shadows.png" id="3_shadows"]
+[ext_resource type="Texture2D" path="res://art/reflections.png" id="4_reflections"]
+[ext_resource type="Texture2D" path="res://art/massing.png" id="5_massing"]
+[ext_resource type="Texture2D" path="res://art/furnishings.png" id="6_furnishings"]
+[ext_resource type="Texture2D" path="res://art/traveller.png" id="7_traveller"]
+[ext_resource type="Texture2D" path="res://art/light.png" id="8_light"]
+[ext_resource type="Texture2D" path="res://art/rain.png" id="9_rain"]
+[ext_resource type="Texture2D" path="res://art/overhead.png" id="10_overhead"]
+
+[node name="ArrivalSquare" type="Node2D"]
+texture_filter = 1
+script = ExtResource("1_preview")
+
+[node name="Arrival" type="Node2D" parent="."]
+
+[node name="Paving" type="Sprite2D" parent="Arrival"]
+texture = ExtResource("2_paving")
+centered = false
+
+[node name="Shadows" type="Sprite2D" parent="Arrival"]
+texture = ExtResource("3_shadows")
+centered = false
+
+[node name="Reflections" type="Sprite2D" parent="Arrival"]
+texture = ExtResource("4_reflections")
+centered = false
+
+[node name="Massing" type="Sprite2D" parent="Arrival"]
+texture = ExtResource("5_massing")
+centered = false
+
+[node name="Furnishings" type="Sprite2D" parent="Arrival"]
+texture = ExtResource("6_furnishings")
+centered = false
+
+[node name="Traveller" type="Sprite2D" parent="Arrival"]
+texture = ExtResource("7_traveller")
+centered = false
+
+[node name="Light" type="Sprite2D" parent="Arrival"]
+texture = ExtResource("8_light")
+centered = false
+
+[node name="Rain" type="Sprite2D" parent="Arrival"]
+texture = ExtResource("9_rain")
+centered = false
+
+[node name="Overhead" type="Sprite2D" parent="."]
+visible = false
+texture = ExtResource("10_overhead")
+centered = false

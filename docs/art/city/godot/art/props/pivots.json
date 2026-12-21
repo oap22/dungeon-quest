@@ -1,0 +1,82 @@
+{
+  "well": {
+    "foot_pivot": [
+      52,
+      99
+    ],
+    "blocking_size": [
+      65,
+      37
+    ]
+  },
+  "lamp": {
+    "foot_pivot": [
+      33,
+      80
+    ],
+    "blocking_size": [
+      12,
+      12
+    ]
+  },
+  "bench": {
+    "foot_pivot": [
+      42,
+      33
+    ],
+    "blocking_size": [
+      58,
+      16
+    ]
+  },
+  "barrels": {
+    "foot_pivot": [
+      30,
+      40
+    ],
+    "blocking_size": [
+      43,
+      19
+    ]
+  },
+  "stall_russet": {
+    "foot_pivot": [
+      55,
+      94
+    ],
+    "blocking_size": [
+      86,
+      38
+    ]
+  },
+  "stall_blue": {
+    "foot_pivot": [
+      55,
+      94
+    ],
+    "blocking_size": [
+      86,
+      38
+    ]
+  },
+  "planter": {
+    "foot_pivot": [
+      33,
+      36
+    ],
+    "blocking_size": [
+      52,
+      23
+    ]
+  },
+  "gatepost": {
+    "foot_pivot": [
+      35,
+      114
+    ],
+    "blocking_size": [
+      54,
+      47
+    ]
+  }
+}
