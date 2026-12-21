@@ -28,6 +28,7 @@ public sealed class StreetRun
             Fight.PushTime = Encounter.PushSeconds;
         }
         ChangeHealth(-damage);
+        if(damage>0)Radiance=0;
         Say(Hearts == 0 ? "Defeated" : !blocked ? "Hit!" : damage > 0 ? "Glancing hit" : "Blocked!");
     }
 
@@ -48,10 +49,18 @@ public sealed class StreetRun
     public int Upgrade { get; internal set; }
     public float SpecialTime { get; private set; }
     public float SpecialCooldown { get; private set; }
+    public float SpecialCharge { get; private set; }
+    float riposteTime;
     public int SpecialFacing { get; private set; }
     public string SpecialKind { get; private set; } = "";
     bool specialPending;
-    public float SpecialProgress => SpecialTime <= 0 ? 0 : 1 - SpecialTime / Math.Max(.01f, WeaponCombat.For(SpecialKind).SpecialSeconds);
+    bool specialCharging;
+    float weaponHeat;
+    public int Radiance { get; private set; }
+    public float SpecialProgress => specialCharging
+        ? Math.Clamp(SpecialCharge / Math.Max(.01f,WeaponCombat.For(SpecialKind).ChargeSeconds),0,1)
+        : SpecialTime <= 0 ? 0 : 1 - SpecialTime / Math.Max(.01f, WeaponCombat.For(SpecialKind).SpecialSeconds);
+    public float WeaponHeat => weaponHeat;
     public float BraceAmount { get; private set; }
     public bool Braced(Inventory gear) => GuardHeld && Hearts > 0 && gear != null &&
         gear.Item(Inventory.ShieldSlot) != "";
@@ -117,13 +126,20 @@ public sealed class StreetRun
     /// <summary>Starts the equipped weapon's signature action when it is ready.</summary>
     internal bool Special(Inventory gear)
     {
-        if (gear == null || Hearts <= 0 || Won || SpecialCooldown > 0) return false;
+        if (gear == null || Hearts <= 0 || Won || SpecialCooldown > 0 || specialCharging) return false;
         string weapon = gear.Item(Inventory.WeaponSlot);
         var profile = WeaponCombat.For(weapon);
         if (!WeaponCombat.IsKnown(weapon) || profile.SpecialSeconds <= 0) return false;
         SpecialKind = weapon;
         SpecialFacing = Facing;
-        SpecialTime = profile.SpecialSeconds;
+        SpecialCharge = 0;
+        SpecialTime = profile.Charged ? 0 : profile.SpecialSeconds;
+        specialCharging = profile.Charged;
+        if(profile.Charged)
+        {
+            SpecialTime=profile.SpecialSeconds;
+            return true;
+        }
         SpecialCooldown = profile.SpecialSeconds + .35f;
         specialPending = true;
         return true;
@@ -133,6 +149,20 @@ public sealed class StreetRun
         weapon = SpecialKind; facing = SpecialFacing;
         bool pending = specialPending; specialPending = false;
         return pending;
+    }
+    internal float ConsumeWeaponHeat()
+    {
+        float heat=weaponHeat;weaponHeat=0;return heat;
+    }
+    internal void RegisterWeaponHit(string weapon)
+    {
+        if(weapon=="maul")weaponHeat=Math.Min(5,weaponHeat+1);
+        if(weapon=="dawnbringer")Radiance=Math.Min(3,Radiance+1);
+    }
+    internal int ConsumeRadiance(){int n=Radiance;Radiance=0;return n;}
+    internal Vector2 Dash(Vector2 direction,float distance)
+    {
+        var before=Feet; Feet=Fight?.Constrain(Feet+direction*distance)??Feet+direction*distance; return Feet-before;
     }
     public float Rate = 1;
     float held, messageTime, heading, poseAngle;
@@ -222,7 +252,7 @@ public sealed class StreetRun
             Feet = Fight.Constrain(Feet + Fight.Push * (before * before - after * after));
         }
         AdvancePose(dt, gear);
-        StepMovement(input, use, dt, Braced(gear));
+        StepMovement(input, use, dt, Braced(gear),SpecialHeld&&gear?.Item(Inventory.WeaponSlot)=="starfall");
         if (queued && SwingTime == 0 && gear != null) Swing(gear);
         Fight?.Step(this, gear ?? throw new ArgumentNullException(nameof(gear)), dt);
     }
@@ -232,8 +262,22 @@ public sealed class StreetRun
         BraceAmount = Math.Clamp(BraceAmount + (Guarding(gear) ? 1 : -1) * dt * 10, 0, 1);
         SwingTime = SwingTime <= dt + .00001f ? 0 : SwingTime - dt;
         SpecialCooldown = Math.Max(0, SpecialCooldown - dt);
-        SpecialTime = SpecialTime <= dt ? 0 : SpecialTime - dt;
+        riposteTime=Math.Max(0,riposteTime-dt);
+        if(specialCharging)
+        {
+            if(SpecialHeld)SpecialCharge=Math.Min(WeaponCombat.For(SpecialKind).ChargeSeconds,SpecialCharge+dt);
+            else
+            {
+                specialCharging=false;
+                SpecialCooldown=WeaponCombat.For(SpecialKind).SpecialSeconds+.35f;
+                SpecialTime=WeaponCombat.For(SpecialKind).SpecialSeconds;
+                specialPending=true;
+            }
+        }
+        else SpecialTime = SpecialTime <= dt ? 0 : SpecialTime - dt;
     }
+    internal void OpenRiposte(float seconds)=>riposteTime=Math.Max(riposteTime,seconds);
+    internal bool ConsumeRiposte(){if(riposteTime<=0)return false;riposteTime=0;return true;}
 
     // The chapter owns collision and actual distance. Use the same action clock
     // and aiming rules without stepping the practice courtyard's movement.
@@ -273,7 +317,7 @@ public sealed class StreetRun
             delta.Length() <= profile.Range && Encounter.InArc(delta, SwingFacing, profile.ArcCosine);
     }
 
-    void StepMovement(Vector2 input, bool use, float dt, bool braced)
+    void StepMovement(Vector2 input, bool use, float dt, bool braced,bool drawingBow)
     {
         Moving = false;
         if (Won) return;
@@ -291,7 +335,7 @@ public sealed class StreetRun
         UpdateHeading(input, dt, braced);
         held += dt;
         if (held <= TapSeconds || Fight?.PushTime > 0) return;
-        Move(braced ? dt * GuardSpeed : dt);
+        Move(braced ? dt * GuardSpeed : drawingBow ? dt * .62f : dt);
     }
 
     public void AimGuard(Vector2 stick, Inventory gear)

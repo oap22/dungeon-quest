@@ -85,12 +85,23 @@ public sealed class Encounter
     internal void Step(StreetRun hero, Inventory gear, float dt)
     {
         Impact = Math.Max(0, Impact - dt);
+        TickPoison(dt);
         ResolveSignature(hero, gear);
         if(Pattern!=null)Pattern(hero,gear,dt);
         else foreach (var foe in Foes) UpdateFoe(foe, hero, gear, dt);
         if (Cleared) Shot = null;
         Shot?.Advance(this, hero, gear, dt);
         if (!Original && Pattern==null) Separate(hero.Feet);
+    }
+
+    void TickPoison(float dt)
+    {
+        foreach(var foe in Foes)
+        {
+            if(foe.Life<=0 || foe.Poison<=0)continue;
+            foe.PoisonTime+=dt;
+            if(foe.PoisonTime>=1){foe.PoisonTime-=1;foe.Life=Math.Max(0,foe.Life-foe.Poison);foe.Flash=.16f;}
+        }
     }
 
     // Signature attacks resolve in the shared encounter layer so practice and
@@ -101,24 +112,44 @@ public sealed class Encounter
         if (!hero.ConsumeSpecial(out string weapon, out int facing)) return;
         float angle = facing * MathF.PI / 4;
         var direction = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
-        float radius = weapon switch { "crescent" => 58, "thornlash" => 68, "winter" => 54, _ => 45 };
-        float cosine = weapon switch { "rapier" => .88f, "trident" => .82f, "sting" => .65f, _ => .12f };
+        float radius = weapon switch { "crescent" => 62, "thornlash" => 72, "winter" => 57, "maul"=>56, _ => 45 };
+        float cosine = weapon switch { "rapier" => .92f, "trident" => .98f, "sting" => .65f, "winter"=>.24f, _ => .12f };
+        float charge=hero.SpecialCharge;
+        int heat=weapon=="maul"?Math.Max(1,(int)MathF.Ceiling(hero.ConsumeWeaponHeat())):0;
+        int radiance=weapon=="dawnbringer"?Math.Max(1,hero.ConsumeRadiance()):0;
+        Vector2 dashStart=hero.Feet,dashFrom=hero.Feet;
+        if(weapon is "fang" or "saber")dashFrom=hero.Dash(direction,weapon=="fang"?52:32);
+        if(weapon=="rapier")hero.OpenRiposte(WeaponCombat.For(weapon).SpecialSeconds);
         foreach (var foe in Foes)
         {
             if (foe.Life <= 0 || SignatureAllowed != null && !SignatureAllowed(foe)) continue;
-            var delta = foe.Enemy - hero.Feet;
+            var delta = foe.Enemy - dashFrom;
             float distance = delta.Length();
-            bool hit = weapon == "dawnbringer" || weapon == "starfall"
-                ? distance <= 180 && InArc(delta, facing, .96f)
-                : distance <= radius && InArc(delta, facing, cosine);
+            bool hit;
+            if(weapon=="crescent")hit=distance<=radius;
+            else if(weapon is "fang" or "saber")hit=DistanceToSegment(foe.Enemy,dashStart,dashFrom)<=12;
+            else if(weapon=="trident")hit=distance<=52+charge*65&&InArc(delta,facing,.96f);
+            else if(weapon=="starfall")hit=distance<=145&&InArc(delta,facing,.985f);
+            else if(weapon=="dawnbringer")hit=distance<=48+radiance*18&&InArc(delta,facing,.96f);
+            else hit=distance<=radius&&InArc(delta,facing,cosine);
             if (!hit) continue;
-            float damage = WeaponCombat.Damage(weapon, hero.Upgrade) * (weapon is "crescent" or "maul" ? 1.5f : 1);
-            Damage(foe, direction, damage, weapon is "saber" or "fang" ? 10 : 5,
-                weapon is "crescent" or "maul");
-            if (weapon == "winter" || weapon == "thornlash") foe.Attack = Math.Max(0, foe.Attack - .25f);
-            if (weapon == "sting") foe.Flash = .16f; // Poison cue; damage remains immediate and capped per hit.
+            float damage=WeaponCombat.Damage(weapon,hero.Upgrade);
+            if(weapon=="crescent")damage*=1+charge;
+            if(weapon=="maul")damage*=heat;
+            if(weapon=="starfall"&&charge>=WeaponCombat.For(weapon).ChargeSeconds)damage*=1.75f;
+            if(weapon=="dawnbringer")damage*=radiance;
+            if(weapon=="thornlash"&&foe.Life<=4&&Vector2.Distance(foe.Enemy,dashFrom)>40)foe.Enemy=dashFrom+direction*26;
+            if(weapon=="sting"){foe.Poison=Math.Min(3,foe.Poison+1);foe.Flash=.16f;continue;}
+            Damage(foe,direction,damage,weapon is "crescent" or "maul"?14:5,weapon is "crescent" or "maul");
+            if (weapon=="winter")foe.SlowTime=Math.Max(foe.SlowTime,2.5f);
         }
+        if(weapon=="starfall"&&charge>=WeaponCombat.For(weapon).ChargeSeconds)
+            for(int i=-1;i<=1;i+=2) foreach(var foe in Foes)
+            {var d=foe.Enemy-dashFrom; if(foe.Life>0&&d.Length()<=145&&InArc(d,(facing+i+8)%8,.94f)&& (SignatureAllowed==null||SignatureAllowed(foe)))Damage(foe,direction,WeaponCombat.Damage(weapon,hero.Upgrade)*.45f,0,false);}
     }
+
+    static float DistanceToSegment(Vector2 p,Vector2 a,Vector2 b)
+    {var ab=b-a;float t=Math.Clamp(Vector2.Dot(p-a,ab)/Math.Max(.001f,ab.LengthSquared()),0,1);return Vector2.Distance(p,a+ab*t);}
 
     // Keep bodies apart so the smaller claws remain visible around the boss.
     void Separate(Vector2 feet)
@@ -161,7 +192,8 @@ public sealed class Encounter
 
     void UpdateFoe(Foe foe, StreetRun hero, Inventory gear, float dt)
     {
-        float speed = IsBoss(foe) || Foes.Length == 1 ? 49 : 63;
+        foe.SlowTime=Math.Max(0,foe.SlowTime-dt);
+        float speed = (IsBoss(foe) || Foes.Length == 1 ? 49 : 63) * (foe.SlowTime>0?.5f:1f);
         foe.Flash = Math.Max(0, foe.Flash - dt);
         if (foe.Life == 0) return;
         var delta = foe.Enemy - hero.Feet;
@@ -173,6 +205,8 @@ public sealed class Encounter
         {
             foe.HitThisSwing = true;
             Damage(foe, direction, WeaponCombat.Damage(weapon,hero.Upgrade), axe ? 16 : 6, axe);
+            hero.RegisterWeaponHit(weapon);
+            if(weapon=="sting")foe.Poison=Math.Min(3,foe.Poison+1);
             if (foe.Life == 0) return;
             delta = foe.Enemy - hero.Feet;
             distance = delta.Length();
@@ -242,6 +276,13 @@ public sealed class Encounter
     // towardSource points from the hero to the attacker or incoming shot.
     internal bool ResolveHit(StreetRun hero, Inventory gear, Vector2 towardSource, AttackKind kind, float hearts)
     {
+        if(kind==AttackKind.Melee&&hero.ConsumeRiposte())
+        {
+            Foe target=null;float nearest=float.MaxValue;
+            foreach(var foe in Foes){float d=Vector2.DistanceSquared(foe.Enemy,hero.Feet);if(foe.Life>0&&(SignatureAllowed==null||SignatureAllowed(foe))&&d<nearest&&InArc(foe.Enemy-hero.Feet,hero.SpecialFacing,.5f)){target=foe;nearest=d;}}
+            if(target!=null)Damage(target,Vector2.Normalize(target.Enemy-hero.Feet),WeaponCombat.Damage("rapier",hero.Upgrade)*2,8,false);
+            return true;
+        }
         if (Impact > 0 || hero.Hearts == 0) return false;
         string shield = gear.Item(Inventory.ShieldSlot);
         Blocked = hero.Blocks(towardSource, gear);
