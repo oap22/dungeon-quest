@@ -50,7 +50,7 @@ public sealed partial class Visit
         var place=Current;
         if(Feet.X<=11 && place.West!="")ToDistrict(place.West,new(785,260),"w");
         else if(Feet.X>=809 && place.East!="")ToDistrict(place.East,new(35,260),"e");
-        else if(Feet.Y<=11 && place.North!="")ToDistrict(place.North,sites.ContainsKey(Progress.Area)?new(240,210):new(410,485),"n");
+        else if(Feet.Y<=11 && !ClosedPass && place.North!="")ToDistrict(place.North,sites.ContainsKey(Progress.Area)?new(240,210):new(410,485),"n");
         else if(Feet.Y>=509 && place.South!=""){
             if(place.South=="home")Transfer(Place.Bridge,new(48,232),"e");
             else ToDistrict(place.South,new(410,35),"s");

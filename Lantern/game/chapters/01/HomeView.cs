@@ -40,7 +40,7 @@ public partial class Room
             int x=240+(int)(159*Math.Cos(a)),y=142+(int)(78*Math.Sin(a));
             Oval(x,y,23,7,"0c0914");
             Box(x-17,y-8,35,7,"403e54");
-            if(i==0){
+            if(i<(visit.Scene==Visit.Beat.SecondDream?3:1)){
                 Oval(x-6,y-13,18,8,"555166");
                 for(int d=-1;d<=1;d+=2)Stroke(x+10,y-12,x+23,y-16+d*9,2,"ac997d");
                 continue;
@@ -56,7 +56,7 @@ public partial class Room
         }
         Oval(240,150,30+lift,8+lift,"050611");
         if(t>3)Stroke(214,151,176,173+lift,2,"09081a");
-        if(t>4)Label("Something moves beneath the stone.",156,249);
+        if(t>4)Label(visit.Scene==Visit.Beat.SecondDream?"The floor rises and falls like a chest.":"Something moves beneath the stone.",145,249);
     }
 
     void DrawParchment()
@@ -79,6 +79,11 @@ public partial class Room
         void Key(string text,int x,int y){
             Box(x-4,y-3,Width(text)+8,15,"563c30");
             Label(text,x,y);
+        }
+        if(visit.Flooded){
+            Stroke(240,81,240,38,3,"956034");
+            Stroke(181,38,300,38,3,"956034");
+            Key("Coast",150,32);Key("Expanse",223,32);Key("Reach",299,32);
         }
         Key("Weald",143,69);Key("Peaks",306,69);Key("Willowbrook",211,120);
     }

@@ -51,7 +51,8 @@ public sealed partial class Visit
     public string[] Notes {
         get {
             var entries=new List<string>();
-            if(Progress.RegionMap)entries.Add("Beyond the drawbridge lie the Weald and the Peaks.");
+            if(Progress.Letter)entries.Add("The stranger left a sealed letter and a larger map.");
+            else if(Progress.RegionMap)entries.Add("Beyond the drawbridge lie the Weald and the Peaks.");
             if(Progress.Spring)entries.Add("The white stag left the Relic of Spring.");
             if(AldrenFallen)entries.Add("The mill turns again. The water is clear.");
             if(MetPip)

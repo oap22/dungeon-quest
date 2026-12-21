@@ -145,6 +145,34 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         Door('N');Win();Claim();
         Route("SSSSSS");
     }
+    void ReturnHome()
+    {
+        Route(P.Area=="ironhaven"?"WW":"EE");
+        Door('S');
+        Walk(470,235);
+        Check(Game.Target=="Pip","awning");
+        Tick(talk:true);capture(Game,"awning");
+        FinishTalk();
+        Walk(544,234);Tick(talk:true);Finish();
+        Walk(240,140);
+        Check(Game.Target=="Bram","letter");
+        Tick(talk:true);
+        for(int i=0;i<12 && Game.Line!="";i++){
+            if(Game.Speaker=="Letter")capture(Game,"letter");
+            Tick(talk:true);
+        }
+        Check(Game.Scene==Visit.Beat.SecondDream,"second dream");
+        for(int i=0;i<300;i++)Tick();
+        capture(Game,"three-fallen");
+        for(int i=0;i<240 && Game.Locked;i++)Tick(talk:Game.Line!="");
+        Check(P.Letter && P.SecondDream && P.PipAtAwning,"second morning");
+        Game=Visit.Resume(Game.Save());
+    }
+    void FinishTalk()
+    {
+        for(int i=0;i<50 && Game.Line!="";i++)Tick(talk:true);
+        Finish();
+    }
     internal void Play(bool westFirst)
     {
         Route("NNN");Scout();
@@ -159,5 +187,6 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         }
         Check(P.Victories.SequenceEqual(westFirst?new[]{"Aldren","Sylvaran","Varkun"}:new[]{"Aldren","Varkun","Sylvaran"}),"order");
         Check(P.Taken.Contains("grove:Relic of Growth") && P.Taken.Contains("mines:Relic of Flame"),"relics");
+        ReturnHome();
     }
 }

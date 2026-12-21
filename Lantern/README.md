@@ -1,16 +1,25 @@
-# Chapter One · The Failing Harvest
+# Dungeon Quest
 
-Open Play.command in the prepared Mac folder. Select New Game with A. Move with the left stick, interact with A and choose replies with the D-pad. With the sword equipped, tap RT or B to attack. Hold LT with a shield equipped and aim with the right stick while moving independently. Press Menu from arrival or during a conversation to pause. LB and RB switch tabs. B goes back.
+Open Play.command on Apple Silicon macOS. Choose New Game, or Continue to resume the most recent readable campaign save. This build includes the chapters listed in game/chapters/order.txt. Earlier areas stay open for backtracking.
 
-- Inventory shows the chapter's coins, purchases, chart and equipment. A picks up or places an item. X equips or unequips it.
-- Journal groups discovered clues by chapter and speaker. Browse with the D-pad.
-- Map shows the current area or the mill chart. There are no quest markers.
-- Saves offers three manual slots and a quicksave. Save between scenes. Confirm before overwriting or loading.
-- Settings controls window mode, master volume and movement dead zone. The controller guide is on the right.
+| Action | Keyboard | Xbox |
+| --- | --- | --- |
+| Move or tap to face | WASD or arrows | Left stick |
+| Interact, talk, choose | E or Enter | A |
+| Attack | Space | RT or B |
+| Guard with a shield | Hold Shift | Hold LT and aim with the right stick |
+| Cycle available weapons | Q or F | LB or RB |
+| Drink a potion | H | X |
+| Open or close the pack | I or Escape | Menu |
+| Change tabs | Tab or Shift+Tab | RB or LB |
+| Move an item | Enter | A |
+| Equip or remove gear | E | X |
+| Back in a menu | Backspace | B |
+| Quicksave from the pack | F5 | Y |
 
-Explore at your own pace. Only nearby interactions show a prompt. There are no enemies in this build.
+Remove a shield by selecting its equipment slot and pressing E or X before equipping a two-handed weapon. At an inn or settlement, the Chest tab lets you transfer gear between your bag and shared storage. Check the Map tab for charts. Nearby interactions appear at the bottom of the screen.
 
-Continue resumes the latest readable chapter save. Load Game offers manual saves, quicksave, area checkpoints and the autosave. These local files are separate from practice saves. New Game replaces the autosave once the arrival finishes and replaces each area checkpoint when you enter that area. Prices and quantities are temporary. Food and medicine are carried only.
+Save between scenes. Load Game offers three manual saves, quicksave, area checkpoints and autosave. New Game replaces the autosave after arrival and replaces each checkpoint when you enter its area. The first write over an original Chapter One slot keeps a .v1.bak copy alongside it. Older builds cannot load campaign v2 saves. Practice saves are separate.
 
 ## Developer checks
 

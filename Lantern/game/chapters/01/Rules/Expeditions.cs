@@ -121,7 +121,7 @@ public sealed partial class Visit
             Progress.Deaths++;
             var site=Temple;
             Progress.Clears.RemoveWhere(key=>chambers[key].Site==site && chambers[key].Hall.Guardian=="" &&
-                chambers[key].Hall.Enemy!="Knight");
+                chambers[key].Hall.Enemy!="Knight" && chambers[key].Hall.Gear=="");
             RestAtInn();
             Revival=3;
             ToDistrict(Key(site,site.Rooms[0]),new(240,205),"n");

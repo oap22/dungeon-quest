@@ -30,6 +30,13 @@ public partial class Room
         }
         frame.BlitRect(landscape,new(cx,cy,480,270),Vector2I.Zero);
         if(visit.Progress.Area=="crossroads"){
+            if(visit.ClosedPass){
+                for(int i=0;i<12;i++){
+                    int a=356+i*9-cx;
+                    Box(a,21-cy,8,32,"312430");Box(a+2,22-cy,4,28,"966242");
+                }
+                Box(356-cx,37-cy,108,6,"543434");
+            }
             int x=318-cx,y=201-cy;
             Box(x+41,y-34,7,47,"3e2730");
             Box(x+42,y-33,3,44,"bd8356");

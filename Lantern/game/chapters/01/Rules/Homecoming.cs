@@ -5,11 +5,12 @@ public sealed partial class Visit
 {
     internal bool GuestInBooth=>!Quest || Progress.Spring && !Progress.FirstDream;
     internal bool Unfolded {get;private set;}
-    internal bool Dreaming=>Scene==Beat.FirstDream;
+    internal bool Dreaming=>Scene is Beat.FirstDream or Beat.SecondDream;
 
     bool HarvestConversation(string target)
     {
         if(!AldrenFallen)return false;
+        if(FloodConversation(target))return true;
         switch(target){
             case "Farmer":
                 Say("Farmer","Hold out your hand. Look how much grain came from a single head!");

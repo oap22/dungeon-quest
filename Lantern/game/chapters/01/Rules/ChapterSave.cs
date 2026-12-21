@@ -112,6 +112,7 @@ public sealed partial class Visit
         v.ValidateRoads();
         v.ValidateSecrets();
         v.ValidateThird();
+        v.ValidateChronicle();
         v.RestHero();
         if(v.Chamber!=null)v.EnterHall();
         if(v.Map==Place.Mill)v.EnterMillRoom();

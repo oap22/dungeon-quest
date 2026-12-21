@@ -98,7 +98,18 @@ public partial class Room
                 if(walking)row+=1+step/12;
                 Actor("05",(int)Math.Round(feet.X),(int)Math.Round(feet.Y),row,walking?step%12:-1);
             }
-            if(visit.AldrenFallen){
+            if(visit.Flooded){
+                lift=42;
+                int x=491-cx,y=212-cy;
+                for(int i=0;i<7;i++){
+                    Box(x-34+i*10,y-61,10,18,i%2==0?"964434":"deb870");
+                    Oval(x-29+i*10,y-43,5,4,i%2==0?"743534":"b68651");
+                }
+                for(int j=0;j<22;j++){
+                    int a=18+j*32-cx,b=281+j%4-cy;
+                    Box(a,b,32,6,"47747a");Box(a,b,32,1,"a4cbd1");
+                }
+            }else if(visit.AldrenFallen){
                 lift=(int)(16*Math.Max(0,Math.Sin(clock*4)));
                 Actor("02",453,254-(int)(13*Math.Max(0,Math.Sin(clock*4-1))));
                 for(int i=0;i<10;i++){
@@ -149,7 +160,13 @@ public partial class Room
             if(x>=0 && x<480 && y>=0 && y<270)
                 frame.SetPixel(x,y,frame.GetPixel(x,y).Lerp(new Color("c5e5f2"),amount));
         }
-        for(int i=0;i<105+visit.Progress.Victories.Length*126;i++){
+        if(visit.Fallen>=2){
+            float flash=clock%11;
+            bool lightning=visit.Fallen>=3 && (flash<.08f || flash is >.19f and <.24f);
+            curtain.Fill(lightning?new Color(.81f,.91f,1,.24f):new Color(.05f,.06f,.16f,visit.Fallen*.061f));
+            frame.BlendRect(curtain,new(0,0,480,270),Vector2I.Zero);
+        }
+        for(int i=0;i<105+visit.Fallen*126;i++){
             int fall=(int)(clock*(115+i%5*17));
             int y=(i*193+fall+810-cy)%278-7;
             int x=(i*83+4800-cx-(fall/5)%480)%480;

@@ -9,7 +9,7 @@ public sealed partial class Visit
     }
 
     public enum Place { Bridge, Green, Inn, Mill, Store, Bakery, Apothecary, Riverside, Country }
-    public enum Beat { Arrival, Splash, NellaApproach, Greeting, Part, Free, Wave, Approach, Look, Hold, Return, Depart, FirstDream }
+    public enum Beat { Arrival, Splash, NellaApproach, Greeting, Part, Free, Wave, Approach, Look, Hold, Return, Depart, FirstDream, SecondDream }
     public Place Map { get; private set; }
     public Beat Scene { get; private set; }
     public Vector2 Feet { get; private set; }=new(53,235);
@@ -41,7 +41,7 @@ public sealed partial class Visit
             }
             if(Map==Place.Bridge){
                 if(Near(544,201,48))return "Tavern";
-                if(Near(491,254))return "Pip";
+                if(Flooded?Near(491,212):Near(491,254))return "Pip";
             }
             if(Map==Place.Green){
                 if(Near(208,510,41))return "General store";
@@ -232,6 +232,14 @@ public sealed partial class Visit
         Time+=dt;
         float blend=1-MathF.Exp(-dt*8);
         switch(Scene){
+            case Beat.SecondDream:
+                if(Time>=8 || talk && Time>1.5f){
+                    Progress.SecondDream=true;
+                    Next(Beat.Free);
+                    Say("Bram","You were talking in your sleep. Something about a heartbeat.");
+                    Advance();
+                }
+                return;
             case Beat.FirstDream:
                 if(Time>=7 || talk && Time>1.5f)FinishDream();
                 return;
@@ -392,7 +400,7 @@ public sealed partial class Visit
             foreach(var guest in patrons)if(Contact(p,guest))return;
             if(Contact(p,new(324,ServerY)))return;
         }else if(Map==Place.Bridge){
-            if(Contact(p,new(491,254)) || AldrenFallen && Contact(p,new(453,254)))return;
+            if(Flooded?Contact(p,new(491,212)):Contact(p,new(491,254)) || AldrenFallen && Contact(p,new(453,254)))return;
         }else if(Map==Place.Green){
             if(p.X>=240 && p.X<=282 && p.Y>=550)return;
             foreach(var resident in residents)if(Contact(p,resident))return;
