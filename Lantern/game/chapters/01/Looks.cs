@@ -98,7 +98,10 @@ public sealed partial class Visit
         }
         if(name.StartsWith("Mill")){
             v.Map=Place.Mill;
-            v.Mill.Restore(new(int.Parse(name.Split(':')[1]),(int)(at?.X??240),(int)(at?.Y??200),111,72,true));
+            int room=int.Parse(name.Split(':')[1]),x=(int)(at?.X??240),y=(int)(at?.Y??200);
+            // Some rooms have water in the middle: step sideways to the nearest floor.
+            for(int i=1;at==null && i<200 && !MillRoute.OnFloor(room,x,y,true);i++)x=240+(i%2==0?i/2:-i/2-1);
+            v.Mill.Restore(new(room,x,y,111,72,true));
             v.EnterMillRoom();
             v.Follow(1);
             return v;

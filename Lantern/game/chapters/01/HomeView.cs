@@ -5,8 +5,8 @@ public partial class Room
 {
     void HarvestCart(int x,int y)
     {
-        if(x<View.Left-40 || x>View.Right+40 || y<View.Top-10 || y>View.Bottom+50)return;
-        frame.Contact(x+5,y,32,6,.5f);
+        if(x<View.Left-40 || x>=View.Right+40 || y<View.Top || y>=View.Bottom+45)return;
+        frame.CastBlock(x-22,y,44,9,16);frame.Contact(x+2,y,30,6);
         Box(x-24,y-25,48,21,"3d2522");
         for(int i=0;i<5;i++){
             int a=x-20+i*10,b=y-28-(i*7)%9;

@@ -420,9 +420,9 @@ public sealed partial class Visit
                     if(Math.Abs(p.X-tree.X)<=13 && Math.Abs(p.Y-tree.Y+5)<=9)return false;
                 // Both market stalls and the handcart.
                 return !In(491,366,582,442) && !In(650,352,742,429) && !In(660,476,726,522);
-            case Place.Store: return In(195,StoreFront,285,229) || In(165,173,315,211);
-            case Place.Bakery: return In(176,BakeryFront,284,229);
-            case Place.Apothecary: return In(170,MariFront,287,229);
+            case Place.Store: return In(195,StoreFront,312,229) || In(165,173,315,211);
+            case Place.Bakery: return In(146,BakeryFront,318,229);
+            case Place.Apothecary: return In(138,MariFront,342,229);
             case Place.Inn:
                 if(!In(-175,133,650,362))return false;
                 if(p.X < -60 && !In(-175,233,-60,254) && !In(-175,133,-162,254) && !In(-175,133,-60,162))return false;

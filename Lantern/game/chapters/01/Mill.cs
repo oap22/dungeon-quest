@@ -8,7 +8,6 @@ partial class Mill
     readonly MillRoute route;
     readonly Visit owner;
     readonly Action<int,int> drawHero;
-    Canvas vault, gallery;
     Image Art(string file)
     {
         if (art.TryGetValue(file,out var cached)) return cached;
@@ -77,8 +76,8 @@ partial class Mill
         }
         for (int i=0; i<120; i++)
         {
-            int x = 84+i*37%66, y = (i*67+f*3)%288;
-            if (y<42 || y>178 && y<270)
+            int x = 84+i*37%66, y = (i*67+f*3)%360-45;
+            if (y<42 || y>178)
                 img.FillRect(new(x,y,2+i%6,1), new Color(i%3==0?"6ca2a5":"417685"));
         }
         for (int i=0; i<96; i++)
@@ -216,33 +215,13 @@ partial class Mill
         }
     }
 
-    void Ground(Canvas img)
-    {
-        var all=new Rect2I(0,0,480,270);
-        if(route.Room<2){
-            img.BlitRect(Art(route.Room switch {-1=>"mill/approach",0=>"mill/entry",_=>"mill/cellar"}),all,Vector2I.Zero);
-            return;
-        }
-        if(vault==null){
-            vault=new(480,270);
-            SanctuaryArt.Vault(vault,Art("court"));
-            gallery=vault.Duplicate();
-            SanctuaryArt.Gallery(gallery);
-            // The Vault arch is open. The Gallery portcullis stays shut.
-            vault.FillRect(new(223,36,35,31),new Color("121326"));
-            for(int i=0;i<4;i++){
-                var step=new Rect2I(215-i*3,225+i*3,50+i*6,2);
-                foreach(var floor in new[]{vault,gallery})floor.FillRect(step,new Color("796750"));
-            }
-        }
-        img.BlitRect(route.Room==2?vault:gallery,all,Vector2I.Zero);
-    }
+    static readonly string[] rooms={"approach","entry","cellar","vault","gallery","roots","spring","cache"};
 
     public void Render(Canvas img)
     {
         int f=route.Frame,px=route.X,py=route.Y;
-        img.Fill(new Color("0b0d17"));
-        Ground(img);
+        var room=Art("mill/"+rooms[route.Room+1]);
+        img.BlitRect(room,new(Vector2I.Zero,room.GetSize()),Canvas.Window.Position);
         if (route.Room==-1) Outside(img,f);
         if (route.Room==1) Cellar(img,f);
         if (route.Room==0)
@@ -261,12 +240,12 @@ partial class Mill
             img.BlendRect(Art("mill/push"),new(route.PushPose*48,0,48,54),new(px-24,py-47));
         else drawHero(px,py);
         if (route.Room==0) boots.Draw(img,f,Vector2I.Zero,true);
-        if (route.Room==-1)
+        if (route.Room==-1 && !owner.Progress.Blessed)
         {
-            for (int i=0;i<86;i++)
+            for (int i=0;i<152;i++)
             {
-                int x=(480+i*97-f%96*5)%480, y=(i*43+f*9)%288;
-                for(int j=0;j<4 && y+j<270;j++)
+                int x=(640+i*97-f%128*5)%640+View.Left, y=(i*43+f*9)%360+View.Top;
+                for(int j=0;j<4;j++)
                     img.SetPixel(x,y+j,img.GetPixel(x,y+j).Lerp(Colors.LightCyan,.23f));
             }
         }

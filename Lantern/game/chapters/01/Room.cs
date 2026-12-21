@@ -22,7 +22,7 @@ public partial class Room : SatchelScreen
     public override void _Ready()
     {
         string root=ProjectSettings.GlobalizePath("res://chapters/01/art/chapter/");
-        foreach (var key in "willowbrook oswin-return oswin keeper room mari hall counter tables hood seats beer fire wave floor snug meadow panel cameo type dark gold exit mantle back trim light feast casks".Split())
+        foreach (var key in "willowbrook keeper hall counter tables hood seats beer fire wave floor snug meadow panel cameo type dark gold exit mantle back trim light feast casks".Split())
             Load(key,root+key+".png");
         foreach(var key in terrain.Concat(new[]{"west","east","shade","yard"}))Load(key,root+key+".png");
         var town=ProjectSettings.GlobalizePath("res://art/");
@@ -38,8 +38,6 @@ public partial class Room : SatchelScreen
         PrepareLeaves("west",new(0,0,200,190));
         PrepareLeaves("east",new(260,0,220,190));
         art["mantle"].Resize(58*24,65*5,Image.Interpolation.Nearest);
-        foreach(var name in new[]{"oswin","oswin-return"})
-            art[name].Resize(420,236,Image.Interpolation.Nearest);
         MeasureFont(); PreparePortraits();
         screen=ShowFrame();
         var proof=OS.GetEnvironment("LANTERN_CHAPTER_TEST");
@@ -297,18 +295,19 @@ public partial class Room : SatchelScreen
     }
     void Interior()
     {
-        foreach(int x in new[]{-480,0,480})Stamp("floor",x,270);
-        Stamp("hall");
-        Stamp("exit",0,270,new(0,0,480,120));
-        Stamp("back");
-        Stamp("casks");
-        Stamp("hall",480,0,new(288,0,192,270));
-        Stamp("casks",480,0,new(288,0,67,115));
-        Stamp("hall",-216,0,new(0,0,216,270));
-        Stamp("fire",-170,50,new((int)(clock*12)%12*40,0,40,32));
-        Stamp("snug",-216,114,new(0,0,216,255));
-        Stamp("fire",46,50,new((int)(clock*12)%12*40,0,40,32));
-        FurnishInn();
+        string dawn=visit.Progress.Blessed?"-dawn":"";
+        foreach(var name in new[]{"tavern","tavern-front"})
+            if(!art.ContainsKey(name+dawn))
+                Load(name+dawn,ProjectSettings.GlobalizePath($"res://chapters/01/art/shops/{name}{dawn}.png"));
+        frame.Show(art["tavern"+dawn],cx+216,cy);
+        // Furniture that hides people is painted again over them.
+        void Over(int x,int y,int width,int height)=>Stamp("tavern-front"+dawn,x,y,new(x+216,y-50,width,height));
+        for(int i=0;i<2;i++){
+            int x=i==0?46:-170;
+            Stamp("fire",x,50,new(((int)(clock*12)+i*5)%12*40,0,40,32));
+            float pulse=.09f+.04f*MathF.Sin(clock*7+i*2)*MathF.Sin(clock*3.1f+i);
+            frame.Glow(x+20-cx,96-cy,96,44,new("ff9a48"),pulse);
+        }
         Person("Bram","02",240,94);
         Actor("01",179,94);
         if(visit.Scene==Visit.Beat.Wave)
@@ -316,8 +315,7 @@ public partial class Room : SatchelScreen
             int lift=(int)MathF.Round(10*MathF.Sin(MathF.PI*Math.Clamp((visit.Time-.1f)/.95f,0,1)));
             Stamp("wave",240,55,new(lift*26,0,26,24));
         }
-        Stamp("counter");
-        Stamp("seats");
+        Over(130,50,200,80);
         // Guests face the bar, leaving Bram's sightline clear.
         Actor("06",185,130,6,-1,true);
         Actor("03",277,130,6,-1,true);
@@ -333,11 +331,8 @@ public partial class Room : SatchelScreen
         if(departing && visit.Time>=.5f && visit.Time<8.2f)Train(visit.Time);
         if(visit.GuestInBooth && (!departing || visit.Time<1.35f))Mage(departing);
         if(visit.Progress.Farewell==5){Actor("hood",600,102);Diamond(600-cx,105-cy,"fbe393");}
-        Stamp("tables",192,0,new(0,0,480,120));
-        Stamp("feast",0,17);
-        Stamp("trim");
-        Stamp("light");
-        TavernMaterialDetails();
+        Over(560,57,90,73);
+        Over(10,160,470,90);
         for(int i=0;i<6;i++){
             int lift=(int)(Math.Max(0,Math.Sin(clock*1.6+i*2)-.45)*33);
             int side=i%3==2?-1:1;
