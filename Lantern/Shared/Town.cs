@@ -1,0 +1,134 @@
+using System;
+using System.Numerics;
+
+public sealed class Resident
+{
+    public readonly string Name, Line;
+    public readonly Vector2 Home;
+    public readonly int Radius;
+    public Vector2 Feet, Goal;
+    public float Wait, Distance;
+    public int Facing;
+    public bool Walking;
+
+    public Resident(string name, int x, int y, int radius, string line)
+    {
+        Name=name;
+        Home=Feet=Goal=new(x,y);
+        Radius=radius;
+        Line=line;
+    }
+
+    public void Face(Vector2 delta)
+    {
+        Facing = Math.Abs(delta.X)>Math.Abs(delta.Y) ? (delta.X>0?1:3) : (delta.Y>0?0:2);
+    }
+}
+
+public sealed class Town
+{
+    public const int Width=1160, Height=940;
+    public readonly record struct Prop(string Art,int X,int Y,int HalfWidth,int Depth);
+    public static readonly Prop[] Props = {
+        new("fountain",640,523,37,14),
+        new("cart",89,229,26,9),new("cart",1006,865,26,9),new("cart",542,823,26,9),
+        new("tree",46,285,10,6),new("tree",48,594,10,6),new("tree",1090,574,10,6),
+        new("tree",590,262,10,6),new("tree",692,274,10,6),new("tree",684,734,10,6),
+        new("tree",1085,832,10,6),new("tree",72,864,10,6),new("tree",520,877,10,6),
+        new("tree",371,291,10,6),new("tree",878,288,10,6),new("tree",971,592,10,6)
+    };
+    public readonly Resident[] People={
+        new("Keykeeper",360,498,0,"The narrow lanes join all three streets."),
+        new("Ada",159,501,0,"Mind the sparks. Even wet boots burn."),
+        new("Bram",287,496,0,"A dry seat by the fire, if you need one."),
+        new("Iris",463,497,0,"The blue bottle is for people. Green is for roses."),
+        new("Tobin",991,201,0,"The west lane leads down to the docks."),
+        new("Nella",780,504,0,"Fresh loaves at sunrise. Come early."),
+        new("Orin",187,798,0,"Oak bends before it breaks."),
+        new("Mira",140,201,0,"I keep the old maps here."),
+        new("Pip",250,548,73,"I can jump that puddle. Watch!"),
+        new("Kit",423,553,76,"Have you seen a little wooden boat?"),
+        new("Linn",462,238,62,"School is out when the bell rings twice."),
+        new("Finn",362,844,94,"We found a frog in the rain barrel!"),
+        new("Tess",927,533,74,"Your cloak could use a stitch."),
+        new("Nils",812,836,69,"The river is high today."),
+        new("Elva",290,240,72,"I planted that tree when I was ten."),
+        new("Ren",557,543,83,"A letter for the cooper. Again."),
+        new("Sera",646,340,122,"Keep this lane clear for the watch.")
+    };
+    readonly Random random;
+    Resident speaking;
+    float conversation;
+
+    public Town(int seed=47)
+    {
+        random=new Random(seed);
+        foreach(var p in People) p.Wait=random.NextSingle()*2;
+    }
+    public static bool Street(Vector2 p)
+    {
+        if(p.X<10 || p.X>Width-10 || p.Y<10 || p.Y>Height-10) return false;
+        bool building = (p.X>73 && p.X<567) || (p.X>713 && p.X<1047);
+        if(building && p.Y<784 && (p.Y%300<184 || p.Y%300>296))return false;
+        foreach(var prop in Props)
+            if(Math.Abs(p.X-prop.X)<prop.HalfWidth+5 && Math.Abs(p.Y-prop.Y)<prop.Depth+4)return false;
+        return true;
+    }
+    public bool Clear(Vector2 point, Resident self=null)
+    {
+        if(!Street(point))return false;
+        foreach(var p in People)
+            if(p!=self && Vector2.DistanceSquared(point,p.Feet)<196)return false;
+        return true;
+    }
+    Resident Closest(Vector2 point)
+    {
+        Resident nearest=null;
+        float best=28*28;
+        foreach(var p in People) {
+            float d=Vector2.DistanceSquared(p.Feet,point);
+            if(d<best) {nearest=p; best=d;}
+        }
+        return nearest;
+    }
+    public string Prompt(Vector2 point)
+    {
+        if(speaking!=null)return speaking.Name+"   "+speaking.Line;
+        var p=Closest(point);
+        if(p!=null)return "A / E   Talk to "+p.Name;
+        if(point.X>=567 && point.X<=713)return "Fountain Lane";
+        return point.Y<300?"Bell Street":point.Y<600?"Lantern Row":"Dock Street";
+    }
+    public void Step(Vector2 player,bool use,float dt)
+    {
+        conversation-=dt;
+        if(conversation<=0 || (speaking!=null && Vector2.DistanceSquared(player,speaking.Feet)>38*38))speaking=null;
+        if(use) {speaking=Closest(player); conversation=3;}
+        foreach(var p in People) {
+            p.Walking=false;
+            if(p==speaking) {p.Face(player-p.Feet);continue;}
+            if(p.Radius==0) {p.Facing=0;continue;}
+            if((p.Wait-=dt)>0)continue;
+            if(Vector2.DistanceSquared(p.Feet,p.Goal)<1) {
+                // Short local trips. Reject targets behind buildings and occupied waypoints.
+                for(int attempt=0;attempt<8;attempt++) {
+                    var dest=p.Home+new Vector2(random.Next(-p.Radius,p.Radius+1),random.Next(-36,37));
+                    if(Clear(dest) && Vector2.DistanceSquared(p.Feet,dest)>15*15) {p.Goal=dest;break;}
+                }
+                p.Wait=.5f+random.NextSingle()*2.5f;
+                continue;
+            }
+            var direction=Vector2.Normalize(p.Goal-p.Feet);
+            float amount=Math.Min(Vector2.Distance(p.Goal,p.Feet),dt*(p.Radius>=90?29:21));
+            var next=p.Feet+direction*amount;
+            if(!Clear(next,p) || Vector2.DistanceSquared(player,next)<196) {
+                p.Goal=p.Feet;
+                continue;
+            }
+            p.Face(direction);
+            p.Distance+=amount;
+            p.Feet=next;
+            p.Walking=true;
+        }
+    }
+}

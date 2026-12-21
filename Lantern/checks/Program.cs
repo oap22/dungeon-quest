@@ -65,3 +65,47 @@ foreach(float rate in new[]{.7f,1f,1.8f}) {
     }
 }
 Console.WriteLine("Axis, two-button diagonal and intermediate stick pace verified at three rates.");
+
+foreach(int seed in new[]{47,83,7}) {
+    var village=new Town(seed);
+    var player=new StreetRun(village);
+    var replay=new StreetRun(new Town(seed));
+    Check(village.People.Length==17 && village.Clear(player.Feet));
+    for(int i=0;i<7200;i++) {
+        var d=i%900<300?Vector2.UnitX:i%900<540?-Vector2.UnitY:Vector2.Zero;
+        player.Step(d,false,1f/60);
+        replay.Step(d,false,1f/60);
+        Check(village.Clear(player.Feet));
+        for(int id=0;id<village.People.Length;id++) {
+            var p=village.People[id];
+            Check(village.Clear(p.Feet,p));
+            Check(p.Feet==replay.Village.People[id].Feet);
+            if(p.Radius==0) Check(p.Feet==p.Home);
+        }
+    }
+    foreach(var p in village.People) {
+        if(p.Radius>0) Check(p.Distance>25);
+        var beside=p.Feet+new Vector2(0,16);
+        var start=p.Feet;
+        village.Step(beside,true,1f/60);
+        Check(village.Prompt(beside).Contains(p.Name));
+        for(int j=0;j<60;j++) village.Step(beside,false,1f/60);
+        Check(start==p.Feet);
+    }
+}
+Console.WriteLine("Three 120-second town traces passed: resident bounds, separation, replay, wandering, posts and conversations.");
+
+var pending = new System.Collections.Generic.Queue<Vector2>();
+var reached = new System.Collections.Generic.HashSet<Vector2>();
+pending.Enqueue(new(320,530));
+while (pending.TryDequeue(out var point)) {
+    if (!Town.Street(point) || !reached.Add(point)) continue;
+    pending.Enqueue(point + Vector2.UnitX*5);
+    pending.Enqueue(point - Vector2.UnitX*5);
+    pending.Enqueue(point + Vector2.UnitY*5);
+    pending.Enqueue(point - Vector2.UnitY*5);
+}
+foreach(int y in new[]{205,505,805})
+    foreach(int doorX in new[]{160,320,480,800,960})
+        Check(reached.Contains(new(doorX,y)));
+Console.WriteLine("All 15 frontages reachable from spawn through static terrain.");

@@ -3,6 +3,12 @@ using System.Numerics;
 
 public sealed class StreetRun
 {
+    public Town Village { get; }
+    public StreetRun(Town village=null)
+    {
+        Village=village;
+        if(village!=null) Feet=new(322,531);
+    }
     public const float Speed = 105f;
     public static readonly Vector2 Chest = new(56, 215), Keeper = new(280,198), Flag = new(564,222);
     public Vector2 Feet { get; private set; } = new(150,231);
@@ -24,7 +30,7 @@ public sealed class StreetRun
     string message = "";
     bool Near(Vector2 point) => Vector2.Distance(Feet,point) <= 26;
     bool AtGate => Math.Abs(Feet.X-482)<25 && Math.Abs(Feet.Y-222)<28;
-    public string Hint => Won ? "Flag reached!   Y / R   Retry" :
+    public string Hint => Village!=null ? Village.Prompt(Feet) : Won ? "Flag reached!   Y / R   Retry" :
         messageTime>0 ? message :
         Near(Chest) && !HasKey && !Open ? "A / E   Take key" :
         AtGate && !Open ? HasKey ? "A / E   Open gate" : "Locked · Find the chest to the left" :
@@ -34,6 +40,7 @@ public sealed class StreetRun
     void Say(string text) { message=text; messageTime=1.6f; }
     bool Clear(Vector2 p)
     {
+        if (Village!=null) return Village.Clear(p);
         if (p.X<10 || p.X>590 || p.Y<185 || p.Y>258) return false;
         if (Math.Abs(p.X-482)<10 && (!Open || Math.Abs(p.Y-222)>16)) return false;
         if (Math.Abs(p.X-Chest.X)<16 && Math.Abs(p.Y-Chest.Y)<8) return false;
@@ -45,7 +52,8 @@ public sealed class StreetRun
         if (Won) return;
         Clock+=dt;
         messageTime-=dt;
-        if (use) {
+        Village?.Step(Feet,use,dt);
+        if (Village==null && use) {
             if (Near(Chest) && !Open && !HasKey) { HasKey=true; Say("Brass key found"); }
             else if (AtGate && HasKey) { Open=true; HasKey=false; Say("Gate open"); }
             else if (Near(Keeper)) Say(Open ? "Follow the pennant east." : HasKey ? "Take the key east." : "Check the chest by the forge.");
