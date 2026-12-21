@@ -28,6 +28,7 @@ internal sealed partial class ThirdTrial
     }
     void BeginWinter(Foe boss)
     {
+        Battle.LifeFloor=f=>Move!=Frost.Exhausted?f.Life:WinterLife*(Flight==0?.65f:Flight==1?.30f:0);
         boss.Enemy=new(240,105);
         Windup(Frost.Hesitate,2.4f-.5f*Tier);
     }

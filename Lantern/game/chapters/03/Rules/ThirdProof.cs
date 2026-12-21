@@ -26,13 +26,39 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
         if(!t.Boss && Game.Chamber.Gear=="")Equip("hammer");
         if(t.Azhar)Equip("hammer");
         if(t.Nerath)Equip("trident");
-        int flights=0;
+        int flights=0;bool anchored=false;
         if(t.Ylvara)Equip("winter");
         for(int i=0;i<7200 && !battle.Cleared;i++){
             Need(Game.Hero.Fight==battle,"lost fight");
             if(Game.Hero.Hearts<=1)Game.Drink();
             var foe=battle.Foes[0];
             var d=foe.Enemy-Game.Feet;
+            if(t.Nerath && t.Sea!=ThirdTrial.Tide.Head){
+                var p=Game.Feet;
+                if(t.Sea==ThirdTrial.Tide.Hook){Tick(use:true);continue;}
+                if(t.Sea==ThirdTrial.Tide.Grapple){Tick();continue;}
+                if(t.Sea==ThirdTrial.Tide.Exposed){
+                    var arm=t.Arm.Enemy-p;
+                    if(arm.Length()<32 && Game.Hero.SwingTime==0){
+                        Tick(Vector2.Normalize(arm));Tick(attack:true);
+                    }else Tick(arm.Length()>25?Vector2.Normalize(arm):default);
+                    continue;
+                }
+                if(t.Sea is ThirdTrial.Tide.Rising or ThirdTrial.Tide.Flood){
+                    var toPost=ThirdTrial.Posts[t.Post]-p;
+                    if(t.Prompt=="Anchor"){Tick(use:true);anchored=true;continue;}
+                    if(t.Sea==ThirdTrial.Tide.Flood){
+                        Need(!t.Wet(p) && anchored,"flood shelter");
+                        if(t.Clock<.02f)capture?.Invoke(Game,"Tide-"+t.Tier);
+                    }
+                    Tick(toPost.Length()>10?Vector2.Normalize(toPost):default);
+                    continue;
+                }
+                var safe=t.Sea==ThirdTrial.Tide.Sweep?new Vector2(p.X,t.Target.Y<145?214:74):
+                    new Vector2(t.Target.X<240?385:95,p.Y);
+                if(t.UnderArm(p))Tick(Vector2.Normalize(safe-p));else Tick();
+                continue;
+            }
             if(t.Ylvara && t.Move!=ThirdTrial.Frost.Exhausted){
                 if((flights&(1<<t.Flight))==0){
                     flights|=1<<t.Flight;
@@ -65,6 +91,7 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
                 Tick(attack:true);
             }else Tick(delta.Length()>24?Vector2.Normalize(delta):default,use:act && Game.Target!="",guard:block,aim:aim);
         }
+        if(t.Nerath)Need(anchored && t.HighWater,"tide and hook");
         if(t.Ylvara)Need(flights==7 && t.Waves==2+t.Tier,"winter phases");
         Need(battle.Cleared,"timeout "+string.Join(',',battle.Foes.Select(f=>f.Life)));Finish();
     }

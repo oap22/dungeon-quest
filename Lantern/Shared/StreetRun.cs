@@ -72,6 +72,12 @@ public sealed class StreetRun
     const float DiagonalReduction = .15f;
     const float TurnRadiansPerSecond = 36 * Octant;
     public static readonly Vector2 Chest = new(56, 215), Keeper = new(280, 198), Flag = new(564, 222);
+    internal void PullTo(Vector2 point,float distance)
+    {
+        var delta=point-Feet;
+        if(Fight==null || delta.LengthSquared()<.01f)return;
+        Feet=Fight.Constrain(Feet+Vector2.Normalize(delta)*Math.Min(distance,delta.Length()));
+    }
     public Vector2 Feet { get; private set; } = new(150, 231);
     public int Facing { get; private set; } // clockwise from east
     public bool HasKey { get; private set; }

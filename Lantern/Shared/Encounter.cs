@@ -100,7 +100,7 @@ public sealed class Encounter
         {
             if(foe.Life<=0 || foe.Poison<=0)continue;
             foe.PoisonTime+=dt;
-            if(foe.PoisonTime>=1){foe.PoisonTime-=1;foe.Life=Math.Max(0,foe.Life-foe.Poison);foe.Flash=.16f;}
+            if(foe.PoisonTime>=1){foe.PoisonTime-=1;foe.Life=Math.Max(LifeFloor?.Invoke(foe)??0,foe.Life-foe.Poison);foe.Flash=.16f;}
         }
     }
 
@@ -179,9 +179,10 @@ public sealed class Encounter
         }
     }
 
+    internal Func<Foe,float> LifeFloor;
     internal void Damage(Foe foe, Vector2 direction, float damage, float push, bool heavy)
     {
-        foe.Life = Math.Max(0, foe.Life - damage);
+        foe.Life = Math.Max(LifeFloor?.Invoke(foe)??0, foe.Life - damage);
         foe.Flash = .16f;
         foe.HeavyHit = heavy;
         HitStop = heavy ? .08f : .03f;
