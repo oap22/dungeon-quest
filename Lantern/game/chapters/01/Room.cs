@@ -22,7 +22,7 @@ public partial class Room : SatchelScreen
     public override void _Ready()
     {
         string root=ProjectSettings.GlobalizePath("res://chapters/01/art/chapter/");
-        foreach (var key in "willowbrook oswin-return oswin keeper room mari hall counter tables hood seats beer fire wave floor snug meadow panel cameo type dark gold exit mantle back trim light feast casks".Split())
+        foreach (var key in "willowbrook keeper hall counter tables hood seats beer fire wave floor snug meadow panel cameo type dark gold exit mantle back trim light feast casks".Split())
             Load(key,root+key+".png");
         foreach(var key in terrain.Concat(new[]{"west","east","shade","yard"}))Load(key,root+key+".png");
         var town=ProjectSettings.GlobalizePath("res://art/");
@@ -38,8 +38,6 @@ public partial class Room : SatchelScreen
         PrepareLeaves("west",new(0,0,200,190));
         PrepareLeaves("east",new(260,0,220,190));
         art["mantle"].Resize(58*24,65*5,Image.Interpolation.Nearest);
-        foreach(var name in new[]{"oswin","oswin-return"})
-            art[name].Resize(420,236,Image.Interpolation.Nearest);
         MeasureFont(); PreparePortraits();
         screen=ShowFrame();
         var proof=OS.GetEnvironment("LANTERN_CHAPTER_TEST");
