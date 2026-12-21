@@ -29,6 +29,7 @@ internal sealed class Sanctuary
     internal Sanctuary(Encounter encounter,bool defeated)
     {
         room=encounter;
+        room.SignatureAllowed=_=>Vulnerable;
         Stag=new Foe{Life=defeated?0:Life,Enemy=Altar};
         room.Foes=new[]{Stag};
         room.Boundary=Floor;

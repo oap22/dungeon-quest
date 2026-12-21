@@ -9,7 +9,7 @@ internal abstract class Trial(Visit visit)
     internal readonly int Rank=visit.Progress.Victories.Length;
     internal virtual string Prompt=>"";
     internal virtual bool Allows(Visit.Hall next)=>true;
-    internal virtual bool SignatureAllowed(Foe foe)=>Species!=World.Chamber.Guardian;
+    internal virtual bool SignatureAllowed(Foe foe)=>foe.Enemy.X>=0 && Species!=World.Chamber.Guardian;
     internal virtual void Collected(){}
     internal virtual bool Use()=>false;
     internal abstract void Start(bool cleared);
@@ -26,7 +26,7 @@ internal abstract class Trial(Visit visit)
         var d=foe.Enemy-World.Hero.Feet;
         if(foe.Life<=0 || foe.HitThisSwing || !World.Hero.Hits(d,World.Gear))return false;
         foe.HitThisSwing=true;
-        Battle.Damage(foe,Unit(d),damage,push,false);
+        Battle.Damage(foe,Unit(d),damage*(1+.15f*World.Hero.Upgrade),push,false);
         return true;
     }
 }

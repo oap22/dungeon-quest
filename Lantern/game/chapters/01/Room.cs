@@ -83,6 +83,9 @@ public partial class Room : SatchelScreen
             return;
         }
         if(paused){if(!closing)MenuInput(e);return;}
+        if(!visit.Locked && visit.Hero.Fight!=null && Button(e,JoyButton.Y,Key.R)){
+            visit.Hero.Special(visit.Gear);return;
+        }
         if(Button(e,JoyButton.X,Key.H)){visit.Drink();return;}
         if(!visit.Locked && visit.Hero.SwingTime<=0){
             if(Button(e,JoyButton.LeftShoulder,Key.Q))visit.Gear.CycleWeapon(-1);
@@ -122,6 +125,7 @@ public partial class Room : SatchelScreen
             if(Math.Abs(axis)<.35f)stickHeld=false;
         }
         V aim=pads.Count==0?V.Zero:new(Input.GetJoyAxis(pads[0],JoyAxis.RightX),Input.GetJoyAxis(pads[0],JoyAxis.RightY));
+        visit.Hero.SpecialHeld=Input.IsKeyPressed(Key.R) || pads.Count>0 && Input.IsJoyButtonPressed(pads[0],JoyButton.Y);
         StepPlayer(dt,move,aim);
         select=0;talk=false;
         clock+=dt;
@@ -230,6 +234,7 @@ public partial class Room : SatchelScreen
         else if(visit.Map==Visit.Place.Inn)Interior();
         else Outdoors(visit.Map==Visit.Place.Bridge);
         if(!visit.Locked && visit.Chamber==null)DrawSecretEntry();
+        if(visit.Hero.Fight!=null)DrawSignature();
         DrawNight();
         if(visit.Dreaming)DrawDream();
         if(visit.WalkingDream)DrawWalk();

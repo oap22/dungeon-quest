@@ -105,6 +105,7 @@ public sealed partial class Visit
         Challenge=Temple.Create(this);
         Challenge.Start(Progress.Clears.Contains(Progress.Area));
         battle.Pattern=Challenge.Tick;
+        battle.SignatureAllowed=Challenge.SignatureAllowed;
     }
 
 

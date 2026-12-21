@@ -21,6 +21,7 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
     bool warned,burst,second;
     readonly Vector2[] directions=new Vector2[4];
 
+    internal override bool SignatureAllowed(Foe foe)=>!Serpent && (!Roots || Opening>0) && Species!="Knight" && foe.Enemy.X>=0;
     internal override void Start(bool cleared)
     {
         if(cleared || Species=="")return;
