@@ -743,6 +743,7 @@ public partial class Room
             DrawSpeech("Keeper","Choose",replies,11,false);
             Check(moreChoice && answers.Count==ChoiceRows && answers.All(a=>a.index==11 && speechBounds.Encloses(a.rect)),"long selected choice");
             Check(frame.SavePng(directory+"/ui-choice.png")==Error.Ok,"choice capture");
+            CheckWealdView(directory);
             GD.Print("PASS measured UI, reader, guide, mouse, keyboard, controller and overflow");
             GD.Print("PASS drawbridge, crossroads, Mossroad and Elderhollow autosave");
         }else{

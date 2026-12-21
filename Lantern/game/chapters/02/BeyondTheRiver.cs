@@ -48,7 +48,7 @@ internal sealed partial class RiverPaint
         var open=new bool[pixels.Length];
         // Roads run on past the map border.
         for(int y=0;y<height;y++)for(int x=0;x<width;x++)
-            open[y*width+x]=visit.Current.Open(new(Math.Clamp(x,8,width-8),Math.Clamp(y,8,height-8)));
+            open[y*width+x]=visit.Current.Road(new(Math.Clamp(x,8,width-8),Math.Clamp(y,8,height-8)));
         var gap=new float[pixels.Length];
         for(int side=0;side<2;side++){
             for(int i=0;i<gap.Length;i++)gap[i]=open[i]==(side==0)?999:0;
@@ -129,6 +129,7 @@ internal sealed partial class RiverPaint
             case "mines":Gate(true);break;
         }
         Landmarks(area);
+        if(visit.ClosedPass)Rockslide();
         if(blight)Wash(400,230,610,420,0x4e204e,.12);
         return Bake();
     }
@@ -244,7 +245,7 @@ internal sealed partial class RiverPaint
         ["mines"]=new[]{(272,0,90,186),(458,0,92,186),(24,196,72,110),(724,196,74,110)},
         ["crossroads"]=new[]{(330,404,160,120),(0,436,820,84)},
         ["mossroad"]=new[]{(362,0,96,84),(356,446,108,74),(120,150,120,60)},
-        ["deepwood"]=new[]{(12,182,88,140),(708,176,108,152)},
+        ["deepwood"]=new[]{(0,176,104,156),(708,176,108,152)},
         ["pass"]=new[]{(362,8,98,74)},
         ["thorncourt"]=new[]{(362,440,96,80)},
         ["crucible"]=new[]{(560,120,130,96)}
@@ -260,6 +261,8 @@ internal sealed partial class RiverPaint
             bool behind=b<116 && area is "elderhollow" or "grove";
             if(Edge(a,b)>-14 || stony(a,b) || area=="crossroads" && b>424)continue;
             if(!behind && (Kept(area,a,b,13) || Kept(area,a,b-h/2,12)))continue;
+            // Nothing grows in front of the hollow giant.
+            if(deep && a<150 && b>200 && b-h-14<326)continue;
             // A few glades keep the forest from becoming a wall.
             if(Noise(a,b,70)<-.62f && Edge(a,b)<-34){Glade(a,b);continue;}
             bool fir=Noise(a+300,b,58)>(deep?.35f:.12f);

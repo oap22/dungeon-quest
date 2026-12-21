@@ -12,7 +12,7 @@ public partial class Room
     partial void DrawPassage();
     CountryLayer section;
     int sectionNumber;
-    (string Area, string[] Victories, bool Blessed, bool CastleOpen) landscapeState;
+    (string Area, string[] Victories, bool Blessed, bool CastleOpen, bool Shut) landscapeState;
     Image landscape;
     void DrawCountry()
     {
@@ -28,27 +28,20 @@ public partial class Room
         }
         // A victory replaces the array. The scenery can change even while the camera stays in town.
         var progress=visit.Progress;
-        var state=(progress.Area,progress.Victories,progress.Blessed,progress.CastleOpen);
+        var state=(progress.Area,progress.Victories,progress.Blessed,progress.CastleOpen,visit.ClosedPass);
         if(landscapeState!=state){
             landscape?.Dispose();
             landscape=section.Terrain(visit,art["tree"],art["meadow"]);
             landscapeState=state;
         }
         frame.Show(landscape,cx,cy);
-        if(visit.Progress.Area=="crossroads"){
-            if(visit.ClosedPass){
-                for(int i=0;i<12;i++){
-                    int a=356+i*9-cx;
-                    Box(a,21-cy,8,32,"312430");Box(a+2,22-cy,4,28,"966242");
-                }
-                Box(356-cx,37-cy,108,6,"543434");
-            }
-        }
         // Everything that stands in the street is drawn in the order of its feet.
         standing.Clear();
         void Stand(int y,Action draw)=>standing.Add((y,draw));
         string area=visit.Progress.Area;
-        if(area is "deepwood" or "graveyard" or "mines" or "glassdunes" or "glacier" or "hollow")SunkenStair(410-cx,203-cy);
+        if(area is "deepwood" or "graveyard" or "mines" or "glassdunes" or "glacier" or "hollow")Stairway(area);
+        if(area=="deepwood")HollowEyes();
+        WealdStands(area,Stand);
         if(area=="elderhollow")Stand(225,()=>{
             int a=497-cx,b=225-cy;
             Box(a-29,b-58,58,31,"3f2630");
@@ -57,7 +50,7 @@ public partial class Room
             Person("Elowen","12",497,225);
             Box(a-31,b-11,62,13,"452532");Box(a-30,b-10,60,6,"bb8251");Box(a-30,b-10,60,1,"e0ac74");Box(a-30,b-3,60,4,"87513c");
         });
-        if(area=="crossroads")Stand(214,()=>Signpost(361-cx,214-cy,"Weald","Peaks"));
+        if(area=="crossroads")Stand(214,()=>Signpost(361-cx,214-cy,"Weald","Peaks",visit.ClosedPass));
         if(area=="ironhaven")Stand(215,()=>Anvil(500-cx,215-cy));
         if(district.Settlement)Stand(214,()=>InnSign(357-cx,214-cy));
         if(area=="greyhold"){
@@ -117,8 +110,17 @@ public partial class Room
         Box(x-1,y-52,4,8,"2f1f24");Oval(x+1,y-49,4,5,"ffac47");Oval(x+1,y-50,2,3,"fff6ae");Box(x-3,y-55,9,2,"2f1f24");
         frame.Glow(x+1,y-45,30,26,Canvas.Ink("ff9a3c"),.26f);
     }
-    void Signpost(int x,int y,string west,string east)
+    void Signpost(int x,int y,string west,string east,bool? shut=null)
     {
+        if(shut is bool barred){
+            // The north board points up the road, or is painted red while the slide lies there.
+            string north=barred?"North shut":"Junction";
+            int w=Width(north)+12,a=x+1-w/2,b=y-71;
+            Box(x-2,y-60,7,12,"2f1f24");Box(x-1,y-60,5,12,"8a5a3c");Box(x-1,y-60,2,12,"cf9660");
+            if(!barred)for(int i=0;i<6;i++){Box(x-i-1,b-6+i,2*i+5,1,"2f1f24");if(i>0)Box(x-i+1,b-6+i,2*i+1,1,"d9a268");}
+            Box(a-1,b-1,w+2,17,"2f1f24");Box(a,b,w,15,barred?"a83f35":"80503a");Box(a,b,w,1,barred?"e08064":"d9a268");Box(a,b+12,w,3,barred?"742a2e":"5b382f");
+            Label(north,a+6,b+4);
+        }
         frame.CastBlock(x-2,y,6,3,18);
         foreach(int j in new[]{-6,3}){Oval(x+j,y-1,5,3,"2a1f28");Oval(x+j-1,y-2,4,2,"85777a");}
         Box(x-2,y-50,7,49,"2f1f24");Box(x-1,y-49,5,48,"8a5a3c");Box(x-1,y-49,2,48,"cf9660");Box(x-3,y-52,9,3,"2f1f24");Box(x-2,y-52,7,1,"d9a268");
@@ -151,7 +153,7 @@ public partial class Room
         frame.Glow(x,y-28,26,16,Canvas.Ink("ff7a2c"),.3f);
     }
     // The way down to a secret hall lies flush with the road.
-    void SunkenStair(int x,int y)
+    void SunkenStair(int x,int y,bool open=true)
     {
         frame.Contact(x,y-6,37,15);
         Box(x-32,y-24,64,34,"241f2a");
@@ -166,6 +168,7 @@ public partial class Room
             if(j>0)Box(x-half,b,half*2,1,j switch{1=>"25202d",2=>"3a333e",3=>"544850",4=>"706066",_=>"96847c"});
         }
         Box(x-32,y+6,64,5,"3a323c");Box(x-31,y+6,62,3,"85766f");Box(x-31,y+6,62,1,"b9a691");
+        if(!open)return;
         Diamond(x,y-27,"f7c26d");
         frame.Glow(x,y-20,30,18,Canvas.Ink("f7b04d"),.22f);
     }
