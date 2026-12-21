@@ -118,10 +118,12 @@ static class ReflectionChecks
             for (int facing = 0; facing < 8; facing++)
                 for (int offset = -1; offset <= 1; offset++)
                 {
-                    var hero = GuardedGallery();
+                    var hero = StreetRun.Gallery();
+                    hero.Step(Aim(facing), false, Dt, gear);
+                    hero.GuardHeld = true;
                     var direction = Aim(facing + offset);
                     hero.Fight.Shot = new Bolt { Position = hero.Feet + direction * 15, Direction = -direction };
-                    hero.Step(Aim(facing), false, Dt, gear);
+                    hero.Step(-Aim(facing), false, Dt, gear);
                     var shot = hero.Fight.Shot;
                     Check(hero.Hearts == 3 && shot?.ReturnDamage == damage &&
                         Vector2.Distance(shot.Direction, Aim(facing)) < .00001f, $"aim {facing}, offset {offset}");
@@ -158,7 +160,11 @@ static class ReflectionChecks
         oak.Equip(1);
         var miss = GuardedGallery();
         // Observe just the first return. A fast next lane may already fire by frame 240.
-        for (int i = 0; i < 170; i++) miss.Step(i == 150 ? Aim(7) : Vector2.Zero, false, Dt, oak);
+        for (int i = 0; i < 170; i++)
+        {
+            miss.GuardHeld = i != 150;
+            miss.Step(i == 150 ? Aim(7) : Vector2.Zero, false, Dt, oak);
+        }
         Check(miss.Fight.Shot?.Reflected == true, "angled return launched");
         for (int i = 0; i < 70 && miss.Fight.Shot != null; i++) miss.Step(Vector2.Zero, false, Dt, oak);
         Check(miss.Fight.Shot == null && miss.Hearts == 3 && miss.Fight.Foes[0].Life == 6, "angled return misses");

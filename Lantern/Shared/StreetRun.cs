@@ -204,19 +204,23 @@ public sealed class StreetRun
             else if (Near(Keeper)) Say(Open ? "Follow the pennant east." : HasKey ? "Take the key east." : "Check the chest by the forge.", keeper: true);
         }
         if (input.LengthSquared() < StickDeadZoneSquared) { held = 0; return; }
-        UpdateHeading(input, dt);
+        UpdateHeading(input, dt, braced);
         held += dt;
         if (held <= TapSeconds || Fight?.PushTime > 0) return;
         Move(braced ? dt * GuardSpeed : dt);
     }
 
-    void UpdateHeading(Vector2 input, float dt)
+    public int TravelDirection => ((int)MathF.Round(heading / Octant) + 8) % 8;
+
+    void UpdateHeading(Vector2 input, float dt, bool braced)
     {
         float target = MathF.Atan2(input.Y, input.X);
         float arc = MathF.Abs(MathF.IEEERemainder(target - heading, MathF.Tau));
         // Follow stick angles continuously. Reverse immediately to avoid a sideways hop.
         heading = held == 0 || arc > 3.5f * Octant
             ? target : Turn(heading, target, TurnRadiansPerSecond * dt);
+        // Keep travel independent of guard, swing and reflection direction.
+        if (braced) return;
         poseAngle = held == 0 ? target : Turn(poseAngle, target, TurnRadiansPerSecond * dt);
         float octant = poseAngle / Octant;
         if (held == 0 || Math.Abs(Math.IEEERemainder(octant - Facing, 8)) > 0.58)

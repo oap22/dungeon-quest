@@ -33,6 +33,23 @@ sealed class Outfit
         return strips[(facing, running, brace)] = result;
     }
 
+    // Use the traveling legs below the belt, keeping shoulders, gaze and gear on guard.
+    // For a retreat, step backward through the nearer forward-facing foot contacts.
+    public Image GuardStep(Image[] jog, int facing, int travel, int pose, int depth)
+    {
+        bool backwards = (travel - facing + 8) % 8 is 3 or 4 or 5;
+        int legs = backwards ? (travel + 4) % 8 : travel;
+        int stride = backwards ? (24 - pose) % 24 : pose;
+        using var body = Image.CreateEmpty(48, 54, false, Image.Format.Rgba8);
+        body.BlitRect(jog[facing], new Rect2I(pose * 48, 0, 48, 33), Vector2I.Zero);
+        body.BlitRect(jog[legs], new Rect2I(stride * 48, 33, 48, 21), new(0, 33));
+        if (worn.Clothing != "cloak") ChangeCoat(body, worn.Clothing == "tunic", facing);
+        Hunker(body, facing, depth);
+        action.Fill(Colors.Transparent);
+        DrawPose(action, body, facing, true, pose, depth: depth);
+        return action;
+    }
+
     // Grip coordinates in a 48x54 cell, clockwise from east. Pairs are
     // anatomical right (weapon) and left (shield), never mirrored gear.
     readonly record struct Hands(Vector2 Weapon, Vector2 Shield);
@@ -213,7 +230,7 @@ sealed class Outfit
 
     void DrawPose(Image target, Image body, int d, bool running, int t, float progress = -1, int depth = 0)
     {
-        int origin = progress < 0 ? t * Width + 8 : 8;
+        int origin = target == action ? 8 : t * Width + 8;
         Vector2I At(Vector2 p) => new(Mathf.RoundToInt(p.X), Mathf.RoundToInt(p.Y));
         var hand = running ? new Hands(Grip(Right[d], t), Grip(Left[d], t)) : Rest[d];
         var grip = CarryGrip(d, worn.Weapon == "axe", running, t, hand.Weapon);
@@ -230,8 +247,14 @@ sealed class Outfit
         if (depth > 0)
         {
             var lead = Vector2.Right.Rotated(d * Mathf.Pi / 4);
-            arm += At(new Vector2(lead.X * 1.6f - lead.Y * 1.65f, lead.Y * .25f - 1.5f) * depth);
+            if (d != 3) arm += At(new Vector2(lead.X * 1.6f - lead.Y * 1.65f, lead.Y * .25f - 1.5f) * depth);
             grip += At(new Vector2(-lead.X, .7f) * depth);
+            if (d == 3)
+            {
+                // Keep the rim below the chin and the sword hand outside the crest.
+                arm = At(((Vector2)arm).Lerp(new Vector2(25, 24), depth / 3f));
+                if (worn.Weapon == "sword") grip.X -= depth * 2;
+            }
         }
         bool swordSwing = progress >= 0 && worn.Weapon == "sword";
         var key = swordSwing ? SwordPose.Sample(d, progress, grip, arm, CarryAxis(d, false, running, t).Angle()) : default;
@@ -475,13 +498,11 @@ sealed class Outfit
         if (bladeBehind) Weapon();
         if (shieldBehind) Shield();
         target.BlendRect(body, new Rect2I(0, 0, 48, 54), new(origin, 0));
-        if (kite && !shieldBehind)
-        {
-            Sleeve(false, arm);
-            Shield();
-        }
+        bool shieldInFront = !kite || (d == 3 && depth > 0);
+        if (kite && !shieldBehind) Sleeve(false, arm);
+        if (!shieldBehind && !shieldInFront) Shield();
         if (!bladeBehind) Weapon();
-        if (!kite && !shieldBehind) Shield();
+        if (!shieldBehind && shieldInFront) Shield();
         // Pass the high northwest carry behind the hair, leaving the fist
         // and lower guard visible over the shoulder.
         if (d == 5 && worn.Weapon == "axe" && progress < 0) target.BlendRect(body, new Rect2I(10, 0, 17, 15), new(origin + 10, 0));

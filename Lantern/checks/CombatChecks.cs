@@ -35,6 +35,28 @@ static class CombatChecks
         Tick(180); Check(hero.Hearts == 0, "defeat");
         Tick(100); Check(hero.Hearts == 3 && hero.Feet == Encounter.Entrance, "respawn");
         gear.Equip(1);
+        for (int facing = 0; facing < 8; facing++)
+        {
+            var forward = new Vector2(MathF.Cos(facing * MathF.PI / 4), MathF.Sin(facing * MathF.PI / 4));
+            var side = new Vector2(-forward.Y, forward.X);
+            foreach (var move in new[] { -forward, side, -side })
+            {
+                hero = StreetRun.Gallery();
+                hero.Step(forward, false, dt, gear);
+                hero.Step(Vector2.Zero, false, dt, gear);
+                hero.GuardHeld = true;
+                var start = hero.Feet;
+                for (int i = 0; i < 16; i++) hero.Step(move, false, dt, gear);
+                Check(hero.Facing == facing && Vector2.Dot(hero.Feet - start, move) > 9, "guard strafe");
+                hero.Swing(gear);
+                for (int i = 0; i < 24; i++) hero.Step(move, false, dt, gear);
+                Check(hero.SwingFacing == facing && hero.Facing == facing && hero.Guarding(gear), "guarded swing");
+                hero.GuardHeld = false;
+                for (int i = 0; i < 10; i++) hero.Step(move, false, dt, gear);
+                Check(hero.Facing == hero.TravelDirection, "turn after release");
+            }
+        }
+        Console.WriteLine("PASS backpedal, both strafes, attack and release in eight guard directions");
         float Travel(bool held, Inventory equipment)
         {
             var walker = new StreetRun();

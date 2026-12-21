@@ -154,6 +154,11 @@ public partial class Street
         var source = run.Moving ? jog[d] : idle[d];
         int brace = striking || gear.Item(Inventory.ShieldSlot) == "" ? 0 : Mathf.RoundToInt(run.BraceAmount * 3);
         var strip = outfit.Strip(source, gear, d, run.Moving, brace);
+        if (run.Moving && brace > 0 && run.TravelDirection != d)
+        {
+            strip = outfit.GuardStep(jog, d, run.TravelDirection, pose, brace);
+            pose = 0;
+        }
         if (striking)
         {
             float progress = run.SwingProgress;

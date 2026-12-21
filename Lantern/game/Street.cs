@@ -266,6 +266,26 @@ public partial class Street : Node2D
         Weather(offset);
         DrawHud();
     }
+    void CaptureSouthwest(string output)
+    {
+        using var sheet = Image.CreateEmpty(64 * 6, 54 * 4, false, Image.Format.Rgba8);
+        sheet.Fill(Color.FromHtml("302d42"));
+        for (int row = 0; row < 4; row++)
+        {
+            var items = new Inventory();
+            items.Equip(row % 2 + 1);
+            if (row >= 2) items.Equip(0);
+            for (int col = 0; col < 6; col++)
+            {
+                bool moving = col >= 2;
+                var strip = outfit.Strip(moving ? jog[3] : idle[3], items, 3, moving, col == 0 ? 0 : 3);
+                sheet.BlendRect(strip, new Rect2I(Math.Max(0, col - 2) * 6 * 64, 0, 64, 54), new(col * 64, row * 54));
+            }
+        }
+        sheet.Resize(1152, 648, Image.Interpolation.Nearest);
+        sheet.SavePng(System.IO.Path.Combine(output, "Southwest.png"));
+    }
+
     void CaptureStance(string output)
     {
         gear = new Inventory();
@@ -275,13 +295,20 @@ public partial class Street : Node2D
         for (int i = 0; i < 180; i++)
         {
             run.GuardHeld = i is >= 24 and < 145;
-            V movement = i == 1 ? V.UnitY : i is >= 57 and < 110 ? V.UnitX : V.Zero;
+            V movement = i switch
+            {
+                1 => new V(-1, 1),
+                >= 35 and < 73 => new V(1, -1),
+                >= 78 and < 109 => new V(1, 1),
+                >= 150 => -V.UnitX,
+                _ => V.Zero
+            };
             if (i == 112) run.Swing(gear);
             run.Step(movement, false, 1f / 60, gear);
             if (i % 3 != 0) continue;
             Render();
-            using var crop = frame.GetRegion(new Rect2I(75, 83, 160, 90));
-            crop.Resize(640, 360, Image.Interpolation.Nearest);
+            using var crop = frame.GetRegion(new Rect2I(75, 62, 160, 100));
+            crop.Resize(640, 400, Image.Interpolation.Nearest);
             crop.SavePng(System.IO.Path.Combine(output, $"stance{i}.png"));
         }
     }
@@ -432,12 +459,14 @@ public partial class Street : Node2D
             var target = System.Linq.Enumerable.MinBy(run.Fight.Foes, c => c.Life == 0 ? float.MaxValue : V.DistanceSquared(run.Feet, c.Enemy));
             var delta = target.Enemy - run.Feet;
             bool danger = Array.Exists(run.Fight.Foes, c => c.Life > 0 && c.Attack > Encounter.Recovery && c.Attack < Encounter.Recovery + .38f);
+            // Drop guard to turn toward the next target before raising it again.
+            run.GuardHeld = Encounter.InArc(delta, run.Facing, .84f);
             if (!danger && delta.Length() <= 35 && run.SwingTime <= 0)
             {
                 Trigger(JoyAxis.TriggerRight, 1);
                 Trigger(JoyAxis.TriggerRight, 0);
             }
-            run.Step(delta.Length() > 28 ? V.Normalize(delta) : V.Zero, false, 1f / 60, gear);
+            run.Step(!run.GuardHeld || delta.Length() > 28 ? V.Normalize(delta) : V.Zero, false, 1f / 60, gear);
             if (run.Hearts == 0) throw new Exception($"Vault defeat at {i}");
             if (proof != "" && i % 3 == 0)
             {
@@ -453,6 +482,7 @@ public partial class Street : Node2D
             frame.SavePng(System.IO.Path.Combine(proof, "vaultClear.png"));
             CaptureDuel(proof, false);
             CaptureDuel(proof, true);
+            CaptureSouthwest(proof);
             CaptureStance(proof);
             CaptureGuards(proof);
         }
