@@ -1,6 +1,6 @@
-"""Paint the bakery, the apothecary and the store as whole rooms.
+"""Paint the inn, the bakery, the apothecary and the store as whole rooms.
 
-The middle of each room is the first 480 x 270 plate, so the counter, the
+The middle of each shop is the first 480 x 270 plate, so the counter, the
 keeper and the door stay where the rules expect them.
 """
 
@@ -10,7 +10,7 @@ import sys
 import numpy as np
 
 import mill  # Adds sacks, kegs, crates and ladders to Plate.
-from kit import Plate, mix, ramp
+from kit import ART, Plate, mix, ramp
 from mill import BRASS, IRON, WOOD, source
 
 INK = "1b131b"
@@ -613,7 +613,197 @@ def store(dawn, name="oswin"):
     return p
 
 
-SHOPS = {"bakery": bakery, "apothecary": apothecary, "store": store,
+INN = ramp("2b1b21", "3e2627", "57332a", "61392d", "6b4031", "754836", "9c6845")
+INN_WALL = ramp("24161c", "3a2224", "5d3626", "693d29", "75462d", "a06a3f")
+HEARTH = ramp("1d1820", "332a2f", "584a48", "655551", "73625a", "a08b77")
+
+
+def layer(name):
+    return np.array(mill.Image.open(mill.HERE / f"source/inn-{name}.png").convert("RGBA"))
+
+
+class Inn(Shop):
+    def __init__(self, seed):
+        Plate.__init__(self, seed, -216, 0, 888, 390)
+        self.wood, self.side = INN, INN_WALL
+
+    def put(self, art, at=(0, 0), crop=None, solid=False):
+        """Lay a painted piece. `solid` drops its soft shadow and glow."""
+        self.paste(art, at, crop, art[..., 3] > 250 if solid else None)
+
+    def floor(self):
+        def wear(x, y):
+            aisle = math.exp(-((x - 240) / 46) ** 2) * (y > 118)
+            lane = math.exp(-((y - 300) / 34) ** 2)
+            bar = math.exp(-((y - 134) / 14) ** 2)
+            return .3 + .34 * max(aisle, lane, bar)
+        self.planks(-216, 97, 672, 390, INN, 10, 7, (34, 92), wear)
+        self.dim(np.where(self.area(-216, 97, 888, 4), .5, np.where(self.area(-216, 101, 888, 5), .28, 0)))
+
+    def hearth(self, x):
+        """Fieldstone fireplace for the snug. The game draws the fire in it."""
+        self.stone = HEARTH
+        self.wall(x - 42, 0, x + 43, 97, HEARTH, 9, (10, 20))
+        self.dim(np.where(self.area(x + 43, 0, 7, 97), .45, 0))
+        self.box(x - 43, 0, 1, 97, INK)
+        self.box(x + 43, 0, 1, 97, INK)
+        hole = self.arch(x, 85, 27, 48, "1c1016", 11)
+        self.paint(hole & (self.y > 58), "3b1a17")
+        self.paint(hole & (self.y > 70), "5e2519")
+        for i in range(-22, 22, 7):
+            self.beam(x + i, 78 + abs(i) % 3, 12, 6, WOOD)
+        self.box(x - 48, 85, 97, 12, INK)
+        for i in range(x - 47, x + 47, 16):
+            self.box(i, 86, 15, 9, HEARTH[3])
+            self.box(i, 86, 15, 2, HEARTH[5])
+        self.beam(x - 50, 24, 101, 9, WOOD, (8, 88))
+        self.dim(np.where(self.area(x - 46, 33, 92, 4), .4, 0))
+        for u, c in ((-38, "7e4a36"), (-26, "54707a")):
+            self.jar(x + u, 24, c, 9, 11, False)
+        for j in range(17):
+            n = 9 - abs(j - 8) // 2
+            self.box(x - n - 1, 5 + j, 2 * n + 3, 1, INK)
+            self.box(x - n, 5 + j, 2 * n + 1, 1, "a46d3d" if j < 9 else "7b4b2d")
+        self.oval(x, 13, 5, 5, "e8d6a6")
+        self.line(x, 13, x, 9, 1, INK)
+        self.line(x, 13, x + 3, 13, 1, INK)
+        self.candle(x + 28, 24, 26, .3)
+        self.candle(x + 38, 24, 26, .3)
+
+    def rail(self):
+        """Low screen between the snug and the front of the room."""
+        self.cast(-198, 362, 176, 10, 12, .34)
+        for y in (320, 332, 344):
+            self.beam(-196, y, 170, 11, WOOD)
+        self.dim(np.where(self.area(-196, 355, 170, 7), .45, 0))
+        for x in (-200, -116, -36):
+            self.beam(x, 312, 15, 52, WOOD, (4, 40))
+            self.box(x - 1, 309, 17, 4, INK)
+            self.box(x, 309, 15, 3, WOOD[4])
+            self.contact(x + 9, 364, 12, 4, .4)
+
+    def front(self):
+        """Front wall beams, the threshold and its two candle posts."""
+        self.dim(np.where(self.area(-216, 368, 888, 7), .3, 0))
+        for x, w in ((-216, 404), (292, 380)):
+            self.beam(x, 374, w, 9, WOOD, tuple(range(24, w - 10, 92)))
+            self.beam(x, 382, w, 9, WOOD)
+        for k, y in enumerate((366, 374, 382)):
+            self.box(197, y, 86, 8, INK)
+            self.box(197, y, 86, 7, ("8a5a38", "744a30", "5d3b29")[k])
+            self.box(197, y, 86, 1, ("c08c56", "a06f45", "7f5638")[k])
+        for x in (181, 284):
+            self.contact(x + 10, 385, 14, 5, .5)
+            self.beam(x, 334, 15, 52, WOOD, (3, 40))
+            self.box(x - 1, 330, 17, 5, INK)
+            self.box(x, 330, 15, 3, WOOD[4])
+            self.candle(x + 7, 330, 64, .4)
+
+
+def inn(dawn):
+    """The whole tavern on one plate, and the furniture that hides people."""
+    p = Inn(53)
+    hall, back, casks = layer("hall"), layer("back"), layer("casks")
+    counter, seats, tables, feast = layer("counter"), layer("seats"), layer("tables"), layer("feast")
+    trim = layer("trim")
+    p.planks(-216, 0, 672, 97, INN_WALL, 10, 7, (26, 70))
+    p.put(hall, crop=(0, 0, 473, 97))
+    p.put(back, crop=(0, 0, 473, 97), at=(0, 0))
+    p.floor()
+    # West wall: the snug hearth and a case of books.
+    p.hearth(-150)
+    a, b, c = p.case(-88, 8, 66, (21, 21, 20))
+    p.books(-81, a, 26, 18)
+    p.jar(-46, a, "54707a", 9, 12, False)
+    p.jar(-34, a, "7e4a36", 9, 14, False)
+    p.books(-81, b, 52, 19)
+    for u in (-74, -60, -46):
+        p.jar(u, c, ("a3563f", "b7863f", "76803f")[u % 3], 10, 12)
+    p.basket(-32, c, 14, 10)
+    p.braid(-204, 6, 9)
+    p.beam(-14, 0, 24, 97, WOOD, (6, 80))
+    p.dim(np.where(p.area(10, 0, 5, 95), .35, 0))
+    # East wall: pegs, spare casks and the rainy window over the booth.
+    p.beam(466, 0, 15, 97, WOOD, (6, 80))
+    p.beam(486, 18, 60, 6, WOOD)
+    p.dim(np.where(p.area(488, 24, 56, 4), .35, 0))
+    for x, c, n in ((494, "4d5f4a", 30), (510, "6e2f38", 34), (528, "57506a", 28)):
+        p.box(x + 1, 22, 2, 4, BRASS[4])
+        for j in range(n):
+            w = 5 + j * 4 // n
+            for i in range(-w, w + 1):
+                k = i / w + (.35 if (i + j // 9) % 5 == 0 else 0)
+                p.px(x + 2 + i, 25 + j, INK if abs(i) == w or j == n - 1 else mix(c, "f0d9a0", .22) if k < -.4
+                     else c if k < .35 else mix(c, INK, .4))
+    p.put(casks, (504, 61), (312, 61, 56, 46))
+    glass = hall[0:80, 362:452].copy()
+    if dawn:
+        lit = glass[..., 2].astype(int) > glass[..., 0].astype(int) + 14
+        lit &= glass[..., :3].mean(2) > 56
+        glass[lit, :3] = np.clip(glass[lit, :3] * 1.1 + (70, 72, 40), 0, 255)
+    p.put(glass, (554, 0))
+    for x in (546, 644):
+        p.beam(x, 0, 11, 97, WOOD, (6, 80))
+    p.dim(np.where(p.area(557, 78, 86, 5), .35, 0))
+    # Rugs lie flat, so they come before everything that stands.
+    p.rug(200, 116, 80, 248)
+    p.rug(6, 140, 168, 88)
+    p.rug(326, 148, 154, 92)
+    p.rug(496, 148, 160, 92, ("6f2c3c", "93503f", "c08a50", "43202f"))
+    p.rug(-182, 158, 138, 146)
+    if dawn:
+        p.shaft(566, 126, 66, 88, "ffdf9a", .5)
+    snug = layer("snug")
+    p.dim(np.where(p.area(-184, 130, 6, 180), .4, 0))
+    p.put(snug, (-210, 126), (6, 12, 27, 180))
+    for y in (108, 180):
+        p.contact(-116, 118 + y, 46, 10, .5)
+        p.cast(-154, 119 + y, 68, 10, 14, .3)
+        p.put(tables, (-159, 77 + y), (367, 77, 78, 44), True)
+        for x in (-176, -80):
+            p.contact(x + 14, 116 + y, 13, 5, .45)
+            p.put(counter, (x, 90 + y), (142, 101, 22, 26), True)
+    p.rail()
+    p.put(casks, (0, 110), (0, 110, 480, 160))
+    p.put(casks, (312, 58), (312, 58, 60, 52))
+    for x in (501, 616):
+        p.cast(x, 253, 30, 10, 12, .3)
+        p.put(casks, (x, 211), (18, 219, 36, 48))
+    # Tables and stools stand on their own shadow.
+    for x, y, w in ((16, 226, 152), (338, 233, 134)):
+        p.contact(x + w // 2 + 4, y, w // 2 + 10, 12, .42)
+        p.cast(x, y + 6, w, 12, 16, .28)
+    p.contact(188, 119, 98, 6, .5)
+    p.cast(138, 118, 172, 10, 14, .3)
+    p.contact(605, 119, 40, 8, .45)
+    p.put(trim, crop=(0, 0, 480, 100))
+    p.put(trim, crop=(60, 80, 80, 40), at=(60, 80))
+    mask = np.zeros((p.h, p.w), bool)
+    for art, dx, dy in ((counter, 0, 0), (seats, 0, 0), (tables, 192, 0), (feast, 0, 17)):
+        p.put(art, (dx, dy), solid=True)
+        if art is not seats:
+            solid = art[:, :, 3] > 250
+            x = dx + 216
+            n = min(480, p.w - x)
+            mask[dy:dy + 270, x:x + n] |= solid[:, :n]
+    p.front()
+    u, v = (p.x - 228) / 444, (p.y - 190) / 200
+    p.dim(p.steps(np.clip((u * u * .9 + v * v * .7 - .42) / .95, 0, 1), 8) * (.3 if dawn else .5))
+    p.glow(66, 92, 180, 130, "ff9a48", .32, 7)
+    p.glow(-150, 92, 170, 130, "ff9a48", .46, 7)
+    for x in (66, -150):
+        p.glow(x, 122, 120, 62, "ff9a48", .3, 5)
+    for x, y in ((206, 78), (305, 76), (57, 190), (123, 190), (378, 196), (430, 196), (577, 80), (-150, 190), (-150, 262)):
+        p.glow(x, y, 48, 34, "ffb257", .26, 5)
+    if not dawn:
+        p.glow(600, 60, 90, 80, "7fa6d8", .16, 5)
+    over = np.dstack((p.a, np.where(mask, 255, 0).astype(np.uint8)))
+    over[~mask] = 0
+    mill.Image.fromarray(over[50:270]).save(ART / f"shops/tavern-front{'-dawn' if dawn else ''}.png", optimize=True)
+    return p
+
+
+SHOPS = {"tavern": inn, "bakery": bakery, "apothecary": apothecary, "store": store,
          "store-return": lambda dawn: store(dawn, "oswin-return")}
 
 if __name__ == "__main__":

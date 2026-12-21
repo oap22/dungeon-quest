@@ -1127,6 +1127,50 @@ def approach():
 
 
 
+def dream():
+    """The round floor of the dream: ringed slabs that break off into the dark."""
+    p = Plate(71, fill="0b0a17")
+    u, v = p.x - 240, (p.y - 150) / .6
+    r, a = np.hypot(u, v), np.arctan2(v, u) + math.pi
+    tones = [rgb(c) for c in ("1d1c31", "232239", "292842", "30304c", "383a58")]
+    ragged = p.noise(5, 30) * 26
+    edge = 0
+    for n, w in enumerate((34, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42)):
+        parts = max(8, int((edge + w) * 6.28 / (30 + n * 3)))
+        k = a / (2 * math.pi) * parts + n * .37
+        cell, f = np.floor(k).astype(int) % parts, k % 1
+        band = (r >= edge) & (r < edge + w)
+        gap = 1.6 / np.maximum(1, r * 2 * math.pi / parts)
+        for c in range(parts):
+            # Outer slabs go missing one by one.
+            if n > 6 and p.rng.random() < (n - 6) * .2:
+                continue
+            m = band & (cell == c)
+            t = tones[max(0, min(4, int(4.4 - n * .42 + p.rng.uniform(-.8, .8))))]
+            p.paint(m, t)
+            p.paint(m & (r > edge + w - 2.6), mix(t, "0b0a17", .75))
+            p.paint(m & (f < gap), mix(t, "0b0a17", .8))
+            p.paint(m & (v < 0) & (r > edge + w - 5) & (r <= edge + w - 2.6), mix(t, "8a8fb4", .22))
+            p.paint(m & (v >= 0) & (r < edge + 2.2), mix(t, "8a8fb4", .22))
+            if n > 6:
+                # The sides of the last slabs drop into the dark.
+                drop = np.zeros_like(m)
+                for j in range(1, 8):
+                    drop |= np.roll(m, j, 0)
+                p.paint(drop & (p.a.sum(2) < 50) & (p.y < 312), mix(t, "0b0a17", .6))
+        edge += w
+    p.dim(p.steps(np.clip((r + ragged - 120) / 230, 0, 1), 7) * .75)
+    ring = np.abs(r - 134) < 2.4
+    p.paint(ring, "4d4f72", .7)
+    for k in range(7):
+        b = k * math.tau / 7 + 1.57
+        x, y = 240 + 159 * math.cos(b), 142 + 78 * math.sin(b)
+        p.line(round(240 + (x - 240) * .3), round(150 + (y - 150) * .3), round(240 + (x - 240) * .72),
+               round(150 + (y - 150) * .72), 1, "4d4f72")
+    p.glow(240, 146, 150, 92, "8f9ce0", .34, 6)
+    return p
+
+
 for _name, _part in list(globals().items()):
     if _name.startswith("_") and not _name.startswith("__") and callable(_part):
         setattr(Plate, _name[1:], _part)
@@ -1134,7 +1178,8 @@ for _name in ("arch", "cornice", "ledge", "lamp", "damp", "moss", "ivy", "rubble
     setattr(Plate, _name, getattr(Chamber, _name))
 
 ROOMS = {"vault": vault, "gallery": gallery, "roots": roots, "spring": spring, "cache": cache,
-         "entry": entry, "cellar": cellar, "approach": approach}
+         "entry": entry, "cellar": cellar, "approach": approach,
+         "dream": dream}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or ROOMS:
