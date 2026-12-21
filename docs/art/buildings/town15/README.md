@@ -12,4 +12,6 @@ Each RGB panel has an upper-left origin and contiguous 160-pixel bays. Doors fac
 
 Run `python3 -B render.py` from this folder with Pillow installed. The generator draws 80 × 90 pixels per bay and exports at 2× with nearest-neighbor sampling. Use nearest filtering in game. `--output-dir` lets you render to a separate folder for comparison.
 
+`siding` and `stonework` draw the weathered plank grain, chipped edges, and staggered masonry. `wall` sets the material and beams per building. `add_facade_details` casts short shadows behind the existing signs and entrances. Each shop has a fixed texture seed so repeated exports produce the same pixels.
+
 Window, lantern, and sign colors are baked into the art. Street paving, rain, actors, collision, and scene lighting belong to the map.

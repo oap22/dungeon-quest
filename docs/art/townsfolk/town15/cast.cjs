@@ -109,7 +109,7 @@ function pose(base,id,d,t){
     mark(i,1,tint(0xc36b40,skin))
    }
   }
-  for(const i of side?[2*dir]:[-2,0])mark(i,0,0x21131d)
+  for(const i of side?[2*dir]:[-2,0])mark(i,0,!walk&&t===(id*7)%12?0x714030:0x21131d)
   mark(side?dir*3:-1,1,tint(0xebac72,skin))
   if(cut==='beard')patch(dir,3,3,2,hair)
   if(cut==='moustache'||cut==='beard'||cut==='brim')
@@ -121,14 +121,6 @@ function pose(base,id,d,t){
  for(let i=-4;i<=4;i++)if(at(mid+i,head+6))
   dot(mid+i,head+6-floor(Math.abs(i)/3),tint(trim,1-i*.1))
  if(!side){
-  if(job==='dress'||cut==='braid'||job==='pins'){
-   for(let j=31;j<=38;j++){
-    for(let i=-6;i<=6;i++){
-     if(j<35 && Math.abs(i)<5)continue
-     dot(i,j,tint(coat,(j===38?.42:.83)-i*.036+(i===-4||i===1?.22:0)))
-    }
-   }
-  }
   for(let i=-5;i<=5;i++)if(at(i,belt))dot(i,belt,0x382023)
   if(!back){
    dot(-1,belt,gold);dot(0,belt,0xf6bc66)
@@ -148,6 +140,67 @@ function pose(base,id,d,t){
  }
  return buf
 }
+const chores=require('./chores.cjs')
+const builds=require('./builds.cjs')
+// Redraw the garments at their final pixel size. A step moves the hem but
+// never changes the ankle anchor. Profile views keep the painted swing.
+function dress(art,id,d,t){
+ const [neck,belt,shoulder,waist,hip,hem,skull]=builds[id]
+ const [,fabric,,accent,,,job]=cast[id]
+ const cloth=parseInt(fabric,16),trim=parseInt(accent,16)
+ const child=id>=7&&id<=10,side=d%2,dir=[0,1,0,-1][d]
+ const walk=t>=12, phase=walk?(t-12)*Math.PI/12:0
+ const swing=round(Math.sin(phase)),shift=walk?dir*2:0
+ const pixels=new Uint32Array(48*54)
+ const draw=(x,y,c)=>{if(y>0&&y<53&&Math.abs(x)<23)pixels[48*y+24+x]=c}
+ const mix=(a,b,u)=>a+(b-a)*min(1,max(0,u))
+ for(let y=1;y<53;y++){
+  const v=y<neck?13+(y-neck)/skull:y<belt?13+13*(y-neck)/(belt-neck):26+21*(y-belt)/(47-belt)
+  if(v<0||v>53)continue
+  const breadth=v<12?skull:v<16?mix(skull,shoulder,(v-12)/4):
+    v<26?mix(shoulder,waist,(v-16)/10):v<32?mix(waist,hip,(v-26)/6):
+    mix(hip,child?.76:1,(v-32)/7)
+  const center=walk?dir*max(0,4-(v-8)*.15):0
+  const stoop=id===13?dir*round(max(0,3-v/7)):0
+  for(let x=-21;x<=21;x++){
+   const sx=round((x-stoop-center)/breadth+center)
+   if(Math.abs(sx)>=24)continue
+   const c=art[round(v)*48+24+sx]
+   if(c)draw(x,y,c)
+  }
+ }
+ if(hem){
+  const end=hem+(walk&&Math.cos(2*phase)<-.5?1:0)
+  const wide=round(hip*(side?6:8))
+  for(let y=belt+2;y<=end;y++){
+   const u=(y-belt)/(end-belt)
+   const radius=round(mix((side?3:5)*waist,wide,u))
+   const offset=round((1-u)*shift+u*(side?-dir:swing))
+   for(let i=-radius;i<=radius;i++){
+    if(u<.55&&Math.abs(i)<radius-1)continue
+    const fold=Math.cos((i+radius)*1.55)*.14
+    const light=Math.abs(i)===radius||y===end?.38:.91-i*.038+fold-u*.18
+    draw(offset+i,y,tint(y===end-1&&id!==4?trim:cloth,light))
+   }
+  }
+ }
+ // Shoulder mantles, mail caps and children's contrasting hoods.
+ if(child||id===13||job==='guard'||id===6){
+  const span=round((side?4:7)*shoulder)
+  for(let x=-span;x<=span;x++){
+   const edge=Math.abs(x)/span
+   const depth=job==='guard'?round(2+Math.sin(edge*Math.PI)*1.5-edge):round((child?3:5)*(1-edge*.65))
+   if(job==='guard'&&edge<.48)continue
+   for(let j=0;j<=depth;j++){
+    const y=neck+round(edge*edge*3)+j
+    const c=job==='guard'?0x70798a:id===13?0x644968:id===6?0x815872:trim
+    draw(x+shift,y,tint(j===depth?tint(trim,.76):c,(j===0?1.25:.86)-x*.04-j*.09))
+   }
+  }
+ }
+ chores(pixels,id,d,t,belt)
+ return pixels
+}
 const width=48*12,height=54*12
 const sheets=cast.map(()=>Buffer.alloc(width*height*4))
 for(let d=0;d<4;d++){
@@ -157,13 +210,10 @@ for(let d=0;d<4;d++){
   for(let y=0;y<54;y++)for(let x=-20;x<20;x++)
    base[y*48+x+24]=sample(src,t<12?t*4:48+t-12,x,y)
   for(const [id,out] of sheets.entries()){
-   const art=pose(base,id,d,t),child=id>=7&&id<=10
+   const art=dress(pose(base,id,d,t),id,d,t)
    const left=t%12*48,top=(d*3+floor(t/12))*54
    for(let y=0;y<54;y++)for(let x=0;x<48;x++){
-    const sy=child?(y<25?y-14:round(47+(y-47)*1.59)):y
-    const sx=child?24+round((x-24)*(y<25?1.1:1.35)):x
-    if(sy<0||sy>=54||sx<0||sx>=48)continue
-    const c=art[sy*48+sx]
+    const c=art[y*48+x]
     if(!c)continue
     assert(x>0&&x<47&&y>0&&y<53)
     out.writeUInt32BE(c*256+255,4*((top+y)*width+left+x))

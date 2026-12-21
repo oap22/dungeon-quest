@@ -6,16 +6,18 @@ public sealed class Resident
     public readonly string Name, Line;
     public readonly Vector2 Home;
     public readonly int Radius;
+    public readonly float Pace;
     public Vector2 Feet, Goal;
     public float Wait, Distance;
     public int Facing;
     public bool Walking;
 
-    public Resident(string name, int x, int y, int radius, string line)
+    public Resident(string name, int x, int y, int radius, string line, float pace=0)
     {
         Name=name;
         Home=Feet=Goal=new(x,y);
         Radius=radius;
+        Pace=pace;
         Line=line;
     }
 
@@ -46,15 +48,15 @@ public sealed class Town
         new("Nella",780,504,0,"Fresh loaves at sunrise. Come early."),
         new("Orin",187,798,0,"Oak bends before it breaks."),
         new("Mira",140,201,0,"I keep the old maps here."),
-        new("Pip",250,548,73,"I can jump that puddle. Watch!"),
-        new("Kit",423,553,76,"Have you seen a little wooden boat?"),
-        new("Linn",462,238,62,"School is out when the bell rings twice."),
-        new("Finn",362,844,94,"We found a frog in the rain barrel!"),
-        new("Tess",927,533,74,"Your cloak could use a stitch."),
-        new("Nils",812,836,69,"The river is high today."),
-        new("Elva",290,240,72,"I planted that tree when I was ten."),
-        new("Ren",557,543,83,"A letter for the cooper. Again."),
-        new("Sera",646,340,122,"Keep this lane clear for the watch.")
+        new("Pip",250,548,73,"I can jump that puddle. Watch!",26),
+        new("Kit",423,553,76,"Have you seen a little wooden boat?",22),
+        new("Linn",462,238,62,"School is out when the bell rings twice.",23),
+        new("Finn",362,844,94,"We found a frog in the rain barrel!",28),
+        new("Tess",927,533,74,"Your cloak could use a stitch.",20),
+        new("Nils",812,836,69,"The river is high today.",18),
+        new("Elva",290,240,72,"I planted that tree when I was ten.",14),
+        new("Ren",557,543,83,"A letter for the cooper. Again.",32),
+        new("Sera",646,340,122,"Keep this lane clear for the watch.",25)
     };
     readonly Random random;
     Resident speaking;
@@ -106,7 +108,7 @@ public sealed class Town
         if(use) {speaking=Closest(player); conversation=3;}
         foreach(var p in People) {
             p.Walking=false;
-            if(p==speaking) {p.Face(player-p.Feet);continue;}
+            if(p==speaking) {if(p!=People[1]) p.Face(player-p.Feet);continue;}
             if(p.Radius==0) {p.Facing=0;continue;}
             if((p.Wait-=dt)>0)continue;
             if(Vector2.DistanceSquared(p.Feet,p.Goal)<1) {
@@ -119,7 +121,7 @@ public sealed class Town
                 continue;
             }
             var direction=Vector2.Normalize(p.Goal-p.Feet);
-            float amount=Math.Min(Vector2.Distance(p.Goal,p.Feet),dt*(p.Radius>=90?29:21));
+            float amount=Math.Min(Vector2.Distance(p.Goal,p.Feet),dt*p.Pace);
             var next=p.Feet+direction*amount;
             if(!Clear(next,p) || Vector2.DistanceSquared(player,next)<196) {
                 p.Goal=p.Feet;

@@ -8,6 +8,11 @@ from PIL import Image, ImageDraw
 
 OUT = Path(__file__).resolve().parent
 WORLD = (1160, 940)
+# Fixed bottom-center positions from Lantern/Shared/Town.cs.
+FOUNTAIN_FEET = (640, 523)
+TREE_FEET = ((46, 285), (48, 594), (1090, 574), (590, 262), (692, 274),
+             (684, 734), (1085, 832), (72, 864), (520, 877), (371, 291),
+             (878, 288), (971, 592))
 # V5's paving palette, with a few blue-grey edge and shadow shades.
 STONE = [(54, 67, 88), (56, 68, 90), (66, 76, 98), (56, 71, 89),
          (69, 78, 95), (48, 62, 82), (65, 76, 101), (56, 67, 86)]
@@ -111,7 +116,7 @@ def leaf(draw, rng, x, y):
     draw.point((x + lean, y - 1), fill=colors[1])
 
 
-def ground():
+def street_paving():
     rng = Random(15191)
     w, h = WORLD
     plate = Image.new("RGB", WORLD, MORTAR)
@@ -170,6 +175,117 @@ def ground():
         x, y = rng.randrange(w), rng.randrange(h)
         leaf(draw, rng, x, y)
     return Image.alpha_composite(plate.convert("RGBA"), shadow).convert("RGB")
+
+
+def fountain_plaza(draw, feet):
+    """Lay concentric rows of dressed stone and narrow inlaid bands."""
+    cx, cy = feet
+    rng = Random(3101)
+
+    def point(radius, turn):
+        return (cx + round(radius * cos(turn * tau)),
+                cy + round(radius * .66 * sin(turn * tau)))
+
+    def arc(radius, start, end):
+        count = max(2, round((end - start) * radius * 4))
+        return [point(radius, start + (end - start) * k / count) for k in range(count + 1)]
+
+    def slab(inner, outer, start, end, color, bevel):
+        outer_edge = arc(outer, start, end)
+        inner_edge = arc(inner, start, end)
+        draw.polygon(outer_edge + inner_edge[::-1], fill=color)
+        draw.line(outer_edge, fill=tint(color, bevel))
+        draw.line(inner_edge, fill=tint(color, -8))
+
+    draw.polygon(arc(78, 0, 1), fill=(34, 44, 59))
+    draw.polygon(arc(75, 0, 1), fill=(48, 60, 73))
+    draw.polygon(arc(72, 0, 1), fill=(55, 67, 82))
+    for inner, outer, count, offset, base in (
+        (65, 74, 26, .5, (77, 88, 101)),
+        (53, 63, 22, 0, (72, 83, 97)),
+        (43, 51, 18, .5, (82, 93, 103)),
+        (31, 40, 14, 0, (72, 85, 97)),
+        (18, 29, 12, .5, (84, 93, 103)),
+        (2, 16, 8, 0, (74, 86, 96)),
+    ):
+        for i in range(count):
+            start = (i + offset) / count
+            end = (i + offset + 1) / count
+            mid = (start + end) / 2
+            gap = .36 / outer
+            light = 3 if sin(mid * tau) < 0 else -2
+            color = tint(base, rng.randint(-4, 4) + light)
+            slab(inner, outer, start + gap, end - gap, color, 10 if light > 0 else 6)
+            if rng.random() < .48:
+                x, y = point(rng.randint(inner + 2, outer - 2), mid)
+                draw.line((x, y, x + 2, y), fill=tint(color, rng.choice((-5, 6))))
+
+    # Silver-grey stone and muted brass pick out the two inlay circuits.
+    for radius, color in ((64, (104, 111, 109)), (52, (94, 105, 109)),
+                          (41, (119, 111, 90)), (30, (100, 106, 101))):
+        draw.line(arc(radius, 0, 1), fill=color)
+    for i in range(8):
+        x, y = point(52, i / 8)
+        draw.polygon([(x - 3, y), (x, y - 2), (x + 3, y), (x, y + 2)],
+                     fill=(132, 122, 99), outline=(69, 77, 83))
+
+
+def tree_bed(draw, feet):
+    """Ground the existing trunk in exposed earth and a low stone border."""
+    x, y = feet
+    rng = Random(x * 1000 + y)
+    # Pull the bed north at thresholds where another shop begins below it.
+    center_y = y - 4
+    if y % 300 >= 285 and (80 <= x < 560 or 720 <= x < 1040):
+        center_y = min(center_y, (y // 300 + 1) * 300 - 18)
+    radius = rng.randint(19, 23)
+    border = [
+        (x + round(cos(k * tau / 18) * (radius + rng.randint(-1, 1))),
+         center_y + round(sin(k * tau / 18) * (12 + rng.randint(-1, 1))))
+        for k in range(18)
+    ]
+    draw.polygon([(px, py + 1) for px, py in border], fill="#273141")
+    draw.polygon(border, fill="#554b3f", outline="#38434c")
+    draw.ellipse((x - radius + 4, center_y - 9, x + radius - 4, center_y + 8),
+                 fill="#403c33")
+    draw.ellipse((x - 10, center_y - 5, x + 10, center_y + 6), fill="#302e29")
+
+    for _ in range(45):
+        px = rng.randint(x - radius + 2, x + radius - 2)
+        py = rng.randint(center_y - 10, center_y + 9)
+        if ((px - x) / (radius - 2)) ** 2 + ((py - center_y) / 10) ** 2 > 1:
+            continue
+        draw.line((px, py, px + rng.randrange(2), py),
+                  fill=rng.choice(("#51493b", "#665646", "#393832", "#5b5446")))
+    for dx, dy in ((-15, 2), (-9, 6), (12, 5), (16, -1)):
+        end_y = center_y + dy
+        knee = x + dx // 2
+        draw.line((x, y - 7, knee, end_y - 1, x + dx, end_y), fill="#342d26", width=2)
+        draw.line((knee, end_y - 2, x + dx, end_y - 1), fill="#705944")
+
+    for i, (ax, ay) in enumerate(border):
+        bx, by = border[(i + 1) % len(border)]
+        if rng.random() < .15:
+            continue
+        stone = rng.choice(("#61747a", "#606a70", "#526469", "#747976"))
+        draw.line((ax, ay, bx, by), fill=stone, width=2)
+        draw.point((bx, by), fill="#354344")
+        if ay < center_y or rng.random() < .45:
+            draw.point(((ax + bx) // 2, (ay + by) // 2), fill="#838781")
+    for side in (-1, 1):
+        for _ in range(rng.randint(2, 4)):
+            px = x + side * rng.randint(radius - 9, radius - 4)
+            py = center_y + rng.randint(-3, 5)
+            tuft(draw, rng, px, py, lush=rng.random() < .33)
+
+
+def ground():
+    plate = street_paving()
+    draw = ImageDraw.Draw(plate)
+    fountain_plaza(draw, FOUNTAIN_FEET)
+    for feet in TREE_FEET:
+        tree_bed(draw, feet)
+    return plate
 
 
 def sprite(size):

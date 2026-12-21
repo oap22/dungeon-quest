@@ -65,6 +65,26 @@ public partial class Street
         Follow(1);
         if(map.SavePng($"{capture}/Town.png")!=Error.Ok) throw new Exception("Town overview");
     }
+    // Draw before nearer actors so water stays behind passers-by.
+    void Water(Vector2I origin) {
+        var glint=Color.FromHtml(rain?"76a2b4":"abd3dc");
+        void Pixel(int x,int y) {
+            var p=origin+new Vector2I(x,y);
+            if((uint)p.X<480 && (uint)p.Y<270) frame.SetPixel(p.X,p.Y,glint);
+        }
+        for(int side=0;side<2;side++){
+            int age=((int)(run.Clock*12)+side*4)%12;
+            int x=side==0?27:53;
+            int y=side==0?37:38;
+            int drop=age*age/12;
+            Pixel(x,y-11+drop);
+            Pixel(x,y-10+drop);
+            int radius=1+age/3;
+            Pixel(x-radius,y+1);
+            Pixel(x+radius,y+1);
+            if(age<6) Pixel(x,y+2);
+        }
+    }
     void RenderTown(int offset) {
         int top=(int)Math.Round(cameraY);
         frame.BlitRect(rain?townRain:townDay,new Rect2I(offset,top,480,270),Vector2I.Zero);
@@ -82,15 +102,17 @@ public partial class Street
                 Actor(keeper,(int)(run.Clock*12)%48,people[0].Feet);
             } else if(id<people.Length) {
                 var resident=people[id];
-                float stride=id is >=8 and <=11 ? 14f : 20f;
+                float stride=id is >=8 and <=11 ? 15f : 20f;
+                float idleFps=2.4f+(id*7%9)*.17f;
                 int pose=resident.Walking ? 12+(int)(resident.Distance*24/stride)%24
-                                          : ((int)(run.Clock*3)+id)%12;
+                                          : ((int)(run.Clock*idleFps)+id)%12;
                 Actor(locals[id],pose%12,resident.Feet,resident.Facing*3+pose/12);
             } else {
                 var item=Town.Props[id-people.Length];
                 var art=(rain?wetProps:props)[item.Art];
                 var point=new Vector2I(item.X-offset-art.GetWidth()/2,item.Y-top-art.GetHeight());
                 frame.BlendRect(art,new Rect2I(Vector2I.Zero,art.GetSize()),point);
+                if(item.Art=="fountain") Water(point);
             }
         }
     }

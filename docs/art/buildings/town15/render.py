@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from random import Random
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageColor, ImageDraw
 
 HERE = Path(__file__).resolve().parent
 BAY = 80
@@ -145,25 +145,109 @@ def band(draw, left, y, right, light):
     draw.rectangle((left, y + 1, right, y + 2), fill=INK)
 
 
+def shades(color, *factors):
+    rgb = ImageColor.getrgb(color)
+    return [tuple(min(255, round(channel * factor)) for channel in rgb) for factor in factors]
+
+
+def siding(draw, top, bottom, color, rng):
+    gap, grain, base, worn, bevel = shades(color, 0.50, 0.74, 0.93, 1.05, 1.17)
+    draw.rectangle((0, top, BAY - 1, bottom), fill=gap)
+    for y in range(top, bottom + 1, 4):
+        x = -rng.randrange(13)
+        while x < BAY:
+            end = x + rng.randrange(12, 29)
+            face = rng.choice((base, base, worn))
+            draw.rectangle((x, y, end - 2, min(y + 2, bottom)), fill=face)
+            if y + 1 <= bottom:
+                grain_x = x + rng.randrange(2, 6)
+                draw.line((grain_x, y + 1, min(end - 3, grain_x + rng.randrange(4, 10)), y + 1),
+                          fill=grain)
+                if rng.randrange(3) == 0:
+                    knot = end - rng.randrange(4, 8)
+                    draw.line((knot - 1, y + 1, knot, y + 1), fill=gap)
+                    draw.point((knot, y), fill=bevel)
+            if y + 2 <= bottom:
+                draw.line((x + 1, y + 2, end - rng.randrange(3, 7), y + 2), fill=bevel)
+                if rng.randrange(3) == 0:
+                    draw.point((end - 2, y + 2), fill=gap)
+            x = end
+
+
+def stonework(draw, top, bottom, color, rng, *, ashlar=False):
+    mortar, edge, split, *faces = shades(color, 0.52, 1.12, 0.65, 0.76, 0.87, 0.96, 1.04)
+    draw.rectangle((0, top, BAY - 1, bottom), fill=mortar)
+    row = top
+    while row <= bottom:
+        height = rng.choice((4, 4, 5)) if ashlar else rng.randrange(4, 7)
+        floor = min(row + height - 2, bottom)
+        x = -rng.randrange(9)
+        while x < BAY:
+            span = rng.randrange(7, 12) if ashlar else rng.randrange(6, 16)
+            end = x + span - 2
+            inset = rng.randrange(2)
+            draw.rectangle((x, row, end, floor), fill=rng.choice(faces))
+            draw.line((x + inset + 1, row, end - rng.randrange(1, 4), row), fill=edge)
+            draw.point((x, row), fill=split if inset else mortar)
+            if floor > row + 1:
+                draw.line((x + 1, floor, end - 1, floor), fill=split)
+                if rng.randrange(3) == 0:
+                    nick = x + rng.randrange(2, span - 2)
+                    draw.line([(nick, floor), (nick, floor - 1), (nick + 1, floor - 2)], fill=split)
+                    draw.point((nick + 1, floor - 1), fill=edge)
+            x += span
+        row += height
+
+
 def wall(draw, shop, rng):
     face, shadow, bright = WALLS[shop.wall]
-    draw.rectangle((0, shop.eave - 1, 79, 86), fill=face)
-    draw.rectangle((0, shop.eave, 79, shop.eave + 3), fill=shadow)
-    draw.rectangle((0, 59, 79, 87), fill=STONE[0] if shop.wall in ("lavender", "sand") else face)
-    draw.rectangle((0, 60, 79, 61), fill=MORTAR)
-    for y in range(63, 84, 4):
-        for x in range(-4 + ((y // 4) % 2) * 5, 80, 10):
-            left = max(0, x)
-            right = min(x + rng.randrange(6, 9), 79)
-            if left < right:
-                draw.line((left, y, right, y), fill=shadow)
-                draw.line((left + 1, y - 1, min(left + rng.randrange(1, 4), right), y - 1),
-                          fill=bright if rng.randrange(3) else face)
+    ashlar = shop.name in ("chapel", "guardhouse", "manor")
+    draw.rectangle((0, shop.eave - 1, 79, 59), fill=shadow)
+    if ashlar:
+        stonework(draw, shop.eave + 2, 56, face, rng, ashlar=True)
+    else:
+        siding(draw, shop.eave + 2, 56, face, rng)
+
+    masonry_color = STONE[0] if shop.wall in ("lavender", "sand") else face
+    stonework(draw, 61, 83, masonry_color, rng, ashlar=ashlar)
+    beam_dark, beam_face, beam_lit = shades(shop.trim, 0.48, 0.73, 1.03)
+    for x in (2, 75):
+        draw.rectangle((x, shop.eave + 2, x + 3, 83), fill=beam_dark)
+        draw.line((x, shop.eave + 2, x, 82), fill=beam_face)
+        for y in (shop.eave + 5, 69, 80):
+            draw.point((x, y), fill=beam_lit if ashlar else bright)
+    draw.line((0, shop.eave + 1, 79, shop.eave + 1), fill=INK)
+    draw.line((0, shop.eave + 2, 79, shop.eave + 2), fill=beam_dark)
+    draw.rectangle((0, 57, 79, 60), fill=beam_dark)
+    draw.line((0, 57, 79, 57), fill=beam_face)
+    for x in range(3, 75, 15):
+        draw.line((x, 58, x + rng.randrange(4, 12), 58), fill=beam_face)
+        draw.point((x - 1, 57), fill=beam_lit)
+    draw.line((0, 60, 79, 60), fill=INK)
+
     draw.rectangle((0, 84, 79, 89), fill=MORTAR)
     for x in range(0, 80, 9):
         draw.line((x, 85, min(x + 6, 79), 85), fill=STONE[1])
         draw.line((x + 1, 88, min(x + 7, 79), 88), fill=INK)
-    band(draw, 0, 58, 79, shop.trim)
+
+
+def add_facade_details(bay, shop):
+    details = Image.new("RGBA", bay.size)
+    draw = ImageDraw.Draw(details)
+    STORE_ART[shop.name](draw, shop)
+    sign(draw, shop.name)
+
+    # Hard, short cast shadows stay on the wall and leave the foreground pixels intact.
+    top = shop.eave + 3
+    bounds = (0, top, BAY, 84)
+    alpha = details.getchannel("A").crop(bounds)
+    mask = Image.new("L", alpha.size)
+    for dx, dy, opacity in ((3, 2, 57), (1, 2, 96)):
+        offset = Image.new("L", alpha.size)
+        offset.paste(alpha.point([value * opacity // 255 for value in range(256)]), (dx, dy))
+        mask = ImageChops.lighter(mask, offset)
+    bay.paste("#1c1d2d", bounds, mask)
+    bay.paste(details, (0, 0), details.getchannel("A"))
 
 
 def doorway(draw, *, width=16, top=63, gate=False, open_door=False):
@@ -358,12 +442,22 @@ def chapel(draw, spec):
     draw.rectangle((34, 5, 46, 32), fill="#675e70")
     draw.rectangle((42, 6, 46, 32), fill="#464557")
     draw.polygon([(31, 10), (40, 1), (49, 10)], fill="#57556b", outline="#89899a")
+    draw.line((35, 12, 41, 12), fill="#7e7484")
+    draw.line((35, 22, 40, 22), fill="#494756")
     draw.rectangle((37, 13, 43, 21), fill=INK)
     draw.rectangle((39, 16, 42, 19), fill=GOLD)
     draw.line((38, 20, 43, 20), fill=OCHRE)
     band(draw, 33, 23, 47, STONE[2])
     draw.polygon([(24, 42), (40, 26), (56, 42), (56, 56), (24, 56)],
                  fill="#666472")
+    for y, blocks in ((39, ((28, 37), (39, 49))),
+                      (44, ((25, 32), (34, 43), (45, 54))),
+                      (49, ((26, 35), (37, 48), (50, 55))),
+                      (54, ((25, 31), (33, 40), (42, 53)))):
+        for start, end in blocks:
+            draw.line((start, y, end, y), fill="#514e60")
+            draw.line((start + 1, y - 1, min(start + 4, end), y - 1), fill="#807b88")
+    draw.line((55, 42, 55, 56), fill="#504c61")
     draw.line([(23, 43), (40, 26), (57, 43)], fill="#90909b", width=2)
     glass(draw, 36, 38, 8, 12, "#cf9a79", arch=True)
     draw.point((39, 46), fill="#a8abd3")
@@ -417,7 +511,10 @@ def guardhouse(draw, spec):
     for x in range(5, 78, 13):
         draw.rectangle((x, 29, x + 7, 37), fill="#666b7a")
         draw.line((x, 29, x + 6, 29), fill="#94949e")
-    draw.rectangle((0, 37, 79, 44), fill="#565d70")
+        draw.line((x + 7, 30, x + 7, 36), fill="#3d4356")
+        draw.line((x + 1, 34, x + 4, 34), fill="#80818d")
+        draw.point((x + 5, 35), fill="#4c4e62")
+    stonework(draw, 37, 44, "#565d70", Random(spec.seed), ashlar=True)
     band(draw, 0, 42, 79, "#8c8b9e")
     for x in (15, 39, 63):
         draw.rectangle((x, 48, x + 2, 54), fill=INK)
@@ -563,10 +660,9 @@ def render_bay(shop):
     bay = Image.new("RGB", (BAY, HEIGHT), "#242c40")
     draw = ImageDraw.Draw(bay)
     courses(draw, 0, 0, 79, 16, ("#232b3e", "#2c354a", "#354056", "#3a4459"), rng, width=8)
-    wall(draw, shop, rng)
+    wall(draw, shop, Random(shop.seed * 37))
     roof(draw, shop, rng)
-    STORE_ART[shop.name](draw, shop)
-    sign(draw, shop.name)
+    add_facade_details(bay, shop)
     return bay
 
 
