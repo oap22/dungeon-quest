@@ -5,7 +5,7 @@ public partial class Room
 {
     void HarvestCart(int x,int y)
     {
-        if(x<-40 || x>520 || y<-10 || y>320)return;
+        if(x<View.Left-40 || x>View.Right+40 || y<View.Top-10 || y>View.Bottom+50)return;
         Oval(x,y,31,6,"51392c");
         Box(x-24,y-25,48,21,"3d2522");
         for(int i=0;i<5;i++){
