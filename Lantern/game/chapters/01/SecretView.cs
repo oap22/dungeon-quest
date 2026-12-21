@@ -41,11 +41,6 @@ public partial class Room
             int x=(int)foe.Enemy.X,y=(int)foe.Enemy.Y;
             if(foe.Attack is >0 and <.9f)Ring(foe.Enemy,75,"ff9654");
             Sentinel(x,y,hue,foe.Flash>0,visit.Chamber.Gear!="",foe.Attack<.5f);
-            if(visit.Temple.Door=="burrow"){
-                Oval(x-10,y-38,5,6,"784a43");Oval(x+10,y-38,5,6,"784a43");
-                Oval(x,y-27,5,3,"d89480");Box(x-2,y-28,4,2,"221921");
-                Stroke(x-6,y-3,x-24,y-8,2,"c48272");
-            }
         }
     }
     partial void DrawSecretEntry()
