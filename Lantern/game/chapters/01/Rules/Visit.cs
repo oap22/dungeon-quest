@@ -9,7 +9,7 @@ public sealed partial class Visit
         Mill.ChangedRoom+=EnterMillRoom;
     }
 
-    public enum Place { Bridge, Green, Inn, Mill, Store, Bakery, Apothecary, Riverside }
+    public enum Place { Bridge, Green, Inn, Mill, Store, Bakery, Apothecary, Riverside, Country }
     public enum Beat { Arrival, Splash, NellaApproach, Greeting, Part, Free, Wave, Approach, Look, Hold, Return, Depart, FirstDream }
     public Place Map { get; private set; }
     public Beat Scene { get; private set; }
@@ -77,6 +77,8 @@ public sealed partial class Visit
         if(Mill.Leaving)Mill.ReturnToRoad();
         if(Map==Place.Riverside)Hero.EnterEncounter(null,landing,Array.IndexOf(Directions,direction));
         Map=destination;Feet=landing;Facing=direction;
+        if(Map==Place.Country)EnterDistrict();else Progress.Area="";
+        if(Map==Place.Inn)Progress.LastInn="home";
         if(Map==Place.Riverside)EnterRiver();
         // Frame both the door and the bar under black. The fade finishes
         // before the wave clock starts, so Bram's hand is visible throughout.
@@ -147,6 +149,7 @@ public sealed partial class Visit
     {
         Vector2 target=Map switch {
             Place.Store or Place.Apothecary or Place.Bakery=>Vector2.Zero,
+            Place.Country=>Vector2.Clamp(Feet-new Vector2(240,146),Vector2.Zero,new(340,250)),
             Place.Riverside=>Feet-new Vector2(240,148),
             Place.Inn=>Vector2.Clamp(Feet-new Vector2(240,138),new(-216,0),new(192,120)),
             Place.Green=>Vector2.Clamp(Feet-new Vector2(240,160),Vector2.Zero,new(320,370)),
@@ -275,7 +278,10 @@ public sealed partial class Visit
             Move(new(Feet.X,Feet.Y+delta.Y));
             Distance+=Vector2.Distance(previous,Feet);
         }
-        if(InShop && Feet.Y>=225 && Math.Abs(Feet.X-240)<27)LeaveShop();
+        if(Map==Place.Country){RoadExit();Follow(blend);}
+        else if(Map==Place.Bridge && Progress.FirstDream && Feet.X<=27 && HasCrossroads)
+            ToDistrict("crossroads",new(410,480),"n");
+        else if(InShop && Feet.Y>=225 && Math.Abs(Feet.X-240)<27)LeaveShop();
         else if(Map==Place.Green && Feet.Y<=32 && Armed)GoUpstream();
         else if(Map==Place.Bridge && Feet.X>=708)Transfer(Place.Green,new(22,340),"e");
         else if(Map==Place.Green && Feet.X<=10)Transfer(Place.Bridge,new(692,236),"w");
@@ -361,7 +367,7 @@ public sealed partial class Visit
 
     void Move(Vector2 p)
     {
-        if(!Walkable(Map,p))return;
+        if(Map==Place.Country?!Current.Open(p):!Walkable(Map,p))return;
         if(Map==Place.Inn){
             foreach(var guest in patrons)if(Contact(p,guest))return;
             if(Contact(p,new(324,ServerY)))return;

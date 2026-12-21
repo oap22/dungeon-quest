@@ -38,6 +38,21 @@ public partial class Room
         GetTree().Quit();
     }
 
+    void CheckRestart(string directory)
+    {
+        System.IO.File.Copy(System.IO.Path.Combine(directory,"chapter-two.json"),ChapterFile(3));
+        OpenTitle();
+        if(rows[0].Action!=Choice.Continue)throw new Exception("No Continue after restart");
+        _Input(new InputEventKey{Pressed=true,Keycode=Key.Enter});
+        AdvanceTitle(1.2f);
+        if(visit.Progress.Area!="elderhollow" || !visit.Progress.FirstDream || !visit.Progress.Spring ||
+            !visit.Progress.Mudbell || !visit.Armed || visit.Hero.Hearts!=StreetRun.MaxHearts)
+            throw new Exception("Lost campaign progress at restart");
+        if(frame.SavePng(System.IO.Path.Combine(directory,"restart.png"))!=Error.Ok)throw new Exception("restart capture");
+        GD.Print("PASS fresh process Continue to Elderhollow after Spring and first dream");
+        GetTree().Quit();
+    }
+
     void CheckChapter(string directory)
     {
         void Check(bool ok,string message){
@@ -460,6 +475,26 @@ public partial class Room
         Check(visit.Progress.FirstDream && visit.Progress.RegionMap,"morning");
         Checkpoint(2);
         GD.Print("PASS harvest, booth, regional map, free night and first dream");
+        Walk(240,350);Use("Door");
+        Walk(544,230);Walk(25,230);
+        if(Campaign.Scene(2)!=null){
+            Check(visit.Progress.Area=="crossroads","cross drawbridge");
+            Shot("drawbridge");
+            Walk(410,260);Shot("crossroads");
+            Walk(8,260);
+            Check(visit.Progress.Area=="mossroad","west road");
+            Walk(8,260);
+            Check(visit.Progress.Area=="elderhollow" && visit.Progress.LastInn=="elderhollow","second settlement");
+            Walk(410,260);Shot("elderhollow");
+            Checkpoint(2);
+            System.IO.File.Copy(ChapterFile(3),System.IO.Path.Combine(directory,"chapter-two.json"),true);
+            GD.Print("PASS drawbridge, crossroads, Mossroad and Elderhollow autosave");
+        }else{
+            Check(visit.Map==Visit.Place.Bridge && visit.CanSave,"prefix endpoint");
+            Walk(544,230);Use("Tavern");
+            Check(visit.Map==Visit.Place.Inn,"prefix remains playable");
+            GD.Print("PASS Chapter One endpoint and backtracking");
+        }
         OpenTitle();TitleRows(true);
         Check(rows.Exists(r=>r.Index==4) && rows.Exists(r=>r.Index==7),"manual saves on title");
         PaintTitle();Shot("slots");

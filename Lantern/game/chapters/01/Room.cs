@@ -44,11 +44,12 @@ public partial class Room : SatchelScreen
         AddChild(new Sprite2D{Texture=screen,Centered=false});
         var proof=OS.GetEnvironment("LANTERN_CHAPTER_TEST");
         saveRoot=ProjectSettings.GlobalizePath("user://");
-        if(proof!="" || OS.GetEnvironment("LANTERN_TITLE_TEST")=="yes"){
+        var restart=OS.GetEnvironment("LANTERN_RESTART_TEST");
+        if(restart!="" || proof!="" || OS.GetEnvironment("LANTERN_TITLE_TEST")=="yes"){
             saveRoot=System.IO.Directory.CreateTempSubdirectory("chapter-test-").FullName;
             try{
                 OpenTitle();
-                if(proof!="")CheckChapter(proof);else CheckTitle();
+                if(restart!="")CheckRestart(restart);else if(proof!="")CheckChapter(proof);else CheckTitle();
             }catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
             return;
         }
@@ -218,6 +219,7 @@ public partial class Room : SatchelScreen
             if(visit.Mill.Room>=0)DrawHealth();
         }
         else if(visit.Map==Visit.Place.Riverside)DrawRiver();
+        else if(visit.Map==Visit.Place.Country)DrawCountry();
         else if(visit.Counter!="")Counter();
         else if(visit.Map==Visit.Place.Inn)Interior();
         else Outdoors(visit.Map==Visit.Place.Bridge);

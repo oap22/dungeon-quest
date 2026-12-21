@@ -67,9 +67,9 @@ public sealed partial class Visit
            s.Version==2 && (s.Items==null || s.Heard==null) ||
            (s.Known & ~(Clue.Bread|Clue.Water|Clue.Wheat))!=0 || !Enum.IsDefined(s.Place) ||
            s.Facing is not ("n" or "s" or "w" or "e") || s.Armed && !s.Quest ||
-           s.Place is Place.Mill or Place.Riverside && !s.Armed || s.Version==1 && s.Place==Place.Riverside || s.Coins<0 || s.Bread is <0 or >2 ||
+           s.Place is Place.Mill or Place.Riverside && !s.Armed || s.Version==1 && s.Place is Place.Riverside or Place.Country || s.Coins<0 || s.Bread is <0 or >2 ||
            s.Coins+s.Bread+(s.Potion?1:0)!=3 ||
-           s.Place!=Place.Mill && !Walkable(s.Place,new(s.X,s.Y)))
+           s.Place is not (Place.Mill or Place.Country) && !Walkable(s.Place,new(s.X,s.Y)))
             throw new InvalidDataException("Invalid chapter save");
         var v=new Visit {Map=s.Place,Feet=new Vector2(s.X,s.Y),Facing=s.Facing,entered=s.Entered,MetPip=s.MetPip,
             Known=s.Known,Quest=s.Quest,Coins=s.Coins,Bread=s.Bread,Potion=s.Potion,Scene=Beat.Free};
@@ -99,6 +99,7 @@ public sealed partial class Visit
             v.ValidateProgress();
             v.Hero.ChangeHealth(v.Progress.Health-v.Hero.Hearts);
         }
+        v.ValidateRoads();
         v.RestHero();
         if(v.Map==Place.Mill)v.EnterMillRoom();
         if(v.Map==Place.Riverside)v.EnterRiver();

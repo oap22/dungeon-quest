@@ -6,6 +6,9 @@ public sealed partial class Visit
 {
     internal sealed class Journey
     {
+        public string Area {get;set;}="";
+        public string LastInn {get;set;}="home";
+        public System.Collections.Generic.List<string> Visited {get;set;}=new();
         public float Health {get;set;}=StreetRun.MaxHearts;
         public int BankClears {get;set;}
         public bool RiverChest {get;set;}

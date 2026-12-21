@@ -1,0 +1,68 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+
+public sealed partial class Visit
+{
+    internal sealed record District(int Chapter,string Name,string West="",string East="",
+        string North="",string South="",bool Settlement=false)
+    {
+        internal const int Width=820,Height=520;
+        internal static readonly Vector2 Center=new(410,260);
+        internal bool Open(Vector2 p)
+        {
+            if(p.X<8 || p.Y<8 || p.X>Width-8 || p.Y>Height-8)return false;
+            bool middle=Math.Abs(p.Y-260)<44, vertical=Math.Abs(p.X-410)<48;
+            if(p.X<100)return West!="" && middle;
+            if(p.X>720)return East!="" && middle;
+            if(p.Y<80)return North!="" && vertical;
+            if(p.Y>440)return South!="" && vertical;
+            return middle || vertical || p.X>=280 && p.X<=540 && p.Y>=183 && p.Y<=340;
+        }
+    }
+
+    static readonly Dictionary<string,District> country=new();
+    static Visit(){RegisterSecond();}
+    static partial void RegisterSecond();
+    internal static bool HasCrossroads=>country.ContainsKey("crossroads");
+    internal District Current=>Map==Place.Country?country[Progress.Area]:null;
+    string destinationArea;
+
+    void ToDistrict(string area,Vector2 point,string facing)
+    {
+        destinationArea=area;
+        Transfer(Place.Country,point,facing);
+    }
+
+    void EnterDistrict()
+    {
+        Progress.Area=destinationArea;
+        if(Current.Settlement)Progress.LastInn=Progress.Area;
+        if(!Progress.Visited.Contains(Progress.Area))Progress.Visited.Add(Progress.Area);
+    }
+
+    void RoadExit()
+    {
+        var place=Current;
+        if(Feet.X<=11 && place.West!="")ToDistrict(place.West,new(785,260),"w");
+        else if(Feet.X>=809 && place.East!="")ToDistrict(place.East,new(35,260),"e");
+        else if(Feet.Y<=11 && place.North!="")ToDistrict(place.North,new(410,485),"n");
+        else if(Feet.Y>=509 && place.South!=""){
+            if(place.South=="home")Transfer(Place.Bridge,new(48,232),"e");
+            else ToDistrict(place.South,new(410,35),"s");
+        }
+    }
+
+    void ValidateRoads()
+    {
+        if(Progress.Area==null || Progress.Visited==null || Progress.Visited.Count>country.Count ||
+           Progress.Visited.Exists(a=>a==null || !country.ContainsKey(a)) ||
+           new HashSet<string>(Progress.Visited).Count!=Progress.Visited.Count ||
+           Progress.LastInn==null || Progress.LastInn!="home" &&
+               (!Progress.Visited.Contains(Progress.LastInn) || !country[Progress.LastInn].Settlement) ||
+           !Progress.FirstDream && Progress.Visited.Count!=0 ||
+           Map==Place.Country && (!Progress.FirstDream || !Progress.Visited.Contains(Progress.Area) || !Current.Open(Feet)) ||
+           Map!=Place.Country && Progress.Area!="")
+            throw new System.IO.InvalidDataException("Invalid road or settlement");
+    }
+}

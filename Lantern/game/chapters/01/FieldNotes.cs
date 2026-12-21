@@ -8,8 +8,8 @@ public partial class Room
     static readonly Page[] chapterTabs={Page.Inventory,Page.Journal,Page.Map,Page.Saves,Page.Settings};
     protected override Page[] Tabs=>chapterTabs;
     protected override Inventory Items=>visit.Gear;
-    protected override string Location=>visit.Map==Visit.Place.Mill?"Old Mill":visit.Map==Visit.Place.Riverside?"Mill road":"Willowbrook";
-    protected override string Detail=>$"Chapter {ChapterNumber}";
+    protected override string Location=>visit.Current?.Name ?? (visit.Map==Visit.Place.Mill?"Old Mill":visit.Map==Visit.Place.Riverside?"Mill road":"Willowbrook");
+    protected override string Detail=>$"Chapter {visit.Current?.Chapter??ChapterNumber}";
     // Keep manual saves separate from the three automatic checkpoints and autosave.
     protected override string SlotFile(int index)=>ChapterFile(index+4);
     protected override Inventory Preview(string file)=>Visit.Resume(File.ReadAllText(file)).Gear;
