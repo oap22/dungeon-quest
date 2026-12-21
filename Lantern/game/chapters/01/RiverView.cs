@@ -15,7 +15,12 @@ public partial class Room
         float near=Math.Clamp(1-Math.Max(960-y,y-Falls-10)/70f,0,1);
         near=near*near*(3-2*near);
         float open=322+30*MathF.Sin(y/113f)+Noise(y,9,31)*26,close=184+Noise(y,9,17)*9;
-        return Bend(y)+(int)(open+(close-open)*near);
+        int far=Bend(y)+(int)(open+(close-open)*near);
+        // The falls have worn a pool into the bank. The cliff hides its upper rim.
+        float dip=(y-1213)/31f;
+int pool=Bend(Falls)+216+(int)(58*MathF.Sqrt(Math.Max(0,1-dip*dip))+Noise(y,17,7)*5);
+        if(y is >1150 and <1196)return Math.Max(far,(int)Mathf.Lerp(far,pool,Mathf.SmoothStep(1150,1196,y)));
+        return y>=1196 && dip<1?Math.Max(far,pool):far;
     }
     // A side stream runs under the footbridge.
     static (int Top,int Bottom) Stream(int across)
@@ -143,7 +148,7 @@ public partial class Room
             }else if(s%3==0)Reeds(g,x+5+s%5,y,s);
             int far=FarShore(y);
             if(s%4==0)Rock(g,far-1,y,4+s%4,3);
-            else if(s%4==1)Reeds(g,far-4,y,s);
+            else if(s%4==1 && y is <1096 or >1200)Reeds(g,far-4,y,s);
             // Lilies rest in the slack water near the bends.
             if(s%11==0 && Noise(y,16,60)>.5f){
                 int a=x+26+s%22;
@@ -161,31 +166,58 @@ public partial class Room
     {
         int bend=Bend(Falls);
         string[] rock={"252e3b","33404b","44525b","59686b","76837a","99a18c"};
-        for(int x=bend+178;x<RiverWidth-RiverMargin;x++){
+        // The bank's own edge carries on down the rock as one line, then spreads at the foot.
+        int corner=FarShore(1106);
+        int Face(int y)=>corner-(int)(7*MathF.Pow(Math.Clamp((y-1106)/96f,0,1),2)+Noise(y,25,11)*3*Math.Clamp((y-1112)/20f,0,1));
+        for(int x=corner-14;x<RiverWidth-RiverMargin;x++){
             int top=1104+(int)(Noise(x,21,29)*9),foot=1200+(int)(Noise(x,22,13)*7);
             for(int y=top;y<foot;y++){
+                int skin=x-Face(y);
+                if(skin<0){
+                    if(skin>-3 && y<1112 || skin==-1 && Noise(y,30,6)>.52f)Dab(g,x,y,1,1,"8fbcb0");
+                    else if(skin>-9)g.Tint(x,y,Canvas.Ink("12203a"),skin>-5?.45f:.25f);
+                    continue;
+                }
                 // Broken ribs of rock: left faces catch the light, ledges break the fall.
                 int u=x+(int)(6*Noise(x,y,19)),ledge=(y-top+(int)(Noise(x/6,29,5)*16))%23;
                 float rib=Noise(u+3,y/3,11)-Noise(u-3,y/3,11),drop=(y-top)/(float)(foot-top);
                 int tone=Math.Clamp((int)(3.1f+rib*7-drop*1.7f+(Hash(x/3,y/4)&3)*.22f),0,5);
+                if(skin<8)tone=Math.Clamp(tone,2,4);
                 if(ledge<2)tone=Math.Min(5,tone+1);else if(ledge>20)tone=Math.Max(0,tone-2);
-                Dab(g,x,y,1,1,rock[tone]);
+                Dab(g,x,y,1,1,skin<3-(y-top)/9?"5a4438":skin<2?"33404b":rock[tone]);
             }
             // Turf hangs over the rim. Foam marks the foot.
             int hang=3+(int)(Noise(x,23,5)*7);
-            Dab(g,x,top-2,1,hang,"5f8a3b");Dab(g,x,top-2,1,2,"9db04f");Dab(g,x,top+hang-2,1,1,"2f4a35");
+            if(x<corner)continue;
+            hang=Math.Min(hang,2+(x-corner)/2);
+            Dab(g,x,top-2,1,hang,"5f8a3b");Dab(g,x,top-2,1,2,"9db04f");
+            Dab(g,x,top+hang-2,1,1,"2f4a35");
+            for(int j=0;j<5;j++)g.Tint(x,top+hang-1+j,Canvas.Ink("111c2f"),.4f-j*.07f);
             for(int j=0;j<14;j++)g.Tint(x,foot+j,Canvas.Ink("12203a"),.5f-j*.034f);
-            if(x%9<6)Dab(g,x,foot+Hash(x/9,2)%3,1,1,"9cc8bf");
         }
-        // A creek feeds the drop.
-        for(int y=930;y<1108;y++){
-            int x=bend+197+(1106-y)*3/4+(int)(6*MathF.Sin(y/19f));
-            Dab(g,x-4,y,48,1,"4f6b3a");Dab(g,x-2,y,44,1,"5a4438");Dab(g,x,y,40,1,"3b7480");
-            Dab(g,x+3,y,8,1,"2b5466");
-            if(Hash(y,24)%3==0)Dab(g,x+8+Hash(y,25)%16,y,9,1,"8fbcb0");
-            if(y%13==0){Rock(g,x-3,y,4,3);Rock(g,x+42,y+4,4,3);}
+        // A creek narrows into a notch in the rim and quickens before the drop.
+        for(int y=930;y<1109;y++){
+            int x=bend+199+Creek(1108-y);
+            // It wells up between stones, so its head is round.
+            float open=Math.Min(1,(y-929)/20f);int cut=(int)(19*(1-MathF.Sqrt(1-(1-open)*(1-open))));
+            if(y>1084)cut+=(int)(5*Mathf.SmoothStep(1084,1107,y));
+            Dab(g,x-4+cut,y,46-2*cut,1,"4f6b3a");Dab(g,x-2+cut,y,42-2*cut,1,"5a4438");Dab(g,x+cut,y,38-2*cut,1,"3b7480");
+            if(cut>4 && y<960)continue;
+            Dab(g,x+3+cut,y,7,1,"2b5466");
+            if(Hash(y,24)%3==0 && y<1066+Hash(y,26)%24)Dab(g,x+8+Hash(y,25)%14,y,9,1,"8fbcb0");
+            if(y%13==0 && y<1096){Rock(g,x-3+cut,y,4,3);Rock(g,x+40-cut,y+4,4,3);}
         }
-        for(int i=0;i<9;i++)Rock(g,bend+180+i*9-(i%2)*4,1201+Hash(i,26)%7,5+i%3,4);
+        int spring=bend+199+Creek(178);
+        foreach(var (x,y,w,h) in new[]{(4,933,7,5),(17,928,9,7),(31,932,8,5),(-1,942,5,4),(40,941,6,4)})Rock(g,spring+x,y,w,h);
+        // Wet rock darkens on both sides of the water, with moss where the spray lands.
+        for(int side=-1;side<=1;side+=2)for(int j=0;j<98;j++){
+            int edge=bend+218+side*(19+j/20),reach=5+(int)(Noise(j,61+side,9)*9);
+            for(int i=0;i<reach;i++)g.Tint(edge+side*i,1106+j,Canvas.Ink("111c2f"),i<reach/2?.62f:.34f);
+            if(Noise(j,64+side,7)>.6f)Dab(g,edge+side*(4+Hash(j>>2,65)%4),1106+j,3,1,j%5<2?"6f913f":"3f6a45");
+        }
+        // Shoulders of stone frame the notch and the pool.
+        foreach(var (x,y,w,h) in new[]{(-1,1104,6,4),(39,1105,6,4),(-23,1201,8,6),(-10,1204,9,6),(-18,1211,6,4),(52,1202,10,7),(63,1208,7,5)})
+            Rock(g,bend+199+x,y,w,h);
     }
     void Crossing(Canvas g)
     {
@@ -423,28 +455,64 @@ public partial class Room
             Box(x,y-cy,4,2,i%3==0?"b4b65c":"80964f");Box(x+1,y-cy-1,2,1,"d3c976");
         }
         if(cy+View.Top>1290 || cy+View.Bottom<1090)return;
-        // The drop: a glassy lip, long strands and foam that spreads from the foot.
-        int left=Bend(Falls)+199-cx,head=1104-cy;
-        for(int i=0;i<38;i++){
-            int length=92+Hash(i,41)%9,tone=(i+Hash(i/3,42)%3)%4;
-            Box(left+i,head,1,length,tone==0?"4f8a96":tone==1?"6fa9ae":tone==2?"5c99a2":"85bcbc");
-            for(int k=0;k<2;k++){
-                int fall=(int)(clock*74+Hash(i/2,43+k)%97)%length,run=Math.Min(13,length-fall);
-                Box(left+i,head+fall,1,run,"c6e6df");
+        FallingWater(Bend(Falls)+218-cx,1105-cy);
+    }
+    // The creek bends straight before the rim, so its current runs into the drop.
+    static int Creek(int up)=>(int)(.75f*up*up/(up+45f)+6*MathF.Sin(up/19f)*Math.Clamp((up-20)/50f,0,1));
+    // One set of strands runs down the creek, over a rounded rim and into the pool.
+    void FallingWater(int middle,int head)
+    {
+        string[] water={"2b5466","3b7480","4f8a97","6ba5ae","93c4c5","c4e2dc","eef9f3"};
+        for(int j=-34;j<101;j++){
+            // The sides pinch in the notch, then roll outward and down.
+            float turn=Math.Clamp(j/15f,0,1),half=j<0?13+5*Math.Clamp(-j/24f,0,1):13+5.5f*MathF.Sqrt(turn*(2-turn))+j*.045f;
+            int bend=j<0?Creek(-j):(int)((Noise(j,71,17)*3-1.5f)*Math.Clamp(j/40f,0,1));
+            for(int i=-(int)half;i<=half;i++){
+                float across=i/half;
+                int rim=(int)(9*MathF.Pow(Math.Abs(across),3))+Hash(i+40,76)%2,length=94+Hash((i+40)/3,72)%7-(int)(5*across*across);
+                if(j>length)continue;
+                int x=middle+i+bend,lane=(int)(across*18)+44+(int)(Noise(Math.Max(0,j),73,23)*3),strand=lane/3,s=Hash(strand,74);
+                // Water speeds up at the rim, so its streaks grow longer below it.
+                float speed=j<rim?.45f:1;
+                int period=27+s%19,flow=Mathf.PosMod((int)((j-rim)/speed)-(int)(clock*(62+s%31))+s%97,period);
+                int tone=1+(j>rim+9+s%9?1:0)+(j>rim+3 && s/7%3==0?1:0);
+                if(flow<8+s%9 && (j>rim || s%2==0)){tone++;if(lane%3==1 && flow>1)tone+=j>rim+5?2:1;}
+                if(j>rim && Math.Abs(across)>.84f)tone--;
+                // The curl shades the water just under it.
+                if(j>rim+3 && j<rim+8+s%4)tone--;
+                if(j==rim && s%4!=0 || j==rim+1 && s%4==1)tone=s%3==0?5:4;
+                if(j>84)tone+=Hash(lane,(j-(int)(clock*50))>>1)%3==0?2:0;
+                if(j<0 && tone<2)continue;
+                Box(x,head+j,1,1,water[Math.Clamp(tone,0,6)]);
             }
-            Box(left+i,head-1,1,3,"b8dcd6");
         }
-        for(int side=0;side<2;side++)for(int j=0;j<92;j++)
-            frame.Tint(left+(side==0?-1:38),head+j,Canvas.Ink("16243a"),.6f);
-        for(int i=0;i<16;i++){
-            float t=(clock*.55f+i/16f)%1;
-            int x=left+(i*7)%38+(int)((i%2==0?-1:1)*t*16),y=1197-cy+(int)(t*15),r=(int)(6-3*t);
-            for(int k=-r;k<=r;k++){frame.Tint(x+k,y,Canvas.Ink("e4f6ee"),.85f*(1-t));frame.Tint(x+k/2,y-1,Canvas.Ink("e4f6ee"),.6f*(1-t));}
+        // Rings push out across the pool.
+        for(int k=0;k<3;k++){
+            float t=(clock*.34f+k/3f)%1;
+            float rx=20+27*t,ry=5+13*t;
+            for(int a=0;a<90;a++){
+                float angle=a*MathF.Tau/90;
+                if(MathF.Sin(angle)<-.15f || (a/5+k)%4==0)continue;
+                frame.Tint(middle+(int)(rx*MathF.Cos(angle)),head+101+(int)(ry*MathF.Sin(angle)),Canvas.Ink("cfeae2"),.7f*(1-t));
+            }
         }
-        for(int i=0;i<22;i++){
-            float t=(clock*.9f+i*.137f)%1;
-            int x=left+(i*11)%40+(int)((i%2==0?-1:1)*t*9),y=1194-cy-(int)(t*(1-t)*64);
-            frame.Tint(x,y,Colors.LightCyan,.8f*(1-t));frame.Tint(x+1,y,Colors.LightCyan,.5f*(1-t));
+        // Foam boils at the foot, then thin mist climbs the rock.
+        int boil=(int)(clock*9);
+        for(int i=-25;i<=25;i++){
+            float across=i/25f,edge=1-across*across;
+            int top=head+99-(int)(edge*3+Noise(i+boil+60,81,5)*6*edge),foot=head+101+(int)(edge*4+Noise(i-boil+900,82,6)*4*edge);
+            for(int y=top;y<=foot;y++){
+                float puff=Noise(i+60,y-head+boil/2,4);
+                Box(middle+i,y,1,1,y==foot?"6ba5ae":puff>.62f?"ffffff":puff>.36f?"dff2ea":"a9d3d0");
+            }
+        }
+        for(int i=0;i<14;i++){
+            float t=(clock*(.55f+i%3*.12f)+i*.271f)%1;
+            int x=middle-19+i*11%39+(int)((i%2==0?-1:1)*t*13),y=head+96-(int)(t*(1.25f-t)*46);
+            int r=2+(int)(4*t);
+            for(int b=-r/2;b<=r/2;b++)for(int a=-r;a<=r;a++)
+                if(a*a+b*b*4<=r*r)frame.Tint(x+a,y+b,Canvas.Ink("dff2ea"),.26f*(1-t));
+            frame.Tint(x+3,y-5,Colors.White,.8f*(1-t));
         }
     }
     void DrawRiverChest()
