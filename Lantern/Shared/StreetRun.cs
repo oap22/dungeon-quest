@@ -4,11 +4,19 @@ using System.Numerics;
 public sealed class StreetRun
 {
     public Encounter Fight { get; private set; }
-    public static StreetRun Dungeon() => new() { Fight = new(), Feet = Encounter.Entrance };
+    public static StreetRun Dungeon() => new() { Fight = Encounter.Vault(), Feet = Encounter.Entrance };
 
     internal void ReceiveBlow(Vector2 push, bool blocked)
     {
-        Feet = Encounter.Inside(Feet + push);
+        if (Fight.Crabs.Length == 1)
+        {
+            Feet = Encounter.Inside(Feet + Vector2.Normalize(push) * (blocked ? 10 : 18));
+        }
+        else
+        {
+            Fight.Push = push;
+            Fight.PushTime = Encounter.PushSeconds;
+        }
         if (!blocked) ChangeHealth(-1);
         Say(blocked ? "Blocked!" : Hearts == 0 ? "Defeated" : "Hit!");
     }
@@ -60,7 +68,7 @@ public sealed class StreetRun
         }
         queued = false;
         SwingDuration = weapon == "axe" ? AxeSeconds : SwordSeconds;
-        if (Fight != null) Fight.HitThisSwing = false;
+        if (Fight != null) foreach (var crab in Fight.Crabs) crab.HitThisSwing = false;
         SwingFacing = Facing;
         SwingTime = SwingDuration;
     }
@@ -83,7 +91,7 @@ public sealed class StreetRun
     bool AtGate => Math.Abs(Feet.X - 482) < 25 && Math.Abs(Feet.Y - 222) < 28;
     public string Hint => Fight != null ?
         Hearts == 0 ? "Defeated  ·  Returning to entrance" :
-        Fight.Life == 0 ? "Room cleared!   Y / R   Fight again" :
+        Fight.Cleared ? "Room cleared!   Y / R   Fight again" :
         messageTime > 0 ? message : "Lantern Vault   ·   Face the claw to guard with a shield" :
         Village != null ? Village.Prompt(Feet) : Won ? "Flag reached!   Y / R   Retry" :
         messageTime > 0 ? message :
@@ -135,13 +143,27 @@ public sealed class StreetRun
         if (Fight != null && Hearts == 0)
         {
             messageTime -= dt;
-            if (messageTime <= 0) RestoreState(Dungeon().Capture() with { Rate = Rate });
+            if (messageTime <= 0)
+            {
+                var retry = Dungeon();
+                if (Fight.Crabs.Length == 3 && Fight.Crabs[0].Life == 0)
+                    retry.Fight.Crabs[0].Life = 0;
+                RestoreState(retry.Capture() with { Rate = Rate });
+            }
             return;
         }
         if (Fight != null && Fight.HitStop > 0)
         {
             Fight.HitStop = Math.Max(0, Fight.HitStop - dt);
             return;
+        }
+        if (Fight != null && Fight.PushTime > 0)
+        {
+            // Ease out over several frames. The player can turn during recoil.
+            float before = Fight.PushTime / Encounter.PushSeconds;
+            Fight.PushTime = Math.Max(0, Fight.PushTime - dt);
+            float after = Fight.PushTime / Encounter.PushSeconds;
+            Feet = Encounter.Inside(Feet + Fight.Push * (before * before - after * after));
         }
         StepMovement(input, use, dt);
         if (queued && SwingTime == 0 && gear != null) Swing(gear);
@@ -165,7 +187,7 @@ public sealed class StreetRun
         if (input.LengthSquared() < StickDeadZoneSquared) { held = 0; return; }
         UpdateHeading(input, dt);
         held += dt;
-        if (held <= TapSeconds) return;
+        if (held <= TapSeconds || Fight?.PushTime > 0) return;
         Move(dt);
     }
 
@@ -191,7 +213,7 @@ public sealed class StreetRun
         var old = Feet;
         var x = Feet + new Vector2(delta.X, 0);
         bool Clear(Vector2 p) => CanStand(p) &&
-            (Fight == null || Fight.Life == 0 || Vector2.DistanceSquared(p, Fight.Enemy) >= 20 * 20);
+            (Fight == null || Fight.Clear(p));
         if (Clear(x)) Feet = x;
         var y = Feet + new Vector2(0, delta.Y);
         if (Clear(y)) Feet = y;

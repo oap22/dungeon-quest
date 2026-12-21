@@ -159,7 +159,7 @@ public partial class Street : Node2D
             help.Text = Input.GetConnectedJoypads().Count > 0
                 ? "B Swing    Menu Pack    Y Retry    View Town"
                 : "Space Swing    Esc Pack    R Retry    Tab Town";
-            if (gear.Item(Inventory.WeaponSlot) == "" && run.Hearts > 0 && run.Fight.Life > 0)
+            if (gear.Item(Inventory.WeaponSlot) == "" && run.Hearts > 0 && !run.Fight.Cleared)
                 status.Text = "Equip a weapon in the pack";
             return;
         }
@@ -234,7 +234,7 @@ public partial class Street : Node2D
     void CaptureDuel(string output, bool axe)
     {
         run = StreetRun.Dungeon();
-        run.Fight.Enemy = run.Feet + new V(31, 0);
+        run.Fight.Crabs = new[] { new Crab { Enemy = run.Feet + new V(31, 0), Life = 3 } };
         gear = new Inventory();
         gear.Equip(1);
         if (axe) gear.Equip(0);
@@ -248,7 +248,7 @@ public partial class Street : Node2D
             if (frame.SavePng(System.IO.Path.Combine(output, weapon + i + ".png")) != Error.Ok)
                 throw new Exception("Duel capture");
         }
-        if (!run.Fight.Blocked || run.Hearts != 3 || run.Fight.Life != 2)
+        if (!run.Fight.Blocked || run.Hearts != 3 || run.Fight.Crabs[0].Life != 2)
             throw new Exception("Expected a guard and one " + weapon + " hit");
     }
 
@@ -346,15 +346,24 @@ public partial class Street : Node2D
         gear.Equip(1);
         if (run.Fight == null || camera != 0 || cameraY != 0) throw new Exception("Vault entry");
         string proof = OS.GetEnvironment("LANTERN_VAULT");
-        for (int i = 0; i < 600 && run.Fight.Life > 0; i++)
+        for (int i = 0; i < 2400 && !run.Fight.Cleared; i++)
         {
-            if (i > 290 && V.Distance(run.Feet, run.Fight.Enemy) <= 32 && run.SwingTime <= 0)
+            var target = System.Linq.Enumerable.MinBy(run.Fight.Crabs, c => c.Life == 0 ? float.MaxValue : V.DistanceSquared(run.Feet, c.Enemy));
+            var delta = target.Enemy - run.Feet;
+            bool danger = Array.Exists(run.Fight.Crabs, c => c.Life > 0 && c.Attack > Encounter.Recovery && c.Attack < Encounter.Recovery + .38f);
+            if (!danger && delta.Length() <= 35 && run.SwingTime <= 0)
                 _Input(new InputEventJoypadButton { ButtonIndex = JoyButton.B, Pressed = true });
-            _PhysicsProcess(1.0 / 60);
-            if (proof != "" && i % 3 == 0 && i >= 195)
-                frame.SavePng(System.IO.Path.Combine(proof, $"vault{i}.png"));
+            run.Step(delta.Length() > 28 ? V.Normalize(delta) : V.Zero, false, 1f / 60, gear);
+            if (run.Hearts == 0) throw new Exception($"Vault defeat at {i}");
+            if (proof != "" && i % 3 == 0)
+            {
+                Render();
+                frame.SavePng(System.IO.Path.Combine(proof, $"pack{i}.png"));
+            }
         }
-        if (run.Fight.Life != 0 || run.Hearts == 0) throw new Exception("Vault clear");
+        Render();
+        if (!run.Fight.Cleared || run.Hearts == 0) throw new Exception("Vault clear");
+        GD.Print($"PASS all three crabs defeated in {run.Clock:F1}s");
         if (proof != "")
         {
             frame.SavePng(System.IO.Path.Combine(proof, "vaultClear.png"));
@@ -363,7 +372,7 @@ public partial class Street : Node2D
         }
         _Input(new InputEventJoypadButton { ButtonIndex = JoyButton.Y, Pressed = true });
         _PhysicsProcess(1.0 / 60);
-        if (run.Fight?.Life != Encounter.MaxLife || run.Hearts != StreetRun.MaxHearts) throw new Exception("Vault retry");
+        if (run.Fight?.Crabs[0].Life != Encounter.BossLife || run.Hearts != StreetRun.MaxHearts) throw new Exception("Vault retry");
         _Input(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Pressed = true });
         _PhysicsProcess(1.0 / 60);
         if (run.Village == null) throw new Exception("Town return");

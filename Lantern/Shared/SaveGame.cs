@@ -7,7 +7,7 @@ using System.Text.Json;
 // dialogue and speed profiles come from the current build on load.
 public static class SaveGame
 {
-    const int CurrentVersion = 1;
+    const int CurrentVersion = 2;
     static readonly JsonSerializerOptions Options = new() { WriteIndented = true, IncludeFields = true };
     public sealed record Session(StreetRun Run, Inventory Gear, bool Rain, float Camera, float CameraY);
     internal sealed record Player(Vector2 Feet, int Facing, bool HasKey, bool Open, bool Won,
@@ -46,7 +46,22 @@ public static class SaveGame
     public static Session Read(string path)
     {
         Snapshot snapshot;
-        try { snapshot = JsonSerializer.Deserialize<Snapshot>(File.ReadAllText(path), Options); }
+        try
+        {
+            var json = File.ReadAllText(path);
+            snapshot = JsonSerializer.Deserialize<Snapshot>(json, Options);
+            // Version one stored the only crab directly on the encounter.
+            if (snapshot?.Version == 1)
+            {
+                if (snapshot.Hero?.Fight is Encounter fight)
+                {
+                    using var doc = JsonDocument.Parse(json);
+                    var old = doc.RootElement.GetProperty("Hero").GetProperty("Fight");
+                    fight.Crabs = new[] { old.Deserialize<Crab>(Options) };
+                }
+                snapshot = snapshot with { Version = CurrentVersion };
+            }
+        }
         catch (JsonException e) { throw new InvalidDataException("Unreadable save.", e); }
         Validate(snapshot);
         var town = RestoreTown(snapshot.Town);

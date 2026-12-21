@@ -3,7 +3,7 @@ using System;
 
 public partial class Street
 {
-    Image vault, mudbell, struck;
+    Image vault, mudbell, struck, small, smallStruck;
 
     void BuildVault()
     {
@@ -18,6 +18,10 @@ public partial class Street
                 var pixel = struck.GetPixel(x, y);
                 if (pixel.A > 0) struck.SetPixel(x, y, pixel.Lerp(tint, .8f));
             }
+        small = (Image)mudbell.Duplicate();
+        smallStruck = (Image)struck.Duplicate();
+        foreach (var sheet in new[] { small, smallStruck })
+            sheet.Resize(sheet.GetWidth() / 80 * 52, sheet.GetHeight() / 80 * 52, Image.Interpolation.Nearest);
         using var court = LoadArt("court");
         frame.Fill(Color.FromHtml("0d1020"));
         for (int side = 0; side < 2; side++)
@@ -53,12 +57,32 @@ public partial class Street
     {
         if (vault == null) BuildVault();
         frame.BlitRect(vault, new Rect2I(0, 0, 480, 270), Vector2I.Zero);
-        var foe = run.Fight;
+        var fight = run.Fight;
+        // Sort a copy so drawing never changes simulation or save order.
+        var order = (Crab[])fight.Crabs.Clone();
+        Array.Sort(order, (a, b) => a.Enemy.Y.CompareTo(b.Enemy.Y));
+        bool painted = false;
+        foreach (var crab in order)
+        {
+            if (!painted && run.Feet.Y < crab.Enemy.Y) { DrawHero(); painted = true; }
+            DrawCrab(crab, fight.IsBoss(crab), order.Length == 1);
+        }
+        if (!painted) DrawHero();
+        if (fight.Impact > 0)
+        {
+            if (fight.Blocked) GuardArc(fight.GuardFacing, fight.Impact / Encounter.ProtectionSeconds);
+            else Sparks((int)run.Feet.X, (int)run.Feet.Y - 16, fight.Impact / Encounter.ProtectionSeconds, "ff624d");
+        }
+    }
+
+    void DrawCrab(Crab foe, bool boss, bool original)
+    {
+        int size = boss || original ? 80 : 52;
         // Hold contact on the blade, then catch up to the simulation over 100 ms.
         float recoil = Mathf.Clamp((foe.Flash - .06f) / .10f, 0, 1);
         var drawn = foe.Enemy - foe.Recoil * recoil * recoil;
         int x = Mathf.RoundToInt(drawn.X), y = Mathf.RoundToInt(drawn.Y);
-        if (run.Feet.Y < y) DrawHero();
+
         if (foe.Life > 0)
         {
             int pose = tick % 8;
@@ -68,20 +92,28 @@ public partial class Street
                 pose = 8 + (int)(windup * 11);
             }
             else if (foe.Attack > 0) pose = 19 + (int)(9 * (1 - foe.Attack / Encounter.Recovery));
-            for (int j = -4; j <= 4; j++) Box(x - 15 + Math.Abs(j) * 2, y + j, 31 - 4 * Math.Abs(j), 1, "0c1021");
+            int shadow = size == 80 ? 15 : 9;
+            for (int j = -3; j <= 3; j++)
+            {
+                int radius = shadow - 2 * Math.Abs(j);
+                Box(x - radius, y + j, 2 * radius + 1, 1, "0c1021");
+            }
             // Enemy atlas starts at north. The shared simulation starts at east.
             int row = (foe.Facing + 2) % 8;
-            frame.BlendRect(foe.Flash > .11f ? struck : mudbell, new Rect2I(pose * 80, row * 80, 80, 80), new Vector2I(x - 40, y - 64));
-            Box(x - 16, y - 60, 32, 5, "160f1c");
-            for (int i = 0; i < foe.Life; i++) Box(x - 15 + 10 * i, y - 59, 9, 3, foe.Flash > 0 ? "ffffce" : "ec584a");
+            var sheet = size == 80 ? mudbell : small;
+            if (foe.Flash > .11f) sheet = size == 80 ? struck : smallStruck;
+            frame.BlendRect(sheet, new Rect2I(pose * size, row * size, size, size), new Vector2I(x - size / 2, y - size * 4 / 5));
+            // Pin the long boss meter above the room, away from nearby claws.
+            int segment = boss ? 10 : 8;
+            int width = segment * (boss ? Encounter.BossLife : Encounter.SmallLife);
+            int top = boss ? 29 : y - size * 3 / 4;
+            int left = (boss ? 240 : x) - width / 2;
+            if (boss) Box(left - 3, top - 2, width + 6, 9, "966336");
+            Box(left - 1, top, width + 2, 5, "160f1c");
+            for (int i = 0; i < foe.Life; i++)
+                Box(left + i * segment, top + 1, segment - 1, 3, foe.Flash > .11f ? "ffffce" : boss ? "ffa947" : "ec584a");
         }
-        if (run.Feet.Y >= y) DrawHero();
-        if (foe.Impact > 0)
-        {
-            if (foe.Blocked) GuardArc(foe.GuardFacing, foe.Impact / .32f);
-            else Sparks((int)run.Feet.X, (int)run.Feet.Y - 16, foe.Impact / .32f, "ff624d");
-        }
-        if (foe.Flash > 0) HitBurst(x, y - 23, foe.Flash / .16f, foe.HeavyHit);
+        if (foe.Flash > 0) HitBurst(x, y - size * 3 / 10, foe.Flash / .16f, foe.HeavyHit);
     }
 
     void GuardArc(int facing, float remaining)

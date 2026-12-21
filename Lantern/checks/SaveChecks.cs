@@ -42,6 +42,14 @@ public static class SaveChecks
             SaveGame.Write(file, new(street, bag, false, 0, 0));
             var resumed = SaveGame.Read(file);
             Require(resumed.Run.HasKey && resumed.Run.Village == null && !resumed.Rain, "V5 key and weather");
+            var legacy = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file));
+            legacy["Version"] = 1;
+            legacy["Hero"]["HasKey"] = false;
+            legacy["Hero"]["Feet"] = System.Text.Json.Nodes.JsonNode.Parse("""{"X":124,"Y":153}""");
+            legacy["Hero"]["Fight"] = System.Text.Json.Nodes.JsonNode.Parse("""{"Enemy":{"X":166,"Y":153},"Life":2,"Attack":0.75,"Facing":4,"HitThisSwing":true}""");
+            File.WriteAllText(file, legacy.ToJsonString());
+            var original = SaveGame.Read(file).Run.Fight;
+            Require(original.Crabs.Length == 1 && original.Crabs[0].Life == 2 && original.Crabs[0].Attack == .75f && original.Crabs[0].HitThisSwing, "original solo vault");
             File.WriteAllText(file, "{bad json");
             bool rejected = false; try { SaveGame.Read(file); } catch (InvalidDataException) { rejected = true; }
             Require(rejected, "malformed save rejection");
