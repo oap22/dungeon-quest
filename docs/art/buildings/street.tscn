@@ -1,0 +1,65 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://study.gd" id="1"]
+[ext_resource type="Texture2D" path="res://scene/paving.png" id="2"]
+[ext_resource type="Texture2D" path="res://scene/reflections.png" id="3"]
+[ext_resource type="Texture2D" path="res://modules/smithy.png" id="4"]
+[ext_resource type="Texture2D" path="res://modules/tavern.png" id="5"]
+[ext_resource type="Texture2D" path="res://modules/apothecary.png" id="6"]
+[ext_resource type="Texture2D" path="res://scene/traveller.png" id="7"]
+[ext_resource type="Texture2D" path="res://scene/rain.png" id="8"]
+
+[node name="Street" type="Node2D"]
+texture_filter = 1
+script = ExtResource("1")
+
+[node name="Camera" type="Camera2D" parent="."]
+position = Vector2(480, 270)
+
+[node name="Paving" type="Sprite2D" parent="."]
+texture = ExtResource("2")
+centered = false
+
+[node name="Reflections" type="Sprite2D" parent="."]
+texture = ExtResource("3")
+centered = false
+
+[node name="Smithy" type="Node2D" parent="."]
+position = Vector2(209, 337)
+
+[node name="Art" type="Sprite2D" parent="Smithy"]
+offset = Vector2(-191, -313)
+texture = ExtResource("4")
+centered = false
+
+[node name="Tavern" type="Node2D" parent="."]
+position = Vector2(485, 378)
+
+[node name="Art" type="Sprite2D" parent="Tavern"]
+offset = Vector2(-227, -324)
+texture = ExtResource("5")
+centered = false
+
+[node name="Apothecary" type="Node2D" parent="."]
+position = Vector2(877, 372)
+
+[node name="Art" type="Sprite2D" parent="Apothecary"]
+offset = Vector2(-203, -316)
+texture = ExtResource("6")
+centered = false
+
+[node name="Traveller" type="Node2D" parent="."]
+position = Vector2(481, 470)
+
+[node name="Contact" type="Polygon2D" parent="Traveller"]
+color = Color(0.08, 0.10, 0.15, 0.82)
+polygon = PackedVector2Array(-15, -2, -12, -6, 4, -8, 15, -5, 19, -1, 13, 4, -5, 5)
+
+[node name="Art" type="Sprite2D" parent="Traveller"]
+offset = Vector2(-40, -94)
+texture = ExtResource("7")
+centered = false
+
+[node name="Rain" type="Sprite2D" parent="."]
+texture = ExtResource("8")
+centered = false

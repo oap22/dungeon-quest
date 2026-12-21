@@ -1,0 +1,4 @@
+.godot/
+*.png.import
+*.gd.uid
+__pycache__/
