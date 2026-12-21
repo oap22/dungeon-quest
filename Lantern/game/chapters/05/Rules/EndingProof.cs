@@ -29,6 +29,8 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
             var d=new Vector2(x,y)-Feet;
             if(d.Length()<1.5f)return;
             Tick(Vector2.Normalize(d));
+            if(P.Area is "market" or "keep" && i is 24 or 72)
+                capture(V,P.Area+"-walk-"+i);
             if(V.Locked){Finish();return;}
         }
         Need(false,$"walk {x},{y}");
@@ -107,6 +109,7 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         int deaths=P.Deaths;
         if(V.Chamber.Enemy!="")capture(V,V.Chamber.Enemy+"-entry");
         if(V.Target is "Caelan" or "Stranger")Use(V.Target);
+        bool winding=false,impact=false;
         int phase=-1;
         for(int i=0;i<12000 && !battle.Cleared;i++){
             Need(P.Deaths==deaths && V.Hero.Fight==battle,"defeat or exit");
@@ -114,6 +117,11 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
             var f=battle.Foes.Where(f=>f.Life>0).MinBy(f=>Vector2.Distance(f.Enemy,Feet));
             if(V.Chamber.Enemy=="Castellan" && battle.Foes.Skip(1).Any(a=>a.Life>0))
                 f=battle.Foes.Skip(1).Where(a=>a.Life>0).MinBy(a=>Vector2.Distance(a.Enemy,Feet));
+            if(V.Chamber.Enemy is "Caelan" or "Auren" or "Castellan"){
+                bool warning=V.Challenge is RoyalTrial {Warning:>0} || f.Attack>1.65f;
+                if(!winding && warning){capture(V,V.Chamber.Enemy+"-windup");winding=true;}
+                if(winding && !warning && !impact){capture(V,V.Chamber.Enemy+"-impact");impact=true;}
+            }
             Vector2 goal=f.Enemy;
             bool attack=true,block=false;
             if(V.Challenge is RoyalTrial t){
