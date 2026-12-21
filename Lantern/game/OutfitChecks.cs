@@ -6,6 +6,9 @@ public partial class Street
 {
     void CaptureGear(string output)
     {
+        var individual = Path.Combine(output, "SwordFrames");
+        Directory.CreateDirectory(individual);
+        string[] directions = { "E", "SE", "S", "SW", "W", "NW", "N", "NE" };
         var frames = new Image[24];
         for (int t = 0; t < frames.Length; t++)
         {
@@ -30,6 +33,10 @@ public partial class Street
         }
         var runs = Array.ConvertAll(circles, image => image.GetRegion(new Rect2I(0, 0, 480, 240)));
         using var sheet = Image.CreateEmpty(24 * Outfit.Width, 54 * 8, false, Image.Format.Rgba8);
+        var reference = OS.GetEnvironment("LANTERN_REFERENCE");
+        using var old = File.Exists(reference) ? Image.LoadFromFile(reference) : null;
+        bool compare = old != null && !old.IsEmpty();
+        if (compare && old.GetSize() != new Vector2I(24 * Outfit.Width, 8 * 54)) throw new IOException("Wrong reference sheet size");
         var checker = new Outfit();
         var items = new Inventory();
         items.Equip(1);
@@ -40,7 +47,8 @@ public partial class Street
             for (int d = 0; d < 8; d++)
             {
                 var strip = checker.Strip(jog[d], items, d, true);
-                _ = checker.Strip(idle[d], items, d, false);
+                var rest = checker.Strip(idle[d], items, d, false);
+                var attacks = row == 0 ? checker.AttackStrip(idle, jog, d) : null;
                 for (int t = 0; t < 24; t++)
                 {
                     if (row < 2)
@@ -51,8 +59,25 @@ public partial class Street
                         if (cutting.Dot(offset.Normalized()) < .975f) throw new Exception("Reversed weapon");
                         runs[t].BlendRect(strip, new Rect2I(t * Outfit.Width, 0, Outfit.Width, 54), pos);
                         var strike = checker.Strike(idle, jog, d, false, t, t / 23f);
+                        if (row == 0 && compare)
+                        {
+                            var region = new Rect2I(t * Outfit.Width, d * 54, Outfit.Width, 54);
+                            circles[t].BlendRect(old, region, pos);
+                            circles[t].BlendRect(strike, new Rect2I(0, 0, Outfit.Width, 54), pos + new Vector2I(240, 0));
+                        }
+                        if (row == 0)
+                        {
+                            using var cell = attacks.GetRegion(new Rect2I(t * Outfit.Width, 0, Outfit.Width, 54));
+                            if (!cell.GetData().AsSpan().SequenceEqual(strike.GetData())) throw new Exception("Cached attack mismatch");
+                            if (cell.SavePng(Path.Combine(individual, $"{directions[d]}-{t:00}.png")) != Error.Ok)
+                                throw new IOException("Sword frame export");
+                            // Check the planted soles at their world pivot, excluding equipment.
+                            for (int y = 45; y <= 47; y++) for (int x = 26; x < 38; x++)
+                                    if (rest.GetPixel(t * Outfit.Width + x, y).A > 0 && strike.GetPixel(x, y).A == 0)
+                                        throw new Exception($"Lost planted foot {d} {t}");
+                        }
                         sheet.BlitRect(strike, new Rect2I(0, 0, Outfit.Width, 54), new(t * Outfit.Width, d * 54));
-                        circles[t].BlendRect(strike, new Rect2I(0, 0, Outfit.Width, 54), pos);
+                        if (!compare) circles[t].BlendRect(strike, new Rect2I(0, 0, Outfit.Width, 54), pos);
                     }
                     var lineup = frames[t];
                     lineup.BlendRect(strip, new Rect2I(t * Outfit.Width, 0, Outfit.Width, 54), new(d * 60 - 2, row * 64 + 5));
