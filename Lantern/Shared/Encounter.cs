@@ -23,7 +23,11 @@ public sealed class Encounter
     {
         new(333, 153), new(302, 102), new(369, 190), new(268, 206), new(350, 112)
     };
-    internal bool Original => !Gallery && Foes.Length == 1;
+    // Campaign paths use world coordinates. Practice and fixed rooms retain the default bounds.
+    internal Func<Vector2,Vector2> Boundary;
+    internal Vector2 Constrain(Vector2 p)=>Boundary?.Invoke(p) ?? Inside(p);
+    internal Vector2 FlightOffset;
+    internal bool Original => Boundary==null && !Gallery && Foes.Length == 1;
     internal EnemyStats Stats(Foe foe) => Gallery ? EnemyStats.Gloamwing :
         IsBoss(foe) ? EnemyStats.Mudbell : EnemyStats.SmallCrab;
 
@@ -54,7 +58,7 @@ public sealed class Encounter
     };
 
     internal bool Cleared => Array.TrueForAll(Foes, crab => crab.Life == 0);
-    internal bool IsBoss(Foe crab) => Foes.Length == 3 && crab == Foes[0];
+    internal bool IsBoss(Foe crab) => Boundary==null && Foes.Length == 3 && crab == Foes[0];
     internal bool Valid() => Foes != null && Foes.Length is 1 or 3 && (!Gallery || Foes.Length == 1) &&
         FlightTarget >= 0 && FlightTarget < FiringPoints.Length && Glide.LengthSquared() <= 1.001f &&
         (Shot == null || (Gallery && Shot.Valid())) &&
@@ -100,14 +104,14 @@ public sealed class Encounter
                 if (gap.LengthSquared() >= spacing * spacing) continue;
                 var away = gap.LengthSquared() < .001f ? Vector2.UnitY : Vector2.Normalize(gap);
                 var correction = away * (spacing - gap.Length()) * .5f;
-                crab.Enemy = Inside(crab.Enemy + correction);
-                other.Enemy = Inside(other.Enemy - correction);
+                crab.Enemy = Constrain(crab.Enemy + correction);
+                other.Enemy = Constrain(other.Enemy - correction);
             }
             var delta = crab.Enemy - feet;
             if (delta.LengthSquared() < 400)
             {
                 var away = delta.LengthSquared() < .001f ? Vector2.UnitX : Vector2.Normalize(delta);
-                crab.Enemy = Inside(feet + away * 20);
+                crab.Enemy = Constrain(feet + away * 20);
             }
         }
     }
@@ -119,7 +123,7 @@ public sealed class Encounter
         foe.HeavyHit = heavy;
         HitStop = heavy ? .08f : .03f;
         var before = foe.Enemy;
-        foe.Enemy = Inside(before + direction * (push * Stats(foe).Knockback));
+        foe.Enemy = Constrain(before + direction * (push * Stats(foe).Knockback));
         foe.Recoil = foe.Enemy - before;
     }
 
@@ -152,7 +156,7 @@ public sealed class Encounter
         if (foe.Attack <= 0)
         {
             foe.Facing = ((int)MathF.Round(MathF.Atan2(-direction.Y, -direction.X) * 4 / MathF.PI) + 8) % 8;
-            if (distance > Engage) foe.Enemy = Inside(foe.Enemy - direction * Math.Min(distance - Engage, speed * dt));
+            if (distance > Engage) foe.Enemy = Constrain(foe.Enemy - direction * Math.Min(distance - Engage, speed * dt));
             else foe.Attack = Windup + Recovery;
             return;
         }
@@ -172,11 +176,11 @@ public sealed class Encounter
             // Commit at launch. The shield can turn the bolt without steering the moth.
             if (aim.LengthSquared() < 42 * 42 && Vector2.Dot(Glide, aim) > 0)
                 Glide = new(-Glide.Y, Glide.X);
-            foe.Enemy = Inside(foe.Enemy + Glide * (GlideSpeed * dt));
+            foe.Enemy = Constrain(foe.Enemy + Glide * (GlideSpeed * dt));
             return;
         }
 
-        var offset = FiringPoints[FlightTarget] - foe.Enemy;
+        var offset = FiringPoints[FlightTarget] + FlightOffset - foe.Enemy;
         // Usually aim during the approach. Occasionally hover for the entire cast.
         float distance = offset.Length();
         if (distance > 1 && (aim.LengthSquared() > 21 * 21 || Vector2.Dot(offset, aim) <= 0))

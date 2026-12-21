@@ -25,7 +25,7 @@ public sealed class Bolt
             float step = Math.Min(4, travel);
             travel -= step;
             Position += Direction * step;
-            if (Encounter.Inside(Position) != Position) { room.Shot = null; return; }
+            if (room.Constrain(Position) != Position) { room.Shot = null; return; }
             if (!Reflected)
             {
                 if (Vector2.DistanceSquared(Position, hero.Feet) > 14 * 14) continue;
@@ -36,7 +36,7 @@ public sealed class Bolt
                 }
                 float angle = hero.Facing * MathF.PI / 4;
                 Direction = new(MathF.Cos(angle), MathF.Sin(angle));
-                Position = Encounter.Inside(hero.Feet + Direction * 14);
+                Position = room.Constrain(hero.Feet + Direction * 14);
                 ReturnDamage = gear.Item(Inventory.ShieldSlot) switch {
                     "shield" => OakDamage, "rusty-shield" => RustyDamage, _ => BucklerDamage
                 };

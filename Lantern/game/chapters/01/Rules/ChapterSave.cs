@@ -67,7 +67,7 @@ public sealed partial class Visit
            s.Version==2 && (s.Items==null || s.Heard==null) ||
            (s.Known & ~(Clue.Bread|Clue.Water|Clue.Wheat))!=0 || !Enum.IsDefined(s.Place) ||
            s.Facing is not ("n" or "s" or "w" or "e") || s.Armed && !s.Quest ||
-           s.Place==Place.Mill && !s.Armed || s.Coins<0 || s.Bread is <0 or >2 ||
+           s.Place is Place.Mill or Place.Riverside && !s.Armed || s.Version==1 && s.Place==Place.Riverside || s.Coins<0 || s.Bread is <0 or >2 ||
            s.Coins+s.Bread+(s.Potion?1:0)!=3 ||
            s.Place!=Place.Mill && !Walkable(s.Place,new(s.X,s.Y)))
             throw new InvalidDataException("Invalid chapter save");
@@ -100,6 +100,7 @@ public sealed partial class Visit
         }
         v.RestHero();
         if(v.Map==Place.Mill)v.EnterMillRoom();
+        if(v.Map==Place.Riverside)v.EnterRiver();
         v.Follow(1);
         return v;
     }

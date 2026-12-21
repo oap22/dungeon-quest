@@ -8,7 +8,7 @@ public partial class Room
     static readonly Page[] chapterTabs={Page.Inventory,Page.Journal,Page.Map,Page.Saves,Page.Settings};
     protected override Page[] Tabs=>chapterTabs;
     protected override Inventory Items=>visit.Gear;
-    protected override string Location=>visit.Map==Visit.Place.Mill?"Old Mill":"Willowbrook";
+    protected override string Location=>visit.Map==Visit.Place.Mill?"Old Mill":visit.Map==Visit.Place.Riverside?"Mill road":"Willowbrook";
     protected override string Detail=>$"Chapter {ChapterNumber}";
     // Keep manual saves separate from the three automatic checkpoints and autosave.
     protected override string SlotFile(int index)=>ChapterFile(index+4);
@@ -113,7 +113,7 @@ public partial class Room
         Rim(new(40,58,245,152),"ac713f","211925");
         var m=visit.Mill;
         if(visit.Map==Visit.Place.Mill && m.Room>=0){
-            var rooms=Enumerable.Range(0,4).Select(i=>new DungeonChart.Room(i,0,-i,i<=m.Room)).ToArray();
+            var rooms=Enumerable.Range(0,4).Select(i=>new DungeonChart.Room(i,0,-i,(visit.Progress.MillVisits & 1<<i)!=0)).ToArray();
             var doors=Enumerable.Range(0,3).Select(i=>new DungeonChart.Door(i,i+1)).ToArray();
             DrawRooms(new DungeonChart(rooms,doors,m.Room,m.Map).Visible(),"Old Mill");
         }else{

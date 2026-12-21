@@ -24,7 +24,7 @@ public sealed partial class Visit
     public bool HandingBread {get;private set;}
     public int Bread { get; private set; }
     public bool Potion { get; private set; }
-    void GoUpstream()=>Transfer(Place.Mill,new(297,227),"n");
+    void GoUpstream()=>Transfer(Place.Riverside,RiverPoint(RiverLength-28),"n");
     [Flags] public enum Clue { None=0, Bread=1, Water=2, Wheat=4 }
     public Clue Known { get; private set; }
     public bool Quest { get; private set; }

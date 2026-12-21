@@ -20,7 +20,7 @@ public sealed class StreetRun
     {
         if (Fight.Original)
         {
-            Feet = Encounter.Inside(Feet + Vector2.Normalize(push) * (blocked ? 10 : 18));
+            Feet = Fight.Constrain(Feet + Vector2.Normalize(push) * (blocked ? 10 : 18));
         }
         else
         {
@@ -129,7 +129,7 @@ public sealed class StreetRun
     void Say(string text, bool keeper = false) { keeperSpeaking = keeper; message = text; messageTime = 1.6f; }
     internal bool CanStand(Vector2 p)
     {
-        if (Fight != null) return Encounter.Inside(p) == p;
+        if (Fight != null) return Fight.Constrain(p) == p;
         if (Village != null) return Village.Clear(p);
         if (p.X < 10 || p.X > 590 || p.Y < 185 || p.Y > 258) return false;
         if (Math.Abs(p.X - 482) < 10 && (!Open || Math.Abs(p.Y - 222) > 16)) return false;
@@ -189,7 +189,7 @@ public sealed class StreetRun
             float before = Fight.PushTime / Encounter.PushSeconds;
             Fight.PushTime = Math.Max(0, Fight.PushTime - dt);
             float after = Fight.PushTime / Encounter.PushSeconds;
-            Feet = Encounter.Inside(Feet + Fight.Push * (before * before - after * after));
+            Feet = Fight.Constrain(Feet + Fight.Push * (before * before - after * after));
         }
         AdvancePose(dt, gear);
         StepMovement(input, use, dt, Braced(gear));

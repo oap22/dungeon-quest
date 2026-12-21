@@ -217,6 +217,7 @@ public partial class Room : SatchelScreen
             (mill??=new Mill(visit,DrawBattle)).Render(frame);
             if(visit.Mill.Room>=0)DrawHealth();
         }
+        else if(visit.Map==Visit.Place.Riverside)DrawRiver();
         else if(visit.Counter!="")Counter();
         else if(visit.Map==Visit.Place.Inn)Interior();
         else Outdoors(visit.Map==Visit.Place.Bridge);

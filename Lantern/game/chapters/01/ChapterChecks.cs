@@ -331,6 +331,32 @@ public partial class Room
         Check(visit.Heard.Distinct().Count()==6 && visit.Heard.Count==6,"unique clues");
         Walk(422,127);Tick(30);Shot("fields");Use("Wheat");Walk(409,94);Walk(409,53);Walk(387,53);
         Use("Mill road");
+        void RiverWalk(int direction){
+            Check(visit.Map==Visit.Place.Riverside,"river entry");
+            for(int i=0;i<4800 && !visit.Transitioning;i++){
+                var feet=visit.Feet;
+                if(i==800){
+                    var restoredRoad=Visit.Resume(visit.Save());
+                    Check(restoredRoad.Feet==feet && restoredRoad.Progress.BankClears==visit.Progress.BankClears,
+                        "river reload");
+                    visit=restoredRoad;
+                    mill=null;
+                }
+                if(i%360==120)Shot($"river-{direction}-{i}");
+                var fight=visit.Hero.Fight;
+                if(!fight.Cleared && fight.Foes.Any(f=>f.Life>0 && V.Distance(f.Enemy,feet)<94)){
+                    Shot("bank-"+i);
+                    MillProof.Fight(visit);
+                    Check(fight.Cleared,"bank clear");
+                }
+                var target=Visit.RiverPoint(visit.Feet.Y+direction*22);
+                var delta=target-visit.Feet;
+                Tick(1,V.Normalize(delta));
+            }
+            Finish();
+            Check(visit.Progress.Deaths==0,"river survival");
+        }
+        RiverWalk(-1);
         Check(visit.Map==Visit.Place.Mill,"upstream");
         var m=visit.Mill;
         void Until(V dir,Func<bool> done){
@@ -401,6 +427,7 @@ public partial class Room
         Until(w,()=>m.X<=320);Until(s,()=>m.Y>=157);Until(w,()=>m.X<=169);Until(s,()=>m.Y>=202);
         Until(w,()=>m.X<=111);Until(s,()=>m.Room==0);Until(s,()=>m.Room==-1);
         Until(s,()=>visit.Transitioning);Finish();
+        RiverWalk(1);
         Check(visit.Map==Visit.Place.Green && visit.Mill.Map,"return");
         Shot("home");
         OpenTitle();TitleRows(true);

@@ -7,10 +7,12 @@ public partial class Room
     void DrawBattle(int x,int y)
     {
         var fight=visit.Hero.Fight;
-        if(fight==null){DrawEquipped(x,y);return;}
+        int ox=cx,oy=cy;
+        cx=cy=0;
+        if(fight==null){DrawEquipped(x,y);cx=ox;cy=oy;return;}
         bool drawn=false;
         foreach(var foe in fight.Foes.Where(f=>f.Life>0).OrderBy(f=>f.Enemy.Y)){
-            if(!drawn && foe.Enemy.Y>y){DrawEquipped(x,y);drawn=true;}
+            if(!drawn && foe.Enemy.Y-oy>y){DrawEquipped(x,y);drawn=true;}
             bool wing=fight.Gallery, boss=fight.IsBoss(foe);
             string id=wing?"gloamwing":boss?"mudbell":"crab";
             int size=wing||boss?80:52;
@@ -21,7 +23,8 @@ public partial class Room
             }
             float recoil=Math.Clamp((foe.Flash-.06f)/.1f,0,1);
             var feet=foe.Enemy-foe.Recoil*recoil*recoil;
-            int px=(int)feet.X,py=(int)feet.Y;
+            int px=(int)feet.X-ox,py=(int)feet.Y-oy;
+            if(px<0 || px>=480 || py<0 || py>=320)continue;
             for(int j=-3;j<=3;j++){
                 int width=(boss?16:10)-Math.Abs(j)*2;
                 Box(px-width,py+j,2*width,1,"121426");
@@ -43,7 +46,7 @@ public partial class Room
         }
         if(!drawn)DrawEquipped(x,y);
         if(fight.Shot is Bolt shot){
-            int sx=(int)shot.Position.X,sy=(int)shot.Position.Y-20;
+            int sx=(int)shot.Position.X-ox,sy=(int)shot.Position.Y-oy-20;
             for(int i=5;i>=0;i--){
                 int w=6-i;
                 Box(sx-(int)(shot.Direction.X*i*3)-w/2,sy-(int)(shot.Direction.Y*i*3)-w/2,w,w,
@@ -58,6 +61,7 @@ public partial class Room
                     fight.Blocked?"96f6ff":"ff8c5c");
             }
         }
+        cx=ox;cy=oy;
     }
 
     void DrawHealth()

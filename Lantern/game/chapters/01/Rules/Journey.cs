@@ -7,6 +7,9 @@ public sealed partial class Visit
     internal sealed class Journey
     {
         public float Health {get;set;}=StreetRun.MaxHearts;
+        public int BankClears {get;set;}
+        public bool RiverChest {get;set;}
+        public int MillVisits {get;set;}
         public int Deaths {get;set;}
         public bool Mudbell {get;set;}
         public bool VaultClear {get;set;}
@@ -18,7 +21,7 @@ public sealed partial class Visit
 
     void ValidateProgress()
     {
-        if(Progress.Health is <=0 or >StreetRun.MaxHearts || Progress.Deaths<0 ||
+        if(Progress.Health is <=0 or >StreetRun.MaxHearts || Progress.Deaths<0 || Progress.BankClears is <0 or >7 || Progress.MillVisits is <0 or >15 ||
            Progress.VaultClear && !Progress.Mudbell ||
            !Mill.Map && (Progress.Mudbell || Progress.GalleryClear))
             throw new InvalidDataException("Invalid journey");
@@ -26,6 +29,7 @@ public sealed partial class Visit
 
     void EnterMillRoom()
     {
+        if(Mill.Room>=0)Progress.MillVisits|=(1<<(Mill.Room+1))-1;
         Encounter battle=Mill.Room switch {
             2=>Encounter.Vault(),
             3=>Encounter.ShootingGallery(),

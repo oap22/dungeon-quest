@@ -9,7 +9,7 @@ public sealed partial class Visit
         Mill.ChangedRoom+=EnterMillRoom;
     }
 
-    public enum Place { Bridge, Green, Inn, Mill, Store, Bakery, Apothecary }
+    public enum Place { Bridge, Green, Inn, Mill, Store, Bakery, Apothecary, Riverside }
     public enum Beat { Arrival, Splash, NellaApproach, Greeting, Part, Free, Wave, Approach, Look, Hold, Return, Depart }
     public Place Map { get; private set; }
     public Beat Scene { get; private set; }
@@ -75,7 +75,9 @@ public sealed partial class Visit
         arrived=true;
         if(Mill.ChangingRoom){Mill.Arrive();return;}
         if(Mill.Leaving)Mill.ReturnToRoad();
+        if(Map==Place.Riverside)Hero.EnterEncounter(null,landing,Array.IndexOf(Directions,direction));
         Map=destination;Feet=landing;Facing=direction;
+        if(Map==Place.Riverside)EnterRiver();
         // Frame both the door and the bar under black. The fade finishes
         // before the wave clock starts, so Bram's hand is visible throughout.
         if(Map==Place.Inn && !entered && !Quest){
@@ -145,6 +147,7 @@ public sealed partial class Visit
     {
         Vector2 target=Map switch {
             Place.Store or Place.Apothecary or Place.Bakery=>Vector2.Zero,
+            Place.Riverside=>Feet-new Vector2(240,148),
             Place.Inn=>Vector2.Clamp(Feet-new Vector2(240,138),new(-216,0),new(192,120)),
             Place.Green=>Vector2.Clamp(Feet-new Vector2(240,160),Vector2.Zero,new(320,370)),
             _=>Vector2.Clamp(Feet-new Vector2(195,168),Vector2.Zero,new(240,90))
@@ -164,6 +167,10 @@ public sealed partial class Visit
         bool attack=false,bool guard=false,Vector2 aim=default)
     {
         Revival=Math.Max(0,Revival-dt);
+        if(!Locked && Map==Place.Riverside){
+            RiverStep(dt,input,attack,guard,aim,talk);
+            return;
+        }
         if(!Locked && Map==Place.Mill && Hero.Fight!=null){
             FightInMill(dt,input,attack,guard,aim);
             return;
@@ -196,7 +203,7 @@ public sealed partial class Visit
             Mill.Update(dt,input,pace);
             if(Mill.ChangingRoom)Transfer(Map,Feet,Facing);
             else if(Mill.Leaving){
-                Transfer(Place.Green,new(387,64),"s");
+                Transfer(Place.Riverside,RiverPoint(28),"s");
             }
             return;
         }
@@ -310,6 +317,7 @@ public sealed partial class Visit
         bool In(int left,int top,int right,int bottom)=>
             p.X>=left && p.X<=right && p.Y>=top && p.Y<=bottom;
         switch(map){
+            case Place.Riverside:return RiverBounds(p)==p;
             case Place.Bridge:
                 // Above the parapet, keep to the dry side of each willow.
                 if(p.Y<198){
