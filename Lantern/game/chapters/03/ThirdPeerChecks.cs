@@ -13,6 +13,8 @@ public partial class Room
             new[]{"coast","expanse","reach"},new[]{"coast","reach","expanse"},
             new[]{"expanse","coast","reach"},new[]{"expanse","reach","coast"},
             new[]{"reach","coast","expanse"},new[]{"reach","expanse","coast"}};
+        // prove.sh gives each process one order. Without this setting, one process plays all six.
+        if(int.TryParse(System.Environment.GetEnvironmentVariable("LANTERN_PROOF_ORDER"),out int only))orders=new[]{orders[only]};
         var captured=new System.Collections.Generic.HashSet<string>();
         double totalMs=0;
         int frames=0;

@@ -23,7 +23,7 @@ public partial class Room
         }
         if(away && p.Area=="gardens" && p.SevenDream)WhiteStag(320-cx,210-cy);
         if(visit.Map==Visit.Place.Mill && visit.Mill.Room==5 && p.SevenDream)WhiteStag(240,130);
-        if(visit.BridgeGuest && visit.Map==Visit.Place.Bridge)Person("Stranger","hood",365,229);
+        if(visit.BridgeGuest && visit.Map==Visit.Place.Green)Person("Stranger","hood",(int)Visit.Crossing.X,(int)Visit.Crossing.Y);
         if(visit.Map==Visit.Place.Riverside && p.Searching && visit.Missing){
             for(int i=0;i<10;i++){
                 int y=cy+30*i;

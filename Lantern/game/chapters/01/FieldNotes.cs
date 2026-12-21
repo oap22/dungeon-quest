@@ -167,7 +167,7 @@ public partial class Room
     {
         // Only the area being visited. Interiors use their visible room.
         bool bridge=visit.Map==Visit.Place.Bridge,green=visit.Map==Visit.Place.Green;
-        Image source=green?art["meadow"]:bridge?art["river"]:frame.Image;
+        Image source=green?Willowbrook().Image:bridge?art["river"]:frame.Image;
         areaMap=source.GetRegion(new Rect2I(Vector2I.Zero,source.GetSize()));
         if(bridge)foreach(string key in terrain.Skip(1).Append("shade").Append("yard"))
             areaMap.BlendRect(art[key],new Rect2I(Vector2I.Zero,art[key].GetSize()),Vector2I.Zero);

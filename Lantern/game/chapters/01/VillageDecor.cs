@@ -17,14 +17,14 @@ public sealed partial class Canvas
 
 public partial class Room
 {
-    static int Hash(int x,int y)
+    internal static int Hash(int x,int y)
     {
         uint h=(uint)(x*374761393+y*668265263);
         h=(h^h>>13)*1274126177;
         return (int)((h^h>>16)&0x7fffffff);
     }
     /// <summary>Slow patches from 0 to 1.</summary>
-    static float Noise(int x,int y,int cell)
+    internal static float Noise(int x,int y,int cell)
     {
         int a=(int)MathF.Floor(x/(float)cell),b=(int)MathF.Floor(y/(float)cell);
         float u=x/(float)cell-a,v=y/(float)cell-b;
@@ -32,8 +32,8 @@ public partial class Room
         float N(int i,int j)=>(Hash(a+i,b+j)&1023)/1023f;
         return (N(0,0)*(1-u)+N(1,0)*u)*(1-v)+(N(0,1)*(1-u)+N(1,1)*u)*v;
     }
-    static void Dab(Canvas g,int x,int y,int w,int h,string hex)=>g.FillRect(new(x,y,w,h),Canvas.Ink(hex));
-    static void Disc(Canvas g,int x,int y,int rx,int ry,string hex)
+    internal static void Dab(Canvas g,int x,int y,int w,int h,string hex)=>g.FillRect(new(x,y,w,h),Canvas.Ink(hex));
+    internal static void Disc(Canvas g,int x,int y,int rx,int ry,string hex)
     {
         for(int j=-ry;j<=ry;j++){
             int r=(int)(rx*MathF.Sqrt(1-j*j/(ry*ry+.7f)));
@@ -41,7 +41,7 @@ public partial class Room
         }
     }
     // A clump of grass in the same strokes as the painted meadow.
-    static void Tuft(Canvas g,int x,int y,int seed,string light="bcc552",string mid="86a640",string dark="355a3a")
+    internal static void Tuft(Canvas g,int x,int y,int seed,string light="bcc552",string mid="86a640",string dark="355a3a")
     {
         int w=4+seed%4;
         Dab(g,x-1,y,w+2,1,dark);
@@ -51,7 +51,7 @@ public partial class Room
             Dab(g,x+i,y-1-tall,1,tall,i%4==0?light:mid);
         }
     }
-    static void Rock(Canvas g,int x,int y,int rx,int ry)
+    internal static void Rock(Canvas g,int x,int y,int rx,int ry)
     {
         g.Contact(x+1,y+ry/2+1,rx+1,Math.Max(1,ry/2+1),.4f);
         Disc(g,x,y,rx,ry,"33414b");
@@ -60,7 +60,7 @@ public partial class Room
         Disc(g,x-1,y-ry/2-1,Math.Max(1,rx-2),Math.Max(1,ry/2),"87958f");
         Dab(g,x-rx/2,y-ry,Math.Max(2,rx/2),1,"b3bca6");
     }
-    static void Reeds(Canvas g,int x,int y,int seed)
+    internal static void Reeds(Canvas g,int x,int y,int seed)
     {
         for(int i=0;i<4+seed%3;i++){
             int a=x+i*2-4,h=7+(seed>>i)%7;
@@ -94,10 +94,19 @@ public partial class Room
     static bool Watery(Color c)=>c.B>c.R+.1f;
 
     Canvas village;
+    (bool Harvest,bool Lowered) villageState;
+    Canvas Willowbrook()
+    {
+        var state=(visit.AldrenFallen,visit.Progress.FirstDream);
+        if(village==null || villageState!=state){villageState=state;village=Village();}
+        return village;
+    }
     // Depth, borders and planting for the painted town. Baked once over a copy of the plate.
     Canvas Village()
     {
-        var g=new Canvas(art["meadow"]);
+        var g=Meadow();
+        if(villageState.Harvest)Regrow(g);
+        Crossing(g,villageState.Lowered);
         Fields(g);
         // Eaves hang over the walls, so a house is no longer one flat rectangle.
         void House(int x,int top,int eave,int width,int foot,int reach,string sun="c08a72",string dim="94645c")
@@ -168,6 +177,7 @@ public partial class Room
         }
         foreach(var tree in Visit.Trees)
             g.Cast(art[Kind(tree)],new(0,0,64,63),new((int)tree.X-32,(int)tree.Y-63),63,.4f,.5f);
+        if(villageState.Harvest)Harvest(g);else Drought(g);
         return g;
     }
     // Banks for the irrigation channel and ragged edges for the crops.

@@ -1,0 +1,22 @@
+#!/bin/zsh
+# Play the whole story in code. The six orders of Chapter III run at the same time.
+# usage: ./prove.sh OUTDIR     prints failures and the number of passed checks
+set -e
+mkdir -p "$1"; out="${1:A}"; cd "${0:A:h}"; source env.sh
+dotnet build game 2>&1 | grep -E " error |rror\(s\)" | sort -u | cut -c1-220
+rm -f "$out/weald-first.json" "$out/peaks-first.json" "$out/part0.log"
+LANTERN_PROOF_ORDER=0 LANTERN_CHAPTER_TEST="$out" ./Play.command --headless --quit-after 3 > "$out/part0.log" 2>&1 &
+first=$!
+# The other orders start from the two saves that Chapter II writes.
+until [[ -f "$out/peaks-first.json" ]] && (( $(grep -c "^PASS early visits" "$out/part0.log") == 2 )); do
+  kill -0 $first 2>/dev/null || break
+  sleep .3
+done
+for i in 1 2 3 4 5; do
+  mkdir -p "$out/order$i"
+  LANTERN_PROOF_ORDER=$i LANTERN_THIRD_PEERS="$out" LANTERN_CHAPTER_TEST="$out/order$i" \
+    ./Play.command --headless --quit-after 3 > "$out/part$i.log" 2>&1 &
+done
+wait
+grep -h -A6 -E "Exception|FAIL" "$out"/part?.log | head -20 || true
+echo "$(cat "$out"/part?.log | grep -c '^PASS') checks passed"

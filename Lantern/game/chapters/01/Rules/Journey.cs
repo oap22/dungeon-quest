@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Numerics;
 
 public sealed partial class Visit
@@ -59,6 +60,7 @@ public sealed partial class Visit
     {
         if(Mill.Room>=0)Progress.MillVisits|=Mill.Room==6?64:(1<<(Mill.Room+1))-1;
         Shrine=null;
+        Lowering=0;
         lunges.Clear();
         Encounter battle=Mill.Room switch {
             2=>Encounter.Vault(),
@@ -78,9 +80,14 @@ public sealed partial class Visit
             if(Mill.Room==2?Progress.VaultClear:Mill.Room==3?Progress.GalleryClear:Progress.RootsClear)
                 foreach(var foe in battle.Foes)foe.Life=0;
         }
-        Hero.EnterEncounter(battle,new(Mill.X,Mill.Y),Mill.Y<150?2:6);
+        var start=new Vector2(Mill.X,Mill.Y);
+        // Older saves could stand on the wheels.
+        if(Mill.Room==6 && BehindBasins(start))start.Y=150;
+        Hero.EnterEncounter(battle,start,Mill.Y<150?2:6);
     }
 
+    internal const float LungeReach=86;
+    internal Vector2 Lunge(Foe foe)=>lunges.GetValueOrDefault(foe);
     readonly System.Collections.Generic.Dictionary<Foe,Vector2> lunges=new();
     void Rootlings(StreetRun hero,Inventory gear,float dt)
     {
@@ -96,7 +103,10 @@ public sealed partial class Visit
                 if(root.Life<=0)continue;
             }
             if(root.Attack==0){
-                if(d.Length()<88 && !Array.Exists(room.Foes,f=>f.Life>0 && f.Attack>0)){root.Attack=2.55f;lunges[root]=direction;}
+                if(d.Length()<88 && !Array.Exists(room.Foes,f=>f.Life>0 && f.Attack>1.7f)){root.Attack=2.55f;lunges[root]=direction;}
+                // Idle roots close in, so the pair fights together.
+                else if(d.Length()>62 && !Array.Exists(room.Foes,f=>f!=root && f.Life>0 && Vector2.Distance(f.Enemy,root.Enemy+direction*8)<44))
+                    root.Enemy=Encounter.Inside(root.Enemy+direction*dt*24);
                 continue;
             }
             root.Attack=Math.Max(0,root.Attack-dt);
@@ -115,6 +125,7 @@ public sealed partial class Visit
         var battle=Hero.Fight;
         if(Shrine!=null)Shrine.Dust=Math.Max(0,Shrine.Dust-dt);
         if(Mill.Room==6){
+            Lowering=Math.Max(0,Lowering-dt);
             if(use)OperateSluice();
             Hero.Step(input,false,dt,Gear);
             Mill.TrackFight(Hero.Feet,input,true);

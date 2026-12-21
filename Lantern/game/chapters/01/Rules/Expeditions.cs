@@ -66,6 +66,7 @@ public sealed partial class Visit
 
     internal void Award(string gear)
     {
+        Gain(gear);
         if(!Pack(gear))Progress.Chest.Add(gear);
     }
 
@@ -136,7 +137,7 @@ public sealed partial class Visit
         Feet=Hero.Feet;
         Moving=Hero.Moving;
         if(heart is Vector2 drop && Hero.Hearts>0 && Hero.Hearts<StreetRun.MaxHearts && Vector2.Distance(Feet,drop)<29){
-            Hero.ChangeHealth(1);heart=null;
+            GainHeart();heart=null;
         }
         Progress.Health=Hero.Hearts;
         if(Hero.Fight.Cleared && Progress.Clears.Add(Progress.Area) && Chamber.Guardian!=""){

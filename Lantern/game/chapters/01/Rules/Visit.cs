@@ -58,6 +58,7 @@ public sealed partial class Visit
                 if(Near(340,110,29))return "Corn";
                 if(Near(385,104))return "Farmer";
                 if(Near(431,122,31))return "Wheat";
+                if(!Progress.FirstDream && Near(930,258,38))return "Drawbridge";
             }
             if(Map==Place.Inn){
                 if(Progress.Farewell==5 && Near(600,132,39))return "Memories";
@@ -169,7 +170,7 @@ public sealed partial class Visit
             Place.Country=>View.Hold(Feet-new Vector2(240,146),0,0,820,520),
             Place.Riverside=>Feet-new Vector2(240,148),
             Place.Inn=>InnCamera(Feet),
-            Place.Green=>View.Hold(Feet-new Vector2(240,150),0,0,800,640),
+            Place.Green=>View.Hold(Feet-new Vector2(240,150),0,0,GreenWidth,640),
             _=>View.Hold(Feet-new Vector2(195,168),0,0,720,360)
         };
         Camera=Vector2.Lerp(Camera,target,weight);
@@ -186,6 +187,7 @@ public sealed partial class Visit
     public void Step(float dt,Vector2 input,bool talk,int select=0,
         bool attack=false,bool guard=false,Vector2 aim=default)
     {
+        AgeRewards(dt);
         if(Map==Place.Mill && Shrine?.Ending==true){
             if(Shrine.Phase!=Sanctuary.Move.Farewell)
                 FightInMill(dt,Vector2.Zero,false,false,default,false);
@@ -350,10 +352,15 @@ public sealed partial class Visit
             Distance+=Vector2.Distance(previous,Feet);
         }
         if(Map==Place.Country){RoadExit();Follow(blend);}
-        else if(Map==Place.Bridge && Progress.FirstDream && Feet.X<=27 && HasCrossroads)
+        else if(Map==Place.Green && Progress.FirstDream && Feet.Y<=40 && Feet.X>BridgeWest && HasCrossroads)
             ToDistrict("crossroads",new(410,480),"n");
+        else if(Map==Place.Bridge && Feet.X<=27 && input.X<0){
+            Feet=new(40,Feet.Y);
+            Say("Traveller",Progress.FirstDream?"This is the road I came in on. The drawbridge is the other way, east of the market.":"This is the road I came in on. I'm not done here.");
+            Advance();
+        }
         else if(InShop && Feet.Y>=225 && Math.Abs(Feet.X-240)<27)LeaveShop();
-        else if(Map==Place.Green && Feet.Y<=32 && Armed)GoUpstream();
+        else if(Map==Place.Green && Feet.Y<=32 && Armed && Feet.X<BridgeWest)GoUpstream();
         else if(Map==Place.Bridge && Feet.X>=708)Transfer(Place.Green,new(22,340),"e");
         else if(Map==Place.Green && Feet.X<=10)Transfer(Place.Bridge,new(692,236),"w");
         else if(Map==Place.Inn && Feet.Y>=357 && Math.Abs(Feet.X-240)<29)Exit();
@@ -370,9 +377,10 @@ public sealed partial class Visit
     // Feet are the contact point. Leave space for boots at ledges and solid sides.
     internal static ReadOnlySpan<Vector2> Trees=>treeBases;
     static readonly Vector2[] treeBases={new(61,265),new(309,238),new(681,211),
-        new(55,531),new(330,479),new(761,479)};
+        new(55,531),new(330,479),new(761,479),new(843,470),new(985,405),new(905,562)};
+    internal const float GreenWidth=1040,BridgeWest=890,BridgeEast=970;
     static readonly Vector2[] bank={new(0,625),new(116,596),new(296,548),
-        new(352,536),new(400,533),new(450,538),new(520,553),new(650,589),new(800,623)};
+        new(352,536),new(400,533),new(450,538),new(520,553),new(650,589),new(800,623),new(GreenWidth,636)};
 
     static bool OnShore(Vector2 p)
     {
@@ -408,11 +416,13 @@ public sealed partial class Visit
                 if(In(87,198,380,296))return In(87,213,380,250);
                 return !In(432,198,651,207) || In(526,198,562,207);
             case Place.Green:
-                if(!In(7,30,792,625) || !OnShore(p))return false;
+                if(!In(7,30,1005,625) || !OnShore(p))return false;
+                // River, bridge deck and winch towers.
+                if(p.X>820 && p.Y<256)return p.X>=BridgeWest && p.X<=BridgeEast;
                 if(p.X<=12 && Math.Abs(p.Y-340)>30)return false;
                 // Irrigation channel, banks, fences and the plank crossing.
-                if(In(0,0,351,85) || In(257,62,289,171) || In(429,0,800,139))return false;
-                if(In(266,134,800,175) && !In(372,134,402,175))return false;
+                if(In(0,0,351,85) || In(257,62,289,171) || In(429,0,821,139))return false;
+                if(In(266,134,821,175) && !In(372,134,402,175))return false;
                 // Bakery and bread stand, apothecary, riverside shop.
                 if(In(103,101,276,278) || In(107,272,165,301) ||
                    In(487,104,626,272) || In(124,339,296,511))return false;
@@ -449,6 +459,7 @@ public sealed partial class Visit
                 Vector2.DistanceSquared(p,new(x,y))<Vector2.DistanceSquared(Feet,new(x,y));
             if(Cart(326,111) || Cart(475,308))return;
         }
+        if(Map==Place.Green && !Progress.FirstDream && p.X>820 && p.Y<256)return;
         if(Map==Place.Green && Math.Abs(p.X-704)<23 && Math.Abs(p.Y-285)<13 &&
            Vector2.DistanceSquared(p,new(704,285))<Vector2.DistanceSquared(Feet,new(704,285)))return;
         if(Map==Place.Inn){

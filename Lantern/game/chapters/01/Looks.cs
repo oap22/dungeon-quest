@@ -5,10 +5,11 @@ using System.Linq;
 using V=System.Numerics.Vector2;
 
 // Fast art review. Draws named places without playing through the story.
-// LANTERN_LOOK="outdir place[@x,y][+seconds][~Speaker[?]][=label] ..."
+// LANTERN_LOOK="outdir place[@x,y][+seconds][^gift][~Speaker[?]][=label] ..."
 // Places: Bridge Green Inn Store Apothecary Bakery Riverside Mill:3, a district
 // such as deepwood, a hall such as mines/3, a menu page such as Journal, Title, a dream
 // (FirstDream SecondDream Six Seven), Letter, Drawing or Credits. Add ! to start the hall's fight.
+// A gift is coin, heart or an item id, shown as the player receives it.
 // LANTERN_LOOK_SAVE names the save that supplies story progress.
 public partial class Room
 {
@@ -23,9 +24,10 @@ public partial class Room
             string word=words[i],label=null;
             float seconds=0;
             V? at=null;
-            string who=null;
+            string who=null,gift=null;
             if(word.Split('=') is {Length:2} named){word=named[0];label=named[1];}
             if(word.Split('~') is {Length:2} said){word=said[0];who=said[1];}
+            if(word.Split('^') is {Length:2} given){word=given[0];gift=given[1];}
             if(word.Split('+') is {Length:2} timed){word=timed[0];seconds=float.Parse(timed[1]);}
             if(word.Split('@') is {Length:2} placed){
                 word=placed[0];
@@ -49,6 +51,7 @@ public partial class Room
             visit=Visit.Peek(save,word.TrimEnd('!'),at,word.EndsWith('!'));
             if(who!=null)visit.Voice(who);
             mill=null;titleActive=false;clock=7;
+            if(gift!=null)visit.Gain(gift);
             for(float t=0;t<seconds;t+=1f/60){
                 visit.Hero.ChangeHealth(3);
                 StepPlayer(1f/60,V.Zero,V.Zero);

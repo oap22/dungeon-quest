@@ -57,8 +57,8 @@ public sealed partial class Visit
         if(Hero.Hearts<=0)return;
         foreach(var (id,p) in Progress.Prizes){
             if(p.Room!=LootRoom || Vector2.Distance(Hero.Feet,new(p.X,p.Y))>21)continue;
-            if(p.Gold){Progress.GoldTaken.Add(id);Coins++;}
-            else if(Hero.Hearts<StreetRun.MaxHearts)Hero.ChangeHealth(1);
+            if(p.Gold){Progress.GoldTaken.Add(id);GainGold(1);}
+            else if(Hero.Hearts<StreetRun.MaxHearts)GainHeart();
             else continue;
             Progress.Prizes.Remove(id);
         }

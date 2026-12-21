@@ -496,13 +496,24 @@ public partial class Room
         Until(s,()=>m.Y>=151);
         Until(e,()=>m.Room==6);
         Shot("wheel-room");
+        Check(!visit.AtCache && visit.Lowering==0,"coffer hangs out of reach");
+        // A save from before the wheels were solid may stand on top of one.
+        var stranded=Visit.Resume(visit.Save());
+        stranded.Mill.Restore(stranded.Mill.Capture() with {X=223,Y=121});
+        stranded=Visit.Resume(stranded.Save());
+        float held=stranded.Hero.Feet.X;
+        for(int i=0;i<30;i++)stranded.Step(1f/60,e,false);
+        Check(stranded.Hero.Feet.X>held+10 && stranded.Hero.Feet.Y>=150,"old save steps off the wheels");
         foreach(int x in new[]{128,223,318}){
             Until(e,()=>m.X>=x);
-            Until(n,()=>m.Y<=134);
+            Until(n,()=>m.Y<=152);
             Tick(1,default,true);
         }
         Check(visit.Progress.Sluices==7,"connected sluices");
         Until(e,()=>m.X>=400);Until(s,()=>m.Y>=153);
+        Check(visit.Lowering>0 && !visit.AtCache,"coffer still coming down");
+        Shot("coffer-lowering");
+        for(int i=0;i<200 && visit.Lowering>0;i++)Tick(1);
         Tick(20,s);
         Check(m.Y<=158 && visit.AtCache,"solid coffer within reach");
         int gold=visit.Coins;
@@ -593,7 +604,7 @@ public partial class Room
         Checkpoint(2);
         GD.Print("PASS harvest, booth, regional map, free night and first dream");
         Walk(240,350);Use("Door");
-        Walk(544,230);Walk(25,230);
+        Walk(544,230);Walk(712,234);Walk(90,330);Walk(385,346);Walk(930,346);Shot("east-road");Walk(930,38);
         if(Campaign.Scene(2)!=null){
             Check(visit.Progress.Area=="crossroads","cross drawbridge");
             Shot("drawbridge");

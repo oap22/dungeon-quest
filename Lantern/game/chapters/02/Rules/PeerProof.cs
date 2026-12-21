@@ -183,6 +183,8 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
     {
         Route(P.Area=="ironhaven"?"WW":"EE");
         Door('S');
+        // The drawbridge lands on the far side of the market.
+        Walk(930,346);Walk(385,346);Walk(90,330);Walk(8,340);
         Walk(470,235);
         Check(Game.Target=="Pip","awning");
         Tick(talk:true);capture(Game,"awning");
