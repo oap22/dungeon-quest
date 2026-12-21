@@ -16,10 +16,13 @@ public partial class Room
         }
         for(int y=62;y<224;y+=25){Box(82,y,315,2,stone);for(int x=95+(y%3)*9;x<390;x+=57)Box(x,y+3,3,3,glow);}
         var foes=visit.Hero.Fight.Foes;
+        if(coast)CathedralDetails(trial);
+        if(trial.Puzzle)MechanismDetails(trial);
         if(visit.Hero.Fight.Cleared){
             if(trial.Boss)RestoredGuardian(trial);
             return;
         }
+        if(trial.Sentinel){DrawBronze(trial,foes[0]);return;}
         if(trial.Duel){DrawDuel(trial,foes[0]);return;}
         if(trial.Executioner){DrawCourt(trial,foes);return;}
         if(!trial.Boss){

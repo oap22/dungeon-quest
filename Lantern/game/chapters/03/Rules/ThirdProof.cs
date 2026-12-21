@@ -35,6 +35,16 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
             if(Game.Hero.Hearts<=1)Game.Drink();
             var foe=battle.Foes[0];
             var d=foe.Enemy-Game.Feet;
+            if(t.Sentinel && !t.ShieldGone){
+                if(t.Prompt=="Strip shield"){capture?.Invoke(Game,"Bronze");Tick(use:true);}
+                else Tick(Vector2.Normalize(d));
+                continue;
+            }
+            if(t.Sentinel && t.Clock>=.55f && t.Clock<2.9f){
+                var sidestep=t.Target.Y>145?-Vector2.UnitY:Vector2.UnitY;
+                Tick(Math.Abs(Game.Feet.Y-t.Target.Y)<62?sidestep:default);
+                continue;
+            }
             if(t.Duel && t.Pose==ThirdTrial.Stance.Frenzy && !unarmed){
                 capture?.Invoke(Game,"Lancer-unarmed");unarmed=true;
             }
@@ -161,13 +171,77 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
         Door('N');Need(P.Area==door+"/0","dungeon entry");
         Fight();
         Door('N');Fight();if(Game.Chamber.Object!="")Claim(); // chart
-        Door('W');Fight();if(Game.Chamber.Object!="")Claim();
-        if(door=="undertow")Need(Game.Gear.Slots.Contains("trident") || P.Chest.Contains("trident"),"guaranteed trident");
-        Door('E');Door('E');Fight();if(Game.Chamber.Object!="")Claim();
-        Door('W');Door('N');Fight();if(Game.Chamber.Object!="")Claim();
+        if(door=="undertow"){
+            Door('N');
+            Need(!P.HighTide && Game.PassageOpen(Game.Current.West) && !Game.PassageOpen(Game.Current.East),"low tide");
+            if(allowChant)ChangeTide();
+            Wing(!allowChant);ChangeTide();Wing(allowChant);
+            Need(Game.Gear.Slots.Contains("trident") || P.Chest.Contains("trident"),"guaranteed trident");
+        }else{
+            Door('W');Fight();Puzzles();Claim();
+            Door('E');Door('E');Fight();Puzzles();Claim();
+            Door('W');
+        }
+        Door('N');Fight();Puzzles();Claim();
         Door('N');Fight();Claim();
-        for(int i=0;i<5&&Game.Chamber!=null;i++)Door('S');
+        for(int i=0;i<6 && Game.Chamber!=null;i++)Door('S');
         Need(Game.Chamber==null,"dungeon exit");
+    }
+    void ChangeTide()
+    {
+        bool before=P.HighTide;
+        Walk(240,145);Tick(use:true);Finish();
+        Need(P.HighTide!=before && Game.PassageOpen(Game.Current.West)==before &&
+            Game.PassageOpen(Game.Current.East)!=before,"nave valve and reload");
+        capture?.Invoke(Game,P.HighTide?"HighTide":"LowTide");
+    }
+    void ActAt(int x,int y,string prompt,int delay=0)
+    {
+        Walk(x,y);Need(Game.Target==prompt,"missing "+prompt);
+        capture?.Invoke(Game,prompt);
+        Tick(use:true);for(int i=0;i<delay;i++)Tick();
+    }
+    void Wing(bool west)
+    {
+        char enter=west?'W':'E',leave=west?'E':'W';
+        Door(enter);Fight();
+        Need(!Game.Available && !Game.PassageOpen(west?Game.Current.West:Game.Current.East),"sealed wing");
+        if(west)ActAt(174,112,"Hook chain");
+        else ActAt(154,145,"Hook pontoon",70);
+        Finish();Need(Game.Available,"restored wing device");
+        Claim();Door(enter);Fight();
+        if(!west){
+            ActAt(308,119,"Reel in chart",70);
+            Finish();Need(Game.Available,"chart on dry land");
+        }
+        Claim();Door(leave);Door(leave);
+    }
+    void Puzzles()
+    {
+        var t=(ThirdTrial)Game.Challenge;
+        if(!t.Puzzle)return;
+        Walk(240,131);Tick(use:true);
+        Need(!Game.Has(Game.Chamber.Object) && !Game.Available,"sealed puzzle");
+        switch(t.HallName){
+            case "Hall of Mirrors":
+                ActAt(139,98,"Turn mirror");ActAt(337,98,"Turn mirror",40);break;
+            case "Royal Passage":
+                Equip("rusty-sword");Equip("sunmirror");Walk(240,145);
+                for(int i=0;i<40;i++)Tick(guard:true,aim:-Vector2.UnitX);
+                Need(!Game.Available,"wrong beam");
+                for(int i=0;i<40;i++)Tick(guard:true,aim:Vector2.UnitX);
+                break;
+            case "Warm Watch":
+                ActAt(104,100,"Ember Lantern");ActAt(376,100,"Ember Lantern");
+                ActAt(141,193,"Push ice",70);ActAt(316,216,"Push ice",50);break;
+            case "Storm Stair":
+                Equip("hammer");Walk(240,115);Tick(-Vector2.UnitY);Tick(attack:true);
+                for(int i=0;i<65;i++)Tick();
+                break;
+        }
+        Need(Game.Available,"device "+t.HallName);
+        capture?.Invoke(Game,t.HallName);
+        Finish();Need(Game.Available,"solved after reload");
     }
     void Meet(string name,int x=498,int y=285)
     {

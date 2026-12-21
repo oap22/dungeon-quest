@@ -8,6 +8,7 @@ internal abstract class Trial(Visit visit)
     protected readonly string Species=visit.Chamber.Enemy;
     internal readonly int Rank=visit.MemoryRank>=0?visit.MemoryRank:visit.Progress.Victories.Length;
     internal virtual string Prompt=>"";
+    internal virtual bool Sealed=>false;
     internal virtual bool Allows(Visit.Hall next)=>true;
     internal virtual bool SignatureAllowed(Foe foe)=>foe.Enemy.X>=0 && Species!=World.Chamber.Guardian;
     internal virtual void Collected(){}

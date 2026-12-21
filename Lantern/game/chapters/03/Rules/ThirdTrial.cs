@@ -10,11 +10,12 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
     internal bool Ylvara=>Species=="Ylvara";
     internal bool Boss=>Nerath||Azhar||Ylvara;
     internal int Tier=>Math.Clamp(Rank-3,0,2);
-    internal override bool SignatureAllowed(Foe foe)=>Duel?Open:Azhar && foe!=Battle.Foes[0] || (foe==Arm?Sea==Tide.Exposed:!Boss || Window>0);
+    internal override bool SignatureAllowed(Foe foe)=>Sentinel?ShieldGone:Duel?Open:Azhar && foe!=Battle.Foes[0] || (foe==Arm?Sea==Tide.Exposed:!Boss || Window>0);
     internal override string Prompt
     {
         get{
-            if(Battle.Cleared)return "";
+            if(Battle.Cleared)return DevicePrompt;
+            if(Sentinel)return ShieldPrompt;
             if(Duel)return DuelPrompt;
             if(!Boss)return "";
             if(Azhar && Light<=0 && World.Has("Sunmirror")&&
@@ -26,7 +27,9 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
     }
     internal override bool Use()
     {
-        if(Duel && !Battle.Cleared)return DuelUse();
+        if(Battle.Cleared)return UseDevice();
+        if(Sentinel && ShieldPrompt!=""){ShieldGone=true;return true;}
+        if(Duel)return DuelUse();
         if(Prompt=="Sunmirror"){Illuminate();return true;}
         if(Prompt=="Ember Brazier"){Lit[NearestFire(World.Feet)]=true;return true;}
         if(Nerath)return Hook();
@@ -35,6 +38,7 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
     internal override void Collected()=>World.ThirdFarewell(Species);
     internal override void Start(bool cleared)
     {
+        SetDevice();
         if(cleared||Species=="")return;
         var f=new Foe{Enemy=new(240,105),Life=Boss?8+Tier:Species is "Abyssal Lancer" or "Golden Executioner" or "Commander Eirik" or "Winter Knight"?4:2};
         if(Duel)BeginDuel(f);
@@ -45,10 +49,11 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
     }
     internal override void Tick(StreetRun hero,Inventory gear,float dt)
     {
-        if(Battle.Cleared)return;
+        if(Battle.Cleared){StepDevice(dt);return;}
         Clock+=dt;Window=Math.Max(0,Window-dt);
         foreach(var f in Battle.Foes) f.Flash=Math.Max(0,f.Flash-dt);
         var boss=Battle.Foes[0];if(boss.Life<=0){foreach(var echo in Battle.Foes)echo.Life=0;return;}
+        if(Sentinel){SentinelStep(boss,dt);return;}
         if(Duel){DuelStep(boss,dt);return;}
         if(Nerath){TideStep(boss,dt);return;}
         if(Ylvara){WinterStep(boss);return;}

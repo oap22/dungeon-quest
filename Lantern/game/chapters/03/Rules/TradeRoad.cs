@@ -47,9 +47,13 @@ public sealed partial class Visit
         country.Add("glacier",new(3,"Frostbound Reach",South:"watch"));
         RegisterSite(3,"Sunken Cathedral","undertow",v=>new ThirdTrial(v),
             new(0,0,"Tide Gate"),new(0,-1,"Pilgrim's Hall","Map","Tidebound"),
-            new(-1,-1,"Anchor Court","Tidehook","Abyssal Lancer","Map",Gear:"trident"),new(1,-1,"Starwell","Star Chart","Eel","Map"),
-            new(0,-2,"Tide Engine","Flood Valve","Tidebound","Tidehook|Star Chart"),
-            new(0,-3,"Nerath's Deep","Relic of the Tides","Nerath","Flood Valve",Guardian:"Nerath"));
+            new(-2,-2,"Anchor Court","Tidehook","Abyssal Lancer","Map",Gear:"trident"),new(2,-2,"Starwell","Star Chart","Eel","Map"),
+            new(0,-3,"Beneath the Altar","Flood Valve","Tidebound","Tidehook|Star Chart"),
+            new(0,-4,"Nerath's Deep","Relic of the Tides","Nerath","Flood Valve",Guardian:"Nerath"),
+            // Append new rooms so existing v2 save keys still identify the same encounters.
+            new(0,-2,"Grand Nave",Requires:"Map"),
+            new(-1,-2,"Drowned Crypt","Crypt chain","Bronze Sentinel","Map"),
+            new(1,-2,"Choir Balcony","Choir bridge",Requires:"Map"));
         RegisterSite(3,"Tomb of Kings","tomb",v=>new ThirdTrial(v),
             new(0,0,"Tomb Gate"),new(0,-1,"Caravan Ledger","Map","Sand Wraith"),
             new(-1,-1,"Hall of Mirrors","Sunmirror","Mummy","Map",Gear:"sunmirror"),new(1,-1,"Cistern","Open Cistern","Golden Executioner","Map",Gear:"crescent"),
