@@ -5,9 +5,10 @@ using System.Linq;
 using V=System.Numerics.Vector2;
 
 // Fast art review. Draws named places without playing through the story.
-// LANTERN_LOOK="outdir place[@x,y][+seconds][=label] ..."
+// LANTERN_LOOK="outdir place[@x,y][+seconds][~Speaker[?]][=label] ..."
 // Places: Bridge Green Inn Store Apothecary Bakery Riverside Mill:3, a district
-// such as deepwood, a hall such as mines/3. Add ! to start the hall's fight.
+// such as deepwood, a hall such as mines/3, a menu page such as Journal, Title, a dream
+// (FirstDream SecondDream Six Seven), Letter, Drawing or Credits. Add ! to start the hall's fight.
 // LANTERN_LOOK_SAVE names the save that supplies story progress.
 public partial class Room
 {
@@ -20,29 +21,50 @@ public partial class Room
             string word=words[i],label=null;
             float seconds=0;
             V? at=null;
+            string who=null;
             if(word.Split('=') is {Length:2} named){word=named[0];label=named[1];}
+            if(word.Split('~') is {Length:2} said){word=said[0];who=said[1];}
             if(word.Split('+') is {Length:2} timed){word=timed[0];seconds=float.Parse(timed[1]);}
             if(word.Split('@') is {Length:2} placed){
                 word=placed[0];
                 var p=placed[1].Split(',');
                 at=new(float.Parse(p[0]),float.Parse(p[1]));
             }
+            if(word.StartsWith("Title")){
+                // Title:N stands for a save with N victories, Title:Slots for the load list.
+                OpenTitle();
+                if(word.EndsWith("Slots")){
+                    rows.Clear();choosingSlot=true;
+                    for(int j=0;j<chapterSlots.Length;j++){dates[j]="Dec 21  14:58";rows.Add(new(chapterSlots[j],Choice.Slot,j));}
+                    rows.Add(new("Back",Choice.Back));
+                }else if(word.Split(':') is {Length:2} count)titleVictories=int.Parse(count[1]);
+                titleTime=7+seconds;
+                Picture(PaintTitle);
+                continue;
+            }
+            paused=Enum.TryParse<Page>(word,out var menu);
+            if(paused){openness=1;boardY=0;page=Page.Inventory;SelectPage(menu);word="Green";}
             visit=Visit.Peek(save,word.TrimEnd('!'),at,word.EndsWith('!'));
+            if(who!=null)visit.Voice(who);
             mill=null;titleActive=false;clock=7;
             for(float t=0;t<seconds;t+=1f/60){
                 visit.Hero.ChangeHealth(3);
                 StepPlayer(1f/60,V.Zero,V.Zero);
                 clock+=1f/60;
             }
-            var watch=System.Diagnostics.Stopwatch.StartNew();
-            Render();
-            double first=watch.Elapsed.TotalMilliseconds;
-            watch.Restart();
-            for(int j=0;j<10;j++)Render();
-            label??=words[i].Replace('/','-').Replace(':','-').TrimEnd('!');
-            GD.Print($"{label} first {first:F1} ms, then {watch.Elapsed.TotalMilliseconds/10:F2} ms");
-            frame.SavePng(Path.Combine(words[0],label+".png"));
-            sheet.BlitRect(frame,Canvas.Window,new((i-1)%2*View.Width,(i-1)/2*View.Height));
+            Picture(Render);
+
+            void Picture(Action paint){
+                var watch=System.Diagnostics.Stopwatch.StartNew();
+                paint();
+                double first=watch.Elapsed.TotalMilliseconds;
+                watch.Restart();
+                for(int j=0;j<10;j++)paint();
+                label??=words[i].Replace('/','-').Replace(':','-').TrimEnd('!');
+                GD.Print($"{label} first {first:F1} ms, then {watch.Elapsed.TotalMilliseconds/10:F2} ms");
+                frame.SavePng(Path.Combine(words[0],label+".png"));
+                sheet.BlitRect(frame,Canvas.Window,new((i-1)%2*View.Width,(i-1)/2*View.Height));
+            }
         }
         sheet.SavePng(Path.Combine(words[0],"sheet.png"));
         GetTree().Quit();
@@ -51,11 +73,29 @@ public partial class Room
 
 public sealed partial class Visit
 {
+    // A trailing ? adds answers.
+    internal void Voice(string who)
+    {
+        Speaker=who.TrimEnd('?').Replace('_',' ');
+        Line="Make haste, before the storm takes what remains. We shall meet beyond the mountains.";
+        if(who.EndsWith('?'))Options=new Reply[]{new("Where does the road lead?","Farther than it did."),new("I will be careful.","Good.")};
+    }
     internal static Visit Peek(string save,string name,V? at,bool fight)
     {
         var v=Resume(save);
         v.Facing="s";
         v.Progress.Area="crossroads"; // The road home always passes here.
+        if(name is "Letter" or "Drawing" or "Credits" || Enum.TryParse<Beat>(name,out _)){
+            Enum.TryParse(name,out Beat beat);
+            v.Map=name=="Credits"?Place.Green:Place.Inn;
+            v.Feet=name=="Credits"?new(385,330):new(240,200);
+            v.Scene=name is "Letter" or "Drawing" or "Credits"?Beat.Free:beat;
+            v.Unfolded=name=="Letter";v.ShowDrawing=name=="Drawing";v.Credits=name=="Credits";
+            if(v.Unfolded || v.ShowDrawing)v.Voice(v.Unfolded?"Letter":"Pip");
+            v.DreamFeet=at??new(240,212);
+            v.Follow(1);
+            return v;
+        }
         if(name.StartsWith("Mill")){
             v.Map=Place.Mill;
             v.Mill.Restore(new(int.Parse(name.Split(':')[1]),(int)(at?.X??240),(int)(at?.Y??200),111,72,true));

@@ -21,7 +21,7 @@ public partial class Room
                 }
                 Stag(shrine);
             }
-            if(visit.NearSpring)Label("A / E    Take the Relic of Spring",160,Foot(244));
+            if(visit.NearSpring)Prompt("Take the Relic of Spring",Foot(249));
         }
         if(visit.Map==Visit.Place.Mill && visit.Mill.Room is 3 or 4 && fight.Cleared)
             Box(224,35,33,32,"141225");

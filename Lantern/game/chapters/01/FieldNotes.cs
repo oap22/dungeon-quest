@@ -173,14 +173,26 @@ public partial class Room
             areaMap.BlendRect(art[key],new Rect2I(Vector2I.Zero,art[key].GetSize()),Vector2I.Zero);
         Vector2 feet=visit.Map==Visit.Place.Mill?new(visit.Mill.X,visit.Mill.Y):new(visit.Feet.X,visit.Feet.Y);
         if(!green && !bridge)feet-=new Vector2(cx+View.Left,cy+View.Top);
-        float scale=Math.Min(235f/source.GetWidth(),144f/source.GetHeight());
+        float scale=Math.Min(225f/source.GetWidth(),134f/source.GetHeight());
         Vector2I size=(Vector2I)((Vector2)source.GetSize()*scale);
-        areaMap.Resize(size.X,size.Y,Image.Interpolation.Nearest);
+        // Average each block, so roofs and paths survive the small scale.
+        var world=new Canvas(areaMap);
+        Canvas.Forget(areaMap);
+        areaMap=Image.CreateEmpty(size.X,size.Y,false,Image.Format.Rgba8);
+        for(int y=0;y<size.Y;y++)for(int x=0;x<size.X;x++){
+            int left=x*world.Width/size.X,right=Math.Max(left+1,(x+1)*world.Width/size.X);
+            int top=y*world.Height/size.Y,bottom=Math.Max(top+1,(y+1)*world.Height/size.Y);
+            Vector3 sum=Vector3.Zero;
+            for(int j=top;j<bottom;j++)for(int i=left;i<right;i++){var c=world.GetPixel(i,j);sum+=new Vector3(c.R,c.G,c.B);}
+            sum/=(right-left)*(bottom-top);
+            areaMap.SetPixel(x,y,new(sum.X,sum.Y,sum.Z));
+        }
         areaPin=new Vector2I(162,134)-size/2+(Vector2I)(feet*scale);
     }
     protected override void DrawMap()
     {
         Rim(new(40,58,245,152),"ac713f","211925");
+        Rim(new(290,58,150,152),"805036","241b21");
         var m=visit.Mill;
         if(visit.Chamber!=null)DrawRooms(visit.Chart(),visit.Temple.Name);
         else if(visit.Map==Visit.Place.Mill && m.Room>=0){
@@ -194,14 +206,18 @@ public partial class Room
         }else{
             if(areaMap==null)PrepareAreaMap();
             var size=areaMap.GetSize();
+            Parchment(new(44,62,237,144));
+            var sheet=new Rect2I(new Vector2I(162,134)-size/2,size);
+            Ink(new(sheet.Position+Vector2I.One*2,size),"8a5f3b");
+            Ink(sheet.Grow(1),"4a2c28");
             board.BlitRect(areaMap,new(Vector2I.Zero,size),new Vector2I(162,134)-size/2);
             Pin(areaPin.X,areaPin.Y);
             TextAt(296,72,Location,12,"ffdb99");
             TextAt(296,96,"Current area");
-            Pin(302,137);TextAt(315,131,"You are here");
-            if(visit.Progress.RegionMap && visit.Map is Visit.Place.Inn or Visit.Place.Green or Visit.Place.Bridge){
-                Ink(new(294,120,145,88),"51322e");
-                Ink(new(296,122,141,84),"815438");
+            bool region=visit.Progress.RegionMap && visit.Map is Visit.Place.Inn or Visit.Place.Green or Visit.Place.Bridge;
+            if(!region){Pin(302,137);TextAt(315,131,"You are here");}
+            else{
+                Rim(new(293,119,144,88),"9a6440","3a2526");
                 TextAt(302,129,"Weald",11,"ffdb99");
                 TextAt(393,129,"Peaks",11,"ffdb99");
                 for(int i=0;i<34;i++){

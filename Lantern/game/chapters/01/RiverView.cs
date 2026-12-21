@@ -410,9 +410,9 @@ int pool=Bend(Falls)+216+(int)(58*MathF.Sqrt(Math.Max(0,1-dip*dip))+Noise(y,17,7
         }
         Corners();
         Sprinkle(false);
-        if(visit.AtFalls)Label(visit.Spray>0?"Cold spring water":"A / E   Catch the spray",171,Foot(245),"gold");
+        if(visit.AtFalls)Prompt(visit.Spray>0?"Cold spring water":"Catch the spray",Foot(249),visit.Spray<=0);
         DrawHealth();
-        if(visit.BesideChest)Label("A / E    Open chest",190,Foot(244));
+        if(visit.BesideChest)Prompt("Open chest",Foot(249));
     }
     // Crowns in front of the traveller take the evening tone before they are drawn.
     readonly System.Collections.Generic.Dictionary<string,Image> dusk=new();

@@ -259,7 +259,7 @@ public partial class Room : SatchelScreen
                 Box(x-13,y-10,26,20,"482536");Box(x-12,y-9,24,18,"ffdb91");
                 Stroke(x-8,y+4,x+7,y-5,2,"765034");
                 Box(x+5,y-6,4,4,"ae4134");
-                Box(169,Foot(238),142,20,"201724");Label("A / E   View map",188,Foot(244),"gold");
+                Prompt("View map",Foot(249));
             }
         }
         else if(visit.Map==Visit.Place.Riverside)DrawRiver();
