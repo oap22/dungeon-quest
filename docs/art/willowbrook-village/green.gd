@@ -60,7 +60,7 @@ func _ready():
 	bg.bg_color = Color("261e2b")
 	prompt.add_theme_stylebox_override("normal", bg)
 	prompt.hide()
-	for key in ["room", "mari", "mari-return", "idle-n", "idle-w", "arrival", "return", "03", "06", "05", "08", "09", "13", "14", "15", "idle-e"]:
+	for key in ["room", "mari", "idle-n", "idle-w", "arrival", "return", "03", "06", "05", "08", "09", "13", "14", "15", "idle-e"]:
 		var img := Image.load_from_file("res://" + key + ".png")
 		assert(img != null)
 		if key.length() == 2:
@@ -173,7 +173,7 @@ func camera(key, tick, full, x):
 		var mari = key == "apothecary"
 		var source = plates.room
 		if mari:
-			source = plates["mari-return" if full else "mari"]
+			source = plates.mari
 		var room = source.duplicate()
 		if mari:
 			for i in 4:
