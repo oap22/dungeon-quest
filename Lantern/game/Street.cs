@@ -86,9 +86,6 @@ public partial class Street : SatchelScreen
     {
         if (what == NotificationApplicationFocusOut) attackDown = guardDown = false;
     }
-    // Separate press/release thresholds keep analog trigger noise from repeating attacks.
-    static bool TriggerDown(float value, bool held) => value >= (held ? .25f : .55f);
-
     public override void _Input(InputEvent e)
     {
         if (e is InputEventJoypadMotion { Axis: JoyAxis.TriggerLeft } guard)

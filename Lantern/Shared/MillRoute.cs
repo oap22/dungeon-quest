@@ -23,7 +23,7 @@ public sealed class MillRoute
     double time, remainder;
     public event Action<Vector2, string, double, double, int> Footstep;
     public event Action ChangedRoom;
-    public void Update(float dt,Vector2 stick)
+    public void Update(float dt,Vector2 stick,float pace=1)
     {
         time+=dt;
         if(stick.LengthSquared()<.06f)stick=Vector2.Zero;
@@ -40,7 +40,7 @@ public sealed class MillRoute
         if(x==0 && y==0){Moving=false;remainder=0;return;}
         Facing=(y<0?"n":y>0?"s":"")+(x<0?"w":x>0?"e":"");
         double stride=x*y==0?1:Math.Sqrt(2);
-        remainder+=105*dt;
+        remainder+=StreetRun.Speed*pace*dt;
         // A render frame can be shorter than one pixel of travel. Keep
         // the previous gait until collision or a real step resolves it.
         if(remainder<stride)return;

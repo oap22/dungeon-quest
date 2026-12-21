@@ -28,10 +28,11 @@ public partial class Room
         journalRow=0;
         areaMap?.Dispose();areaMap=null;
     }
+    protected override void WeaponChanged()=>visit.Hero.CancelSwing();
     protected override void MenuVisibility(bool open)
     {
         areaMap?.Dispose();areaMap=null;
-        talk=stickHeld=false;
+        attack=talk=stickHeld=false;
         select=journalRow=0;
     }
     protected override void DrawCurrency()

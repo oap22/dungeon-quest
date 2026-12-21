@@ -183,10 +183,53 @@ public sealed class StreetRun
             float after = Fight.PushTime / Encounter.PushSeconds;
             Feet = Encounter.Inside(Feet + Fight.Push * (before * before - after * after));
         }
-        BraceAmount = Math.Clamp(BraceAmount + (Guarding(gear) ? 1 : -1) * dt * 10, 0, 1);
+        AdvancePose(dt, gear);
         StepMovement(input, use, dt, Braced(gear));
         if (queued && SwingTime == 0 && gear != null) Swing(gear);
         Fight?.Step(this, gear ?? throw new ArgumentNullException(nameof(gear)), dt);
+    }
+
+    void AdvancePose(float dt, Inventory gear)
+    {
+        BraceAmount = Math.Clamp(BraceAmount + (Guarding(gear) ? 1 : -1) * dt * 10, 0, 1);
+        SwingTime = SwingTime <= dt + .00001f ? 0 : SwingTime - dt;
+    }
+
+    // The chapter owns collision and actual distance. Use the same action clock
+    // and aiming rules without stepping the practice courtyard's movement.
+    internal void ChapterPose(Vector2 feet, int direction, bool moving, float travel,
+        float dt, Inventory gear, bool guard, Vector2 aim, bool attack)
+    {
+        Feet = feet;
+        Moving = moving;
+        Travel = travel;
+        GuardHeld = guard;
+        heading = direction * Octant;
+        if (!Braced(gear)) Facing = direction;
+        AimGuard(aim, gear);
+        if (attack) Swing(gear);
+        AdvancePose(dt, gear);
+        if (queued && SwingTime == 0) Swing(gear);
+    }
+
+    internal void Rest(int direction)
+    {
+        CancelSwing();
+        GuardHeld = Moving = false;
+        BraceAmount = 0;
+        Facing = direction;
+    }
+
+    internal bool Blocks(Vector2 towardSource, Inventory gear) =>
+        Guarding(gear) && Encounter.InArc(towardSource, Facing, .7071067f);
+
+    internal bool Hits(Vector2 delta, Inventory gear)
+    {
+        string weapon = gear.Item(Inventory.WeaponSlot);
+        bool axe = weapon == "axe";
+        float frame = 23 * SwingProgress;
+        return weapon != "" && frame >= (axe ? 10 : 8) && frame <= 14 &&
+            delta.Length() <= (axe ? 35 : 39) && Encounter.InArc(delta, SwingFacing, axe ? .45f : .60f);
     }
 
     void StepMovement(Vector2 input, bool use, float dt, bool braced)
@@ -194,7 +237,7 @@ public sealed class StreetRun
         Moving = false;
         if (Won) return;
         Clock += dt;
-        SwingTime = SwingTime <= dt + .00001f ? 0 : SwingTime - dt;
+
         messageTime -= dt;
         Village?.Step(Feet, use, dt);
         if (Village == null && Fight == null && use)

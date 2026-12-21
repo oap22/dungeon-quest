@@ -104,7 +104,9 @@ public static class ItemIcons
     {
         var art = Image.CreateEmpty(24, 24, false, Image.Format.Rgba8);
         void Dot(int x, int y, string hex) { if (hex != null) art.SetPixel(x, y, Color.FromHtml(hex)); }
-        if (id is "sword" or "axe")
+        if (id == "rusty-shield")
+            KiteShield.Paint(2, new(11, 11), 0, Dot, true);
+        else if (id is "sword" or "rusty-sword" or "axe")
         {
             bool axe = id == "axe";
             for (int y = 1; y < 23; y++) for (int x = 1; x < 23; x++)
@@ -123,6 +125,8 @@ public static class ItemIcons
                         if (along is 2 or 3 && edge <= 5) c = along == 3 ? "ffda7a" : "ab5b28";
                         if (along is 2 or 3 && edge <= 1) c = along == 3 ? "93ffea" : "198b91";
                     }
+                    if (id == "rusty-sword" && c != null && along >= 2)
+                        c = RustyGear.Blade(along, across, -1);
                     Dot(x, y, c);
                 }
         }

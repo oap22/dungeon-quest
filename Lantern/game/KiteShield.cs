@@ -14,7 +14,7 @@ static class KiteShield
     public static Vector2I Brace(int d, Vector2I hand) =>
         new(Centers[d].X, Centers[d].Y + Math.Clamp(hand.Y - Centers[d].Y, -1, 1));
 
-    public static void Paint(int d, Vector2I center, float turn, Action<int, int, string> dot)
+    public static void Paint(int d, Vector2I center, float turn, Action<int, int, string> dot, bool rusty = false)
     {
         float projection = Faces[d] + turn * 1.7f;
         int half = Math.Max(2, Mathf.RoundToInt(Math.Abs(projection)));
@@ -32,7 +32,7 @@ static class KiteShield
             int cx = center.X - Mathf.RoundToInt(y * lean);
             // Exposed side wall on the receding edge of the shield.
             dot(cx + lip * (radius + 2), center.Y + y, "191520");
-            dot(cx + lip * (radius + 1), center.Y + y, y < 0 ? "976138" : "5a342c");
+            dot(cx + lip * (radius + 1), center.Y + y, rusty ? "59332b" : y < 0 ? "976138" : "5a342c");
             for (int x = -radius; x <= radius; x++)
             {
                 int edge = radius - Math.Abs(x);
@@ -53,6 +53,7 @@ static class KiteShield
                     color = crest <= 3 ? (y < -1 ? "ffe8a4" : y == -1 ? "ffc156" : "b46b30") :
                         edge == 2 ? "412735" : u < 0 ? "3c7394" : "204361";
                 }
+                if (rusty) color = RustyGear.Shield(u, y, edge, projection < 0);
                 dot(cx + x, center.Y + y, color);
             }
         }

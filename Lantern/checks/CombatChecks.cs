@@ -19,6 +19,21 @@ static class CombatChecks
         var hero = Solo();
         void Tick(int ticks) { for (int i = 0; i < ticks; i++) hero.Step(Vector2.Zero, false, dt, gear); }
         void Check(bool value, string label) { if (!value) throw new Exception(label); }
+        gear.Slots[Inventory.WeaponSlot]="rusty-sword";
+        gear.Slots[Inventory.ShieldSlot]="rusty-shield";
+        hero.Fight.Foes[0].Enemy=hero.Feet+Vector2.UnitX*29;
+        hero.Swing(gear);
+        Tick(12);
+        Check(hero.Fight.Foes[0].Life==2.5f,"rusty strike");
+        hero=Solo();
+        Check(hero.Fight.ResolveHit(hero,gear,Vector2.UnitX,Encounter.AttackKind.Melee,1)
+            && hero.Hearts==2.5f,"rusty shield chip damage");
+        hero=Solo();
+        var bolt=new Bolt { Position=hero.Feet+Vector2.UnitX*15, Direction=-Vector2.UnitX };
+        bolt.Advance(hero.Fight,hero,gear,dt);
+        Check(bolt.ReturnDamage==.5f && bolt.Valid() && hero.Hearts==3,"weak reflection");
+        Console.WriteLine("PASS rusty loan damage, block and reflection");
+        gear=new Inventory();
         for (int i = 0; i < 8; i++)
         {
             hero = Solo();

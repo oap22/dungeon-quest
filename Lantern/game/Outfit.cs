@@ -5,9 +5,40 @@ using System.Collections.Generic;
 /// <summary>Dress the original strips at their native scale. Rebuild only on gear changes.</summary>
 sealed class Outfit
 {
+    bool IsSword => worn.Weapon is "sword" or "rusty-sword";
     public const int Width = 64; // Eight extra pixels per side for the blade.
     readonly Dictionary<(int, bool, int), Image> strips = new();
     (string Weapon, string Shield, string Clothing) worn;
+
+    public (Image strip, int pose) Pose(StreetRun run, Inventory gear, Image[] idle, Image[] jog, float clock)
+    {
+        bool striking = run.SwingTime > 0 && gear.Item(Inventory.WeaponSlot) != "";
+        int d = striking ? run.SwingFacing : run.Facing;
+        int pose = run.Moving ? (int)Math.Round(run.Travel / 1.5f) % 24 : (int)(clock * 12) % 48;
+        var source = run.Moving ? jog[d] : idle[d];
+        int brace = striking || gear.Item(Inventory.ShieldSlot) == "" ? 0 : Mathf.RoundToInt(run.BraceAmount * 3);
+        var strip = Strip(source, gear, d, run.Moving, brace);
+        if (run.Moving && brace > 0 && run.TravelDirection != d)
+        {
+            strip = GuardStep(jog, d, run.TravelDirection, pose, brace);
+            pose = 0;
+        }
+        if (striking)
+        {
+            float progress = run.SwingProgress;
+            if (run.Moving)
+            {
+                strip = Strike(idle, jog, d, true, pose, progress);
+                pose = 0;
+            }
+            else
+            {
+                strip = AttackStrip(idle, jog, d);
+                pose = Mathf.RoundToInt(progress * 23);
+            }
+        }
+        return (strip, pose);
+    }
 
     public Image Strip(Image original, Inventory gear, int facing, bool running, int brace = 0)
     {
@@ -158,7 +189,7 @@ sealed class Outfit
     readonly Image action = Image.CreateEmpty(Width, 54, false, Image.Format.Rgba8);
     public Image Strike(Image[] idle, Image[] jog, int d, bool running, int pose, float progress)
     {
-        if (worn.Weapon == "sword") return SwordStrike(idle, jog, d, running, pose, progress);
+        if (IsSword) return SwordStrike(idle, jog, d, running, pose, progress);
         // Hold the loaded shoulder and the follow-through. An axe spends
         // longer loading and takes a shorter, heavier cut than a sword.
         float load = worn.Weapon == "axe" ? .34f : .24f;
@@ -242,7 +273,7 @@ sealed class Outfit
         arm = At(brace.Lerp(hand.Shield, .22f));
         if (d == 0) arm = new Vector2I(34, arm.Y + 9);
         if (d == 4) arm = new Vector2I(17, arm.Y - 2);
-        bool kite = worn.Shield == "shield" && worn.Weapon != "axe";
+        bool kite = (worn.Shield is "shield" or "rusty-shield") && worn.Weapon != "axe";
         if (kite) arm = KiteShield.Brace(d, arm);
         if (depth > 0)
         {
@@ -253,10 +284,10 @@ sealed class Outfit
             {
                 // Keep the rim below the chin and the sword hand outside the crest.
                 arm = At(((Vector2)arm).Lerp(new Vector2(25, 24), depth / 3f));
-                if (worn.Weapon == "sword") grip.X -= depth * 2;
+                if (IsSword) grip.X -= depth * 2;
             }
         }
-        bool swordSwing = progress >= 0 && worn.Weapon == "sword";
+        bool swordSwing = progress >= 0 && IsSword;
         var key = swordSwing ? SwordPose.Sample(d, progress, grip, arm, CarryAxis(d, false, running, t).Angle()) : default;
         if (swordSwing)
         {
@@ -361,7 +392,9 @@ sealed class Outfit
                         for (int r = end - 4 + i / 10; r <= end; r++)
                         {
                             var point = At(past.Fist + ray * r);
-                            Dot(point.X, point.Y, r == end ? "fff7ce" : i < 26 ? "d3edf2" : "85acc3");
+                            Dot(point.X, point.Y, worn.Weapon == "rusty-sword"
+                                ? (r == end ? "f1dbb5" : i < 26 ? "cf9665" : "945440")
+                                : r == end ? "fff7ce" : i < 26 ? "d3edf2" : "85acc3");
                         }
                     }
                 }
@@ -433,6 +466,8 @@ sealed class Outfit
                             color = edge == 5 || along is 2 or 5 ? "24172a" : along == 4 ? "ffdf83" : "b97135";
                         if (along is 3 or 4 && edge <= 1) color = along == 4 ? "9affee" : "167693";
                     }
+                    if (color != null && worn.Weapon == "rusty-sword" && along >= 2)
+                        color = RustyGear.Blade(along, cross, lightSide);
                     if (along is 0 or 1 && edge <= 1) color = along == 1 ? "ed9956" : "8f4125";
                     if (color != null) Dot(grip.X + x, grip.Y + y, color);
                 }
@@ -443,7 +478,7 @@ sealed class Outfit
             if (worn.Shield == "") return;
             if (kite)
             {
-                KiteShield.Paint(d, arm, key.Turn, Dot);
+                KiteShield.Paint(d, arm, key.Turn, Dot, worn.Shield == "rusty-shield");
                 return;
             }
             Sleeve(false, arm);
@@ -481,7 +516,7 @@ sealed class Outfit
                 }
             }
         }
-        bool bladeBehind = progress is > .12f and < .88f ? d is 5 or 6 or 7 : d == 4 || d is 5 or 6 && worn.Weapon == "sword";
+        bool bladeBehind = progress is > .12f and < .88f ? d is 5 or 6 or 7 : d == 4 || d is 5 or 6 && IsSword;
         bool shieldBehind = d is 0 or 6 or 7;
         if (swordSwing && progress is > .13f and < .83f)
         {

@@ -85,6 +85,35 @@ public partial class Room
             _Input(new InputEventJoypadButton{Pressed=true,ButtonIndex=button});
             _Process(paused?.35:0);
         }
+        void Trigger(JoyAxis axis,float value)=>_Input(new InputEventJoypadMotion{Axis=axis,AxisValue=value});
+        void CombatFrames(int count,V move=default,V aim=default){
+            for(int i=0;i<count;i++){clock+=1f/60;StepPlayer(1f/60,move,aim);}
+        }
+        void Combat(string area){
+            var hero=visit.Hero;
+            Trigger(JoyAxis.TriggerLeft,1);
+            for(int i=0;i<8;i++){
+                var aim=new V(MathF.Cos(i*MathF.PI/4),MathF.Sin(i*MathF.PI/4));
+                CombatFrames(7,default,aim);
+                Check(hero.Facing==i && hero.Blocks(aim,Items) && !hero.Blocks(-aim,Items),"guard "+i);
+                Shot(area+"-block-"+i);
+                Trigger(JoyAxis.TriggerRight,1);
+                CombatFrames(4);
+                Check(!hero.Guarding(Items) && !hero.Hits(aim*30,Items),"windup");
+                CombatFrames(5);
+                Check(hero.Hits(aim*30,Items) && !hero.Hits(-aim*30,Items),"hit "+i);
+                Shot(area+"-strike-"+i);
+                CombatFrames(6);
+                Trigger(JoyAxis.TriggerRight,.45f);
+                Trigger(JoyAxis.TriggerRight,.8f);
+                CombatFrames(6);
+                Check(hero.Guarding(Items) && hero.SwingTime==0,"no repeated attack");
+                Trigger(JoyAxis.TriggerRight,0);
+            }
+            Trigger(JoyAxis.TriggerLeft,0);
+            CombatFrames(7);
+            Check(hero.Facing==7 && !hero.Guarding(Items),"release retains aim");
+        }
         var start=visit.Feet;
         _Input(new InputEventKey{Pressed=true,Keycode=Key.I});
         _Process(0);
@@ -146,7 +175,27 @@ public partial class Room
         Tick(1,default,true);Button(JoyButton.DpadDown);Button(JoyButton.A);
         Finish();Leave();
         Check(visit.Armed && visit.Heard.Last()==Visit.Lead.Chart,"gear");
+        // Compare identical foot pivots, from carry through recovery and brace.
+        using(var review=Image.CreateEmpty(7*64,8*54,false,Image.Format.Rgba8)){
+            review.Fill(Color.FromHtml("30384a"));
+            var standard=new Inventory();
+            standard.Equip(1);
+            for(int d=0;d<8;d++){
+                void Cell(Image strip,int pose,int column) =>
+                    review.BlendRect(strip,new(pose*64,0,64,54),new(column*64,d*54));
+                Cell(outfit.Strip(idle[d],standard,d,false),0,0);
+                Cell(outfit.Strip(idle[d],Items,d,false),0,1);
+                var cut=outfit.AttackStrip(idle,jog,d);
+                Cell(cut,5,2);Cell(cut,11,3);Cell(cut,14,4);Cell(cut,20,5);
+                Cell(outfit.Strip(idle[d],Items,d,false,3),0,6);
+            }
+            review.Resize(review.GetWidth()*2,review.GetHeight()*2,Image.Interpolation.Nearest);
+            Check(review.SavePng($"{directory}/rusty.png")==Error.Ok,"gear comparison");
+        }
+        Combat("green");
         Button(JoyButton.Start);Shot("equipped");
+        Trigger(JoyAxis.TriggerRight,1);Trigger(JoyAxis.TriggerRight,0);
+        Check(!attack,"no attack in inventory");
         Check(Items.Item(0)=="bread" && Items.Item(1)=="potion","purchase icons");
         Button(JoyButton.A);Button(JoyButton.DpadDown);Button(JoyButton.A);
         Check(Items.Item(5)=="bread","move bread");
@@ -156,7 +205,7 @@ public partial class Room
         Check(upgraded.Armed && upgraded.Gear.Item(0)=="bread" && upgraded.Gear.Item(1)=="potion","legacy gear");
         Button(JoyButton.DpadLeft);Button(JoyButton.DpadLeft);Button(JoyButton.DpadLeft);
         Button(JoyButton.X);
-        Check(visit.Armed && Items.Item(20)=="" && Items.Item(0)=="sword","loan survives unequip");
+        Check(visit.Armed && Items.Item(20)=="" && Items.Item(0)=="rusty-sword","loan survives unequip");
         Button(JoyButton.LeftShoulder);Shot("settings");
         Button(JoyButton.A);Check(fullscreen,"fullscreen setting");Button(JoyButton.A);
         Button(JoyButton.DpadDown);Button(JoyButton.DpadLeft);Check(volume==95,"volume");
@@ -170,11 +219,24 @@ public partial class Room
         Button(JoyButton.LeftShoulder);Button(JoyButton.LeftShoulder);
         for(int i=0;i<5;i++)Button(JoyButton.DpadLeft);
         Button(JoyButton.X);
-        Check(Items.Item(20)=="sword","equip");
+        Check(Items.Item(20)=="rusty-sword","equip");
         Button(JoyButton.Y);Check(System.IO.File.Exists(SlotFile(3)),"quicksave");
         Button(JoyButton.DpadDown);Button(JoyButton.X);Button(JoyButton.X);
-        Check(Items.Item(0)=="sword" && Items.Item(5)=="bread" && visit.Armed,"restore positions");
+        Check(Items.Item(0)=="rusty-sword" && Items.Item(5)=="bread" && visit.Armed,"restore positions");
         Button(JoyButton.Start);
+        Button(JoyButton.B);
+        Check(visit.Hero.SwingTime==0,"no swing while stowed");
+        Check(Items.Equip(0),"re-equip loan");
+        var oldSave=Visit.Resume(visit.Save());
+        Check(oldSave.Gear.Item(20)=="rusty-sword" && oldSave.Gear.Item(21)=="rusty-shield","loan restored");
+        Trigger(JoyAxis.TriggerLeft,1);
+        CombatFrames(10,V.UnitX,V.UnitY);
+        Check(visit.Hero.Moving && visit.Hero.Facing==2 && visit.Hero.TravelDirection==0,"strafe");
+        Shot("strafe");
+        Trigger(JoyAxis.TriggerLeft,0);
+        Button(JoyButton.B);CombatFrames(9,V.UnitX);
+        Check(visit.Hero.Moving && visit.Hero.SwingTime>0,"running attack");
+        Shot("running-attack");
         Walk(385,524);Walk(385,340);Tick(35);Shot("green");
         Walk(385,127);
         Tick(1,default,true);
@@ -225,7 +287,7 @@ public partial class Room
         Check(!m.Map && m.Room==1,"arch requires physical pickup");
         Until(s,()=>m.Y>=151);
         Check(m.Map,"chart");Shot("map");
-        Until(n,()=>m.Room==2);Shot("vault");Until(n,()=>m.Room==3);Shot("gallery");
+        Until(n,()=>m.Room==2);Shot("vault");Combat("vault");Until(n,()=>m.Room==3);Shot("gallery");Combat("gallery");
         Tick(300,n);Check(m.Room==3,"sealed");
         Button(JoyButton.Start);Button(JoyButton.RightShoulder);Shot("journal");
         Button(JoyButton.RightShoulder);Shot("chart");

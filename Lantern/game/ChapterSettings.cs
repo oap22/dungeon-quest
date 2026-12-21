@@ -51,8 +51,8 @@ public partial class Room
         TextAt(45,196,notice);
         Rim(new(255,64,183,143),"895234","241b21");
         TextAt(266,72,"CONTROLLER GUIDE",11,"ffdb99");
-        string[] controls={"Left stick    Walk","A    Interact / Confirm","B    Back","X    Equip in bag","LB / RB    Change tab","Menu    Pause / Resume"};
-        for(int i=0;i<controls.Length;i++)TextAt(266,94+17*i,controls[i]);
+        string[] controls={"Left stick    Walk","A    Interact / Confirm","B    Back / Attack","RT    Attack","LT    Guard   RS    Aim","X    Equip in bag","LB / RB    Change tab","Menu    Pause / Resume"};
+        for(int i=0;i<controls.Length;i++)TextAt(266,89+14*i,controls[i]);
         TextAt(40,225,"D-pad   Select / Adjust      LB / RB   Tabs      B   Inventory");
     }
 }

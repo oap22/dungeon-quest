@@ -7,7 +7,7 @@ public sealed partial class Visit
     public MillRoute Mill { get; } = new();
     public Inventory Gear { get; } = new() { Slots = new string[Inventory.SlotCount] };
     // Story progress tracks the loan even when the sword is in the bag.
-    public bool Armed => Array.IndexOf(Gear.Slots,"sword")>=0;
+    public bool Armed => Array.IndexOf(Gear.Slots,"rusty-sword")>=0;
     void Pack(string item)=>Gear.Slots[Array.FindIndex(Gear.Slots,0,Inventory.BagSize,string.IsNullOrEmpty)]=item;
     public string Counter=>Map switch {
         Place.Store=>Armed?"oswin-return":"oswin",Place.Bakery=>"room",Place.Apothecary=>"mari",_=>""
@@ -46,7 +46,7 @@ public sealed partial class Visit
             if(Known.HasFlag(Clue.Water)) entries.Add("Only crops fed by mill water are failing.");
             if(Known.HasFlag(Clue.Wheat)) entries.Add("Ripe wheat has nearly empty husks.");
             if(Quest)entries.Add("The stranger spoke of something older than the mill.");
-            if(Armed)entries.Add("Oswin lent me a sword and shield.");
+            if(Armed)entries.Add("Oswin lent me a rusty sword and shield.");
             if(Mill.Map)entries.Add("I found a water-stained chart.");
             if(entries.Count==0)entries.Add("Nothing recorded yet.");
             return entries.ToArray();
@@ -102,7 +102,7 @@ public sealed partial class Visit
         if(Map==Place.Store){
             if(index==2){Advance();return;}
             if(index==1 && Quest && !Armed){
-                Say("Oswin","Take this sword and shield. Bring them back when the wheel turns again.");
+                Say("Oswin","The sword and shield are rusty. Bring them back when the wheel turns again.");
                 Say(Lead.Chart);
                 pages.Enqueue(()=>{EquipLoan();Advance();});
             }

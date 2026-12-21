@@ -1,6 +1,6 @@
 # Chapter One · The Failing Harvest
 
-Open Play.command in the prepared Mac folder. Select New Game with A. Move with the left stick, interact with A and choose replies with the D-pad. Press Menu from arrival or during a conversation to pause. LB and RB switch tabs. B goes back.
+Open Play.command in the prepared Mac folder. Select New Game with A. Move with the left stick, interact with A and choose replies with the D-pad. With the sword equipped, tap RT or B to attack. Hold LT with a shield equipped and aim with the right stick while moving independently. Press Menu from arrival or during a conversation to pause. LB and RB switch tabs. B goes back.
 
 - Inventory shows the chapter's coins, purchases, chart and equipment. A picks up or places an item. X equips or unequips it.
 - Journal groups discovered clues by chapter and speaker. Browse with the D-pad.

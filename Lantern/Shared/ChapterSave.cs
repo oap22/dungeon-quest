@@ -14,8 +14,12 @@ public sealed partial class Visit
     public string Save()
     {
         if(!CanSave)throw new InvalidOperationException("Wait for the scene to finish");
+        // Keep version 1 loan IDs readable by the earlier playtest.
+        var items=Array.ConvertAll(Gear.Slots,id=>id switch {
+            "rusty-sword"=>"sword","rusty-shield"=>"shield",_=>id
+        });
         return JsonSerializer.Serialize(new State(1,Map,Feet.X,Feet.Y,Facing,entered,
-            Known,Quest,Armed,Coins,Bread,Potion,Mill.Capture(),heard.ToArray(),MetPip,Gear.Slots));
+            Known,Quest,Armed,Coins,Bread,Potion,Mill.Capture(),heard.ToArray(),MetPip,items));
     }
     public static Visit Resume(string json)
     {
@@ -40,19 +44,23 @@ public sealed partial class Visit
         if(v.Mill.Map)v.Pack("map");
         // Old saves use the placements above. New ones must contain exactly those items.
         if(s.Items!=null){
+            // Before the loan had its own art, saves used the practice IDs.
+            for(int i=0;i<s.Items.Length;i++)
+                if(s.Items[i] is "sword" or "shield")s.Items[i]="rusty-"+s.Items[i];
             var saved=new Inventory { Slots=s.Items };
             if(!saved.Valid() || !saved.Slots.Order().SequenceEqual(v.Gear.Slots.Order()))
                 throw new InvalidDataException("Invalid chapter inventory");
             v.Gear.Slots=s.Items;
         }
+        v.RestHero();
         v.Follow(1);
         return v;
     }
 
     void EquipLoan()
     {
-        Gear.Slots[Inventory.WeaponSlot]="sword";
-        Gear.Slots[Inventory.ShieldSlot]="shield";
+        Gear.Slots[Inventory.WeaponSlot]="rusty-sword";
+        Gear.Slots[Inventory.ShieldSlot]="rusty-shield";
         Gear.Slots[Inventory.ClothingSlot]="cloak";
     }
 }

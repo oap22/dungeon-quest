@@ -22,6 +22,9 @@ public abstract partial class SatchelScreen : Node2D
     protected virtual string Description(string id)=>Inventory.Description(id);
     protected virtual Page[] Tabs=>PracticeTabs;
     static readonly Page[] PracticeTabs={Page.Inventory,Page.Saves,Page.Map};
+    // Separate press/release thresholds keep analog trigger noise from repeating attacks.
+    protected static bool TriggerDown(float value, bool held) => value >= (held ? .25f : .55f);
+
     protected static bool Button(InputEvent e, JoyButton pad, Key key) =>
         e is InputEventJoypadButton j && j.Pressed && j.ButtonIndex == pad ||
         e is InputEventKey k && k.Pressed && !k.Echo && k.Keycode == key;

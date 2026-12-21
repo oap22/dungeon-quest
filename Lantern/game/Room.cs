@@ -11,7 +11,12 @@ public partial class Room : SatchelScreen
     ImageTexture screen;
     int cx,cy;
     float clock;
-    bool talk, stickHeld;
+    readonly Image[] idle=new Image[8], jog=new Image[8];
+    bool talk, stickHeld, attackDown, guardDown, attack;
+    public override void _Notification(int what)
+    {
+        if(what==NotificationApplicationFocusOut)attackDown=guardDown=attack=false;
+    }
     int select;
     public override void _Ready()
     {
@@ -21,8 +26,12 @@ public partial class Room : SatchelScreen
         foreach(var key in terrain.Concat(new[]{"west","east","shade","yard"}))Load(key,root+key+".png");
         var town=root+"../";
         foreach (var id in "01 02 03 04 05 06 07 08 09 12 13 14 15 16".Split()) Load(id,town+"town/"+id+".png");
-        foreach (var d in "n e s w".Split())
+        foreach (var d in Visit.Directions)
             foreach (var mode in new[]{"run-","idle-"}) Load(mode+d,town+mode+d+".png");
+        for(int i=0;i<8;i++){
+            idle[i]=art["idle-"+Visit.Directions[i]];
+            jog[i]=art["run-"+Visit.Directions[i]];
+        }
         Load("tree",town+"town/tree.png");
         PrepareLeaves("tree",new(0,0,64,80));
         PrepareLeaves("west",new(0,0,200,190));
@@ -55,12 +64,25 @@ public partial class Room : SatchelScreen
     }
     public override void _Input(InputEvent e)
     {
+        if(e is InputEventJoypadMotion trigger){
+            if(trigger.Axis==JoyAxis.TriggerLeft){
+                guardDown=TriggerDown(trigger.AxisValue,guardDown);
+                return;
+            }
+            if(trigger.Axis==JoyAxis.TriggerRight){
+                bool down=TriggerDown(trigger.AxisValue,attackDown);
+                if(down && !attackDown && !titleActive && !paused && !visit.Locked)attack=true;
+                attackDown=down;
+                return;
+            }
+        }
         if(titleActive){TitleInput(e);return;}
         if(Button(e,JoyButton.Start,Key.Escape) || e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.I}){
             if(!visit.Transitioning)Pause(!paused || closing);
             return;
         }
         if(paused){if(!closing)MenuInput(e);return;}
+        if(!visit.Locked && Button(e,JoyButton.B,Key.Space)){attack=true;return;}
         if (e is InputEventKey {Pressed:true,Echo:false} k)
         {
             if(k.Keycode==Key.Up || k.Keycode==Key.W)select=-1;
@@ -93,11 +115,22 @@ public partial class Room : SatchelScreen
             if(!stickHeld && Math.Abs(axis)>.6f){select=Math.Sign(axis);stickHeld=true;}
             if(Math.Abs(axis)<.35f)stickHeld=false;
         }
-        visit.Step(dt,move,talk,select);
+        V aim=pads.Count==0?V.Zero:new(Input.GetJoyAxis(pads[0],JoyAxis.RightX),Input.GetJoyAxis(pads[0],JoyAxis.RightY));
+        StepPlayer(dt,move,aim);
         select=0;talk=false;
         clock+=dt;
         Checkpoint(dt);
         Render(); screen.Update(frame);
+    }
+    void StepPlayer(float dt,V move,V aim)
+    {
+        visit.Step(dt,move,talk,select,attack,guardDown || Input.IsKeyPressed(Key.Shift),aim);
+        attack=false;
+    }
+    void DrawEquipped(int x,int y)
+    {
+        var (strip,pose)=outfit.Pose(visit.Hero,visit.Gear,idle,jog,clock);
+        frame.BlendRect(strip,new(pose*Outfit.Width,0,Outfit.Width,54),new(x-Outfit.Width/2,y-47));
     }
     void Stamp(string key,int x=0,int y=0,Rect2I? crop=null)
     {
@@ -181,7 +214,7 @@ public partial class Room : SatchelScreen
         cx=(int)Math.Round(visit.Camera.X); cy=(int)Math.Round(visit.Camera.Y);
         if(visit.Map==Visit.Place.Mill){
             cx=cy=0;
-            (mill??=new Mill(visit)).Render(frame);
+            (mill??=new Mill(visit,DrawEquipped)).Render(frame);
         }
         else if(visit.Counter!="")Counter();
         else if(visit.Map==Visit.Place.Inn)Interior();

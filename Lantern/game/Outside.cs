@@ -26,10 +26,7 @@ public partial class Room
         int x=(int)Math.Round(visit.Feet.X-visit.Camera.X)+cx;
         int y=(int)Math.Round(visit.Feet.Y-visit.Camera.Y)+cy;
         if(visit.Armed){
-            var strip=outfit.Strip(art[(visit.Moving?"run-":"idle-")+visit.Facing],visit.Gear,
-                visit.Facing switch {"e"=>0,"s"=>2,"w"=>4,_=>6},visit.Moving);
-            int pose=visit.Moving?(int)(visit.Distance/1.5f)%24:(int)(clock*12)%48;
-            frame.BlendRect(strip,new(pose*64,0,64,54),new(x-cx-32,y-cy-47));
+            DrawEquipped(x-cx,y-cy);
             return;
         }
         Actor((visit.Moving?"run-":"idle-")+visit.Facing,x,y,0,

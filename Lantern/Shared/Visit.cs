@@ -135,7 +135,36 @@ public sealed partial class Visit
         };
         Camera=Vector2.Lerp(Camera,target,weight);
     }
-    public void Step(float dt,Vector2 input,bool talk,int select=0)
+    public StreetRun Hero { get; } = new();
+    internal static readonly string[] Directions="e se s sw w nw n ne".Split();
+    int travelDirection;
+    internal void RestHero()
+    {
+        travelDirection=Array.IndexOf(Directions,Map==Place.Mill?Mill.Facing:Facing);
+        Hero.Rest(travelDirection);
+    }
+
+    public void Step(float dt,Vector2 input,bool talk,int select=0,
+        bool attack=false,bool guard=false,Vector2 aim=default)
+    {
+        bool busy=Locked || !Armed || (Map==Place.Mill && Mill.PushPose>=0);
+        Hero.GuardHeld=guard && !busy;
+        Explore(dt,input,talk,select,Hero.Braced(Gear)?StreetRun.GuardSpeed:1);
+        bool mill=Map==Place.Mill;
+        if(busy || Locked || (mill && Mill.PushPose>=0)){RestHero();return;}
+        // Centering both sticks after aiming retains the last facing.
+        if(input.LengthSquared()<.04f)travelDirection=Hero.Facing;
+        else if(mill)travelDirection=Array.IndexOf(Directions,Mill.Facing);
+        else if(input.LengthSquared()>=.04f){
+            float angle=MathF.Atan2(input.Y,input.X)*4/MathF.PI;
+            if(!Hero.Moving || Math.Abs(Math.IEEERemainder(angle-travelDirection,8))>.58)
+                travelDirection=((int)MathF.Round(angle)+8)%8;
+        }
+        Hero.ChapterPose(mill?new(Mill.X,Mill.Y):Feet,travelDirection,mill?Mill.Moving:Moving,
+            mill?(float)Mill.Distance:Distance,dt,Gear,guard,aim,attack);
+    }
+
+    void Explore(float dt,Vector2 input,bool talk,int select,float pace)
     {
         if(Transitioning){
             travelTime=Math.Max(0,travelTime-dt);
@@ -144,7 +173,7 @@ public sealed partial class Visit
         }
         if(Map==Place.Mill){
             bool hadChart=Mill.Map;
-            Mill.Update(dt,input);
+            Mill.Update(dt,input,pace);
             if(!hadChart && Mill.Map)Pack("map");
             if(Mill.ChangingRoom)Transfer(Map,Feet,Facing);
             else if(Mill.Leaving){
@@ -193,7 +222,7 @@ public sealed partial class Visit
             float ax=Math.Abs(input.X),ay=Math.Abs(input.Y);
             bool horizontal=Facing is "e" or "w" ? ax*1.18f>ay : ax>ay*1.18f;
             Facing=horizontal?input.X>0?"e":"w":input.Y>0?"s":"n";
-            var delta=Vector2.Normalize(input)*(dt*92);
+            var delta=Vector2.Normalize(input)*(dt*92*pace);
             var previous=Feet;
             Move(new(Feet.X+delta.X,Feet.Y));
             Move(new(Feet.X,Feet.Y+delta.Y));

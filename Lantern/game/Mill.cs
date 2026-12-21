@@ -6,8 +6,7 @@ partial class Mill
 {
     readonly Dictionary<string,Image> art = new();
     readonly MillRoute route;
-    readonly Inventory gear;
-    readonly Outfit outfit=new();
+    readonly Action<int,int> drawHero;
     Image vault, gallery;
     Image Art(string file)
     {
@@ -18,10 +17,10 @@ partial class Mill
         return art[file] = img;
     }
 
-    public Mill(Visit visit)
+    public Mill(Visit visit,Action<int,int> drawHero)
     {
         route=visit.Mill;
-        gear=visit.Gear;
+        this.drawHero=drawHero;
         var flour=Art("mill/flour");
         boots=new(PuddleAt,(x,y)=>flour.GetPixel(x,y).R>.5f);
         route.Footstep+=(p,d,a,b,t)=>boots.Step(new((int)p.X,(int)p.Y),d,a,b,t);
@@ -217,17 +216,9 @@ partial class Mill
             for(int x=-w;x<=w;x++)
                 img.SetPixel(px+x,py+y,img.GetPixel(px+x,py+y).Darkened(.4f));
         }
-        int direction=Array.IndexOf(Directions,route.Facing);
-        bool moving=route.Moving;
-        var hero=outfit.Strip(Art((moving?"run-":"idle-")+route.Facing),gear,direction,moving);
-        int width=Outfit.Width;
-        int pose=moving?(int)Math.Round(route.Distance/1.5)%24:f/2%48;
-        if(route.PushPose>=0){
-            hero=Art("mill/push");
-            width=48;
-            pose=route.PushPose;
-        }
-        img.BlendRect(hero,new(pose*width,0,width,54),new(px-width/2,py-47));
+        if(route.PushPose>=0)
+            img.BlendRect(Art("mill/push"),new(route.PushPose*48,0,48,54),new(px-24,py-47));
+        else drawHero(px,py);
         if (route.Room==0) boots.Draw(img,f,Vector2I.Zero,true);
         if (route.Room==-1)
         {
@@ -239,5 +230,4 @@ partial class Mill
             }
         }
     }
-    static readonly string[] Directions="e se s sw w nw n ne".Split();
 }

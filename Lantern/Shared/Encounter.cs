@@ -133,12 +133,10 @@ public sealed class Encounter
         var direction = distance > .001f ? delta / distance : Vector2.UnitX;
         string weapon = gear.Item(Inventory.WeaponSlot);
         bool axe = weapon == "axe";
-        float frame = 23 * hero.SwingProgress;
-        if (!foe.HitThisSwing && weapon != "" && frame >= (axe ? 10 : 8) && frame <= 14 &&
-            distance <= (axe ? 35 : 39) && InArc(delta, hero.SwingFacing, axe ? .45f : .60f))
+        if (!foe.HitThisSwing && hero.Hits(delta, gear))
         {
             foe.HitThisSwing = true;
-            Damage(foe, direction, 1, axe ? 16 : 6, axe);
+            Damage(foe, direction, weapon == "rusty-sword" ? .5f : 1, axe ? 16 : 6, axe);
             if (foe.Life == 0) return;
             delta = foe.Enemy - hero.Feet;
             distance = delta.Length();
@@ -210,9 +208,9 @@ public sealed class Encounter
     {
         if (Impact > 0 || hero.Hearts == 0) return false;
         string shield = gear.Item(Inventory.ShieldSlot);
-        Blocked = hero.Guarding(gear) && InArc(towardSource, hero.Facing, .7071067f);
+        Blocked = hero.Blocks(towardSource, gear);
         float fraction = !Blocked ? 1 : kind == AttackKind.Projectile ? 0 :
-            shield == "shield" ? .125f : .25f;
+            shield switch { "rusty-shield" => .5f, "shield" => .125f, _ => .25f };
         Impact = ProtectionSeconds;
         GuardFacing = hero.Facing;
         if (Blocked) HitStop = .045f;

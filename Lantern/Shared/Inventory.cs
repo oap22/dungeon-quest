@@ -64,7 +64,7 @@ public sealed class Inventory
     }
 
     // Stable order regardless of where the player moved an item in the bag.
-    static readonly string[] WeaponOrder = { "sword", "axe" };
+    static readonly string[] WeaponOrder = { "sword", "axe", "rusty-sword" };
 
     public bool CycleWeapon(int direction)
     {
@@ -96,6 +96,8 @@ public sealed class Inventory
     sealed record Definition(string Name, string Description, int Slot = -1);
     static readonly Dictionary<string, Definition> Catalog = new()
     {
+        ["rusty-sword"] = new("Rusty sword", "Pitted edge. Half damage.", WeaponSlot),
+        ["rusty-shield"] = new("Rusty shield", "Stops half of melee damage.", ShieldSlot),
         ["sword"] = new("Sword", "A balanced blade for the road.", WeaponSlot),
         ["axe"] = new("Axe", "A heavy axe with a broad edge.", WeaponSlot),
         ["shield"] = new("Shield", $"1/8 melee. Reflects {Bolt.OakDamage}.", ShieldSlot),

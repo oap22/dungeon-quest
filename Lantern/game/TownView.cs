@@ -148,31 +148,7 @@ public partial class Street
     readonly Outfit outfit = new();
     void DrawHero()
     {
-        bool striking = run.SwingTime > 0 && gear.Item(Inventory.WeaponSlot) != "";
-        int d = striking ? run.SwingFacing : run.Facing;
-        int pose = run.Moving ? (int)Math.Round(run.Travel / 1.5f) % 24 : (int)(run.Clock * 12) % 48;
-        var source = run.Moving ? jog[d] : idle[d];
-        int brace = striking || gear.Item(Inventory.ShieldSlot) == "" ? 0 : Mathf.RoundToInt(run.BraceAmount * 3);
-        var strip = outfit.Strip(source, gear, d, run.Moving, brace);
-        if (run.Moving && brace > 0 && run.TravelDirection != d)
-        {
-            strip = outfit.GuardStep(jog, d, run.TravelDirection, pose, brace);
-            pose = 0;
-        }
-        if (striking)
-        {
-            float progress = run.SwingProgress;
-            if (run.Moving)
-            {
-                strip = outfit.Strike(idle, jog, d, true, pose, progress);
-                pose = 0;
-            }
-            else
-            {
-                strip = outfit.AttackStrip(idle, jog, d);
-                pose = Mathf.RoundToInt(progress * 23);
-            }
-        }
+        var (strip, pose) = outfit.Pose(run, gear, idle, jog, run.Clock);
         if (run.Fight?.Impact > 0 && run.Hearts > 0)
         {
             // Tint a single copied cell so cached gear and the ground never flash.

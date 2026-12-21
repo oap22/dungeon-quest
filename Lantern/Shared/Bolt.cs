@@ -8,13 +8,13 @@ public sealed class Bolt
     // Snapshot the shield at impact. Swapping gear cannot upgrade a shot in flight.
     public float ReturnDamage;
     internal bool Reflected => ReturnDamage > 0;
-    internal const float OakDamage = 1.5f, BucklerDamage = 1;
+    internal const float OakDamage = 1.5f, BucklerDamage = 1, RustyDamage = .5f;
     // In-flight returns in older saves retain the damage locked in at contact.
     internal bool OakReturn => ReturnDamage is OakDamage or 3;
     const float IncomingSpeed = 126, ReturnSpeed = 185;
 
     internal bool Valid() => Encounter.Inside(Position) == Position &&
-        MathF.Abs(Direction.LengthSquared() - 1) < .001f && ReturnDamage is 0 or BucklerDamage or OakDamage or 2 or 3;
+        MathF.Abs(Direction.LengthSquared() - 1) < .001f && ReturnDamage is 0 or RustyDamage or BucklerDamage or OakDamage or 2 or 3;
 
     internal void Advance(Encounter room, StreetRun hero, Inventory gear, float dt)
     {
@@ -37,7 +37,9 @@ public sealed class Bolt
                 float angle = hero.Facing * MathF.PI / 4;
                 Direction = new(MathF.Cos(angle), MathF.Sin(angle));
                 Position = Encounter.Inside(hero.Feet + Direction * 14);
-                ReturnDamage = gear.Item(Inventory.ShieldSlot) == "shield" ? OakDamage : BucklerDamage;
+                ReturnDamage = gear.Item(Inventory.ShieldSlot) switch {
+                    "shield" => OakDamage, "rusty-shield" => RustyDamage, _ => BucklerDamage
+                };
                 return;
             }
             foreach (var foe in room.Foes)
