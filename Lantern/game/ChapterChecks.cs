@@ -124,7 +124,7 @@ public partial class Room
         Button(JoyButton.B);
         Button(JoyButton.B);
         Tick(300);Shot("bridge");
-        Check(visit.Locked && visit.Speaker=="Bram" && visit.MetPip,"automatic bridge opening");
+        Check(visit.Locked && visit.Speaker=="Bram" && !visit.MetPip,"automatic bridge opening");
         Button(JoyButton.X);Check(!paused,"X unbound");
         string greeting=visit.Line;
         Button(JoyButton.Start);Check(paused,"Menu opens inventory");Button(JoyButton.B);
@@ -139,7 +139,7 @@ public partial class Room
         Tick(110);Shot("greeting");
         Check(visit.Scene==Visit.Beat.Greeting && visit.Speaker=="Nella","Nella greets traveller");
         Finish();
-        Check(visit.Heard.Count==0 && visit.Scene==Visit.Beat.Free,"opening complete");
+        Check(visit.Heard.Count==0 && visit.Scene==Visit.Beat.Free && visit.Notes[0].Contains("half the usual bread"),"opening complete");
         Walk(470,235);Tick(1,default,true);
         Check(visit.Speaker=="Pip","optional Pip conversation after opening");
         Finish();
@@ -166,10 +166,53 @@ public partial class Room
         Check(visit.Scene==Visit.Beat.Approach && visit.Moving && visit.Feet.Y is >138 and <254,"approach");
         Tick(100);Shot("bar");
         Check(!visit.Locked && visit.Feet.Y==138 && visit.Heard.Count==0 && visit.Target=="Bram","wait for A");
-        Use("Bram");
+        var bar=visit.Camera;
+        var atBar=visit.Feet;
+        Tick(1,default,true);Shot("Bram");
+        Tick(1,default,true);
+        Check(visit.Options.Length==3,"Bram choices");
+        Tick(1,default,true);Tick(1,default,true);
+        Check(visit.Line==Visit.Source(Visit.Lead.Window).Text && visit.Camera==bar,"window clue before pan");
+        Shot("window-clue");
+        Tick(1,default,true);
+        Check(visit.Scene==Visit.Beat.Look && visit.Line=="","pan after Bram");
+        Tick(40,V.UnitX);
+        Check(visit.Camera.X>bar.X && visit.Camera.X<192 && visit.Feet==atBar,"pan across tavern");
+        Shot("pan-out");
+        Button(JoyButton.Start);
+        var pausedCamera=visit.Camera;
+        _Process(.25);
+        Check(paused && visit.Camera==pausedCamera,"pause pan");
+        Button(JoyButton.B);
+        Tick(55,V.UnitX);
+        Check(visit.Scene==Visit.Beat.Hold && visit.Camera==new V(192,0) && !visit.CanSave,"hold at window");
+        Shot("window");
+        for(int y=59;y<=62;y++)for(int x=407;x<=409;x++)
+            Check(frame.GetPixel(x,y).ToHtml(false)=="060713","hood visible at window");
+        Tick(80,V.UnitX);
+        Check(visit.Scene==Visit.Beat.Hold,"let the shot linger");
+        Tick(50,V.UnitX);Shot("pan-back");
+        Check(visit.Scene==Visit.Beat.Return && visit.Camera.X>bar.X && visit.Camera.X<192,"pan back");
+        Finish();Shot("bar-return");
+        Check(visit.Camera==bar && visit.Feet==atBar && visit.Target=="Bram","return control at bar");
+        Tick(1,default,true);Tick(1,default,true);
+        Check(!visit.Locked && visit.Camera==bar && visit.Heard.Count==1,"no repeat pan");
         Walk(240,347);Use("Door");Use("Tavern");
         Check(visit.Feet.Y==254 && !visit.Locked,"no repeat wave after greeting");
-        Walk(240,300);Walk(600,300);Walk(600,138);Tick(30);Shot("booth");Use("Stranger");
+        Walk(240,300);Walk(600,300);Walk(600,138);Tick(30);Shot("booth");
+        Check(visit.Target=="Stranger","booth interaction");
+        Tick(1,default,true);Shot("Stranger");
+        Tick(1,default,true);
+        Check(visit.Options.Length==3,"stranger choices");
+        for(int i=0;i<15 && visit.Line!="";i++)Tick(1,default,true);
+        Check(visit.Scene==Visit.Beat.Depart && visit.StrangerFeet==new V(600,103),"rise from booth");
+        for(int i=1;i<=550 && visit.Scene==Visit.Beat.Depart;i++){
+            var previous=visit.StrangerFeet;
+            Tick();
+            if(visit.Scene!=Visit.Beat.Depart)break;
+            Check(V.Distance(previous,visit.StrangerFeet)<2,"continuous departure");
+            if(i==22 || i==171 || i==417)Shot("departure-"+i);
+        }
         Check(visit.Quest && !visit.Armed,"quest");
         Check(visit.Heard.SequenceEqual(new[]{Visit.Lead.Window,Visit.Lead.Mill,Visit.Lead.Weapon}),"key dialogue");
         _Input(new InputEventKey{Pressed=true,Keycode=Key.J});
@@ -191,7 +234,11 @@ public partial class Room
             Check(visit.Line=="","wait to talk");
         }
         void Leave(){Walk(240,220);Use("Door");}
-        Shop("Bakery",202,170);Use("Nella");Leave();
+        Shop("Bakery",202,170);
+        Check(visit.Target=="Nella","bread counter");
+        Tick(1,default,true);Tick(1,default,true);
+        Check(visit.HandingBread && visit.Bread==1,"bakery handoff");
+        Shot("bread-handoff");Finish();Leave();
         Check(visit.Heard.Count==3,"skip sales");
         Walk(166,313);Use("Nella");
         Walk(191,329);Walk(385,350);Walk(586,350);Walk(586,286);Shop("Apothecary",214,161);Use("Mari");Leave();
@@ -336,6 +383,7 @@ public partial class Room
         OpenTitle();TitleRows(true);
         Check(rows.Exists(r=>r.Index==4) && rows.Exists(r=>r.Index==7),"manual saves on title");
         PaintTitle();Shot("slots");
+        GD.Print("PASS bridge, splash, greeting, wave, walk-up, window pan, hold, return and departure");
         GD.Print("PASS Chapter from title through stranger, shops, mill, sluice, map, Vault, Gallery, save and return");
         GetTree().Quit();
     }

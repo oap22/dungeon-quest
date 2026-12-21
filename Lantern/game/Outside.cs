@@ -103,6 +103,17 @@ public partial class Room
             if(visit.Feet.Y>=254-lift)Hero();
         }else{
             Stamp("meadow");Trees(false,bridge);
+            // Moving highlights on the water below the docks.
+            if(cy+270>586)for(int i=0;i<180;i++){
+                int y=586+i*29%49;
+                int x=45+i*163%704;
+                if(x<302 || y<594)continue;
+                x+=(int)MathF.Round(3*MathF.Sin(i+clock*MathF.Tau/4))-cx;
+                y-=cy;
+                if(y<0 || y>=270)continue;
+                for(int j=Math.Max(0,x);j<Math.Min(x+6,480);j++)
+                    frame.SetPixel(j,y,frame.GetPixel(j,y).Lightened(.13f));
+            }
             // Draw in foot-height order when passing behind someone.
             bool drawn=false;
             void Before(int y){

@@ -25,7 +25,7 @@ LANTERN_CHAPTER_TEST="$PWD/shots/chapter" ./Play.command --headless --quit-after
 LANTERN_TITLE_TEST=yes ./Play.command --headless --quit-after 3
 ```
 
-Check the PASS lines. The chapter check drives shared movement through the route, attempts to bypass the map, saves in the gallery and returns to the green. Both checks use temporary saves. Keep the campaign and its captures outside training.
+Check the PASS lines. The chapter check verifies the bridge arrival, splash, greeting, bar wave and walk-up, window pan and return, and stranger departure in order. It also drives shared movement through the route, attempts to bypass the map, saves in the gallery and returns to the green. Both checks use temporary saves. Keep the campaign and its captures outside training.
 
 ## Separate town practice scene
 

@@ -4,7 +4,7 @@ using System.Numerics;
 public sealed partial class Visit
 {
     public enum Place { Bridge, Green, Inn, Mill, Store, Bakery, Apothecary }
-    public enum Beat { Arrival, Splash, NellaApproach, Greeting, Part, Free, Wave, Approach, Depart }
+    public enum Beat { Arrival, Splash, NellaApproach, Greeting, Part, Free, Wave, Approach, Look, Hold, Return, Depart }
     public Place Map { get; private set; }
     public Beat Scene { get; private set; }
     public Vector2 Feet { get; private set; }=new(53,235);
@@ -86,6 +86,9 @@ public sealed partial class Visit
         };
         Transfer(Place.Green,outside,"s");
     }
+    // Bram can be approached from either side. Return to the actual dialogue frame.
+    Vector2 barCamera;
+    static readonly Vector2 WindowCamera=new(192,0);
     void Enter()=>Transfer(Place.Inn,new(240,254),"n");
     void Exit()=>Transfer(Place.Bridge,new(544,226),"s");
     static float Ease(float t){t=Math.Clamp(t,0,1);return t*t*(3-2*t);}
@@ -223,6 +226,17 @@ public sealed partial class Visit
             case Beat.Approach:
                 Move(new(240,Math.Max(138,Feet.Y-dt*65)));
                 if(Feet.Y<=138){Moving=false;Next(Beat.Free);}
+                return;
+            case Beat.Look:
+                Camera=Vector2.Lerp(barCamera,WindowCamera,Ease(Time/1.35f));
+                if(Time>=1.35f)Next(Beat.Hold);
+                return;
+            case Beat.Hold:
+                if(Time>=1.7f)Next(Beat.Return);
+                return;
+            case Beat.Return:
+                Camera=Vector2.Lerp(WindowCamera,barCamera,Ease(Time/1.35f));
+                if(Time>=1.35f)Next(Beat.Free);
                 return;
             case Beat.Depart:
                 var focus=Vector2.Clamp(StrangerFeet-new Vector2(240,138),new(0,0),new(192,120));

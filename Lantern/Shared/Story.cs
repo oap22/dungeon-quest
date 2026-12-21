@@ -13,6 +13,7 @@ public sealed partial class Visit
         Place.Store=>Armed?"oswin-return":"oswin",Place.Bakery=>"room",Place.Apothecary=>"mari",_=>""
     };
     public int Coins { get; private set; }=3;
+    public bool HandingBread {get;private set;}
     public int Bread { get; private set; }
     public bool Potion { get; private set; }
     void GoUpstream()=>Transfer(Place.Mill,new(297,227),"n");
@@ -42,6 +43,8 @@ public sealed partial class Visit
     public string[] Notes {
         get {
             var entries=new List<string>();
+            if(MetPip)
+                entries.Add("Nella brought only half the usual bread to the inn.");
             if(Known.HasFlag(Clue.Bread)) entries.Add("The same grain yields half the flour.");
             if(Known.HasFlag(Clue.Water)) entries.Add("Only crops fed by mill water are failing.");
             if(Known.HasFlag(Clue.Wheat)) entries.Add("Ripe wheat has nearly empty husks.");
@@ -64,6 +67,7 @@ public sealed partial class Visit
     });
     void Advance()
     {
+        HandingBread=false;
         Line=Speaker="";
         Selected=0;
         Options=Array.Empty<Reply>();
@@ -102,6 +106,7 @@ public sealed partial class Visit
         if(Map==Place.Store){
             if(index==2){Advance();return;}
             if(index==1 && Quest && !Armed){
+                Say("Oswin","Nothing grows right downstream anymore. Find out what happened to our water.");
                 Say("Oswin","The sword and shield are rusty. Bring them back when the wheel turns again.");
                 Say(Lead.Chart);
                 pages.Enqueue(()=>{EquipLoan();Advance();});
@@ -110,7 +115,7 @@ public sealed partial class Visit
         if(index==0 && Counter is "room" or "mari"){
             Pack(Counter=="room"?"bread":"potion");
             Coins--;
-            if(Counter=="room")Bread++;else Potion=true;
+            if(Counter=="room"){Bread++;HandingBread=true;}else Potion=true;
         }
         string answer=Options[index].Answer;
 
@@ -121,11 +126,11 @@ public sealed partial class Visit
     public bool MetPip {get;private set;}
     void Outside()
     {
-        MetPip=true;
         Say("Bram","Pip! Other way. You're soaking my customers.");
         pages.Enqueue(()=>Next(Beat.Splash));
         Say("Nella","I'm afraid that's all I've got for you today.");
         Say("Bram","Half a basket? You've been eating them on the way over again?");
+        pages.Enqueue(()=>{MetPip=true;Advance();});
         Say("Nella","I wish. Father's barely brought in enough grain to keep the ovens going.");
         Say("Bram","Another poor harvest?");
         Say("Nella","Worse than the last.");
@@ -209,6 +214,7 @@ public sealed partial class Visit
         Say("Bram","Come in, come in, leave the rain on the mat. Ha ha ha!");
         Choose("Bram","What brings you to our little corner of the kingdom?");
         Say(Lead.Window);
+        pages.Enqueue(()=>{barCamera=Camera;Next(Beat.Look);});
         Advance();
     }
 }
