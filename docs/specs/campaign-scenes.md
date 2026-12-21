@@ -1,0 +1,184 @@
+# Campaign scene and encounter direction
+
+Companion to the [campaign decisions Q1–22](2026-12-21-campaign-loop.md). Read both. These beats elaborate the player experience and supply reference dialogue. Keep the reveals, character intentions and recurring lines. Tune timing, wording, enemy counts, caps and room dimensions in play. An arrow below describes travel or an encounter sequence. Preserve backtracking, shortcuts and optional detours. Details described as proposals still need a design call before becoming hard dependencies.
+
+## I · The Failing Harvest
+
+Follow the [opening](opening.md) and keep the actual opening cast, including Oswin and Mari. The title always looks onto Willowbrook at the saved story state. Fade to black, keep rain audible, walk in unarmed through the forest and over the bridge, then give control back. Bram waves once in the Willow & Wheat. Approach the counter, pan to the stranger at normal village scale and return control. The adventurer seeks adventure. The stranger promises treasure and power. Oswin’s rusty sword and waterways lead send them upstream. Learn about empty grain heads, Nella’s flour and the sick irrigation channel through optional encounters. Leave the village green open and peaceful, with harvest carts, docks, shops, children and active fields.
+
+Stage the original puddle gag so the ending can echo it. “Pip! Other way. You're soaking my customers.” He turns around and jumps into the same puddle. Give the player freedom to watch, talk or leave. Hide a small white stag carving among everyday village details.
+
+**Mill road.** Aim for two to three minutes of first exploration with a following camera. Wheat, scarecrows, butterflies and fences lead to shallows with one River Crab. Add a pair or trio in the willow grove, a fishing spot, an optional chest behind trees, a fallen cart and a sightline to the waterfall cave. Teach projectile avoidance on the footbridge with a Gloamwing. Approach dead grass, broken fences, overturned carts, dirtier water and silence. Keep the river beside the path. The same route must support the missing-boy quest, the silent seventh return and late Tidehook access.
+
+**Below the mill.** Preserve the chart challenge, current room transitions and Gloam Gallery. Let small crabs teach snap range, flying moths teach reflection and an armored Mudbell plus two crabs test crowd spacing around flooded machinery. Hide Rootlings in sanctuary roots. At Aldren’s altar show water drawing through channels into his ribs. Antlers wrench free from the ceiling. Hoof scrapes, rearing, ripples and amber antlers warn of each move. Keep the last bow silent. The renewed mill solves the harvest crisis permanently.
+
+**First return.** Birds return. Let the player walk past the now-working mill, harvest carts, busy merchants, Nella’s bread and Bram joining Pip in heavier rain. In the booth the stranger says “One of seven. Although I imagine the people here have long forgotten what they are.” He claims the relics open the castle to stop a spell. Unfold the regional map. Bram offers a free stay. One figure down, a sound beneath stone and thunder. Morning reveals the lowered drawbridge and the crossroads.
+
+## II · Beyond the River
+
+Both settlements show older signs of struggle, such as mossy graves, old barricades and abandoned homes. The player should wonder how long this has been happening. Take either road first. Finishing a sibling region must change the next guardian even after an earlier visit.
+
+### Whispering Weald
+
+Mossroad → Elderhollow → Deepwood → Silent Grove → Elder Sanctum. Rain drips through giant leaves. Use luminous turquoise fungi, fireflies, fallen timber and ruined walls. In Elderhollow build warm homes in trunks, rope bridges and timber walkways. Roots pierce floors faster than people can clear them. Rowan remembers offerings but has forgotten why. Elowen treats poisoned villagers. Tobin lost his home. Branch at Deepwood for the cemetery mausoleum and Moonlit Hollow’s waterfall and permanent heart. Silence music, birds and insects near the grove.
+
+Briarwolves circle, flank in pairs and expose themselves after lunging. Sporecaps disguise themselves, creep and leave lingering poison when killed. Thornspitters expose their center during a reflectable spread. Hollow Archers fire from cover, charge arrows and relocate. Black-veined Rootlings ambush from roots.
+
+Entrance → map encounter → Hall of Offerings and fountain → atrium. Find the reusable Ember Lantern before choosing either shrine. Western rooms include the thorn labyrinth and Briar Knight. Eastern rooms include the archive and hanging gardens. Light both braziers to open the Crown of Roots. The armored knight sweeps, embeds a greatsword, grasps with vines and regrows. Lantern light interrupts regrowth and exposes the vines. The lantern burns special thorns, lights passages, reveals markings and repels plants without ammunition. Seed secrets in earlier areas.
+
+**Sylvaran, the Everroot.** Keep his trunk against the far edge of a square room, with the entire floor visible. Interlocking wood shields an amber heart. Fight patiently. Pods release Rootlings and Sporecaps. Contracting side roots shoot horizontally. Hanging roots cast shadows and drop leaves, burrowing roots track then erupt, thick walls split the arena, and sweeping arms deny space. Cracks and sprouts warn where thorns will emerge. Offer a reachable safe patch before every pulse. After a major attack the bark opens. Dodge Heartburst and rush the heart, or reflect the huge amber projectile for a longer stun. Give reflection weight with flying bark, impact and recoil. At half health combine patterns and shorten recovery between attacks while keeping damage windows generous.
+
+| First in group | Second in group |
+|---|---|
+| Dim amber eyes, dark veins, walls attack singly, isolated drops, one eruption and one shot | Violet eyes, dead leaves and black sap, alternating walls, overlapping floor and ceiling, Thornspitters, successive safe areas, two staggered shots |
+
+Playtest a root striking a summoned creature. On defeat, summons become plants. Flowers bloom. A wooden hand leaves the Relic of Growth. His face recedes into an ordinary tree. Rowan plants a sapling and families reclaim homes.
+
+### Ashen Peaks
+
+Mountain pass → Ironhaven → old mines → Sunken Foundry. Frame stone homes cut into cliffs, suspended bridges, carts, cranes and water machinery against snow, ash, rain, charcoal rock, copper and molten orange. Miners vanish, ancient furnaces start themselves and lava fills the tunnels. A silhouette beneath a metal bridge shakes it long before the boss.
+
+Cinder Slimes hop and leave burning ground. Ironback Beetles charge behind frontal armor, vulnerable from behind. Ember Bats dive and drop fireballs. Hollow Miners swing picks and throw charges. Stonebound fists send shockwaves. Cinderwings fire burning shots. Use moving carts, crushers, retracting bridges and smelters. Redirect water to harden metal into paths. Earn Stonebreaker before its first required switch, armor break or wall. Leave the cracked obsidian mine as a later detour. The placement of a main foundry miniboss remains open.
+
+**Varkun, the Molten Wyrm.** Read his path through glowing cracks, then release water as he passes under one of four outlets and hammer his glassy segments. His coiling perimeter charge, tail sweep, floor breaches and molten breath must leave routes to the outlets. First in group, use orange magma, clear burrow paths, single breaches and sweeps, straight breath and a long cooling window. Second, add violet fissures and white heat, telegraphed direction changes, successive breaches, returning tail, tracking fire trails and a shorter window. His restored crystals catch rain through a hole in the ceiling. His body petrifies beside the Relic of Flame and remains there. Heat subsides.
+
+### Return after three
+
+Show glowing fractures on the familiar crabs. Keep healthy crops and clean water alongside flooding. Stall awnings sag. The tavern is quiet and children have gone indoors. Pip watches from the awning. “Mum says I'm not supposed to go near the water anymore.” He looks at the river. “I think it knows my name.” Bram calls him in.
+
+The booth is empty. Bram has the next map and a sealed letter. “Three have fallen. The sickness spreads faster than I feared.” It urges haste before the storm takes what remains and promises a meeting beyond the mountains. Three figures lie fallen in the next dream. The floor breathes.
+
+## III · The Fractured Kingdom
+
+Refugees and failing trade connect these regions. Require only the previous groups’ tools plus items earned locally. The three stages in each encounter correspond to three, four or five prior main victories. Never expose a stage counter.
+
+### Drowned Coast
+
+Windward Cliffs → Salthaven → Flooded Quarter → Pilgrim’s Causeway → Sunken Cathedral. Show stilt homes, wrecks, ravaged seawalls, rooftop plank bridges, silver fish and luminous shallows. Maren’s tide marks reach above the door, Iris saw something beneath the lighthouse and Finn refuses to abandon the family boat. Detour to restore the lighthouse or board the wreck in the Shipwreck Graveyard. The passage periodically floods. Give the traveller a safe way back.
+
+Brineclaws shield with one claw and drag toward water. Drowned Sailors rise from still water, fence, occasionally block and resurface. Shadows warn of Stormgull dives and falling stones. Lantern Eels glow before electrifying connected pools and strand at low tide. Masked Sirens pull with visible currents, send sound rings and reflectable orbs, then retreat. Bronze Sentinels throw anchors that can catch on pillars. Watch the returning chain.
+
+Pilgrim’s Hall → Lower Cloister → altar and Grand Nave. Traverse western crypt, library and belfry and eastern reliquary, choir and belfry. Set the tide deliberately inside. Low water reveals floor switches, stairs and stranded enemies. High water raises platforms to balconies and frees swimmers. Tidehook anchors, floating platforms, distant switches, shields and objects prepare the player for the boss. The trident-wielding Abyssal Lancer rises after grabbing the spear from the flooded floor. Read single and tracking triple thrusts, sweep, thrown spear, wave slam and channel ambush. Hook the embedded spear before retrieval for a vulnerable but aggressive biting phase. Award the trident either way. Open the route under the altar to the Deep Choir. No bell-headed miniboss.
+
+**Nerath, Keeper of the Tides.** Still water rises around the central disk. Pillars curl with immense arms. Ancient jewelry, barnacles, star patterns and spreading black ink frame two intelligent eyes. React to shadows, dodge grabs, grapple past sweeps and anchor against undertow. Strike spent arms to open a grapple to the head. At half health temporarily submerge the center. First use two arms, isolated ink, one pull and predictable flooding. Next use three, larger pools, repeated pulls and faster transitions. Last use four, spreading timed pools, shifting currents, distorted arms, violet eyes and alternating submerged platforms. Always leave a reachable safe destination. Sea life gathers at the restored turquoise arms. The tide falls and children find shells in the street.
+
+### Shattered Expanse
+
+Caravan Road → Sunhaven → Glass Dunes → Ruined Capital → Valley of Statues → Tomb of Kings. Use abandoned wagons, palm shade, fabric awnings, fused glass, aqueducts flowing backward, sandstorms and half-buried stone rulers. Samira rations water, Idris lost a caravan and Zahra translates old inscriptions. Branch to the Buried Observatory and Scorpion Caves. Show Azhar on coins, aqueducts, grain murals and the statue at the oasis. The king opened his own cisterns before letting families go thirsty. Zahra’s interpretation of the seven creatures is uncertain.
+
+Dune Scorpions ambush, pinch and expose their abdomen after a missed venom strike. Sandscarabs roll, ricochet and flip. Wraiths vanish, throw sand and create light-sensitive doubles. Tomb Guards carry sword, spear or bow. Mimics twitch or otherwise visibly differ before biting and always reward victory. Sunstone Constructs orbit a crystal, fire beams, slam blocks and split. Introduce mummified Servants, Soldiers and resurrecting Priests before the Executioner.
+
+Cartographer’s Chamber → Hall of Kings → throne and two vaults → Hall of Judgment → Royal Burial Chamber. Explore treasury, mirror gallery, catacombs and Chamber of Lies. Rotate mirrors, expose bridges and false walls, use statue shadows, order mural switches and redirect enemy beams with Sunmirror. Telegraph arrows, blades, retractable spikes, collapses, boulders and rising sand. The Golden Executioner awakens between statues, spins, cleaves, throws and recalls the axe and triggers floor blades. Let traps and his own axe hit his escorts.
+
+**Azhar, the Eternal King.** A masked pharaoh with staff and drifting bandages. Purple torches ignite. “Another who would disturb my people?” Ten sarcophagi flank pillars, four mirrors and a sun crystal. Suppress resurrection with focused sunlight. Interrupt channels and distinguish copies. Use the staged population caps in Q15. His mask shatters. “I will not lose them again!” Restore the man in the murals, in white linen and gold. Spirits of his subjects kneel. “After all this time... you still remember me.” Hand over his staff’s gemstone. “I only wished to give them a tomorrow.” They depart together. Leave the crown. Stage Zahra’s loss at the same statue, then pay it off after the ritual.
+
+### Frostbound Reach
+
+Northern Road → Whitewood → Greyhold → Mirror Lake → Frostpass → Dragon’s Ascent → Frozen Citadel. Reveal an immense shadow long before the dragon. Timber homes cluster by a bonfire. Winter has run four months long. Hilda fears for her soldiers, Oren knows the scales, Freya hunts for her family. The dragon looked at her and chose to leave her unharmed. Watchtower journal and gear, Glacial Caverns, shed scales, frozen soldiers and broken spans reward exploration.
+
+Wolves leave tracks, howl, flank and grip ice. Moving trails betray Iceburrowers, stunned on stone. Rime Bats leave ice where reflectable shots land. Greyhold knights carry shields, halberds or bows. Glacial Trolls throw ice, club, fracture ice, charge through walls and lose armor near heat. Wisps lure, slow, split in the caves and extinguish unprotected flames. Ice Drakes teach breath, exposed belly, tail and diving tells. Give ice momentum, deep snow drag, warned thin-ice breaks with health cost and solid-ground recovery, directional wind and shelter. No hunger or temperature upkeep.
+
+Guardhouse → courtyard, barracks and training yard → armory, stairs and archive → Great Hall and towers → Sky Bridge and Dragon’s Roost → roof. Restore heating with lantern and furnace puzzles. Doors thaw, elevators restart, bridges melt, channels flow and frozen enemies awaken. Slide blocks, redirect drake breath, hammer glacier walls. Thaw Eirik after the last furnace. Combo, counterstance, shoulder charge, ice cleave, ring and execution strike. Broken armor speeds his solo duel. He leaves Winter’s Edge. “Is she... still up there? ... Then I have failed her.”
+
+**Ylvara, the Last Winter.** She hesitates less as corruption progresses. White scales darken under purple growths, torn membranes and black horns. A broken chain hangs from an ankle. Fight among four braziers, ruined towers and destructible pillars. Head is vulnerable. Bite, claw, tail, breath, gust and charge. Airborne shadows telegraph dives, frost runs, hail, gusts and tower debris. Scale from two attacks to three to chained passes. Vary single cone, sweep, alternating sweeps and extend armor from back to forelegs to most of body. Land frequently. A damaged wing forces the last stand. Absolute Winter progresses from one wave to two pulses to moving frost before the blast. Guarantee time and paths to light warmth. She joins spectral dragons in the aurora. Freya finds tracks. Oren says “Strange. I could have sworn they were supposed to protect her.”
+
+## IV · The Last Sentinel
+
+### Come home
+
+After the sixth victory the relics tremble and a voice says “Come home.” Record “Someone is waiting for me in Willowbrook.” Let the player travel past displaced families and lost wagons. Repeat the opening bridge shot with their current gear, violent water, bare trees, boarded windows, lightning, near darkness and a broken version of the village melody. No greeting. Abundant bread goes unsold. Nella asks “Have we met?” despite a drawing of the harvest rescue. Oswin recognizes the blade, recalls dreams of preparing it and struggles to remember the traveller. Flattened stalls, overflowing fountain, a cracked white stag carving, an empty puddle and grain left standing underline the change.
+
+Bram still remembers. “You came back.” Pip is missing. Follow prints, toy, singing and familiar corrupted wildlife to the working mill. Pip sits beneath the willow. “He said you'd come.” The man from the tavern says only one remains. Pip’s eyes briefly darken. “Can we go home now?” Bring him back without combat. Bram hugs him, relights the fire and shares a meal. Pip sleeps. “Whatever it is you're doing out there... Please finish it soon.”
+
+Walk in the dream. Inspect fallen antlers, roots and wings. Hear a heartbeat. The standing knight turns. “Turn back.” The floor breaks. At the bridge question the stranger about the mage, relics, changed guardians and last destination. He blames the spell for memory loss. Keep answers plausible and incomplete. Six glowing recesses open the Northern Passage. Frame the distant castle above the ruined capital.
+
+### The Hollow Kingdom
+
+Outer Walls → Abandoned Market and homes → King’s Square → Royal District → Royal Gardens → Cathedral of the Oath. No conventional town to rescue. Siege equipment, forgotten toys and laid tables tell the story. Seven statues bear dust where flowers once lay. Six are cracked, the kneeling knight intact. Branch to Old Sewers, Grand Library and Knight’s Barracks with Veyron’s memorial wall.
+
+Watchmen patrol in pairs and sound horns. Oathbound Sentinels guard and counter, Vindicators delay greatsword blows, Lancers punish approaches and Duelists feint. Marksmen glint, pierce and reposition. Reach them by hook or alternate stairs. Black Hounds flank. Penitents heal, ward and channel without resurrecting. Gargoyles drop, petrify and shatter, weak to the hammer. Revisit crabs, eels and Rootlings below ground, Briarwolves, Thornspitters and Sporecaps in gardens, Gloamwings and Stonebound at walls, Wraiths in the library and frozen knights at the cathedral.
+
+**Cathedral.** Gates → Hall of Records → central nave → three trials in any order → Grand Cathedral → Knight’s Chapel → Hall of Heroes → Chamber of the Oath.
+
+- Force uses hammer breaks, shields, hooked disarms, enemy attacks against obstacles and an elite with two supports.
+- Wisdom uses Sunmirror, lantern, hooks, illusions and an order found in six stained-glass symbols. Supply every clue on site.
+- Resolve combines broken platforms, hook points, wind, greaves, braziers, thorns and alternating floods and ice.
+- Twin Wardens cover one another. Bait Aldric’s charge through Lyra. Kill the shield first and Lyra stops retreating. Kill the blade first and Aldric discards his shield for a two-handed hammer. Let the survivor look back. Award both Warden’s Greatshield and Lyra’s Saber.
+- A safe hall shows the six guardians serving people, then a young traveller-like Caelan beside all six. Restore, manage gear and save.
+
+**Sir Caelan.** Rain falls through a circular opening onto a mosaic. He kneels like the statue. “Six. For centuries I could feel their presence. And now there is only silence.” Ask about the mage, lost kingdom or dream, or say “I don't want to fight you.” He answers “Neither did I, when I stood where you stand.” No adds or environmental gimmicks. Use shared movement, recovery, shield arc, knockback and reflection. Two fast swings and a delayed third, bash, sidestep, counter and advancing thrust. Answer visible heavy recovery, guard direction, rapid attacks and retreat with fallible tactics. No reading controller input.
+
+At 65% his corrupted arm pulses and six lights appear. Keep swordsmanship primary. Echo Aldren’s shield charge, Sylvaran’s roots along a cut, Varkun’s molten overhead, Nerath’s wave, Azhar’s double and Ylvara’s frost. At 25% shatter the shield, tear off corrupted armor and stop every echo, including queued attacks. “I will finish this as I began it.” Quieter music, louder rain, two hands on one sword. Feints, delayed cuts, recovery, circling. No refill.
+
+Restored and elderly, he removes his helmet. “You remind me of someone I knew long ago.” “Who?” “Myself.” He gives Valor. “Remember that you still have a choice.” Leave his armor available. Watchmen lower weapons and knights kneel. Glimpse a living market, families and children before spirits depart. Preserve access to the abandoned capital. The bridge assembles as a column of dark energy rises. “At last.”
+
+### The Long Night
+
+Walk the final dream among seven ruins. Hear the farmer’s wheat clue, Azhar’s recognition, Eirik’s question, Caelan’s farewell and Pip’s “Please come back.” Wake outside the cathedral. The seventh relic activates a two-way link to Aldren’s sanctuary. Flowers, clean water and a white stag with briefly golden antlers. No explanation. Walk beneath fallen trees and lightning with no enemies on this return. The storm is at its worst.
+
+Revisit empty stalls, flat but healthy wheat, black fountain water, scattered bottles, boats torn loose and a surviving fire inside the inn. Rain and shutters replace music. Everyone else has forgotten. Oswin offers the same rusty sword and quest. Respond “You've already given me one,” “I remember,” or “I'll stop him.” Show the original maker’s mark if carried. Keep current inventory and quest state. Bram repeats his original welcome.
+
+Pip alone knows you. “You came back.” His paper drawing shows the mill, oversized sword, white stag and villagers. “I made this so I wouldn't forget.” Give Pip’s Drawing once, unsellable and without stat bonuses. Description “A picture of the day you saved Willowbrook.” Rest over stew and the complete quiet village melody. No dream.
+
+Morning pauses the rain, birds and wind. Unnatural stillness. At the bridge, the stranger says “Quite the warrior you've become.” Question him about Caelan, the guardians, the people or why you. “You kept going.” Lightning. He vanishes. Allow unrestricted preparation, supplies, upgrades, returns and secrets. Cross the assembled bridge to the sounds of stag, leaves, mountain, ocean, Azhar’s people, dragon call and drawn sword. Each relic glows. Seven statues turn toward the gate. “Through sacrifice, peace.”
+
+## V · The Broken Seal
+
+### Castle of the Veiled King
+
+**Royal Keep.** Pristine marble, gold trim, banners, windows and chandeliers against the world outside. Map encounter adjoining entrance. Armory, royal gardens with an immaculate copy of Willowbrook’s fountain, treasury with rare materials, healing supplies and an optional heart, twin towers and ballroom. Ghosts dance in perfect time. At the center they stop, turn and become Unwritten. The Royal Castellan advances while a floating spear thrusts, an axe sweeps and a shield wards. Disable each independently. Behind the empty throne descend into the mountain.
+
+Empty synchronized King’s Guard suits protect casters. Crystal eyes in golden rings sweep corridors and activate constructs. Reflections disable them. Veiled Binders trap, Warlocks fire beams and Weavers shield, teleport and deceive. The Unwritten repeat stolen dialogue including “Fresh bread, traveller?” and “Have you seen Pip?” They are impressions. People at home remain alive. Thornbound constructs combine roots and charge, Molten Sentinels combine heated armor and melee, Tempest constructs combine current and ice, Gravekeepers combine doubles and armor.
+
+**Forbidden Archives.** Visit prison, library, arcane gallery, Memory Vault, observatory and laboratory. Fragments of Bram, Pip, Nella and Zahra glow in countless vessels. The Traveller vessel is empty. A projected kingdom tracks your movement. See early equipment sketches, failed adventurers, synchronized citizens in a painting and a model tavern with two figures in the booth. Leave exact explanations to Auren. Restore three circuits using mirrors, hook platforms, hammer, lantern markings and ice traction.
+
+**Perfect Knight.** Your featureless reflection steps out of the mirror wearing dark copies of the equipped loadout. Snapshot once. Keep the original free to switch gear. Match sword counters, hammer breaking, trident spacing, axe spins, greatsword frost, saber lunges and optional weapon behaviors using shared rules. React to visible actions with latency. Glass shatters on defeat. No spirit or restoration.
+
+**Ritual Depths.** Upward water, broken stairs, shifting void platforms, suspended crystals, lightning and the heartbeat. Primordial Horrors shift forms, grow limbs and telegraph explosive deaths. Cross the Primordial Bridge and Hall of the Seven, illuminating each pedestal. Final Descent leads to rest, gear, save, shortcut, warning and dedicated retry checkpoint. Permit castle exits up to confirmation. The dream chamber is real.
+
+### Auren, the Veiled King
+
+The stranger, back turned, asks “Who?” when asked about the mage. Reveal an ordinary silver-haired face. Only now confirm his identity and the entire plan. Let the traveller question him. Keep the core revelation understandable even if optional questions are skipped.
+
+- The guardians would have recognized him. Local crises were real. “You saved those people. Every last one of them. You simply did a little more than that.”
+- He chose an outsider with no history here who wanted an adventure. He shaped villagers’ memories and kept the traveller alive. Acknowledge earlier deaths only where they occurred. Deathless line “I prepared so many ways to keep you alive. Remarkably, you never needed a single one.”
+- He sees grief, inherited wars and cruelty as consequences of choice. “For centuries, I thought humanity needed a better king. I was wrong. It needs a god.” He would absorb primordial power and remove free will.
+- Merely breaking the seal is insufficient. The relics rise toward the statues. A great warrior must die. Show sword, watermill, people, guardians and Caelan. “And look at you now.” “You have become magnificent.” He withdraws his protection. The traveller draws their weapon.
+
+Use one continuous health progression. Make transitions work after heavy damage and interruption.
+
+1. **Archmage.** Reflect barrages, read Rift Step circles and Void Lance lines, leave binding sigils, handle finite guards, interrupt or reflect through barriers. Offer conventional openings.
+2. **Master of Memories, near 75%.** Sunny Willowbrook. Everyone recognizes you. Bram asks you to stay. Synchronized routines, stopped clock, still river, silent puddle. Pip says “Everything’s perfect now.” Offer Show Drawing in context. “What drawing?” His failure to recognize the paper cracks the illusion. This is the turning point. Expose and destroy magical anchors with the Sunmirror as familiar scenery gives way to the chamber. Leave all real saves, journal, inventory and relationships intact.
+3. **Unbound, near 50%.** Transformation begins too early. Fragmented robes, black and gold limbs, unfinished crown. Four armored pylons, falling stars, pull toward void, visible fractures, rotating volleys, spectral hands and a Worldbreaker wave with shelter. Hook gaps, hammer armor, burn growths and redirect energy. Allow time to switch tools and multiple solutions.
+4. **Would-Be God, near 20%.** Small platform over void, enormous incomplete figure, human face and broken crown. Redirect attacks to sever the seven bindings. Stage threats in readable groups. Spring removes healing, Growth restraints, Flame explosive strength, Tides pull, Memory doubles, Winter freezing and Valor the final barrier. He collapses human and vulnerable to any viable weapon, including the upgraded original. “Do you have any idea what they'll do with their freedom?” Look at the drawing. Offer “That's for them to decide,” “They'll make mistakes. Just like you did,” or “They'll remember.”
+
+**Failure at any phase.** No ordinary revival. “Rest now. You've earned it.” Gold fade. Sunny Willowbrook turns in unison. The ritual is complete. Retry from the castle checkpoint. No failed ending persists in the continuing world. Allow skipping the conversation. Memory replays must return to the already completed world.
+
+## When the Rain Stops
+
+The traveller drops their weapon. A single instrument plays the Willowbrook melody. Show restored spirits in the saved order of first victories. Always bookend with Aldren and Caelan. Give them small moments of recognition.
+
+| Spirit | What the player sees |
+|---|---|
+| Aldren | Grass breaks stone. He bows, and the traveller touches his forehead. He stays |
+| Sylvaran | Roots hold the floor together and catch the falling ceiling |
+| Varkun | Crystal scales reflect the traveller as he absorbs the heat |
+| Nerath | Rising water, constellations and arms steady the chamber |
+| Azhar | “You remembered.” His people stand with him. His staff releases the stolen memories |
+| Ylvara | Snowflake on a hand. She cools the expanding magic and acknowledges Aldren |
+| Caelan | Young again beside his sword. “My friends.” He knows rebuilding the prison repeats the tragedy |
+
+Seven restored figures occupy the dream positions. Let the player choose Return the relics. Spread power across the world. Show the sun. Never require them to retain physical relic items afterward.
+
+- Rowan’s sapling leafs, Elowen opens a home, Tobin runs inside. Crystals form on Varkun’s stone body as the mines cool.
+- Maren sees the old tideline. A returning boat follows the restored light or Iris starts climbing to restore it. Preserve an unfinished side quest.
+- At the same statue Zahra whispers “Azhar.” She writes “Our king.” In Greyhold Freya sees a herd, Oren remembers the painting and Hilda salutes.
+- Grass and birds return to the capital. Its long-dead citizens stay at rest.
+
+Azhar has waited to learn what comes next. Caelan asks one last thing. “Live.” Seven lights enter the traveller. The blessing replaces purple whispers with golden light and gentle notes at the same respawn locations. “You came here looking for an adventure, didn't you? ... I hope it was a good one.” Leave a white flower. Fade to white.
+
+Birds, breeze and clear water precede the opening shot in sunlight. Keep the equipped outfit. Restore control at the bridge and allow exploration. Damage and repairs coexist. Nella offers proper bread. Oswin remembers being manipulated. Allow reassurance and a sword callback if the original finished the fight. The farmer opens a full grain head. Bram repairs the tavern sign. “I was beginning to think you'd forgotten us.” Pip sees the worn, scorched drawing. “You kept it?”
+
+The puddle is gone. Leave room for Pip’s disappointment. The player picks up a bucket and pours water on the opening spot. Pip splashes Bram. Offer Jump. The traveller jumps, then Bram joins. Pull back on the village and play the complete theme. Credits include outcomes, trade, the rebuilding city and Bram placing a second bucket. Use “A picture of the day Willowbrook saved you.” after completion.
+
+Continue the next morning with natural weather, recovering towns, safer roads, remote danger and the restored title village. Keep the lantern post and title sword. Original encounters, optional awakened memories and Auren replays preserve the real victory. The seven are free.

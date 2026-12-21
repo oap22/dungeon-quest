@@ -1,0 +1,45 @@
+# Dungeon Quest
+
+## Willowbrook and the mill
+
+**River Crab** is the small clawed enemy on the riverbanks and in the mill.
+
+**Mudbell** is the armored crab miniboss in the flooded machinery chamber.
+
+**Gloamwing** is a flying creature that fires projectiles in the mill corridors.
+
+**Rootling** is an ambush creature concealed among the sanctuary roots.
+
+## Campaign
+
+**Guardian** is one of seven ancient protectors entrusted with relics of the seal.
+
+**Aldren, the Hollow Stag** is the guardian of the sanctuary beneath the abandoned mill.
+
+**Relic of Spring** is Aldren’s piece of the ancient seal.
+
+**Sylvaran, the Everroot** is the tree guardian rooted in the far wall of the Elder Sanctum.
+
+**Varkun, the Molten Wyrm** is the wingless guardian swimming through magma beneath the Ashen Peaks.
+
+**Nerath** is the octopus guardian of the tides beneath the Sunken Cathedral.
+
+**Azhar** is the beloved pharaoh of the Shattered Expanse, now the Eternal King.
+
+**Ylvara** is the last frost dragon, once protected by the citadel knights.
+
+**Sir Caelan** is the First Knight, founder of the order and seventh guardian.
+
+**Auren** is the hooded stranger, the mage and the Veiled King. Keep the connection hidden until the ritual.
+
+**Relic** is one of seven pieces of the ancient seal. Their identities in regional order are Spring, Growth, Flame, Tides, Memory, Winter and Valor.
+
+**Corruption** is the kingdom’s worsening condition as guardians fall. It is inferred from the world, never shown as a statistic.
+
+**Homecoming** is a required story return to Willowbrook after a group of guardians falls. Ordinary visits remain possible.
+
+**Memory** is a replay of a past encounter independent of ongoing progress. An awakened memory presents a guardian at full strength with a distinct attack pattern.
+
+**Blessing of the Seven** is the guardians’ permanent gift of revival after Auren falls.
+
+**Pip’s Drawing** is the physical keepsake of the mill, the villagers and the white stag that exposes the illusion.

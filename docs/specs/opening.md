@@ -56,7 +56,7 @@ Two strips of wheat grow side by side. The strip watered by the old mill channel
 
 > “Same seed. Sowed both before lunch. Only difference is where I get the water.”
 
-Try having the sanctuary draw life through the irrigation channels. The water still looks clear. Following the channel upstream reveals the mill. The journal records only what the traveller has learned. Keep the connection to the sanctuary a discovery underground.
+Try having the sanctuary draw life through the irrigation channels. The water looks slightly cloudy in Willowbrook and visibly worse nearer the mill. It clears after Aldren falls. Following the channel upstream reveals the mill. The journal records only what the traveller has learned. Keep the connection to the sanctuary a discovery underground.
 
 ## Returning to the title
 
