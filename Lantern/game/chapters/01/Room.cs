@@ -214,7 +214,8 @@ public partial class Room : SatchelScreen
         cx=(int)Math.Round(visit.Camera.X); cy=(int)Math.Round(visit.Camera.Y);
         if(visit.Map==Visit.Place.Mill){
             cx=cy=0;
-            (mill??=new Mill(visit,DrawEquipped)).Render(frame);
+            (mill??=new Mill(visit,DrawBattle)).Render(frame);
+            if(visit.Mill.Room>=0)DrawHealth();
         }
         else if(visit.Counter!="")Counter();
         else if(visit.Map==Visit.Place.Inn)Interior();

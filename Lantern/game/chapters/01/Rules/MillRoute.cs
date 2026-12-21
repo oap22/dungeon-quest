@@ -130,6 +130,20 @@ public sealed class MillRoute
         _ => false
     };
 
+    internal void TrackFight(Vector2 feet,Vector2 input,bool cleared)
+    {
+        X=(int)MathF.Round(feet.X);
+        Y=(int)MathF.Round(feet.Y);
+        if(Math.Abs(X-240)>=23)return;
+        if(Y<=85 && input.Y<-.3f && cleared && Room==2)Enter(3,240,208);
+        if(Y>=221 && input.Y>.3f){
+            if(Room==3)Enter(2,240,99);
+            else Enter(1,358,106);
+        }
+    }
+
+    internal void Respawn()=>Enter(0,240,220);
+
     public void Step(int dx, int dy)
     {
         int x = X + dx, y = Y + dy;
@@ -148,17 +162,7 @@ public sealed class MillRoute
                 if (y>=237) { Enter(-1,286,184); return; }
             }
         }
-        else if(Room>=2)
-        {
-            if(Math.Abs(x-240)<23){
-                if(y<83 && Room==2){Enter(3,240,208);return;}
-                if(y>223){
-                    if(Room==3)Enter(2,240,99);
-                    else Enter(1,358,106);
-                    return;
-                }
-            }
-        }
+        else if(Room>=2)return; // Encounter owns movement and exits.
         else
         {
             if(y<88 && Map && Math.Abs(x-358)<20){Enter(2,240,208);return;}

@@ -1,0 +1,82 @@
+using Godot;
+using System;
+using System.Linq;
+
+public partial class Room
+{
+    void DrawBattle(int x,int y)
+    {
+        var fight=visit.Hero.Fight;
+        if(fight==null){DrawEquipped(x,y);return;}
+        bool drawn=false;
+        foreach(var foe in fight.Foes.Where(f=>f.Life>0).OrderBy(f=>f.Enemy.Y)){
+            if(!drawn && foe.Enemy.Y>y){DrawEquipped(x,y);drawn=true;}
+            bool wing=fight.Gallery, boss=fight.IsBoss(foe);
+            string id=wing?"gloamwing":boss?"mudbell":"crab";
+            int size=wing||boss?80:52;
+            if(!art.ContainsKey(id)){
+                Load(id,ProjectSettings.GlobalizePath(wing?"res://art/gloamwing.png":"res://art/mudbell.png"));
+                var sheet=art[id];
+                sheet.Resize(sheet.GetWidth()/128*size,sheet.GetHeight()/128*size,Image.Interpolation.Nearest);
+            }
+            float recoil=Math.Clamp((foe.Flash-.06f)/.1f,0,1);
+            var feet=foe.Enemy-foe.Recoil*recoil*recoil;
+            int px=(int)feet.X,py=(int)feet.Y;
+            for(int j=-3;j<=3;j++){
+                int width=(boss?16:10)-Math.Abs(j)*2;
+                Box(px-width,py+j,2*width,1,"121426");
+            }
+            int pose=(int)(clock*16)%8;
+            if(wing){
+                if(foe.Attack<Encounter.PauseSeconds)
+                    pose=16+Math.Min(15,(int)(16*(1-foe.Attack/Encounter.PauseSeconds)));
+            }else if(foe.Attack>Encounter.Recovery)
+                pose=8+(int)(11*(1-(foe.Attack-Encounter.Recovery)/Encounter.Windup));
+            else if(foe.Attack>0)pose=19+(int)(9*(1-foe.Attack/Encounter.Recovery));
+            int rise=wing?62+(int)(2*Math.Sin(clock*8)):size*4/5;
+            Stamp(id,px-size/2,py-rise,new(pose*size,(foe.Facing+2)%8*size,size,size));
+            int widthBar=boss?120:wing?44:22;
+            int left=(boss?240:px)-widthBar/2,top=boss?29:py-rise+4;
+            Box(left-1,top-1,widthBar+2,5,"1c101b");
+            Box(left,top,(int)Math.Ceiling(widthBar*foe.Life/fight.Stats(foe).Health),3,
+                foe.Flash>0?"ffffbf":boss?"efa549":"f36e54");
+        }
+        if(!drawn)DrawEquipped(x,y);
+        if(fight.Shot is Bolt shot){
+            int sx=(int)shot.Position.X,sy=(int)shot.Position.Y-20;
+            for(int i=5;i>=0;i--){
+                int w=6-i;
+                Box(sx-(int)(shot.Direction.X*i*3)-w/2,sy-(int)(shot.Direction.Y*i*3)-w/2,w,w,
+                    shot.Reflected?"53cbff":"ff672b");
+            }
+            Box(sx-2,sy-2,4,4,"fffcc9");
+        }
+        if(fight.Impact>0){
+            for(int i=-6;i<=6;i++){
+                float a=fight.GuardFacing*MathF.PI/4+i*.13f;
+                Box(x+(int)(22*MathF.Cos(a)),y-20+(int)(18*MathF.Sin(a)),2,2,
+                    fight.Blocked?"96f6ff":"ff8c5c");
+            }
+        }
+    }
+
+    void DrawHealth()
+    {
+        for(int i=0;i<StreetRun.MaxHearts;i++){
+            int x=12+15*i;
+            float fill=Math.Clamp(visit.Hero.Hearts-i,0,1);
+            for(int row=0;row<10;row++){
+                int inset=row<2?1:Math.Max(0,row-4);
+                for(int j=inset;j<12-inset;j++){
+                    if(row<2 && j is 5 or 6)continue;
+                    bool edge=j==inset || j==11-inset || row==0;
+                    Box(x+j,12+row,1,1,edge?"34172a":j<fill*12?(row<3?"ffb18a":"da344d"):"68556a");
+                }
+            }
+        }
+        if(visit.Revival>0){
+            Box(139,26,202,18,"271934");
+            Label("A whisper draws you back.",152,30);
+        }
+    }
+}

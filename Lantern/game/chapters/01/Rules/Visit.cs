@@ -3,7 +3,11 @@ using System.Numerics;
 
 public sealed partial class Visit
 {
-    public Visit() => Mill.TakeChart=()=>Pack("map");
+    public Visit()
+    {
+        Mill.TakeChart=()=>Pack("map");
+        Mill.ChangedRoom+=EnterMillRoom;
+    }
 
     public enum Place { Bridge, Green, Inn, Mill, Store, Bakery, Apothecary }
     public enum Beat { Arrival, Splash, NellaApproach, Greeting, Part, Free, Wave, Approach, Look, Hold, Return, Depart }
@@ -159,6 +163,11 @@ public sealed partial class Visit
     public void Step(float dt,Vector2 input,bool talk,int select=0,
         bool attack=false,bool guard=false,Vector2 aim=default)
     {
+        Revival=Math.Max(0,Revival-dt);
+        if(!Locked && Map==Place.Mill && Hero.Fight!=null){
+            FightInMill(dt,input,attack,guard,aim);
+            return;
+        }
         bool busy=Locked || !Armed || (Map==Place.Mill && Mill.PushPose>=0);
         Hero.GuardHeld=guard && !busy;
         Explore(dt,input,talk,select,Hero.Braced(Gear)?StreetRun.GuardSpeed:1);

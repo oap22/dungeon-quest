@@ -375,7 +375,19 @@ public partial class Room
         Tick(30,s);
         Check(m.Y==120,"empty pedestal still solid");
         Check(m.Map,"chart");Shot("map");
-        Until(n,()=>m.Room==2);Shot("vault");Combat("vault");Until(n,()=>m.Room==3);Shot("gallery");Combat("gallery");
+        void Center(){
+            for(int i=0;i<480 && Math.Abs(m.X-240)>2;i++)Tick(1,m.X<240?e:w);
+            Tick(5);
+            Check(Math.Abs(m.X-240)<=3,"line up with arch");
+        }
+        Until(n,()=>m.Room==2);Shot("vault");
+        MillProof.Fight(visit);
+        Check(visit.Progress.Mudbell && visit.Progress.VaultClear,"defeat Mudbell and both crabs");
+        Center();Combat("vault");
+        Until(n,()=>m.Room==3);Shot("gallery");
+        MillProof.Fight(visit);
+        Check(visit.Progress.GalleryClear,"defeat Gloamwing");
+        Center();Combat("gallery");
         Tick(300,n);Check(m.Room==3,"sealed");
         Button(JoyButton.Start);Button(JoyButton.RightShoulder);Shot("journal");
         Button(JoyButton.RightShoulder);Shot("chart");

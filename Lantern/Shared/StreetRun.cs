@@ -8,6 +8,14 @@ public sealed class StreetRun
 
     public static StreetRun Gallery() => new() { Fight = Encounter.ShootingGallery(), Feet = Encounter.Entrance };
 
+    internal void EnterEncounter(Encounter encounter, Vector2 feet, int facing)
+    {
+        Fight = encounter;
+        Feet = feet;
+        held = Travel = 0;
+        Rest(facing);
+    }
+
     internal void ReceiveBlow(Vector2 push, bool blocked, float damage)
     {
         if (Fight.Original)

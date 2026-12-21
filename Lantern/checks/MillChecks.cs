@@ -1,0 +1,27 @@
+using System;
+using System.Numerics;
+
+static class MillChecks
+{
+    const string Vault="""
+        {"Version":1,"Place":3,"X":297,"Y":227,"Facing":"n","Armed":true,"Quest":true,
+         "Coins":3,"Mill":{"Room":2,"X":240,"Y":208,"Weight":111,"Drain":72,"Map":true}}
+        """;
+    public static void Run()
+    {
+        var visit=Visit.Resume(Vault);
+        for(int i=0;i<1200 && visit.Mill.Room==2;i++)visit.Step(1f/60,-Vector2.UnitY,false);
+        if(visit.Mill.Room!=0 || visit.Progress.Deaths!=1 || !visit.Mill.Map)
+            throw new Exception("Vault bypass or lost chart on death");
+        visit=Visit.Resume(Vault);
+        MillProof.Fight(visit);
+        for(int i=0;i<600 && visit.Mill.Room==2;i++)
+            visit.Step(1f/60,new Vector2(Math.Clamp(240-visit.Mill.X,-1,1),-1),false);
+        while(visit.Transitioning)visit.Step(1f/60,Vector2.Zero,false);
+        if(visit.Mill.Room!=3 || !visit.Progress.Mudbell)throw new Exception("Vault gate");
+        visit=Visit.Resume(visit.Save());
+        MillProof.Fight(visit);
+        if(!Visit.Resume(visit.Save()).Hero.Fight.Cleared)throw new Exception("Gallery did not stay clear");
+        Console.WriteLine($"PASS mill combat, death, chart, gates and reload with {visit.Hero.Hearts} hearts");
+    }
+}

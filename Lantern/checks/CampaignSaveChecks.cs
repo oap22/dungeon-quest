@@ -50,6 +50,7 @@ static class CampaignSaveChecks
             catch(InvalidDataException){}
         }
         var v=Visit.Resume(Gallery);
+        v.Hero.EnterEncounter(null,Vector2.Zero,0);
         v.Mill.Restore(new(1,337,145,111,72,false));
         Array.Fill(v.Gear.Slots,"bread",0,Inventory.BagSize);
         var before=v.Gear.Slots.ToArray();

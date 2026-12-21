@@ -9,13 +9,13 @@ public sealed partial class Visit
     // Save only at rest between story beats. The dialogue queue contains callbacks.
     public bool CanSave => !Locked && (Map!=Place.Mill || Mill.PushPose<0);
     record State(int Version,Place Place,float X,float Y,string Facing,bool Entered,
-        Clue Known,bool Quest,bool Armed,int Coins,int Bread,bool Potion,MillRoute.State Mill,Lead[] Heard=null,bool MetPip=false,string[] Items=null);
+        Clue Known,bool Quest,bool Armed,int Coins,int Bread,bool Potion,MillRoute.State Mill,Lead[] Heard=null,bool MetPip=false,string[] Items=null,Journey Progress=null);
 
     public string Save()
     {
         if(!CanSave)throw new InvalidOperationException("Wait for the scene to finish");
         return JsonSerializer.Serialize(new State(2,Map,Feet.X,Feet.Y,Facing,entered,
-            Known,Quest,Armed,Coins,Bread,Potion,Mill.Capture(),heard.ToArray(),MetPip,Gear.Slots));
+            Known,Quest,Armed,Coins,Bread,Potion,Mill.Capture(),heard.ToArray(),MetPip,Gear.Slots,Progress));
     }
 
     internal static void WriteSave(string path,string data)
@@ -93,7 +93,13 @@ public sealed partial class Visit
                 throw new InvalidDataException("Invalid chapter inventory");
             v.Gear.Slots=s.Items;
         }
+        if(s.Version==2 && s.Progress!=null){
+            v.Progress=s.Progress;
+            v.ValidateProgress();
+            v.Hero.ChangeHealth(v.Progress.Health-v.Hero.Hearts);
+        }
         v.RestHero();
+        if(v.Map==Place.Mill)v.EnterMillRoom();
         v.Follow(1);
         return v;
     }
