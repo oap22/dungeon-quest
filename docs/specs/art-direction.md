@@ -1,0 +1,57 @@
+# Art direction · A town worth coming back to
+
+[Design record](2026-12-20-dungeon-quest.md) · [Art handoff](../handoffs/art.md) · [Courtyard tests](playground.md)
+
+## Agreed direction
+
+Detailed hand-pixelled 2D with convincing three-dimensional volume from a top-down viewpoint. Owen cites Stardew Valley for the spatial feel. Create original proportions, silhouettes, buildings, palette and animation. The Zelda reference concerns combat. Neither reference supplies assets. Spend time proving depth before producing a full set.
+
+The traveller arrives in the rain as an ordinary person without armor. The first town should feel worth rescuing. Its streets must remain recognizable through seven guardian victories and the return of sunlight. The player should sense the change without seeing a meter. One town can recover from a local crisis while the whole kingdom darkens.
+
+## Approved opening reference · Lantern Rain
+
+![Traveller approaching the raised tavern through a rain-soaked town square](assets/lantern-rain.png)
+
+Owen selected camera study C (approximately 70° down from horizontal). Match the image by eye in 2D. The roof dominates the tavern, but the doorway, glowing steps and traveller’s facing direction remain clear. Preserve the open lane around the well, deep blue wet stones, warm pools of light and grounded silhouettes. This generated concept guides the artwork. Its pixel dimensions do not set the game’s native resolution.
+
+## World framing and motion review
+
+Use a common **960 × 540 world view** for the next game-scale tests. The weather study uses this framing to show characters and scenery at 90% of their previous apparent size in an 864 × 486 view. Preserve the selected camera angle and scale people, buildings, props and encounters together. Use nearest filtering and integer display scaling. The traveller reads at about 90 pixels tall. Compare each boss body against the traveller at the same depth and make it visibly larger, even without effects or weapons. Check UI legibility separately.
+
+Use the [town camera pass](../art/traveller/jog/town.mp4) for scale and the [closer street pass](../art/traveller/jog/motion.mp4) to inspect the animation. The traveller always moves at a light run. Match the red cloak, visible leather and detailed pixel shading through eight facings. The street and square are art studies. The shared simulation still owns the speed and collision footprint.
+
+## First production study
+
+1. Rebuild one walkable patch beside the tavern with separate terrain, terrace, door, traveller, lighting and weather layers. Compare two native pixel scales at the same display size before committing to sprite sizes.
+2. Test modular animation with a shared foot anchor and synchronized body, outfit, cape and equipment frames. Check all eight directions. Give a pose its own drawing where reuse would compromise the silhouette or weapon grip.
+3. Establish one light direction, contact shadows under feet and eaves, warm window spill, wet stone and restrained reflected light. Test front, beside and behind the same tree and doorway. Match the contact shadow to the walkable foot position. Separate canopy and trunk for occlusion. Show a short moving pass to catch shimmer, sliding and sorting errors.
+4. Take the approved composition through arrival, a middle return, late corruption and postgame sunshine. Hold framing steady. Compare with rain disabled to see whether the buildings and bodies still have volume. Ask Owen which view feels spatially convincing and where he expects to be able to walk. Iterate on that evidence.
+
+### Proposed visual motifs
+
+| Return | Familiar landmark | People and threat | Weather and light |
+| --- | --- | --- | --- |
+| Arrival | Warm tavern, empty wet bench | Villagers hurry inside, creatures read clearly on the road | Cool rain, amber interiors |
+| Middle | Same shop, relieved villagers have reopened the well | Shopkeeper pauses mid-task, familiar enemies grow asymmetrical | Long shadows, heavier rain and thunder |
+| Late | Shutters close, entry remains legible | Neighbors turn together, hostile poses tighten | Lightning briefly exposes warped forms |
+| Recovery | Two people finally sit on the bench | Relaxed postures, dangerous remnants farther afield | First sun after the final battle, then ordinary weather |
+
+These are comparison frames. The production plan must cover every main victory, preserve all interactions and avoid repetitive full redraws. Test changes in silhouette, gesture and material as well as color. Keep the mage’s identity ambiguous. The guardian’s brief original form should invite a second look without explaining the ritual.
+
+## Full visual coverage
+
+Maintain a roster with one row per actual creature, including optional and training encounters. Record region, combat role, silhouette, scale, attack cue, vulnerable state, corruption changes, recovery fate, needed poses, source file, exported asset and approval state. The roster is open. Do not promote examples from earlier discussions to canon.
+
+| Set | Required design work |
+| --- | --- |
+| Traveller and people | Unarmored start, outfit and hand configurations, eight facing directions, usable shield angles, townsfolk and merchants across corruption, cloaked stranger and mage reveal |
+| Ordinary enemies | Inventory all regional and dungeon families. Start with contrasting melee and ranged silhouettes. Compare uncorrupted, intermediate and severe forms under rain and in dark rooms. Preserve readable windups while the threat grows. |
+| Guardians 1–7 | Seven distinct designs tied to region, protective duty, local crisis and relic. For each show corrupted encounter, original spirit on defeat and full-strength awakened memory with legible new attack patterns. |
+| Other threats | Every optional boss, castle enemy, mage ritual and final fight, postgame remnants, training variants and their projectile, hit, defeat and reflection effects |
+| Environments | Starting town, tavern, shop, inn, courtyard, wilderness, each guardian region, hidden routes, optional dungeons and castle. Contrast smooth outdoor scrolling with fixed dungeon rooms. |
+| Objects and interfaces | Rusty sword, gear, relics, bottles, hearts, chests, keys, map, journal, unobtrusive prompts, Xbox and keyboard glyphs, secrets hidden before discovery |
+| Narrative effects | Rain, thunder, dreams, whispers, ambiguous revivals, blessing after victory and the first clear sky. Preserve readable attacks and the ability to navigate in every state. |
+
+## Ready for integration
+
+Deliver editable sources and a test export with agreed scale, palette, frame layout, direction order, timing, feet pivot, draw order and effect layers. Track provenance and usage rights. Verify the art in a real Godot camera pass when available. Distinguish a concept frame from an imported and tested asset. Keep an open list of missing views and untested animations.

@@ -1,0 +1,10 @@
+.DS_Store
+.godot/
+__pycache__/
+*.pyc
+*.log
+*.mp4
+*.gif
+*.replay
+*.save
+.env

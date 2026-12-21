@@ -1,1 +1,29 @@
-# dungeon-quest
+# Dungeon Quest
+
+A traveller walks into town in the rain. A stranger in the tavern promises treasure. A shopkeeper offers a rusty sword, a map, and a request to stop a mage. The traveller will see this town again, and each time something will have changed.
+
+Dungeon Quest is a solo, top-down action RPG and a reinforcement learning environment. The campaign is handcrafted. The research question is whether an agent can learn in generated adventures and finish that campaign without seeing it during training.
+
+**Current state** — The [V5 movement playtest](Lantern/README.md) includes the rainy street, an eight-way run, the key chest, a gate and a flag.
+
+## Start here
+
+| Goal | Read |
+| --- | --- |
+| Build the first minigame | [Engineering handoff](docs/handoffs/build.md) · [Playground spec](docs/specs/playground.md) |
+| Review the traveller | [Traveller animations and Godot instructions](docs/art/traveller/README.md) |
+| Develop the look of the game | [Art handoff](docs/handoffs/art.md) · [Art direction and enemy coverage](docs/specs/art-direction.md) |
+| Understand the full campaign, systems and research rules | [Design decisions, including spoilers](docs/specs/2026-12-20-dungeon-quest.md) |
+| Work in the repo | [Agent and worktree instructions](AGENTS.md) |
+
+## First playable
+
+Explore a medieval courtyard with an Xbox controller or keyboard. Find a key, open a gate and reach the flag. Owen will test movement and interactions while the art track develops a detailed pixel-art world with convincing depth.
+
+The Training Grounds grow one mechanic at a time. The first campaign slice brings them together in a town, one surrounding region and one dungeon. The full target is seven guardians and a castle, plus optional dungeons.
+
+## Technology and research
+
+C# owns the game rules. Godot .NET presents them to the player. Python drives learning through the same actions. The training curriculum goes from isolated skills to generated mini-adventures. Structured observations and rendered frames support separate experiments.
+
+Training Grounds demonstrations may teach the model. Campaign recordings stay available for playback and debugging only. A playtest, an automated test and a held-out evaluation answer different questions.
