@@ -108,7 +108,7 @@ public partial class Room
         foreach(int stud in new[]{x+1,x+width-3}){Box(stud,y+8,2,2,"ffd48a");Box(stud,y+10,2,1,"55342a");}
         if(key){
             Oval(x+14,y+10,7,7,"0e0b18");Oval(x+14,y+9,7,7,"a96a34");Oval(x+14,y+8,6,6,"f0bd6c");
-            Label("A",x+12,y+5,"dark");
+            Label(ActKey,x+12,y+5,"dark");
         }
         Label(text,x+(key?25:9),y+5,"gold");
     }

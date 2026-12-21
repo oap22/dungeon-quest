@@ -67,8 +67,13 @@ public partial class Room : SatchelScreen
         im.Convert(Image.Format.Rgba8);
         art[key]=im;
     }
+    // Prompts name the button of the device the player touched last. A plugged-in pad starts first.
+    bool keys=Input.GetConnectedJoypads().Count==0;
+    string ActKey=>keys?"E":"A";
     public override void _Input(InputEvent e)
     {
+        if(e is InputEventKey or InputEventMouseButton)keys=true;
+        else if(e is InputEventJoypadButton or InputEventJoypadMotion {AxisValue:>.5f or <-.5f})keys=false;
         if(e is InputEventJoypadMotion trigger){
             if(trigger.Axis==JoyAxis.TriggerLeft){
                 guardDown=TriggerDown(trigger.AxisValue,guardDown);
