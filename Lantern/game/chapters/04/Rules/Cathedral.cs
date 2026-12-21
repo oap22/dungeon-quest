@@ -125,7 +125,8 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
             var d=hero.Feet-f.Enemy;
             bool heavy=i==0 && !Shattered && (Twins || Species=="Sentinel");
             bool guard=heavy && First<0 && f.Attack<=0 && gear.Item(20)!="hammer";
-            if(!guard && Strike(f,gear.Item(20)=="rusty-sword"?.5f:1,heavy?0:3) && f.Life==0){
+            if(!guard && Strike(f,WeaponCombat.For(gear.Item(20)).Damage,heavy?0:3) && f.Life==0){
+                if(Battle.Cleared && Species!="Caelan")World.DropHeart(f.Enemy);
                 if(Twins && First<0){First=i;Battle.Foes[1-i].Attack=1.1f;}
                 continue;
             }

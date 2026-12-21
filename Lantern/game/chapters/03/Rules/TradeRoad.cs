@@ -11,7 +11,7 @@ public sealed partial class Visit
         country.Add("salthaven",new(3,"Salthaven",West:"shoals",East:"saltroad",North:"shoals",Settlement:true));
         country.Add("undertow",new(3,"Drowned Coast",South:"shoals"));
         country.Add("caravan",new(3,"Caravan Road",West:"junction",East:"sunhaven"));
-        country.Add("glassdunes",new(3,"Glass Dunes",East:"sunhaven",North:"tomb",South:"sunhaven"));
+        country.Add("glassdunes",new(3,"Glass Dunes",North:"tomb",South:"sunhaven"));
         country.Add("sunhaven",new(3,"Sunhaven",West:"caravan",North:"glassdunes",Settlement:true));
         country.Add("tomb",new(3,"Tomb of Kings",South:"glassdunes"));
         country.Add("frostroad",new(3,"Frost Road",South:"junction",North:"greyhold"));
@@ -20,8 +20,8 @@ public sealed partial class Visit
         country.Add("glacier",new(3,"Frostbound Reach",South:"watch"));
         RegisterSite(3,"Abyssal Throne","undertow",v=>new ThirdTrial(v),
             new(0,0,"Tide Gate"),new(0,-1,"Flooded Gallery","Map","Tidebound"),
-            new(-1,-1,"Anchor Court","Anchor Chain","Drowned Knight","Map",Gear:"trident"),new(1,-1,"Starwell","Star Chart","Eel","Map"),
-            new(0,-2,"Tide Engine","Flood Valve","Tidebound","Anchor Chain|Star Chart"),
+            new(-1,-1,"Anchor Court","Tidehook","Drowned Knight","Map",Gear:"trident"),new(1,-1,"Starwell","Star Chart","Eel","Map"),
+            new(0,-2,"Tide Engine","Flood Valve","Tidebound","Tidehook|Star Chart"),
             new(0,-3,"Nerath's Deep","Relic of the Tides","Nerath","Flood Valve",Guardian:"Nerath"));
         RegisterSite(3,"Sunken Crown","tomb",v=>new ThirdTrial(v),
             new(0,0,"Tomb Gate"),new(0,-1,"Caravan Ledger","Map","Sand Wraith"),
@@ -30,8 +30,8 @@ public sealed partial class Visit
             new(0,-3,"Azhar's Rest","Relic of Memory","Azhar","Glyph of Seven",Guardian:"Azhar"));
         RegisterSite(3,"Winter Crown","glacier",v=>new ThirdTrial(v),
             new(0,0,"Ice Gate"),new(0,-1,"Whiteout Hall","Map","Frostling"),
-            new(-1,-1,"Broken Causeway","Grapple Hook","Winter Knight","Map",Gear:"winter"),new(1,-1,"Warm Watch","Ember Brazier","Frostling","Map"),
-            new(0,-2,"Storm Stair","Four Braziers","Winter Knight","Grapple Hook|Ember Brazier"),
+            new(-1,-1,"Broken Causeway","Frostwalker Greaves","Winter Knight","Map",Gear:"winter"),new(1,-1,"Warm Watch","Ember Brazier","Frostling","Map"),
+            new(0,-2,"Storm Stair","Four Braziers","Winter Knight","Frostwalker Greaves|Ember Brazier"),
             new(0,-3,"Ylvara's Aerie","Relic of Winter","Ylvara","Four Braziers",Guardian:"Ylvara"));
     }
 }

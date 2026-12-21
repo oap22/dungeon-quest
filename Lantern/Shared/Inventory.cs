@@ -128,6 +128,7 @@ public sealed class Inventory
         ["axe"] = new("Axe", "A heavy axe with a broad edge.", WeaponSlot),
         ["shield"] = new("Shield", $"1/8 melee. Reflects {Bolt.OakDamage}.", ShieldSlot),
         ["buckler"] = new("Buckler", $"1/4 melee. Reflects {Bolt.BucklerDamage}.", ShieldSlot),
+        ["adventurer"] = new("Adventurer’s Cloak","Seven stitched stars.",ClothingSlot),
         ["cloak"] = new("Cloak", "A wool cloak for cold nights.", ClothingSlot),
         ["tunic"] = new("Tunic", "A simple linen tunic.", ClothingSlot),
         ["potion"] = new("Potion", "Restores one heart. X or H."),

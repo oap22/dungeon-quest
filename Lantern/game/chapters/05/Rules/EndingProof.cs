@@ -1,0 +1,177 @@
+using System;
+using System.Linq;
+using System.Numerics;
+
+// Drives the same Visit actions as the player, starting at the junction after the sixth guardian.
+internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
+{
+    internal Visit V=start;
+    Visit.Journey P=>V.Progress;
+    Vector2 Feet=>V.Feet;
+    void Need(bool ok,string label)
+    {
+        if(!ok)throw new Exception($"{label}: {P.Area} {V.Map} {Feet} {V.Target} {V.Line} {V.Hero.Hearts} hp {V.Gear.Item(20)} {V.Scene}");
+    }
+    void Tick(Vector2 move=default,bool use=false,bool attack=false,bool guard=false,Vector2 aim=default)
+        =>V.Step(1f/60,move,use,attack:attack,guard:guard,aim:aim);
+    void Finish()
+    {
+        for(int i=0;i<2000 && V.Locked;i++){
+            if(V.WalkingDream){
+                Tick(V.DreamFeet.Y>75?-Vector2.UnitY:Vector2.Zero,V.DreamFeet.Y<=75);
+            }else Tick(use:V.Line!="");
+        }
+        Need(!V.Locked,"transition timeout");
+    }
+    void Walk(float x,float y)
+    {
+        for(int i=0;i<1000;i++){
+            var d=new Vector2(x,y)-Feet;
+            if(d.Length()<1.5f)return;
+            Tick(Vector2.Normalize(d));
+            if(V.Locked){Finish();return;}
+        }
+        Need(false,$"walk {x},{y}");
+    }
+    void Use(string target)
+    {
+        Need(V.Target==target,"use "+target);
+        Tick(use:true);Finish();
+    }
+    void Door(char dir)
+    {
+        string old=P.Area;
+        bool hall=V.Chamber!=null;
+        if(hall)Walk(240,145);else Walk(410,260);
+        if(dir=='N')Walk(hall?240:410,0);
+        if(dir=='S')Walk(hall?240:410,520);
+        if(dir=='W')Walk(0,hall?145:260);
+        if(dir=='E')Walk(820,hall?145:260);
+        Need(P.Area!=old,"door "+dir);
+        V=Visit.Resume(V.Save());
+    }
+    void Route(string path){foreach(char d in path)Door(d);}
+    void Claim()
+    {
+        Walk(240,131);
+        var item=V.Chamber.Object;
+        string key=V.Temple.Door+":"+item;
+        Use(item);
+        Need(P.Taken.Contains(key),"pickup "+item);
+        V=Visit.Resume(V.Save());
+    }
+    void Equip(string id)
+    {
+        if(V.Gear.Item(20)==id || V.Gear.Item(21)==id)return;
+        if(Inventory.TwoHanded(id) && V.Gear.Item(21)!="")Need(V.Gear.Equip(21),"shield removal");
+        Need(V.Gear.Equip(Array.IndexOf(V.Gear.Slots,id)),"equip "+id);
+    }
+    void Sword(){Equip("rusty-sword");Equip("rusty-shield");}
+    void River(int sign)
+    {
+        for(int i=0;i<4500 && !V.Transitioning;i++){
+            if(sign<0 && Feet.Y<=144){Walk(Visit.LostChild.X,132);Use("Pip");return;}
+            if(!V.Hero.Fight.Cleared && V.Hero.Fight.Foes.Any(f=>f.Life>0 && Vector2.Distance(f.Enemy,Feet)<94))
+                MillProof.Fight(V);
+            Tick(Vector2.Normalize(Visit.RiverPoint(Feet.Y+sign*22)-Feet));
+        }
+        Finish();
+    }
+    void Home()
+    {
+        Walk(544,234);Use("Tavern");Walk(240,140);Use("Bram");
+    }
+    void Leave(){Walk(240,350);Use("Door");Walk(544,234);}
+    void Passage()
+    {
+        Leave();Walk(365,229);Use("Stranger");Walk(24,230);
+        Door('N');Walk(410,260);Walk(502,205);Use("Northern Passage");
+        Route("NNN");
+    }
+    void Escort()
+    {
+        Sword();Route("SS");Home();Leave();Walk(711,236);
+        Walk(90,330);Walk(385,330);Walk(385,127);Walk(409,94);Walk(409,53);Walk(387,53);Use("Mill road");
+        River(-1);Need(P.Escort,"escort");
+        River(1);Walk(409,64);Walk(409,128);Walk(385,133);Walk(385,330);Walk(90,330);Walk(8,340);
+        Home();Need(P.HeardKnight,"dream six");
+        Passage();
+    }
+    void Fight()
+    {
+        var battle=V.Hero.Fight;
+        if(V.Chamber.Enemy=="Caelan"){Equip("saber");Equip("greatshield");}
+        else if(V.Challenge is RoyalTrial){Equip("saber");Equip("greatshield");}
+        else Equip("hammer");
+        int deaths=P.Deaths;
+        if(V.Target is "Caelan" or "Stranger")Use(V.Target);
+        int phase=-1;
+        for(int i=0;i<12000 && !battle.Cleared;i++){
+            Need(P.Deaths==deaths && V.Hero.Fight==battle,"defeat or exit");
+            if(V.Hero.Hearts<=1)V.Drink();
+            var f=battle.Foes.Where(f=>f.Life>0).MinBy(f=>Vector2.Distance(f.Enemy,Feet));
+            if(V.Chamber.Enemy=="Castellan" && battle.Foes.Skip(1).Any(a=>a.Life>0))
+                f=battle.Foes.Skip(1).Where(a=>a.Life>0).MinBy(a=>Vector2.Distance(a.Enemy,Feet));
+            Vector2 goal=f.Enemy;
+            bool attack=true,block=false;
+            if(V.Challenge is RoyalTrial t){
+                if(t.Phase!=phase){phase=t.Phase;capture(V,V.Chamber.Enemy+phase);}
+                if(t.Active){
+                    goal=t.Focus;
+                    if(goal.Y<99 && Feet.Y>109 && Math.Abs(Feet.X-240)<32)goal=new(293,114);
+                    attack=false;
+                    if(t.Phase==3 || V.Chamber.Enemy=="Hammer")Equip("hammer");
+                    if(V.Target!="" && Vector2.Distance(goal,Feet)<32){Use(V.Target);continue;}
+                }else if(t.King)Sword();
+                if(t.Warning>0){
+                    if(!t.Threat(Feet)){Tick();continue;}
+                    goal=t.Phase==1 || t.Phase==4 && t.Index%3==2?
+                        new(t.Mark.X<240?330:150,Feet.Y):new(Feet.X,t.Mark.Y<145?213:75);
+                    attack=false;
+                }
+                block=battle.Foes.Any(a=>a.Life>0 && a.Attack is >1.55f and <2.1f);
+            }else if(V.Challenge is OathTrial oath){
+                if(oath.Lesson){
+                    goal=OathTrial.Stones[OathTrial.Sequence[oath.Riddle]];
+                    attack=false;
+                    if(V.Target!="" && Vector2.Distance(goal,Feet)<32){Use(V.Target);continue;}
+                }
+                block=f.Attack is >1.22f and <2.05f || oath.Arc>0 && oath.Arc<.3f;
+            }
+            if(battle.Shot is {Reflected:false})block=true;
+            var d=goal-Feet;
+            bool reach=d.Length()<34 && attack;
+            bool swing=reach && !block && V.Hero.SwingTime==0;
+            var aim=battle.Shot is {Reflected:false} bolt?-bolt.Direction:f.Enemy-Feet;
+            if(V.Gear.Item(21)=="")block=false;
+            if(swing){if(V.Gear.Item(21)=="")Tick(Vector2.Normalize(d));else Tick(guard:true,aim:aim);}
+            Tick(d.Length()>(attack?26:3)?Vector2.Normalize(d):default,attack:swing,guard:block || swing,aim:aim);
+            if(V.Locked)Finish();
+        }
+        Need(battle.Cleared,"fight timeout");Finish();
+    }
+    void Take(char dir){Door(dir);Fight();Claim();}
+    internal void Play()
+    {
+        Escort();
+        Route("NN");Take('N');Door('N');
+        Take('W');Door('E');Take('E');Door('W');
+        Take('N');Take('N');Take('N');Take('N');Take('N');
+        Need(P.SevenDream,"dream seven");
+        Route("SSSSSSS");
+        Walk(544,234);Use("Tavern");Walk(240,285);Walk(108,286);Use("Pip");
+        Walk(240,285);Walk(240,140);Use("Bram");Passage();
+        Need(P.CastleOpen,"castle");
+        Route("EN");Take('N');Take('W');Door('E');Take('E');Door('W');
+        Take('N');Take('N');Door('N');
+        Take('W');Sword();Door('E');Take('E');Door('W');
+        Take('N');Take('N');Take('N');Take('N');Take('N');
+        capture(V,"descent");
+        Take('N');Need(P.Blessed,"blessing");
+        Walk(451,230);Use("Bram");Walk(491,230);Use("Pip");Walk(567,238);Use("Bucket");
+        Walk(472,230);Use("Pour");Tick(use:true);Need(V.Credits,"jump");
+        for(int i=0;i<540;i++)Tick();
+        capture(V,"credits");Finish();V=Visit.Resume(V.Save());
+        Need(P.Farewell==5 && P.Blessed,"morning");capture(V,"morning");
+    }
+}

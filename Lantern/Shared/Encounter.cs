@@ -118,8 +118,8 @@ public sealed class Encounter
         int heat=weapon=="maul"?Math.Max(1,(int)MathF.Ceiling(hero.ConsumeWeaponHeat())):0;
         int radiance=weapon=="dawnbringer"?Math.Max(1,hero.ConsumeRadiance()):0;
         Vector2 dashStart=hero.Feet,dashFrom=hero.Feet;
-        if(weapon is "fang" or "saber")dashFrom=hero.Dash(direction,weapon=="fang"?52:32);
-        if(weapon=="rapier")hero.OpenRiposte(WeaponCombat.For(weapon).SpecialSeconds);
+        if(weapon is "fang" or "saber")dashFrom=dashStart+hero.Dash(direction,weapon=="fang"?52:32);
+        if(weapon=="rapier"){hero.OpenRiposte(WeaponCombat.For(weapon).SpecialSeconds);return;}
         foreach (var foe in Foes)
         {
             if (foe.Life <= 0 || SignatureAllowed != null && !SignatureAllowed(foe)) continue;

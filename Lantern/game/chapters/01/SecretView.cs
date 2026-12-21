@@ -28,9 +28,9 @@ public partial class Room
     }
     partial void DrawSecretEntry()
     {
-        if(visit.Progress.AdventurerCloak){
-            int x=(int)Math.Round(visit.Feet.X-visit.Camera.X)+cx;
-            int y=(int)Math.Round(visit.Feet.Y-visit.Camera.Y)+cy;
+        if(visit.Gear.Item(22)=="adventurer"){
+            int x=(int)Math.Round(visit.Feet.X-visit.Camera.X);
+            int y=(int)Math.Round(visit.Feet.Y-visit.Camera.Y);
             Box(x-5,y-28,10,13,"17395d");
             for(int i=0;i<7;i++)Box(x-3+i%4*2,y-26+i/4*4,1,1,"f2c967");
         }

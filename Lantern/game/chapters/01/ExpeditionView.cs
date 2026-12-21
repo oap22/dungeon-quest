@@ -73,6 +73,11 @@ public partial class Room
                 Oval(239,y-4,3,5,"fffedf");
             }
         }
+        if(visit.heart is V h){
+            int x=(int)h.X,y=(int)h.Y-10;
+            Oval(x-3,y,4,4,"fa4c52");Oval(x+3,y,4,4,"fa4c52");
+            for(int j=0;j<7;j++)Box(x-6+j,y+j,13-2*j,1,"ee4349");
+        }
         Hero();
         if(visit.Hero.Fight.Shot is Bolt bolt){
             int a=(int)bolt.Position.X,b=(int)bolt.Position.Y-19;

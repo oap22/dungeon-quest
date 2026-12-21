@@ -20,7 +20,7 @@ public static class WeaponCombat
         new("thornlash",1,.65f,64,.18f,.38f,.8f,"Entangle"),
         new("maul",2,2,38,.55f,.72f,.7f,"Heat burst"),
         new("fang",1,1,39,.55f,.30f,.8f,"Phantom step"),
-        new("sting",1,.65f,25,.82f,.20f,0,"Poison"),
+        new("sting",1,.65f,25,.82f,.20f,.65f,"Poison"),
         new("starfall",2,1.5f,0,1,.4f,.8f,"Prismatic arrow",true,1f),
         new("dawnbringer",1,1.1f,40,.58f,.32f,.75f,"Radiant edge")
     };

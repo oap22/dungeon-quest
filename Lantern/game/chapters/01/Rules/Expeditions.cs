@@ -70,6 +70,7 @@ public sealed partial class Visit
     IEnumerable<string> EarnedGear()=>chambers.Values.Where(pair=>pair.Hall.Gear!="" &&
         Progress.Taken.Contains(pair.Site.Door+":"+pair.Hall.Object)).Select(pair=>pair.Hall.Gear)
         .Concat(Progress.Taken.Contains("gardens:Wardens' arms")?new[]{"greatshield"}:Array.Empty<string>())
+        .Concat(Progress.AdventurerCloak?new[]{"adventurer"}:Array.Empty<string>())
         .Concat(Progress.Armor?new[]{"armor"}:Array.Empty<string>());
 
     void ValidateTemples()
@@ -99,6 +100,7 @@ public sealed partial class Visit
 
     void EnterHall()
     {
+        heart=null;
         Camera=Vector2.Zero;
         var battle=new Encounter{Boundary=FloorPoint,Foes=Array.Empty<Foe>()};
         Hero.EnterEncounter(battle,Feet,Array.IndexOf(Directions,Facing));
@@ -116,6 +118,7 @@ public sealed partial class Visit
         return Challenge.Allows(next) && Unlocked(next) && (Hero.Fight.Cleared || next.Y>Chamber.Y || Math.Abs(next.X)<Math.Abs(Chamber.X));
     }
 
+    internal void DropHeart(Vector2 p)=>heart=p;
     partial void RitualLoss(ref bool handled);
     void StepHall(float dt,Vector2 input,bool talk,bool attack,bool guard,Vector2 aim)
     {
@@ -129,6 +132,9 @@ public sealed partial class Visit
         Hero.Step(input,false,dt,Gear);
         Feet=Hero.Feet;
         Moving=Hero.Moving;
+        if(heart is Vector2 drop && Hero.Hearts>0 && Hero.Hearts<StreetRun.MaxHearts && Vector2.Distance(Feet,drop)<29){
+            Hero.ChangeHealth(1);heart=null;
+        }
         Progress.Health=Hero.Hearts;
         if(Hero.Fight.Cleared && Progress.Clears.Add(Progress.Area) && Chamber.Guardian!=""){
             Progress.Victories=Progress.Victories.Append(Chamber.Guardian).ToArray();
@@ -136,7 +142,8 @@ public sealed partial class Visit
         }
         if(Hero.Hearts==0){
             bool handled=false;
-            RitualLoss(ref handled);
+            SecretLoss(ref handled);
+            if(!handled)RitualLoss(ref handled);
             if(handled)return;
             Progress.Deaths++;
             var site=Temple;

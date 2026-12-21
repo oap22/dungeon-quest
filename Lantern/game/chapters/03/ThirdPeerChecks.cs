@@ -4,6 +4,7 @@ using System.IO;
 
 public partial class Room
 {
+    partial void CheckEnding(string directory,Visit start,string route);
     partial void CheckThirdPeers(string directory)
     {
         string supplied=System.Environment.GetEnvironmentVariable("LANTERN_THIRD_PEERS")??directory;
@@ -21,6 +22,7 @@ public partial class Room
                 proof.Play(order);
                 string output=Path.Combine(directory,"third-"+Path.GetFileNameWithoutExtension(file)+"-"+string.Join('-',order)+".json");
                 Visit.WriteSave(output,proof.Game.Save());
+                CheckEnding(directory,proof.Game,Path.GetFileNameWithoutExtension(output));
                 GD.Print("PASS Chapter III "+Path.GetFileName(file)+" order "+string.Join(" / ",order)+" -> "+string.Join(",",proof.Game.Progress.Victories));
             }
         }

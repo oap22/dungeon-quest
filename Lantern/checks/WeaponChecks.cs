@@ -9,7 +9,7 @@ static class WeaponChecks
         var hero=StreetRun.Dungeon();var gear=new Inventory();Array.Fill(gear.Slots,"");
         gear.Slots[Inventory.WeaponSlot]=weapon;
         var target=new Foe{Enemy=hero.Feet+new Vector2(distance,0),Life=12};
-        hero.EnterEncounter(new Encounter{Foes=new[]{target},Pattern=(_,_,_)=>{}},new Vector2(120,140),0);
+        hero.EnterEncounter(new Encounter{Foes=new[]{target},Boundary=Visit.FloorPoint},new Vector2(120,140),0);
         target.Enemy=hero.Feet+new Vector2(distance,0);
         return(hero,gear,target);
     }

@@ -8,7 +8,7 @@ internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
     float clock;
     bool puzzleSolved;
     string Puzzle=>door switch {"burrow"=>"Bottle","thorncourt"=>"Lantern flower","crucible"=>"Forged workpiece","blackwake"=>"Key","khepra"=>"Sun weight","crystalabyss"=>"Cut strand",_=>"Adaptation seal"};
-    internal override string Prompt=>World.Available && World.Chamber.Object==Puzzle
+    internal override string Prompt=>World.Available && Vector2.Distance(World.Feet,Visit.Plinth)<34 && World.Chamber.Object==Puzzle
         ? puzzleSolved?"Collect " + Puzzle:CanSolve?"Use the mechanism, then collect " + Puzzle:MechanismHint:"";
     bool CanSolve=>door switch {
         "burrow"=>World.Bottles>0,
@@ -21,7 +21,7 @@ internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
     string MechanismHint=>door switch {"burrow"=>"A bottle fits the flooded latch.","thorncourt"=>"Light is needed to turn the bloom.","crucible"=>"The stonebreaker can reverse the belt.","blackwake"=>"A hook can pull the pulley.","khepra"=>"Only reflected sunlight turns the disk.","crystalabyss"=>"Greaves keep footing on the mirrored ice.",_=>"The trial marks must all be earned."};
     internal override bool Use()
     {
-        if(World.Available && World.Chamber.Object==Puzzle && !puzzleSolved){if(CanSolve)puzzleSolved=true;return true;}
+        if(World.Available && Vector2.Distance(World.Feet,Visit.Plinth)<34 && World.Chamber.Object==Puzzle && !puzzleSolved){if(CanSolve)puzzleSolved=true;return true;}
         return false;
     }
     internal override void Start(bool cleared)
@@ -52,9 +52,9 @@ internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
                 if(door=="burrow")foe.Enemy=Encounter.Inside(foe.Enemy+Unit(delta)*48);
                 if(door=="blackwake")foe.Enemy=Encounter.Inside(foe.Enemy-Unit(delta)*52);
                 Hit(foe.Enemy,door=="crucible"?1.25f:1);
-                foe.Attack=.42f;
+                foe.Attack=0;
             }else if(door=="khepra" && foe.Attack<.8f && distance<100){
-                Hit(foe.Enemy);foe.Attack=.8f;
+                Hit(foe.Enemy);foe.Attack=.32f;
             }
         }
     }

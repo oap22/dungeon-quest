@@ -5,6 +5,7 @@ public partial class Room
 {
     partial void ThirdDetails()
     {
+        if(visit.Challenge is not ThirdTrial)return;
         string door=visit.Temple.Door;
         bool coast=door=="undertow",desert=door=="tomb";
         string stone=coast?"183943":desert?"46352e":"273244";

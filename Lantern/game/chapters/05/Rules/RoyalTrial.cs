@@ -68,7 +68,10 @@ internal sealed class RoyalTrial(Visit visit):Trial(visit)
             if(f.Life<=0)continue;
             f.Flash=Math.Max(0,f.Flash-dt);
             if(SignatureAllowed(f))Strike(f,WeaponCombat.Damage(gear.Item(20),0),4);
-            if(f.Life==0)continue;
+            if(f.Life==0){
+                if(i==0)World.DropHeart(f.Enemy);
+                continue;
+            }
             var d=hero.Feet-f.Enemy;
             float reach=Copy!=""?Math.Max(36,WeaponCombat.For(Copy).Range):i==1?72:i==2?55:41;
             if(f.Attack<=0){

@@ -8,6 +8,16 @@ if(Environment.GetEnvironmentVariable("LANTERN_PEERS") is string file){
     }
     return;
 }
+if(Environment.GetEnvironmentVariable("LANTERN_END") is string path){
+    var proof=new ThirdProof(Visit.Resume(System.IO.File.ReadAllText(path)));
+    proof.Play(new[]{"coast","expanse","reach"});
+    Console.WriteLine("PASS three regions");
+    var ending=new EndingProof(proof.Game,(v,id)=>Console.WriteLine(id));
+    ending.Play();
+    Console.WriteLine("PASS morning");
+    return;
+}
+WeaponChecks.Run();
 SceneryChecks.Run();
 CampaignSaveChecks.Run();
 SecretChecks.Run();

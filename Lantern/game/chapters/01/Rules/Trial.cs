@@ -26,6 +26,9 @@ internal abstract class Trial(Visit visit)
         var d=foe.Enemy-World.Hero.Feet;
         if(foe.Life<=0 || foe.HitThisSwing || !World.Hero.Hits(d,World.Gear))return false;
         foe.HitThisSwing=true;
+        string weapon=World.Gear.Item(20);
+        World.Hero.RegisterWeaponHit(weapon);
+        if(weapon=="sting" && SignatureAllowed(foe))foe.Poison=Math.Min(3,foe.Poison+1);
         Battle.Damage(foe,Unit(d),damage*(1+.15f*World.Hero.Upgrade),push,false);
         return true;
     }

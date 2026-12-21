@@ -29,9 +29,9 @@ public sealed partial class Visit
     }
     static void RegisterSecret(string door,string name,params Hall[] halls)
     {
-        if(!country.ContainsKey(SecretHomes[door]))return;
-        country.TryAdd(door,new(door=="armory"?4:door=="burrow"?1:door=="thorncourt"||door=="crucible"?2:3,name));
-        RegisterSite(door=="armory"?4:door=="burrow"?1:door=="thorncourt"||door=="crucible"?2:3,name,door,v=>new SecretTrial(v,door),halls);
+        if(door=="burrow"?!country.ContainsKey("undertow"):!country.ContainsKey(SecretHomes[door]))return;
+        country.TryAdd(door,new(door=="armory"?4:door=="burrow"?3:door=="thorncourt"||door=="crucible"?2:3,name));
+        RegisterSite(door=="armory"?4:door=="burrow"?3:door=="thorncourt"||door=="crucible"?2:3,name,door,v=>new SecretTrial(v,door),halls);
     }
     partial void SecretTarget(ref string target)
     {
@@ -44,19 +44,20 @@ public sealed partial class Visit
         bool ready=door switch {
             "burrow"=>HasAnywhere("Tidehook"),"thorncourt"=>Progress.Taken.Contains("grove:Ember Lantern"),
             "crucible"=>Progress.Taken.Contains("mines:Stonebreaker"),"blackwake"=>HasAnywhere("Tidehook"),
-            "khepra"=>HasAnywhere("Sunmirror")||HasAnywhere("Sunmirror Shield"),"crystalabyss"=>HasAnywhere("Frostwalker Greaves")||HasAnywhere("greaves"),
+            "khepra"=>HasAnywhere("Sunmirror")||HasAnywhere("sunmirror"),"crystalabyss"=>HasAnywhere("Frostwalker Greaves")||HasAnywhere("greaves"),
             "armory"=>Progress.Victories.Contains("Caelan") || Progress.Victories.Length==7, _=>false};
-        if(ready && Vector2.Distance(Feet,door=="burrow"?new(530,570):District.Center)<58)target=door=="burrow"?"Waterfall cave":"Hidden entrance";
+        if(ready && Vector2.Distance(Feet,door=="burrow"?new(530,535):District.Center)<58)target=door=="burrow"?"Waterfall cave":"Hidden entrance";
         if(Map==Place.Country && Progress.Area==door && Feet.Y<52)target="Return to " + SecretHomes[door];
     }
     partial void SecretUse(ref bool handled)
     {
         if(Map==Place.Green && Vector2.Distance(Feet,new(704,310))<42){
             handled=true;
-            if(Progress.AdventurerCloak)return;
-            int clears=SecretDoors.Count(door=>Progress.Clears.Contains(door+"/"+(door=="armory"?7:door=="burrow"?6:door=="thorncourt"||door=="crucible"||door=="blackwake"||door=="khepra"||door=="crystalabyss"?5:0)));
-            if(clears==7){Progress.AdventurerCloak=true;Progress.SevenWellClaimed=true;Say("Traveller","Seven lights answer from the well. A dark blue cloak waits below, embroidered with their marks.");}
+            if(Progress.AdventurerCloak){Say("Traveller","Seven lights shine below.");Advance();return;}
+            int clears=SecretClears();
+            if(clears==7){Progress.AdventurerCloak=true;Progress.SevenWellClaimed=true;Award("adventurer");Say("Traveller","Seven lights answer from the well. A dark blue cloak waits below, embroidered with their marks.");}
             else Say("Traveller",$"The old well is quiet. {clears} of seven lights have answered.");
+            Advance();
             return;
         }
         string door=SecretHomes.FirstOrDefault(x=>Map==Place.Green && x.Key=="burrow" || Map==Place.Country && (Progress.Area==x.Value || Progress.Area==x.Key)).Key;
@@ -64,13 +65,13 @@ public sealed partial class Visit
         string destination=door;
         if(Map==Place.Country && Progress.Area==door && Feet.Y<52){
             var home=SecretHomes[door];
-            ToDistrict(home,home=="green"?new(530,570):District.Center,"s");
+            if(home=="green")Transfer(Place.Green,new(530,535),"n");else ToDistrict(home,District.Center,"s");
             handled=true;return;
         }
         if(Progress.Area==door)return;
-        bool ready=door switch {"burrow"=>HasAnywhere("Tidehook"),"thorncourt"=>Progress.Taken.Contains("grove:Ember Lantern"),"crucible"=>Progress.Taken.Contains("mines:Stonebreaker"),"blackwake"=>HasAnywhere("Tidehook"),"khepra"=>HasAnywhere("Sunmirror")||HasAnywhere("Sunmirror Shield"),"crystalabyss"=>HasAnywhere("Frostwalker Greaves")||HasAnywhere("greaves"),"armory"=>Progress.Victories.Contains("Caelan") || Progress.Victories.Length==7,_=>false};
+        bool ready=door switch {"burrow"=>HasAnywhere("Tidehook"),"thorncourt"=>Progress.Taken.Contains("grove:Ember Lantern"),"crucible"=>Progress.Taken.Contains("mines:Stonebreaker"),"blackwake"=>HasAnywhere("Tidehook"),"khepra"=>HasAnywhere("Sunmirror")||HasAnywhere("sunmirror"),"crystalabyss"=>HasAnywhere("Frostwalker Greaves")||HasAnywhere("greaves"),"armory"=>Progress.Victories.Contains("Caelan") || Progress.Victories.Length==7,_=>false};
         if(!ready)return;
-        bool atEntrance=door=="burrow"?Map==Place.Green && Vector2.Distance(Feet,new(530,570))<58:Map==Place.Country && Progress.Area==SecretHomes[door] && Vector2.Distance(Feet,District.Center)<58;
+        bool atEntrance=door=="burrow"?Map==Place.Green && Vector2.Distance(Feet,new(530,535))<58:Map==Place.Country && Progress.Area==SecretHomes[door] && Vector2.Distance(Feet,District.Center)<58;
         if(atEntrance){ToDistrict(destination,new(410,36),"n");handled=true;}
     }
     bool HasAnywhere(string item)=>Progress.Taken.Any(x=>x.EndsWith(":"+item,StringComparison.Ordinal)) || Gear.Slots.Any(x=>x==item);
@@ -113,7 +114,7 @@ public sealed partial class Visit
         if(SecretDoors.All(sites.ContainsKey)){
             foreach(var door in SecretDoors){
                 var visit=new Visit();var home=SecretHomes[door];
-                if(door=="burrow"){visit.Map=Place.Green;visit.Feet=new(530,570);visit.Gear.Slots[0]="Tidehook";}
+                if(door=="burrow"){visit.Map=Place.Green;visit.Feet=new(530,535);visit.Gear.Slots[0]="Tidehook";}
                 else{visit.Map=Place.Country;visit.Progress.Area=home;visit.Feet=District.Center;
                     if(door=="thorncourt")visit.Progress.Taken.Add("grove:Ember Lantern");
                     if(door=="crucible")visit.Progress.Taken.Add("mines:Stonebreaker");
@@ -137,7 +138,7 @@ public sealed partial class Visit
             test.SecretUse(ref handled);
             if(!test.Progress.AdventurerCloak || !test.Progress.SevenWellClaimed)throw new InvalidDataException("Seven-clear well reward missing");
             test.SecretUse(ref handled);
-            if(test.Progress.AdventurerCloak)throw new InvalidDataException("Repeated well interaction duplicated reward");
+            if(!test.Progress.AdventurerCloak || !test.Progress.SevenWellClaimed)throw new InvalidDataException("Repeated well interaction duplicated reward");
         }
     }
     partial void SecretLoss(ref bool handled)
@@ -145,8 +146,8 @@ public sealed partial class Visit
         if(Progress.Area!="armory/7")return;
         Hero.ChangeHealth(StreetRun.MaxHearts);
         Progress.Health=Hero.Hearts;
-        Hero.Fight.Foes=Array.Empty<Foe>();
+        ToDistrict("armory/0",new(240,205),"n");
         handled=true;
-        Say("Sir Veyron","Rest now. You've earned it. Again.");
+        Say("Sir Veyron","Catch your breath. We can try again.");Advance();
     }
 }
