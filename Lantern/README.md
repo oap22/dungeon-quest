@@ -21,6 +21,8 @@ Open Play.command on Apple Silicon macOS. Choose New Game, or Continue to resume
 
 Remove a shield by selecting its equipment slot and pressing E or X before equipping a two-handed weapon. At an inn or settlement, the Chest tab lets you transfer gear between your bag and shared storage. Check the Map tab for charts. Nearby interactions appear at the bottom of the screen.
 
+In the Journal, click a row or press Enter or A to open it. Scroll with the mouse wheel, Up and Down, or the D-pad. Left and Right move a page at a time. Right-click or press Backspace or B to return to the same row. Open the Controls guide in Settings for keyboard and controller bindings.
+
 Save between scenes. Load Game offers three manual saves, quicksave, area checkpoints and autosave. New Game replaces the autosave after arrival and replaces each checkpoint when you enter its area. The first write over an original Chapter One slot keeps a .v1.bak copy alongside it. Older builds cannot load campaign v2 saves. Practice saves are separate.
 
 ## Developer checks
