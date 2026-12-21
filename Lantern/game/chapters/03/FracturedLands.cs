@@ -32,9 +32,14 @@ internal sealed partial class ThirdLandscape
     internal readonly List<Vector2I> Glints=new();
     const string Ink="201e30", Oak="603837", Honey="cd8852", Brass="f0bc71", Snow="d5ecf3", Night="12142b";
 
+    // The ground above a secret hall belongs to the region around it.
+    internal static string Region(string area)=>area switch{
+        "blackwake"=>"graveyard","khepra"=>"glassdunes","crystalabyss"=>"caverns",_=>area};
     internal ThirdLandscape(string area,Visit.District land)
     {
-        this.area=area;this.land=land;
+        int seed=17;
+        foreach(char c in area)seed=unchecked(seed*31+c);
+        this.area=area=Region(area);this.land=land;
         sea=area is "saltroad" or "shoals" or "quarter" or "graveyard" or "salthaven" or "undertow";
         sand=area is "caravan" or "glassdunes" or "sunhaven" or "tomb";
         cross=area=="junction";
@@ -51,8 +56,6 @@ internal sealed partial class ThirdLandscape
             cross?"1c2a35 34434a 505f5f 74817a a2a98f":
             area=="caverns"?"1c3a5c 2b5a7c 4384a0 6bb4c2 b2ebeb":
             "1d2942 2f4159 465c74 667f94 9ab4c2").Split(' ');
-        int seed=17;
-        foreach(char c in area)seed=unchecked(seed*31+c);
         rng=new(seed);
         broad=Field(74,58);mid=Field(23,17);fine=Field(7,6);
     }
@@ -220,12 +223,13 @@ internal sealed partial class ThirdLandscape
     }
     void Raise(int step)
     {
+        bool Stands(int x,int y){for(int k=-28;k<=28;k+=4)if(Level(x,y+k)>=step)return true;return false;}
         // A step throws its shadow down and to the right, then shows its front.
         var night=Canvas.Ink(Night);
         for(int y=0,i=0;y<H;y++)for(int x=0;x<W;x++,i++){
             if(level[i]>=step)continue;
-            for(int k=2;k<=16;k+=2)if(Level(x-k,y-k/2-3)>=step){
-                canvas.Tint(x,y,night,k>12 && (x+y)%2==0?.16f:.36f);break;
+            for(int k=2;k<=10;k+=2)if(Level(x-k,y-k/2-3)>=step){
+                canvas.Tint(x,y,night,k>6?(x+y)%2==0?.08f:.2f:.3f);break;
             }
         }
         var ink=Array.ConvertAll(rock,Canvas.Ink);
@@ -233,7 +237,11 @@ internal sealed partial class ThirdLandscape
         for(int x=0;x<W;x++)for(int y=0;y<H-1;y++){
             int i=y*W+x;
             if(level[i]<step || level[i+W]>=step)continue;
-            int tall=(int)(Drop*(.72f+mid[i]*.5f));
+            // The front gets lower toward each end, so it curves into the ground.
+            int side=0;
+            while(side<26 && Stands(x-side,y) && Stands(x+side,y))side++;
+            float bend=side/26f;
+            int tall=(int)(Drop*(.72f+mid[i]*.5f)*Mathf.Sqrt(bend*(2-bend)));
             for(int j=1;j<=tall && y+j<H;j++){
                 int k=(y+j)*W+x;
                 float face=(crease[Math.Min(x+3,W-1)+(y+j)*W]-crease[k])*4.6f+(fine[k]-.5f)*.9f;

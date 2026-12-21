@@ -25,7 +25,7 @@ internal sealed partial class ThirdLandscape
             if(!path[i])continue;
             int k=Math.Min(y+3,H-1)*W+Math.Min(x+4,W-1);
             float tone=1.6f+(fold[k]-fold[i])*2.6f+(broad[i]-.5f)*1.3f;
-            if(edge[i]>1)tone-=.5f;
+            tone-=Math.Clamp((edge[i]+fine[i]*8-4)/15,0,.75f);
             canvas.SetPixel(x,y,ink[Math.Clamp((int)(tone+.5f),0,3)]);
         }
         // The bank stands a little higher than the road.

@@ -101,9 +101,7 @@ public partial class Room
         foreach(var (y,draw) in standing)if(y>visit.Feet.Y)draw();
         Sprinkle(false);
         DrawHealth();
-        int width=Width(district.Name);
-        Box(234-width/2,Head(8),width+12,16,"1c1726");
-        Label(district.Name,240-width/2,Head(12),"gold");
+        NamePlate(district.Name);
     }
 
     readonly List<(int Y,Action Draw)> standing=new();

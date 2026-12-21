@@ -10,16 +10,32 @@ public partial class Room
     void ReadSettings()
     {
         var config=new ConfigFile();
-        if(config.Load(SettingsFile)!=Error.Ok)return;
+        if(config.Load(SettingsFile)!=Error.Ok){ApplySettings();return;}
         volume=Math.Clamp(config.GetValue("play","volume",100).AsInt32(),0,100);
         deadZone=Math.Clamp(config.GetValue("play","deadZone",20).AsInt32(),20,60);
         fullscreen=config.GetValue("play","fullscreen",false).AsBool();
         ApplySettings();
     }
+    bool fitted;
+    // A window opens at the largest whole multiple of the picture that the
+    // screen can hold, so pixels stay square. Later resizing is the player's.
+    void FitWindow()
+    {
+        var window=GetWindow();
+        if(fullscreen){window.Mode=Window.ModeEnum.Fullscreen;fitted=false;return;}
+        window.Mode=Window.ModeEnum.Windowed;
+        if(fitted)return;
+        fitted=true;
+        var room=DisplayServer.ScreenGetUsableRect(window.CurrentScreen);
+        var border=window.GetSizeWithDecorations()-window.Size;
+        var picture=window.ContentScaleSize;
+        int scale=Math.Max(1,Math.Min((room.Size.X-border.X)/picture.X,(room.Size.Y-border.Y)/picture.Y));
+        window.Size=picture*scale;
+        window.Position=room.Position+new Vector2I((room.Size.X-window.Size.X)/2,border.Y+(room.Size.Y-border.Y-window.Size.Y)/2);
+    }
     void ApplySettings()
     {
-        if(DisplayServer.GetName()!="headless")
-            GetWindow().Mode=fullscreen?Window.ModeEnum.Fullscreen:Window.ModeEnum.Windowed;
+        if(DisplayServer.GetName()!="headless")FitWindow();
         AudioServer.SetBusVolumeDb(0,Mathf.LinearToDb(Math.Max(.0001f,volume/100f)));
         AudioServer.SetBusMute(0,volume==0);
     }

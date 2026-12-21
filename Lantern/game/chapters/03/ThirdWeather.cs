@@ -5,6 +5,7 @@ public partial class Room
     static readonly (int,int)[] QuarterLights={(262,126),(511,86),(311,413),(577,412)};
     void ThirdWeather(string area)
     {
+        area=ThirdLandscape.Region(area);
         var taken=visit.Progress.Taken;
         bool tide=taken.Contains("undertow:Relic of the Tides");
         bool spring=taken.Contains("tomb:Relic of Memory");

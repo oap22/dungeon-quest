@@ -8,7 +8,7 @@ public partial class Room
     const int RiverMargin=290,RiverWidth=1120,Falls=1190;
     static int Bend(int y)=>(int)Visit.RiverCenter(y);
     // The near waterline stays clear of the walking lane, which ends at 105.
-    static int Shore(int y)=>Bend(y)+111+(int)(Noise(y,7,23)*7+Noise(y,8,7)*3);
+    static int Shore(int y)=>Bend(y)+111+(int)(Noise(y,7,23)*7+Noise(y,8,7)*3-Visit.StreamMouth(y));
     // The far bank comes close at the old waterfall.
     static int FarShore(int y)
     {
@@ -18,7 +18,7 @@ public partial class Room
         int far=Bend(y)+(int)(open+(close-open)*near);
         // The falls have worn a pool into the bank. The cliff hides its upper rim.
         float dip=(y-1213)/31f;
-int pool=Bend(Falls)+216+(int)(58*MathF.Sqrt(Math.Max(0,1-dip*dip))+Noise(y,17,7)*5);
+        int pool=Bend(Falls)+216+(int)(58*MathF.Sqrt(Math.Max(0,1-dip*dip))+Noise(y,17,7)*5);
         if(y is >1150 and <1196)return Math.Max(far,(int)Mathf.Lerp(far,pool,Mathf.SmoothStep(1150,1196,y)));
         return y>=1196 && dip<1?Math.Max(far,pool):far;
     }
@@ -222,7 +222,7 @@ int pool=Bend(Falls)+216+(int)(58*MathF.Sqrt(Math.Max(0,1-dip*dip))+Noise(y,17,7
     void Crossing(Canvas g)
     {
         // Lips of turf and earth where the lane meets the stream.
-        for(int a=-520;a<118;a++){
+        for(int a=-520;a<88;a++){
             var (top,bottom)=Stream(a);
             int x=Bend(top)+a,z=Bend(bottom)+a;
             Dab(g,x,top-3,1,3,(a&3)==0?"9db04f":"5f8a3b");
@@ -242,11 +242,10 @@ int pool=Bend(Falls)+216+(int)(58*MathF.Sqrt(Math.Max(0,1-dip*dip))+Noise(y,17,7
         }
         // Boulders and reeds round off the corners where stream and river meet.
         foreach(var (y,down) in new[]{(634,-1),(755,1)}){
-            int x=Shore(y);
-            for(int i=0;i<7;i++){
-                int a=x-9+i*4,b=y+down*(i%3)*4+(i%2)*3;
-                Rock(g,a,b,5+Hash(i,y)%4,4);
-                if(i%3==0)Reeds(g,a-6,b+2,Hash(i,y));
+            for(int i=0;i<9;i++){
+                int s=Hash(i,y),b=y+down*i*4,a=Shore(b)+s%5;
+                if(s%3!=0)Rock(g,a,b,4+s%4,3+s%2);
+                if(i%3==1)Reeds(g,a+5,b+2,s);
             }
         }
         // Bridge shadow on the water, then beams, boards, rails and posts.
@@ -333,13 +332,13 @@ int pool=Bend(Falls)+216+(int)(58*MathF.Sqrt(Math.Max(0,1-dip*dip))+Noise(y,17,7
             Dab(g,x+2,y-9,4,2,"4a2f2b");Tuft(g,x-3,y+3,Hash(y,83));
         }
         // Tilled rows run beside the fence. Each plant shades the next furrow.
-        for(int y=left+8;y<end;y+=y<500?9:17){
+        for(int y=left+8;y<end;y+=y<500?9:11){
             bool grain=y<500;
             if(!grain && y<2320)continue;
-            int bend=Bend(y),pitch=grain?7:15;
-            for(int x=bend-136;x>left-8;x-=pitch){
-                int s=Hash(x+bend*0,y),a=x+s%4,b=y+s/8%4;
-                if(grain?Noise(x,y,46)<.3f:Noise(x,y,60)<.16f)continue;
+            int bend=Bend(y),pitch=grain?7:17;
+            for(int x=bend-136-(grain?0:Hash(y,84)%17);x>left-8;x-=pitch){
+                int s=Hash(x+bend*0,y),a=x+s%(grain?4:9),b=y+s/16%(grain?4:7);
+                if(grain?Noise(x,y,46)<.3f:Noise(x,y,60)<.2f || s%9==0)continue;
                 if(grain){
                     for(int i=0;i<4;i++)g.Tint(a+2+i,b+1,Canvas.Ink("2b2333"),.45f);
                     for(int k=0;k<3;k++){
@@ -350,13 +349,19 @@ int pool=Bend(Falls)+216+(int)(58*MathF.Sqrt(Math.Max(0,1-dip*dip))+Noise(y,17,7
                     continue;
                 }
                 for(int i=0;i<9;i++)for(int j=0;j<2;j++)g.Tint(a-1+i+j,b+j,Canvas.Ink("1a2a35"),.45f);
-                int tall=14+s%7,face=b-tall,size=s%5==0?4:5;
+                // Taller plants grow in patches. Some heads are young, some hang in shade.
+                float patch=Noise(x,y+300,70);
+                int tall=9+(int)(patch*13)+s%5,face=b-tall,size=s%7<2?3:s%5==0?4:5;
+                bool shade=patch<.42f || s%6==0;
+                string rim=shade?"8a5426":"a8652a",petal=shade?"b9812a":s%7==0?"d08c2c":"e3a630",lit=shade?"dba53a":"f8d058";
                 g.Contact(a+2,b+1,6,2,.36f);
                 Dab(g,a,face,2,tall,"3d6334");Dab(g,a,face,1,tall,"6f9643");
                 Dab(g,a-6,b-6,6,3,"4c7a38");Dab(g,a-6,b-7,4,2,"9db04f");Dab(g,a+2,b-9,6,3,"3a6234");Dab(g,a+2,b-10,4,1,"7d9f45");
-                Disc(g,a,face,size,4,"a8652a");Disc(g,a,face-1,size,4,s%7==0?"d08c2c":"e3a630");Disc(g,a-1,face-2,3,2,"f8d058");
+                int deep=size==3?3:4;
+                Disc(g,a,face,size,deep,rim);Disc(g,a,face-1,size,deep,petal);Disc(g,a-1,face-2,size-2,2,lit);
+                if(size==3){Dab(g,a-1,face-1,2,2,"7a4a2a");continue;}
                 // Petal tips, and a seed disc that follows the light.
-                foreach(var (u,v) in new[]{(-size-1,-1),(size+1,0),(-2,-6),(2,-6),(-3,4),(3,4)})Dab(g,a+u,face+v,1,1,"e3a630");
+                foreach(var (u,v) in new[]{(-size-1,-1),(size+1,0),(-2,-6),(2,-6),(-3,4),(3,4)})Dab(g,a+u,face+v,1,1,petal);
                 int turn=s/16%3-1;
                 Disc(g,a+turn,face-1,2,2,"5e3526");Dab(g,a+turn-1,face-2,2,1,"8b5636");
             }

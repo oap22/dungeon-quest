@@ -3,12 +3,12 @@ using System;
 
 public partial class Room
 {
-    // A secret site borrows the closest species of the region. Its keeper stays an armoured warden.
+    // A secret site borrows the closest species of the region. The armory keeps its armoured wardens.
     static string Kin(string enemy)=>enemy switch{
         "Rat" or "Badger"=>"Rat","Beetle" or "Scarab"=>"Beetle","Mushroom"=>"Sporecap","Thorn" or "Vine"=>"Rootling",
         "Bloom"=>"Spitter","Slime"=>"Slime","Spider"=>"Spider","Skeleton"=>"Sailor","Ghost"=>"Sand Wraith","Crab"=>"Brineclaw",
-        "Snake" or "Centipede"=>"Snake","Shard" or "Elemental"=>"Frostling","Wisp"=>"Wisp","Drowned Sailor"=>"Tidebound","Butterfly"=>"Pale Wing",
-        "Rat King" or "Scorpion" or "Khepra" or "Astraea"=>enemy,_=>""};
+        "Snake" or "Centipede"=>"Snake","Shard" or "Elemental"=>"Frostling","Wisp"=>"Wisp","Drowned Sailor"=>"Tidebound","Butterfly"=>"Pale Wing","Hammer"=>"Stonebound",
+        "Rat King" or "Rosethorn" or "Iron Colossus" or "Silas Blackwake" or "Scorpion" or "Khepra" or "Astraea"=>enemy,_=>""};
     /// <summary>Draw an armoured warden, or the regional creature of a secret chamber.</summary>
     /// <remarks>Coordinates are ground contact points.</remarks>
     void Sentinel(int x,int y,string hue,bool flash,bool crown,bool thrust)
@@ -54,10 +54,108 @@ static partial class Bestiary
             for(int i=-1;i<=1;i++)c.Spike(Brass,x+3+i*3,y+4,-1.57f+i*.25f,8,3.2f,3);
             c.Tube(Brass,x-1,y+4,1.4f,x+7,y+4,1.4f);c.Ball(x+3,y+3,1.2f,1.4f,Blood);
         });
+        Add("Rosethorn",116,104,17,Rosethorn);
+        Add("Iron Colossus",172,132,28,Colossus);
+        Add("Silas Blackwake",116,104,17,Corsair);
         Grand("Khepra","Scorpion",1.55f,(c,p)=>{});
         Grand("Astraea","Spider",1.7f,(c,p)=>{
             float x=8+6*p.Hit-3*p.Wind,y=-21+p.Breath+3*p.Wind-3*p.Hit;
             for(int i=-2;i<=2;i++)c.Spike(Ice,x+i*2.4f,y,-1.57f+i*.24f,i==0?11:8,3.2f,3);
+        });
+    }
+    // A knight grown over by the garden: petals for a cloak, a bloom for a shield.
+    static void Rosethorn(Clay c,Pose p)
+    {
+        const string petal="3e1230 7a1f45 b93a5e e5728a ffc2c4",stem="16302e 27503a 47793f 86a84a cfdc78";
+        float lean=-3*p.Wind+6*p.Hit,sway=p.Step*1.5f-lean*.5f;
+        for(int i=0;i<5;i++){
+            float x=-17+i*4+sway*(1-i*.15f),foot=-3-i%2*3;
+            c.Plate(i%2==0?petal:"340f2b 611a3b 962c50 c9536f f0a0a8",2,-7+i*2.4f+lean*.5f,-36,x+6,foot-6,x+1,foot,x-4,foot-7,-10+i*2+lean*.5f,-26);
+        }
+        for(int d=-1;d<=1;d+=2){
+            c.Tube(stem,null,lean+d*5,-34,1.8f,lean+d*14,-44-p.Breath,1.5f,lean+d*17,-55-p.Breath,1.1f,lean+d*12,-62-p.Breath,.7f);
+            for(int i=0;i<3;i++)c.Spike(Bone,lean+d*(13+i),-43-i*6-p.Breath,d>0?-.4f:-2.7f,5,2.2f);
+            c.Leaf(lean+d*15,-50-p.Breath,d>0?-.9f:-2.2f,9,stem);
+        }
+        Guard(c,p,new(stem,petal,1.02f,5),(x,y)=>{
+            c.Ball(x,y,7,8.5f,petal);
+            c.Plate(stem,2,x+1,y-8,x+4,y-7,x+5,y+7,x+1,y+8);
+            Slit(c,x+1,y,p.Hit>0||p.Wind>0?"fffbd2":"c8f07a");
+            // Five petals open around the crown of the helm.
+            for(int i=-2;i<=2;i++)c.Ball(x+i*3.6f,y-8-(2-Math.Abs(i))*1.6f,3.4f,4.6f,petal,i*.38f);
+            c.Ball(x,y-9,2.8f,2.4f,Brass);
+        },(x,y)=>{
+            for(int i=0;i<8;i++){
+                float a=i*MathF.Tau/8+.2f;
+                c.Ball(x+MathF.Cos(a)*7,y+MathF.Sin(a)*8,4.8f,4.8f,petal);
+            }
+            c.Ball(x,y,6.4f,6.6f,"340f2b 611a3b 962c50 c9536f f0a0a8");c.Ball(x-.6f,y-.6f,4,4.2f,petal);c.Ball(x,y,2,2,Brass);
+        },(x,y,a)=>{
+            float u=MathF.Cos(a),v=MathF.Sin(a);
+            Sword(c,x,y,a,33,stem,4.6f);
+            for(int i=0;i<4;i++){float t=9+i*5,d=i%2*2-1;c.Spike(Bone,x+u*t-v*d,y+v*t+u*d,a+d*1.1f,6,2.6f);}
+        });
+    }
+    // A walking furnace with a fire behind its ribs and an anvil for a hammer.
+    static void Colossus(Clay c,Pose p)
+    {
+        const string iron="1d1a2a 37333f 5c5659 8e8580 cdbfa9",dark="191423 2c2531 463c45 6b5c60 978680";
+        float lean=-3*p.Wind+6*p.Hit;
+        for(int i=0;i<2;i++){
+            float x=-15+i*9+lean*.5f;
+            c.Tube(dark,x,-46,3.4f,x-2,-67+i*4+p.Breath,3.2f);c.Tube(Rust,x-4.5f,-67+i*4+p.Breath,1.4f,x+.5f,-67+i*4+p.Breath,1.4f);
+            c.Dot(x-3,-69+i*4+p.Breath,3,1,"ffb04c");
+        }
+        Guard(c,p,new(dark,iron,1.85f,9),(x,y)=>{
+            c.Ball(x+3,y+4,8.5f,7.5f,iron);
+            c.Plate(Rust,2,x-6,y-1,x+11,y-1,x+12,y+3,x-6,y+3);
+            c.Dot(x+1,y+4,10,4,"150d1c");
+            c.Dot(x+2,y+5,3,2,p.Wind>0?"fffbd2":"ffb04c");c.Dot(x+7,y+5,3,2,p.Wind>0?"fffbd2":"ffb04c");
+            for(int i=0;i<4;i++)c.Dot(x+1+i*3,y+9,1,2,"150d1c");
+        },(x,y)=>{
+            // The furnace door sits in the breastplate, so the glow reads from afar.
+            float a=lean*.5f+2,b=-31+p.Breath+3*p.Wind+2*p.Hit;
+            c.Ball(a,b,9,9,Rust);c.Ball(a+.5f,b+.5f,7,7,Ember,0,(u,v)=>v>.2f?1:0);
+            c.Ball(a+1,b+2,4,3.4f,"c4461f f28333 ffb64e ffe08a fffbe0");
+            for(int i=-1;i<=1;i++)c.Line(a+i*4+.5f,b-6,a+i*4+.5f,b+7,"2c1a24");
+            c.Ball(x,y+2,7.5f,7,iron);for(int i=0;i<3;i++)c.Dot(x+1+i*2,y+3,1,4,"191423");
+        },(x,y,a)=>{
+            // At rest the hammer leans back, clear of the face.
+            if(p.Frame<8)a-=.75f;
+            float u=MathF.Cos(a),v=MathF.Sin(a),tx=x+u*31,ty=y+v*31;
+            c.Tube(Wood,x-u*12,y-v*12,2.2f,tx,ty,2.2f);
+            c.Tube(iron,tx+v*12,ty-u*12,7.4f,tx-v*12,ty+u*12,7.4f);
+            c.Tube(Rust,tx+v*3,ty-u*3,8,tx-v*3,ty+u*3,8);
+            c.Tube(Ember,tx+v*17,ty-u*17,4,tx+v*18,ty-u*18,4);
+        });
+    }
+    // A drowned captain. Weed hangs from his coat and a lamp burns on his hook.
+    static void Corsair(Clay c,Pose p)
+    {
+        const string coat="121f31 1d3947 2a5a60 4b8c82 9ccfb0",flesh="22383f 3c5f5c 6a9280 a4c3a0 dce8c4",felt="17131f 2a2233 443749 6d5a68 a08b8d";
+        float lean=-3*p.Wind+6*p.Hit,sway=p.Step*1.4f-lean*.5f;
+        for(int i=0;i<4;i++)c.Plate(coat,i%2==0?1:2,-8+i*4+lean*.4f,-28,-17+i*6+sway,-7+i%2*3,-20+i*6+sway,-3-i%2*2,-23+i*6+sway,-8);
+        Guard(c,p,new(coat,coat,1.1f,4,(u,v)=>v>.45f?-1:0),(x,y)=>{
+            c.Ball(x,y+1,6.8f,7.6f,flesh);
+            c.Dot(x,y-1,4,3,"150d1c");c.Dot(x+5,y-1,3,3,"150d1c");
+            string glow=p.Wind>0?"fffbd2":"7ff0c8";
+            c.Dot(x+1,y,2,1,glow);c.Dot(x+5,y,2,1,glow);
+            // A beard of tentacles.
+            for(int i=0;i<4;i++){float a=x-3+i*3;c.Tube(flesh,null,a,y+6,1.9f,a+p.Step*.6f,y+11,1.6f,a-1.5f+p.Step*1.2f,y+15+i%2*2,.9f);}
+            c.Plate(felt,2,x-13,y-3,x-8,y-10,x+1,y-13,x+10,y-10,x+14,y-3,x+6,y-5,x-4,y-5);
+            c.Ball(x+1,y-10,6,4.6f,felt,0,null,.5f);
+            c.Tube(Brass,x-11,y-4,1,x-3,y-6,1,x+6,y-6,1,x+13,y-4,1);
+            c.Ball(x+3,y-9,1.8f,2,Bone);
+            c.Plate(Blood,2,x-6,y-10,x-14,y-17-p.Step,x-19,y-11-p.Step,x-12,y-7);
+        },(x,y)=>{
+            c.Tube(Steel,null,x,y,1.8f,x+5,y+1,1.5f,x+6,y+5,1.2f,x+3,y+7,.8f);
+            c.Line(x+4,y+7,x+4,y+11,"d8ad79");
+            c.Plate(Brass,2,x,y+11,x+9,y+11,x+9,y+21,x,y+21);c.Dot(x+2,y+13,5,6,"5fe0b4");c.Dot(x+3,y+14,3,3,"e8ffe4");
+        },(x,y,a)=>{
+            float u=MathF.Cos(a),v=MathF.Sin(a);
+            // A broad blade that curves near the point.
+            c.Tube(Steel,null,x+u*3,y+v*3,1.8f,x+u*14-v*2,y+v*14+u*2,2.6f,x+u*24+v*1,y+v*24-u*1,2.4f,x+u*31+v*6,y+v*31-u*6,.7f);
+            c.Tube(Brass,null,x-u*4+v*2,y-v*4-u*2,1.3f,x+v*6,y-u*6,1.3f,x+u*4+v*3,y+v*4-u*3,1.3f);
         });
     }
     static void Scorpion(Clay c,Pose p)

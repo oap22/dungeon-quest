@@ -177,6 +177,11 @@ public partial class Room
         Vector2I size=(Vector2I)((Vector2)source.GetSize()*scale);
         // Average each block, so roofs and paths survive the small scale.
         var world=new Canvas(areaMap);
+        // Plates hold daylight. The chart shows the hour outside.
+        if(green || bridge){
+            var sky=Sky();
+            world.Grade(sky.Red,sky.Green,sky.Blue);
+        }
         Canvas.Forget(areaMap);
         areaMap=Image.CreateEmpty(size.X,size.Y,false,Image.Format.Rgba8);
         for(int y=0;y<size.Y;y++)for(int x=0;x<size.X;x++){

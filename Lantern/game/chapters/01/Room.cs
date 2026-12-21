@@ -251,7 +251,6 @@ public partial class Room : SatchelScreen
     // Interface rows were placed on the old stage. Keep them on the window edge.
     static int Head(int y)=>y+View.Top;
     static int Foot(int y)=>y+View.Bottom-270;
-    partial void DrawSecretEntry();
     void Render()
     {
         cx=(int)Math.Round(visit.Camera.X); cy=(int)Math.Round(visit.Camera.Y);
@@ -272,7 +271,6 @@ public partial class Room : SatchelScreen
         else if(visit.Counter!="")Counter();
         else if(visit.Map==Visit.Place.Inn)Interior();
         else Outdoors(visit.Map==Visit.Place.Bridge);
-        if((!visit.Locked || visit.Map==Visit.Place.Green) && visit.Chamber==null)DrawSecretEntry();
         if(visit.Hero.Fight!=null)DrawSignature();
         if(visit.Map==Visit.Place.Country && visit.Progress.Area=="keep/14"){
             int x=134,y=137;

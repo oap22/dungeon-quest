@@ -27,4 +27,22 @@ public partial class Room
         }
         page.SavePng(System.IO.Path.Combine(folder,"roster.png"));
     }
+    // LANTERN_LOOK="outdir wardrobe" draws each outfit in eight directions: standing, then mid swing.
+    void Wardrobe(string folder)
+    {
+        string[] clothes={"cloak","tunic","armor","adventurer"};
+        var page=new Canvas(16*Outfit.Width,clothes.Length*60);
+        page.Fill(new Color("55625a"));
+        var gear=new Inventory();
+        gear.Slots[Inventory.WeaponSlot]="sword";
+        for(int j=0;j<clothes.Length;j++){
+            gear.Slots[Inventory.ClothingSlot]=clothes[j];
+            for(int d=0;d<8;d++){
+                var cell=new Rect2I(0,0,Outfit.Width,54);
+                page.BlendRect(outfit.Strip(idle[d],gear,d,false),cell,new(d*Outfit.Width,j*60+3));
+                page.BlendRect(outfit.Strike(idle,jog,d,false,8,.5f),cell,new((d+8)*Outfit.Width,j*60+3));
+            }
+        }
+        page.SavePng(System.IO.Path.Combine(folder,"wardrobe.png"));
+    }
 }

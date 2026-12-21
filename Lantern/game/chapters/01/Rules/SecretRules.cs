@@ -30,7 +30,7 @@ public sealed partial class Visit
     static void RegisterSecret(string door,string name,params Hall[] halls)
     {
         if(door=="burrow"?!country.ContainsKey("undertow"):!country.ContainsKey(SecretHomes[door]))return;
-        country.TryAdd(door,new(door=="armory"?4:door=="burrow"?3:door=="thorncourt"||door=="crucible"?2:3,name));
+        country.TryAdd(door,new(door=="armory"?4:door=="burrow"?2:door=="thorncourt"||door=="crucible"?2:3,name));
         RegisterSite(door=="armory"?4:door=="burrow"?3:door=="thorncourt"||door=="crucible"?2:3,name,door,v=>new SecretTrial(v,door),halls);
     }
     partial void SecretTarget(ref string target)
@@ -46,7 +46,7 @@ public sealed partial class Visit
             "crucible"=>Progress.Taken.Contains("mines:Stonebreaker"),"blackwake"=>HasAnywhere("Tidehook"),
             "khepra"=>HasAnywhere("Sunmirror")||HasAnywhere("sunmirror"),"crystalabyss"=>HasAnywhere("Frostwalker Greaves")||HasAnywhere("greaves"),
             "armory"=>Progress.Victories.Contains("Caelan") || Progress.Victories.Length==7, _=>false};
-        if(ready && Vector2.Distance(Feet,door=="burrow"?new(530,535):District.Center)<58)target=door=="burrow"?"Waterfall cave":"Hidden entrance";
+        if(ready && Progress.Area!=door && Vector2.Distance(Feet,door=="burrow"?new(530,535):District.Center)<58)target=door=="burrow"?"Waterfall cave":"Hidden entrance";
         if(Map==Place.Country && Progress.Area==door && Feet.Y<52)target="Return to " + SecretHomes[door];
     }
     partial void SecretUse(ref bool handled)

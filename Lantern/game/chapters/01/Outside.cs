@@ -308,7 +308,7 @@ public partial class Room
             return;
         }
         if(visit.Progress.Still)return;
-        if(visit.Map==Visit.Place.Country && visit.Progress.Area is "greyhold" or "glacier" or "frostroad" or "watch" or "whitewood" or "frostpass" or "caverns" or "tower"){
+        if(visit.Map==Visit.Place.Country && visit.Progress.Area is "greyhold" or "glacier" or "frostroad" or "watch" or "whitewood" or "frostpass" or "caverns" or "crystalabyss" or "tower"){
             int flakes=visit.Progress.Taken.Contains("glacier:Relic of Winter")?121:434;
             for(int j=0;j<flakes;j++){
                 int y=Down(clock*(19+j%19)+j*83-cy);
