@@ -4,6 +4,10 @@ using System.IO;
 
 public partial class Street
 {
+    static DungeonChart SampleDungeon(bool unlocked) => new(
+        new DungeonChart.Room[] { new(0, 0, 1, true), new(1, 1, 1, true), new(2, 2, 1), new(3, 2, 0), new(4, 2, 2), new(5, 3, 2), new(6, 3, 1, false, true) },
+        new DungeonChart.Door[] { new(0, 1), new(1, 2), new(2, 3), new(2, 4), new(4, 5), new(2, 6) }, 2, unlocked);
+
     void CheckMenu()
     {
         void Press(JoyButton button) => _Input(new InputEventJoypadButton { ButtonIndex = button, Pressed = true });
@@ -21,6 +25,16 @@ public partial class Street
         Expect(paused && run.Clock == start && boardY > 0, "opening");
         for (int i = 0; i < 20; i++) _PhysicsProcess(1.0 / 60);
         Expect(boardY == 0 && run.Clock == start, "pause");
+        Press(JoyButton.LeftShoulder);
+        Expect(page == Page.Map, "backward tab wrap");
+        var hidden = SampleDungeon(false).Visible();
+        var revealed = SampleDungeon(true).Visible();
+        Expect(hidden.Rooms.Length == 3 && hidden.Doors.Length == 2, "hide unknown rooms");
+        Expect(revealed.Rooms.Length == 6 && revealed.Doors.Length == 5, "hide secrets");
+        Press(JoyButton.X);
+        Expect(gear.Item(20) == "sword", "map ignores equipment actions");
+        Click(TabRect(Page.Inventory));
+        Expect(page == Page.Inventory, "mouse tab");
         Click(Cell(0)); Click(Cell(9));
         Expect(gear.Item(9) == "axe" && gear.Item(0) == "", "mouse swap");
         Press(JoyButton.X);
@@ -75,12 +89,18 @@ public partial class Street
         for (int i = 0; i < 80; i++)
         {
             if (i == 39) Flip();
+            if (i == 58) Flip();
+            if (i == 59) ActiveDungeon = SampleDungeon(false);
+            if (i == 60) ActiveDungeon = SampleDungeon(true);
+            if (i == 61) ActiveDungeon = null;
             if (i == 64) Pause(false);
             _PhysicsProcess(1.0 / 60);
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             using var picture = GetViewport().GetTexture().GetImage();
             string file = Path.Combine(output, $"menu-{i:000}.png");
             if (picture.SavePng(file) != Error.Ok) throw new IOException("Menu capture failed");
+            if (i is 59 or 60) File.Copy(file, Path.Combine(output, i == 59 ? "Explored.png" : "Unlocked.png"), true);
+            if (i == 62) File.Copy(file, Path.Combine(output, "Map.png"), true);
             if (i == 30 || i == 56) File.Copy(file, Path.Combine(output, i == 30 ? "Pack.png" : "Journal.png"), true);
         }
         GetTree().Quit();

@@ -10,7 +10,10 @@ public partial class Street
     int cursor, heldSlot = -1, slot, stickX, stickY;
     enum Operation { None, Save, Load }
     Operation confirm;
-    bool journal;
+    enum Page { Inventory, Saves, Map }
+    Page page;
+    bool journal => page == Page.Saves;
+    static Rect2I TabRect(Page tab) => new(108 + (int)tab * 89, 25, 86, 24);
     string notice = "";
     readonly List<Label> captions = new();
     int used;
@@ -21,7 +24,7 @@ public partial class Street
     static readonly string[] Slots = { "Slot I", "Slot II", "Slot III", "Quicksave" };
     static Rect2I Cell(int i) => i < 20 ? new(40 + i % 5 * 35, 70 + i / 5 * 35, 32, 32) : new(249 + (i - 20) * 58, 70, 32, 32);
     static Rect2I Entry(int i) => new(40, 66 + i * 36, 237, 31);
-    static readonly Rect2I PageButton = new(306, 27, 93, 22), CloseButton = new(405, 27, 38, 22),
+    static readonly Rect2I CloseButton = new(405, 27, 38, 22),
         EquipButton = new(242, 181, 94, 23), MoveButton = new(342, 181, 94, 23);
     static readonly Rect2I SaveButton = new(290, 181, 71, 23), LoadButton = new(365, 181, 71, 23);
     string SlotFile(int index) => Path.Combine(saveRoot, "state-" + index + ".json");
@@ -50,14 +53,16 @@ public partial class Street
         if (closing) { closing = false; return; }
         paused = true;
         heldSlot = -1; confirm = Operation.None; stickX = stickY = 0;
-        journal = false; notice = "";
+        page = Page.Inventory; notice = "";
         interact = restart = switchMap = false;
         status.Visible = help.Visible = !paused;
         foreach (var label in captions) label.Hide();
     }
-    void Flip()
+    void Flip(int step = 1) => SelectPage((Page)(((int)page + step + 3) % 3));
+    void SelectPage(Page target)
     {
-        journal = !journal;
+        if (page == target) return;
+        page = target;
         heldSlot = -1; confirm = Operation.None; notice = "";
         if (journal) RefreshSlots();
     }
@@ -116,6 +121,7 @@ public partial class Street
     void Navigate(int dx, int dy)
     {
         confirm = Operation.None; notice = "";
+        if (page == Page.Map) return;
         if (journal) { slot = (slot + dy + 4) % 4; return; }
         if (cursor >= 20)
         {
@@ -133,24 +139,25 @@ public partial class Street
         if (Button(e, JoyButton.B, Key.Backspace))
         {
             if (confirm != Operation.None || heldSlot >= 0) { confirm = Operation.None; heldSlot = -1; notice = ""; }
-            else if (journal) Flip(); else Pause(false);
+            else if (page != Page.Inventory) SelectPage(Page.Inventory); else Pause(false);
         }
-        else if (Button(e, JoyButton.RightShoulder, Key.Tab) || Button(e, JoyButton.LeftShoulder, Key.F)) Flip();
+        else if (Button(e, JoyButton.LeftShoulder, Key.F) || (KeyDown(Key.Tab) && e is InputEventKey { ShiftPressed: true })) Flip(-1);
+        else if (Button(e, JoyButton.RightShoulder, Key.Tab)) Flip();
         else if (Button(e, JoyButton.DpadRight, Key.Right) || KeyDown(Key.D)) Navigate(1, 0);
         else if (Button(e, JoyButton.DpadLeft, Key.Left) || KeyDown(Key.A)) Navigate(-1, 0);
         else if (Button(e, JoyButton.DpadDown, Key.Down) || KeyDown(Key.S)) Navigate(0, 1);
         else if (Button(e, JoyButton.DpadUp, Key.Up) || KeyDown(Key.W)) Navigate(0, -1);
         else if (Button(e, JoyButton.A, Key.Enter) || KeyDown(Key.Space))
         {
-            if (journal) StateAction(Operation.Save); else SelectCell(false);
+            if (journal) StateAction(Operation.Save); else if (page == Page.Inventory) SelectCell(false);
         }
         else if (Button(e, JoyButton.X, Key.E))
         {
-            if (journal) StateAction(Operation.Load); else SelectCell(true);
+            if (journal) StateAction(Operation.Load); else if (page == Page.Inventory) SelectCell(true);
         }
         else if (Button(e, JoyButton.Y, Key.F5))
         {
-            journal = true; if (slot != 3) confirm = Operation.None; slot = 3; RefreshSlots(); StateAction(Operation.Save);
+            SelectPage(Page.Saves); if (slot != 3) confirm = Operation.None; slot = 3; RefreshSlots(); StateAction(Operation.Save);
         }
         else if (e is InputEventJoypadMotion axis)
         {
@@ -164,7 +171,11 @@ public partial class Street
             bool click = e is InputEventMouseButton b && b.Pressed && b.ButtonIndex == MouseButton.Left;
             bool right = e is InputEventMouseButton r && r.Pressed && r.ButtonIndex == MouseButton.Right;
             if (click && CloseButton.HasPoint(p)) Pause(false);
-            else if (click && PageButton.HasPoint(p)) Flip();
+            else if (click && p.Y >= 25 && p.Y < 49)
+            {
+                foreach (var tab in Enum.GetValues<Page>()) if (TabRect(tab).HasPoint(p)) SelectPage(tab);
+            }
+            else if (page == Page.Map) return;
             else if (journal)
             {
                 if (click && SaveButton.HasPoint(p)) StateAction(Operation.Save);

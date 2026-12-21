@@ -53,10 +53,20 @@ public partial class Street
         board.BlitRect(timber, new Rect2I(0, 0, 480, 270), Vector2I.Zero);
         Ink(new(37, 51, 405, 1), "73583c");
         Ink(new(37, 216, 405, 1), "73583c");
-        TextAt(40, 25, journal ? "Save journal" : "Traveller’s pack", 16, "ffdb8e");
-        ActionBox(PageButton, journal ? "Pack    Tab" : "Saves    Tab");
+        Ink(new(104, 23, 272, 28), "1e151e");
+        foreach (var tab in System.Enum.GetValues<Page>())
+        {
+            var r = TabRect(tab);
+            bool selected = page == tab;
+            Rim(r, selected ? "ffd47c" : "895234", selected ? "78442c" : "332028");
+            if (selected) Ink(new(r.Position.X + 3, 45, 80, 2), "eeae56");
+            int inset = tab switch { Page.Inventory => 16, Page.Saves => 27, _ => 31 };
+            TextAt(r.Position.X + inset, 28, tab.ToString(), 11, selected ? "fff0b8" : "d8baa0");
+        }
+        TextAt(40, 30, Input.GetConnectedJoypads().Count > 0 ? "LB / RB" : "Tab  ›", 10, "efc081");
         ActionBox(CloseButton, "Esc");
-        if (journal)
+        if (page == Page.Map) DrawMap();
+        else if (journal)
         {
             for (int i = 0; i < 4; i++)
             {
@@ -101,7 +111,7 @@ public partial class Street
             TextAt(242, 161, notice != "" ? notice : heldSlot < 0 ? "" : "Moving " + Inventory.Name(gear.Item(heldSlot)), 10, "7cdbcc");
             ActionBox(EquipButton, cursor >= 20 ? "Unequip   X" : "Equip   X");
             ActionBox(MoveButton, heldSlot < 0 ? "Move   A" : "Place   A", heldSlot >= 0);
-            TextAt(40, 225, "A / Enter  Move     X / E  Equip     RB / Tab  Saves     B / Esc  Back", 10);
+            TextAt(40, 225, "A / Enter  Move     X / E  Equip     LB / RB  Tabs     B / Esc  Back", 10);
         }
         frame.BlendRect(board, new Rect2I(0, 0, 480, 270), new Vector2I(0, boardY));
         for (int i = used; i < captions.Count; i++) captions[i].Hide();
