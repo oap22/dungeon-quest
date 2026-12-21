@@ -105,6 +105,7 @@ public partial class Street
     }
     void SelectCell(bool equip)
     {
+        string previousWeapon = gear.Item(Inventory.WeaponSlot);
         notice = "";
         if (equip)
         {
@@ -117,6 +118,7 @@ public partial class Street
         }
         else if (cursor == heldSlot || gear.Move(heldSlot, cursor)) heldSlot = -1;
         else notice = "Incompatible slot";
+        if (gear.Item(Inventory.WeaponSlot) != previousWeapon) run.CancelSwing();
     }
     void Navigate(int dx, int dy)
     {

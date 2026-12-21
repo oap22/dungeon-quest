@@ -230,6 +230,28 @@ public partial class Street : Node2D
         Weather(offset);
         DrawHud();
     }
+    // Synchronized equipment review using the same fixed steps as play.
+    void CaptureDuel(string output, bool axe)
+    {
+        run = StreetRun.Dungeon();
+        run.Fight.Enemy = run.Feet + new V(31, 0);
+        gear = new Inventory();
+        gear.Equip(1);
+        if (axe) gear.Equip(0);
+        string weapon = axe ? "axe" : "sword";
+        for (int i = 0; i < 108; i++)
+        {
+            if (i == 64) run.Swing(gear);
+            run.Step(i >= 48 && i < 60 ? V.UnitX : V.Zero, false, 1f / 60, gear);
+            if (i % 2 != 0) continue;
+            Render();
+            if (frame.SavePng(System.IO.Path.Combine(output, weapon + i + ".png")) != Error.Ok)
+                throw new Exception("Duel capture");
+        }
+        if (!run.Fight.Blocked || run.Hearts != 3 || run.Fight.Life != 2)
+            throw new Exception("Expected a guard and one " + weapon + " hit");
+    }
+
     void RenderStreet(int offset)
     {
         frame.BlitRect(rain ? storm : backdrop, new Rect2I(offset, 0, 480 - offset, 270), Vector2I.Zero);
@@ -333,7 +355,12 @@ public partial class Street : Node2D
                 frame.SavePng(System.IO.Path.Combine(proof, $"vault{i}.png"));
         }
         if (run.Fight.Life != 0 || run.Hearts == 0) throw new Exception("Vault clear");
-        if (proof != "") frame.SavePng(System.IO.Path.Combine(proof, "vaultClear.png"));
+        if (proof != "")
+        {
+            frame.SavePng(System.IO.Path.Combine(proof, "vaultClear.png"));
+            CaptureDuel(proof, false);
+            CaptureDuel(proof, true);
+        }
         _Input(new InputEventJoypadButton { ButtonIndex = JoyButton.Y, Pressed = true });
         _PhysicsProcess(1.0 / 60);
         if (run.Fight?.Life != Encounter.MaxLife || run.Hearts != StreetRun.MaxHearts) throw new Exception("Vault retry");

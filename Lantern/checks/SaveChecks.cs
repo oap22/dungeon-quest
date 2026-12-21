@@ -19,7 +19,7 @@ public static class SaveChecks
             run.Swing(bag);
             SaveGame.Write(file, new(run, bag, true, 321.5f, 14));
             var (loaded, inventory, rain, camera, cameraY) = SaveGame.Read(file);
-            Require(loaded.SwingTime == StreetRun.SwingSeconds && loaded.SwingFacing == run.Facing, "mid-swing save");
+            Require(loaded.SwingTime == StreetRun.AxeSeconds && loaded.SwingFacing == run.Facing, "mid-swing save");
             Require(loaded.Hearts == 2, "health round trip");
             var oldSave = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file));
             oldSave["Hero"].AsObject().Remove("Hearts");

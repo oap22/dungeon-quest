@@ -41,15 +41,34 @@ public sealed class StreetRun
     public string SpeakerName => Village?.Speaker?.Name ??
         (keeperSpeaking && messageTime > 0 && !Won ? "Keykeeper" : "");
     public string Speech => Village?.Speaker?.Line ?? message;
-    public const float SwingSeconds = .4f;
+    public const float SwordSeconds = .30f, AxeSeconds = .55f;
+    const float BufferSeconds = .10f;
+    public float SwingDuration { get; private set; } = .4f; // Original saves
+    public float SwingProgress => 1 - SwingTime / SwingDuration;
+    bool queued;
     public float SwingTime { get; private set; }
     public int SwingFacing { get; private set; }
     public void Swing(Inventory gear)
     {
-        if (Hearts == 0 || Won || SwingTime > 0 || gear.Item(Inventory.WeaponSlot) == "") return;
+        string weapon = gear.Item(Inventory.WeaponSlot);
+        if (Hearts == 0 || Won || weapon == "") return;
+        if (SwingTime > 0)
+        {
+            // Accept a single slightly early press without enabling auto-fire.
+            if (SwingTime <= BufferSeconds + .00001f) queued = true;
+            return;
+        }
+        queued = false;
+        SwingDuration = weapon == "axe" ? AxeSeconds : SwordSeconds;
         if (Fight != null) Fight.HitThisSwing = false;
         SwingFacing = Facing;
-        SwingTime = SwingSeconds;
+        SwingTime = SwingDuration;
+    }
+
+    public void CancelSwing()
+    {
+        SwingTime = 0;
+        queued = false;
     }
     public float Rate = 1;
     float held, messageTime, heading, poseAngle;
@@ -84,7 +103,7 @@ public sealed class StreetRun
         return Vector2.DistanceSquared(p, Keeper) > 110;
     }
     internal SaveGame.Player Capture() => new(Feet, Facing, HasKey, Open, Won, Moving, Travel, Clock,
-        Rate, held, messageTime, heading, poseAngle, message, Hearts, keeperSpeaking, SwingTime, SwingFacing, Fight);
+        Rate, held, messageTime, heading, poseAngle, message, Hearts, keeperSpeaking, SwingTime, SwingFacing, Fight, SwingDuration, queued);
 
     internal void RestoreState(SaveGame.Player state)
     {
@@ -107,6 +126,8 @@ public sealed class StreetRun
         SwingTime = state.SwingTime;
         SwingFacing = state.SwingFacing;
         Fight = state.Fight;
+        SwingDuration = state.SwingDuration;
+        queued = state.Queued;
     }
 
     public void Step(Vector2 input, bool use, float dt, Inventory gear = null)
@@ -117,7 +138,13 @@ public sealed class StreetRun
             if (messageTime <= 0) RestoreState(Dungeon().Capture() with { Rate = Rate });
             return;
         }
+        if (Fight != null && Fight.HitStop > 0)
+        {
+            Fight.HitStop = Math.Max(0, Fight.HitStop - dt);
+            return;
+        }
         StepMovement(input, use, dt);
+        if (queued && SwingTime == 0 && gear != null) Swing(gear);
         Fight?.Step(this, gear ?? throw new ArgumentNullException(nameof(gear)), dt);
     }
 
@@ -126,7 +153,7 @@ public sealed class StreetRun
         Moving = false;
         if (Won) return;
         Clock += dt;
-        SwingTime = Math.Max(0, SwingTime - dt);
+        SwingTime = SwingTime <= dt + .00001f ? 0 : SwingTime - dt;
         messageTime -= dt;
         Village?.Step(Feet, use, dt);
         if (Village == null && Fight == null && use)

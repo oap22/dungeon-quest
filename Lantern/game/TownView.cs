@@ -155,7 +155,7 @@ public partial class Street
         var strip = outfit.Strip(source, gear, d, run.Moving);
         if (striking)
         {
-            float progress = 1 - run.SwingTime / StreetRun.SwingSeconds;
+            float progress = run.SwingProgress;
             if (run.Moving)
             {
                 strip = outfit.Strike(idle, jog, d, true, pose, progress);

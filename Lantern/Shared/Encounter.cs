@@ -10,12 +10,16 @@ public sealed class Encounter
     public const int MaxLife = 3;
     public const float Windup = .58f, Recovery = .64f;
     const float Speed = 49, Engage = 31, ClawReach = 40;
+    public Vector2 Recoil;
     public Vector2 Enemy = new(353, 153);
     public int Life = MaxLife, Facing = 4;
-    public float Attack, Flash, Impact;
+    public float Attack, Flash, Impact, HitStop;
+    public bool HeavyHit;
+    public int GuardFacing;
     public bool HitThisSwing, Blocked;
-    public bool Valid() => Inside(Enemy) == Enemy && Facing is >= 0 and < 8 &&
+    public bool Valid() => Inside(Enemy) == Enemy && Recoil.LengthSquared() <= 257 && Facing is >= 0 and < 8 &&
         Life is >= 0 and <= MaxLife && Attack >= 0 && Attack <= Windup + Recovery &&
+        HitStop is >= 0 and <= .08f && GuardFacing is >= 0 and < 8 &&
         Flash is >= 0 and <= .16f && Impact is >= 0 and <= .32f;
 
     internal static bool InArc(Vector2 delta, int facing, float cosine)
@@ -34,14 +38,18 @@ public sealed class Encounter
         var direction = distance > .001f ? delta / distance : Vector2.UnitX;
         string weapon = gear.Item(Inventory.WeaponSlot);
         bool axe = weapon == "axe";
-        float frame = 23 * (1 - hero.SwingTime / StreetRun.SwingSeconds);
-        if (!HitThisSwing && weapon != "" && frame is >= 8 and <= 14 &&
+        float frame = 23 * hero.SwingProgress;
+        if (!HitThisSwing && weapon != "" && frame >= (axe ? 10 : 8) && frame <= 14 &&
             distance <= (axe ? 35 : 39) && InArc(delta, hero.SwingFacing, axe ? .45f : .60f))
         {
             Life--;
             HitThisSwing = true;
             Flash = .16f;
-            Enemy = Inside(Enemy + direction * (axe ? 13 : 7));
+            HeavyHit = axe;
+            HitStop = axe ? .08f : .03f;
+            var before = Enemy;
+            Enemy = Inside(Enemy + direction * (axe ? 16 : 6));
+            Recoil = Enemy - before;
             if (Life == 0) return;
             delta = Enemy - hero.Feet;
             distance = delta.Length();
@@ -61,6 +69,8 @@ public sealed class Encounter
         Blocked = hero.SwingTime == 0 && gear.Item(Inventory.ShieldSlot) != "" &&
             InArc(delta, hero.Facing, .7071067f);
         Impact = .32f;
+        GuardFacing = hero.Facing;
+        if (Blocked) HitStop = .045f;
         hero.ReceiveBlow(-direction * (Blocked ? 10 : 18), Blocked);
     }
 }

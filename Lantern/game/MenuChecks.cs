@@ -63,7 +63,7 @@ public partial class Street
         Expect(!paused && run.Clock == start && boardY >= 260, "closing");
         Press(JoyButton.B);
         Expect(run.SwingTime > 0, "swing starts");
-        for (int i = 0; i < 26; i++) _PhysicsProcess(1.0 / 60);
+        for (int i = 0; i < Mathf.CeilToInt(run.SwingDuration * 60); i++) _PhysicsProcess(1.0 / 60);
         Expect(run.SwingTime == 0, "swing recovers");
         saveRoot = originalRoot;
         GD.Print("PASS frozen pause, mouse move, Xbox equip, three slots, quicksave and restore");
