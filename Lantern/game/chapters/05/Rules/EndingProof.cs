@@ -244,8 +244,8 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         Walk(712,234);Walk(90,330);Walk(385,330);Walk(385,524);Walk(530,535);
         Optional("burrow");Walk(385,524);Walk(385,330);Walk(90,330);Walk(8,340);
         Walk(25,233);Route("WWN");Optional("thorncourt");Route("SEEEEN");Optional("crucible");
-        Route("SWWNWWN");Optional("blackwake");Route("SEEEEN");Optional("khepra");
-        Route("SWWNNWN");Optional("crystalabyss");Route("SESS");
+        Route("SWWNWWNNE");Optional("blackwake");Route("WSSEEEEN");Optional("khepra");
+        Route("SWWNNNWNNN");Optional("crystalabyss");Route("SSSESSS");
         Walk(410,260);Walk(502,205);Use("Northern Passage");Route("NN");Optional("armory");
         Route("SSSSS");Walk(712,234);Walk(90,330);Walk(385,330);Walk(385,350);Walk(639,350);Walk(704,310);Use("Well");
         Need(P.AdventurerCloak && P.Blessed && P.Victories.Length==7,"seven secrets");

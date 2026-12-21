@@ -12,7 +12,7 @@ public sealed partial class Visit
     }
     internal string Local=>Progress.Area switch{
         "salthaven"=>"Maren","sunhaven"=>"Zahra","greyhold"=>"Freya","deepwood"=>"Rowan",
-        "pass"=>"Miner","library"=>"Archivist","shoals"=>"Iris",_=>""};
+        "pass"=>"Miner","library"=>"Archivist","shoals"=>"Iris","quarter"=>"Finn",_=>""};
     internal string Neighbor=>Progress.Area!="greyhold"?"":Vector2.Distance(Feet,new(312,286))<30?"Hilda":
         Vector2.Distance(Feet,new(454,211))<30?"Oren":"";
     internal string Resident=>Neighbor!=""?Neighbor:Local!="" && Vector2.Distance(Feet,new(498,285))<32?Local:"";
@@ -40,6 +40,9 @@ public sealed partial class Visit
                     Say(Local,"There! Three lights out on the bay. They're answering us!");
                     Progress.Lighthouse=true;
                 }else Say(Local,"The ladder washed out with the last tide. The lamp is still up there.");
+                break;
+            case "Finn":
+                Say(Local,Progress.Lighthouse?"Three crews came home by that light. I was on the last boat.":Progress.Taken.Contains("undertow:Relic of the Tides")?"We can walk to the bakery again. My mother is lighting the oven.":"I tied up at our upstairs window. The front door is six feet under.");
                 break;
             case "Maren":Say(Local,Progress.Lighthouse?"Finn saw the beacon. He brought three boats home.":Progress.Taken.Contains("undertow:Relic of the Tides")?"I found my doorstep this morning. It was under the sea for months.":"The high mark used to be below my knee.");break;
             case "Zahra":

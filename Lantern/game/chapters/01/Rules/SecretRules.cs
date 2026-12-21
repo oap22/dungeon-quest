@@ -9,7 +9,7 @@ public sealed partial class Visit
     partial void SecretLoss(ref bool handled);
     static readonly string[] SecretDoors={"burrow","thorncourt","crucible","blackwake","khepra","crystalabyss","armory"};
     static readonly Dictionary<string,string> SecretHomes=new(){
-        ["burrow"]="green",["thorncourt"]="deepwood",["crucible"]="mines",["blackwake"]="shoals",
+        ["burrow"]="green",["thorncourt"]="deepwood",["crucible"]="mines",["blackwake"]="graveyard",
         ["khepra"]="glassdunes",["crystalabyss"]="glacier",["armory"]="hollow"};
     static readonly Dictionary<string,string> SecretItems=new(){
         ["burrow"]="Rat King's Rapier",["thorncourt"]="Thornlash",["crucible"]="Furnace Maul",

@@ -221,6 +221,7 @@ public sealed partial class Visit
             mill?(float)Mill.Distance:Distance,dt,Gear,guard,aim,attack);
     }
 
+    partial void RoadSurface(float dt,ref Vector2 delta);
     void Explore(float dt,Vector2 input,bool talk,int select,float pace)
     {
         if(Transitioning){
@@ -312,12 +313,16 @@ public sealed partial class Visit
             return;
         }
         if(talk && Target!=""){Speak();return;}
+        var delta=Vector2.Zero;
         if(input.LengthSquared()>=.04f){
             // Keep the current axis near a diagonal instead of flipping every frame.
             float ax=Math.Abs(input.X),ay=Math.Abs(input.Y);
             bool horizontal=Facing is "e" or "w" ? ax*1.18f>ay : ax>ay*1.18f;
             Facing=horizontal?input.X>0?"e":"w":input.Y>0?"s":"n";
-            var delta=Vector2.Normalize(input)*(dt*92*pace);
+            delta=Vector2.Normalize(input)*(dt*92*pace);
+        }
+        if(Map==Place.Country)RoadSurface(dt,ref delta);
+        if(delta!=Vector2.Zero){
             var previous=Feet;
             Move(new(Feet.X+delta.X,Feet.Y));
             Move(new(Feet.X,Feet.Y+delta.Y));

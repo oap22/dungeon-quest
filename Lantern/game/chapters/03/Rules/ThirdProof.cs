@@ -249,6 +249,8 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
         Need(Game.Target==name,"meet "+name);
         Tick(use:true);
         capture?.Invoke(Game,name+"-"+P.Victories.Length);
+        if(P.Lighthouse && name is "Iris" or "Finn")capture?.Invoke(Game,name=="Finn"?"Homecoming":"Beacon");
+        if(name=="Finn")Need(Game.Line.Contains(P.Lighthouse?"Three crews":P.Remembered("Nerath")?"bakery":"upstairs"),"Finn's account");
         if(name=="Zahra" && P.Victories.Contains("Azhar")){
             Need(Game.Line=="Beautiful, isn't it?","statue");
             Tick(use:true);Need(Game.Line=="King Azhar.","king");
@@ -259,21 +261,45 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
         if(name=="Hilda")Need(P.InsigniaReturned,"insignia");
         Walk(410,260);
     }
+    void Lake()
+    {
+        Walk(410,260);
+        Walk(388,151);
+        for(int i=0;i<12;i++)Tick();
+        if(Game.Gripping){
+            Need(Game.WeakIce==-1,"greaves on weak ice");
+            for(int i=0;i<60;i++)Tick();
+            Need(Vector2.Distance(Game.Feet,new(388,151))<3,"lost grip");
+        }else{
+            capture?.Invoke(Game,"MirrorLake");
+            Need(Game.WeakIce==0,"missing ice warning");
+            Game=Visit.Resume(Game.Save());
+            for(int i=0;i<48;i++)Tick();
+            Need(Game.WeakIce==-1 && Game.Feet.X>=424 && Game.Current.Open(Game.Feet),"ice recovery");
+        }
+    }
     char Hub(string id)=>id switch{"salthaven"=>'W',"sunhaven"=>'E',_=>'N'};
+    void Route(string path){foreach(char direction in path)Door(direction);}
     void VisitPeer(string hub,string dungeon)
     {
         char road=Hub(hub);Door(road);
         if(hub=="salthaven"){
-            Door('W');Rest();Door('N');Door('N');ClearSite(dungeon);Door('S');
-            Door('E');Meet("Maren");Door('E');Door('E');
+            Door('W');Rest();Door('N');Meet("Finn");Door('N');Meet("Iris");
+            Need(!P.Lighthouse,"unearned light");
+            Door('N');ClearSite(dungeon);
+            Door('S');
+            if(allowChant){Meet("Iris");Need(P.Lighthouse,"lighthouse restoration");}
+            Door('S');Meet("Finn");Door('S');Meet("Maren");Door('E');Door('E');
         }
         else if(hub=="sunhaven"){
             Door('E');Rest();Meet("Zahra");Door('N');Door('N');ClearSite(dungeon);
             Door('S');Door('S');Meet("Zahra");Door('W');Door('W');
         }
         else{
-            Door('N');Rest();Meet("Freya");Door('W');Door('N');ClearSite(dungeon);
-            Door('S');Door('E');Meet("Hilda",312,286);Meet("Oren",454,211);Door('S');Door('S');
+            Route("NN");Rest();Meet("Freya");Door('W');Lake();Door('N');
+            if(allowChant){Door('E');Walk(410,260);capture?.Invoke(Game,"Tower");Door('W');}
+            Route("NN");ClearSite(dungeon);
+            Route("SSS");Need(Game.Gripping,"missing greaves");Lake();Door('E');Meet("Hilda",312,286);Meet("Oren",454,211);Route("SSS");
         }
     }
     internal void Play(string[] order)
@@ -281,7 +307,7 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
         Need(order.Length==3&&order.Distinct().Count()==3,"bad order");
         // Leave the inn through the real bridge and enter the common junction.
         Walk(240,350);Tick(use:true);Finish();Walk(544,235);Walk(25,235);Walk(410,260);Walk(410,0);Need(P.Area=="junction","junction entry");
-        foreach(var trip in new[]{("WWNN","SEEE"),("EENN","SSWW"),("NNWN","SESS")}){
+        foreach(var trip in new[]{("WWNNN","SSSEE"),("EENN","SSWW"),("NNNWNNN","SSSESSS")}){
             foreach(char direction in trip.Item1)Door(direction);
             Door('N');
             Need(Game.Chamber!=null && Game.Challenge.Rank==3,"first inspection");

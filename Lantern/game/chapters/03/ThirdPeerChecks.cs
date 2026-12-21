@@ -19,7 +19,7 @@ public partial class Room
             string json=File.ReadAllText(path);
             foreach(var order in orders){
                 var proof=new ThirdProof(Visit.Resume(json),(game,id)=>{
-                    if(file!="weald-first.json" && !id.StartsWith("Raised-"))return;
+                    if(file!="weald-first.json" && !id.StartsWith("Raised-") && id is not ("Tower" or "Beacon" or "Homecoming"))return;
                     var previous=visit;
                     visit=game;
                     Render();

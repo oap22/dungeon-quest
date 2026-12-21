@@ -7,6 +7,7 @@ public abstract partial class CountryLayer : Node2D
 
 public partial class Room
 {
+    partial void DrawPassage();
     CountryLayer section;
     int sectionNumber;
     string landscapeName;
@@ -96,6 +97,7 @@ public partial class Room
             }
             Person(visit.Local,visit.Local switch{"Maren"=>"03","Zahra"=>"05","Iris"=>"12","Freya"=>"06",_=>"07"},498,285);
         }
+        DrawPassage();
         Hero();
         Sprinkle(false);
         DrawHealth();

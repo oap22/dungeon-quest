@@ -33,18 +33,24 @@ public sealed partial class Visit
     {
         country["crossroads"]=country["crossroads"] with {North="junction"};
         country.Add("junction",new(3,"Sevenfold Junction",West:"saltroad",East:"caravan",North:"frostroad",South:"crossroads"));
-        country.Add("saltroad",new(3,"Salt Road",East:"junction",West:"salthaven"));
-        country.Add("shoals",new(3,"Tidal Shoals",East:"salthaven",North:"undertow",South:"salthaven"));
-        country.Add("salthaven",new(3,"Salthaven",West:"shoals",East:"saltroad",North:"shoals",Settlement:true));
+        country.Add("saltroad",new(3,"Windward Cliffs",East:"junction",West:"salthaven"));
+        country.Add("salthaven",new(3,"Salthaven",East:"saltroad",North:"quarter",Settlement:true));
+        country.Add("quarter",new(3,"Flooded Quarter",North:"shoals",South:"salthaven"));
+        country.Add("shoals",new(3,"Pilgrim's Causeway",East:"graveyard",North:"undertow",South:"quarter"));
+        country.Add("graveyard",new(3,"Shipwreck Graveyard",West:"shoals"));
         country.Add("undertow",new(3,"Drowned Coast",South:"shoals"));
         country.Add("caravan",new(3,"Caravan Road",West:"junction",East:"sunhaven"));
         country.Add("glassdunes",new(3,"Glass Dunes",North:"tomb",South:"sunhaven"));
         country.Add("sunhaven",new(3,"Sunhaven",West:"caravan",North:"glassdunes",Settlement:true));
         country.Add("tomb",new(3,"Tomb of Kings",South:"glassdunes"));
-        country.Add("frostroad",new(3,"Frost Road",South:"junction",North:"greyhold"));
-        country.Add("watch",new(3,"Whitewatch",East:"greyhold",North:"glacier"));
-        country.Add("greyhold",new(3,"Greyhold",South:"frostroad",West:"watch",North:"glacier",Settlement:true));
-        country.Add("glacier",new(3,"Frostbound Reach",South:"watch"));
+        country.Add("frostroad",new(3,"Northern Road",South:"junction",North:"whitewood"));
+        country.Add("whitewood",new(3,"Whitewood",South:"frostroad",North:"greyhold"));
+        country.Add("greyhold",new(3,"Greyhold",South:"whitewood",West:"watch",Settlement:true));
+        country.Add("watch",new(3,"Mirror Lake",East:"greyhold",North:"frostpass"));
+        country.Add("frostpass",new(3,"Frostpass",South:"watch",North:"caverns",East:"tower"));
+        country.Add("tower",new(3,"Abandoned Watchtower",West:"frostpass"));
+        country.Add("caverns",new(3,"Glacial Caverns",South:"frostpass",North:"glacier"));
+        country.Add("glacier",new(3,"Dragon's Ascent",South:"caverns"));
         RegisterSite(3,"Sunken Cathedral","undertow",v=>new ThirdTrial(v),
             new(0,0,"Tide Gate"),new(0,-1,"Pilgrim's Hall","Map","Tidebound"),
             new(-2,-2,"Anchor Court","Tidehook","Abyssal Lancer","Map",Gear:"trident"),new(2,-2,"Starwell","Star Chart","Eel","Map"),
