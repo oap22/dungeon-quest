@@ -13,7 +13,7 @@ public static class SaveGame
     internal sealed record Player(Vector2 Feet, int Facing, bool HasKey, bool Open, bool Won,
         bool Moving, float Travel, float Clock, float Rate, float Held, float MessageTime,
         float Heading, float PoseAngle, string Message, int Hearts = StreetRun.MaxHearts, bool KeeperSpeaking = false,
-        float SwingTime = 0, int SwingFacing = 0);
+        float SwingTime = 0, int SwingFacing = 0, Encounter Fight = null);
     sealed record Person(string Name, Vector2 Feet, Vector2 Goal, float Wait, float Distance, int Facing, bool Walking);
     sealed record Village(uint RandomState, int SpeakingIndex, float Conversation, Person[] People);
     sealed record Snapshot(int Version, Player Hero, Inventory Gear, bool Rain, float Camera, float CameraY, Village Town);
@@ -92,6 +92,9 @@ public static class SaveGame
             data.CameraY < 0 || data.CameraY > (town ? Town.Height - 270 : 0))
             throw new InvalidDataException("Invalid camera.");
         var hero = data.Hero;
+        if (hero?.Fight != null && (town || data.Camera != 0 || data.CameraY != 0 ||
+            hero.Open || hero.HasKey || hero.Won || !hero.Fight.Valid()))
+            throw new InvalidDataException("Invalid encounter.");
         if (hero == null || hero.Facing is < 0 or > 7 || hero.Travel < 0 || hero.Clock < 0 ||
            hero.SwingTime is < 0 or > StreetRun.SwingSeconds || hero.SwingFacing is < 0 or > 7 ||
            hero.Rate is < .7f or > 1.8f || hero.Hearts is < 0 or > StreetRun.MaxHearts || hero.Held < 0 || hero.Message == null)

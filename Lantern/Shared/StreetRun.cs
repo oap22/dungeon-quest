@@ -3,6 +3,16 @@ using System.Numerics;
 
 public sealed class StreetRun
 {
+    public Encounter Fight { get; private set; }
+    public static StreetRun Dungeon() => new() { Fight = new(), Feet = Encounter.Entrance };
+
+    internal void ReceiveBlow(Vector2 push, bool blocked)
+    {
+        Feet = Encounter.Inside(Feet + push);
+        if (!blocked) ChangeHealth(-1);
+        Say(blocked ? "Blocked!" : Hearts == 0 ? "Defeated" : "Hit!");
+    }
+
     public Town Village { get; }
     public StreetRun(Town village = null)
     {
@@ -36,7 +46,8 @@ public sealed class StreetRun
     public int SwingFacing { get; private set; }
     public void Swing(Inventory gear)
     {
-        if (Won || SwingTime > 0 || gear.Item(Inventory.WeaponSlot) == "") return;
+        if (Hearts == 0 || Won || SwingTime > 0 || gear.Item(Inventory.WeaponSlot) == "") return;
+        if (Fight != null) Fight.HitThisSwing = false;
         SwingFacing = Facing;
         SwingTime = SwingSeconds;
     }
@@ -51,7 +62,11 @@ public sealed class StreetRun
     string message = "";
     bool Near(Vector2 point) => Vector2.Distance(Feet, point) <= 26;
     bool AtGate => Math.Abs(Feet.X - 482) < 25 && Math.Abs(Feet.Y - 222) < 28;
-    public string Hint => Village != null ? Village.Prompt(Feet) : Won ? "Flag reached!   Y / R   Retry" :
+    public string Hint => Fight != null ?
+        Hearts == 0 ? "Defeated  ·  Returning to entrance" :
+        Fight.Life == 0 ? "Room cleared!   Y / R   Fight again" :
+        messageTime > 0 ? message : "Lantern Vault   ·   Face the claw to guard with a shield" :
+        Village != null ? Village.Prompt(Feet) : Won ? "Flag reached!   Y / R   Retry" :
         messageTime > 0 ? message :
         Near(Chest) && !HasKey && !Open ? "A / E   Take key" :
         AtGate && !Open ? HasKey ? "A / E   Open gate" : "Locked · Find the chest to the left" :
@@ -61,6 +76,7 @@ public sealed class StreetRun
     void Say(string text, bool keeper = false) { keeperSpeaking = keeper; message = text; messageTime = 1.6f; }
     internal bool CanStand(Vector2 p)
     {
+        if (Fight != null) return Encounter.Inside(p) == p;
         if (Village != null) return Village.Clear(p);
         if (p.X < 10 || p.X > 590 || p.Y < 185 || p.Y > 258) return false;
         if (Math.Abs(p.X - 482) < 10 && (!Open || Math.Abs(p.Y - 222) > 16)) return false;
@@ -68,7 +84,7 @@ public sealed class StreetRun
         return Vector2.DistanceSquared(p, Keeper) > 110;
     }
     internal SaveGame.Player Capture() => new(Feet, Facing, HasKey, Open, Won, Moving, Travel, Clock,
-        Rate, held, messageTime, heading, poseAngle, message, Hearts, keeperSpeaking, SwingTime, SwingFacing);
+        Rate, held, messageTime, heading, poseAngle, message, Hearts, keeperSpeaking, SwingTime, SwingFacing, Fight);
 
     internal void RestoreState(SaveGame.Player state)
     {
@@ -90,9 +106,22 @@ public sealed class StreetRun
         keeperSpeaking = state.KeeperSpeaking;
         SwingTime = state.SwingTime;
         SwingFacing = state.SwingFacing;
+        Fight = state.Fight;
     }
 
-    public void Step(Vector2 input, bool use, float dt)
+    public void Step(Vector2 input, bool use, float dt, Inventory gear = null)
+    {
+        if (Fight != null && Hearts == 0)
+        {
+            messageTime -= dt;
+            if (messageTime <= 0) RestoreState(Dungeon().Capture() with { Rate = Rate });
+            return;
+        }
+        StepMovement(input, use, dt);
+        Fight?.Step(this, gear ?? throw new ArgumentNullException(nameof(gear)), dt);
+    }
+
+    void StepMovement(Vector2 input, bool use, float dt)
     {
         Moving = false;
         if (Won) return;
@@ -100,7 +129,7 @@ public sealed class StreetRun
         SwingTime = Math.Max(0, SwingTime - dt);
         messageTime -= dt;
         Village?.Step(Feet, use, dt);
-        if (Village == null && use)
+        if (Village == null && Fight == null && use)
         {
             if (Near(Chest) && !Open && !HasKey) { HasKey = true; Say("Brass key found"); }
             else if (AtGate && HasKey) { Open = true; HasKey = false; Say("Gate open"); }
@@ -134,9 +163,11 @@ public sealed class StreetRun
         var delta = new Vector2(MathF.Cos(heading), MathF.Sin(heading)) * pace * dt;
         var old = Feet;
         var x = Feet + new Vector2(delta.X, 0);
-        if (CanStand(x)) Feet = x;
+        bool Clear(Vector2 p) => CanStand(p) &&
+            (Fight == null || Fight.Life == 0 || Vector2.DistanceSquared(p, Fight.Enemy) >= 20 * 20);
+        if (Clear(x)) Feet = x;
         var y = Feet + new Vector2(0, delta.Y);
-        if (CanStand(y)) Feet = y;
+        if (Clear(y)) Feet = y;
         float distance = Vector2.Distance(old, Feet);
         Moving = distance > 0.0001f;
         Travel += distance;
