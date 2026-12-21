@@ -18,19 +18,19 @@ public sealed partial class Visit
         country.Add("watch",new(3,"Whitewatch",East:"greyhold",North:"glacier"));
         country.Add("greyhold",new(3,"Greyhold",South:"frostroad",West:"watch",North:"glacier",Settlement:true));
         country.Add("glacier",new(3,"Frostbound Reach",South:"watch"));
-        RegisterSite(3,"Abyssal Throne","undertow",v=>new ThirdTrial(v),
+        RegisterSite(3,"Sunken Cathedral","undertow",v=>new ThirdTrial(v),
             new(0,0,"Tide Gate"),new(0,-1,"Flooded Gallery","Map","Tidebound"),
-            new(-1,-1,"Anchor Court","Tidehook","Drowned Knight","Map",Gear:"trident"),new(1,-1,"Starwell","Star Chart","Eel","Map"),
+            new(-1,-1,"Anchor Court","Tidehook","Abyssal Lancer","Map",Gear:"trident"),new(1,-1,"Starwell","Star Chart","Eel","Map"),
             new(0,-2,"Tide Engine","Flood Valve","Tidebound","Tidehook|Star Chart"),
             new(0,-3,"Nerath's Deep","Relic of the Tides","Nerath","Flood Valve",Guardian:"Nerath"));
-        RegisterSite(3,"Sunken Crown","tomb",v=>new ThirdTrial(v),
+        RegisterSite(3,"Tomb of Kings","tomb",v=>new ThirdTrial(v),
             new(0,0,"Tomb Gate"),new(0,-1,"Caravan Ledger","Map","Sand Wraith"),
-            new(-1,-1,"Hall of Mirrors","Sunmirror","Mummy","Map",Gear:"sunmirror"),new(1,-1,"Cistern","Open Cistern","Sentinel","Map",Gear:"crescent"),
+            new(-1,-1,"Hall of Mirrors","Sunmirror","Mummy","Map",Gear:"sunmirror"),new(1,-1,"Cistern","Open Cistern","Golden Executioner","Map",Gear:"crescent"),
             new(0,-2,"Royal Passage","Glyph of Seven","Sand Wraith","Sunmirror|Open Cistern"),
             new(0,-3,"Azhar's Rest","Relic of Memory","Azhar","Glyph of Seven",Guardian:"Azhar"));
-        RegisterSite(3,"Winter Crown","glacier",v=>new ThirdTrial(v),
+        RegisterSite(3,"Frozen Citadel","glacier",v=>new ThirdTrial(v),
             new(0,0,"Ice Gate"),new(0,-1,"Whiteout Hall","Map","Frostling"),
-            new(-1,-1,"Broken Causeway","Frostwalker Greaves","Winter Knight","Map",Gear:"winter"),new(1,-1,"Warm Watch","Ember Brazier","Frostling","Map"),
+            new(-1,-1,"Broken Causeway","Frostwalker Greaves","Commander Eirik","Map",Gear:"winter"),new(1,-1,"Warm Watch","Ember Brazier","Frostling","Map"),
             new(0,-2,"Storm Stair","Four Braziers","Winter Knight","Frostwalker Greaves|Ember Brazier"),
             new(0,-3,"Ylvara's Aerie","Relic of Winter","Ylvara","Four Braziers",Guardian:"Ylvara"));
     }

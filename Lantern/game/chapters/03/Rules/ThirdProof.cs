@@ -3,7 +3,7 @@ using System.Linq;
 using System.Numerics;
 
 // Engine-check driver: real Visit.Step input from an Inn save through each peer order.
-internal sealed class ThirdProof(Visit initial)
+internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null)
 {
     const float Dt=1f/60;
     internal Visit Game=initial;
@@ -15,20 +15,27 @@ internal sealed class ThirdProof(Visit initial)
     void Door(char d){bool hall=Game.Chamber!=null;var from=P.Area;if(hall)Walk(240,145);else Walk(410,260);switch(d){case 'N':Walk(hall?240:410,hall?0:0);break;case 'S':Walk(hall?240:410,hall?260:520);break;case 'E':Walk(hall?460:820,hall?145:260);break;case 'W':Walk(hall?20:0,hall?145:260);break;}Need(P.Area!=from,"blocked "+d);}
     void Claim(){Walk(240,131);Need(Game.Chamber!=null,"left dungeon");string reward=Game.Chamber.Gear;Tick(use:true);Need(Game.Has(Game.Chamber.Object),"pickup "+Game.Chamber.Object);Finish();Game=Visit.Resume(Game.Save());}
     void Equip(string item){int slot=Array.IndexOf(Game.Gear.Slots,item);if(slot<0||slot>=Inventory.BagSize)return;if(Inventory.TwoHanded(item)&&Game.Gear.Item(21)!="")Game.Gear.Equip(21);Game.Gear.Equip(slot);}
-    void Rest(){Walk(346,219);Need(Game.Target=="Inn","inn");Tick(use:true);Finish();}
+    void Rest(){capture?.Invoke(Game,P.Area);Walk(346,219);Need(Game.Target=="Inn","inn");Tick(use:true);Finish();}
     void Fight()
     {
         Equip("rusty-sword");Equip("rusty-shield");
         var battle=Game.Hero.Fight;
         var t=(ThirdTrial)Game.Challenge;
-        if(!t.Boss)Equip("hammer");
-        if(t.Azhar)Equip("crescent");
+        Need(t.Rank==P.Victories.Length,"encounter order after revisiting");
+        if(t.Boss)capture?.Invoke(Game,Game.Chamber.Enemy+t.Tier);
+        if(!t.Boss && Game.Chamber.Gear=="")Equip("hammer");
+        if(t.Azhar)Equip("hammer");
         if(t.Nerath)Equip("trident");
         if(t.Ylvara)Equip("winter");
         for(int i=0;i<7200 && !battle.Cleared;i++){
             Need(Game.Hero.Fight==battle,"lost fight");
+            if(Game.Hero.Hearts<=1)Game.Drink();
             var foe=battle.Foes[0];
             var d=foe.Enemy-Game.Feet;
+            if(t.Azhar && t.Clock>t.Span-1.55f && t.Clock<t.Span-.4f){
+                Tick(Game.Feet.X<316?Vector2.UnitX:Vector2.Zero);
+                continue;
+            }
             bool act=t.Boss && t.Window<=0;
             var delta=act?(t.Nerath?new Vector2(105,92):t.Ylvara?new Vector2(115,85):new Vector2(240,145))-Game.Feet:d;
             bool block=foe.Attack is >.62f and <1.05f || battle.Shot is {Reflected:false};
@@ -66,6 +73,15 @@ internal sealed class ThirdProof(Visit initial)
         Need(order.Length==3&&order.Distinct().Count()==3,"bad order");
         // Leave the inn through the real bridge and enter the common junction.
         Walk(240,350);Tick(use:true);Finish();Walk(544,235);Walk(25,235);Walk(410,260);Walk(410,0);Need(P.Area=="junction","junction entry");
+        foreach(var trip in new[]{("WWNN","SEEE"),("EENN","SSWW"),("NNWN","SESS")}){
+            foreach(char direction in trip.Item1)Door(direction);
+            Door('N');
+            Need(Game.Chamber!=null && Game.Challenge.Rank==3,"first inspection");
+            Game=Visit.Resume(Game.Save());
+            Door('S');
+            foreach(char direction in trip.Item2)Door(direction);
+            Need(P.Area=="junction" && P.Victories.Length==3,"early departure");
+        }
         foreach(string peer in order){var(h,d)=peer switch{"coast"=>("salthaven","undertow"),"expanse"=>("sunhaven","tomb"),"reach"=>("greyhold","glacier"),_=>throw new Exception(peer)};VisitPeer(h,d);}
         Need(P.Victories.TakeLast(3).Order().SequenceEqual(order.Select(p=>p switch{"coast"=>"Nerath","expanse"=>"Azhar",_=>"Ylvara"}).Order()),"three guardians cleared");
     }

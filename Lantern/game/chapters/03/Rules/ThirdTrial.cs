@@ -36,7 +36,7 @@ internal sealed class ThirdTrial(Visit visit):Trial(visit)
     internal override void Start(bool cleared)
     {
         if(cleared||Species=="")return;
-        var f=new Foe{Enemy=new(240,105),Life=Boss?8+Tier:Species is "Drowned Knight" or "Winter Knight"?4:2};
+        var f=new Foe{Enemy=new(240,105),Life=Boss?8+Tier:Species is "Abyssal Lancer" or "Golden Executioner" or "Commander Eirik" or "Winter Knight"?4:2};
         Battle.Foes=Azhar?new[]{f,new Foe{Enemy=new(130,125),Life=1},new Foe{Enemy=new(350,125),Life=1}}:new[]{f};
     }
     internal override void Tick(StreetRun hero,Inventory gear,float dt)

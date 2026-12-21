@@ -97,7 +97,7 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         Home();Need(P.HeardKnight,"dream six");
         Passage();
     }
-    void Fight()
+    void Fight(int loseAt=0)
     {
         var battle=V.Hero.Fight;
         if(V.Chamber.Enemy=="Caelan"){Equip("saber");Equip("greatshield");}
@@ -117,6 +117,14 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
             Vector2 goal=f.Enemy;
             bool attack=true,block=false;
             if(V.Challenge is RoyalTrial t){
+                if(loseAt>0 && t.Phase==loseAt && (loseAt!=2 || t.Broken)){
+                    for(int j=0;j<7200 && !V.Locked;j++)Tick();
+                    Finish();
+                    Need(P.Area=="keep/14" && P.RitualSeen && !P.Blessed && P.Deaths==deaths && V.Hero.Hearts>0,"ritual recovery "+loseAt);
+                    Door('N');Use("Stranger");
+                    Need(V.Challenge is RoyalTrial retry && retry.Phase==1,"ritual restart");
+                    return;
+                }
                 if(t.Phase!=phase){phase=t.Phase;capture(V,V.Chamber.Enemy+phase);}
                 if(t.Active){
                     goal=t.Focus;
@@ -153,6 +161,7 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         }
         Need(battle.Cleared,"fight timeout");Finish();
     }
+    internal void Retry(int phase){Door('N');Fight(phase);}
     void Take(char dir){Door(dir);Fight();Claim();}
     internal void Play()
     {
@@ -182,6 +191,17 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         Need(P.Farewell==5 && P.Blessed,"morning");capture(V,"morning");
     }
 
+    void Mechanism()
+    {
+        var trial=(SecretTrial)V.Challenge;
+        Walk(240,131);Tick(use:true);
+        Need(!V.Has(V.Chamber.Object),"sealed mechanism bypass");
+        for(int i=0;i<2;i++){
+            var station=trial.Station;
+            Walk(station.X,station.Y);Use(trial.Action);
+        }
+        Claim();
+    }
     void Optional(string site)
     {
         if(site!="burrow")Walk(410,260);
@@ -190,10 +210,12 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         Walk(410,8);
         Door('N');Fight();Claim();
         if(site=="armory"){
-            Take('W');Take('N');Door('E');Fight();Walk(240,131);Tick(use:true);Tick(use:true);Take('E');Take('S');Route("WN");
+            Take('W');Take('N');Door('E');Fight();Mechanism();Take('E');Take('S');Route("WN");
         }else{
-            Door('N');Fight();Walk(240,131);
-            Tick(use:true);Tick(use:true);
+            if(site=="thorncourt"){Door('N');Fight();}
+            if(site!="burrow"){Take('W');Door('E');Take('E');Door('W');}
+            if(site!="thorncourt"){Door('N');Fight();}
+            Mechanism();
             Need(V.Has(V.Chamber.Object),"secret puzzle");
         }
         Door('N');Fight();capture(V,site);Claim();
@@ -203,18 +225,19 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         Need(P.Area!=site,"return home");
         V=Visit.Resume(V.Save());
     }
-    internal void Postgame()
+    internal void Postgame(Func<Visit,Visit> leaveMemory=null)
     {
         Walk(544,234);Use("Tavern");Walk(240,300);Walk(600,300);Walk(600,138);
-        for(int i=0;i<10;i++){
+        for(int i=0;i<V.Memories.Length*2;i++){
             string original=V.Save();
             Need(V.Target=="Memories","booth");
             Tick(use:true);
-            V.Step(1f/60,default,true,select:2);
-            V.Step(1f/60,default,true,select:-1);
+            if(i%2==0)V.Step(1f/60,default,true,select:2);
+            V.Step(1f/60,default,true,select:i%2==0?-1:0);
             var copy=V.FollowMemory(0);
-            Need(copy.Memory && !copy.CanSave && copy.Awakened,"isolated replay");
+            Need(copy.Memory && !copy.CanSave && copy.Awakened==(i%2==0),"isolated replay");
             for(int j=0;j<30;j++)copy.Step(1f/60,default,false);
+            if(leaveMemory!=null)Need(leaveMemory(copy)==V,"return from memory");
             Need(copy.Waking==V && V.Save()==original,"unchanged world");
         }
         Walk(600,300);Walk(240,300);Leave();

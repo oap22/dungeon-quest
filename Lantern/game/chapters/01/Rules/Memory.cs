@@ -10,7 +10,7 @@ public sealed partial class Visit
     internal int MemoryRank=-1;
     internal bool Recall {get;private set;}
     int memoryIndex;
-    string[] Memories=>new[]{"Aldren"}.Concat(chambers.Where(c=>Progress.Clears.Contains(c.Key) &&
+    internal string[] Memories=>new[]{"Aldren"}.Concat(chambers.Where(c=>Progress.Clears.Contains(c.Key) &&
         (c.Value.Hall.Guardian!="" || c.Value.Hall.Enemy is "Auren" or "Perfect Knight" or "Twins" or "Castellan"
          || SecretBosses.ContainsValue(c.Value.Hall.Enemy))).Select(c=>c.Value.Hall.Enemy)).ToArray();
     void Album()

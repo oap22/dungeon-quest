@@ -5,24 +5,40 @@ using System.Linq;
 internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
 {
     readonly string boss=door switch {"burrow"=>"Rat King","thorncourt"=>"Rosethorn","crucible"=>"Iron Colossus","blackwake"=>"Silas Blackwake","khepra"=>"Khepra","crystalabyss"=>"Astraea",_=>"Sir Veyron"};
+    internal override bool Allows(Visit.Hall next)=>next.Y>=-1 && next.X==0 || World.Has("Map");
     float clock;
     bool puzzleSolved;
     string Puzzle=>door switch {"burrow"=>"Bottle","thorncourt"=>"Lantern flower","crucible"=>"Forged workpiece","blackwake"=>"Key","khepra"=>"Sun weight","crystalabyss"=>"Cut strand",_=>"Adaptation seal"};
-    internal override string Prompt=>World.Available && Vector2.Distance(World.Feet,Visit.Plinth)<34 && World.Chamber.Object==Puzzle
-        ? puzzleSolved?Puzzle:CanSolve?"Inspect mechanism":MechanismHint:"";
-    bool CanSolve=>door switch {
-        "burrow"=>World.Bottles>0,
-        "thorncourt"=>World.Progress.Taken.Contains("grove:Ember Lantern")||World.Gear.Slots.Contains("lantern"),
-        "crucible"=>World.Gear.Slots.Contains("hammer"),
-        "blackwake"=>World.Progress.Taken.Any(x=>x.EndsWith(":Tidehook",StringComparison.Ordinal))||World.Gear.Slots.Contains("tidehook"),
-        "khepra"=>World.Gear.Slots.Contains("sunmirror"),
-        "crystalabyss"=>World.Gear.Slots.Contains("greaves")||World.Progress.Taken.Any(x=>x.EndsWith(":Frostwalker Greaves",StringComparison.Ordinal)),
-        _=>true};
-    string MechanismHint=>door switch {"burrow"=>"A bottle fits the flooded latch.","thorncourt"=>"Light is needed to turn the bloom.","crucible"=>"The stonebreaker can reverse the belt.","blackwake"=>"A hook can pull the pulley.","khepra"=>"Only reflected sunlight turns the disk.","crystalabyss"=>"Greaves keep footing on the mirrored ice.",_=>"The trial marks must all be earned."};
+    internal bool Mechanism=>World.Available && World.Chamber.Object==Puzzle && !puzzleSolved;
+    internal int Stage {get;private set;}
+    internal Vector2 Station=>new((Stage==0)==(door is "blackwake" or "khepra" or "thorncourt")?348:132,Stage==0?105:178);
+    internal string Action=>door switch {
+        "burrow"=>Stage==0?"Fill bottle":"Float the latch",
+        "thorncourt"=>Stage==0?"Light lantern":"Open bloom",
+        "crucible"=>Stage==0?"Strike billet":"Quench iron",
+        "blackwake"=>Stage==0?"Attach Tidehook":"Hoist cargo",
+        "khepra"=>Stage==0?"Turn Sunmirror":"Focus sunlight",
+        "crystalabyss"=>Stage==0?"Freeze strand":"Snap strand",
+        _=>Stage==0?"Raise standard":"Lower standard"};
+    string Missing=>door switch {
+        "thorncourt" when !World.Has("Root lever")=>"The roots are still tangled.",
+        "thorncourt" when !World.Has("White rose")=>"An empty stem bows over the basin.",
+        "crucible" when !World.Has("Reverse belt")=>"The belt runs backwards.",
+        "crucible" when !World.Has("Cool iron")=>"The trough is dry.",
+        "blackwake" when !World.Has("Cannon")=>"The hatch is still nailed shut.",
+        "blackwake" when !World.Has("Pulley")=>"A frayed rope hangs loose.",
+        "khepra" when !World.Has("Drain")=>"Venom pools beneath the disk.",
+        "khepra" when !World.Has("Align disks")=>"The stars are out of line.",
+        "crystalabyss" when !World.Has("Turn mirror")=>"The reflection is split.",
+        "crystalabyss" when !World.Has("Melt seal")=>"Ice binds the spindle.",
+        _=>""};
+    internal override string Prompt=>!Mechanism?"":Vector2.Distance(World.Feet,Station)<30?
+        Missing==""?Action:Missing:Vector2.Distance(World.Feet,Visit.Plinth)<34?"Sealed":"";
     internal override bool Use()
     {
-        if(World.Available && Vector2.Distance(World.Feet,Visit.Plinth)<34 && World.Chamber.Object==Puzzle && !puzzleSolved){if(CanSolve)puzzleSolved=true;return true;}
-        return false;
+        if(!Mechanism)return false;
+        if(Prompt==Action && ++Stage==2)puzzleSolved=true;
+        return true;
     }
     internal override void Start(bool cleared)
     {

@@ -28,6 +28,14 @@ public partial class Room
         }
         string hue=visit.Temple.Door switch{"burrow"=>"a4644b","thorncourt"=>"ad4567","blackwake"=>"2e8876",
             "crucible"=>"d76430","armory"=>"7b88a9","khepra"=>"9369a2",_=>"4798ba"};
+        if(visit.Challenge is SecretTrial {Mechanism:true} mechanism){
+            int x=(int)mechanism.Station.X,y=(int)mechanism.Station.Y;
+            Oval(x,y,17,6,"221831");
+            Box(x-10,y-18,20,19,"382935");Box(x-8,y-16,16,15,hue);
+            Box(x-12,y-20,24,5,"d19651");Box(x-9,y-19,18,2,"f9db89");
+            Ring(new(x,y-10),5,"f9db89");
+            Oval(x,y-24,6,4+(int)(Math.Sin(visit.Time*4)*2),"fff3aa");
+        }
         foreach(var foe in visit.Hero.Fight.Foes){
             if(foe.Life<=0)continue;
             int x=(int)foe.Enemy.X,y=(int)foe.Enemy.Y;

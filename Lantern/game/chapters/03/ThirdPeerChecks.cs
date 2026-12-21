@@ -18,7 +18,14 @@ public partial class Room
             if(!File.Exists(path))throw new FileNotFoundException("Supplied Chapter III starting save",path);
             string json=File.ReadAllText(path);
             foreach(var order in orders){
-                var proof=new ThirdProof(Visit.Resume(json));
+                var proof=new ThirdProof(Visit.Resume(json),(game,id)=>{
+                    if(file!="weald-first.json")return;
+                    var previous=visit;
+                    visit=game;
+                    Render();
+                    if(frame.SavePng(Path.Combine(directory,id+".png"))!=Error.Ok)throw new Exception(id);
+                    visit=previous;
+                });
                 proof.Play(order);
                 string output=Path.Combine(directory,"third-"+Path.GetFileNameWithoutExtension(file)+"-"+string.Join('-',order)+".json");
                 Visit.WriteSave(output,proof.Game.Save());
