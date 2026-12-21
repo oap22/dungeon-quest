@@ -19,18 +19,18 @@ public partial class Room
             string json=File.ReadAllText(path);
             foreach(var order in orders){
                 var proof=new ThirdProof(Visit.Resume(json),(game,id)=>{
-                    if(file!="weald-first.json")return;
+                    if(file!="weald-first.json" && !id.StartsWith("Raised-"))return;
                     var previous=visit;
                     visit=game;
                     Render();
                     if(frame.SavePng(Path.Combine(directory,id+".png"))!=Error.Ok)throw new Exception(id);
                     visit=previous;
-                });
+                },allowChant:file=="peaks-first.json");
                 proof.Play(order);
                 string output=Path.Combine(directory,"third-"+Path.GetFileNameWithoutExtension(file)+"-"+string.Join('-',order)+".json");
                 Visit.WriteSave(output,proof.Game.Save());
                 CheckEnding(directory,proof.Game,Path.GetFileNameWithoutExtension(output));
-                GD.Print("PASS Chapter III "+Path.GetFileName(file)+" order "+string.Join(" / ",order)+" -> "+string.Join(",",proof.Game.Progress.Victories));
+                GD.Print("PASS Chapter III "+(file=="peaks-first.json"?"resurrection capped ":"resurrection interrupted ")+Path.GetFileName(file)+" order "+string.Join(" / ",order)+" -> "+string.Join(",",proof.Game.Progress.Victories));
             }
         }
     }

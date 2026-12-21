@@ -163,12 +163,12 @@ public sealed partial class Visit
                 ToDistrict(id,point,facing);
         }
         if(Math.Abs(Feet.X-240)<29){
-            if(Feet.Y<=59)Door(Current.North,new(240,211),"n");
-            if(Feet.Y>=230)Door(Current.South,new(240,79),"s");
+            if(input.Y<0 && Feet.Y<=59)Door(Current.North,new(240,211),"n");
+            if(input.Y>0 && Feet.Y>=230)Door(Current.South,new(240,79),"s");
         }
         if(Math.Abs(Feet.Y-145)<26){
-            if(Feet.X<=67)Door(Current.West,new(392,145),"w");
-            if(Feet.X>=413)Door(Current.East,new(88,145),"e");
+            if(input.X<0 && Feet.X<=67)Door(Current.West,new(392,145),"w");
+            if(input.X>0 && Feet.X>=413)Door(Current.East,new(88,145),"e");
         }
     }
 }

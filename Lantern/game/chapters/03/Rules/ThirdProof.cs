@@ -3,7 +3,7 @@ using System.Linq;
 using System.Numerics;
 
 // Engine-check driver: real Visit.Step input from an Inn save through each peer order.
-internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null)
+internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null,bool allowChant=false)
 {
     const float Dt=1f/60;
     internal Visit Game=initial;
@@ -24,7 +24,8 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
         Need(t.Rank==P.Victories.Length,"encounter order after revisiting");
         if(t.Boss)capture?.Invoke(Game,Game.Chamber.Enemy+t.Tier);
         if(!t.Boss && Game.Chamber.Gear=="")Equip("hammer");
-        if(t.Azhar)Equip("hammer");
+        if(t.Azhar || t.Executioner)Equip("hammer");
+        int court=0,waiting=-1;bool raised=false;
         if(t.Nerath)Equip("trident");
         int flights=0;bool anchored=false;
         if(t.Ylvara)Equip("winter");
@@ -77,12 +78,37 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
                 Tick(walk.Length()>8?Vector2.Normalize(walk):default,use:Game.Target=="Ember Brazier");
                 continue;
             }
-            if(t.Azhar && t.Clock>t.Span-1.55f && t.Clock<t.Span-.4f){
-                Tick(Game.Feet.X<316?Vector2.UnitX:Vector2.Zero);
-                continue;
+            if(t.Azhar){
+                int living=battle.Foes.Skip(1).Count(f=>f.Life>0);
+                Need(t.Cap==4+t.Tier*2 && living<=t.Cap && t.Reserve>=0,"finite court");
+                if(allowChant && t.Chant>0){
+                    if(waiting<0)waiting=t.Reserve;
+                    var retreat=new Vector2(299,181)-Game.Feet;
+                    Tick(retreat.Length()>10?Vector2.Normalize(retreat):default);
+                    if(t.Chant==0){
+                        Need(t.Reserve<waiting && living<battle.Foes.Skip(1).Count(f=>f.Life>0),"mass resurrection");
+                        raised=true;
+                        capture?.Invoke(Game,"Raised-"+t.Tier);
+                    }
+                    continue;
+                }
+                if((court & (1<<t.CourtPhase))==0){
+                    court|=1<<t.CourtPhase;
+                    Need(t.CourtPhase!=1 || t.Doubles==t.Tier+1,"royal copies");
+                    capture?.Invoke(Game,"Court-"+t.Tier+"-"+t.CourtPhase);
+                }
             }
-            bool act=t.Boss && t.Window<=0;
-            var delta=act?(t.Nerath?new Vector2(105,92):t.Ylvara?new Vector2(115,85):new Vector2(240,145))-Game.Feet:d;
+            if(t.Azhar && raised && t.Prompt!=""){Tick(use:true);continue;}
+            if(t.Azhar && raised){
+                var close=battle.Foes.Skip(1).Where(f=>f.Life>0).MinBy(f=>Vector2.Distance(f.Enemy,Game.Feet));
+                if(close!=null && Vector2.Distance(close.Enemy,Game.Feet)<39){
+                    var direction=Vector2.Normalize(close.Enemy-Game.Feet);
+                    Tick(direction,attack:Game.Hero.SwingTime<=0);
+                    continue;
+                }
+            }
+            bool act=t.Azhar && t.Window<=0;
+            var delta=act?new Vector2(240,145)-Game.Feet:d;
             bool block=foe.Attack is >.62f and <1.05f || battle.Shot is {Reflected:false};
             var aim=battle.Shot is {Reflected:false} shot?-shot.Direction:d;
             if(!act && !block && d.Length()<34 && Game.Hero.SwingTime==0){
@@ -91,6 +117,7 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
                 Tick(attack:true);
             }else Tick(delta.Length()>24?Vector2.Normalize(delta):default,use:act && Game.Target!="",guard:block,aim:aim);
         }
+        if(t.Azhar)Need(court==7 && (allowChant?raised && !t.Interrupted:t.Interrupted),"resurrection outcome");
         if(t.Nerath)Need(anchored && t.HighWater,"tide and hook");
         if(t.Ylvara)Need(flights==7 && t.Waves==2+t.Tier,"winter phases");
         Need(battle.Cleared,"timeout "+string.Join(',',battle.Foes.Select(f=>f.Life)));Finish();
