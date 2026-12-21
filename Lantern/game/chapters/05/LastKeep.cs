@@ -3,7 +3,7 @@ using System;
 
 public partial class LastKeep:CountryLayer
 {
-    internal override Image Terrain(Visit visit,Image tree,Image meadow)=>HollowKingdom.StoneCity(visit,true);
+    internal override Image Terrain(Visit visit,Image tree,Image meadow)=>Stonework.SevenCourt(visit);
 }
 
 public partial class Room
@@ -17,57 +17,47 @@ public partial class Room
             Actor("02",187,137);Actor("08",286,166);Actor("05",336,149);
             return;
         }
-        for(int i=0;i<7;i++){
-            int x=89+i*50;
-            string trim=depths?"7a679e":"d8a559";
-            Box(x-17,28,34,24,"251e3b");Oval(x,28,17,16,"251e3b");
-            Box(x-14,28,28,20,trim);Oval(x,28,14,13,trim);
-            for(int j=-1;j<=1;j++){
-                int a=x+9*j;
-                Box(a-4,22+Math.Abs(j)*4,8,23-Math.Abs(j)*4,depths?"41316a":"9ab5cc");
-                Box(a-3,24+Math.Abs(j)*4,3,13,depths?"897fc6":"fef6dc");
-            }
-            if(i!=3)Diamond(x,39,"fff8be");
-        }
+        DrawRelief();
         if(depths){
-            for(int i=0;i<66;i++){
+            for(int i=0;i<28;i++){
                 int x=65+i*89%350,y=232-(int)((clock*23+i*37)%170);
                 Box(x,y,1,3,i%3==0?"fdcf76":"ab93f4");
-            }
-        }else{
-            for(int y=57;y<230;y+=15){
-                Box(192,y,96,15,"852d46");Box(197,y,86,14,"993449");
-                Box(194,y,2,15,"e0b778");Box(284,y,2,15,"e0b778");
-                Diamond(203,y+6,"ce865b");Diamond(275,y+6,"ce865b");
             }
         }
         if(t.Active)for(int i=0;i<t.Count;i++){
             var p=t.Stations[i*7/t.Count];
             int x=(int)p.X,y=(int)p.Y;
-            Oval(x,y,14,6,"201932");Box(x-10,y-24,20,24,"59446b");
-            Box(x-8,y-22,3,20,"b69c7e");Box(x-13,y-27,26,6,"987459");
+            if(t.King && i==0)continue;
             if(i==t.Index)Ring(p,21,"ffdf85");
-            Diamond(x,y-29,i<t.Index?"72ead6":i==t.Index?"fff5a3":"807188");
+            Reliquary(x,y,t.Phase==2?"Mirror":t.Phase==3?"Hammer":visit.Chamber.Enemy,
+                i<t.Index?"72ead6":i==t.Index?"fff5a3":"807188");
         }
-        if(t.Warning>0){
+        bool eruption=t.King && t.Mark!=default && t.Time is >=1.25f and <1.41f && t.Warning==0 && (t.Phase!=4 || t.Active);
+        if(t.Warning>0 || eruption){
             for(int x=68;x<416;x+=8)for(int y=60;y<233;y+=8)
-                if(t.Threat(new(x,y)))Box(x,y,5,3,t.Warning>.45f?"ffb370":"ff5149");
+                if(t.Threat(new(x,y))){
+                    if(eruption){
+                        int h=2+(x*7+y*11)%13;
+                        Box(x,y-h,2,h,"f17743");Box(x,y-h,2,3,"fff1aa");
+                    }else Box(x,y,4,2,t.Warning>.45f?"ffb370":"ff5149");
+                }
         }
         var foes=visit.Hero.Fight.Foes;
         if(t.King && foes.Length>0 && foes[0].Life>0){
             int x=(int)foes[0].Enemy.X,y=(int)foes[0].Enemy.Y;
-            if(t.Phase>=3){
-                for(int i=-1;i<=1;i+=2)for(int j=0;j<4;j++){
-                    int u=x+i*(19+13*j),v=y-24-(int)(22*Math.Sin(clock+j));
-                    Stroke(x,y-19,u,v,9,"281731");Stroke(x,y-20,u,v,2,"e9ad49");
-                    Diamond(u,v,"ffdd99");
+            if(t.Phase==0)Actor("hood",x,y);
+            else{
+                CrownedKing(x,y,t,foes[0].Flash>0);
+                if(t.Active){
+                    // First station lies directly behind the king.
+                    var p=t.Stations[0];
+                    if(t.Index==0)Ring(p,25,"ffdf85");
+                    // Suspend its crystal above the crown so both silhouettes survive.
+                    int u=(int)p.X,v=(int)p.Y-50;
+                    Oval(u,v,8,8,"201630");
+                    Ring(new(u,v),7,"ba8550");
+                    Diamond(u,v,t.Index==0?"fff6ad":"72ead6");
                 }
-            }
-            Actor("hood",x,y);
-            if(t.Phase>0){
-                Oval(x,y-35,9,10,"d8d8d8");Box(x-6,y-38,12,10,"cb9f7e");
-                Box(x-5,y-36,3,2,"3f2337");Box(x+2,y-36,3,2,"3f2337");
-                for(int j=-2;j<=2;j++)Box(x+j*4-1,y-51+Math.Abs(j),3,9,"f7c365");
                 Box(135,249,210,9,"221420");Box(138,251,(int)(204*foes[0].Life/20),5,"e3a048");
             }
             return;
@@ -75,9 +65,58 @@ public partial class Room
         for(int i=0;i<foes.Length;i++){
             var f=foes[i];if(f.Life<=0 || f.Enemy.X<0)continue;
             int x=(int)f.Enemy.X,y=(int)f.Enemy.Y;
-            if(f.Attack>1.65f)Stroke(x,y,x+(int)(t.Aim[i].X*61),y+(int)(t.Aim[i].Y*61),3,"ffb85e");
+            if(f.Attack>1.65f){
+                var target=Visit.FloorPoint(f.Enemy+t.Aim[i]*24);
+                if(visit.Chamber.Enemy=="Binder" || t.Copy=="starfall")target=visit.Feet;
+                else Ring(target,t.Copy!=""?Math.Max(36,WeaponCombat.For(t.Copy).Range):i==1?72:i==2?55:41,"d88959");
+                Stroke(x,y,(int)target.X,(int)target.Y,2,"ffb85e");
+            }
             if(visit.Chamber.Enemy=="Unwritten")Actor(i==0?"02":i==1?"08":"05",x,y);
-            else Knight(x,y,false,t.Copy!="" || i==3,t.Copy!=""?"241733":"933d54",f.Flash>0);
+            else Knight(f,t.Aim[i],false,t.Copy!="" || i==3,t.Copy!=""?"241733":"933d54",i==0?visit.Chamber.Enemy:"Guard");
         }
+    }
+
+    void CrownedKing(int x,int y,RoyalTrial trial,bool flash)
+    {
+        int b=y+(int)(Math.Sin(clock*3)*2);
+        const string ink="180f25",gold="e4a249";
+        string light=flash?"fffdf0":trial.Warning>0?"ff7854":"ffdc89";
+        Oval(x,y,19,5,ink);
+        if(trial.Phase>=3){
+            // Seven fragments of the seal, released as the last circuit turns.
+            for(int j=trial.Phase==4?trial.Index:0;j<7;j++){
+                double a=(j-3)*.51;
+                int u=x+(int)(65*Math.Sin(a)),v=b-23-(int)(46*Math.Cos(a)+4*Math.Sin(clock*3+j));
+                int m=(x+u)/2,n=(v+b)/2-4;
+                Stroke(x,b-22,m,n,6,ink);Stroke(m,n,u,v,4,ink);
+                Stroke(x,b-23,m,n,2,"9b5686");Stroke(m,n,u,v,1,light);
+                Oval(u,v,5,6,ink);Diamond(u,v,light);
+            }
+        }
+        for(int i=-18;i<=18;i++){
+            int h=35-Math.Abs(i)/2;
+            Box(x+i,b-h,1,h-3-Math.Abs(i%5),ink);
+            Box(x+i,b-h+3,1,h-12,i%6==0?"34213f":Math.Abs(i)<8?"793047":"512442");
+            if(Math.Abs(i)==8 || Math.Abs(i)==16)Box(x+i,b-h+3,1,h-12,gold);
+        }
+        for(int d=-1;d<=1;d+=2){
+            int u=x+d*23,v=b-(trial.Warning>0?39:19);
+            Stroke(x+d*10,b-29,u,v,10,ink);Stroke(x+d*10,b-30,u,v,6,"69334c");
+            Oval(u,v,4,4,light);
+            if(trial.Warning>0)Ring(new(u,v),8,light);
+            Stroke(x+d*15,b-33,x,b-21,3,gold);
+            Stroke(x+d*14,b-35,x,b-23,1,light);
+            Stroke(x+d*8,b-44,x+d*13,b-30,5,"8e8097");
+        }
+        Oval(x,b-42,10,11,ink);Oval(x,b-43,9,10,"c7bcc1");
+        Box(x-6,b-46,13,12,"ab6656");Box(x-5,b-46,9,10,"dc9b70");
+        Box(x-6,b-43,13,3,"4e2637");Box(x-4,b-42,3,1,light);Box(x+2,b-42,3,1,light);
+        for(int i=-5;i<=5;i++)Box(x+i,b-36,1,7-Math.Abs(i),"dad0c3");
+        for(int j=-2;j<=2;j++){
+            int u=x+j*4,v=b-60+Math.Abs(j)*2;
+            Box(u-2,v,5,b-47-v,ink);Box(u-1,v+1,3,b-49-v,gold);
+            Box(u-1,v+1,1,4,light);
+        }
+        Box(x-9,b-50,19,2,gold);Diamond(x,b-51,"cf4952");Diamond(x,b-22,light);
     }
 }
