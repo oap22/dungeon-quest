@@ -10,7 +10,7 @@ import sys
 import numpy as np
 
 import mill  # Adds sacks, kegs, crates and ladders to Plate.
-from kit import ART, Plate, mix, ramp
+from kit import ART, Plate, mix, ramp, rgb
 from mill import BRASS, IRON, WOOD, source
 
 INK = "1b131b"
@@ -740,7 +740,9 @@ def inn(dawn):
     if dawn:
         lit = glass[..., 2].astype(int) > glass[..., 0].astype(int) + 14
         lit &= glass[..., :3].mean(2) > 56
-        glass[lit, :3] = np.clip(glass[lit, :3] * 1.1 + (70, 72, 40), 0, 255)
+        band = np.minimum(np.mgrid[0:80, 0:90][0] // 20, 3)
+        # Clear morning sky in place of the rain.
+        glass[lit, :3] = np.array([rgb(c) for c in ("7fb0c4", "9cc4c8", "c3d6c0", "e6dcae")])[band[lit]]
     p.put(glass, (554, 0))
     for x in (546, 644):
         p.beam(x, 0, 11, 97, WOOD, (6, 80))

@@ -10,8 +10,11 @@ public partial class Room
             // The wall opens on a short stair down to the wheel room.
             Box(432,116,44,64,"14111a");
             for(int i=0;i<5;i++){
-                Box(434+i*8,124,8,50,i switch{0=>"5a5256",1=>"484147",2=>"373138",3=>"28232b",_=>"1c1820"});
-                Box(434+i*8,124,1,50,i switch{0=>"8b8180",1=>"6c6263",2=>"4c454a",_=>"2c272d"});
+                // Each step down stands lower and shorter in the dark.
+                int x=434+i*8,y=124+i*4,h=50-i*7;
+                Box(x,y,8,h,i switch{0=>"615a5c",1=>"4c454a",2=>"3b353b",3=>"2c272d",_=>"211d26"});
+                Box(x,y,1,h,i switch{0=>"a0958f",1=>"7a6f70",2=>"5a5256",_=>"3b353b"});
+                Box(x+5,y,3,h,i switch{0=>"443e44",1=>"353037",2=>"28232b",_=>"1c1820"});
             }
             Box(432,116,44,8,"3a2526");Box(432,117,44,5,"875433");Box(432,117,44,1,"b98148");
             Box(432,174,44,6,"3a2526");Box(432,175,44,3,"875433");Box(432,175,44,1,"b98148");
