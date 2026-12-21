@@ -8,9 +8,13 @@ Pip and Nella are unrelated. Nella has a soft spot for Pip and sometimes saves h
 
 Keep the speaking cast small and relationships easy to follow. Reuse existing villagers for multiple roles. People in the background can make the market feel busy without introductions, dialogue or errands.
 
+## Art direction
+
+Owen wants very detailed pixel art even in a room that offers one simple service. Check each room at the 480 × 270 game camera and 2× nearest display. Show the materials through edge wear, lighting, reflected color and contact shadows. Give each resident personal details that read at that scale. Keep the interaction area clear.
+
 ## Nella at the bakery
 
-Owen chose one enterable room with an oven, bread shelves and a counter. The traveller can buy bread. Reserve a loaf for a possible future side quest as a design idea only. No automatic errand, extra resident or quest gate. Pricing, inventory and any use for bread remain open.
+Owen chose one enterable room with an oven, bread shelves and a counter. The traveller can buy bread. Eating a loaf restores one heart. Limit how many loaves the traveller can carry. Bread will also have a future side quest use. The exact cap, price and quest remain open. The study previews the purchase only.
 
 Corn and wheat each need a nearby inspection cue. The study uses the conversation outline gold (#ffdd78) in a pulsing ring. Bent brown stalks and gaps show the damage before the player gets close. Keep both inspections optional.
 
@@ -26,9 +30,19 @@ Nella can tell whose loaf it is by how dark they like the crust. She counts out 
 
 No new errand. If Bram’s basket idea survives review, returning it opens the same conversation as asking about bread. No forced stop or marker. The baker uses the existing tray idle. Relationships, lines and routines await review.
 
+## Apothecary
+
+Marigold goes by Mari. She is a curious, slightly eccentric young herbalist determined to find out why Willowbrook’s crops are failing. Nella brings her meals when she forgets to eat. Nella’s father brings samples from his fields and humors her odd requests.
+
+On arrival Mari sells only a healing potion refill. Each refill needs one empty reusable bottle. Stock can grow later. The price, exact number of hearts restored and location of the permanent bottle upgrade remain open.
+
+Keep the stock on the back shelf behind Mari. The bare mat is centered between her and the traveller. The journal, candle and equipment sit off to the sides.
+
+Proposed scene for review. Two pots of wheat seedlings sit side by side on her windowsill, each grown in soil from a different field. She swaps the pots every morning to give each the same light. The traveller can ask about them without starting a quest. Leave the irrigation clue with the farmer.
+
 ## Layout
 
-North is up. The west lane passes the bakery fork and continues east to the future shop. The clear channel enters at (0,71), bends south at (273,71), then east at (273,157). Follow it west toward the upstream connection. Place both damaged strips beside the crossing on arrival. The farm track passes between the two roofs at x=387. The southern path skirts a cottage and reaches two piers. Other residents and the apothecary are scale references pending individual review. The market cart and pennants mark local relief while rain worsens.
+North is up. The west lane passes the bakery fork and continues east to the future shop. The clear channel enters at (0,71), bends south at (273,71), then east at (273,157). Follow it west toward the upstream connection. Place both damaged strips beside the crossing on arrival. The farm track passes between the two roofs at x=387. The southern path skirts a cottage and reaches two piers. Other background residents are scale references pending individual review. The market cart and pennants mark local relief while rain worsens.
 
 ## Reproduce
 
@@ -41,15 +55,16 @@ node preview.cjs
 godot
 ```
 
-Left and right cycle six fixed cameras. Space switches visits.
+Left and right cycle seven fixed cameras. Space switches visits.
 
+* At [Mari’s counter](proof/apothecary.png), E previews a refill and E confirms. Close the message and try again to see the full-bottle response. Escape resets the mock transaction. Compare the seedlings on [first return](proof/return-apothecary.png).
 * At the [bakery](proof/bakery.png), E opens the [counter](proof/counter.png). Press E to preview buying a loaf and E again to see the [handoff](proof/handoff.png). Escape cancels or resets the preview. No money or inventory changes.
 * In the [fields](proof/fields.png), A and D step between [corn](proof/corn.png), the neutral track and [wheat](proof/wheat.png). E inspects or closes the text. Compare the [recovered fields](proof/return-fields.png).
 * The proof checks the two clues, neutral position, ring loop and counter confirmation. Captures omit the separate prompt label.
 
 The proof saves the same Godot Image buffers used for playback, sampled at tick 8 and enlarged with nearest filtering. The APNG uses the 480 × 270 native frames. Check the tray and doorway in [bakery](proof/bakery.png), then compare [arrival](proof/market.png) with [return](proof/return-market.png).
 
-Editable scenery is in draw.cjs. It samples Lantern’s existing storefront panels and town props. Rebuild local PNGs after a fresh checkout. Two 800 × 640 backgrounds, eight resident sheets and three traveller sheets and a room plate use about 17.2 MiB RGBA before working buffers. Cells are 48 × 54 with feet at (24,47). Resident idle rows 0, 3, 6, 9 face south, east, north, west at 3 fps. The traveller uses 12 fps idle poses facing east, west or north. Four seconds per loop. No gameplay events.
+Editable scenery is in draw.cjs. It samples Lantern’s existing storefront panels and town props. Rebuild local PNGs after a fresh checkout. Two 800 × 640 backgrounds, eight resident sheets, three traveller sheets and three room plates use about 18.2 MiB RGBA before working buffers. Cells are 48 × 54 with feet at (24,47). Resident idle rows 0, 3, 6, 9 face south, east, north, west at 3 fps. The traveller uses 12 fps idle poses facing east, west or north. Four seconds per loop. No gameplay events.
 
 This standalone GDScript art preview follows the opening bridge study. Keep it outside campaign and training. No collision, navigation, dialogue system, quest state or simulated recovery timing. Check moving camera clearance at the cottage roof and market poles in campaign before adopting positions.
 

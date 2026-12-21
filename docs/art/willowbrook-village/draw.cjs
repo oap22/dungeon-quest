@@ -228,7 +228,7 @@ function loaf(x,y){
   oval(x,y-1,8,4,0xe49743)
   for(let j=-4;j<=4;j+=4)line(x+j+1,y-4,x+j-1,y-1,0xffde88)
 }
-function bakery(){
+function roomBase(){
   seed=853
   p=Buffer.alloc(W*H*4)
   box(0,0,480,270,0x191623)
@@ -260,6 +260,9 @@ function bakery(){
     for(let i=0;i<w;i++)px(237+side*(39-i),24+y,[0x782935,0xb44c3a,0xd56d49,0x963537][i%4])
   }
   board(194,70,86,6)
+}
+function bakery(){
+  roomBase()
   // Masonry oven and a recessed arched hearth.
   oval(128,102,48,10,0x271928,.59)
   for(let j=0;j<10;j++){
@@ -312,7 +315,199 @@ function bakery(){
     px(x,y,0x251627,.36*min(1,(abs(x-238)/186)**3+(abs(y-115)/174)**3))
     if(d<113)px(x,y,0xff9225,.36*(1-d/113)**2)
   }
+  saveRoom('room')
+}
+function saveRoom(name){
   const rows=Array.from({length:270},(_,y)=>p.subarray(y*W*4,(y*W+480)*4))
-  write('room.png',480,270,[Buffer.concat(rows)])
+  write(name+'.png',480,270,[Buffer.concat(rows)])
 }
 bakery()
+
+// Same village joinery as Nella's, with blue-green plaster and brass fittings.
+function flask(x,y,c){
+  oval(x,y+6,9,2,0x231829,.52)
+  box(x-3,y-12,7,11,0x26313c)
+  box(x-2,y-11,5,9,0x89ada7)
+  oval(x,y,7,7,0x202433)
+  oval(x,y,6,6,0x96baba)
+  oval(x,y+1,5,4,c)
+  box(x-4,y-2,9,1,mix(c,0xfff6c1,.52))
+  box(x-4,y-12,9,3,0xd6debd)
+  box(x-2,y-15,5,4,wood);box(x-2,y-15,5,1,sun)
+  box(x-4,y-3,2,4,0xffffdf);px(x+3,y+3,0xffda93)
+}
+function herbs(x,y){
+  line(x,y,x,y+11,wood)
+  for(let j=-4;j<=4;j++){
+    let v=y+16+r(10)
+    line(x,y+7,x+j*2,v,0x354232)
+    for(let k=0;k<4;k++)oval(x+j*2+r(3)-1,v-k*2,1,2,pick([0x4a713b,0x718733,0xb9b856]))
+    if(j%2)oval(x+j*2,v,1,2,0xba85b4)
+  }
+  box(x-4,y+8,9,2,0xd7a25c)
+}
+function apothecary(recovered){
+  roomBase()
+  box(76,22,328,61,0x215550,.62)
+  for(let x of [180,292])board(x,16,10,72)
+  for(let y of [15,80])board(75,y,330,6)
+  for(let i=0;i<450;i++){
+    let x=76+r(328),y=24+r(55)
+    if(x<180||x>295)box(x,y,r(6)+1,1,pick([ink,0xd7bb85]),.18)
+  }
+  box(77,93,327,143,0x1d2739,.37)
+  // Worn floor, glancing window light and a hand-woven runner.
+  for(let y=94;y<237;y+=10){
+    for(let i=0;i<29;i++)box(80+r(303),y+r(7),2+r(12),1,pick([0xdf9859,ink]),.19)
+  }
+  for(let j=0;j<81;j++){
+    box(244-j,154+j,52,1,0x96cacc,.14-j*.0016)
+    box(274-j,154+j,3,1,ink,.11)
+  }
+  box(157,157,120,72,ink,.57)
+  for(let j=0;j<69;j++)for(let i=0;i<116;i++){
+    let d=min(j,68-j,i,115-i),a=abs((i+2)%20-10),b=abs((j+6)%20-10)
+    let c=[0x41242d,0xd09255,0x7d3835,0x643031,0x7d3835,0xd09255][d]
+    if(!c)c=a+b==9?0x9f5444:a+b<3?0xbb6b43:0x743a39
+    px(157+i,157+j,mix(c,ink,r(25)/100))
+  }
+  for(let i=0;i<115;i+=2)box(157+i,226,1,2+r(4),0xc79461)
+  for(let x of [91,118,145,168])herbs(x,18)
+  // Mortar, pestle, a bench and bundles of dried leaves.
+  board(82,76,95,22);board(80,70,99,10)
+  for(let x of [87,115,143])board(x,81,27,15)
+  for(let x of [100,128,156])oval(x,87,2,2,0xffce69)
+  oval(117,71,13,4,0x332437);oval(117,66,11,8,0x908a82)
+  oval(117,62,12,4,0x49424a)
+  for(let j=0;j<4;j++)line(119+j,64,128+j,49,0xc7ac87)
+  for(let i=0;i<13;i++)oval(149+r(16),70+r(5),3,1,pick([0x415436,0x819743]))
+  // Rows of labelled ingredient jars, kept distinct from the red refill.
+  box(304,22,98,65,0x261f2b)
+  for(let y of [50,81]){
+    for(let x=316;x<400;x+=17){
+      let h=13+r(9)
+      box(x-6,y-h,13,h,0x514448)
+      box(x-5,y-h+2,11,h-3,pick([0x91623a,0x528175,0x82647c,0x787443]))
+      box(x-6,y-h,13,3,0xc08e4f)
+      box(x-3,y-10,7,5,0xe5cb98);box(x-2,y-8,5,1,wood)
+      box(x-4,y-h+4,1,4,0xd7d7ad)
+    }
+    board(304,y,98,5)
+  }
+  // Two soil samples from the same farm.
+  for(let x of [222,252]){
+    let wilt=x==252&&!recovered
+    for(let i=-2;i<=2;i++){
+      let h=wilt?9-i:20+i*2,c=wilt?0xc58546:0xb8ce4f
+      line(x+i,61,x+i*3,61-h,0x384b34)
+      line(x+i+1,61,x+i*3+1,61-h,c)
+      line(x+i*3,61-h,x+i*3+4,61-h+(wilt?5:2),c)
+    }
+    box(x-8,59,17,12,0x7e392e);box(x-6,60,12,10,0xbc6041)
+    box(x-10,57,21,4,0xeb9452);box(x-3,63,6,5,0xffe0a5)
+  }
+  // Low iron pot with a copper rim.
+  oval(351,132,36,8,0x1a1723,.65)
+  oval(351,115,27,21,0x1e1e2c);oval(351,115,23,18,0x39404a)
+  oval(346,113,17,16,0x50585a);oval(355,114,19,17,0x30323e)
+  oval(351,106,29,12,0xcd8046);oval(351,105,27,10,0x292337)
+  oval(351,106,24,8,0x419879);oval(347,105,18,5,0x79c286)
+  for(let i=0;i<3;i++)line(362+i,107,376+i,85,0x693f2d)
+  // Copper nail heads and beveled trim along the wall.
+  for(let x of [59,405]){
+    box(x,15,2,227,0xd29958,.65)
+    box(x+13,15,3,227,0x291928,.65)
+    for(let y of [19,86,149,234]){
+      box(x,y,16,6,0x413342)
+      box(x,y,16,1,0x93715a)
+      for(let k of [3,10])box(x+k,y+2,2,2,0xe7b974)
+    }
+  }
+  // A dedicated row of stock just below the two sample pots.
+  box(182,75,113,18,0x191c25,.86)
+  for(let x of [189,279])board(x,81,7,15)
+  board(182,82,114,7)
+  for(let x of [194,237,258,279])flask(x,76,0xd9213e)
+  for(let x of [187,291])px(x,85,0xffdc8c)
+  // Copper bands, glow from the coals and rivets on the cauldron.
+  for(let i=-22;i<=22;i++){
+    let j=round(8*Math.sqrt(1-(i/23)**2))
+    px(351+i,118+j,0xbb7040)
+    px(351+i,119+j,0x482834)
+    if(i%6==0)px(351+i,120+j,0xffb66c)
+    box(351+i,135-r(3),1,2,pick([0x802d1f,0xf1782a,0xf4bc5c]))
+  }
+  for(let x of [324,378]){
+    oval(x,111,5,6,0x292233);oval(x,111,3,4,0x996342)
+    oval(x,111,2,3,0x242532)
+  }
+  // Panelled oak counter. Nothing obstructs the central handoff mat.
+  box(102,144,218,18,ink,.45)
+  box(107,148,206,9,0x1f1520,.64)
+  for(let x=110;x<308;x+=18)board(x,130,18,25)
+  for(let x of [115,163,211,259]){
+    box(x,134,44,16,0x4b2830)
+    box(x+2,136,40,13,0xb17343)
+    box(x+3,136,38,12,0x7c482e)
+    for(let i=0;i<22;i++)box(x+3+r(34),137+r(10),3,1,pick([wood,sun]),.38)
+    for(let k of [5,37])px(x+k,138,0xffce71)
+  }
+  board(107,150,204,5)
+  for(let i=0;i<3;i++)board(104,115+i*7,210,7)
+  box(105,136,208,3,0x311f28,.72)
+  for(let x of [109,301]){
+    box(x,115,6,23,0x705035);box(x+1,115,4,20,0xbd864a)
+    for(let y of [117,132])box(x+2,y,2,2,0xffdf81)
+  }
+  box(184,115,61,26,0x191c25,.63)
+  for(let i=0;i<60;i++)for(let j=0;j<24;j++){
+    let d=min(i,j,59-i,23-j)
+    let c=d==2||d==0?0xe1a659:0x206259
+    px(184+i,115+j,mix(c,ink,r(20)/100+(j>20?.32:0)))
+  }
+  for(let x of [190,237])for(let y of [121,132])oval(x,y,1,1,0xe9c56a)
+  // Field notes and pressed sprigs at one end of the counter.
+  for(let x of [128,147]){
+    box(x-2,114,22,21,0x4d2730);box(x,114,18,18,0xbf915c)
+    box(x,112,18,18,0xffd692)
+    for(let y=115;y<129;y+=3)box(x+2,y,6+r(8),1,0xa47646)
+  }
+  line(150,127,159,114,0x486237)
+  for(let i=0;i<4;i++)oval(150+2*i,124-3*i,2,1,0x718136)
+  // Specimen drawers, basket of clippings and amber lamp by the entrance.
+  for(let x of [81,351]){
+    oval(x+22,219,29,6,ink,.55)
+    board(x,179,46,39)
+    for(let y of [186,196,206])for(let u of [x+2,x+23]){
+      box(u,y,20,10,0x3f2627);board(u+1,y+1,18,8)
+      box(u+6,y+3,8,4,0x644132);box(u+7,y+3,6,2,0xe4b85e)
+    }
+    for(let i=0;i<3;i++)board(x-1,169+i*6,48,6)
+  }
+  for(let j=0;j<6;j++){
+    let x=358+r(26)
+    line(x,177,x-2,151+r(12),0x687434)
+    oval(x,166,4,2,0x789642);oval(x-4,159,2,3,0xb289b7)
+  }
+  for(let j=0;j<6;j++)box(353+j%2,171+j*2,39,2,j%2?0x986136:0xcb9357)
+  for(let x=357;x<391;x+=6)box(x,171,2,12,wood,.62)
+  for(let x of [93,283]){
+    let y=x==93?176:124
+    oval(x,y,9,3,0x342127);oval(x,y-1,7,2,0xba8647)
+    box(x-3,y-15,7,14,0xe6b675);box(x-3,y-15,3,13,0xffea9f)
+    oval(x,y-15,4,2,0xffdd90);box(x,y-19,1,4,wood)
+    oval(x,y-21,2,4,0xffa13e);oval(x,y-20,1,2,0xfffde1)
+    for(let j=-38;j<=38;j++)for(let i=-38;i<=38;i++){
+      let d=hypot(i,j)
+      if(d<38)px(x+i,y-21+j,0xffad35,.46*(1-d/38)**2)
+    }
+  }
+  for(let y=12;y<245;y++)for(let x=58;x<422;x++){
+    px(x,y,0x141425,.45*min(1,(abs(x-238)/186)**3+(abs(y-115)/174)**3))
+    let d=hypot(x-350,y-105)
+    if(d<54)px(x,y,0x72efac,.23*(1-d/54))
+  }
+  saveRoom(recovered?'mari-return':'mari')
+}
+apothecary(false)
+apothecary(true)

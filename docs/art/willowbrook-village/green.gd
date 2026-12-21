@@ -1,7 +1,8 @@
 extends Sprite2D
 
 const VIEWS = {"green": Vector2i(96, 112), "bakery": Vector2i(28, 69),
-	"fields": Vector2i(133, 0), "market": Vector2i(290, 225), "docks": Vector2i(40, 370), "counter": Vector2i.ZERO}
+	"fields": Vector2i(133, 0), "market": Vector2i(290, 225), "docks": Vector2i(40, 370), "counter": Vector2i.ZERO,
+	"apothecary": Vector2i.ZERO}
 var plates := {}
 var elapsed := 0.0
 var last := -1
@@ -21,7 +22,7 @@ func inspect_target():
 	if offered:
 		offered = false
 		handed_over = true
-		prompt.text = "Nella hands you a warm loaf."
+		prompt.text = "Mari refills your bottle." if VIEWS.keys()[view] == "apothecary" else "Nella hands you a warm loaf."
 		return
 	if prompt.visible:
 		prompt.hide()
@@ -33,6 +34,12 @@ func inspect_target():
 				"wheat": prompt.text = "The heads look ripe, but the husks are empty."
 				_: return
 			if returned: prompt.text = "The grain is filling out again."
+		"apothecary":
+			if handed_over:
+				prompt.text = "You need an empty bottle."
+			else:
+				offered = true
+				prompt.text = "Refill healing potion?    E   Yes    Esc   Cancel"
 		"counter":
 			if handed_over: return
 			offered = true
@@ -53,7 +60,7 @@ func _ready():
 	bg.bg_color = Color("261e2b")
 	prompt.add_theme_stylebox_override("normal", bg)
 	prompt.hide()
-	for key in ["room", "idle-n", "idle-w", "arrival", "return", "03", "06", "05", "08", "09", "13", "14", "15", "idle-e"]:
+	for key in ["room", "mari", "mari-return", "idle-n", "idle-w", "arrival", "return", "03", "06", "05", "08", "09", "13", "14", "15", "idle-e"]:
 		var img := Image.load_from_file("res://" + key + ".png")
 		assert(img != null)
 		if key.length() == 2:
@@ -89,6 +96,18 @@ func _ready():
 		inspect_target()
 		assert(handed_over and not offered)
 		save(camera("counter",8,false,387),"handoff")
+		view = VIEWS.keys().find("apothecary")
+		handed_over = false
+		prompt.hide()
+		assert(camera("apothecary",0,false,387).get_data() == camera("apothecary",48,false,387).get_data())
+		inspect_target()
+		assert(offered and prompt.text.contains("healing"))
+		inspect_target()
+		assert(handed_over and prompt.text.contains("refills"))
+		inspect_target()
+		inspect_target()
+		assert(not offered and prompt.text.contains("empty bottle"))
+		print("Mari refill and full bottle prompts passed")
 		for i in 48:
 			var frame = render(i,false).get_region(Rect2i(VIEWS.green,Vector2i(480,270)))
 			save(frame,"frame%02d" % i)
@@ -150,16 +169,31 @@ func cue(img, center, tick):
 			img.set_pixelv(point,c)
 
 func camera(key, tick, full, x):
-	if key == "counter":
-		var room = plates.room.duplicate()
-		actor(room,"05",202,138,tick)
-		room.blit_rect(plates.room,Rect2i(174,133,54,20),Vector2i(174,133))
-		actor(room,"idle-n",202,212,tick)
-		if handed_over:
-			room.fill_rect(Rect2i(238,135,20,16),Color("e2b688"))
-			room.blit_rect(plates.room,Rect2i(238,135,20,16),Vector2i(192,138))
-		else:
+	if key in ["counter", "apothecary"]:
+		var mari = key == "apothecary"
+		var source = plates.room
+		if mari:
+			source = plates["mari-return" if full else "mari"]
+		var room = source.duplicate()
+		if mari:
+			for i in 4:
+				var phase = (tick + i*7)%16
+				var center = Vector2i(338+i*6,106-int(phase/2))
+				var color = Color("dbffcb").lerp(room.get_pixelv(center),phase/16.0)
+				room.fill_rect(Rect2i(center,Vector2i(2,2)),color)
+		var center = 214 if mari else 202
+		var edge = 115 if mari else 133
+		actor(room,"03" if mari else "05",center,edge+5,tick)
+		var corner = Vector2i(center-26,edge)
+		room.blit_rect(source,Rect2i(corner,Vector2i(52,20)),corner)
+		actor(room,"idle-n",center,edge+79,tick)
+		if mari:
+			return room
+		if not handed_over:
 			cue(room,Vector2i(248,141),tick)
+		else:
+			room.fill_rect(Rect2i(238,135,20,16),Color("e2b688"))
+			room.blit_rect(source,Rect2i(238,135,20,16),Vector2i(192,138))
 		return room
 	var img = render(tick,full)
 	if key == "fields":
