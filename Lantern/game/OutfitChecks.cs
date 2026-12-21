@@ -4,18 +4,17 @@ using System.IO;
 
 public partial class Street
 {
-    // Match the south-facing tunic, axe and shield used in the grip review.
+    // Match the south-facing tunic and axe used in the grip review.
     void CaptureGrips(string output)
     {
         var items = new Inventory();
-        items.Equip(1);
         items.Equip(3);
         items.Equip(0);
         var model = new Outfit();
         using var review = Image.CreateEmpty(2 * Outfit.Width, 54 * 24, false, Image.Format.Rgba8);
         for (int column = 0; column < 2; column++)
         {
-            if (column == 1) items.Equip(0);
+            if (column == 1) { items.Equip(0); items.Equip(1); }
             var strip = model.Strip(idle[2], items, 2, false);
             for (int frameIndex = 0; frameIndex < 24; frameIndex++)
             {
@@ -65,8 +64,8 @@ public partial class Street
         items.Equip(1);
         for (int row = 0; row < 3; row++)
         {
-            if (row == 1) { items.Equip(0); items.Equip(2); items.Equip(3); }
-            if (row == 2) { items.Equip(20); items.Equip(21); items.Equip(22); }
+            if (row == 1) { items.Equip(21); items.Equip(0); items.Equip(3); }
+            if (row == 2) { items.Equip(20); items.Equip(22); }
             for (int d = 0; d < 8; d++)
             {
                 var strip = checker.Strip(jog[d], items, d, true);

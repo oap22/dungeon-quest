@@ -65,6 +65,16 @@ public static class SaveGame
         catch (JsonException e) { throw new InvalidDataException("Unreadable save.", e); }
         // Version two stored whole hearts, which read exactly as floats.
         if (snapshot?.Version is 2 or 3 or 4 or 5) snapshot = snapshot with { Version = CurrentVersion };
+        // Earlier practice builds allowed an axe alongside a shield. Preserve
+        // both and the active swing. Campaign gear is validated separately.
+        if(snapshot?.Gear is Inventory gear && gear.Slots?.Length==Inventory.SlotCount &&
+           gear.Item(Inventory.WeaponSlot)=="axe" && gear.Item(Inventory.ShieldSlot) is "shield" or "buckler"){
+            int free=Array.FindIndex(gear.Slots,0,Inventory.BagSize,string.IsNullOrEmpty);
+            if(free>=0){
+                gear.Slots[free]=gear.Slots[Inventory.ShieldSlot];
+                gear.Slots[Inventory.ShieldSlot]=null;
+            }
+        }
         Validate(snapshot);
         var town = RestoreTown(snapshot.Town);
         var run = new StreetRun(town);

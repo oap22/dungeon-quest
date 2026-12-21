@@ -22,6 +22,12 @@ public static class SaveChecks
             Require(loaded.SwingTime == StreetRun.AxeSeconds && loaded.SwingFacing == run.Facing, "mid-swing save");
             Require(loaded.Hearts == 2, "health round trip");
             var oldSave = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file));
+            oldSave["Gear"]["Slots"][1]=null;
+            oldSave["Gear"]["Slots"][21]="shield";
+            File.WriteAllText(file,oldSave.ToJsonString());
+            var oldAxe=SaveGame.Read(file);
+            Require(oldAxe.Gear.Item(20)=="axe" && oldAxe.Gear.Item(1)=="shield" &&
+                oldAxe.Gear.Item(21)=="" && File.ReadAllText(file)==oldSave.ToJsonString(),"legacy axe and shield");
             oldSave["Hero"].AsObject().Remove("Hearts");
             oldSave["Hero"].AsObject().Remove("KeeperSpeaking");
             File.WriteAllText(file, oldSave.ToJsonString());

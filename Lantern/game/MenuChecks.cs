@@ -24,9 +24,12 @@ public partial class Street
         Press(JoyButton.X);
         if (!rain || run.Hearts != 2.5f || gear.Item(17) != "") throw new Exception("Potion or weather");
         Press(JoyButton.RightShoulder);
-        if (gear.Item(20) != "axe" || gear.Item(21) != "shield" || rate != 1) throw new Exception("Next weapon");
+        if (gear.Item(20) != "sword" || gear.Item(21) != "shield" || !gear.Equip(21)) throw new Exception("Manual shield removal");
+        Press(JoyButton.RightShoulder);
+        if (gear.Item(20) != "axe" || gear.Item(21) != "" || rate != 1) throw new Exception("Next weapon");
         Press(JoyButton.LeftShoulder);
-        if (gear.Item(20) != "sword" || gear.Item(21) != "shield" || rate != 1) throw new Exception("Previous weapon");
+        if (gear.Item(20) != "sword" || gear.Item(21) != "" || rate != 1) throw new Exception("Previous weapon");
+        if (!gear.Equip(1)) throw new Exception("Restore shield");
         Trigger(JoyAxis.TriggerLeft, .8f);
         _PhysicsProcess(1.0 / 60);
         if (!run.Guarding(gear)) throw new Exception("Guard raised");

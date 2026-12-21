@@ -270,8 +270,8 @@ public partial class Street : SatchelScreen
         for (int row = 0; row < 4; row++)
         {
             var items = new Inventory();
-            items.Equip(row % 2 + 1);
-            if (row >= 2) items.Equip(0);
+            if (row < 2) items.Equip(row + 1);
+            else { items.Equip(0); if(row==3)items.Equip(3); }
             for (int col = 0; col < 6; col++)
             {
                 bool moving = col >= 2;
@@ -337,8 +337,7 @@ public partial class Street : SatchelScreen
         run.GuardHeld = true;
         run.Fight.Foes = new[] { new Foe { Enemy = run.Feet + new V(31, 0), Life = 3 } };
         gear = new Inventory();
-        gear.Equip(1);
-        if (axe) gear.Equip(0);
+        gear.Equip(axe ? 0 : 1);
         string weapon = axe ? "axe" : "sword";
         for (int i = 0; i < 108; i++)
         {

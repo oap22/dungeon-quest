@@ -102,14 +102,14 @@ public abstract partial class SatchelScreen
         if (equip)
         {
             heldSlot = -1;
-            if (!Items.Equip(cursor)) notice = "Cannot equip here";
+            if (!Items.Equip(cursor)) notice = Items.Conflicts(cursor) ? "Remove shield or 2H weapon first" : "Cannot equip here";
         }
         else if (heldSlot < 0)
         {
             if (Items.Item(cursor) != "") heldSlot = cursor;
         }
         else if (cursor == heldSlot || Items.Move(heldSlot, cursor)) heldSlot = -1;
-        else notice = "Incompatible slot";
+        else notice = Items.Conflicts(heldSlot) || Items.Conflicts(cursor) ? "Remove shield or 2H weapon first" : "Incompatible slot";
         if (Items.Item(Inventory.WeaponSlot) != previousWeapon) WeaponChanged();
     }
     void Navigate(int dx, int dy)
