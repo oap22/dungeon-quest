@@ -4,15 +4,14 @@ using System;
 using System.Collections.Generic;
 using V = System.Numerics.Vector2;
 
-public partial class Room : Sprite2D
+public partial class Room : SatchelScreen
 {
     readonly Dictionary<string,Image> art = new();
-    readonly Image frame = Image.CreateEmpty(480,270,false,Image.Format.Rgba8);
     Visit visit = new();
     ImageTexture screen;
     int cx,cy;
     float clock;
-    bool talk, journal, inventory, back, stickHeld;
+    bool talk, stickHeld;
     int select;
     public override void _Ready()
     {
@@ -33,7 +32,7 @@ public partial class Room : Sprite2D
             art[name].Resize(420,236,Image.Interpolation.Nearest);
         MeasureFont(); PreparePortraits();
         screen=ImageTexture.CreateFromImage(frame);
-        Texture=screen;
+        AddChild(new Sprite2D{Texture=screen,Centered=false});
         var proof=OS.GetEnvironment("LANTERN_CHAPTER_TEST");
         saveRoot=ProjectSettings.GlobalizePath("user://");
         if(proof!="" || OS.GetEnvironment("LANTERN_TITLE_TEST")=="yes"){
@@ -44,6 +43,7 @@ public partial class Room : Sprite2D
             }catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
             return;
         }
+        ReadSettings();
         OpenTitle();
     }
     void Load(string key,string file)
@@ -56,20 +56,19 @@ public partial class Room : Sprite2D
     public override void _Input(InputEvent e)
     {
         if(titleActive){TitleInput(e);return;}
+        if(Button(e,JoyButton.Start,Key.Escape) || e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.I}){
+            if(!visit.Transitioning)Pause(!paused || closing);
+            return;
+        }
+        if(paused){if(!closing)MenuInput(e);return;}
         if (e is InputEventKey {Pressed:true,Echo:false} k)
         {
-            if(k.Keycode==Key.I)inventory=true;
-            if(k.Keycode==Key.Escape)back=true;
-            if(k.Keycode==Key.J)journal=true;
             if(k.Keycode==Key.Up || k.Keycode==Key.W)select=-1;
             if(k.Keycode==Key.Down || k.Keycode==Key.S)select=1;
             if(k.Keycode==Key.E || k.Keycode==Key.Enter || k.Keycode==Key.Space) talk=true;
         }
         if(e is InputEventJoypadButton {Pressed:true} button){
             if(button.ButtonIndex==JoyButton.A)talk=true;
-            if(button.ButtonIndex==JoyButton.Start)inventory=true;
-            if(button.ButtonIndex==JoyButton.B)back=true;
-            if(button.ButtonIndex==JoyButton.Y)journal=true;
             if(button.ButtonIndex==JoyButton.DpadUp)select=-1;
             if(button.ButtonIndex==JoyButton.DpadDown)select=1;
         }
@@ -77,24 +76,26 @@ public partial class Room : Sprite2D
     public override void _Process(double delta)
     {
         if(titleActive){AdvanceTitle((float)delta);return;}
+        if(paused){
+            AnimateMenu((float)delta);
+            Render();
+            screen.Update(frame);
+            return;
+        }
         int Down(Key a,Key b)=>Input.IsKeyPressed(a)||Input.IsKeyPressed(b)?1:0;
         V move=new(Down(Key.D,Key.Right)-Down(Key.A,Key.Left),Down(Key.S,Key.Down)-Down(Key.W,Key.Up));
         var pads=Input.GetConnectedJoypads();
         if(move==V.Zero && pads.Count>0) move=new(Input.GetJoyAxis(pads[0],JoyAxis.LeftX),Input.GetJoyAxis(pads[0],JoyAxis.LeftY));
+        if(move.Length()<deadZone/100f)move=V.Zero;
         float dt=Math.Min(.05f,(float)delta);
         if(pads.Count>0){
             float axis=Input.GetJoyAxis(pads[0],JoyAxis.LeftY);
             if(!stickHeld && Math.Abs(axis)>.6f){select=Math.Sign(axis);stickHeld=true;}
             if(Math.Abs(axis)<.35f)stickHeld=false;
         }
-        bool reading=visit.Journal;
-        visit.Step(dt,move,talk,select,journal,inventory,back);
-        if(!reading)journalRow=0;
-        else if(visit.Journal && select!=0)
-            journalRow=(journalRow+select+journalRows)%journalRows;
-        select=0;
-        journal=inventory=back=talk=false;
-        if(!visit.PackOpen && !visit.Journal)clock+=dt;
+        visit.Step(dt,move,talk,select);
+        select=0;talk=false;
+        clock+=dt;
         Checkpoint(dt);
         Render(); screen.Update(frame);
     }
@@ -178,7 +179,6 @@ public partial class Room : Sprite2D
     void Render()
     {
         cx=(int)Math.Round(visit.Camera.X); cy=(int)Math.Round(visit.Camera.Y);
-
         if(visit.Map==Visit.Place.Mill){
             cx=cy=0;
             (mill??=new Mill(visit)).Render(frame);
@@ -186,8 +186,8 @@ public partial class Room : Sprite2D
         else if(visit.Counter!="")Counter();
         else if(visit.Map==Visit.Place.Inn)Interior();
         else Outdoors(visit.Map==Visit.Place.Bridge);
-        InteractionPrompt();
-        Dialogue();
+        if(paused)DrawMenu();
+        else {InteractionPrompt();Dialogue();}
         if(visit.Darkness>0){
             curtain.Fill(new Color(0,0,0,visit.Darkness));
             frame.BlendRect(curtain,new(0,0,480,270),Vector2I.Zero);

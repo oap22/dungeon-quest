@@ -103,6 +103,7 @@ public sealed class Inventory
         ["cloak"] = new("Cloak", "A wool cloak for cold nights.", ClothingSlot),
         ["tunic"] = new("Tunic", "A simple linen tunic.", ClothingSlot),
         ["potion"] = new("Potion", "Restores one heart. X or H."),
+        ["bread"] = new("Bread", "A fresh loaf from Nella."),
         ["apple"] = new("Apple", "A crisp apple for the journey."),
         ["map"] = new("Map", "A hand-drawn map of the valley."),
         ["lantern"] = new("Lantern", "A brass lantern with a fresh wick.")

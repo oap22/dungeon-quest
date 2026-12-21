@@ -1,10 +1,16 @@
 # Chapter One · The Failing Harvest
 
-Open Play.command in the prepared Mac folder. Select New Game with Enter, A or a click. Move with WASD, arrows or the left stick. Use E or A to talk, enter, advance and confirm. Select replies with up and down. I or Xbox Menu (☰) opens inventory from arrival, even during dialogue. J or Y opens the chapter journal during exploration. Use up and down to switch between quest notes and speakers. Only important lines you have heard appear, once per speaker. Escape or B closes either panel.
+Open Play.command in the prepared Mac folder. Select New Game with A. Move with the left stick, interact with A and choose replies with the D-pad. Press Menu from arrival or during a conversation to pause. LB and RB switch tabs. B goes back.
 
-Explore at your own pace. Only nearby interactions show a prompt. Conversations wait for you to press A or E. The journal records observations and lines you have heard. There are no enemies in this build.
+- Inventory shows the chapter's coins, purchases, chart and equipment. A picks up or places an item. X equips or unequips it.
+- Journal groups discovered clues by chapter and speaker. Browse with the D-pad.
+- Map shows the current area or the mill chart. There are no quest markers.
+- Saves offers three manual slots and a quicksave. Save between scenes. Confirm before overwriting or loading.
+- Settings controls window mode, master volume and movement dead zone. The controller guide is on the right.
 
-Continue resumes the latest readable chapter save. Load Game offers area checkpoints and the autosave. These local files are separate from practice saves. New Game replaces the autosave once the arrival finishes and replaces each area checkpoint when you enter that area. Prices and quantities are temporary. Food and medicine are carried only.
+Explore at your own pace. Only nearby interactions show a prompt. There are no enemies in this build.
+
+Continue resumes the latest readable chapter save. Load Game offers manual saves, quicksave, area checkpoints and the autosave. These local files are separate from practice saves. New Game replaces the autosave once the arrival finishes and replaces each area checkpoint when you enter that area. Prices and quantities are temporary. Food and medicine are carried only.
 
 ## Developer checks
 

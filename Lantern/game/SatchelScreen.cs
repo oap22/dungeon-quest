@@ -1,0 +1,65 @@
+using Godot;
+using System.IO;
+
+// Both scenes share the timber menu and its input. Each owns its world and save format.
+public abstract partial class SatchelScreen : Node2D
+{
+    protected Image frame = Image.CreateEmpty(480,270,false,Image.Format.Rgba8);
+    protected bool paused;
+    protected abstract Inventory Items { get; }
+    protected abstract string Location { get; }
+    protected abstract string Detail { get; }
+    protected abstract Inventory Preview(string file);
+    protected abstract void Store(string file);
+    protected abstract void Restore(string file);
+    protected abstract string SlotFile(int index);
+    protected abstract void DrawMap();
+    protected virtual void WeaponChanged() {}
+    protected virtual void MenuVisibility(bool open) {}
+    protected virtual void DrawCurrency() {}
+    protected virtual void DrawExtra() {}
+    protected virtual void BrowseExtra(int dx,int dy) {}
+    protected virtual string Description(string id)=>Inventory.Description(id);
+    protected virtual Page[] Tabs=>PracticeTabs;
+    static readonly Page[] PracticeTabs={Page.Inventory,Page.Saves,Page.Map};
+    protected static bool Button(InputEvent e, JoyButton pad, Key key) =>
+        e is InputEventJoypadButton j && j.Pressed && j.ButtonIndex == pad ||
+        e is InputEventKey k && k.Pressed && !k.Echo && k.Keycode == key;
+    protected Label Caption(int y)
+    {
+        var label = new Label { Position = new Vector2(8, y) };
+        label.AddThemeFontSizeOverride("font_size", 10);
+        label.AddThemeConstantOverride("outline_size", 3);
+        label.AddThemeColorOverride("font_color", Color.FromHtml("fff2cd"));
+        AddChild(label);
+        return label;
+    }
+}
+
+public partial class Street
+{
+    Inventory gear = new();
+    protected override Inventory Items=>gear;
+    protected override string Location=>run.Fight?.Gallery==true?"Gloam Gallery":run.Fight!=null?"Lantern Vault":run.Village==null?"V5 street":"Lantern town";
+    protected override string Detail=>run.Fight!=null?"Underground":rain?"Rain":"Clear";
+    protected override string SlotFile(int index)=>Path.Combine(saveRoot,"state-"+index+".json");
+    protected override Inventory Preview(string file)=>SaveGame.Read(file).Gear;
+    protected override void Store(string file)=>SaveGame.Write(file,new(run,gear,rain,camera,cameraY));
+    protected override void Restore(string file)
+    {
+        var state=SaveGame.Read(file);
+        gear=state.Gear;
+        run=state.Run;
+        rate=run.Rate;
+        rain=state.Rain;
+        camera=state.Camera;
+        cameraY=state.CameraY;
+    }
+    protected override void MenuVisibility(bool open)
+    {
+        interact=restart=switchMap=false;
+        status.Visible=help.Visible=!open;
+    }
+    protected override void WeaponChanged()=>run.CancelSwing();
+    protected override void DrawCurrency(){if(run.HasKey)ItemIcons.Draw(board,"key",423,85);}
+}

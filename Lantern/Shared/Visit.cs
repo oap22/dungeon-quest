@@ -13,7 +13,7 @@ public sealed partial class Visit
     public float Distance { get; private set; }
     public bool Moving { get; private set; }
     public float Time { get; private set; }
-    public bool Locked => Transitioning || Scene!=Beat.Free || Line.Length>0 || Journal || PackOpen;
+    public bool Locked => Transitioning || Scene!=Beat.Free || Line.Length>0;
     bool entered;
     public bool InShop=>Map is Place.Store or Place.Bakery or Place.Apothecary;
     public string Target {
@@ -135,24 +135,17 @@ public sealed partial class Visit
         };
         Camera=Vector2.Lerp(Camera,target,weight);
     }
-    public void Step(float dt,Vector2 input,bool talk,int select=0,bool journal=false,bool inventory=false,bool back=false)
+    public void Step(float dt,Vector2 input,bool talk,int select=0)
     {
         if(Transitioning){
             travelTime=Math.Max(0,travelTime-dt);
             if(!arrived && travelTime<=FadeIn+Hold/2)Arrive();
             return;
         }
-        if(PackOpen || Journal){
-            if(back || talk || (PackOpen && inventory) || (Journal && journal))
-                PackOpen=Journal=false;
-            else if(inventory){PackOpen=true;Journal=false;}
-            else if(journal && Scene==Beat.Free && Line==""){Journal=true;PackOpen=false;}
-            return;
-        }
-        if(inventory){PackOpen=true;return;}
-        if(journal && Scene==Beat.Free && Line==""){Journal=true;return;}
         if(Map==Place.Mill){
+            bool hadChart=Mill.Map;
             Mill.Update(dt,input);
+            if(!hadChart && Mill.Map)Pack("map");
             if(Mill.ChangingRoom)Transfer(Map,Feet,Facing);
             else if(Mill.Leaving){
                 Transfer(Place.Green,new(387,64),"s");

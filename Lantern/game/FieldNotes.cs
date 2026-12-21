@@ -1,74 +1,134 @@
+using Godot;
+using System;
+using System.IO;
 using System.Linq;
 
 public partial class Room
 {
-    int journalRow, journalRows=1;
-
-    void Book(string title,string help)
+    static readonly Page[] chapterTabs={Page.Inventory,Page.Journal,Page.Map,Page.Saves,Page.Settings};
+    protected override Page[] Tabs=>chapterTabs;
+    protected override Inventory Items=>visit.Gear;
+    protected override string Location=>visit.Map==Visit.Place.Mill?"Old Mill":"Willowbrook";
+    protected override string Detail=>"Chapter 1";
+    // Keep manual saves separate from the three automatic checkpoints and autosave.
+    protected override string SlotFile(int index)=>ChapterFile(index+4);
+    protected override Inventory Preview(string file)=>Visit.Resume(File.ReadAllText(file)).Gear;
+    protected override void Store(string file)
     {
-        Panel(20,230);
-        Label(title,47,39,"gold");
-        Box(46,55,388,1,"945f40");
-        Box(46,210,388,1,"945f40");
-        Label(help,47,220,"gold");
+        string data=visit.Save();
+        File.WriteAllText(file+".tmp",data);
+        File.Move(file+".tmp",file,true);
     }
-
-    void DrawJournal()
+    protected override void Restore(string file)
     {
-        const int chapter=1;
-        var speakers=visit.Heard.Select(Visit.Source).Where(q=>q.Chapter==chapter)
-            .GroupBy(q=>q.Speaker).ToArray();
-        journalRows=1+speakers.Length;
-        Book($"JOURNAL    /    CHAPTER {chapter}    /    THE FAILING HARVEST",
-            "D-pad   Browse                         B   Close");
-        Box(153,66,1,132,"71513f");
-        for(int i=0;i<journalRows;i++){
-            int y=72+i*20;
+        visit=Visit.Resume(File.ReadAllText(file));
+        mill=null;
+        lastArea=-1;
+        lastSave=null;
+        journalRow=0;
+        areaMap?.Dispose();areaMap=null;
+    }
+    protected override void MenuVisibility(bool open)
+    {
+        areaMap?.Dispose();areaMap=null;
+        talk=stickHeld=false;
+        select=journalRow=0;
+    }
+    protected override void DrawCurrency()
+    {
+        ItemIcons.Draw(board,"coin",416,85);
+        TextAt(426,81,visit.Coins.ToString());
+    }
+    protected override string Description(string id)=>id switch {
+        "potion"=>"A bottle of healing potion.",
+        "map"=>"A chart of the old mill.",
+        _=>Inventory.Description(id)
+    };
+    protected override void TextAt(int x,int y,string text,int size=11,string color="f5e4bf")
+        =>PrintOn(board,text,x,y+2,color=="f5e4bf"?"type":"gold");
+
+    int journalRow,setting;
+    protected override void BrowseExtra(int dx,int dy)
+    {
+        if(page==Page.Journal){
+            int count=1+Speakers().Length;
+            journalRow=(journalRow+dy+count)%count;
+        }else{
+            setting=(setting+dy+3)%3;
+            if(dx!=0)ChangeSetting(dx);
+        }
+    }
+    const int ChapterNumber=1;
+    IGrouping<string,Visit.Quote>[] Speakers()=>visit.Heard.Select(Visit.Source)
+        .Where(q=>q.Chapter==ChapterNumber).GroupBy(q=>q.Speaker).ToArray();
+    protected override void DrawExtra()
+    {
+        if(page==Page.Settings){DrawSettings();return;}
+        Rim(new(39,54,401,158),"805036","281e23");
+        var speakers=Speakers();
+        TextAt(43,56,$"CHAPTER {ChapterNumber}    /    THE FAILING HARVEST",11,"ffdb99");
+        Ink(new(151,73,1,132),"71513f");
+        for(int i=0;i<=speakers.Length;i++){
+            int y=80+i*21;
             string name=i==0?"Quest notes":speakers[i-1].Key;
             if(name=="Stranger")name="???";
-            if(i==journalRow){
-                Box(46,y-4,98,16,"f5c779");
-                Diamond(54,y+3,"763d29");
-            }
-            Label(name,63,y,i==journalRow?"dark":"type");
+            if(i==journalRow)Rim(new(41,y-3,100,18),"ffda79","644435");
+            TextAt(50,y,name,11,i==journalRow?"ffda79":"f5e4bf");
         }
         var entries=journalRow==0?visit.Notes:speakers[journalRow-1].Select(q=>q.Text);
-        int top=70;
+        int top=78;
         if(journalRow>0){
             var who=speakers[journalRow-1].Key;
-            Portrait(who,190,86);
-            Label(who=="Stranger"?"???":who.ToUpperInvariant(),224,81,"gold");
-            Box(224,96,205,1,"71513f");
-            top=117;
+            Portrait(who,188,95,board);
+            TextAt(221,88,who=="Stranger"?"???":who.ToUpperInvariant(),11,"ffda79");
+            Ink(new(221,104,208,1),"71513f");
+            top=125;
         }
         foreach(string entry in entries){
-            Diamond(169,top+3,"d9a15b");
-            foreach(string line in Wrap(entry,250)){
-                Label(line,180,top);
+            Ink(new(163,top+4,4,4),"d9a15b");
+            foreach(string line in Wrap(entry,259)){
+                TextAt(174,top,line);
                 top+=11;
             }
-            top+=6;
+            top+=5;
         }
+        TextAt(40,225,"D-pad   Browse      LB / RB   Tabs      B   Inventory");
     }
 
-    void DrawPack()
+    Image areaMap;
+    Vector2I areaPin;
+    void PrepareAreaMap()
     {
-        Book("INVENTORY    /    TRAVELLER","Menu   Inventory                         B   Close");
-        Box(240,66,1,132,"71513f");
-        Label("PROVISIONS",50,72,"gold");
-        Label("EQUIPPED",260,72,"gold");
-        void Row(int x,int y,string name,string value){
-            Diamond(x,y+3,"d9a15b");
-            Label(name,x+11,y);
-            Label(value,x+94,y,"gold");
-            Box(x+10,y+15,148,1,"594035");
+        // Only the area being visited. Interiors use their visible room.
+        bool bridge=visit.Map==Visit.Place.Bridge,green=visit.Map==Visit.Place.Green;
+        Image source=green?art["meadow"]:bridge?art["river"]:frame;
+        areaMap=source.GetRegion(new Rect2I(Vector2I.Zero,source.GetSize()));
+        if(bridge)foreach(string key in terrain.Skip(1).Append("shade").Append("yard"))
+            areaMap.BlendRect(art[key],new Rect2I(Vector2I.Zero,art[key].GetSize()),Vector2I.Zero);
+        Vector2 feet=visit.Map==Visit.Place.Mill?new(visit.Mill.X,visit.Mill.Y):new(visit.Feet.X,visit.Feet.Y);
+        if(!green && !bridge)feet-=new Vector2(cx,cy);
+        float scale=Math.Min(235f/source.GetWidth(),144f/source.GetHeight());
+        Vector2I size=(Vector2I)((Vector2)source.GetSize()*scale);
+        areaMap.Resize(size.X,size.Y,Image.Interpolation.Nearest);
+        areaPin=new Vector2I(162,134)-size/2+(Vector2I)(feet*scale);
+    }
+    protected override void DrawMap()
+    {
+        Rim(new(40,58,245,152),"ac713f","211925");
+        var m=visit.Mill;
+        if(visit.Map==Visit.Place.Mill && m.Room>=0){
+            var rooms=Enumerable.Range(0,4).Select(i=>new DungeonChart.Room(i,0,-i,i<=m.Room)).ToArray();
+            var doors=Enumerable.Range(0,3).Select(i=>new DungeonChart.Door(i,i+1)).ToArray();
+            DrawRooms(new DungeonChart(rooms,doors,m.Room,m.Map).Visible(),"Old Mill");
+        }else{
+            if(areaMap==null)PrepareAreaMap();
+            var size=areaMap.GetSize();
+            board.BlitRect(areaMap,new(Vector2I.Zero,size),new Vector2I(162,134)-size/2);
+            Pin(areaPin.X,areaPin.Y);
+            TextAt(296,72,Location,12,"ffdb99");
+            TextAt(296,96,"Current area");
+            Pin(302,137);TextAt(315,131,"You are here");
         }
-        string Gear(int slot)=>visit.Gear.Item(slot)==""?"Empty":Inventory.Name(visit.Gear.Item(slot));
-        Row(50,100,"Coins",visit.Coins.ToString());
-        Row(50,134,"Bread",$"{visit.Bread} / 2");
-        Row(50,168,"Bottle",visit.Potion?"Healing potion":"Empty");
-        Row(260,100,"Weapon",Gear(Inventory.WeaponSlot));
-        Row(260,134,"Shield",Gear(Inventory.ShieldSlot));
-        Row(260,168,"Clothing",Gear(Inventory.ClothingSlot));
+        TextAt(40,225,"LB / RB   Tabs      B   Inventory");
     }
 }

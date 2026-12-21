@@ -69,6 +69,13 @@ public static class ItemIcons
             "    wibbbs","   wibbbbss","  wiibbbbbss"," wipprrrrppss"," wwpprrrrrrms",
             " iwprrrrrrmms"," ipprrrrrmmms"," sprrrrrmmmms","  srrrrmmmms",
             "   smmmkmms","    siiiss"},
+        "bread" => new[]{
+            "      gggggg","    ggyyggggga","  ggyyacggacgga"," gyggaacggacggaa",
+            "gyggacgggacgggaaa","ggggacggacgggaaaa","gggaagggaggggaacc",
+            "aggggggggggaacccu"," caaaaaaaaaccccu","   uccccccccuu"},
+        "coin" => new[]{
+            "   ggggg","  gyyygga"," gyggaagaa"," gygayagaa"," gygayagaa",
+            " gggaaggaa","  aggggaa","   aaaaa"},
         "apple" => new[]{
             "       u    hvv","       c  hvvvv","        uvvvv","        u",
             "    pprrurrpp","  ppprrrmrrrpm"," ppplprrrrrrrmm"," pwlprrrrrrrrmm",

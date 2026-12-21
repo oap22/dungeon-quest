@@ -2,15 +2,15 @@ using Godot;
 using System;
 using V = System.Numerics.Vector2;
 
-public partial class Street : Node2D
+public partial class Street : SatchelScreen
 {
     StreetRun run = new(new Town());
     readonly Image[] jog = new Image[8], idle = new Image[8];
-    Image backdrop, storm, keeper, frame;
+    Image backdrop, storm, keeper;
     ImageTexture screen;
     Label status, help;
     float camera;
-    bool interact, restart, paused, rain = true;
+    bool interact, restart, rain = true;
     float rate = 1;
     int tick;
     string capture;
@@ -19,15 +19,6 @@ public partial class Street : Node2D
         var img = Image.LoadFromFile(ProjectSettings.GlobalizePath($"res://art/{name}.png"));
         img.Convert(Image.Format.Rgba8);
         return img;
-    }
-    Label Caption(int y)
-    {
-        var label = new Label { Position = new Vector2(8, y) };
-        label.AddThemeFontSizeOverride("font_size", 10);
-        label.AddThemeConstantOverride("outline_size", 3);
-        label.AddThemeColorOverride("font_color", Color.FromHtml("fff2cd"));
-        AddChild(label);
-        return label;
     }
     public override void _Ready()
     {
@@ -43,7 +34,6 @@ public partial class Street : Node2D
         keeper = LoadArt("keeper");
         LoadTown();
         Follow(1);
-        frame = Image.CreateEmpty(480, 270, false, Image.Format.Rgba8);
         screen = ImageTexture.CreateFromImage(frame);
         AddChild(new Sprite2D { Centered = false, Texture = screen, TextureFilter = TextureFilterEnum.Nearest });
         status = Caption(4);
@@ -91,9 +81,6 @@ public partial class Street : Node2D
         }
         if (OS.GetEnvironment("LANTERN_TEST") == "yes") Smoke();
     }
-    static bool Button(InputEvent e, JoyButton pad, Key key) =>
-        e is InputEventJoypadButton j && j.Pressed && j.ButtonIndex == pad ||
-        e is InputEventKey k && k.Pressed && !k.Echo && k.Keycode == key;
     bool attackDown, guardDown;
     public override void _Notification(int what)
     {

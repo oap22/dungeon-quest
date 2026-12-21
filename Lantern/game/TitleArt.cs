@@ -125,6 +125,6 @@ public partial class Room
         }
         var row = rows[selection];
         if (titleError != "") Lettering(titleError, 244, "ffb691", 6);
-        else if (row.Index >= 0) Lettering(Slots[row.Index] + "   " + dates[row.Index], 244, "c3d8dc", 6);
+        else if (row.Index >= 0) Lettering(chapterSlots[row.Index] + "   " + dates[row.Index], 244, "c3d8dc", 6);
     }
 }

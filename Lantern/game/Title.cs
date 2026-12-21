@@ -14,17 +14,12 @@ public partial class Room
     int selection;
     string titleError;
 
-    static bool Button(InputEvent e, JoyButton pad, Key key) =>
-        e is InputEventJoypadButton j && j.Pressed && j.ButtonIndex == pad ||
-        e is InputEventKey k && k.Pressed && !k.Echo && k.Keycode == key;
-
-    readonly string[] Slots={"Willowbrook","Old Mill","Vault","Autosave"};
-    readonly string[] dates=new string[4];
-    string saveRoot;
-    string SlotFile(int slot)=>Path.Combine(saveRoot,$"chapter-1-{slot}.json");
+    readonly string[] chapterSlots={"Willowbrook","Old Mill","Vault","Autosave","Slot I","Slot II","Slot III","Quicksave"};
+    readonly string[] dates=new string[8];
+    string ChapterFile(int slot)=>Path.Combine(saveRoot,$"chapter-1-{slot}.json");
     void RefreshSlots(){
-        for(int i=0;i<Slots.Length;i++){
-            string path=SlotFile(i);
+        for(int i=0;i<chapterSlots.Length;i++){
+            string path=ChapterFile(i);
             dates[i]=null;
             if(!File.Exists(path))continue;
             try{
@@ -54,12 +49,12 @@ public partial class Room
         titleError = "";
         rows.Clear();
         int latest = -1;
-        for (int i = 0; i < Slots.Length; i++)
+        for (int i = 0; i < chapterSlots.Length; i++)
         {
             if (dates[i] is null or "Unreadable") continue;
-            if (latest < 0 || File.GetLastWriteTimeUtc(SlotFile(i)) > File.GetLastWriteTimeUtc(SlotFile(latest)))
+            if (latest < 0 || File.GetLastWriteTimeUtc(ChapterFile(i)) > File.GetLastWriteTimeUtc(ChapterFile(latest)))
                 latest = i;
-            if (slots) rows.Add(new(Slots[i], Choice.Slot, i));
+            if (slots) rows.Add(new(chapterSlots[i], Choice.Slot, i));
         }
         if (slots) { rows.Add(new("Back", Choice.Back)); return; }
         if (latest >= 0) rows.Add(new("Continue", Choice.Continue, latest));
@@ -69,7 +64,8 @@ public partial class Room
         rows.Add(new("Quit", Choice.Quit));
     }
 
-    int RowY(int i) => 166 + 20 * i - (rows.Count - 2) * 6;
+    int RowStep => rows.Count>5?11:20;
+    int RowY(int i) => rows.Count>5 ? 141+i*RowStep : 166 + 20 * i - (rows.Count - 2) * 6;
 
     void TitleInput(InputEvent e)
     {
@@ -93,7 +89,7 @@ public partial class Room
         if (e is InputEventMouse mouse)
         {
             if (mouse is InputEventMouseButton { Pressed: false }) return;
-            int hit = Mathf.FloorToInt((mouse.Position.Y - RowY(0) + 6) / 20);
+            int hit = Mathf.FloorToInt((mouse.Position.Y - RowY(0) + 5) / RowStep);
             if (mouse.Position.X is < 52 or >= 172 || hit < 0 || hit >= rows.Count) return;
             selection = hit;
             if (mouse is not InputEventMouseButton { Pressed:true, ButtonIndex:MouseButton.Left }) return;
@@ -111,7 +107,7 @@ public partial class Room
             case Choice.Quit: GetTree().Quit(); return;
             case Choice.Continue:
             case Choice.Slot:
-                try { visit=Visit.Resume(File.ReadAllText(SlotFile(row.Index)));mill=null; }
+                try { visit=Visit.Resume(File.ReadAllText(ChapterFile(row.Index)));mill=null; }
                 catch (Exception ex) when (ex is System.Text.Json.JsonException or IOException or InvalidDataException or UnauthorizedAccessException)
                 {
                     TitleRows(false);
@@ -120,6 +116,7 @@ public partial class Room
                 }
                 break;
         }
+        lastArea=-1;
         transition = .001f;
     }
 

@@ -7,27 +7,15 @@ public partial class Street
     // Dungeon scenes supply their current chart when entering a room.
     internal DungeonChart ActiveDungeon { get; set; }
 
-    void DrawMap()
+    protected override void DrawMap()
     {
         Rim(new(40, 58, 245, 152), "ac713f", "211925");
         Rim(new(43, 61, 239, 146), "8e5830", "d6ae71");
-        if (run.Fight != null) DrawRooms(new DungeonChart(new[] { new DungeonChart.Room(0, 0, 0, true) }, Array.Empty<DungeonChart.Door>(), 0, false));
+        if (run.Fight != null) DrawRooms(new DungeonChart(new[] { new DungeonChart.Room(0, 0, 0, true) }, Array.Empty<DungeonChart.Door>(), 0, false),run.Fight.Gallery?"Gallery":"Dungeon");
         else if (ActiveDungeon != null) DrawRooms(ActiveDungeon.Visible());
         else DrawOverworld();
-        TextAt(40, 225, "LB / RB   Switch tabs      Tab   Next      B   Inventory", 10);
+        TextAt(40, 225, "LB / RB   Switch tabs       B   Inventory", 10);
     }
-
-    void Pin(int x, int y)
-    {
-        for (int j = -5; j <= 5; j++)
-        {
-            int half = 5 - Math.Abs(j);
-            Ink(new(x - half, y + j, half * 2 + 1, 1), "321627");
-            if (half > 0) Ink(new(x - half + 1, y + j, half * 2 - 1, 1), "df3842");
-        }
-        Ink(new(x - 1, y - 1, 3, 3), "fff2b0");
-    }
-
     void DrawOverworld()
     {
         bool town = run.Village != null;
@@ -120,7 +108,22 @@ public partial class Street
         }
     }
 
-    void DrawRooms(DungeonChart chart)
+}
+public abstract partial class SatchelScreen
+{
+    protected void Pin(int x, int y)
+    {
+        for (int j = -5; j <= 5; j++)
+        {
+            int half = 5 - Math.Abs(j);
+            Ink(new(x - half, y + j, half * 2 + 1, 1), "321627");
+            if (half > 0) Ink(new(x - half + 1, y + j, half * 2 - 1, 1), "df3842");
+        }
+        Ink(new(x - 1, y - 1, 3, 3), "fff2b0");
+    }
+
+
+    internal void DrawRooms(DungeonChart chart,string title="Dungeon")
     {
         var rooms = chart.Rooms.ToDictionary(r => r.Id);
         int minX = chart.Rooms.Min(r => r.X), minY = chart.Rooms.Min(r => r.Y);
@@ -141,7 +144,7 @@ public partial class Street
             Rim(new(point.X - w, point.Y - w, 2 * w + 1, 2 * w + 1), "332130", r.Visited || r.Id == chart.Current ? "f2d590" : "957c64");
         }
         var here = Center(chart.Current); Pin(here.X, here.Y);
-        TextAt(299, 65, run.Fight?.Gallery == true ? "Gallery" : "Dungeon", 15, "ffdb8e");
+        TextAt(299, 65, title, 15, "ffdb8e");
         TextAt(299, 92, chart.HasMap ? "Map acquired" : "Explored rooms only", 11);
         Pin(305, 129); TextAt(318, 121, "Current room");
         TextAt(299, 154, "Gold   Explored", 10);

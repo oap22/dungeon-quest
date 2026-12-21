@@ -6,7 +6,9 @@ public sealed partial class Visit
 {
     public MillRoute Mill { get; } = new();
     public Inventory Gear { get; } = new() { Slots = new string[Inventory.SlotCount] };
-    public bool Armed => Gear.Item(Inventory.WeaponSlot)=="sword";
+    // Story progress tracks the loan even when the sword is in the bag.
+    public bool Armed => Array.IndexOf(Gear.Slots,"sword")>=0;
+    void Pack(string item)=>Gear.Slots[Array.FindIndex(Gear.Slots,0,Inventory.BagSize,string.IsNullOrEmpty)]=item;
     public string Counter=>Map switch {
         Place.Store=>Armed?"oswin-return":"oswin",Place.Bakery=>"room",Place.Apothecary=>"mari",_=>""
     };
@@ -37,8 +39,6 @@ public sealed partial class Visit
         Line=quote.Text;
         if(!heard.Contains(lead))heard.Add(lead);
     });
-    public bool PackOpen { get; private set; }
-    public bool Journal { get; private set; }
     public string[] Notes {
         get {
             var entries=new List<string>();
@@ -108,6 +108,7 @@ public sealed partial class Visit
             }
         }
         if(index==0 && Counter is "room" or "mari"){
+            Pack(Counter=="room"?"bread":"potion");
             Coins--;
             if(Counter=="room")Bread++;else Potion=true;
         }

@@ -7,7 +7,7 @@ public partial class Room
     Mill mill;
     readonly Outfit outfit=new();
     void WriteSlot(int slot,string data){
-        string path=SlotFile(slot);
+        string path=ChapterFile(slot);
         File.WriteAllText(path+".tmp",data);
         File.Move(path+".tmp",path,true);
     }
@@ -58,8 +58,9 @@ public partial class Room
     {
         if(visit.Locked)return;
         string target=visit.Target;
-        if(target=="" && !saveError)return;
-        string hint=saveError?"Unable to save progress":"A    "+(target switch {
+        bool push=visit.Map==Visit.Place.Mill && visit.Mill.AtBar;
+        if(target=="" && !push && !saveError)return;
+        string hint=saveError?"Unable to save progress":push?"Left stick    Push":"A    "+(target switch {
             "Mill road"=>"Path", "Stranger"=>"???", "Door"=>"Door", _=>target
         });
         int width=Width(hint)+16;
