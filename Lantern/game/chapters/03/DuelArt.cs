@@ -33,6 +33,16 @@ public partial class Room
                 Oval(x+j*19,y-13,7,9,"b77c38");Oval(x+j*12,y-26,5,5,"ffef83");
                 Box(x+j*12-2,y-27,3,4,"332039");
             }
+            for(int side=-1;side<=1;side+=2){
+                for(int j=0;j<4;j++){
+                    int a=x+side*(12+j*2),b=y-9+j*2;
+                    Stroke(a,b,a+side*8,b-5,3,"233349");
+                    Stroke(a,b,a+side*8,b-5,1,"78bda7");
+                }
+                Stroke(x+side*6,y-30,x+side*16,y-34,2,"abe4bf");
+                Oval(x+side*19,y-13,4,6,"643839");
+                Box(x+side*19-2,y-17,3,6,"dc9c45");
+            }
             Box(x-12,y-18,25,8,"321e31");
             for(int j=-10;j<13;j+=5)Box(x+j,y-18,2,5,"f1f5df");
             Stroke(x,y-35,x+4,y-46,2,"93ceaa");Stroke(x+4,y-46,x+15,y-43,2,"93ceaa");
@@ -40,6 +50,12 @@ public partial class Room
             if(t.Pose is not (Stance.Embedded or Stance.Frenzy))Trident(x-23,y);
         }else{
             Sentinel(x,y,"658cad",f.Flash>0,true,t.Pose==Stance.Parry);
+            for(int j=0;j<4;j++){
+                Stroke(x-7,y-35+j*3,x-20+j*2,y-47+j*4,4,"314366");
+                Stroke(x-7,y-36+j*3,x-20+j*2,y-48+j*4,2,"c7e5eb");
+            }
+            Oval(x-12,y-12,11,13,"263450");Oval(x-12,y-12,9,11,"92aebb");
+            Oval(x-12,y-12,8,10,"355276");Diamond(x-12,y-12,"f4df97");
             Stroke(x+12,y-12,x+24,y-50,5,"e6f7ff");Stroke(x+7,y-21,x+22,y-16,3,"d5ac6e");
             if(t.Pose==Stance.Ice){
                 for(int i=-3;i<=3;i++){

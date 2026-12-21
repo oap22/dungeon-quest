@@ -5,6 +5,8 @@ public partial class Room
     partial void DrawPassage()
     {
         var area=visit.Progress.Area;
+        if(visit.Current.Chapter!=3)return;
+        ThirdWeather(area);
         int t=(int)(visit.Time*50);
         if(area=="quarter" && !visit.Progress.Taken.Contains("undertow:Relic of the Tides")){
             foreach(int top in new[]{96,350}){
@@ -21,6 +23,7 @@ public partial class Room
                 var p=Visit.ThinSpots[i];
                 int x=(int)p.X-cx,y=(int)p.Y-cy;
                 bool weak=visit.WeakIce==i;
+                Oval(x,y+1,20,19,"436888");Oval(x-1,y,19,18,"b7e3ec");
                 Oval(x,y,19,18,weak?"5196ae":"92bccb");
                 for(int j=0;j<7;j++){
                     int a=(int)(17*Math.Sin(j*.9)),b=(int)(17*Math.Cos(j*.9));
@@ -37,6 +40,12 @@ public partial class Room
                 Box(x-13,b-27,22,50,"223448");
                 Box(x-9,b-27,16,43,"606f80");
                 for(int i=0;i<4;i++)Box(x-12,b-26+i*12,21,3,"e7fcff");
+                for(int j=0;j<4;j++){
+                    int a=b-23+j*12;
+                    Box(x-10,a,4,8,"8ca3b2");Box(x+3,a,4,8,"3f4e64");
+                    Box(x-6+j%2*6,a,1,8,"37445c");
+                    Box(x-9,a+1,8,1,"a7c2cd");
+                }
                 Box(x-3,b-38,4,23,"452a36");Box(x+1,b-37,8+(int)(visit.Gale*12),6,"ad4941");
             }
             for(int i=0;i<visit.Gale*65;i++){

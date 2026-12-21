@@ -10,6 +10,7 @@ public partial class Room
             for(int j=1;j<h;j+=6){
                 Box(x,y+j,w,3,"19505c");
                 int a=(int)(clock*18+j*31)%(w-22);
+                Box(x+1,y+j-2,w-2,1,"1d4458");
                 Box(x+a,y+j,21,1,"57a8a7");Box(x+a+7,y+j+2,7,1,"92c9bf");
             }
         }
@@ -42,6 +43,8 @@ public partial class Room
                 for(int i=0;i<4;i++){
                     int x=91+i*94;
                     Box(x,185,31,31,"192d36");Box(x+2,182,27,29,"436066");Box(x+5,185,21,23,"2a404a");
+                    Box(x+3,183,22,1,"789890");Box(x+3,187,2,21,"618082");
+                    Box(x+7,207,17,1,"577175");
                     Box(x+13,189,4,15,"c49f69");Box(x+9,192,12,3,"c49f69");
                 }
                 for(int i=0;i<(t.Released?3:9);i++)Ring(new(174,49+i*5),3,"c79e62");
@@ -68,6 +71,10 @@ public partial class Room
         int x=(int)f.Enemy.X,y=(int)f.Enemy.Y;
         Sentinel(x,y,"c5904e",f.Flash>0,!t.ShieldGone,t.Clock>1.3f);
         if(!t.ShieldGone){Oval(x,y-10,15,14,"735237");Oval(x,y-10,12,11,"b77b42");Ring(new(x,y-10),6,"fff1a2");}
+        if(!t.ShieldGone)for(int j=0;j<8;j++){
+            double angle=j*Math.PI/4;
+            Box(x+(int)(10*Math.Sin(angle))-1,y-11+(int)(10*Math.Cos(angle)),2,2,"ffe198");
+        }
         if(t.Clock<1.35f)Ring(t.Target,15,"ff955c");
         int a=(int)t.AnchorTip.X,b=(int)t.AnchorTip.Y;
         Stroke(x,y-12,a,b-5,1,"bb9b78");Ring(new(a,b-9),4,"ffe391");

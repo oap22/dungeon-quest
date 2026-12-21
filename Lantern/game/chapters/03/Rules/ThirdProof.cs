@@ -7,9 +7,58 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
 {
     const float Dt=1f/60;
     internal Visit Game=initial;
+    int ticks;
+    internal float Elapsed=>ticks*Dt;
     Visit.Journey P=>Game.Progress;
     void Need(bool ok,string message){if(!ok)throw new Exception($"Chapter III {message}: {P.Area} {Game.Feet} {Game.Target}");}
-    void Tick(Vector2 move=default,bool use=false,bool attack=false,bool guard=false,Vector2 aim=default)=>Game.Step(Dt,move,use,attack:attack,guard:guard,aim:aim);
+    readonly System.Collections.Generic.HashSet<string> views=new();
+    void Observe()
+    {
+        if(capture==null || Game.Locked || Game.Current?.Chapter!=3)return;
+        void Once(string name){
+            if(views.Add(name))capture(Game,"View-"+name);
+        }
+        if(Game.Chamber!=null){
+            string room=Game.Chamber.Name;
+            Once(room);
+            if(Game.Challenge is ThirdTrial t && t.Boss && !Game.Hero.Fight.Cleared){
+                if(t.Nerath && t.Sea==ThirdTrial.Tide.Slam || t.Ylvara && t.Move==ThirdTrial.Frost.Bite){
+                    if(t.Clock>t.Duration-.02f)Once(room+"-contact");
+                    else if(t.Clock>t.Duration*.6f)Once(room+"-prepare");
+                }
+                if(t.Azhar && t.Light<=0 && t.Clock is >1.1f and <1.95f)
+                    Once(room+(t.Clock>1.93f?"-contact":"-prepare"));
+                if(t.Ylvara && t.Move==ThirdTrial.Frost.Dive)Once("flight-"+(int)(t.Clock*10));
+                if(t.Ylvara && t.Move==ThirdTrial.Frost.Sweep && t.Clock<.025f ||
+                   t.Nerath && t.Sea==ThirdTrial.Tide.Sweep && t.Clock<.025f ||
+                   t.Azhar && t.Light<=0 && t.Clock is >=1.95f and <1.98f)Once(room+"-impact");
+            }
+            if(Game.Hero.Fight is {Cleared:false} battle){
+                float attack=battle.Foes[0].Attack;
+                if(attack is >1 and <1.1f)Once(room+"-windup");
+                if(Game.Chamber.Enemy=="Golden Executioner"?attack is >0 and <.02f:attack is >.65f and <.72f)Once(room+"-strike");
+            }
+            return;
+        }
+        var p=Game.Feet;
+        string area=P.Area;
+        if(Math.Abs(p.X-410)<3 && Math.Abs(p.Y-260)<3)
+            Once(area+(P.Victories.Length==3?"":"-return"));
+        if(Math.Abs(p.Y-150)<2 || Math.Abs(p.X-310)<2 || Math.Abs(p.X-510)<2)
+            Once(area+"-approach");
+        if(Math.Abs(p.Y-99)<2)Once(area+"-north");
+        if(Math.Abs(p.Y-99)<2 && P.Taken.Contains("undertow:Relic of the Tides") && area is "quarter" or "salthaven")
+            Once(area+"-drained");
+        if(area=="quarter" && p.Y is >90 and <175 && P.Victories.Length==3)
+            Once("current-"+(int)(p.Y/10));
+        if(area=="quarter" && Math.Abs(p.Y-368)<2)Once(area+"-south");
+    }
+    void Tick(Vector2 move=default,bool use=false,bool attack=false,bool guard=false,Vector2 aim=default)
+    {
+        Game.Step(Dt,move,use,attack:attack,guard:guard,aim:aim);
+        ticks++;
+        Observe();
+    }
     void Finish(){for(int i=0;i<1800&&Game.Locked;i++)Tick(use:Game.Line.Length>0);Need(!Game.Locked,"transition timeout");try{Game=Visit.Resume(Game.Save());}catch(Exception e){throw new Exception($"reload failed at {Game.Map}/{P.Area} {Game.Feet}, door {Game.Current?.Name}, chamber {Game.Chamber?.Name}: {e.Message}",e);}}
     void Walk(float x,float y){for(int i=0;i<900;i++){var d=new Vector2(x,y)-Game.Feet;if(d.Length()<1.4f)return;Tick(Vector2.Normalize(d));if(Game.Locked){Finish();return;}}Need(false,$"walk {x},{y}");}
     void Door(char d){bool hall=Game.Chamber!=null;var from=P.Area;if(hall)Walk(240,145);else Walk(410,260);switch(d){case 'N':Walk(hall?240:410,hall?0:0);break;case 'S':Walk(hall?240:410,hall?260:520);break;case 'E':Walk(hall?460:820,hall?145:260);break;case 'W':Walk(hall?20:0,hall?145:260);break;}Need(P.Area!=from,"blocked "+d);}
@@ -280,12 +329,19 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
     }
     char Hub(string id)=>id switch{"salthaven"=>'W',"sunhaven"=>'E',_=>'N'};
     void Route(string path){foreach(char direction in path)Door(direction);}
+    void Survey()
+    {
+        if(capture==null)return;
+        Walk(410,260);Walk(410,91);Walk(410,260);
+        if(P.Area=="graveyard"){Walk(410,429);capture(Game,"Wreck-south");Walk(410,260);}
+    }
     void VisitPeer(string hub,string dungeon)
     {
         char road=Hub(hub);Door(road);
         if(hub=="salthaven"){
             Door('W');Rest();Door('N');Meet("Finn");Door('N');Meet("Iris");
             Need(!P.Lighthouse,"unearned light");
+            if(capture!=null && allowChant){Door('E');Survey();Door('W');}
             Door('N');ClearSite(dungeon);
             Door('S');
             if(allowChant){Meet("Iris");Need(P.Lighthouse,"lighthouse restoration");}
@@ -296,8 +352,8 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
             Door('S');Door('S');Meet("Zahra");Door('W');Door('W');
         }
         else{
-            Route("NN");Rest();Meet("Freya");Door('W');Lake();Door('N');
-            if(allowChant){Door('E');Walk(410,260);capture?.Invoke(Game,"Tower");Door('W');}
+            Route("NN");Rest();Survey();Meet("Freya");Door('W');Lake();Door('N');
+            if(allowChant){Door('E');Walk(410,260);capture?.Invoke(Game,"Tower");Survey();Door('W');}
             Route("NN");ClearSite(dungeon);
             Route("SSS");Need(Game.Gripping,"missing greaves");Lake();Door('E');Meet("Hilda",312,286);Meet("Oren",454,211);Route("SSS");
         }
