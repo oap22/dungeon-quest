@@ -12,10 +12,9 @@ public partial class Street
         {
             moth = LoadArt("gloamwing");
             moth.Resize(32 * WingSize, 16 * WingSize, Image.Interpolation.Nearest);
-            SanctuaryArt.Gallery(frame);
-            gallery = frame.GetRegion(new(0, 0, 480, 270));
+            gallery = LoadArt("../chapters/01/art/mill/gallery");
         }
-        frame.BlitRect(gallery, new Rect2I(0, 0, 480, 270), Vector2I.Zero);
+        frame.BlitRect(gallery, new Rect2I(Vector2I.Zero, gallery.GetSize()), Canvas.Window.Position);
     }
 
     void DrawGloamwing(Foe foe)
