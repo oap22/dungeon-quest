@@ -126,6 +126,7 @@ public sealed partial class Visit
         v.ValidateNight();
         v.RestHero();
         if(v.Chamber!=null)v.EnterHall();
+        else if(v.Map==Place.Country)v.EnterPatrol();
         if(v.Map==Place.Mill)v.EnterMillRoom();
         if(v.Map==Place.Riverside)v.EnterRiver();
         v.Follow(1);

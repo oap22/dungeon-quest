@@ -191,6 +191,22 @@ public sealed class Encounter
         foe.Recoil = foe.Enemy - before;
     }
 
+    internal bool Strike(Foe foe, StreetRun hero, Inventory gear, Vector2 direction)
+    {
+        var delta = foe.Enemy - hero.Feet;
+        string weapon = gear.Item(Inventory.WeaponSlot);
+        bool axe = weapon is "axe" or "hammer" or "crescent" or "winter" or "maul";
+        if (!foe.HitThisSwing && hero.Hits(delta, gear))
+        {
+            foe.HitThisSwing = true;
+            Damage(foe, direction, WeaponCombat.Damage(weapon,hero.Upgrade), axe ? 16 : 6, axe);
+            hero.RegisterWeaponHit(weapon);
+            if(weapon=="sting")foe.Poison=Math.Min(3,foe.Poison+1);
+            return true;
+        }
+        return false;
+    }
+
     void UpdateFoe(Foe foe, StreetRun hero, Inventory gear, float dt)
     {
         foe.SlowTime=Math.Max(0,foe.SlowTime-dt);
@@ -200,14 +216,8 @@ public sealed class Encounter
         var delta = foe.Enemy - hero.Feet;
         float distance = delta.Length();
         var direction = distance > .001f ? delta / distance : Vector2.UnitX;
-        string weapon = gear.Item(Inventory.WeaponSlot);
-        bool axe = weapon is "axe" or "hammer" or "crescent" or "winter" or "maul";
-        if (!foe.HitThisSwing && hero.Hits(delta, gear))
+        if (Strike(foe, hero, gear, direction))
         {
-            foe.HitThisSwing = true;
-            Damage(foe, direction, WeaponCombat.Damage(weapon,hero.Upgrade), axe ? 16 : 6, axe);
-            hero.RegisterWeaponHit(weapon);
-            if(weapon=="sting")foe.Poison=Math.Min(3,foe.Poison+1);
             if (foe.Life == 0) return;
             delta = foe.Enemy - hero.Feet;
             distance = delta.Length();

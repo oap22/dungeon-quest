@@ -38,13 +38,17 @@ public sealed partial class Visit
         Transfer(Place.Country,point,facing);
     }
 
+    partial void EnterPatrol();
     void EnterDistrict()
     {
         Progress.Area=destinationArea;
         if(Current.Settlement)Progress.LastInn=Progress.Area;
         if(!Progress.Visited.Contains(Progress.Area))Progress.Visited.Add(Progress.Area);
         if(Chamber!=null)EnterHall();
-        else Hero.EnterEncounter(null,Feet,Array.IndexOf(Directions,Facing));
+        else {
+            Hero.EnterEncounter(null,Feet,Array.IndexOf(Directions,Facing));
+            EnterPatrol();
+        }
     }
 
     void RoadExit()
