@@ -1,15 +1,59 @@
 extends Sprite2D
 
 const VIEWS = {"green": Vector2i(96, 112), "bakery": Vector2i(28, 69),
-	"fields": Vector2i(133, 0), "market": Vector2i(290, 225), "docks": Vector2i(40, 370)}
+	"fields": Vector2i(133, 0), "market": Vector2i(290, 225), "docks": Vector2i(40, 370), "counter": Vector2i.ZERO}
 var plates := {}
 var elapsed := 0.0
 var last := -1
 var view := 0
 var returned := false
+var field_x := 387
+var prompt := Label.new()
+var offered := false
+var handed_over := false
+
+func crop_at(x):
+	if abs(x-338) <= 31: return "corn"
+	if abs(x-436) <= 31: return "wheat"
+	return ""
+
+func inspect_target():
+	if offered:
+		offered = false
+		handed_over = true
+		prompt.text = "Nella hands you a warm loaf."
+		return
+	if prompt.visible:
+		prompt.hide()
+		return
+	match VIEWS.keys()[view]:
+		"fields":
+			match crop_at(field_x):
+				"corn": prompt.text = "Plump husks. Inside, only a few kernels."
+				"wheat": prompt.text = "The heads look ripe, but the husks are empty."
+				_: return
+			if returned: prompt.text = "The grain is filling out again."
+		"counter":
+			if handed_over: return
+			offered = true
+			prompt.text = "Buy bread?     E   Yes      Esc   Cancel"
+		"bakery": view = VIEWS.keys().find("counter"); return
+		_: return
+	prompt.show()
 
 func _ready():
-	for key in ["arrival", "return", "03", "06", "05", "08", "09", "13", "14", "15", "idle-e"]:
+	add_child(prompt)
+	prompt.position = Vector2(60, 230)
+	prompt.size = Vector2(360, 25)
+	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	prompt.add_theme_font_size_override("font_size", 13)
+	prompt.add_theme_color_override("font_color", Color("ffdf9a"))
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color("261e2b")
+	prompt.add_theme_stylebox_override("normal", bg)
+	prompt.hide()
+	for key in ["room", "idle-n", "idle-w", "arrival", "return", "03", "06", "05", "08", "09", "13", "14", "15", "idle-e"]:
 		var img := Image.load_from_file("res://" + key + ".png")
 		assert(img != null)
 		if key.length() == 2:
@@ -19,10 +63,32 @@ func _ready():
 		for state in [false, true]:
 			var prefix = "return-" if state else ""
 			for key in VIEWS:
-				var capture = render(8, state).get_region(Rect2i(VIEWS[key], Vector2i(480,270)))
+				var capture = camera(key, 8, state, 387)
 				capture.resize(960,540,Image.INTERPOLATE_NEAREST)
 				save(capture, prefix + key)
 			assert(render(0,state).get_data() == render(48,state).get_data())
+		assert(crop_at(387) == "" and crop_at(356) == "corn" and crop_at(418) == "wheat")
+		for x in [356,418]:
+			var crop = camera("fields", 8, false, x)
+			crop.resize(960,540,Image.INTERPOLATE_NEAREST)
+			save(crop, crop_at(x))
+			assert(camera("fields",0,false,x).get_data() == camera("fields",48,false,x).get_data())
+		view = VIEWS.keys().find("fields")
+		inspect_target()
+		assert(not prompt.visible)
+		for x in [356,418]:
+			field_x = x
+			inspect_target()
+			assert(prompt.visible and prompt.text.contains("kernels" if x == 356 else "empty"))
+			inspect_target()
+		view = VIEWS.keys().find("bakery")
+		inspect_target()
+		assert(VIEWS.keys()[view] == "counter")
+		inspect_target()
+		assert(offered and not handed_over)
+		inspect_target()
+		assert(handed_over and not offered)
+		save(camera("counter",8,false,387),"handoff")
 		for i in 48:
 			var frame = render(i,false).get_region(Rect2i(VIEWS.green,Vector2i(480,270)))
 			save(frame,"frame%02d" % i)
@@ -36,7 +102,14 @@ func save(img, key):
 
 func _unhandled_key_input(event):
 	if event.pressed and not event.echo:
+		if event.keycode != KEY_E:
+			offered = false
+			prompt.hide()
+			handed_over = false
 		match event.keycode:
+			KEY_A: field_x = maxi(356,field_x-31)
+			KEY_D: field_x = mini(418,field_x+31)
+			KEY_E: inspect_target()
 			KEY_SPACE: returned = not returned
 			KEY_RIGHT: view = (view+1)%VIEWS.size()
 			KEY_LEFT: view = posmod(view-1,VIEWS.size())
@@ -47,8 +120,7 @@ func _process(delta):
 	var tick = int(elapsed*12)%48
 	if tick == last: return
 	last = tick
-	var corner = VIEWS.values()[view]
-	var frame = render(tick,returned).get_region(Rect2i(corner,Vector2i(480,270)))
+	var frame = camera(VIEWS.keys()[view], tick, returned, field_x)
 	if texture: texture.update(frame)
 	else: texture = ImageTexture.create_from_image(frame)
 
@@ -57,8 +129,45 @@ func actor(img, key, x, y, tick, facing=0, lift=0):
 		var w = roundi(11*sqrt(1-j*j/13.0))
 		for i in range(-w,w+1):
 			img.set_pixel(x+i,y+j,img.get_pixel(x+i,y+j).darkened(.47))
-	var col = tick%48 if key=="idle-e" else int(tick/4)%12
+	var col = tick%48 if key.begins_with("idle-") else int(tick/4)%12
 	img.blend_rect(plates[key],Rect2i(48*col,162*facing,48,54),Vector2i(x-24,y-47-lift))
+
+# Fixed poses for inspecting interaction distance. No campaign movement or inventory.
+func cue(img, center, tick):
+	var pulse = .5 + .5*sin(TAU*(tick%24)/24.0)
+	for j in range(-12,13):
+		for i in range(-12,13):
+			var d = Vector2(i,j).length()
+			if d > 11: continue
+			var point = center + Vector2i(i,j)
+			var c = img.get_pixelv(point)
+			if d < 6:
+				c = c.lerp(Color("ffdd78"),.13+.22*pulse)
+			elif d < 7 or d > 9:
+				c = c.lerp(Color("392435"),.85*(11-d)/3 if d > 9 else .85)
+			else:
+				c = Color("ffdd78").lightened(.45*pulse)
+			img.set_pixelv(point,c)
+
+func camera(key, tick, full, x):
+	if key == "counter":
+		var room = plates.room.duplicate()
+		actor(room,"05",202,138,tick)
+		room.blit_rect(plates.room,Rect2i(174,133,54,20),Vector2i(174,133))
+		actor(room,"idle-n",202,212,tick)
+		if handed_over:
+			room.fill_rect(Rect2i(238,135,20,16),Color("e2b688"))
+			room.blit_rect(plates.room,Rect2i(238,135,20,16),Vector2i(192,138))
+		else:
+			cue(room,Vector2i(248,141),tick)
+		return room
+	var img = render(tick,full)
+	if key == "fields":
+		actor(img,"idle-w" if x < 387 else "idle-e",x,131,tick)
+		match crop_at(x):
+			"corn": cue(img,Vector2i(332,94),tick)
+			"wheat": cue(img,Vector2i(446,112),tick)
+	return img.get_region(Rect2i(VIEWS[key],Vector2i(480,270)))
 
 func render(tick, full):
 	tick %= 48

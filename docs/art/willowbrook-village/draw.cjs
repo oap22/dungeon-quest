@@ -107,9 +107,24 @@ function field(corn,full){
   for(let y=-12;y<=140;y+=corn?14:7){
     for(let x=x0;x<x0+w;x+=corn?9:3){
       if(x<285&&y>57)continue
-      let u=x+r(4),v=y+r(4),thin=!full&&!corn&&hypot(u-478,v-132)<31
-      if(thin&&!r(3))continue
-      let h=thin?5+r(6):corn?27+r(9):14+r(7)
+      let u=x+r(4),v=y+r(4)
+      let thin=!full&&hypot((u-(corn?333:463))*.87,v-130)<43+r(8)
+      if(thin){
+        oval(u,v,4,2,0x563829,.6)
+        if(!r(4))continue
+        let tip=v-7-r(10),lean=r(7)-3
+        line(u,v,u+lean,tip,0x503324)
+        line(u+1,v,u+lean+1,tip,0xb48342)
+        for(let side of [-1,1]){
+          let a=u+lean+side*(corn?7:4)
+          line(u+lean,tip+4,a,tip+2,0xe1af53)
+          line(a,tip+2,a+side*2,tip+8,0x854527)
+        }
+        line(u+lean,tip,u+lean+4,tip-2,0xd9ac6b)
+        oval(u+lean+5,tip,1,2,0xb47439)
+        continue
+      }
+      let h=corn?27+r(9):14+r(7)
       line(u,v,u-2,v-h,0x495229)
       if(corn){
         for(let k=0;k<5;k++){
@@ -126,7 +141,7 @@ function field(corn,full){
     }
   }
 }
-field(true,true)
+
 const land=Buffer.from(p)
 function stall(x,y,rich){
   oval(x,y,48,8,ink,.45)
@@ -151,6 +166,8 @@ function stall(x,y,rich){
 }
 function village(full){
   p=Buffer.from(land);seed=221
+  field(true,full)
+  seed=882
   field(false,full)
   seed=917
   fence(285,142,3);fence(429,142,8)
@@ -168,7 +185,15 @@ function village(full){
     oval(x,y,full?38:22,full?8:5,0x668486,.83)
     box(x-13,y-3,11,1,0xc1d5b9)
   }
-  // Cooling rack under the bakery window.
+  // A little canvas hood shelters the outdoor rack.
+  for(let x of [107,158])board(x,248,4,49)
+  for(let i=0;i<8;i++){
+    let c=i%2?0xffdfa7:0xa84232
+    for(let j=0;j<16;j++)box(106+i*7+round((i-4)*j/18),231+j,8,1,mix(c,wood,.016*j))
+    oval(106+i*8,247,4,4,mix(c,wood,.35))
+  }
+  board(105,229,57,3)
+  oval(136,297,32,6,ink,.36)
   board(114,286,44,12);board(112,282,48,6)
   for(let i=0;i<3;i++){
     let x=121+i*14
@@ -191,7 +216,103 @@ function village(full){
   write(full?'return.png':'arrival.png',W,H,[p])
 }
 village(false);village(true)
-for(let key of ['03','06','05','08','09','13','14','15','idle-e']){
-  let {w,h,out}=read(root+(key==='idle-e'?'':'town/')+key+'.png')
+for(let key of ['03','06','05','08','09','13','14','15','idle-e','idle-w','idle-n']){
+  let {w,h,out}=read(root+(key.startsWith('idle-')?'':'town/')+key+'.png')
   write(key+'.png',w,h,[out])
 }
+
+// One room seen from the threshold. Workbench and oven share a back wall.
+function loaf(x,y){
+  oval(x,y+2,10,4,wood,.7)
+  oval(x,y,9,5,0x8b4024)
+  oval(x,y-1,8,4,0xe49743)
+  for(let j=-4;j<=4;j+=4)line(x+j+1,y-4,x+j-1,y-1,0xffde88)
+}
+function bakery(){
+  seed=853
+  p=Buffer.alloc(W*H*4)
+  box(0,0,480,270,0x191623)
+  box(58,8,364,240,0x36212a)
+  for(let y=88;y<240;y+=10){
+    for(let x=62-r(62);x<412;x+=73){
+      board(x,y,73,10)
+      box(x,y,73,10,0x411f25,.35+r(4)*.06)
+      px(x+3,y+4,wood)
+    }
+  }
+  box(0,0,58,270,0x191623);box(422,0,58,270,0x191623)
+  box(64,14,350,77,0xb27951)
+  for(let y=16;y<92;y+=10)box(64,y,350,2,0x885239)
+  for(let x of [63,180,292,403])board(x,16,11,78)
+  for(let y of [12,83])board(60,y,360,10)
+  for(let x of [58,404])board(x,12,18,233)
+  for(let x of [58,266])board(x,236,156,10)
+  for(let x of [213,263])board(x,235,5,14)
+  // Rain-streaked panes and gathered curtains.
+  box(199,24,76,48,0x482732)
+  for(let i=0;i<4;i++)for(let j=0;j<2;j++){
+    let x=203+i*17,y=27+j*21
+    box(x,y,15,19,j?0x668580:0x6b90a4)
+    for(let n=0;n<3;n++)line(x+4+r(9),y+2,x+2+r(7),y+8,0xb3d2c7,.52)
+  }
+  for(let y=0;y<47;y++)for(let side of [-1,1]){
+    let w=5+round(abs(y-33)*.37)
+    for(let i=0;i<w;i++)px(237+side*(39-i),24+y,[0x782935,0xb44c3a,0xd56d49,0x963537][i%4])
+  }
+  board(194,70,86,6)
+  // Masonry oven and a recessed arched hearth.
+  oval(128,102,48,10,0x271928,.59)
+  for(let j=0;j<10;j++){
+    let width=j<3?2:4
+    for(let i=0;i<width;i++){
+      let x=129-width*10+i*20,y=10+j*9
+      box(x,y,20,9,0x41242b)
+      box(x+1,y,18,8,pick([0x9d5040,0x904534,0xb26146]))
+      box(x+2,y,16,1,0xd98658)
+    }
+  }
+  oval(129,76,31,25,0x522731)
+  for(let i=0;i<13;i++){
+    let t=i*Math.PI/12
+    oval(129+29*cos(t),78-26*sin(t),5,5,0xc58259)
+  }
+  oval(129,78,24,20,0x301a28)
+  box(105,76,49,17,0x301a28)
+  for(let i=0;i<39;i++){
+    let x=110+i,h=r(14)+5
+    line(x,91,x,91-h,0xe75124)
+    line(x,91,x,94-h,0xffac32)
+    line(x,91,x,92-h/2,0xffec8b)
+  }
+  box(86,93,86,9,0x573035);box(86,93,86,4,0xd59569)
+  for(let y of [44,66,88]){
+    box(307,y-18,94,19,0x562d28)
+    for(let x=319;x<397;x+=22)loaf(x,y-6)
+    board(305,y,97,5)
+  }
+  for(let x of [340,371]){
+    oval(x,113,17,6,0x281925,.64)
+    oval(x,99,15,17,0xb48051);oval(x-2,98,12,15,0xd0a16b)
+    oval(x,86,12,6,wood);oval(x,85,10,4,0xffedbf)
+    box(x-7,94,12,12,0xc49061)
+    line(x-1,104,x-1,96,wood)
+    for(let i=0;i<3;i++)line(x-1,102-i*2,x-5,99-i*2,wood)
+  }
+  // Shop counter. Keep a clear opening at the right.
+  oval(191,172,113,10,0x221522,.58)
+  for(let x=89;x<299;x+=14)board(x,149,14,24)
+  board(87,166,214,5)
+  for(let i=0;i<3;i++)board(84,133+i*7,220,7)
+  for(let x of [96,238]){
+    box(x,134,59,17,0xe2b688)
+    for(let i=0;i<3;i++)loaf(x+10+i*19,142)
+  }
+  for(let y=12;y<245;y++)for(let x=58;x<422;x++){
+    let d=hypot(x-130,(y-87)*.83)
+    px(x,y,0x251627,.36*min(1,(abs(x-238)/186)**3+(abs(y-115)/174)**3))
+    if(d<113)px(x,y,0xff9225,.36*(1-d/113)**2)
+  }
+  const rows=Array.from({length:270},(_,y)=>p.subarray(y*W*4,(y*W+480)*4))
+  write('room.png',480,270,[Buffer.concat(rows)])
+}
+bakery()
