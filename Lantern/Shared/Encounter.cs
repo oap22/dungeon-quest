@@ -11,6 +11,14 @@ public sealed class Encounter
     public static int SmallLife => EnemyStats.SmallCrab.Health;
     public bool Gallery;
     public Bolt Shot;
+    public int FlightTarget;
+    // Ground pixels per second. PauseSeconds also sets the firing animation length.
+    const float FlightSpeed = 96, GlideSpeed = 47;
+    internal const float PauseSeconds = .46f;
+    static readonly Vector2[] FiringPoints =
+    {
+        new(333, 153), new(302, 102), new(369, 190), new(268, 206), new(350, 112)
+    };
     internal bool Original => !Gallery && Foes.Length == 1;
     internal EnemyStats Stats(Foe foe) => Gallery ? EnemyStats.Gloamwing :
         IsBoss(foe) ? EnemyStats.Mudbell : EnemyStats.SmallCrab;
@@ -18,7 +26,7 @@ public sealed class Encounter
     internal static Encounter ShootingGallery() => new()
     {
         Gallery = true,
-        Foes = new[] { new Foe { Enemy = new(333, 153), Life = EnemyStats.Gloamwing.Health, Attack = 1.1f } }
+        Foes = new[] { new Foe { Enemy = new(375, 110), Life = EnemyStats.Gloamwing.Health, Attack = PauseSeconds } }
     };
     public const float Windup = .58f, Recovery = .64f, PushSeconds = .18f;
     public const float ProtectionSeconds = .32f;
@@ -44,6 +52,7 @@ public sealed class Encounter
     internal bool Cleared => Array.TrueForAll(Foes, crab => crab.Life == 0);
     internal bool IsBoss(Foe crab) => Foes.Length == 3 && crab == Foes[0];
     internal bool Valid() => Foes != null && Foes.Length is 1 or 3 && (!Gallery || Foes.Length == 1) &&
+        FlightTarget >= 0 && FlightTarget < FiringPoints.Length &&
         (Shot == null || (Gallery && Shot.Valid())) &&
         Array.TrueForAll(Foes, crab => crab != null && crab.Valid(Stats(crab).Health)) &&
         HitStop is >= 0 and <= .08f && GuardFacing is >= 0 and < 8 &&
@@ -133,16 +142,7 @@ public sealed class Encounter
 
         if (Gallery)
         {
-            foe.Facing = ((int)MathF.Round(MathF.Atan2(-direction.Y, -direction.X) * 4 / MathF.PI) + 8) % 8;
-            if (Shot == null)
-            {
-                foe.Attack = Math.Max(0, foe.Attack - dt);
-                if (foe.Attack == 0)
-                {
-                    Shot = new Bolt { Position = foe.Enemy, Direction = -direction };
-                    foe.Attack = 1.1f;
-                }
-            }
+            FlyAndFire(foe, hero.Feet, dt);
             return;
         }
 
@@ -158,6 +158,35 @@ public sealed class Encounter
         foe.Attack = Math.Max(0, foe.Attack - dt);
         if (!beforeContact || foe.Attack > Recovery || distance > ClawReach || !InArc(-delta, foe.Facing, .65f)) return;
         ResolveHit(hero, gear, direction, AttackKind.Melee, 1);
+    }
+
+    void FlyAndFire(Foe foe, Vector2 player, float dt)
+    {
+        var aim = player - foe.Enemy;
+        foe.Facing = ((int)MathF.Round(MathF.Atan2(aim.Y, aim.X) * 4 / MathF.PI) + 8) % 8;
+        if (foe.Flash > 0) return;
+        if (Shot != null)
+        {
+            // Follow the original firing line so a well-aimed return can still connect.
+            if (!Shot.Reflected && aim.LengthSquared() > 100 * 100)
+                foe.Enemy = Inside(foe.Enemy + Shot.Direction * (GlideSpeed * dt));
+            return;
+        }
+
+        var offset = FiringPoints[FlightTarget] - foe.Enemy;
+        // Stop early if the player occupies the destination.
+        if (foe.Attack >= PauseSeconds && offset.LengthSquared() > 1 &&
+            (aim.LengthSquared() > 21 * 21 || Vector2.Dot(offset, aim) <= 0))
+        {
+            foe.Enemy += Vector2.Normalize(offset) * Math.Min(offset.Length(), FlightSpeed * dt);
+            return;
+        }
+
+        foe.Attack = Math.Max(0, foe.Attack - dt);
+        if (foe.Attack > 0) return;
+        Shot = new Bolt { Position = foe.Enemy, Direction = aim.LengthSquared() > .001f ? Vector2.Normalize(aim) : Vector2.UnitX };
+        FlightTarget = (FlightTarget + 1) % FiringPoints.Length;
+        foe.Attack = PauseSeconds;
     }
 
     internal enum AttackKind { Melee, Projectile }

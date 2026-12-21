@@ -12,8 +12,51 @@ static class ReflectionChecks
 
     static Vector2 Aim(int facing) => new(MathF.Cos(facing * MathF.PI / 4), MathF.Sin(facing * MathF.PI / 4));
 
+    static void CheckFlight()
+    {
+        var room = StreetRun.Gallery();
+        var gear = new Inventory();
+        gear.Equip(1);
+        var wing = room.Fight.Foes[0];
+        var start = wing.Enemy;
+        int still = 0;
+        for (int i = 0; i < 180 && room.Fight.Shot == null; i++)
+        {
+            var previous = wing.Enemy;
+            room.Step(Vector2.Zero, false, Dt, gear);
+            still = wing.Enemy == previous ? still + 1 : 0;
+        }
+        Check(room.Fight.Shot != null && Vector2.Distance(start, wing.Enemy) > 30, "moves before firing");
+        Check(MathF.Abs(still * Dt - Encounter.PauseSeconds) <= Dt, "pre-shot pause");
+        var launch = wing.Enemy;
+        var shotDirection = room.Fight.Shot.Direction;
+        for (int i = 0; i < 30; i++) room.Step(Vector2.Zero, false, Dt, gear);
+        Check(Vector2.Distance(wing.Enemy, launch) > 10 &&
+            Vector2.Dot(Vector2.Normalize(wing.Enemy - launch), shotDirection) > .9999f, "glides along shot");
+        for (int i = 0; i < 300 && wing.Enemy.Y > launch.Y - 10; i++)
+            room.Step(Vector2.Zero, false, Dt, gear);
+        Check(wing.Enemy.Y <= launch.Y - 10, "changes lane after return");
+
+        string file = Path.GetTempFileName();
+        try
+        {
+            SaveGame.Write(file, new(room, gear, false, 0, 0));
+            var saved = SaveGame.Read(file);
+            for (int i = 0; i < 120; i++)
+            {
+                room.Step(Vector2.Zero, false, Dt, gear);
+                saved.Run.Step(Vector2.Zero, false, Dt, saved.Gear);
+                Check(wing.Enemy == saved.Run.Fight.Foes[0].Enemy &&
+                    room.Fight.Shot?.Position == saved.Run.Fight.Shot?.Position, "resume flight");
+            }
+        }
+        finally { File.Delete(file); }
+        Console.WriteLine("PASS Gloamwing flight, pause, firing line, lane change and exact resume");
+    }
+
     public static void Run()
     {
+        CheckFlight();
         foreach (int slot in new[] { 1, 2 })
         {
             var gear = new Inventory();

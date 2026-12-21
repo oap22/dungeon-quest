@@ -45,7 +45,8 @@ public partial class Street
         if (foe.Life > 0)
         {
             int pose = (tick / 2) % 8;
-            if (foe.Attack < .48f) pose = 16 + Math.Min(15, (int)((.48f - foe.Attack) * 32));
+            if (foe.Attack < Encounter.PauseSeconds)
+                pose = 16 + Math.Min(15, (int)(16 * (1 - foe.Attack / Encounter.PauseSeconds)));
             int row = (foe.Facing + 2) % 8;
             for (int i = -3; i <= 3; i++) Box(x - 13 + 2 * Math.Abs(i), y + i, 27 - 4 * Math.Abs(i), 1, "141129");
             int hover = 22 + Mathf.RoundToInt(2 * Mathf.Sin(run.Clock * 8));

@@ -405,7 +405,15 @@ public partial class Street : Node2D
         int last = 0;
         for (int i = 0; i < 1200 && !run.Fight.Cleared; i++)
         {
-            _PhysicsProcess(1.0 / 60);
+            // Follow the second firing lane, then turn to guard before the shot arrives.
+            var wing = run.Fight.Foes[0];
+            if (wing.Life < EnemyStats.Gloamwing.Health && run.Fight.Shot == null)
+            {
+                V input = run.Feet.Y > wing.Enemy.Y + 2 ? -V.UnitY : V.UnitX;
+                run.Step(input, false, 1f / 60, gear);
+                Render();
+            }
+            else _PhysicsProcess(1.0 / 60);
             if (proof != "" && i % 3 == 0) frame.SavePng(System.IO.Path.Combine(proof, $"wing{i}.png"));
             last = i;
         }
