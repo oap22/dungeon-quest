@@ -8,7 +8,7 @@ Press View or Tab twice from town to enter the Lantern Vault. The cycle is town,
 
 ## Lantern Vault
 
-Face the Mudbell and swing with B or Space. Land three hits to clear the room. The sword reaches farther and swings in 0.30 seconds. The axe sweeps wider in 0.55 seconds and knocks the foe back 16 pixels versus 6. Press again in the last 0.10 seconds to queue one follow-up. A warm flash and brief contact pause mark a hit. A blue arc marks a block. The dotted line shows where the claw will strike. Sidestep after the windup begins, or equip a shield and face the attack without swinging. A block still pushes you back. An unblocked claw costs one heart. Defeat returns you to the entrance after a short pause. Use Y or R for an immediate rematch. Save slots preserve the enemy and swing timing.
+Face the Mudbell and swing with B or Space. Land three hits to clear the room. The sword reaches farther and swings in 0.30 seconds. The axe sweeps wider in 0.55 seconds and knocks the foe back 16 pixels versus 6. Press again in the last 0.10 seconds to queue one follow-up. A warm flash and brief contact pause mark a hit. A blue arc marks a block. Watch the Mudbell’s claw to time a sidestep, or equip a shield and face the attack without swinging. A block still pushes you back. An unblocked claw costs one heart. Defeat returns you to the entrance after a short pause. Use Y or R for an immediate rematch. Save slots preserve the enemy and swing timing.
 
 Tune reach, windup, recovery and knockback in [Encounter](Shared/Encounter.cs). [VaultView](game/VaultView.cs) draws the fixed room and the original Mudbell atlas. This is a single encounter for testing combat.
 

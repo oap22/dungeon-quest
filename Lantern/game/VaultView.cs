@@ -66,20 +66,12 @@ public partial class Street
             {
                 float windup = 1 - (foe.Attack - Encounter.Recovery) / Encounter.Windup;
                 pose = 8 + (int)(windup * 11);
-                var aim = Vector2.Right.Rotated(foe.Facing * Mathf.Pi / 4);
-                for (int i = 12; i <= 40; i += 3)
-                    Box(x + (int)(aim.X * i), y + (int)(aim.Y * i), 2, 2, windup > .7f ? "ffcf68" : "df5544");
             }
             else if (foe.Attack > 0) pose = 19 + (int)(9 * (1 - foe.Attack / Encounter.Recovery));
             for (int j = -4; j <= 4; j++) Box(x - 15 + Math.Abs(j) * 2, y + j, 31 - 4 * Math.Abs(j), 1, "0c1021");
             // Enemy atlas starts at north. The shared simulation starts at east.
             int row = (foe.Facing + 2) % 8;
             frame.BlendRect(foe.Flash > .11f ? struck : mudbell, new Rect2I(pose * 80, row * 80, 80, 80), new Vector2I(x - 40, y - 64));
-            if (foe.Attack > Encounter.Recovery)
-            {
-                int length = (int)(30 * (1 - (foe.Attack - Encounter.Recovery) / Encounter.Windup));
-                Box(x - 15, y - 63, length, 2, "ffbd52");
-            }
             Box(x - 16, y - 60, 32, 5, "160f1c");
             for (int i = 0; i < foe.Life; i++) Box(x - 15 + 10 * i, y - 59, 9, 3, foe.Flash > 0 ? "ffffce" : "ec584a");
         }
