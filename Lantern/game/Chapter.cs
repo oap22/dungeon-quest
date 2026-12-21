@@ -54,6 +54,11 @@ public partial class Room
 
     void Guide()
     {
+        if(visit.PackOpen || visit.Journal)return;
+        if(!visit.Locked || visit.Scene==Visit.Beat.Arrival){
+            Box(5,5,98,17,"171827");
+            Label("I / X  Inventory",12,9,"gold");
+        }
         if(visit.Locked){
             if(visit.Line!="" && visit.Map==Visit.Place.Bridge && visit.Scene==Visit.Beat.Arrival){
                 Box(361,5,114,17,"171827");

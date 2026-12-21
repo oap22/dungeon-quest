@@ -12,7 +12,7 @@ public partial class Room : Sprite2D
     ImageTexture screen;
     int cx,cy;
     float clock;
-    bool talk, journal, stickHeld;
+    bool talk, journal, inventory, back, stickHeld;
     int select;
     public override void _Ready()
     {
@@ -56,6 +56,8 @@ public partial class Room : Sprite2D
         if(titleActive){TitleInput(e);return;}
         if (e is InputEventKey {Pressed:true,Echo:false} k)
         {
+            if(k.Keycode==Key.I)inventory=true;
+            if(k.Keycode==Key.Escape)back=true;
             if(k.Keycode==Key.J)journal=true;
             if(k.Keycode==Key.Up || k.Keycode==Key.W)select=-1;
             if(k.Keycode==Key.Down || k.Keycode==Key.S)select=1;
@@ -63,6 +65,8 @@ public partial class Room : Sprite2D
         }
         if(e is InputEventJoypadButton {Pressed:true} button){
             if(button.ButtonIndex==JoyButton.A)talk=true;
+            if(button.ButtonIndex==JoyButton.X)inventory=true;
+            if(button.ButtonIndex==JoyButton.B)back=true;
             if(button.ButtonIndex==JoyButton.Y)journal=true;
             if(button.ButtonIndex==JoyButton.DpadUp)select=-1;
             if(button.ButtonIndex==JoyButton.DpadDown)select=1;
@@ -81,9 +85,14 @@ public partial class Room : Sprite2D
             if(!stickHeld && Math.Abs(axis)>.6f){select=Math.Sign(axis);stickHeld=true;}
             if(Math.Abs(axis)<.35f)stickHeld=false;
         }
-        visit.Step(dt,move,talk,select,journal);
-        select=0;journal=false;
-        clock+=dt; talk=false;
+        bool reading=visit.Journal;
+        visit.Step(dt,move,talk,select,journal,inventory,back);
+        if(!reading)journalRow=0;
+        else if(visit.Journal && select!=0)
+            journalRow=(journalRow+select+journalRows)%journalRows;
+        select=0;
+        journal=inventory=back=talk=false;
+        if(!visit.PackOpen && !visit.Journal)clock+=dt;
         Checkpoint(dt);
         Render(); screen.Update(frame);
     }

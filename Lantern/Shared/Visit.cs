@@ -14,7 +14,7 @@ public sealed partial class Visit
     public bool Moving { get; private set; }
     public float Time { get; private set; }
     public float Notice { get; private set; }
-    public bool Locked => Transitioning || Scene!=Beat.Free || Line.Length>0 || Journal;
+    public bool Locked => Transitioning || Scene!=Beat.Free || Line.Length>0 || Journal || PackOpen;
     bool entered;
     public string Target {
         get {
@@ -126,16 +126,23 @@ public sealed partial class Visit
         };
         Camera=Vector2.Lerp(Camera,target,weight);
     }
-    public void Step(float dt,Vector2 input,bool talk,int select=0,bool journal=false)
+    public void Step(float dt,Vector2 input,bool talk,int select=0,bool journal=false,bool inventory=false,bool back=false)
     {
         if(Transitioning){
             travelTime=Math.Max(0,travelTime-dt);
             if(Map!=destination && travelTime<=(door ? .36f:0))Arrive();
             return;
         }
+        if(PackOpen || Journal){
+            if(back || talk || (PackOpen && inventory) || (Journal && journal))
+                PackOpen=Journal=false;
+            else if(inventory){PackOpen=true;Journal=false;}
+            else if(journal && Scene==Beat.Free && Line==""){Journal=true;PackOpen=false;}
+            return;
+        }
+        if(inventory){PackOpen=true;return;}
+        if(journal && Scene==Beat.Free && Line==""){Journal=true;return;}
         if(Map==Place.Mill){
-            if(Journal){if(talk||journal)Journal=false;return;}
-            if(journal){Journal=true;return;}
             Mill.Update(dt,input);
             if(Mill.Leaving){
                 Mill.ReturnToRoad();
@@ -148,7 +155,6 @@ public sealed partial class Visit
             if(!Contact(Feet,new(324,ServerAt(next))))ServiceTime=next;
         }
         Moving=false;Notice=Math.Max(0,Notice-dt);
-        if(Journal){if(talk||journal)Journal=false;return;}
         if(Line.Length>0){
             if(Options.Length>0)Selected=(Selected+select+Options.Length)%Options.Length;
             if(talk){if(Options.Length>0)ReplyTo(Selected);else Advance();}
@@ -197,7 +203,6 @@ public sealed partial class Visit
                 if(Time>=9.05f){Next(Beat.Free);Quest=true;Notice=5;}
                 return;
         }
-        if(journal){Journal=true;return;}
         if(talk && Target!=""){Speak();return;}
         if(input.LengthSquared()>=.04f){
             Facing=Math.Abs(input.X)>Math.Abs(input.Y)?input.X>0?"e":"w":input.Y>0?"s":"n";

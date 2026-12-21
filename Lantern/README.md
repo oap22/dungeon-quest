@@ -1,6 +1,6 @@
 # Chapter One · The Failing Harvest
 
-Open Play.command in the prepared Mac folder. Select New Game with Enter, A or a click. Move with WASD, arrows or the left stick. Use E or A to talk, enter, advance and confirm. Select replies with up and down. J or Y opens the journal.
+Open Play.command in the prepared Mac folder. Select New Game with Enter, A or a click. Move with WASD, arrows or the left stick. Use E or A to talk, enter, advance and confirm. Select replies with up and down. I or Xbox X opens inventory from arrival, even during dialogue. J or Y opens the chapter journal during exploration. Use up and down to switch between quest notes and speakers. Only important lines you have heard appear, once per speaker. Escape or B closes either panel.
 
 Cross the bridge, enter the tavern and walk around the long table to the stranger by the right window. Exit south and continue east. The bakery and apothecary are optional. Oswin’s shop faces the docks south of the bakery. Walk around the building to its river side. Take the plank bridge north between the shops, pass the farmer and follow the track upstream.
 

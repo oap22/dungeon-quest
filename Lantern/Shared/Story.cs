@@ -22,20 +22,35 @@ public sealed partial class Visit
     [Flags] public enum Clue { None=0, Bread=1, Water=2, Wheat=4 }
     public Clue Known { get; private set; }
     public bool Quest { get; private set; }
+    // Only story beats explicitly marked as leads belong in the journal.
+    public enum Lead { Flour=1, Water=2, Window=3, Mill=4, Weapon=5, Chart=6 }
+    public record Quote(int Chapter,string Speaker,string Text);
+    public static Quote Source(Lead lead)=>lead switch {
+        Lead.Flour => new(1,"Nella","A sack of grain used to fill both these bins. Now it barely fills one. Same weight, half the flour."),
+        Lead.Water => new(1,"Farmer","The spring feeds the good rows. The failing ones get their water from the abandoned mill."),
+        Lead.Window => new(1,"Bram","That hooded fellow by the window has news of an adventure. I have a feeling that would be of interest for you."),
+        Lead.Mill => new(1,"Stranger","There is an old mill upstream. Beneath it lies something considerably older."),
+        Lead.Weapon => new(1,"Stranger","I would suggest acquiring a weapon first. The village shopkeeper should be able to accommodate you."),
+        Lead.Chart => new(1,"Oswin","The path runs north past the wheat. Look for a chart in the sluice room."),
+        _=>throw new ArgumentOutOfRangeException(nameof(lead))
+    };
+    readonly List<Lead> heard=new();
+    public IReadOnlyList<Lead> Heard=>heard;
+    void Say(Lead lead)=>pages.Enqueue(()=>{
+        var quote=Source(lead);
+        Speaker=quote.Speaker;
+        Line=quote.Text;
+        if(!heard.Contains(lead))heard.Add(lead);
+    });
+    public bool PackOpen { get; private set; }
     public bool Journal { get; private set; }
     public string[] Notes {
         get {
-            var entries=new List<string> { "Nella brought only half the usual bread to the inn." };
-            if(Known.HasFlag(Clue.Bread)) entries.Add("Nella gets half the flour from the same weight of grain.");
-            if(Known.HasFlag(Clue.Water)) entries.Add("Only the rows fed by the mill channel are failing.");
-            if(Known.HasFlag(Clue.Wheat)) entries.Add("The wheat looks ripe, but the husks are empty.");
-            if(Quest){
-                entries.Add("The stranger spoke of something beneath the old mill upstream.");
-                if(Armed)entries.Add("Oswin lent me a sword and shield.");
-                if(Mill.Map)entries.Add("Mill floor / Sluice / Lantern Vault / Gloam Gallery");
-            }
-            entries.Add(Objective);
-            entries.Add($"Coins {Coins}    Bread {Bread}/2    Bottle {(Potion?"full":"empty")}");
+            var entries=new List<string> { Objective };
+            if(Known.HasFlag(Clue.Bread)) entries.Add("The same grain yields half the flour.");
+            if(Known.HasFlag(Clue.Water)) entries.Add("Only crops fed by mill water are failing.");
+            if(Known.HasFlag(Clue.Wheat)) entries.Add("Ripe wheat has nearly empty husks.");
+            if(Quest)entries.Add("Investigate what lies beneath the old mill.");
             return entries.ToArray();
         }
     }
@@ -126,7 +141,7 @@ public sealed partial class Visit
                 else {
                     Say("Oswin","Below the old mill? My brother used to tend that wheel. Nothing grows right downstream anymore.");
                     Say("Oswin","Take this sword and shield. Find out what's happened to our water.");
-                    Say("Oswin","The path runs north past the wheat. Look for a chart in the sluice room.");
+                    Say(Lead.Chart);
                     pages.Enqueue(()=>{
                         EquipLoan();
                         Advance();
@@ -149,11 +164,11 @@ public sealed partial class Visit
             case "Pip": Say("Pip","Bet I can make it splash all the way to the bakery!");break;
             case "Nella":
                 Say("Nella","Six for Bram, two for the boat... Sorry. I keep losing count.");
-                Say("Nella","A sack of grain used to fill both these bins. Now it barely fills one. Same weight, half the flour.");
+                Say(Lead.Flour);
                 Learn(Clue.Bread);break;
             case "Farmer":
                 Say("Farmer","Same seed. Sowed both before lunch. Take a look.");
-                Say("Farmer","The spring feeds the good rows. The failing ones get their water from the abandoned mill.");
+                Say(Lead.Water);
                 Learn(Clue.Water);break;
             case "Wheat":
                 Say("Traveller","It looks ripe. But when I rub the heads between my palms, only two grains fall out.");
@@ -166,10 +181,10 @@ public sealed partial class Visit
                 Say("Stranger","Ah. A traveller. How fortunate.");
                 Choose("Stranger","I had begun to wonder when someone of your disposition might wander in.");
                 Say("Stranger","Their fields wither, their harvests diminish, and yet the rain continues to fall. Curious, wouldn't you agree?");
-                Say("Stranger","There is an old mill upstream. Beneath it lies something considerably older.");
+                Say(Lead.Mill);
                 Say("Stranger","There you may find the answer to their troubles. And a rather handsome reward for your efforts.");
                 Say("Stranger","Treasure awaits beyond the village. Power, too, should you wish it. Have I piqued your interest?");
-                Say("Stranger","I would suggest acquiring a weapon first. The village shopkeeper should be able to accommodate you.");
+                Say(Lead.Weapon);
                 Say("Stranger","Until we meet again, traveller.");
                 pages.Enqueue(()=>Next(Beat.Depart));break;
         }
@@ -180,7 +195,7 @@ public sealed partial class Visit
     {
         Say("Bram","Come in, come in, leave the rain on the mat. Ha ha ha!");
         Choose("Bram","What brings you to our little corner of the kingdom?");
-        Say("Bram","That hooded fellow by the window has news of an adventure. I have a feeling that would be of interest for you.");
+        Say(Lead.Window);
         pages.Enqueue(()=>Next(Beat.Look));
         Advance();
     }

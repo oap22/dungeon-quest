@@ -100,18 +100,8 @@ public partial class Room
     }
     void Dialogue()
     {
-        if(visit.Journal){
-            int j=63;
-            Panel(25,220);
-            Label("WILLOWBROOK    /    "+(visit.Quest?"THE FAILING HARVEST":"FIELD NOTES"),44,43,"gold");
-            Box(44,57,388,1,"945f40");
-            foreach(string note in visit.Notes){
-                Diamond(47,j+3,"d9a15b");
-                foreach(string s in Wrap(note,368)){Label(s,59,j);j+=12;}
-                j+=5;
-            }
-            return;
-        }
+        if(visit.PackOpen){DrawPack();return;}
+        if(visit.Journal){DrawJournal();return;}
         if(visit.Line==""){
             if(visit.Notice>0 && !visit.Armed){
                 Box(103,11,274,32,"1a1d2e");
