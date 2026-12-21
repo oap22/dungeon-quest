@@ -1,0 +1,80 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Texture2D" path="res://worn.png" id="1_ground"]
+[ext_resource type="Texture2D" path="res://worn-light.png" id="2_light"]
+[ext_resource type="Texture2D" path="res://rings.png" id="3_rings"]
+[ext_resource type="Texture2D" path="res://lantern.png" id="4_post"]
+[ext_resource type="Texture2D" path="res://rain.png" id="5_rain"]
+
+[sub_resource type="CanvasItemMaterial" id="Material_add"]
+blend_mode = 1
+
+[sub_resource type="Animation" id="Animation_weather"]
+resource_name = "opening"
+length = 2.88
+loop_mode = 1
+step = 0.06
+tracks/0/type = "value"
+tracks/0/path = NodePath("Light:frame")
+tracks/0/interp = 0
+tracks/0/keys = {
+"times": PackedFloat32Array(0.00, 0.06, 0.12, 0.18, 0.24, 0.30, 0.36, 0.42, 0.48, 0.54, 0.60, 0.66, 0.72, 0.78, 0.84, 0.90, 0.96, 1.02, 1.08, 1.14, 1.20, 1.26, 1.32, 1.38, 1.44, 1.50, 1.56, 1.62, 1.68, 1.74, 1.80, 1.86, 1.92, 1.98, 2.04, 2.10, 2.16, 2.22, 2.28, 2.34, 2.40, 2.46, 2.52, 2.58, 2.64, 2.70, 2.76, 2.82),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]
+}
+tracks/1/type = "value"
+tracks/1/path = NodePath("Rings:frame")
+tracks/1/interp = 0
+tracks/1/keys = {
+"times": PackedFloat32Array(0.00, 0.06, 0.12, 0.18, 0.24, 0.30, 0.36, 0.42, 0.48, 0.54, 0.60, 0.66, 0.72, 0.78, 0.84, 0.90, 0.96, 1.02, 1.08, 1.14, 1.20, 1.26, 1.32, 1.38, 1.44, 1.50, 1.56, 1.62, 1.68, 1.74, 1.80, 1.86, 1.92, 1.98, 2.04, 2.10, 2.16, 2.22, 2.28, 2.34, 2.40, 2.46, 2.52, 2.58, 2.64, 2.70, 2.76, 2.82),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]
+}
+tracks/2/type = "value"
+tracks/2/path = NodePath("Rain:frame")
+tracks/2/interp = 0
+tracks/2/keys = {
+"times": PackedFloat32Array(0.00, 0.06, 0.12, 0.18, 0.24, 0.30, 0.36, 0.42, 0.48, 0.54, 0.60, 0.66, 0.72, 0.78, 0.84, 0.90, 0.96, 1.02, 1.08, 1.14, 1.20, 1.26, 1.32, 1.38, 1.44, 1.50, 1.56, 1.62, 1.68, 1.74, 1.80, 1.86, 1.92, 1.98, 2.04, 2.10, 2.16, 2.22, 2.28, 2.34, 2.40, 2.46, 2.52, 2.58, 2.64, 2.70, 2.76, 2.82),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]
+}
+
+[sub_resource type="AnimationLibrary" id="Library_weather"]
+_data = {&"opening": SubResource("Animation_weather")}
+
+[node name="LanternRain" type="Node2D"]
+texture_filter = 1
+
+[node name="Paving" type="Sprite2D" parent="."]
+texture = ExtResource("1_ground")
+centered = false
+
+[node name="Light" type="Sprite2D" parent="."]
+material = SubResource("Material_add")
+texture = ExtResource("2_light")
+centered = false
+hframes = 8
+vframes = 6
+
+[node name="Rings" type="Sprite2D" parent="."]
+texture = ExtResource("3_rings")
+centered = false
+hframes = 8
+vframes = 6
+
+[node name="Lantern" type="Sprite2D" parent="."]
+texture = ExtResource("4_post")
+centered = false
+
+[node name="Rain" type="Sprite2D" parent="."]
+texture = ExtResource("5_rain")
+centered = false
+hframes = 8
+vframes = 6
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {&"": SubResource("Library_weather")}
+autoplay = "opening"

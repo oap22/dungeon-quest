@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The traveller • Dungeon Quest</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#ffce87;--muted:#adbecf;--line:#324251}
+body{margin:0;background:#09111d;color:#f6ebd9;font:15px system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:32px 24px}
+header,nav,footer,.bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+small,h2{font:bold 11px system-ui;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
+h1{font:normal clamp(36px,6vw,58px) Georgia;margin:12px 0 20px}
+h2{text-align:center;margin:18px 0 0}
+a{color:var(--gold);text-underline-offset:4px}
+#stage{display:grid;grid-template-columns:1fr 1fr;background:#0f182b;border:1px solid var(--line);border-radius:8px}
+section+section{border-left:1px solid var(--line)}
+#stage.pale{background:#efe7d8}#stage.pale h2{color:#542a18}
+canvas{display:block;width:100%;max-width:320px;margin:auto;image-rendering:pixelated}
+.whenSmall canvas{max-width:160px}
+button,select{border-radius:6px;color:#dde7ee;background:#142132;border:1px solid var(--line);font:inherit;padding:9px 13px;cursor:pointer}
+button:hover,select:hover{border-color:var(--gold)}
+button[aria-pressed=true]{background:var(--gold);color:#141c29}
+.bar{margin:16px 0}input{flex:1;min-width:65px;accent-color:var(--gold)}
+output{font:14px monospace;color:#d6e0ea}
+nav{display:grid;grid-template-columns:repeat(8,1fr);gap:8px}
+nav button{padding:4px 0 8px;font-size:13px}
+nav canvas{max-width:80px}
+footer{margin-top:24px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+@media(max-width:660px){main{padding:20px 12px}nav{grid-template-columns:repeat(4,1fr)}.bar{gap:6px}button,select{font-size:13px;padding:8px}h2{font-size:10px;letter-spacing:.08em}}
+</style>
+<main>
+<header><small>Dungeon Quest &nbsp; / &nbsp; Character study 01</small><a id="movie" href="jog/motion.mp4">Watch the Godot capture ↗</a></header>
+<header><h1>The traveller</h1>
+<div>
+<select id="action" aria-label="Animation"><option value="jog">Light run</option><option value="idle">Idle</option></select>
+<select id="size" aria-label="Sprite resolution"><option value="full">Full detail</option><option value="play">Gameplay size</option><option id="coarse" value="pixel">Larger pixels</option></select>
+<select id="bg" aria-label="Backdrop"><option value="dark">Midnight</option><option value="pale">Parchment</option></select>
+</div></header>
+<div id="stage">
+<section><h2>Original sheet</h2><canvas id="reference" width="320" height="400"></canvas></section>
+<section><h2 id="title">Light run · E</h2><canvas id="hero" width="320" height="400"></canvas></section>
+</div>
+<div class="bar">
+<button id="play">Pause</button><button id="prev" aria-label="Previous frame">‹</button><button id="next" aria-label="Next frame">›</button>
+<input type="range" min="0" max="23" value="0" id="scrub" aria-label="Frame">
+<output id="number">01 / 24</output>
+<select id="rate" aria-label="Playback rate"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option></select></div>
+<nav id="compass" aria-label="Facing"></nav>
+<footer>← → to turn · Space to pause · <span id="timing">32 fps · 0.75 seconds</span>
+<a href="jog/town.mp4">Town-scale turns</a><a href="turnaround.png">Turnaround</a><a id="overview" href="jog/directions.png">Eight directions</a><a href="studies.html">Early action studies</a></footer>
+<p role="alert" id="error"></p>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const directions=['N','NE','E','SE','S','SW','W','NW'];
+const centers=[[262,820],[675,823],[1091,824],[1535,824],[262,382],[677,384],[1091,382],[1500,382]];
+const views=[],images=new Map();
+let face=2,time=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,last=0,dirty=true;
+const clips={jog:{label:'Light run',fps:32,count:24,cols:6,height:432,video:'motion.mp4'},idle:{label:'Idle',fps:12,count:48,cols:8,height:400,video:'in-engine.png'}};
+let action='jog',clip=clips.jog;
+el('action').onchange=e=>{
+  action=e.target.value;clip=clips[action];time=0;dirty=true;
+  if(action==='idle'&&el('size').value==='pixel')el('size').value='play';
+  el('coarse').disabled=action==='idle';
+  el('movie').href=action+'/'+clip.video;
+  el('overview').href=action+'/directions.png';
+  el('scrub').max=clip.count-1;
+  el('timing').textContent=clip.fps+' fps · '+(clip.count/clip.fps)+' seconds';
+};
+function imageAt(path){
+  if(!images.has(path)){
+    const im=new Image();
+    im.onload=()=>dirty=true;
+    im.onerror=()=>el('error').textContent='Unable to load '+path+'. Keep the viewer beside its sprite folders.';
+    im.src=path;images.set(path,im);
+  }
+  return images.get(path);
+}
+function draw(canvas,im,x,y,w,h,scale){
+  canvas.width=320/scale;canvas.height=clip.height/scale;
+  if(im.naturalWidth)canvas.getContext('2d').drawImage(im,x,y,w,h,0,0,canvas.width,canvas.width*h/w);
+}
+function pose(canvas,d,f,small){
+  const folder=small?el('size').value==='pixel'?'pixel':'play':'full';
+  const s={play:2,pixel:4,full:1}[folder],w=320/s,h=clip.height/s;
+  const sheet=imageAt(action+'/godot/'+folder+'/'+directions[d].toLowerCase()+'.png');
+  draw(canvas,sheet,(f%clip.cols)*w,Math.floor(f/clip.cols)*h,w,h,s);
+}
+function choose(d){face=(d+8)%8;dirty=true}
+directions.forEach((name,d)=>{
+  const btn=document.createElement('button'),c=document.createElement('canvas');
+  btn.append(c,name);btn.onclick=()=>choose(d);views.push(c);el('compass').append(btn);
+});
+function tick(now){
+  const before=Math.floor(time);
+  if(playing)time=(time+Math.min(150,now-last)*clip.fps/1000*Number(el('rate').value))%clip.count;
+  last=now;
+  const f=Math.floor(time);
+  if(dirty||f!==before){
+    dirty=false;
+    const small=el('size').value!=='full', [x,y]=centers[face];
+    el('stage').classList.toggle('whenSmall',small);
+    el('stage').classList.toggle('pale',el('bg').value==='pale');
+    el('title').textContent=clip.label+' · '+directions[face];
+    draw(el('reference'),imageAt('turnaround.png'),x-160,y-380,320,400,small?2:1);
+    pose(el('hero'),face,f,small);
+    views.forEach((c,i)=>{pose(c,i,f,true);c.parentNode.setAttribute('aria-pressed',face===i)});
+    el('scrub').value=f;el('number').textContent=String(f+1).padStart(2,'0')+' / '+clip.count;
+  }
+  requestAnimationFrame(tick);
+}
+function play(v){playing=v;el('play').textContent=v?'Pause':'Play'}
+function seek(i){play(false);time=(clip.count+i)%clip.count;dirty=true}
+el('play').onclick=()=>play(!playing);
+el('prev').onclick=()=>seek(Math.floor(time)-1);
+el('next').onclick=()=>seek(Math.floor(time)+1);
+el('scrub').oninput=e=>seek(Number(e.target.value));
+el('bg').onchange=el('size').onchange=()=>dirty=true;
+document.onkeydown=e=>{
+  if(['SELECT','INPUT'].includes(e.target.tagName))return;
+  if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();play(!playing)}
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight')choose(face+(e.key==='ArrowRight'?1:-1));
+};
+play(playing);requestAnimationFrame(tick);
+</script>
+</html>

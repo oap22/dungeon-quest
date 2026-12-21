@@ -1,0 +1,14 @@
+config_version=5
+
+[application]
+config/name="Dungeon Quest • Running in rain"
+run/main_scene="res://crossing.tscn"
+
+[display]
+window/size/viewport_width=1152
+window/size/viewport_height=648
+window/stretch/mode="viewport"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false

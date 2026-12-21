@@ -1,0 +1,38 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Lantern Rain · Pixel study</title>
+<style>
+body{background:#101721;color:#d3dfed;margin:4vw auto;max-width:1500px;padding:0 2vw;font:16px/1.5 system-ui}h1{font:normal clamp(30px,4vw,60px) Georgia;margin:12px 0;color:#fff2d4}small,a,b{color:#ffca81}small{letter-spacing:.16em}header{display:flex;justify-content:space-around;text-align:center;margin:18px 0 8px}canvas{width:100%;display:block;image-rendering:pixelated}button,select{background:#203044;color:white;border:1px solid #526786;border-radius:6px;padding:8px 14px;font:inherit;cursor:pointer}nav{display:flex;align-items:center;flex-wrap:wrap;gap:10px}input{flex:1;accent-color:#ffbc6b}output{font-variant-numeric:tabular-nums}p{color:#afc0d1}a{margin-right:16px}
+</style>
+<small>DUNGEON QUEST　 /　 MOTION STUDY</small><h1>Lantern Rain</h1>
+<nav><button id=play>Pause</button><button id=step>Step +1</button><select id=speed aria-label="Playback speed"><option value="1">1× speed</option><option value=".5">½ speed</option><option value=".25">¼ speed</option></select><select id=view aria-label="Camera"><option>Street detail</option><option>Full street</option><option>A alone</option><option>B alone</option><option>C alone</option></select><input id=seek type=range min=0 max=127 value=0 aria-label="Frame"><output id=counter>001 / 128</output></nav>
+<header id=labels><b>A · 960 × 540</b><b>B · 480 × 270 · Selected</b><b>C · 320 × 180</b></header>
+<canvas id=scene width=1440 height=360></canvas>
+<p>Original roof comparison · One four-second pass at 32 frames per second. Watch the boots cross the stones, then compare the cloak, keys, window frames and reflections. The route resets at the end.</p>
+<a href="world.gif">Full street loop</a><a href="jog.gif">Detail loop</a><a href="world.png">Full-size still</a>
+<script>
+const $=id=>document.getElementById(id), c=$('scene'),g=c.getContext('2d'),cache=new Map()
+let t=0, playing=true, last=0,shown=-1
+function load(n){
+ if(!cache.has(n)){const im=new Image();im.src='frames/'+String(n).padStart(3,'0')+'.png';cache.set(n,im)}
+ return cache.get(n)
+}
+function draw(now){
+ const n=Math.floor(t),img=load(n),v=$('view').selectedIndex
+ for(let i=1;i<=14;i++)load((n+i)%128)
+ for(const k of cache.keys())if((k-n+128)%128>14)cache.delete(k)
+ if(img.naturalWidth && n!==shown){
+  c.width=[1440,2880,960,960,960][v];c.height=v?540:360
+  g.imageSmoothingEnabled=false
+  if(!v)for(let j=0;j<3;j++)g.drawImage(img,960*j+252,144,480,360,480*j,0,480,360)
+  else g.drawImage(img,960*Math.max(0,v-2),0,c.width,540,0,0,c.width,540)
+  shown=n;$('seek').value=n;$('counter').value=String(n+1).padStart(3,'0')+' / 128'
+ }
+ if(playing && img.naturalWidth && last)t=(t+Math.min(50,now-last)*.032*Number($('speed').value))%128
+ last=now;requestAnimationFrame(draw)
+}
+function pause(on){playing=!on;$('play').textContent=playing?'Pause':'Play';if(on)t=Math.max(0,shown)}
+$('play').onclick=()=>pause(playing)
+$('step').onclick=()=>{pause(true);t=(t+1)%128}
+$('seek').oninput=e=>{pause(true);t=Number(e.target.value)}
+$('view').onchange=()=>{shown=-1;[...$('labels').children].forEach((b,j)=>b.hidden=$('view').selectedIndex>1 && $('view').selectedIndex!==j+2)}
+requestAnimationFrame(draw)
+</script></html>

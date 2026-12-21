@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dungeon Quest • Traveller motion study</title>
+<style>
+*{box-sizing:border-box}body{background:#09121e;color:#f5e8d3;font:15px system-ui;margin:0}main{max-width:1120px;margin:auto;padding:4vw 3vw}header,.controls,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px}h1{font:normal clamp(30px,5vw,54px) Georgia;margin:8px 0 24px}small{font:bold 11px system-ui;letter-spacing:2px;color:#ecba70}#layout{display:grid;grid-template-columns:1fr 265px;gap:24px}#stage{background:radial-gradient(ellipse at 50% 48%,#294059,#111f30 66%);position:relative;border:1px solid #354556;display:grid;place-items:center;min-height:310px}canvas{image-rendering:pixelated;width:100%;max-width:600px}button,select{font:inherit;cursor:pointer;color:#ccd8df;background:#112031;border:1px solid #2b4054;padding:9px 12px;border-radius:5px}button:hover{border-color:#ffc275;color:white}button[aria-pressed=true]{color:#191820;background:#efc88a;border-color:#efc88a}#clips{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:16px 0}#clips button{text-align:left;font-size:14px;padding:10px}#info{position:absolute;top:16px;left:18px}#poses{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin-top:12px}#poses button{font-size:12px;padding:6px 0}#poses canvas{display:block}input{accent-color:#efc88a;min-width:60px;flex:1}.controls{margin-top:13px}footer{color:#9eafbf;font-size:13px;padding-top:22px}#counter{font:13px monospace}a{color:#efc88a}@media(max-width:780px){#layout{grid-template-columns:1fr}#clips{grid-template-columns:repeat(3,1fr)}#poses{grid-template-columns:repeat(4,1fr)}}
+</style>
+<main><header><small>DUNGEON QUEST &nbsp; / &nbsp; MOTION STUDIES</small><small>01 &nbsp; THE TRAVELLER</small></header>
+<h1>Early motion studies</h1><p><a href="index.html">View the detailed idle animation →</a></p><div id="layout"><section>
+<div id="stage"><small id="info"></small><canvas id="hero" width="160" height="160"></canvas></div>
+<div class="controls"><button id="play">Pause</button><button id="prev" aria-label="Previous frame">‹</button><button id="next" aria-label="Next frame">›</button><input id="scrub" type="range" min="0" max="23" value="0" aria-label="Frame"><span id="counter"></span><select id="speed" aria-label="Speed"><option value=".25">¼×</option><option value=".5">½×</option><option selected value="1">1×</option><option value="2">2×</option></select></div>
+<div id="poses"></div></section><aside><small>ANIMATIONS</small><div id="clips"></div><p>Choose a facing below the stage. All eight views stay in sync.</p><p>Use ← → to turn and space to pause.</p></aside></div>
+<footer><span>Motion prototype • 24 frames per cycle • Turn starts in the selected direction</span><button id="save">Save current frame as PNG</button></footer></main>
+<script>
+/*RIG*/
+const el=id=>document.getElementById(id),buttons=[],views=[],palette=colors.map((c,i)=>[0,2,4].map(n=>parseInt(c.slice(n,n+2),16)).concat(i?255:0));
+let act=1,dir=4,playing=true,pos=0,last=0,old=-1;
+function pause(v){playing=!v;el('play').textContent=playing?'Pause':'Play'}
+function paint(canvas,px){let ctx=canvas.getContext('2d'),im=ctx.createImageData(N,N);
+for(let i=0;i<px.length;i++)if(px[i])im.data.set(palette[px[i]],i*4);ctx.putImageData(im,0,0)}
+actions.forEach((name,i)=>{let b=document.createElement('button');b.textContent=name;b.onclick=()=>{act=i;pos=0;old=-1;pause(false)};buttons.push(b);el('clips').append(b)});
+dirs.forEach((name,i)=>{let b=document.createElement('button'),c=document.createElement('canvas');c.width=c.height=N;b.append(c,name);b.onclick=()=>{dir=i;old=-1};views.push(c);el('poses').append(b)});
+function tick(now){
+ if(playing)pos=(pos+min(80,now-last)*.024*Number(el('speed').value)/[3.84,.88,.64,2,1.2,1.4,1.2,1.6,.85,1.55,1.25,1.25,1.1,1.3,1.3,.85,1.35,1.6][act])%24;
+ last=now;let f=Math.floor(pos);
+ if(old!==f){old=f;el('scrub').value=f;el('counter').textContent=String(f+1).padStart(2,'0')+'/24';
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===act));
+ el('info').textContent=actions[act].toUpperCase()+'  /  '+dirs[(dir+(act===3?Math.floor(f/3):0))%8];
+ views.forEach((c,i)=>{let px=frame(actions[act],i,f/24).pixels;paint(c,px);if(i===dir)paint(el('hero'),px);c.parentNode.setAttribute('aria-pressed',i===dir)})}
+ requestAnimationFrame(tick)}
+el('play').onclick=()=>pause(playing);
+function seek(n){pause(true);pos=(n+24)%24;old=-1}
+el('scrub').oninput=e=>seek(+e.target.value);el('prev').onclick=()=>seek(Math.floor(pos)-1);el('next').onclick=()=>seek(Math.floor(pos)+1);
+el('save').onclick=()=>{let a=document.createElement('a');a.download=actions[act]+'-'+dirs[dir]+'-'+old+'.png';a.href=el('hero').toDataURL();a.click()};
+document.onkeydown=e=>{if(['INPUT','SELECT'].includes(e.target.tagName))return;
+if(e.code==='Space'){e.preventDefault();pause(playing)}
+if(e.key==='ArrowLeft'||e.key==='ArrowRight'){dir=(dir+(e.key==='ArrowRight'?1:7))%8;old=-1}};
+requestAnimationFrame(tick);
+</script></html>

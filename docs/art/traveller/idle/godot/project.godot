@@ -1,0 +1,10 @@
+config_version=5
+[application]
+config/name="Dungeon Quest • Traveller idle"
+run/main_scene="res://review.tscn"
+[display]
+window/size/viewport_width=960
+window/size/viewport_height=480
+[rendering]
+renderer/rendering_method="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.0588, 0.0941, 0.1686, 1)
