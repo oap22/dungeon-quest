@@ -1,0 +1,11 @@
+config_version=5
+[application]
+config/name="Keykeeper study"
+run/main_scene="res://drawn.tscn"
+[display]
+window/size/viewport_width=760
+window/size/viewport_height=540
+window/stretch/mode="viewport"
+[rendering]
+renderer/rendering_method="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0

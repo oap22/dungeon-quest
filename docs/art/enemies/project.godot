@@ -1,0 +1,14 @@
+config_version=5
+[application]
+config/name="Mudbell • attack study"
+run/main_scene="res://preview.tscn"
+[display]
+window/size/viewport_width=336
+window/size/viewport_height=100
+window/size/window_width_override=1008
+window/size/window_height_override=300
+window/stretch/mode="viewport"
+window/stretch/scale_mode="integer"
+[rendering]
+renderer/rendering_method="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false
