@@ -141,7 +141,7 @@ public partial class Street
             Rim(new(point.X - w, point.Y - w, 2 * w + 1, 2 * w + 1), "332130", r.Visited || r.Id == chart.Current ? "f2d590" : "957c64");
         }
         var here = Center(chart.Current); Pin(here.X, here.Y);
-        TextAt(299, 65, "Dungeon", 15, "ffdb8e");
+        TextAt(299, 65, run.Fight?.Gallery == true ? "Gallery" : "Dungeon", 15, "ffdb8e");
         TextAt(299, 92, chart.HasMap ? "Map acquired" : "Explored rooms only", 11);
         Pin(305, 129); TextAt(318, 121, "Current room");
         TextAt(299, 154, "Gold   Explored", 10);

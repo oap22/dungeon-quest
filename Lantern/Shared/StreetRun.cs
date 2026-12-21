@@ -6,9 +6,11 @@ public sealed class StreetRun
     public Encounter Fight { get; private set; }
     public static StreetRun Dungeon() => new() { Fight = Encounter.Vault(), Feet = Encounter.Entrance };
 
+    public static StreetRun Gallery() => new() { Fight = Encounter.ShootingGallery(), Feet = Encounter.Entrance };
+
     internal void ReceiveBlow(Vector2 push, bool blocked, float damage)
     {
-        if (Fight.Crabs.Length == 1)
+        if (Fight.Original)
         {
             Feet = Encounter.Inside(Feet + Vector2.Normalize(push) * (blocked ? 10 : 18));
         }
@@ -68,7 +70,7 @@ public sealed class StreetRun
         }
         queued = false;
         SwingDuration = weapon == "axe" ? AxeSeconds : SwordSeconds;
-        if (Fight != null) foreach (var crab in Fight.Crabs) crab.HitThisSwing = false;
+        if (Fight != null) foreach (var crab in Fight.Foes) crab.HitThisSwing = false;
         SwingFacing = Facing;
         SwingTime = SwingDuration;
     }
@@ -92,7 +94,7 @@ public sealed class StreetRun
     public string Hint => Fight != null ?
         Hearts == 0 ? "Defeated  ·  Returning to entrance" :
         Fight.Cleared ? "Room cleared!   Y / R   Fight again" :
-        messageTime > 0 ? message : "Lantern Vault   ·   Face the claw to guard with a shield" :
+        messageTime > 0 ? message : Fight.Gallery ? "Gloam Gallery   ·   Face to aim your reflection" : "Lantern Vault   ·   Face the claw to guard with a shield" :
         Village != null ? Village.Prompt(Feet) : Won ? "Flag reached!   Y / R   Retry" :
         messageTime > 0 ? message :
         Near(Chest) && !HasKey && !Open ? "A / E   Take key" :
@@ -145,9 +147,9 @@ public sealed class StreetRun
             messageTime -= dt;
             if (messageTime <= 0)
             {
-                var retry = Dungeon();
-                if (Fight.Crabs.Length == 3 && Fight.Crabs[0].Life == 0)
-                    retry.Fight.Crabs[0].Life = 0;
+                var retry = Fight.Gallery ? Gallery() : Dungeon();
+                if (Fight.Foes.Length == 3 && Fight.Foes[0].Life == 0)
+                    retry.Fight.Foes[0].Life = 0;
                 RestoreState(retry.Capture() with { Rate = Rate });
             }
             return;

@@ -1,0 +1,25 @@
+using System.Numerics;
+
+// Multipliers are independent. 1 means full effect, 0 means immune.
+public sealed record EnemyStats(int Health, float Knockback = 1, float ReflectedDamage = 1)
+{
+    public static readonly EnemyStats Mudbell = new(12, Knockback: .5f, ReflectedDamage: .5f);
+    public static readonly EnemyStats SmallCrab = new(3);
+    public static readonly EnemyStats Gloamwing = new(6);
+}
+
+// A swing can catch several targets once each.
+public sealed class Foe
+{
+    public Vector2 Enemy, Recoil;
+    public float Life;
+    public int Facing = 4;
+    public float Attack, Flash;
+    public bool HeavyHit, HitThisSwing;
+
+    internal bool Valid(int maxLife) =>
+        Encounter.Inside(Enemy) == Enemy && Recoil.LengthSquared() <= 257 &&
+        Facing is >= 0 and < 8 && Life >= 0 && Life <= maxLife &&
+        Attack >= 0 && Attack <= Encounter.Windup + Encounter.Recovery &&
+        Flash is >= 0 and <= .16f;
+}

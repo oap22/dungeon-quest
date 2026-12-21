@@ -7,7 +7,7 @@ static class CombatChecks
     static StreetRun Solo()
     {
         var hero = StreetRun.Dungeon();
-        hero.Fight.Crabs = new[] { new Crab { Enemy = new(353, 153), Life = 3 } };
+        hero.Fight.Foes = new[] { new Foe { Enemy = new(353, 153), Life = 3 } };
         return hero;
     }
 
@@ -23,11 +23,11 @@ static class CombatChecks
             hero = Solo();
             var aim = new Vector2(MathF.Cos(i * MathF.PI / 4), MathF.Sin(i * MathF.PI / 4));
             hero.Step(aim, false, dt, gear);
-            hero.Fight.Crabs[0].Enemy = hero.Feet + aim * 29;
+            hero.Fight.Foes[0].Enemy = hero.Feet + aim * 29;
             hero.Swing(gear);
-            Tick(6); Check(hero.Fight.Crabs[0].Life == 3, "early hit");
-            Tick(6); Check(hero.Fight.Crabs[0].Life == 2, "directional contact");
-            Tick(13); Check(hero.Fight.Crabs[0].Life == 2, "repeat hit");
+            Tick(6); Check(hero.Fight.Foes[0].Life == 3, "early hit");
+            Tick(6); Check(hero.Fight.Foes[0].Life == 2, "directional contact");
+            Tick(13); Check(hero.Fight.Foes[0].Life == 2, "repeat hit");
         }
         hero = Solo();
         Tick(300); Check(hero.Hearts == 2, "first claw");
@@ -38,24 +38,24 @@ static class CombatChecks
         Tick(300); Check(hero.Hearts == 2.875f && hero.Feet.X < 124, "shield push");
         Check(Encounter.InArc(new(1, -1), 6, .7071067f) && !Encounter.InArc(new(1.01f, -1), 6, .7071067f), "shield edge");
         hero = Solo();
-        hero.Fight.Crabs[0].Enemy = hero.Feet + new Vector2(26, 0);
+        hero.Fight.Foes[0].Enemy = hero.Feet + new Vector2(26, 0);
         Tick(31);
         hero.Swing(gear);
         Tick(12);
-        Check(hero.Hearts == 2 && hero.Fight.Crabs[0].Life == 3, "late swing pushed out of reach");
+        Check(hero.Hearts == 2 && hero.Fight.Foes[0].Life == 3, "late swing pushed out of reach");
         hero = Solo();
-        hero.Fight.Crabs[0].Enemy = hero.Feet + new Vector2(26, 0);
+        hero.Fight.Foes[0].Enemy = hero.Feet + new Vector2(26, 0);
         Tick(24);
         hero.Swing(gear);
         Tick(15);
-        Check(hero.Hearts == 2 && hero.Fight.Crabs[0].Life == 2, "attack opens guard");
+        Check(hero.Hearts == 2 && hero.Fight.Foes[0].Life == 2, "attack opens guard");
         string file = Path.GetTempFileName();
         try
         {
             SaveGame.Write(file, new(hero, gear, true, 0, 0));
             hero = SaveGame.Read(file).Run;
             Tick(10);
-            Check(hero.Fight.Crabs[0].Life == 2 && hero.Hearts == 2 && hero.Fight.Crabs[0].Attack > 0, "resume hit");
+            Check(hero.Fight.Foes[0].Life == 2 && hero.Hearts == 2 && hero.Fight.Foes[0].Attack > 0, "resume hit");
         }
         finally { File.Delete(file); }
         foreach (bool axe in new[] { false, true })
@@ -63,27 +63,27 @@ static class CombatChecks
             hero = Solo();
             gear = new Inventory();
             if (axe) gear.Equip(0);
-            hero.Fight.Crabs[0].Enemy = hero.Feet + new Vector2(30, 0);
+            hero.Fight.Foes[0].Enemy = hero.Feet + new Vector2(30, 0);
             hero.Swing(gear);
             Tick(axe ? 14 : 6);
-            Check(hero.Fight.Crabs[0].Life == 3, "windup");
+            Check(hero.Fight.Foes[0].Life == 3, "windup");
             Tick(1);
-            Check(hero.Fight.Crabs[0].Life == 2 && hero.Fight.Crabs[0].HeavyHit == axe, "first active frame");
-            Check(hero.Fight.Crabs[0].Enemy.X - hero.Feet.X == (axe ? 46 : 36), "push distance");
+            Check(hero.Fight.Foes[0].Life == 2 && hero.Fight.Foes[0].HeavyHit == axe, "first active frame");
+            Check(hero.Fight.Foes[0].Enemy.X - hero.Feet.X == (axe ? 46 : 36), "push distance");
             float remaining = hero.SwingTime;
             Tick(axe ? 5 : 2);
             Check(hero.SwingTime == remaining && hero.Fight.HitStop == 0, "contact hold");
             Tick(axe ? 12 : 5);
             hero.Swing(gear);
             Tick(6);
-            Check(hero.SwingTime == hero.SwingDuration && !hero.Fight.Crabs[0].HitThisSwing, "queued follow-up");
+            Check(hero.SwingTime == hero.SwingDuration && !hero.Fight.Foes[0].HitThisSwing, "queued follow-up");
         }
         foreach (bool axe in new[] { false, true })
         {
             hero = StreetRun.Dungeon();
             gear = new Inventory();
             if (axe) gear.Equip(0);
-            var group = hero.Fight.Crabs;
+            var group = hero.Fight.Foes;
             group[0].Enemy = hero.Feet + new Vector2(26, -16);
             group[1].Enemy = hero.Feet + new Vector2(26, 16);
             group[2].Enemy = hero.Feet - new Vector2(30, 0);
@@ -98,13 +98,13 @@ static class CombatChecks
             gear = new Inventory();
             if (slot >= 0) gear.Equip(slot);
             hero = StreetRun.Dungeon();
-            void Strike(Crab c)
+            void Strike(Foe c)
             {
                 c.Enemy = hero.Feet + new Vector2(30, 0);
                 c.Attack = Encounter.Recovery + dt / 2;
                 c.Facing = 4;
             }
-            var group = hero.Fight.Crabs;
+            var group = hero.Fight.Foes;
             Strike(group[0]); Strike(group[1]);
             Tick(1);
             float damage = slot < 0 ? 1 : slot == 2 ? .25f : .125f;
@@ -116,17 +116,17 @@ static class CombatChecks
             {
                 SaveGame.Write(path, new(hero, gear, false, 0, 0));
                 var loaded = SaveGame.Read(path).Run;
-                Check(loaded.Fight.Crabs.Length == 3 && loaded.Fight.PushTime == hero.Fight.PushTime &&
-                    loaded.Fight.Impact == hero.Fight.Impact && loaded.Fight.Crabs[1].Attack == group[1].Attack, "saved pack");
+                Check(loaded.Fight.Foes.Length == 3 && loaded.Fight.PushTime == hero.Fight.PushTime &&
+                    loaded.Fight.Impact == hero.Fight.Impact && loaded.Fight.Foes[1].Attack == group[1].Attack, "saved pack");
                 hero = loaded;
             }
             finally { File.Delete(path); }
             Tick(10);
             Check(Math.Abs(Encounter.Entrance.X - hero.Feet.X - pixels) < .01f, "shield knockback");
-            Strike(hero.Fight.Crabs[2]); Tick(1);
+            Strike(hero.Fight.Foes[2]); Tick(1);
             Check(hero.Hearts == expected && hero.Fight.PushTime == 0, "no chained impact");
             Tick(10);
-            Strike(hero.Fight.Crabs[0]); Tick(1);
+            Strike(hero.Fight.Foes[0]); Tick(1);
             Check(hero.Fight.PushTime > 0 && hero.Hearts == expected - damage, "protection expires");
         }
         foreach (int slot in new[] { 1, 2 })

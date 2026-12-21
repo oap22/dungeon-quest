@@ -135,14 +135,15 @@ public partial class Street : Node2D
         }
         if (restart || switchMap)
         {
-            // View cycles Town -> V5 -> Vault -> Town. Retry stays in place.
-            int scene = run.Village != null ? 0 : run.Fight == null ? 1 : 2;
-            if (switchMap) scene = (scene + 1) % 3;
+            // View cycles Town -> V5 -> Vault -> Gallery -> Town. Retry stays in place.
+            int scene = run.Village != null ? 0 : run.Fight == null ? 1 : run.Fight.Gallery ? 3 : 2;
+            if (switchMap) scene = (scene + 1) % 4;
             run = scene switch
             {
                 0 => new(new Town(Random.Shared.Next())),
                 1 => new(),
-                _ => StreetRun.Dungeon()
+                2 => StreetRun.Dungeon(),
+                _ => StreetRun.Gallery()
             };
             Follow(1);
             switchMap = restart = paused = interact = false;
@@ -156,10 +157,13 @@ public partial class Street : Node2D
         status.Text = run.Hint;
         if (run.Fight != null)
         {
+            string destination = run.Fight.Gallery ? "Town" : "Gallery";
             help.Text = Input.GetConnectedJoypads().Count > 0
-                ? "B Swing    Menu Pack    Y Retry    View Town"
-                : "Space Swing    Esc Pack    R Retry    Tab Town";
-            if (gear.Item(Inventory.WeaponSlot) == "" && run.Hearts > 0 && !run.Fight.Cleared)
+                ? $"B Swing    Menu Pack    Y Retry    View {destination}"
+                : $"Space Swing    Esc Pack    R Retry    Tab {destination}";
+            if (run.Fight.Gallery && gear.Item(Inventory.ShieldSlot) == "" && run.Hearts > 0 && !run.Fight.Cleared)
+                status.Text = "Gloam Gallery   ·   Equip a shield to reflect shots";
+            else if (!run.Fight.Gallery && gear.Item(Inventory.WeaponSlot) == "" && run.Hearts > 0 && !run.Fight.Cleared)
                 status.Text = "Equip a weapon in the pack";
             return;
         }
@@ -235,7 +239,7 @@ public partial class Street : Node2D
         foreach (var (slot, name) in new[] { (-1, "direct"), (2, "buckler"), (1, "oak") })
         {
             run = StreetRun.Dungeon();
-            run.Fight.Crabs[0].Enemy = run.Feet + new V(31, 0);
+            run.Fight.Foes[0].Enemy = run.Feet + new V(31, 0);
             gear = new Inventory();
             if (slot >= 0) gear.Equip(slot);
             for (int i = 0; i < 78; i++)
@@ -253,7 +257,7 @@ public partial class Street : Node2D
     void CaptureDuel(string output, bool axe)
     {
         run = StreetRun.Dungeon();
-        run.Fight.Crabs = new[] { new Crab { Enemy = run.Feet + new V(31, 0), Life = 3 } };
+        run.Fight.Foes = new[] { new Foe { Enemy = run.Feet + new V(31, 0), Life = 3 } };
         gear = new Inventory();
         gear.Equip(1);
         if (axe) gear.Equip(0);
@@ -267,7 +271,7 @@ public partial class Street : Node2D
             if (frame.SavePng(System.IO.Path.Combine(output, weapon + i + ".png")) != Error.Ok)
                 throw new Exception("Duel capture");
         }
-        if (!run.Fight.Blocked || run.Hearts != 2.875f || run.Fight.Crabs[0].Life != 2)
+        if (!run.Fight.Blocked || run.Hearts != 2.875f || run.Fight.Foes[0].Life != 2)
             throw new Exception("Expected a guard and one " + weapon + " hit");
     }
 
@@ -367,9 +371,9 @@ public partial class Street : Node2D
         string proof = OS.GetEnvironment("LANTERN_VAULT");
         for (int i = 0; i < 2400 && !run.Fight.Cleared; i++)
         {
-            var target = System.Linq.Enumerable.MinBy(run.Fight.Crabs, c => c.Life == 0 ? float.MaxValue : V.DistanceSquared(run.Feet, c.Enemy));
+            var target = System.Linq.Enumerable.MinBy(run.Fight.Foes, c => c.Life == 0 ? float.MaxValue : V.DistanceSquared(run.Feet, c.Enemy));
             var delta = target.Enemy - run.Feet;
-            bool danger = Array.Exists(run.Fight.Crabs, c => c.Life > 0 && c.Attack > Encounter.Recovery && c.Attack < Encounter.Recovery + .38f);
+            bool danger = Array.Exists(run.Fight.Foes, c => c.Life > 0 && c.Attack > Encounter.Recovery && c.Attack < Encounter.Recovery + .38f);
             if (!danger && delta.Length() <= 35 && run.SwingTime <= 0)
                 _Input(new InputEventJoypadButton { ButtonIndex = JoyButton.B, Pressed = true });
             run.Step(delta.Length() > 28 ? V.Normalize(delta) : V.Zero, false, 1f / 60, gear);
@@ -392,7 +396,25 @@ public partial class Street : Node2D
         }
         _Input(new InputEventJoypadButton { ButtonIndex = JoyButton.Y, Pressed = true });
         _PhysicsProcess(1.0 / 60);
-        if (run.Fight?.Crabs[0].Life != Encounter.BossLife || run.Hearts != StreetRun.MaxHearts) throw new Exception("Vault retry");
+        if (run.Fight?.Foes[0].Life != Encounter.BossLife || run.Hearts != StreetRun.MaxHearts) throw new Exception("Vault retry");
+        _Input(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Pressed = true });
+        _PhysicsProcess(1.0 / 60);
+        if (run.Fight?.Gallery != true) throw new Exception("Gallery entry");
+        gear = new Inventory();
+        gear.Equip(1);
+        int last = 0;
+        for (int i = 0; i < 1200 && !run.Fight.Cleared; i++)
+        {
+            _PhysicsProcess(1.0 / 60);
+            if (proof != "" && i % 3 == 0) frame.SavePng(System.IO.Path.Combine(proof, $"wing{i}.png"));
+            last = i;
+        }
+        if (!run.Fight.Cleared || run.Hearts != 3) throw new Exception("Reflection clear");
+        if (proof != "") frame.SavePng(System.IO.Path.Combine(proof, "wingClear.png"));
+        GD.Print($"PASS Gallery shield-only clear at frame {last}");
+        _Input(new InputEventJoypadButton { ButtonIndex = JoyButton.Y, Pressed = true });
+        _PhysicsProcess(1.0 / 60);
+        if (run.Fight?.Gallery != true || run.Fight.Cleared) throw new Exception("Gallery retry");
         _Input(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Pressed = true });
         _PhysicsProcess(1.0 / 60);
         if (run.Village == null) throw new Exception("Town return");

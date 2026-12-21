@@ -82,7 +82,7 @@ public partial class Street
             }
             Rim(new(286, 65, 151, 106), "865134", "321f23");
             TextAt(294, 71, "Current journey", 12, "f6ca79");
-            TextAt(294, 95, run.Fight != null ? "Lantern Vault" : run.Village == null ? "V5 street" : "Lantern town", 10);
+            TextAt(294, 95, run.Fight?.Gallery == true ? "Gloam Gallery" : run.Fight != null ? "Lantern Vault" : run.Village == null ? "V5 street" : "Lantern town", 10);
             TextAt(294, 113, run.Fight != null ? "Underground" : rain ? "Rain" : "Clear");
             TextAt(294, 145, notice, 11, "ffcb74");
             ActionBox(SaveButton, confirm == Operation.Save ? "Confirm" : "Save   A", confirm == Operation.Save);

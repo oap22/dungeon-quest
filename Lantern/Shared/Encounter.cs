@@ -1,13 +1,25 @@
 using System;
 using System.Numerics;
 
-// Fixed-room melee. Times are seconds, positions are ground pixels.
+// Fixed-room combat. Times are seconds, positions are ground pixels.
 // All mutable fields belong to the save so a loaded attack cannot hit twice.
 public sealed class Encounter
 {
     public static readonly Vector2 Entrance = new(124, 153);
     public static Vector2 Inside(Vector2 p) => Vector2.Clamp(p, new(32, 83), new(448, 223));
-    public const int BossLife = 12, SmallLife = 3;
+    public static int BossLife => EnemyStats.Mudbell.Health;
+    public static int SmallLife => EnemyStats.SmallCrab.Health;
+    public bool Gallery;
+    public Bolt Shot;
+    internal bool Original => !Gallery && Foes.Length == 1;
+    internal EnemyStats Stats(Foe foe) => Gallery ? EnemyStats.Gloamwing :
+        IsBoss(foe) ? EnemyStats.Mudbell : EnemyStats.SmallCrab;
+
+    internal static Encounter ShootingGallery() => new()
+    {
+        Gallery = true,
+        Foes = new[] { new Foe { Enemy = new(333, 153), Life = EnemyStats.Gloamwing.Health, Attack = 1.1f } }
+    };
     public const float Windup = .58f, Recovery = .64f, PushSeconds = .18f;
     public const float ProtectionSeconds = .32f;
     const float UnshieldedPush = 52, BucklerPush = 40, OakPush = 24;
@@ -16,10 +28,12 @@ public sealed class Encounter
     public float PushTime, Impact, HitStop;
     public int GuardFacing;
     public bool Blocked;
-    public Crab[] Crabs;
+    // Preserve the array key in existing vault saves.
+    [System.Text.Json.Serialization.JsonPropertyName("Crabs")]
+    public Foe[] Foes;
     internal static Encounter Vault() => new()
     {
-        Crabs = new Crab[]
+        Foes = new Foe[]
     {
         new() { Enemy = new(353,153), Life = BossLife },
         new() { Enemy = new(272,92), Life = SmallLife },
@@ -27,16 +41,17 @@ public sealed class Encounter
     }
     };
 
-    internal bool Cleared => Array.TrueForAll(Crabs, crab => crab.Life == 0);
-    internal bool IsBoss(Crab crab) => Crabs.Length == 3 && crab == Crabs[0];
-    internal bool Valid() => Crabs != null && Crabs.Length is 1 or 3 &&
-        Array.TrueForAll(Crabs, crab => crab != null && crab.Valid(IsBoss(crab) ? BossLife : SmallLife)) &&
+    internal bool Cleared => Array.TrueForAll(Foes, crab => crab.Life == 0);
+    internal bool IsBoss(Foe crab) => Foes.Length == 3 && crab == Foes[0];
+    internal bool Valid() => Foes != null && Foes.Length is 1 or 3 && (!Gallery || Foes.Length == 1) &&
+        (Shot == null || (Gallery && Shot.Valid())) &&
+        Array.TrueForAll(Foes, crab => crab != null && crab.Valid(Stats(crab).Health)) &&
         HitStop is >= 0 and <= .08f && GuardFacing is >= 0 and < 8 &&
         PushTime is >= 0 and <= PushSeconds && Push.LengthSquared() <= UnshieldedPush * UnshieldedPush + .01f && Impact is >= 0 and <= ProtectionSeconds;
 
     internal bool Clear(Vector2 p)
     {
-        foreach (var crab in Crabs)
+        foreach (var crab in Foes)
             if (crab.Life > 0 && Vector2.DistanceSquared(p, crab.Enemy) < 20 * 20) return false;
         return true;
     }
@@ -44,26 +59,28 @@ public sealed class Encounter
     internal static bool InArc(Vector2 delta, int facing, float cosine)
     {
         float angle = facing * MathF.PI / 4;
-        return Vector2.Dot(delta, new(MathF.Cos(angle), MathF.Sin(angle))) >= delta.Length() * cosine;
+        return Vector2.Dot(delta, new(MathF.Cos(angle), MathF.Sin(angle))) >= delta.Length() * (cosine - .000001f);
     }
 
     internal void Step(StreetRun hero, Inventory gear, float dt)
     {
         Impact = Math.Max(0, Impact - dt);
-        foreach (var crab in Crabs) UpdateCrab(crab, hero, gear, dt);
-        if (Crabs.Length > 1) Separate(hero.Feet);
+        foreach (var foe in Foes) UpdateFoe(foe, hero, gear, dt);
+        if (Cleared) Shot = null;
+        Shot?.Advance(this, hero, gear, dt);
+        if (!Original) Separate(hero.Feet);
     }
 
     // Keep bodies apart so the smaller claws remain visible around the boss.
     void Separate(Vector2 feet)
     {
-        for (int i = 0; i < Crabs.Length; i++)
+        for (int i = 0; i < Foes.Length; i++)
         {
-            var crab = Crabs[i];
+            var crab = Foes[i];
             if (crab.Life == 0) continue;
             for (int j = 0; j < i; j++)
             {
-                var other = Crabs[j];
+                var other = Foes[j];
                 if (other.Life == 0) continue;
                 var gap = crab.Enemy - other.Enemy;
                 float spacing = IsBoss(other) ? 31 : 24;
@@ -82,53 +99,73 @@ public sealed class Encounter
         }
     }
 
-    void UpdateCrab(Crab crab, StreetRun hero, Inventory gear, float dt)
+    internal void Damage(Foe foe, Vector2 direction, float damage, float push, bool heavy)
     {
-        float speed = IsBoss(crab) || Crabs.Length == 1 ? 49 : 63;
-        crab.Flash = Math.Max(0, crab.Flash - dt);
-        if (crab.Life == 0) return;
-        var delta = crab.Enemy - hero.Feet;
+        foe.Life = Math.Max(0, foe.Life - damage);
+        foe.Flash = .16f;
+        foe.HeavyHit = heavy;
+        HitStop = heavy ? .08f : .03f;
+        var before = foe.Enemy;
+        foe.Enemy = Inside(before + direction * (push * Stats(foe).Knockback));
+        foe.Recoil = foe.Enemy - before;
+    }
+
+    void UpdateFoe(Foe foe, StreetRun hero, Inventory gear, float dt)
+    {
+        float speed = IsBoss(foe) || Foes.Length == 1 ? 49 : 63;
+        foe.Flash = Math.Max(0, foe.Flash - dt);
+        if (foe.Life == 0) return;
+        var delta = foe.Enemy - hero.Feet;
         float distance = delta.Length();
         var direction = distance > .001f ? delta / distance : Vector2.UnitX;
         string weapon = gear.Item(Inventory.WeaponSlot);
         bool axe = weapon == "axe";
         float frame = 23 * hero.SwingProgress;
-        if (!crab.HitThisSwing && weapon != "" && frame >= (axe ? 10 : 8) && frame <= 14 &&
+        if (!foe.HitThisSwing && weapon != "" && frame >= (axe ? 10 : 8) && frame <= 14 &&
             distance <= (axe ? 35 : 39) && InArc(delta, hero.SwingFacing, axe ? .45f : .60f))
         {
-            crab.Life--;
-            crab.HitThisSwing = true;
-            crab.Flash = .16f;
-            crab.HeavyHit = axe;
-            HitStop = axe ? .08f : .03f;
-            var before = crab.Enemy;
-            crab.Enemy = Inside(crab.Enemy + direction * (axe ? 16 : 6));
-            crab.Recoil = crab.Enemy - before;
-            if (crab.Life == 0) return;
-            delta = crab.Enemy - hero.Feet;
+            foe.HitThisSwing = true;
+            Damage(foe, direction, 1, axe ? 16 : 6, axe);
+            if (foe.Life == 0) return;
+            delta = foe.Enemy - hero.Feet;
             distance = delta.Length();
         }
 
-        // Commit to the direction at windup. A sidestep can evade the claw.
-        if (crab.Attack <= 0)
+        if (Gallery)
         {
-            crab.Facing = ((int)MathF.Round(MathF.Atan2(-direction.Y, -direction.X) * 4 / MathF.PI) + 8) % 8;
-            if (distance > Engage) crab.Enemy = Inside(crab.Enemy - direction * Math.Min(distance - Engage, speed * dt));
-            else crab.Attack = Windup + Recovery;
+            foe.Facing = ((int)MathF.Round(MathF.Atan2(-direction.Y, -direction.X) * 4 / MathF.PI) + 8) % 8;
+            if (Shot == null)
+            {
+                foe.Attack = Math.Max(0, foe.Attack - dt);
+                if (foe.Attack == 0)
+                {
+                    Shot = new Bolt { Position = foe.Enemy, Direction = -direction };
+                    foe.Attack = 1.1f;
+                }
+            }
             return;
         }
-        bool beforeContact = crab.Attack > Recovery;
-        crab.Attack = Math.Max(0, crab.Attack - dt);
-        if (!beforeContact || crab.Attack > Recovery || distance > ClawReach || !InArc(-delta, crab.Facing, .65f)) return;
+
+        // Commit to the direction at windup. A sidestep can evade the claw.
+        if (foe.Attack <= 0)
+        {
+            foe.Facing = ((int)MathF.Round(MathF.Atan2(-direction.Y, -direction.X) * 4 / MathF.PI) + 8) % 8;
+            if (distance > Engage) foe.Enemy = Inside(foe.Enemy - direction * Math.Min(distance - Engage, speed * dt));
+            else foe.Attack = Windup + Recovery;
+            return;
+        }
+        bool beforeContact = foe.Attack > Recovery;
+        foe.Attack = Math.Max(0, foe.Attack - dt);
+        if (!beforeContact || foe.Attack > Recovery || distance > ClawReach || !InArc(-delta, foe.Facing, .65f)) return;
         ResolveHit(hero, gear, direction, AttackKind.Melee, 1);
     }
 
     internal enum AttackKind { Melee, Projectile }
 
     // towardSource points from the hero to the attacker or incoming shot.
-    internal void ResolveHit(StreetRun hero, Inventory gear, Vector2 towardSource, AttackKind kind, float hearts)
+    internal bool ResolveHit(StreetRun hero, Inventory gear, Vector2 towardSource, AttackKind kind, float hearts)
     {
-        if (Impact > 0 || hero.Hearts == 0) return;
+        if (Impact > 0 || hero.Hearts == 0) return false;
         string shield = gear.Item(Inventory.ShieldSlot);
         Blocked = hero.SwingTime == 0 && shield != "" && InArc(towardSource, hero.Facing, .7071067f);
         float fraction = !Blocked ? 1 : kind == AttackKind.Projectile ? 0 :
@@ -139,5 +176,6 @@ public sealed class Encounter
         // One impact window prevents overlapping claws from taking three hearts at once.
         float push = !Blocked ? UnshieldedPush : shield == "shield" ? OakPush : BucklerPush;
         hero.ReceiveBlow(-Vector2.Normalize(towardSource) * push, Blocked, hearts * fraction);
+        return Blocked;
     }
 }

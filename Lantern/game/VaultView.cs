@@ -58,16 +58,19 @@ public partial class Street
         if (vault == null) BuildVault();
         frame.BlitRect(vault, new Rect2I(0, 0, 480, 270), Vector2I.Zero);
         var fight = run.Fight;
+        if (fight.Gallery) DrawGallery();
         // Sort a copy so drawing never changes simulation or save order.
-        var order = (Crab[])fight.Crabs.Clone();
+        var order = (Foe[])fight.Foes.Clone();
         Array.Sort(order, (a, b) => a.Enemy.Y.CompareTo(b.Enemy.Y));
         bool painted = false;
         foreach (var crab in order)
         {
             if (!painted && run.Feet.Y < crab.Enemy.Y) { DrawHero(); painted = true; }
-            DrawCrab(crab, fight.IsBoss(crab), order.Length == 1);
+            if (fight.Gallery) DrawGloamwing(crab);
+            else DrawCrab(crab, fight.IsBoss(crab), order.Length == 1);
         }
         if (!painted) DrawHero();
+        if (fight.Shot != null) DrawBolt(fight.Shot);
         if (fight.Impact > 0)
         {
             if (fight.Blocked) GuardArc(fight.GuardFacing, fight.Impact / Encounter.ProtectionSeconds);
@@ -75,7 +78,7 @@ public partial class Street
         }
     }
 
-    void DrawCrab(Crab foe, bool boss, bool original)
+    void DrawCrab(Foe foe, bool boss, bool original)
     {
         int size = boss || original ? 80 : 52;
         // Hold contact on the blade, then catch up to the simulation over 100 ms.
@@ -111,7 +114,7 @@ public partial class Street
             if (boss) Box(left - 3, top - 2, width + 6, 9, "966336");
             Box(left - 1, top, width + 2, 5, "160f1c");
             for (int i = 0; i < foe.Life; i++)
-                Box(left + i * segment, top + 1, segment - 1, 3, foe.Flash > .11f ? "ffffce" : boss ? "ffa947" : "ec584a");
+                Box(left + i * segment, top + 1, Mathf.CeilToInt(Math.Min(1, foe.Life - i) * (segment - 1)), 3, foe.Flash > .11f ? "ffffce" : boss ? "ffa947" : "ec584a");
         }
         if (foe.Flash > 0) HitBurst(x, y - size * 3 / 10, foe.Flash / .16f, foe.HeavyHit);
     }

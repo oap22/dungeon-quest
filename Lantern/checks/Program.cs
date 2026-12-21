@@ -143,3 +143,4 @@ Console.WriteLine("All 15 frontages reachable from spawn through static terrain.
 GearChecks.Run();
 SaveChecks.Run();
 CombatChecks.Run();
+ReflectionChecks.Run();

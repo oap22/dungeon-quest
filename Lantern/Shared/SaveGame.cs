@@ -7,7 +7,7 @@ using System.Text.Json;
 // dialogue and speed profiles come from the current build on load.
 public static class SaveGame
 {
-    const int CurrentVersion = 3;
+    const int CurrentVersion = 4;
     static readonly JsonSerializerOptions Options = new() { WriteIndented = true, IncludeFields = true };
     public sealed record Session(StreetRun Run, Inventory Gear, bool Rain, float Camera, float CameraY);
     internal sealed record Player(Vector2 Feet, int Facing, bool HasKey, bool Open, bool Won,
@@ -57,14 +57,14 @@ public static class SaveGame
                 {
                     using var doc = JsonDocument.Parse(json);
                     var old = doc.RootElement.GetProperty("Hero").GetProperty("Fight");
-                    fight.Crabs = new[] { old.Deserialize<Crab>(Options) };
+                    fight.Foes = new[] { old.Deserialize<Foe>(Options) };
                 }
                 snapshot = snapshot with { Version = CurrentVersion };
             }
         }
         catch (JsonException e) { throw new InvalidDataException("Unreadable save.", e); }
         // Version two stored whole hearts, which read exactly as floats.
-        if (snapshot?.Version == 2) snapshot = snapshot with { Version = CurrentVersion };
+        if (snapshot?.Version is 2 or 3) snapshot = snapshot with { Version = CurrentVersion };
         Validate(snapshot);
         var town = RestoreTown(snapshot.Town);
         var run = new StreetRun(town);
