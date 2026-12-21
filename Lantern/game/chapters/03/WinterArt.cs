@@ -92,7 +92,7 @@ public partial class Room
                 int a=65+(int)((j*47+clock*98)%345),b=55+(int)((j*19+clock*41)%175);
                 if(!t.Warm(new(a,b)))Box(a,b,5,1,"ebffff");
             }
-            Box(169,236,142,5,"182139");Box(170,237,(int)(140*(1-progress)),3,"9cf0ff");
+            Box(169,Foot(236),142,5,"182139");Box(170,Foot(237),(int)(140*(1-progress)),3,"9cf0ff");
         }
     }
 }

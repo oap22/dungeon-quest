@@ -5,7 +5,7 @@ using System.Collections.Generic;
 public static class ItemIcons
 {
     static readonly Dictionary<string, Image> Cache = new();
-    public static void Draw(Image image, string id, int x, int y)
+    public static void Draw(Canvas image, string id, int x, int y)
     {
         if (!Cache.TryGetValue(id, out var icon)) Cache[id] = icon = Build(id);
         image.BlendRect(icon, new Rect2I(0, 0, 24, 24), new(x - 12, y - 12));

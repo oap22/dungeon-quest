@@ -31,6 +31,6 @@ public partial class Room
         else DrawCourt(trial,foes);
         if(trial.Window>0)Ring(foes[0].Enemy,34,"fff5ac");
         for(int i=0;i<trial.Tier+1;i++)Diamond(117+i*10,251,"bd7ed8");
-        Box(150,249,180,6,"24132a");Box(151,250,(int)(178*foes[0].Life/(8+trial.Tier)),4,glow);
+        Box(150,Foot(249),180,6,"24132a");Box(151,Foot(250),(int)(178*foes[0].Life/(8+trial.Tier)),4,glow);
     }
 }

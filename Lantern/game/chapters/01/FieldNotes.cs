@@ -167,12 +167,12 @@ public partial class Room
     {
         // Only the area being visited. Interiors use their visible room.
         bool bridge=visit.Map==Visit.Place.Bridge,green=visit.Map==Visit.Place.Green;
-        Image source=green?art["meadow"]:bridge?art["river"]:frame;
+        Image source=green?art["meadow"]:bridge?art["river"]:frame.Image;
         areaMap=source.GetRegion(new Rect2I(Vector2I.Zero,source.GetSize()));
         if(bridge)foreach(string key in terrain.Skip(1).Append("shade").Append("yard"))
             areaMap.BlendRect(art[key],new Rect2I(Vector2I.Zero,art[key].GetSize()),Vector2I.Zero);
         Vector2 feet=visit.Map==Visit.Place.Mill?new(visit.Mill.X,visit.Mill.Y):new(visit.Feet.X,visit.Feet.Y);
-        if(!green && !bridge)feet-=new Vector2(cx,cy);
+        if(!green && !bridge)feet-=new Vector2(cx+View.Left,cy+View.Top);
         float scale=Math.Min(235f/source.GetWidth(),144f/source.GetHeight());
         Vector2I size=(Vector2I)((Vector2)source.GetSize()*scale);
         areaMap.Resize(size.X,size.Y,Image.Interpolation.Nearest);

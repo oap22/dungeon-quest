@@ -8,7 +8,7 @@ partial class Mill
     readonly MillRoute route;
     readonly Visit owner;
     readonly Action<int,int> drawHero;
-    Image vault, gallery;
+    Canvas vault, gallery;
     Image Art(string file)
     {
         if (art.TryGetValue(file,out var cached)) return cached;
@@ -39,7 +39,7 @@ partial class Mill
 
     WetBoots boots;
 
-    void Outside(Image img, int f)
+    void Outside(Canvas img, int f)
     {
         int wheel=owner.AldrenFallen?f:f/4;
         img.BlitRect(Art("mill/wheel"), new Rect2I(wheel/2%16*144,wheel/32%12*150,144,150), new(52,40));
@@ -90,7 +90,7 @@ partial class Mill
         }
     }
 
-    void Lift(Image img, int tick, int f)
+    void Lift(Canvas img, int tick, int f)
     {
         if (tick<14) return;
         float level = Mathf.SmoothStep(0,1,Math.Clamp((tick-14)/40f,0,1));
@@ -147,7 +147,7 @@ partial class Mill
         }
     }
 
-    void Cellar(Image img,int f)
+    void Cellar(Canvas img,int f)
     {
         int drain = route.Drain;
         // Drop the upstream gate before exposing the wet causeway.
@@ -180,7 +180,7 @@ partial class Mill
         if (!route.Map) Stamp("map",354,116);
     }
 
-    void Dust(Image img, int tick)
+    void Dust(Canvas img, int tick)
     {
         var light=Art("mill/shafts");
         double angle=Math.Tau*(tick%192)/192;
@@ -216,13 +216,17 @@ partial class Mill
         }
     }
 
-    Image Ground()
+    void Ground(Canvas img)
     {
-        if(route.Room<2)return Art(route.Room switch {-1=>"mill/approach",0=>"mill/entry",_=>"mill/cellar"});
+        var all=new Rect2I(0,0,480,270);
+        if(route.Room<2){
+            img.BlitRect(Art(route.Room switch {-1=>"mill/approach",0=>"mill/entry",_=>"mill/cellar"}),all,Vector2I.Zero);
+            return;
+        }
         if(vault==null){
-            vault=Image.CreateEmpty(480,270,false,Image.Format.Rgba8);
+            vault=new(480,270);
             SanctuaryArt.Vault(vault,Art("court"));
-            gallery=(Image)vault.Duplicate();
+            gallery=vault.Duplicate();
             SanctuaryArt.Gallery(gallery);
             // The Vault arch is open. The Gallery portcullis stays shut.
             vault.FillRect(new(223,36,35,31),new Color("121326"));
@@ -231,13 +235,14 @@ partial class Mill
                 foreach(var floor in new[]{vault,gallery})floor.FillRect(step,new Color("796750"));
             }
         }
-        return route.Room==2?vault:gallery;
+        img.BlitRect(route.Room==2?vault:gallery,all,Vector2I.Zero);
     }
 
-    public void Render(Image img)
+    public void Render(Canvas img)
     {
         int f=route.Frame,px=route.X,py=route.Y;
-        img.BlitRect(Ground(),new(0,0,480,270),Vector2I.Zero);
+        img.Fill(new Color("0b0d17"));
+        Ground(img);
         if (route.Room==-1) Outside(img,f);
         if (route.Room==1) Cellar(img,f);
         if (route.Room==0)

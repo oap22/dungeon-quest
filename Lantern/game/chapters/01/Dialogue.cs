@@ -36,7 +36,7 @@ public partial class Room
         return w;
     }
     void Label(string s,int x,int y,string color="type")=>PrintOn(frame,s,x,y,color);
-    void PrintOn(Image target,string s,int x,int y,string color)
+    void PrintOn(Canvas target,string s,int x,int y,string color)
     {
         foreach(char c in s){
             if(c==' '){x+=4;continue;}
@@ -78,7 +78,7 @@ public partial class Room
         }
         return lines;
     }
-    void Box(int x,int y,int w,int h,string hex)=>frame.FillRect(new(x,y,w,h),new Color(hex));
+    void Box(int x,int y,int w,int h,string hex)=>frame.FillRect(new(x,y,w,h),Canvas.Ink(hex));
     void Panel(int top,int height,int inset=0)
     {
         // Crop the middle, keeping both ornate ends at native pixel scale.
@@ -91,7 +91,7 @@ public partial class Room
         for(int i=cap;i<height-cap;i++)Strip(33,top+i,1);
         Strip(68-cap,top+height-cap,cap+2);
     }
-    void Portrait(string name,int x,int y,Image target=null)
+    void Portrait(string name,int x,int y,Canvas target=null)
     {
         target??=frame;
         string id=name switch {
@@ -141,15 +141,15 @@ public partial class Room
         const int left=132,right=396,inset=46;
         string name=speaker.ToUpperInvariant();
         if(horizontal && Width(name)<=54 && Width(text)<=246 && options.All(o=>Width(o.Text)<=130)){
-            speechBounds=new(68,212,344,52);
-            Panel(212,52,inset);
-            Label(name,84,221,"gold");
-            Label(text,145,221);
+            speechBounds=new(68,Foot(212),344,52);
+            Panel(Foot(212),52,inset);
+            Label(name,84,Foot(221),"gold");
+            Label(text,145,Foot(221));
             for(int i=0;i<2;i++){
                 int x=85+i*154;
-                answers.Add((new(x-3,237,142,14),i));
-                if(selected==i)Box(x-3,237,142,14,"f5c779");
-                Label(options[i].Text,x+6,240,selected==i?"dark":"type");
+                answers.Add((new(x-3,Foot(237),142,14),i));
+                if(selected==i)Box(x-3,Foot(237),142,14,"f5c779");
+                Label(options[i].Text,x+6,Foot(240),selected==i?"dark":"type");
             }
             return;
         }
@@ -173,8 +173,8 @@ public partial class Room
         int count=Math.Min(ChoiceRows,choices.Count);
         int first=Math.Min(focus,choices.Count-count);
         int h=36+Math.Max(2,visible.Length)*13+(count>0?5+count*15:0);
-        int top=visit.InShop && visit.Map!=Visit.Place.Store?265-h:259-h;
-        if(options.Length==0 && (visit.Map==Visit.Place.Mill?visit.Shrine?.Stag.Enemy.Y:visit.Feet.Y-cy)>top+9 && visit.Scene!=Visit.Beat.Arrival)top=10;
+        int top=visit.InShop && visit.Map!=Visit.Place.Store?Foot(265)-h:Foot(259)-h;
+        if(options.Length==0 && (visit.Map==Visit.Place.Mill?visit.Shrine?.Stag.Enemy.Y:visit.Feet.Y-cy)>top+9 && visit.Scene!=Visit.Beat.Arrival)top=Head(10);
         speechBounds=new(68,top,344,h);
         Panel(top,h,inset);
         if(speaker=="Aldren")AldrenPortrait(left-31,top+31);
@@ -206,7 +206,7 @@ public partial class Room
     }
     void DialogueMouse(InputEventMouseButton mouse)
     {
-        var p=(Vector2I)mouse.Position;
+        var p=Pointer(mouse);
         if(!speechBounds.HasPoint(p))return;
         if(mouse.ButtonIndex is MouseButton.WheelDown or MouseButton.WheelUp){
             int step=mouse.ButtonIndex==MouseButton.WheelDown?1:-1;

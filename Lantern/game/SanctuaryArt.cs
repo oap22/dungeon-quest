@@ -3,7 +3,7 @@ using Godot;
 
 static class SanctuaryArt
 {
-    public static void Vault(Image frame,Image court)
+    public static void Vault(Canvas frame,Image court)
     {
         void Box(int x,int y,int w,int h,string color)=>frame.FillRect(new(x,y,w,h),Color.FromHtml(color));
 
@@ -36,7 +36,7 @@ static class SanctuaryArt
         for (int i = 0; i < 3; i++) Box(215 - i * 4, 67 + i * 3, 50 + i * 8, 2, stone[2 - i]);
     }
 
-    public static void Gallery(Image frame)
+    public static void Gallery(Canvas frame)
     {
         void Box(int x,int y,int w,int h,string color)=>frame.FillRect(new(x,y,w,h),Color.FromHtml(color));
             // Cool stone and an inlaid brass compass mark the reflection room.

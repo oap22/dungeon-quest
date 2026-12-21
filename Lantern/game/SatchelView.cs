@@ -3,7 +3,7 @@ using Godot;
 public abstract partial class SatchelScreen
 {
     readonly Image timber = BoardArt.Paint();
-    protected readonly Image board = Image.CreateEmpty(480, 270, false, Image.Format.Rgba8);
+    protected readonly Canvas board = new(480, 270);
     const float OpenSeconds = .32f;
     const float CloseSeconds = .24f;
     float openness;
@@ -15,7 +15,7 @@ public abstract partial class SatchelScreen
         openness = Mathf.MoveToward(openness, closing ? 0 : 1, dt / (closing ? CloseSeconds : OpenSeconds));
         // Smooth acceleration, then snap the whole board to the same pixel grid.
         float ease = openness * openness * (3 - 2 * openness);
-        boardY = Mathf.RoundToInt(262 * (1 - ease));
+        boardY = Mathf.RoundToInt((View.Bottom - 8) * (1 - ease));
         if (closing && openness == 0)
         {
             closing = paused = false;
@@ -24,7 +24,7 @@ public abstract partial class SatchelScreen
         }
     }
 
-    protected void Ink(Rect2I rect, string color) => board.FillRect(rect, Color.FromHtml(color));
+    protected void Ink(Rect2I rect, string color) => board.FillRect(rect, Canvas.Ink(color));
     protected void Rim(Rect2I rect, string color, string fill)
     {
         Ink(rect, color); Ink(rect.Grow(-1), fill);

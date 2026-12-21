@@ -42,7 +42,7 @@ public sealed partial class Visit
     internal bool Available=>!Challenge.Sealed && Chamber.Object!="" && !Has(Chamber.Object) && Hero.Fight.Cleared;
     internal bool Unlocked(Hall h)=>h.Requires=="" || h.Requires.Split('|').All(Has);
     internal static readonly Vector2 Plinth=new(240,131);
-    internal static Vector2 FloorPoint(Vector2 p)=>Vector2.Clamp(p,new(64,56),new(416,233));
+    internal static Vector2 FloorPoint(Vector2 p)=>Vector2.Clamp(p,new(Arena.Left,Arena.Top),new(Arena.Right,Arena.Bottom));
     internal Trial Challenge {get;private set;}
     internal string RoomPrompt=>Challenge?.Prompt is {Length:>0} prompt?prompt:
         Available && Vector2.Distance(Feet,Plinth)<34?Chamber.Gear=="trident"?"Abyssal Trident":Chamber.Object:"";
@@ -154,7 +154,7 @@ public sealed partial class Visit
                 chambers[key].Hall.Enemy!="Knight" && chambers[key].Hall.Gear=="");
             RestAtInn();
             Revival=3;
-            ToDistrict(Key(site,site.Rooms[0]),new(240,205),"n");
+            ToDistrict(Key(site,site.Rooms[0]),new(240,Arena.Bottom-28),"n");
             return;
         }
         if(Locked)return;
@@ -165,12 +165,12 @@ public sealed partial class Visit
                 ToDistrict(id,point,facing);
         }
         if(Math.Abs(Feet.X-240)<29){
-            if(input.Y<0 && Feet.Y<=59)Door(Current.North,new(240,211),"n");
-            if(input.Y>0 && Feet.Y>=230)Door(Current.South,new(240,79),"s");
+            if(input.Y<0 && Feet.Y<=Arena.Top+3)Door(Current.North,new(240,Arena.Bottom-22),"n");
+            if(input.Y>0 && Feet.Y>=Arena.Bottom-3)Door(Current.South,new(240,Arena.Top+23),"s");
         }
         if(Math.Abs(Feet.Y-145)<26){
-            if(input.X<0 && Feet.X<=67)Door(Current.West,new(392,145),"w");
-            if(input.X>0 && Feet.X>=413)Door(Current.East,new(88,145),"e");
+            if(input.X<0 && Feet.X<=Arena.Left+3)Door(Current.West,new(Arena.Right-24,145),"w");
+            if(input.X>0 && Feet.X>=Arena.Right-3)Door(Current.East,new(Arena.Left+24,145),"e");
         }
     }
 }

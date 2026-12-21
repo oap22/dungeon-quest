@@ -55,7 +55,7 @@ public partial class Street
     void CheckMenu()
     {
         void Press(JoyButton button) => _Input(new InputEventJoypadButton { ButtonIndex = button, Pressed = true });
-        void Click(Rect2I rect) => _Input(new InputEventMouseButton { Position = rect.GetCenter(), ButtonIndex = MouseButton.Left, Pressed = true });
+        void Click(Rect2I rect) => _Input(new InputEventMouseButton { Position = rect.GetCenter() - Canvas.Window.Position, ButtonIndex = MouseButton.Left, Pressed = true });
         void Expect(bool condition, string action)
         {
             if (!condition) throw new Exception("Menu check failed at " + action + ": " + notice);

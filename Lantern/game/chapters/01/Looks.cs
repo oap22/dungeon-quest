@@ -1,0 +1,91 @@
+using Godot;
+using System;
+using System.IO;
+using System.Linq;
+using V=System.Numerics.Vector2;
+
+// Fast art review. Draws named places without playing through the story.
+// LANTERN_LOOK="outdir place[@x,y][+seconds][=label] ..."
+// Places: Bridge Green Inn Store Apothecary Bakery Riverside Mill:3, a district
+// such as deepwood, a hall such as mines/3. Add ! to start the hall's fight.
+// LANTERN_LOOK_SAVE names the save that supplies story progress.
+public partial class Room
+{
+    void Look(string request)
+    {
+        var words=request.Split(' ',StringSplitOptions.RemoveEmptyEntries);
+        string save=File.ReadAllText(OS.GetEnvironment("LANTERN_LOOK_SAVE"));
+        var sheet=new Canvas(View.Width*2,View.Height*((words.Length)/2));
+        for(int i=1;i<words.Length;i++){
+            string word=words[i],label=null;
+            float seconds=0;
+            V? at=null;
+            if(word.Split('=') is {Length:2} named){word=named[0];label=named[1];}
+            if(word.Split('+') is {Length:2} timed){word=timed[0];seconds=float.Parse(timed[1]);}
+            if(word.Split('@') is {Length:2} placed){
+                word=placed[0];
+                var p=placed[1].Split(',');
+                at=new(float.Parse(p[0]),float.Parse(p[1]));
+            }
+            visit=Visit.Peek(save,word.TrimEnd('!'),at,word.EndsWith('!'));
+            mill=null;titleActive=false;clock=7;
+            for(float t=0;t<seconds;t+=1f/60){
+                visit.Hero.ChangeHealth(3);
+                StepPlayer(1f/60,V.Zero,V.Zero);
+                clock+=1f/60;
+            }
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            Render();
+            double first=watch.Elapsed.TotalMilliseconds;
+            watch.Restart();
+            for(int j=0;j<10;j++)Render();
+            label??=words[i].Replace('/','-').Replace(':','-').TrimEnd('!');
+            GD.Print($"{label} first {first:F1} ms, then {watch.Elapsed.TotalMilliseconds/10:F2} ms");
+            frame.SavePng(Path.Combine(words[0],label+".png"));
+            sheet.BlitRect(frame,Canvas.Window,new((i-1)%2*View.Width,(i-1)/2*View.Height));
+        }
+        sheet.SavePng(Path.Combine(words[0],"sheet.png"));
+        GetTree().Quit();
+    }
+}
+
+public sealed partial class Visit
+{
+    internal static Visit Peek(string save,string name,V? at,bool fight)
+    {
+        var v=Resume(save);
+        v.Facing="s";
+        v.Progress.Area="crossroads"; // The road home always passes here.
+        if(name.StartsWith("Mill")){
+            v.Map=Place.Mill;
+            v.Mill.Restore(new(int.Parse(name.Split(':')[1]),(int)(at?.X??240),(int)(at?.Y??200),111,72,true));
+            v.EnterMillRoom();
+            v.Follow(1);
+            return v;
+        }
+        if(Enum.TryParse<Place>(name,out var place)){
+            v.Map=place;
+            v.Feet=at??place switch {
+                Place.Bridge=>new(544,240),Place.Green=>new(385,330),Place.Inn=>new(240,250),
+                Place.Riverside=>new(RiverCenter(900)+70,900),_=>new(240,200)};
+            v.Follow(1);
+            if(place==Place.Riverside)v.EnterRiver();
+            return v;
+        }
+        v.Map=Place.Country;
+        v.Progress.Area=name;
+        v.Progress.Visited.Add(name);
+        if(v.Chamber!=null){
+            if(fight)v.Progress.Clears.Remove(name);
+            else v.Progress.Clears.Add(name);
+            v.Feet=at??new(240,215);
+            v.EnterHall();
+            return v;
+        }
+        v.Feet=at??new(410,260);
+        v.Hero.EnterEncounter(null,v.Feet,Array.IndexOf(Directions,v.Facing));
+        v.EnterPatrol();
+        v.Follow(1);
+        return v;
+    }
+}

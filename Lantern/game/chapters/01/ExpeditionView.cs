@@ -9,14 +9,14 @@ public partial class Room
     partial void FourthDetails();
     partial void FifthDetails();
     partial void SecretDetails();
-    Image hallLight;
+    Canvas hallLight;
     string lightSource;
     void LightMasonry()
     {
         string door=visit.Temple.Door;
         if(lightSource!=door){
             lightSource=door;
-            hallLight??=Image.CreateEmpty(480,270,false,Image.Format.Rgba8);
+            hallLight??=new();
             var tint=new Color(door switch{
                 "grove" or "thorncourt"=>"97d68a",
                 "undertow" or "blackwake"=>"6cd1cc",
@@ -26,20 +26,20 @@ public partial class Room
             });
             var shade=new Color("0f1020");
             var grain=new Random(172);
-            for(int y=0;y<270;y++)for(int x=0;x<480;x++){
-                float edge=Math.Min(Math.Min(x,479-x),Math.Min(y,269-y));
+            for(int y=View.Top;y<View.Bottom;y++)for(int x=View.Left;x<View.Right;x++){
+                float edge=Math.Min(Math.Min(x-View.Left,View.Right-1-x),Math.Min(y-View.Top,View.Bottom-1-y));
                 float recess=Math.Max(0,1-Math.Abs(edge-52)/23);
-                float beam=(x+y*.29f-156)/34;
-                float strength=Math.Max(0,1-beam*beam)*Math.Max(0,1-y/196f);
+                float beam=(x-y*.29f-104)/40;
+                float strength=Math.Max(0,1-beam*beam)*Math.Max(0,1-y/230f);
                 var pixel=strength>0?tint:shade;
                 pixel.A=(float)grain.NextDouble()*.042f+(strength>0?.17f*strength:.34f*recess);
                 hallLight.SetPixel(x,y,pixel);
             }
         }
-        frame.BlendRect(hallLight,new(0,0,480,270),Vector2I.Zero);
+        frame.Blend(hallLight);
         for(int i=0;i<18;i++){
             int y=48+(i*37+(int)(clock*4))%103;
-            if(Math.Sin(clock+i)>.2)Box(143-y*3/10+(i*17)%27,y,1,1,"b39b76");
+            if(Math.Sin(clock+i)>.2)Box(117+y*3/10+(i*17)%27,y,1,1,"b39b76");
         }
     }
 
@@ -49,15 +49,15 @@ public partial class Room
         bool wood=visit.Temple.Door=="grove";
         frame.Fill(new Color(wood?"101826":"190f1e"));
         var random=new Random(hall.X*73+hall.Y*971);
-        for(int y=35;y<260;y+=15)for(int x=42+(y%2)*12;x<425;x+=25){
+        for(int y=Arena.Top-20;y<Arena.Bottom+24;y+=15)for(int x=Arena.Left-22+(y%2)*12;x<Arena.Right+10;x+=25){
             Box(x,y,25,15,wood?"203338":"291e30");
             Box(x+1,y+1,24,12,wood?random.Next(2)==0?"405451":"425953":random.Next(2)==0?"564048":"483440");
             Box(x+1,y+1,23,1,wood?"647564":"785450");
             for(int j=0;j<4;j++)Box(x+random.Next(21),y+random.Next(3,12),3,1,wood?"364743":"3b2b37");
         }
         for(int side=0;side<2;side++){
-            int x=side==0?28:417;
-            for(int y=0;y<270;y+=18){
+            int x=side==0?Arena.Left-36:Arena.Right+1;
+            for(int y=View.Top;y<View.Bottom;y+=18){
                 Box(x,y,36,17,"201e2b");
                 Box(x+3,y,29,14,wood?"3b4745":"563844");
                 Box(x+4,y,25,2,wood?"798266":"99614b");
@@ -65,8 +65,8 @@ public partial class Room
                 if(wood)Oval(x+15+(int)(Math.Sin(y)*12),y,11,9,"245044");
                 else Box(x+16,y,4,18,"ce6939");
             }
-            for(int i=0;i<12;i++){
-                int a=32+i*36,b=side==0?12:235;
+            for(int a=Arena.Left-32;a<Arena.Right+32;a+=36){
+                int b=side==0?Arena.Top-44:Arena.Bottom+2;
                 Box(a,b,36,34,"171a27");
                 Box(a+1,b+2,33,26,wood?"3b4642":"533944");
                 Box(a+2,b+2,32,3,wood?"7d8661":"a26951");
@@ -87,10 +87,10 @@ public partial class Room
             }
             if(!open){Box(x+w/2-6,y+h/2-8,12,15,"2c1f26");Box(x+w/2-4,y+h/2-3,8,8,"d8aa5e");}
         }
-        Passage(visit.Current.West,24,120,41,50);
-        Passage(visit.Current.East,416,120,41,50);
-        Passage(visit.Current.North,213,4,54,52);
-        Passage(visit.Current.South,213,233,54,36);
+        Passage(visit.Current.West,Arena.Left-40,120,41,50);
+        Passage(visit.Current.East,Arena.Right,120,41,50);
+        Passage(visit.Current.North,213,Arena.Top-52,54,52);
+        Passage(visit.Current.South,213,Arena.Bottom,54,36);
         RiverDetails();
         ThirdDetails();
         FourthDetails();
@@ -120,7 +120,7 @@ public partial class Room
         }
         DrawHealth();
         int width=Width(hall.Name);
-        Box(234-width/2,6,width+12,15,"191423");
-        Label(hall.Name,240-width/2,10,"gold");
+        Box(234-width/2,Head(6),width+12,15,"191423");
+        Label(hall.Name,240-width/2,Head(10),"gold");
     }
 }

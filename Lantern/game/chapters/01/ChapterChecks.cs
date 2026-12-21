@@ -28,7 +28,7 @@ public partial class Room
         Press(JoyButton.B);
         Expect(!choosingSlot && rows[selection].Action==Choice.Load,"back");
         Press(JoyButton.A);
-        _Input(new InputEventMouseButton{Position=new(111,RowY(0)),ButtonIndex=MouseButton.Left,Pressed=true});
+        _Input(new InputEventMouseButton{Position=new Vector2(111,RowY(0))-Canvas.Window.Position,ButtonIndex=MouseButton.Left,Pressed=true});
         Expect(visit.Feet.X==x,"mouse load");
         AdvanceTitle(1.2f);
         OpenTitle();
@@ -126,7 +126,7 @@ public partial class Room
             _Process(paused?.35:0);
         }
         void Mouse(int x,int y,MouseButton button=MouseButton.Left){
-            _Input(new InputEventMouseButton{Position=new(x,y),Pressed=true,ButtonIndex=button});
+            _Input(new InputEventMouseButton{Position=new Vector2(x,y)-Canvas.Window.Position,Pressed=true,ButtonIndex=button});
             _Process(0);
         }
         void PressKey(Key key){
@@ -210,7 +210,7 @@ public partial class Room
             }
         }
         Check(visit.Map==Visit.Place.Inn && visit.Scene==Visit.Beat.Wave && visit.Time==0
-            && visit.Darkness==0 && visit.Camera==V.Zero,"wave starts after fade");
+            && visit.Darkness==0 && visit.Camera==Visit.WaveCamera,"wave starts after fade");
         Tick(34,V.UnitY);Shot("wave");
         Check(visit.Scene==Visit.Beat.Wave && visit.Feet.Y==254,"wait for Bram");
         Tick(90);Shot("walk-up");
@@ -228,7 +228,7 @@ public partial class Room
         Tick(1,default,true);
         Check(visit.Scene==Visit.Beat.Look && visit.Line=="","pan after Bram");
         Tick(40,V.UnitX);
-        Check(visit.Camera.X>bar.X && visit.Camera.X<192 && visit.Feet==atBar,"pan across tavern");
+        Check(visit.Camera.X>bar.X && visit.Camera.X<Visit.WindowCamera.X && visit.Feet==atBar,"pan across tavern");
         Shot("pan-out");
         Button(JoyButton.Start);
         var pausedCamera=visit.Camera;
@@ -236,14 +236,14 @@ public partial class Room
         Check(paused && visit.Camera==pausedCamera,"pause pan");
         Button(JoyButton.B);
         Tick(55,V.UnitX);
-        Check(visit.Scene==Visit.Beat.Hold && visit.Camera==new V(192,0) && !visit.CanSave,"hold at window");
+        Check(visit.Scene==Visit.Beat.Hold && visit.Camera==Visit.WindowCamera && !visit.CanSave,"hold at window");
         Shot("window");
-        for(int y=59;y<=62;y++)for(int x=407;x<=409;x++)
-            Check(frame.GetPixel(x,y).ToHtml(false)=="060713","hood visible at window");
+        for(int y=59;y<=62;y++)for(int x=599;x<=601;x++)
+            Check(frame.GetPixel(x-cx,y-cy).ToHtml(false)=="060713","hood visible at window");
         Tick(80,V.UnitX);
         Check(visit.Scene==Visit.Beat.Hold,"let the shot linger");
         Tick(50,V.UnitX);Shot("pan-back");
-        Check(visit.Scene==Visit.Beat.Return && visit.Camera.X>bar.X && visit.Camera.X<192,"pan back");
+        Check(visit.Scene==Visit.Beat.Return && visit.Camera.X>bar.X && visit.Camera.X<Visit.WindowCamera.X,"pan back");
         Finish();Shot("bar-return");
         Check(visit.Camera==bar && visit.Feet==atBar && visit.Target=="Bram","return control at bar");
         Tick(1,default,true);Tick(1,default,true);
@@ -308,7 +308,7 @@ public partial class Room
         Button(JoyButton.DpadLeft);Tick(1,default,false);
         Check(visit.Selected==0,"return to loaf");
         Shot("counter");
-        Mouse(128,243);
+        Mouse(128,Foot(243));
         Check(visit.HandingBread && visit.Bread==1,"bakery handoff");
         Shot("bread-handoff");Finish();Leave();
         Check(visit.Heard.Count==4 && visit.Heard.Contains(Visit.Lead.Flour),"bakery clue recorded once");
@@ -318,7 +318,7 @@ public partial class Room
         Walk(586,350);Walk(385,350);Walk(385,524);Walk(209,524);Shop("General store",240,168);
         Tick(1,default,true);Shot("Oswin");
         Check(visit.Options.Length==3,"merchant options");
-        Mouse(187,207);Finish();Check(!visit.Armed,"chat only");
+        Mouse(187,Foot(207));Finish();Check(!visit.Armed,"chat only");
         Tick(1,default,true);Button(JoyButton.DpadUp);Button(JoyButton.A);
         Check(!visit.Locked && !visit.Armed,"leave conversation");
         Tick(1,default,true);Button(JoyButton.DpadDown);Button(JoyButton.A);

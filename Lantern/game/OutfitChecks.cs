@@ -130,7 +130,7 @@ public partial class Street
         string[] shields={"shield","buckler","rusty-shield","sunmirror","greatshield"};
         string[] clothes={"cloak","tunic","armor"};
         const int cellW=88,cellH=70,cols=5;
-        using var board=Image.CreateEmpty(cols*cellW,5*cellH,false,Image.Format.Rgba8);
+        var board=new Canvas(cols*cellW,5*cellH);
         board.Fill(Color.FromHtml("263044"));
         var model=new Outfit();
         Inventory Fresh(){var g=new Inventory();Array.Fill(g.Slots,"");return g;}

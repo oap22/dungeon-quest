@@ -32,7 +32,7 @@ public partial class Room
             landscape=section.Terrain(visit,art["tree"],art["meadow"]);
             landscapeState=state;
         }
-        frame.BlitRect(landscape,new(cx,cy,480,270),Vector2I.Zero);
+        frame.Show(landscape,cx,cy);
         if(visit.Progress.Area=="crossroads"){
             if(visit.ClosedPass){
                 for(int i=0;i<12;i++){
@@ -105,7 +105,7 @@ public partial class Room
         Sprinkle(false);
         DrawHealth();
         int width=Width(district.Name);
-        Box(234-width/2,8,width+12,16,"1c1726");
-        Label(district.Name,240-width/2,12,"gold");
+        Box(234-width/2,Head(8),width+12,16,"1c1726");
+        Label(district.Name,240-width/2,Head(12),"gold");
     }
 }

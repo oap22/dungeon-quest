@@ -21,7 +21,7 @@ public partial class Room
                 }
                 Stag(shrine);
             }
-            if(visit.NearSpring)Label("A / E    Take the Relic of Spring",160,244);
+            if(visit.NearSpring)Label("A / E    Take the Relic of Spring",160,Foot(244));
         }
         if(visit.Map==Visit.Place.Mill && visit.Mill.Room is 3 or 4 && fight.Cleared)
             Box(224,35,33,32,"141225");
@@ -44,7 +44,7 @@ public partial class Room
             float recoil=Math.Clamp((foe.Flash-.06f)/.1f,0,1);
             var feet=foe.Enemy-foe.Recoil*recoil*recoil;
             int px=(int)feet.X-ox,py=(int)feet.Y-oy;
-            if(px<0 || px>=480 || py<0 || py>=320)continue;
+            if(px<View.Left-40 || px>=View.Right+40 || py<View.Top || py>=View.Bottom+60)continue;
             for(int j=-3;j<=3;j++){
                 int width=(boss?16:10)-Math.Abs(j)*2;
                 Box(px-width,py+j,2*width,1,"121426");
@@ -59,7 +59,7 @@ public partial class Room
             int rise=wing?size*4/5+(int)(2*Math.Sin(clock*8)):size*4/5;
             Stamp(id,px-size/2,py-rise,new(pose*size,(foe.Facing+2)%8*size,size,size));
             int widthBar=boss?120:wing?44:22;
-            int left=(boss?240:px)-widthBar/2,top=boss?29:py-rise+4;
+            int left=(boss?240:px)-widthBar/2,top=boss?Head(29):py-rise+4;
             Box(left-1,top-1,widthBar+2,5,"1c101b");
             Box(left,top,(int)Math.Ceiling(widthBar*foe.Life/(small?3:fight.Stats(foe).Health)),3,
                 foe.Flash>0?"ffffbf":boss?"efa549":"f36e54");
@@ -88,23 +88,23 @@ public partial class Room
     void DrawHealth()
     {
         for(int i=0;i<StreetRun.MaxHearts;i++){
-            int x=12+15*i;
+            int x=View.Left+12+15*i;
             float fill=Math.Clamp(visit.Hero.Hearts-i,0,1);
             for(int row=0;row<10;row++){
                 int inset=row<2?1:Math.Max(0,row-4);
                 for(int j=inset;j<12-inset;j++){
                     if(row<2 && j is 5 or 6)continue;
                     bool edge=j==inset || j==11-inset || row==0;
-                    Box(x+j,12+row,1,1,edge?"34172a":j<fill*12?(row<3?"ffb18a":"da344d"):"68556a");
+                    Box(x+j,Head(12)+row,1,1,edge?"34172a":j<fill*12?(row<3?"ffb18a":"da344d"):"68556a");
                 }
             }
         }
         if(visit.Revival>0){
             const string whisper="A whisper draws you back.";
             int width=Width(whisper);
-            Box(225-width/2,23,width+30,23,"160f21");
-            Box(230-width/2,24,width+20,1,"89435e");
-            Label(whisper,240-width/2,30,"gold");
+            Box(225-width/2,Head(23),width+30,23,"160f21");
+            Box(230-width/2,Head(24),width+20,1,"89435e");
+            Label(whisper,240-width/2,Head(30),"gold");
         }
     }
 }

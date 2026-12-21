@@ -114,7 +114,7 @@ public partial class Room
         float bow=phase==Sanctuary.Move.Bow?1-s.Time/Sanctuary.BowSeconds:free?1:0;
         if(release>0)ReturnSpring(x,y,release);
         if(release>=.48f)return;
-        using var backdrop=release>0?frame.GetRegion(new(0,0,480,270)):null;
+        var backdrop=release>0?frame.Duplicate():null;
         float rear=phase==Sanctuary.Move.Rear?Math.Clamp(s.Time*5,0,1)*Math.Clamp((1.1f-s.Time)*4,0,1):0;
         int bob=(int)(2*Math.Sin(clock*4)-rear*12+9*s.Dust/.7f);
         int h=y-47+bob+(int)(17*Math.Sin(bow*1.8f))+(phase==Sanctuary.Move.Stunned?15:0);
@@ -156,17 +156,17 @@ public partial class Room
         SpringRoots(s,true);
         if(backdrop!=null){
             // Let light pass through the stag from the hooves up to the antlers.
-            for(int j=Math.Max(0,y-93);j<=Math.Min(y+7,269);j++)
-                for(int i=Math.Max(0,x-53);i<=Math.Min(479,x+53);i++){
+            for(int j=y-93;j<=y+7;j++)
+                for(int i=x-53;i<=x+53;i++){
                     float fleck=(i*71+j*13+i*j)%29/29f;
                     if(release*250>y-j+fleck*25)
                         frame.SetPixel(i,j,backdrop.GetPixel(i,j));
                 }
         }
         if(!free){
-            Box(166,11,148,9,"18111e");Box(168,13,144,5,"79453a");
-            Box(169,14,(int)(142*s.Stag.Life/Sanctuary.Life),3,s.Vulnerable?"ffe69a":"d6553b");
-            Diamond(166,15,"eab568");Diamond(314,15,"eab568");
+            Box(166,Head(11),148,9,"18111e");Box(168,Head(13),144,5,"79453a");
+            Box(169,Head(14),(int)(142*s.Stag.Life/Sanctuary.Life),3,s.Vulnerable?"ffe69a":"d6553b");
+            Diamond(166,Head(15),"eab568");Diamond(314,Head(15),"eab568");
         }
     }
 }

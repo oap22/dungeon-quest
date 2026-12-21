@@ -20,7 +20,7 @@ partial class Mill
             +.07f*MathF.Sin(x*1.19f)+.19f*MathF.Sin(x*.27f);
     }
 
-    static void Leaks(Image img, int frame)
+    static void Leaks(Canvas img, int frame)
     {
         foreach (var p in leaks)
         {

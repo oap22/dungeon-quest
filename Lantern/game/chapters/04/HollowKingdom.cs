@@ -49,8 +49,8 @@ public partial class Room
             Knight(f,t.Intent[i],t.Kneeling,(heavy && t.First<0) || hall.Guardian=="Caelan" && !t.Shattered,i==1?"88394f":"354b79",hall.Enemy);
         }
         if(hall.Guardian=="Caelan" && party.Length!=0 && party[0].Life>0){
-            Box(145,250,190,6,"251923");
-            Box(146,251,(int)(188*party[0].Life/12),4,t.Shattered?"e0b669":"ca425a");
+            Box(145,Foot(250),190,6,"251923");
+            Box(146,Foot(251),(int)(188*party[0].Life/12),4,t.Shattered?"e0b669":"ca425a");
         }
     }
 }

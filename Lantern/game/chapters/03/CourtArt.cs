@@ -11,7 +11,7 @@ public partial class Room
             Oval(240,145,10,5,"fbd37e");Oval(240,144,6,3,"fffbc3");
             if(t.Light>0)Stroke(240,145,(int)king.Enemy.X,(int)king.Enemy.Y,2,"fff8b0");
             if(t.Chant>0){
-                Box(167,235,146,7,"371d3e");Box(169,237,(int)(142*t.Chant/4.5f),3,"d285ea");
+                Box(167,Foot(235),146,7,"371d3e");Box(169,Foot(237),(int)(142*t.Chant/4.5f),3,"d285ea");
                 for(int j=0;j<8;j++)Diamond(175+j*18,228,"ffb777");
             }
             if(t.Clock<1.95f && t.Light<=0){

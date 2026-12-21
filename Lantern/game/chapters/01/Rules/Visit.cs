@@ -14,7 +14,7 @@ public sealed partial class Visit
     public Place Map { get; private set; }
     public Beat Scene { get; private set; }
     public Vector2 Feet { get; private set; }=new(53,235);
-    public Vector2 Camera { get; private set; }=new(0,38);
+    public Vector2 Camera { get; private set; }=View.Hold(new(0,38),0,0,720,360);
     public string Facing { get; private set; }="e";
     public float Distance { get; private set; }
     public bool Moving { get; private set; }
@@ -98,7 +98,7 @@ public sealed partial class Visit
         // Frame both the door and the bar under black. The fade finishes
         // before the wave clock starts, so Bram's hand is visible throughout.
         if(Map==Place.Inn && !entered && !Quest){
-            Camera=Vector2.Zero;
+            Camera=WaveCamera;
             Next(Beat.Wave);
             return;
         }
@@ -113,7 +113,8 @@ public sealed partial class Visit
     }
     // Bram can be approached from either side. Return to the actual dialogue frame.
     Vector2 barCamera;
-    static readonly Vector2 WindowCamera=new(192,0);
+    internal static readonly Vector2 WaveCamera=InnCamera(new(240,138)),WindowCamera=InnCamera(new(672,102));
+    static Vector2 InnCamera(Vector2 feet)=>View.Hold(feet-new Vector2(240,138),-216,0,672,390);
     void Enter()=>Transfer(Place.Inn,new(240,254),"n");
     void Exit()=>Transfer(Place.Bridge,new(544,226),"s");
     static float Ease(float t){t=Math.Clamp(t,0,1);return t*t*(3-2*t);}
@@ -165,11 +166,11 @@ public sealed partial class Visit
         Vector2 target=Map switch {
             Place.Store or Place.Apothecary or Place.Bakery=>Vector2.Zero,
             Place.Country when Chamber!=null=>Vector2.Zero,
-            Place.Country=>Vector2.Clamp(Feet-new Vector2(240,146),Vector2.Zero,new(340,250)),
+            Place.Country=>View.Hold(Feet-new Vector2(240,146),0,0,820,520),
             Place.Riverside=>Feet-new Vector2(240,148),
-            Place.Inn=>Vector2.Clamp(Feet-new Vector2(240,138),new(-216,0),new(192,120)),
-            Place.Green=>Vector2.Clamp(Feet-new Vector2(240,160),Vector2.Zero,new(320,370)),
-            _=>Vector2.Clamp(Feet-new Vector2(195,168),Vector2.Zero,new(240,90))
+            Place.Inn=>InnCamera(Feet),
+            Place.Green=>View.Hold(Feet-new Vector2(240,150),0,0,800,640),
+            _=>View.Hold(Feet-new Vector2(195,168),0,0,720,360)
         };
         Camera=Vector2.Lerp(Camera,target,weight);
     }
@@ -291,11 +292,11 @@ public sealed partial class Visit
                 if(Time>=1.2f){Next(Beat.Free);Advance();}
                 return;
             case Beat.NellaApproach:
-                Camera=new(211-26*Ease(Time/1.7f),67);
+                Camera=View.Hold(new(211-26*Ease(Time/1.7f),67),0,0,720,360);
                 if(Time>=1.78f){Next(Beat.Greeting);Advance();}
                 return;
             case Beat.Part:
-                Camera=new(185+26*Ease(Time/1.5f),67);
+                Camera=View.Hold(new(185+26*Ease(Time/1.5f),67),0,0,720,360);
                 if(NellaFeet.X>=716)Next(Beat.Free);
                 return;
             case Beat.Wave:
@@ -317,8 +318,7 @@ public sealed partial class Visit
                 if(Time>=1.35f)Next(Beat.Free);
                 return;
             case Beat.Depart:
-                var focus=Vector2.Clamp(StrangerFeet-new Vector2(240,138),new(0,0),new(192,120));
-                Camera=Vector2.Lerp(Camera,Time<8.2f?focus:Vector2.Clamp(Feet-new Vector2(240,138),Vector2.Zero,new(192,120)),blend);
+                Camera=Vector2.Lerp(Camera,InnCamera(Time<8.2f?StrangerFeet:Feet),blend);
                 if(Time>=9.05f){Next(Beat.Free);Quest=true;}
                 return;
         }

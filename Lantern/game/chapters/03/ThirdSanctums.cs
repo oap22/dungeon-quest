@@ -3,7 +3,7 @@ using System;
 
 public partial class Room
 {
-    Image thirdMasonry;
+    Canvas thirdMasonry;
     string thirdHall;
 
     void SanctuaryStone(bool sea,bool sand)
@@ -11,7 +11,7 @@ public partial class Room
         var room=visit.Chamber;
         if(thirdHall!=room.Name){
             thirdHall=room.Name;
-            thirdMasonry??=Image.CreateEmpty(480,270,false,Image.Format.Rgba8);
+            thirdMasonry??=new();
             var random=new Random(73*room.X+311*room.Y);
             string edge=sea?"101f30":sand?"2c1d2b":"161c32";
             string floor=sea?"28414a":sand?"583939":"324159";
@@ -19,7 +19,7 @@ public partial class Room
             string rim=sea?"426265":sand?"805348":"536781";
             string trim=sea?"78948b":sand?"c4874d":"8baec5";
             string glint=sea?"73d6cc":sand?"ffce76":"b4e5ff";
-            using var original=frame.Duplicate() as Image;
+            var original=frame.Duplicate();
             frame.Fill(new Color("0d0d19"));
             void Wall(int x,int y,int w,int h){
                 Box(x,y,w,h,edge);
@@ -148,8 +148,8 @@ public partial class Room
                     }
                 }
             }
-            thirdMasonry.BlitRect(frame,new(0,0,480,270),Vector2I.Zero);
-            frame.BlitRect(original,new(0,0,480,270),Vector2I.Zero);
+            thirdMasonry.Blit(frame);
+            frame.Blit(original);
         }
         // Door bars and locks are dynamic and already rendered by DrawHall.
         void Copy(int x,int y,int w,int h)=>frame.BlitRect(thirdMasonry,new(x,y,w,h),new(x,y));

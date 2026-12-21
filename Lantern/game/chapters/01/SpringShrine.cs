@@ -95,8 +95,7 @@ public partial class Room
                 int w=9+(y-46)/10;
                 for(int k=-w;k<=w;k++){
                     int x=x0+k-(y-46)/4;
-                    if(x<0 || x>=480)continue;
-                    float alpha=.26f*(206-y)/160f*(1-Math.Abs(k)/(float)w);
+                                        float alpha=.26f*(206-y)/160f*(1-Math.Abs(k)/(float)w);
                     if(k%6==0)alpha*=.65f;
                     frame.SetPixel(x,y,frame.GetPixel(x,y).Lerp(light,alpha));
                 }

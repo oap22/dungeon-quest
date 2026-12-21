@@ -5,7 +5,7 @@ public partial class Room
 {
     Image riverbed;
     readonly System.Collections.Generic.List<Vector2I> bankTrees=new();
-    const int RiverMargin=190;
+    const int RiverMargin=290,RiverWidth=1120;
     static int Bend(int y)=>(int)Visit.RiverCenter(y);
 
     // The waterline, bridge boards and traveller all sample the same path in world space.
@@ -13,16 +13,16 @@ public partial class Room
     {
         bankTrees.Clear();
         int h=Visit.RiverLength+RiverMargin*2;
-        var ground=Image.CreateEmpty(920,h,false,Image.Format.Rgba8);
+        var ground=Image.CreateEmpty(RiverWidth,h,false,Image.Format.Rgba8);
         var rng=new Random(137);
         void Paint(int x,int y,int w,int height,string hex){
-            var rect=new Rect2I(x+RiverMargin,y+RiverMargin,w,height).Intersection(new(0,0,920,h));
+            var rect=new Rect2I(x+RiverMargin,y+RiverMargin,w,height).Intersection(new(0,0,RiverWidth,h));
             if(rect.HasArea())ground.FillRect(rect,new Color(hex));
         }
         for(int y=-RiverMargin;y<h-RiverMargin;y++){
             int x=Bend(y),shore=x+111+rng.Next(5);
-            Paint(-RiverMargin,y,920,1,"759246");
-            for(int q=-365;q<120;q+=6){
+            Paint(-RiverMargin,y,RiverWidth,1,"759246");
+            for(int q=-465;q<120;q+=6){
                 int edge=615+(int)(41*Math.Sin(q*.08))+rng.Next(-96,97);
                 if(y<edge)Paint(x+q,y,6,1,"888046");
             }
@@ -31,17 +31,17 @@ public partial class Room
             Paint(x-28+rng.Next(8),y,48+rng.Next(9),1,"c39c61");
             Paint(shore-3,y,6,1,"ccac65");
             Paint(shore,y,12,1,"5a4738");
-            Paint(shore+7,y,320,1,y<1200?"465553":"3f6663");
+            Paint(shore+7,y,520,1,y<1200?"465553":"3f6663");
             Paint(shore+7,y,4+rng.Next(15),1,"668075");
             Paint(shore+8,y,1+rng.Next(5),1,"91a580");
             if(rng.Next(3)==0){
-                int ripple=shore+24+rng.Next(265);
+                int ripple=shore+24+rng.Next(400);
                 Paint(ripple,y,7+rng.Next(28),1,"527471");
                 Paint(ripple+2,y+1,3+rng.Next(11),1,"78958a");
                 if(rng.Next(4)==0)Paint(ripple+5,y-1,2,1,"bfd0a4");
             }
-            for(int j=0;j<38;j++){
-                int a=rng.Next(-360,425);
+            for(int j=0;j<54;j++){
+                int a=rng.Next(-470,570);
                 bool path=Math.Abs(a)<42,water=a>125;
                 string shade=water?(j%2==0?"547574":"364e51"):path?(j%2==0?"947548":"deb471"):
                     j%3==0?"989e47":j%3==1?"597739":"aab854";
@@ -52,14 +52,14 @@ public partial class Room
                 }
             }
             for(int j=0;j<5;j++){
-                int a=x+136+rng.Next(26,276);
+                int a=x+136+rng.Next(26,410);
                 Paint(a,y,1,2,"526b3d");
                 Paint(a-2,y-2,2,2,"91a65a");
                 Paint(a+1,y-3,2,2,j%3==0?"d8cb75":"c2c46a");
             }
             if(y>2310 || y<500){
-                for(int j=0;j<24;j++){
-                    int a=x-120-rng.Next(262);
+                for(int j=0;j<33;j++){
+                    int a=x-120-rng.Next(360);
                     if(y>2310){
                         Paint(a,y-10,2,14,"42592f");
                         Paint(a-3,y-6,7,2,"6d8c34");
@@ -81,8 +81,8 @@ public partial class Room
         for(int y=0;y<Visit.RiverLength+140;y+=26){
             int left=Bend(y)-117;
             if(y>500 && y<2310){
-                for(int i=0;i<3;i++){
-                    int xx=left-rng.Next(6,165);
+                for(int i=0;i<4;i++){
+                    int xx=left-rng.Next(6,270);
                     bankTrees.Add(new(xx,y));
                 }
             }else{
@@ -197,17 +197,17 @@ public partial class Room
     void DrawRiver()
     {
         riverbed??=Riverbed();
-        frame.BlitRect(riverbed,new(cx+RiverMargin,cy+RiverMargin,480,270),Vector2I.Zero);
+        frame.Show(riverbed,cx+RiverMargin,cy+RiverMargin);
         foreach(var tree in bankTrees)
-            if(tree.Y<=visit.Feet.Y && tree.Y>=cy && tree.Y<cy+350)Stamp("tree",tree.X-32,tree.Y-75);
+            if(tree.Y<=visit.Feet.Y && tree.Y>=cy+View.Top && tree.Y<cy+View.Bottom+80)Stamp("tree",tree.X-32,tree.Y-75);
         // Anchor the moving surface in world space, independent of camera speed.
         int drift=(int)(clock*17);
-        for(int j=-1;j<19;j++){
-            int row=(int)Math.Floor((cy-drift)/17.0)+j;
-            for(int k=0;k<8;k++){
+        for(int j=-1;j<24;j++){
+            int row=(int)Math.Floor((cy+View.Top-drift)/17.0)+j;
+            for(int k=0;k<11;k++){
                 int seed=(row*271+k*97)&1023;
                 int y=row*17+drift+seed%15;
-                int a=132+seed%281;
+                int a=132+seed%420;
                 if(Visit.Footbridge(y) && k<3)a=-79+k*12;
                 int x=Bend(y)+a-cx;
                 Box(x,y-cy,4+seed%11,1,"83aaa1");
@@ -217,12 +217,12 @@ public partial class Room
         for(int i=0;i<11;i++){
             int age=(int)(clock*13+i*23)%78;
             int y=(i*313+(int)(clock*14))%Visit.RiverLength;
-            if(y<cy || y>cy+270)continue;
+            if(y<cy+View.Top || y>cy+View.Bottom)continue;
             int x=Bend(y)+157+(i*53+age*3)%251-cx;
             Box(x,y-cy,4,2,i%3==0?"b4b65c":"80964f");
             Box(x+1,y-cy-1,2,1,"d3c976");
         }
-        if(Math.Abs(cy+135-1190)<260){
+        if(Math.Abs(cy+135-1190)<310){
             int baseX=Bend(1190)+205-cx;
             for(int i=0;i<35;i++){
                 int a=baseX-12+i*7%61,b=1198-cy+(int)(3*Math.Sin(clock*5+i));
@@ -238,7 +238,7 @@ public partial class Room
             }
         }
         int chestX=(int)Visit.RiverChest.X-cx,chestY=(int)Visit.RiverChest.Y-cy;
-        if(chestY is >0 and <290){
+        if(chestY is >View.Top and <View.Bottom+20){
             Box(chestX-14,chestY-16,28,19,"36212b");
             Box(chestX-12,chestY-14,24,15,"8a4b28");
             Box(chestX-12,chestY-9,24,2,"eab058");
@@ -254,17 +254,16 @@ public partial class Room
         Oval(px,py,11,4,"514029");
         DrawBattle(px,py);
         foreach(var tree in bankTrees){
-            if(tree.Y<=visit.Feet.Y || tree.Y>=cy+350)continue;
+            if(tree.Y<=visit.Feet.Y || tree.Y>=cy+View.Bottom+80)continue;
             bool near=Math.Abs(visit.Feet.X-tree.X)<43 && tree.Y-visit.Feet.Y<80;
             Stamp(near?"tree6":"tree",tree.X-32,tree.Y-75);
         }
-        if(visit.AtFalls)Label(visit.Spray>0?"Cold spring water":"A / E   Catch the spray",171,245,"gold");
-        for(int i=0;i<92;i++){
-            int x=(int)(i*137+480-clock*92%480)%480,y=(int)(i*61+clock*293)%270;
-            for(int j=0;j<4 && y+j<270;j++)
-                frame.SetPixel(x,y+j,frame.GetPixel(x,y+j).Lerp(Colors.LightCyan,.23f));
+        if(visit.AtFalls)Label(visit.Spray>0?"Cold spring water":"A / E   Catch the spray",171,Foot(245),"gold");
+        for(int i=0;i<164;i++){
+            int x=View.Left+Mathf.PosMod((int)(i*137-clock*92)-cx,View.Width),y=View.Top+Mathf.PosMod((int)(i*61+clock*293)-cy,View.Height);
+            for(int j=0;j<4;j++)frame.Tint(x,y+j,Colors.LightCyan,.23f);
         }
         DrawHealth();
-        if(visit.BesideChest)Label("A / E    Open chest",190,244);
+        if(visit.BesideChest)Label("A / E    Open chest",190,Foot(244));
     }
 }

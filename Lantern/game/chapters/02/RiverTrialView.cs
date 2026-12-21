@@ -137,8 +137,8 @@ public partial class Room
             }else RiverCreature(foe,t.Roots?i==1?"Rootling":"Spitter":visit.Chamber.Enemy,t);
         }
         if(t.Alive && (t.Roots || t.Serpent)){
-            Box(150,248,180,6,"191320");
-            Box(151,249,(int)(178*foes[0].Life/(t.Roots?8:6)),4,t.Opening>0?"f6ce60":"c34257");
+            Box(150,Foot(248),180,6,"191320");
+            Box(151,Foot(249),(int)(178*foes[0].Life/(t.Roots?8:6)),4,t.Opening>0?"f6ce60":"c34257");
         }
     }
 }

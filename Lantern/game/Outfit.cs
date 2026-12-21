@@ -80,6 +80,7 @@ sealed class Outfit
         Hunker(body, facing, depth);
         action.Fill(Colors.Transparent);
         DrawPose(action, body, facing, true, pose, depth: depth);
+        Canvas.Forget(action);
         return action;
     }
 
@@ -239,6 +240,7 @@ sealed class Outfit
         }
         if (worn.Clothing != "cloak") ChangeCoat(body, worn.Clothing == "tunic", d);
         DrawPose(action, body, d, running, pose, progress);
+        Canvas.Forget(action);
         return action;
     }
 
@@ -261,6 +263,7 @@ sealed class Outfit
         }
         if (worn.Clothing != "cloak") ChangeCoat(body, worn.Clothing == "tunic", d);
         DrawPose(action, body, d, running, pose, progress);
+        Canvas.Forget(action);
         return action;
     }
 

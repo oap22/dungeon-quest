@@ -10,8 +10,7 @@ public partial class Room
         for(int j=0;j<source.Size.Y;j++)for(int i=0;i<source.Size.X;i++){
             if(img.GetPixel(source.Position.X+i,source.Position.Y+j).A<.4f)continue;
             int a=x+i-cx,b=y+j-cy;
-            if(a<2||a>477||b<2||b>267)continue;
-            frame.FillRect(new(a-1,b-1,3,3),color);
+                        frame.FillRect(new(a-1,b-1,3,3),color);
         }
     }
     void Person(string who,string id,int x,int y,int row=0,int pose=-1)
@@ -74,9 +73,9 @@ public partial class Room
             Trees(false,bridge);
             Stamp("shade");Stamp("yard");
             if(visit.Scene==Visit.Beat.Arrival && visit.Time<2.8f){
-                Box(163,22,154,27,"221c2b");Box(169,24,142,1,"c19558");
+                Box(163,Head(22),154,27,"221c2b");Box(169,Head(24),142,1,"c19558");
                 string title="Willowbrook";
-                Label(title,240-Width(title)/2,31,"gold");
+                Label(title,240-Width(title)/2,Head(31),"gold");
             }
             bool part=visit.Scene==Visit.Beat.Part;
             bool before=visit.Scene==Visit.Beat.Arrival;
@@ -150,15 +149,14 @@ public partial class Room
                 Actor("06",500,322);
             }
             // Moving highlights on the water below the docks.
-            if(cy+270>586)for(int i=0;i<180;i++){
+            if(cy+View.Bottom>586)for(int i=0;i<180;i++){
                 int y=586+i*29%49;
                 int x=45+i*163%704;
                 if(x<302 || y<594)continue;
                 x+=(int)MathF.Round(3*MathF.Sin(i+clock*MathF.Tau/4))-cx;
                 y-=cy;
-                if(y<0 || y>=270)continue;
-                for(int j=Math.Max(0,x);j<Math.Min(x+6,480);j++)
-                    frame.SetPixel(j,y,frame.GetPixel(j,y).Lightened(.13f));
+                if(y<View.Top || y>=View.Bottom)continue;
+                for(int j=x;j<x+6;j++)frame.Tint(j,y,Colors.White,.13f);
             }
             // Draw in foot-height order when passing behind someone.
             bool drawn=false;
@@ -188,28 +186,29 @@ public partial class Room
     }
     void Sprinkle(bool bridge)
     {
-        void Drop(int x,int y,float amount){
-            if(x>=0 && x<480 && y>=0 && y<270)
-                frame.SetPixel(x,y,frame.GetPixel(x,y).Lerp(new Color("c5e5f2"),amount));
-        }
+        var water=new Color("c5e5f2");
+        void Drop(int x,int y,float amount)=>frame.Tint(x,y,water,amount);
+        // World fixed weather wraps around the window.
+        static int Across(double x)=>View.Left+Mathf.PosMod((int)x,View.Width);
+        static int Down(double y)=>View.Top-7+Mathf.PosMod((int)y,View.Height+8);
         bool restored=visit.Progress.Blessed;
         if(restored){
             // Leave the homecoming and the first daylight minute clear.
             if(visit.Progress.Farewell<5 || morningClock%265<120)return;
             float shower=Math.Clamp(Math.Min(morningClock%265-120,265-morningClock%265)/24,0,1);
-            for(int j=0;j<(int)(105*shower);j++){
-                int y=(int)((clock*93+137*j)%272);
-                int x=(int)((clock*11+j*57)%480);
+            for(int j=0;j<(int)(187*shower);j++){
+                int y=Down(clock*93+137*j-cy);
+                int x=Across(clock*11+j*57-cx);
                 Drop(x,y,.39f);Drop(x,y+1,.23f);
             }
             return;
         }
         if(visit.Progress.Still)return;
-        if(visit.Progress.Area is "greyhold" or "glacier" or "frostroad" or "watch" or "whitewood" or "frostpass" or "caverns" or "tower"){
-            int flakes=visit.Progress.Taken.Contains("glacier:Relic of Winter")?68:244;
+        if(visit.Map==Visit.Place.Country && visit.Progress.Area is "greyhold" or "glacier" or "frostroad" or "watch" or "whitewood" or "frostpass" or "caverns" or "tower"){
+            int flakes=visit.Progress.Taken.Contains("glacier:Relic of Winter")?121:434;
             for(int j=0;j<flakes;j++){
-                int y=(int)((clock*(19+j%19)+j*83+540-cy)%270);
-                int x=(int)((clock*(7+j%13)+j*41+970-cx+7*Math.Sin(clock+j))%480);
+                int y=Down(clock*(19+j%19)+j*83-cy);
+                int x=Across(clock*(7+j%13)+j*41-cx+7*Math.Sin(clock+j));
                 Drop(x,y,.75f);if(j%3==0)Drop(x+1,y,.55f);
             }
             return;
@@ -217,13 +216,13 @@ public partial class Room
         if(visit.Fallen>=2){
             float flash=clock%11;
             bool lightning=visit.Fallen>=3 && (flash<.08f || flash is >.19f and <.24f);
-            curtain.Fill(lightning?new Color(.81f,.91f,1,.24f):new Color(.05f,.06f,.16f,visit.Fallen*.061f));
-            frame.BlendRect(curtain,new(0,0,480,270),Vector2I.Zero);
+            if(lightning)frame.Wash(new Color(.81f,.91f,1),.24f);
+            else frame.Wash(new Color(.05f,.06f,.16f),visit.Fallen*.061f);
         }
-        for(int i=0;i<105+visit.Fallen*126;i++){
+        for(int i=0;i<187+visit.Fallen*224;i++){
             int fall=(int)(clock*(115+i%5*17));
-            int y=(i*193+fall+810-cy)%278-7;
-            int x=(i*83+4800-cx-(fall/5)%480)%480;
+            int y=Down(i*193+fall-cy);
+            int x=Across(i*83-cx-fall/5);
             int length=3+i%5;
             for(int j=0;j<length;j++)
                 Drop(x-j/4,y+j,(.18f+.36f*j/length)*(i%3==0?1:.68f));

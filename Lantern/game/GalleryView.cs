@@ -13,7 +13,7 @@ public partial class Street
             moth = LoadArt("gloamwing");
             moth.Resize(32 * WingSize, 16 * WingSize, Image.Interpolation.Nearest);
             SanctuaryArt.Gallery(frame);
-            gallery = (Image)frame.Duplicate();
+            gallery = frame.GetRegion(new(0, 0, 480, 270));
         }
         frame.BlitRect(gallery, new Rect2I(0, 0, 480, 270), Vector2I.Zero);
     }

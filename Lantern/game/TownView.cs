@@ -77,7 +77,7 @@ public partial class Street
                 camera = x;
                 cameraY = y;
                 RenderTown(x);
-                map.BlitRect(frame, new Rect2I(0, 0, 480, 270), new Vector2I(x, y));
+                map.BlitRect(frame.GetRegion(new(0, 0, 480, 270)), new Rect2I(0, 0, 480, 270), new Vector2I(x, y));
             }
         Follow(1);
         if (map.SavePng($"{capture}/Town.png") != Error.Ok) throw new Exception("Town overview");

@@ -7,7 +7,8 @@ public partial class Room
     void DrawNight()
     {
         var p=visit.Progress;
-        if(p.Area=="junction"){
+        bool away=visit.Map==Visit.Place.Country;
+        if(away && p.Area=="junction"){
             int x=(int)Visit.PassageGate.X-cx,y=(int)Visit.PassageGate.Y-cy;
             for(int i=0;i<8;i++){
                 int span=32-i*i/3;
@@ -19,7 +20,7 @@ public partial class Room
             }
             for(int i=0;i<6;i++)Diamond(x-20+i*8,y-14,p.Passage?"ffda7b":"514e62");
         }
-        if(p.Area=="gardens" && p.SevenDream)WhiteStag(320-cx,210-cy);
+        if(away && p.Area=="gardens" && p.SevenDream)WhiteStag(320-cx,210-cy);
         if(visit.Map==Visit.Place.Mill && visit.Mill.Room==5 && p.SevenDream)WhiteStag(240,130);
         if(visit.BridgeGuest && visit.Map==Visit.Place.Bridge)Person("Stranger","hood",365,229);
         if(visit.Map==Visit.Place.Riverside && p.Searching && visit.Missing){

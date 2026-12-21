@@ -34,8 +34,7 @@ public partial class Street : SatchelScreen
         keeper = LoadArt("keeper");
         LoadTown();
         Follow(1);
-        screen = ImageTexture.CreateFromImage(frame);
-        AddChild(new Sprite2D { Centered = false, Texture = screen, TextureFilter = TextureFilterEnum.Nearest });
+        screen = ShowFrame();
         status = Caption(4);
         help = Caption(250);
         status.Position = new Vector2(65, 6);
@@ -156,7 +155,7 @@ public partial class Street : SatchelScreen
             AnimateMenu((float)dt);
             Render();
             if (paused) DrawMenu();
-            screen.Update(frame);
+            screen.Update(frame.Image);
             return;
         }
         if (restart || switchMap)
@@ -180,7 +179,7 @@ public partial class Street : SatchelScreen
         interact = false;
         Follow(.14f);
         Render();
-        screen.Update(frame);
+        screen.Update(frame.Image);
         status.Text = run.Hint;
         if (run.Fight != null)
         {

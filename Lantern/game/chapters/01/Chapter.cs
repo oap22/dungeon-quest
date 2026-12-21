@@ -95,7 +95,7 @@ public partial class Room
             "Mill road"=>"Path", "Stranger"=>"???", "Door"=>"Door", _=>target
         });
         int width=Width(hint)+16;
-        Box(240-width/2,249,width,17,"171827");
-        Label(hint,248-width/2,253,"gold");
+        Box(240-width/2,Foot(249),width,17,"171827");
+        Label(hint,248-width/2,Foot(253),"gold");
     }
 }

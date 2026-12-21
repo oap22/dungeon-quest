@@ -24,7 +24,7 @@ public partial class Street
             sheet.Resize(sheet.GetWidth() / 80 * 52, sheet.GetHeight() / 80 * 52, Image.Interpolation.Nearest);
         using var court = LoadArt("court");
         SanctuaryArt.Vault(frame,court);
-        vault = (Image)frame.Duplicate();
+        vault = frame.GetRegion(new(0, 0, 480, 270));
     }
 
     void RenderVault()

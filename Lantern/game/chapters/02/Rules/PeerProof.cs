@@ -61,10 +61,10 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
             Game=original;
         }
         switch(direction){
-            case 'N':Walk(inside?240:410,0);break;
+            case 'N':Walk(inside?240:410,inside?-60:0);break;
             case 'S':Walk(inside?240:410,520);break;
             case 'E':Walk(820,inside?145:260);break;
-            case 'W':Walk(0,inside?145:260);break;
+            case 'W':Walk(inside?-60:0,inside?145:260);break;
         }
         Check(P.Area!=from,"closed "+direction);
     }
