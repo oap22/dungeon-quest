@@ -3,6 +3,18 @@ using V=System.Numerics.Vector2;
 
 public partial class Room
 {
+    // The shadow of an armoured body, laid down and to the right like Canvas.Cast.
+    void Loom(int x,int y,int half,int height)
+    {
+        frame.Contact(x+1,y,half+3,Math.Max(4,half/3),.5f);
+        var night=new Godot.Color("12142b");
+        int reach=height*11/20;
+        for(int row=0;row<reach;row+=2){
+            float t=row/(float)reach;
+            int w=(int)(half*(t<.62f?1-.15f*t:t<.72f?.62f:.55f*MathF.Sqrt(Math.Max(0,1-(t-.72f)*3.4f))+.12f));
+            for(int i=-w;i<=w;i++)frame.Tint(x+i+(int)(row*1.15f),y+row/2,night,.46f*(1-.4f*t));
+        }
+    }
     // Weapons pivot at the gauntlet. Never move the boot shadow off the simulation point.
     void Knight(Foe f,V aim,bool kneeling,bool shield,string cloth,string role)
     {
@@ -12,27 +24,33 @@ public partial class Room
         int b=y+(kneeling?10:charge?-3:cut?3:0);
         string steel=f.Flash>0?"fffee1":role=="Perfect Knight"?"a1e2e6":role=="Molten Sentinel"?"e57538":"9baabc";
         const string dark="171525",edge="efbd69";
-        Oval(x,y,lord?21:15,5,"191626");
+        Loom(x,y,lord?18:14,60);
+        // Broad sabatons stay planted while the body above them moves.
         for(int d=-1;d<=1;d+=2){
-            int a=x+7*d;
-            Stroke(a,b-18,a,y-4,8,dark);Stroke(a-1,b-16,a-1,y-4,4,steel);
-            Box(a-4,y-5,9,5,dark);Box(a-3,y-4,6,2,"5c5660");
+            int a=x+8*d;
+            frame.Contact(a,y+1,8,3,.45f);
+            Stroke(x+6*d,b-18,a,y-5,9,dark);Stroke(x+6*d-1,b-16,a-1,y-6,5,d<0?steel:"6b7690");
+            Box(a-3,y-14,2,8,d<0?"e0e7e5":"9baabc");Box(a-4,y-15,8,3,dark);Box(a-3,y-14,6,1,edge);
+            Box(a-6,y-6,12,8,dark);Box(a-5,y-5,10,3,d<0?steel:"6b7690");Box(a-5,y-5,5,1,"e0e7e5");Box(a-5,y-2,10,2,"40465c");
         }
         int wave=(int)(Math.Sin(clock*4)*3);
         for(int i=0;i<26;i++){
             int r=10+i*(lord?10:6)/26,a=x-r+wave*i/26;
             Box(a,b-33+i,2*r,1,dark);
             Box(a+2,b-33+i,2*r-4,1,i==24?edge:cloth);
+            if(i==24)continue;
             for(int j=0;j<3;j++)Box(a+4+j*r/2,b-33+i,2,1,"362338");
+            frame.Tint(a+2,b-33+i,Canvas.Ink("ffd9b0"),.4f);frame.Tint(a+3,b-33+i,Canvas.Ink("ffd9b0"),.25f);
+            for(int j=2*r-3-r/2;j<2*r-2;j++)frame.Tint(a+j,b-33+i,Canvas.Ink("12142b"),.42f);
         }
         for(int i=0;i<4;i++){
             int r=11-i,a=b-32+i*4;
             Box(x-r,a,r*2,5,dark);Box(x-r+1,a,2*r-3,3,"475064");
-            Box(x-r+2,a,r,2,steel);Box(x-r+3,a,3,1,"e0e7e5");
+            Box(x-r+2,a,r,2,steel);Box(x-r+3,a,4,1,"e0e7e5");Box(x+r-6,a,4,3,"343a50");
         }
         Box(x-9,b-17,19,3,"43252a");Box(x-2,b-18,5,4,edge);
         Oval(x,b-40,11,11,dark);Oval(x,b-41,9,9,"535773");
-        Oval(x-2,b-43,7,6,steel);Box(x-6,b-47,5,1,"fbf5d6");
+        Oval(x-2,b-43,7,6,steel);Box(x-6,b-47,5,1,"fbf5d6");Box(x-7,b-46,2,2,"fbf5d6");Box(x+5,b-48,3,6,"3c4159");
         Box(x-8,b-42,17,6,dark);Box(x-1,b-50,3,16,edge);
         for(int d=-1;d<=1;d+=2){
             Box(x+d*4-1,b-40,3,2,charge?"ff5e3c":"ffdf93");
@@ -77,7 +95,7 @@ public partial class Room
 
     void Reliquary(int x,int y,string kind,string light)
     {
-        Oval(x,y,18,6,"1c192d");Oval(x,y-3,15,5,"766175");
+        Loom(x,y,13,34);Oval(x,y,16,5,"1c192d");Oval(x,y-3,15,5,"766175");Oval(x-2,y-4,11,3,"94808f");
         Box(x-10,y-23,21,21,"211e33");
         for(int i=-2;i<=2;i++){
             Box(x+4*i,y-22,3,18,i<0?"907978":"55475c");

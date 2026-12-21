@@ -36,6 +36,5 @@ public partial class Room
             Box(x-5,y-28,10,13,"17395d");
             for(int i=0;i<7;i++)Box(x-3+i%4*2,y-26+i/4*4,1,1,"f2c967");
         }
-        }
     }
 }

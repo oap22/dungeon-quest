@@ -3,232 +3,439 @@ using System;
 
 public partial class Room
 {
-    Image relief;
+    Canvas relief;
     string reliefKey;
     void DrawRelief()
     {
         string key=visit.Progress.Area+(visit.Progress.Blessed?"-dawn":"");
         if(key!=reliefKey){
-            relief?.Dispose();
             relief=Stonework.Hall(visit);
             reliefKey=key;
         }
-        frame.BlendRect(relief,new(0,0,480,270),Vector2I.Zero);
+        frame.Blend(relief);
+        bool cold=visit.Current.Chapter==5 && visit.Chamber.Y<=-4 && !visit.Progress.Blessed;
+        foreach(var (x,y) in Stonework.Sconces){
+            int beat=(int)(clock*9+x+y*3)%4,h=7+beat%3;
+            Box(x-2,y-h+2,5,h,cold?"6a5fd8":"e8742e");Box(x-1,y-h+(beat==1?0:1),3,h,cold?"a9b4ff":"ffb347");
+            Box(x,y-h/2,1,h/2+1,"fff5c4");
+        }
+        // Dust turns over slowly in the window light.
+        for(int i=0;i<16;i++){
+            float t=(clock*.05f+i*.137f)%1;
+            if(MathF.Sin(clock*1.3f+i*2)>-.1f)Box(8+i*67%440+(int)(t*38),20+(int)(t*110),1,1,cold?"a5a4d8":"e8cfa0");
+        }
     }
 }
 
 internal partial class Stonework
 {
-    internal static Image Hall(Visit visit)
+    internal static readonly (int X,int Y)[] Sconces={(-27,24),(-27,200),(507,24),(507,200)};
+    internal static Canvas Hall(Visit visit)
     {
         var h=visit.Chamber;
-        var s=new Stonework(480,270,132+h.X*7+h.Y*89,visit.Progress.Blessed);
+        var s=new Stonework(new(),132+h.X*7+h.Y*89,visit.Progress.Blessed);
         s.Interior(visit);
-        return s.Bake();
+        return s.c;
     }
 
+    // Stage coordinates. The floor fills the whole Arena. Doors belong to the shared hall.
+    const int L=Arena.Left,T=Arena.Top,Rt=Arena.Right,B=Arena.Bottom;
     void Interior(Visit visit)
     {
         var h=visit.Chamber;
         var d=visit.Current;
-        bool keep=d.Chapter==5,crypt=keep && h.Y<=-4,voidHall=keep && h.Y<=-7;
+        bool keep=d.Chapter==5,crypt=keep && h.Y<=-4,abyss=keep && h.Y<=-7;
         bool arms=visit.Temple.Door=="armory";
-        int face=voidHall?0x29253f:crypt?0x2c3447:keep?0x634852:arms?0x3a414b:0x413c50;
-        int pane=dawn?0xffc768:crypt?0x75649e:keep?0xe59f56:0x76a8bf;
-        Rect(0,0,480,270,Ink);
-        Blocks(60,44,360,196,face,13);
-        Blocks(24,0,432,53,face-0x0c0a0b);
-        Blocks(24,235,432,35,face-0x080907);
-        Ledge(24,46,432);Ledge(25,236,430);
-        if(voidHall){
-            for(int i=0;i<470;i++){
-                int x=R(480),y=R(270);
-                if(x<58 || x>422 || y<45 || y>245)Rect(x,y,1,1,i%3==0?Silver:0x6b5288);
+        int face=abyss?0x4d466f:crypt?0x465470:keep?0x7b5e6c:arms?0x5c6872:0x6a6480;
+        int floor=abyss?0x3f3a5c:crypt?0x3d4a60:keep?0x675257:arms?0x4e5a5e:0x5a556a;
+        if(dawn){
+            // Morning stone is pale and warm, even in the crypts.
+            face=abyss?0x9a8494:crypt?0x7d8890:keep?0xa5877f:arms?0x868f86:0x978c98;
+            floor=abyss?0x84707e:crypt?0x6c7678:keep?0x8f766a:arms?0x747c72:0x827884;
+        }
+        int pane=dawn?0xffcf7e:crypt?0x8a78c8:keep?Lamplight:0x7cb4d0;
+        if(abyss)Abyss();else Masonry(face);
+        Slabs(L,T,Rt-L,B-T,floor,keep && !crypt?24:20,keep);
+        bool ledgers=!keep && !arms;
+        if(keep && !crypt)Carpet(192,T,288,B,dawn?0x9c3a4a:0x7a2c44);
+        else if(h.Name is "Cathedral Gates" or "Hall of Records" or "Grand Cathedral" or "Knight's Chapel" or "Hall of Heroes")
+            Carpet(196,T,284,visit.Current.South==""?262:B,dawn?0x56709c:0x3f4c74);
+        Inlay(d);
+        Figure(h,visit,pane,abyss,arms);
+        if(!abyss)Backwall(h,visit,face,pane,keep,crypt,arms);
+        else{
+            if(h.Name!="Hall of the Seven")foreach(int x in new[]{10,76,142,338,404,470}){
+                Lancet(x,3,40,13,pane);Glow(x,-10,30,30,pane,.6);
+            }
+            if(h.Name=="Hall of the Seven")for(int i=0;i<7;i++){
+                int x=i<4?-8+i*60:300+(i-4)*66;
+                Wheel(x,-19,15,7,Relics[i]);Glow(x,-14,30,34,Relics[i],.8);Reflect(x,Relics[i]);
             }
         }
-        // Inlaid border stays flush with the floor. Leave all four door approaches clear.
-        for(int side=0;side<2;side++){
-            int x=side==0?43:437;
-            for(int y=0;y<270;y+=61)Pillar(x,y,60,17);
-            for(int j=0;j<2;j++){
-                int u=side==0?73:406,y=j==0?62:225;
-                Rect(u,y-1,2,j==0?51:2,0x857063);
-                Rect(u,177,2,49,0x857063);
-                Rect(side==0?74:274,y,132,1,0x857063);
-                Disc(u,y,5,5,Joint);Disc(u,y,3,3,Brass);
-                Wheel(x,j==0?73:205,12,6,pane);
-            }
-            int a=side==0?70:286;
-            switch(h.Name){
-                case "Precision":
-                    for(int i=a+12;i<a+134;i+=49){
-                        Disc(i,24,17,17,Ink);Disc(i,24,15,15,Silver);Disc(i,24,11,11,Wine);
-                        Disc(i,24,7,7,Silver);Disc(i,24,4,4,Wine);
-                        Line(i,24,i-12,6,Wood,2);
-                    }
-                    break;
-                case "Defense":
-                    for(int i=a+14;i<a+135;i+=46){
-                        Disc(i,22,16,20,Ink);Disc(i,22,14,18,Brass);Disc(i,21,12,16,0x45567c);
-                        Rect(i-2,6,4,30,Silver);Rect(i-11,17,22,3,Silver);
-                    }
-                    break;
-                case "Mobility":
-                    for(int i=a;i<a+110;i+=22){
-                        Line(i,39,i+22,5,Wood,6);Line(i,38,i+22,4,Brass);
-                        Line(i,4,i+22,38,Ink,5);Line(i,4,i+22,38,Silver);
-                    }
-                    break;
-                case "Endurance":
-                    for(int i=a+17;i<a+135;i+=43)Pillar(i,0,46,15);
-                    break;
-                case "Adaptation": case "Mastery":
-                    Wheel(a+63,23,20,6,h.Name=="Mastery"?Wine:Slate);
-                    Banner(a+18,1,42,0x4d4265);Banner(a+108,1,42,0x4d4265);
-                    break;
-                case "Trial Register": case "Hall of Records": case "Forbidden Archives":
-                    Shelf(a,0,126,3);
-                    break;
-                case "Armory": case "Knight's Chapel": case "Trial of Force":
-                    for(int i=a+12;i<a+135;i+=36){
-                        Line(i-11,8,i+10,41,Silver,3);Line(i+11,8,i-10,41,Silver,3);
-                        Disc(i,24,9,11,Ink);Disc(i,23,7,9,Wine);Rect(i-1,17,2,13,Gold);
-                    }
-                    break;
-                case "Prison":
-                    Rect(a,0,126,46,Ink);
-                    for(int i=a;i<a+126;i+=9){Rect(i,0,4,46,Slate);Rect(i,0,1,46,Silver);}
-                    Rect(a,28,126,4,Joint);
-                    break;
-                case "Fountain Garden":
-                    for(int i=0;i<12;i++)Ivy(a+R(120),15+R(26),6,true);
-                    break;
-                case "Hall of Heroes": case "Empty Throne": case "Grand Cathedral":
-                    for(int i=a+10;i<a+135;i+=48)Banner(i,2,41,keep?Wine:0x374874);
-                    break;
-                default:
-                    for(int i=a+10;i<a+132;i+=42){
-                        if(arms)Banner(i,2,41,0x414e6a);
-                        else if(h.Name is "Gallery of Eyes" or "Observatory" or "Laboratory" or "Ballroom")
-                            Wheel(i,23,16,7,pane);
-                        else Lancet(i,43,41,12,pane);
-                    }
-                    break;
-            }
-            if(!keep && !arms)for(int j=0;j<3;j++)Ivy(x,12+j*14,3);
-            if(keep && !crypt)Banner(x,84,36,Wine);
+        // Walls throw their shade across the first stones of the floor.
+        if(ledgers)Ledgers(h);
+        Litter(h);
+        Shade(L,T,Rt-L,4,.42);Shade(L,T+4,Rt-L,4,.22);
+        if(!abyss){Shade(L,T+8,9,B-T-8,.36);Shade(L+9,T+8,5,B-T-8,.17);}
+        foreach(int side in new[]{0,1})foreach(int foot in new[]{60,114,226,276}){
+            int x=side==0?-28:508;
+            Column(x,foot,50,10,Tone(face,14),side==0);
         }
-        if(keep && !crypt){
-            for(int y=54;y<234;y+=8){
-                Rect(189,y,102,8,Joint);Rect(191,y,98,8,0x742b41+R(6)*0x010101);
-                foreach(int x in new[]{195,284}){
-                    Rect(x,y,1,8,Brass);Line(x-3,y+4,x,y+1,Brass);Line(x,y+1,x+3,y+4,Brass);
-                }
-            }
+        foreach(var (x,y) in Sconces){
+            Rect(x-4,y+3,9,3,Ink);Rect(x-3,y+3,7,2,Brass);Rect(x-1,y+5,3,6,Ink);Rect(x,y+5,1,5,Gold);
+            int side=x<240?1:-1,fire=crypt && !dawn?0x8f86ff:0xffa044;
+            Glow(x,y,30,32,fire,.5);Glow(x+side*16,y+38,74,40,fire,.8);Glow(x+side*10,y+38,120,66,fire,.34);
         }
-        if(h.Name=="Empty Throne"){
-            // The central arch leads on to the archives. Flank it with the regalia.
-            foreach(int x in new[]{183,297}){
-                Pillar(x,0,51,14);
-                Wheel(x,29,12,7,0x92423f);
-            }
+        if(d.North!=""){
+            foreach(int x in new[]{206,274})Column(x,T+3,54,7,Tone(face,20));
+            Ledge(198,-45,84,Tone(face,20));
         }
-        if(h.Name=="Treasury")for(int i=0;i<90;i++)
-            Disc(79+R(112)+(i%2)*211,39-R(12),3,2,i%3==0?Gold:Brass);
-        if(h.Guardian=="Caelan" || voidHall || h.Name is "Central Nave" or "Ballroom" or "Observatory" or "Memory Vault" || arms){
-            int n=arms?8:7;
-            for(int i=0;i<n;i++){
-                double a=i*Math.Tau/n,b=a+Math.Tau*3/n;
-                Line(240+(int)(83*Math.Sin(a)),145+(int)(71*Math.Cos(a)),
-                    240+(int)(83*Math.Sin(b)),145+(int)(71*Math.Cos(b)),voidHall?0x57436a:0x786057);
-                Disc(240+(int)(83*Math.Sin(a)),145+(int)(71*Math.Cos(a)),4,4,Brass);
-            }
-        }
-        if(h.Name=="Final Descent")for(int i=0;i<14;i++)Ledge(195,58+i*12,90,Slate);
-        if(h.Name=="Primordial Bridge")for(int i=0;i<2;i++)
-            for(int j=0;j<13;j++)Ledge(65+i*329,56+j*14,20,Slate);
-        if(h.Name=="Hall of the Seven")for(int i=0;i<7;i++)Wheel(96+48*i,251,10,7,pane);
-        if(h.Name=="Chamber of the Oath")Wheel(240,23,21,7,0x4d7797);
-        if(arms){
-            // Complete the six fixed brass insets painted later by SecretDetails.
-            for(int x=82;x<410;x+=58){
-                Ledge(x-13,68,26,Brass);Ledge(x-13,154,26,Brass);
-                Disc(x,66,5,5,Ink);Disc(x,66,3,3,HasRune(x)?Gold:Slate);
-            }
-            bool HasRune(int x)=>h.Name=="Mastery" || (x-82)/58==Array.IndexOf(visit.Temple.Rooms,h)-2;
-        }
-        if(h.Name is "Trial of Wisdom" or "Trial of Resolve" or "Cathedral Gates" or "Grand Cathedral"){
-            for(int j=0;j<2;j++){
-                int x=j==0?139:341;
-                Wheel(x,23,20,h.Name=="Trial of Resolve"?4:8,h.Name=="Trial of Resolve"?0xbd6432:pane);
-                for(int k=0;k<4;k++)Ivy(x-41+j*82,k*8+10,2);
-            }
-        }
-        if(h.Name=="Fountain Garden"){
-            foreach(int x in new[]{134,346}){
-                Disc(x,34,47,14,Ink);Disc(x,32,46,12,Silver);Disc(x,32,42,10,0x397388);
-                for(int i=-3;i<=3;i++){
-                    Line(x,10,x+9*i,32,0x9be0dd);
-                    Rect(x+9*i-3,33,7,1,0xadebcc);
-                }
-                Disc(x,12,11,4,Brass);Disc(x,10,10,3,0xc4e3db);
-            }
-        }
-        if(h.Name=="Primordial Bridge"){
-            for(int j=0;j<2;j++){
-                int x=j==0?23:417;
-                Rect(x,0,41,270,Ink);
-                for(int i=0;i<80;i++)Rect(x+R(40),R(270),1,1,0x675686);
-                for(int y=16;y<270;y+=44)Line(x+20,y-26,x+20,y+8,Brass,2);
-            }
-        }
-        if(h.Name=="Observatory"){
-            for(int i=0;i<3;i++){
-                int radius=36+29*i;
-                for(int j=0;j<420;j++){
-                    double a=j*Math.Tau/420;
-                    Rect(240+(int)(radius*Math.Sin(a)),143+(int)(radius*.72*Math.Cos(a)),1,1,0x8e795f);
-                }
-            }
-        }
-        if(h.Name=="The Dream Chamber"){
-            for(int i=0;i<7;i++){
-                double a=i*Math.Tau/7;
-                int x=240+(int)(83*Math.Sin(a)),y=145+(int)(71*Math.Cos(a));
-                for(int j=0;j<8;j++){
-                    int u=x+(int)(6*Math.Sin(a))+R(8)-4,v=y+(int)(4*Math.Cos(a))+R(5)-2;
-                    Line(x,y,u,v,Ink,3);Line(x,y,u,v,dawn?0xdfbf74:0x9467bd);
-                    x=u;y=v;
-                }
-            }
-        }
-        if(!voidHall && !arms){
-            // Narrow shafts from the clerestory fade out before the fighting line.
-            foreach(int x in new[]{80,164,296,380}){
-                for(int y=31;y<148;y++)for(int i=-14;i<=14;i++){
-                    int offset=((x-y/5+i)+y*width)*4;
-                    double t=(148-y)*(15-Math.Abs(i))/1755.0;
-                    for(int k=0;k<3;k++)
-                        pixels[offset+k]=(byte)Math.Min(255,pixels[offset+k]+t*t*((pane>>(16-8*k))&255)*.32);
-                }
-            }
-        }
-        for(int i=0;i<4;i++)Glow(43+i%2*394,73+i/2*132,52,pane);
-        // Reveal the shared renderer's live lock state.
-        if(d.West!="")Rect(24,120,41,50,-1);
-        if(d.East!="")Rect(416,120,41,50,-1);
-        if(d.North!="")Rect(213,4,54,52,-1);
-        if(d.South!="")Rect(213,233,54,36,-1);
+        Doors(d,face);
     }
 
-    void Glow(int x,int y,int r,int color)
+    void Masonry(int face)
     {
-        for(int j=Math.Max(0,y-r);j<Math.Min(height,y+r);j++)
-        for(int i=Math.Max(0,x-r);i<Math.Min(width,x+r);i++){
-            double t=1-Math.Sqrt((i-x)*(i-x)+(j-y)*(j-y))/r;
-            if(t<=0)continue;
-            int a=(j*width+i)*4;
-            for(int k=0;k<3;k++)pixels[a+k]=(byte)Math.Min(255,pixels[a+k]+t*t*.43*((color>>(16-8*k))&255));
+        c.Fill(Hue(Tone(face,-74)));
+        Slabs(-80,-45,46,360,Tone(face,-58),15);Slabs(514,-45,46,360,Tone(face,-58),15);
+        Slabs(-80,288,640,28,Tone(face,-58),14);
+        // Left wall in shade, right wall in the light
+        Wall(-38,-45,22,324,Tone(face,-30),13);Wall(496,-45,22,324,Tone(face,-6),13);
+        Rect(-40,-45,2,330,Tone(face,-10));Rect(-41,-45,1,330,Ink);Rect(518,-45,2,330,Tone(face,20));Rect(520,-45,1,330,Ink);
+        Ledge(-40,280,560,Tone(face,2));
+        Wall(L,-45,Rt-L,56,face,11);
+        Ledge(L,-44,Rt-L,Tone(face,16));Shade(L,-37,Rt-L,4,.35);
+        Rect(L,4,Rt-L,7,Tone(face,-24));Rect(L,4,Rt-L,1,Tone(face,26));Rect(L,10,Rt-L,1,Ink);
+    }
+    // Loose stone over open night. The floor breaks off beyond the last step.
+    void Abyss()
+    {
+        int Lit(int color)=>dawn?(int)(Hue(color).Lerp(Hue(0xe0b49c),.45f).ToRgba32()>>8):color;
+        int[] sky=dawn?new[]{0xf6cf9c,0xe8a98c,0xc98790,0x9f7393}:new[]{0x3a2c5e,0x2b2450,0x1e1b3e,0x151430};
+        for(int y=-45;y<315;y+=3)for(int x=-80;x<560;x+=4){
+            double n=Cloud(x,y,70)+Cloud(x*2,y*2,60)*.4;
+            Rect(x,y,4,3,sky[n>1?0:n>.82?1:n>.62?2:3]);
         }
+        for(int i=0;i<(dawn?20:150);i++){
+            int x=R(640)-80,y=R(360)-45;
+            Rect(x,y,1,1,i%3==0?0xe9e4ff:0x8b80c0);
+            if(i%19==0){Rect(x-1,y,3,1,0xcfc8ff);Rect(x,y-1,1,3,0xcfc8ff);}
+        }
+        for(int x=L-8;x<Rt+8;){
+            int w=15+R(18),h=14+R(18);
+            Rect(x-1,B,w+1,h+1,Ink);Rect(x,B,w-1,h,Lit(0x3a345a));Rect(x,B,w-1,3,Lit(0x6d6494));Rect(x,B+h-5,w-1,5,Lit(0x262243));
+            if(R(3)==0){Rect(x+3,B+h+5,7,5,Ink);Rect(x+4,B+h+5,5,4,Lit(0x4d466f));}
+            h=5+R(9);
+            Rect(x-1,T-h-1,w+1,h+1,Ink);Rect(x,T-h,w-1,h,Lit(0x5a5280));Rect(x,T-h,w-1,1,Lit(0x8f86b8));
+            x+=w;
+        }
+        foreach(int side in new[]{0,1})for(int y=T-4;y<B+6;){
+            int h=12+R(14),w=8+R(16),x=side==0?L-w:Rt;
+            Rect(x-1,y-1,w+2,h+1,Ink);Rect(x,y,w,h-1,Lit(0x4d466a));Rect(x,y,w,1,Lit(0x827aa8));Rect(x,y+h-4,w,3,Lit(0x2c2749));
+            y+=h;
+        }
+    }
+    void Doors(Visit.District d,int face)
+    {
+        if(d.North!="")Clear(213,-38,54,49);
+        if(d.South!=""){
+            foreach(int x in new[]{204,267}){Rect(x-1,277,11,20,Ink);Rect(x,278,9,17,Tone(face,-6));Rect(x,278,9,3,Tone(face,40));}
+            Clear(213,B,54,37);
+        }
+        foreach(bool east in new[]{false,true}){
+            if((east?d.East:d.West)=="")continue;
+            int x=east?Rt:-56;
+            foreach(int y in new[]{110,170}){Rect(x-2,y-1,45,11,Ink);Rect(x-1,y,43,8,Tone(face,2));Rect(x-1,y,43,2,Tone(face,38));Rect(x-1,y+6,43,2,Tone(face,-30));}
+            Clear(x,120,41,50);
+        }
+    }
+
+    // Flat brass set flush with the stone. Every door approach stays clear.
+    void Inlay(Visit.District d)
+    {
+        void Bar(int x,int y,int w,int h){Rect(x,y,w,h,Tone(Brass,-28));Rect(x,y,w,1,Tone(Brass,16));if(h>w)Rect(x,y,1,h,Tone(Brass,16));}
+        foreach(int y in new[]{28,262}){Bar(6,y,182,2);Bar(292,y,182,2);}
+        foreach(int x in new[]{6,472}){Bar(x,28,2,76);Bar(x,186,2,76);}
+        foreach(int x in new[]{7,473})foreach(int y in new[]{29,263}){
+            Disc(x,y,6,6,Ink);Disc(x,y,5,5,Brass);Disc(x-1,y-1,3,3,Gold);Disc(x,y,1,1,Joint);
+        }
+        // Worn sills
+        if(d.West!="")for(int i=0;i<9;i++)Rect(L+4+R(40),124+R(42),8+R(9),1,Tone(Stone,34));
+        if(d.East!="")for(int i=0;i<9;i++)Rect(Rt-54+R(40),124+R(42),8+R(9),1,Tone(Stone,34));
+    }
+    void Ellipse(int x,int y,int rx,int ry,int color,int w=1)
+    {
+        int n=(rx+ry)*4;
+        for(int i=0;i<n;i++){
+            double a=i*Math.Tau/n;
+            Rect(x+(int)Math.Round(rx*Math.Sin(a)),y+(int)Math.Round(ry*Math.Cos(a)),w,1,color);
+        }
+    }
+    void Seal(int rx,int ry,int color,bool lit)
+    {
+        int dim=Tone(color,-34);
+        Ellipse(240,146,rx+13,ry+8,dim,2);Ellipse(240,146,rx+9,ry+5,color,2);Ellipse(240,146,rx-9,ry-5,dim);
+        for(int i=0;i<42;i++){
+            double a=i*Math.Tau/42;
+            int x=240+(int)(rx*Math.Sin(a)),y=146+(int)(ry*Math.Cos(a));
+            Rect(x-1,y-1,2,3,dim);if(i%2==0)Rect(x-2,y,4,1,dim);
+        }
+        for(int i=0;i<7;i++){
+            double a=i*Math.Tau/7,b=a+3*Math.Tau/7;
+            int x=240+(int)((rx-9)*Math.Sin(a)),y=146-(int)((ry-5)*Math.Cos(a));
+            Line(x,y,240+(int)((rx-9)*Math.Sin(b)),146-(int)((ry-5)*Math.Cos(b)),dim);
+        }
+        for(int i=0;i<7;i++){
+            double a=i*Math.Tau/7;
+            int x=240+(int)(rx*Math.Sin(a)),y=146-(int)(ry*Math.Cos(a));
+            Disc(x,y,9,5,Ink);Disc(x,y,8,4,color);Disc(x-1,y,5,2,lit?Relics[i]:dim);
+            if(lit)Glow(x,y,26,14,Relics[i],.6);
+        }
+    }
+
+    void Figure(Visit.Hall h,Visit visit,int pane,bool abyss,bool arms)
+    {
+        if(arms){
+            // Six memorial brasses. A knight's light returns with each seal.
+            for(int i=0;i<6;i++){
+                int x=82+58*i;
+                bool lit=h.Name=="Mastery" || i==Array.IndexOf(visit.Temple.Rooms,h)-2;
+                Rect(x-12,68,24,90,Ink);Rect(x-11,69,22,88,Tone(Stone,-26));Rect(x-11,69,22,1,Tone(Stone,20));Rect(x-11,69,1,88,Tone(Stone,6));
+                Ellipse(x,80,6,6,Brass,2);Rect(x-1,88,3,56,Tone(Brass,-6));Rect(x-1,88,1,56,Tone(Brass,38));
+                Rect(x-7,96,15,3,Brass);Rect(x-7,96,15,1,Tone(Brass,44));Rect(x-4,146,9,2,Brass);Rect(x-6,150,13,1,Brass);
+                Disc(x,80,3,3,lit?Gold:Joint);
+                if(lit){Rect(x-1,78,2,2,0xfff6cc);Glow(x,82,34,26,0xffcf70,.9);}
+            }
+            // The sparring line below
+            Ellipse(240,206,120,38,Tone(Brass,-26),2);Ellipse(240,206,112,34,Tone(Brass,-40));
+            return;
+        }
+        if(h.Name=="Final Descent"){
+            // Broad steps, worn hollow in the middle by everyone who went down.
+            int stair=dawn?0x9c8590:0x5b5480;
+            Rect(170,T,140,B-T,Tone(stair,-46));
+            for(int i=0;i<15;i++){
+                int y=T+4+i*17,fall=8-i*2;
+                Rect(178,y,124,12,Tone(stair,fall));
+                for(int x=178;x<302;x+=31)Rect(x+i%2*13,y+1,1,11,Tone(stair,fall-24));
+                Rect(178,y,124,2,Tone(stair,fall+38));Rect(222,y,38,1,Tone(stair,fall+20));
+                Rect(218,y+2,44,4,Tone(stair,fall+13));Rect(224,y+6,32,2,Tone(stair,fall+7));
+                Rect(178,y+12,124,5,Tone(stair,fall-34));Rect(178,y+15,124,2,Tone(stair,fall-50));
+            }
+            foreach(int x in new[]{170,302})for(int y=T;y<B;y+=22){
+                int n=Math.Min(21,B-y);
+                Rect(x,y,8,n,Tone(stair,16));Rect(x,y,8,1,Tone(stair,48));Rect(x,y,1,n,Tone(stair,40));Rect(x+7,y,1,n,Tone(stair,-30));
+                if(n>15)Diamond(x+4,y+10,Tone(Brass,-12));
+            }
+            Shade(178,T,6,B-T,.3);Shade(310,T+4,5,B-T-4,.35);
+        }else if(h.Name=="Forbidden Archives")Rug(92,102,388,196,dawn?0x4f6f86:0x34506c);
+        else if(abyss)Seal(128,67,dawn?0xb08a58:0x7c62a4,h.Name is "Hall of the Seven" or "The Dream Chamber");
+        else if(h.Guardian=="Caelan" || h.Name is "Central Nave" or "Memory Vault")Seal(104,58,0x8a7466,false);
+        else if(h.Name=="Ballroom"){
+            foreach(int s in new[]{-1,1})for(int k=0;k<3;k++)Ellipse(240+s*140,146,76-k*16,62-k*14,k==1?Brass:Tone(Brass,-26),2);
+        }else if(h.Name=="Observatory"){
+            for(int i=0;i<4;i++){
+                int r=46+34*i;
+                Ellipse(240,146,r,(int)(r*.66),i%2==0?0x9c8a72:0x6d6474,2);
+                double a=i*1.9+.6;
+                int x=240+(int)(r*Math.Sin(a)),y=146+(int)(r*.66*Math.Cos(a));
+                Disc(x,y,6,4,Ink);Disc(x,y,5,3,new[]{0xe0ac54,0x6aa6c8,0xc67a66,0xb9a6e0}[i]);
+            }
+        }else if(h.Name=="Laboratory"){
+            Ellipse(240,146,92,56,0x7d9a9c,2);Ellipse(240,146,84,50,0x586f7c);
+            for(int i=0;i<3;i++){double a=i*Math.Tau/3,b=a+Math.Tau/3;Line(240+(int)(84*Math.Sin(a)),146-(int)(50*Math.Cos(a)),240+(int)(84*Math.Sin(b)),146-(int)(50*Math.Cos(b)),0x6d8890);}
+        }else if(h.Name=="Prison"){
+            foreach(int x in new[]{70,410}){
+                Rect(x-25,196,50,38,Ink);Rect(x-23,198,46,34,0x151a26);
+                for(int i=-19;i<22;i+=8){Rect(x+i,198,3,34,Slate);Rect(x+i,198,1,34,0x8b8f98);}
+                Rect(x-23,213,46,3,Slate);Rect(x-23,213,46,1,0x8b8f98);
+            }
+        }
+        if(h.Name=="Primordial Bridge")for(int i=0;i<9;i++){
+            // The span is splitting. Light from below shows in the breaks.
+            int x=L+44+i*50,y=i%2==0?T+18:B-10;
+            if(x is >190 and <290)continue;
+            for(int j=0;j<7;j++){
+                int u=x+R(17)-7,v=y+(i%2==0?8:-8);
+                Line(x,y,u,v,Ink,4);Line(x,y,u,v,dawn?0xffd890:j<4?0x9d7be0:0x604a98,j<3?2:1);
+                x=u;y=v;
+            }
+            Glow(x,y,30,30,dawn?0xffd890:0x9d7be0,.5);
+        }
+        if(h.Name=="The Dream Chamber")for(int i=0;i<7;i++){
+            // Roots of the broken seal
+            double a=i*Math.Tau/7;
+            int x=240+(int)(136*Math.Sin(a)),y=146-(int)(71*Math.Cos(a));
+            for(int j=0;j<9;j++){
+                int u=x+(int)(11*Math.Sin(a))+R(8)-4,v=y-(int)(6*Math.Cos(a))+R(5)-2;
+                Line(x,y,u,v,Ink,5-j/3);Line(x,y,u,v,dawn?0xdfbf74:j<4?0x9a6cc4:0x65488c,j<5?2:1);
+                x=u;y=v;
+            }
+        }
+    }
+    // A polished floor returns only a broken stripe of each light.
+    void Reflect(int x,int color)
+    {
+        for(int j=0;j<20;j++){
+            if(j%4==3)continue;
+            int w=8-j/5;
+            foreach(int u in new[]{x-1-w,x+2})Tint(u,T+7+j,w,1,color,j<7?.26:j<14?.17:.09);
+        }
+    }
+
+    void Throne(int x,int y)
+    {
+        Rect(x-22,y-5,44,8,Ink);Rect(x-21,y-4,42,3,Tone(Stone,40));Rect(x-21,y-1,42,4,Tone(Stone,-20));
+        Rect(x-13,y-44,26,40,Ink);Rect(x-12,y-43,24,38,Brass);Rect(x-12,y-43,2,38,Gold);Rect(x+9,y-43,3,38,Tone(Brass,-34));
+        Rect(x-8,y-39,16,26,Wine);Rect(x-8,y-39,4,26,Tone(Wine,22));Rect(x+5,y-39,3,26,Tone(Wine,-26));
+        Rect(x-10,y-14,20,5,Tone(Wine,34));Rect(x-10,y-9,20,5,Tone(Wine,-20));
+        foreach(int s in new[]{-15,11}){Rect(x+s-1,y-19,6,15,Ink);Rect(x+s,y-18,4,13,Tone(Brass,s<0?20:-20));Rect(x+s,y-18,4,2,Gold);}
+        foreach(int s in new[]{-9,0,9}){Diamond(x+s,y-46-(s==0?3:0),s==0?0xd85a62:Gold);}
+    }
+    // Old tomb slabs lie flush in the aisles.
+    void Ledgers(Visit.Hall h)
+    {
+        bool seal=h.Guardian!="" || h.Name=="Central Nave";
+        foreach(int x in new[]{52,116,364,428})for(int k=0;k<2;k++){
+            if(seal && x is 116 or 364)continue;
+            if((x/4+k+h.X+h.Y*3&3)==0)continue;
+            int y=k==0?96:178;
+            Rect(x-15,y-1,31,57,Tone(Stone,-58));Rect(x-14,y,29,55,Tone(0x5a556a,-10));Rect(x-14,y,29,1,Tone(Stone,-6));Rect(x-14,y,1,55,Tone(Stone,-14));
+            Rect(x-11,y+3,23,49,Tone(0x5a556a,-26));Rect(x-10,y+4,21,47,Tone(0x5a556a,-12));
+            if((x+k)%3==0)for(int i=-7;i<=7;i++){int n=15-i*i/5;Rect(x+i,y+9,1,n,i<0?0x7e7484:0x625a70);}
+            else{Rect(x-1,y+9,3,28,Tone(Brass,-30));Rect(x-1,y+9,1,28,Tone(Brass,6));Rect(x-6,y+16,13,3,Tone(Brass,-30));Rect(x-6,y+16,13,1,Tone(Brass,6));}
+            for(int i=0;i<3;i++)Rect(x-8+i,y+40+i*3,15-i*3,1,Tone(Stone,-4));
+        }
+    }
+    // Small flat traces of what each room was for
+    void Litter(Visit.Hall h)
+    {
+        int[] at={24,46,58,214,83,247,150,226,330,238,398,226,446,206,462,60,30,150,452,120,318,40,136,48};
+        for(int i=0;i<at.Length;i+=2){
+            int x=at[i]+R(12)-6,y=at[i+1]+R(8)-4;
+            switch(h.Name){
+                case "Forbidden Archives": case "Hall of Records": case "Trial Register":
+                    Shade(x+1,y+1,10,8,.4);Rect(x,y,10,7,0xcdb994);Rect(x,y,10,1,0xeadbb6);for(int j=2;j<6;j+=2)Rect(x+2,y+j,5+R(2),1,0x8a755f);
+                    if(i%3==0){Shade(x+15,y+5,9,7,.4);Rect(x+13,y+3,9,6,0xb9a482);Rect(x+15,y+5,5,1,0x7c6a58);}
+                    break;
+                case "Treasury":
+                    for(int j=0;j<5;j++){int u=x+R(20),v=y+R(9);Rect(u,v+1,3,1,Ink);Rect(u,v,3,1,Gold);}
+                    break;
+                case "Fountain Garden":
+                    for(int j=0;j<6;j++){int u=x+R(22),v=y+R(10);Rect(u,v+1,3,1,Ink);Rect(u,v,2+R(2),1,R(3)==0?0xd87a84:Tone(Leaf,20));}
+                    break;
+                case "Prison":
+                    for(int j=0;j<9;j++){int u=x+R(22),v=y+R(9);Line(u,v,u+4+R(4),v+R(4)-2,R(2)==0?0x9d8354:0x74603f);}
+                    break;
+                case "Laboratory": case "Observatory": case "Memory Vault":
+                    if(i%4==0)for(int j=0;j<4;j++)Rect(x+j*4,y+(j%2)*2,3,1,0x8fa0b4);
+                    break;
+                case "Armory": case "Trial of Force": case "Defense": case "Precision": case "Mobility": case "Endurance": case "Adaptation": case "Mastery": case "Empty Throne": case "Grand Cathedral":
+                    // Cuts left by old bouts
+                    Line(x,y,x+12+R(8),y+4+R(4),Tone(Slate,-44));Line(x,y+1,x+12,y+6,Tone(Stone,-6));
+                    if(i%6==0)Rubble(x+8,y+12,2);
+                    break;
+                default:
+                    if(i%8==0)Rubble(x,y,2);
+                    break;
+            }
+        }
+    }
+
+    void Backwall(Visit.Hall h,Visit visit,int face,int pane,bool keep,bool crypt,bool arms)
+    {
+        bool shafts=true;
+        for(int side=0;side<2;side++){
+            int a=side==0?-10:290,mid=a+100;
+            int[] three={a+30,mid,a+170},four={a+22,a+74,a+126,a+178};
+            void Windows(){foreach(int x in three){Lancet(x,1,40,15,pane);Reflect(x,pane);}}
+            switch(h.Name){
+                case "Precision":
+                    foreach(int x in four){int[] ring={Ink,0xcdb890,0xa8423f,0xdccba4,0xa8423f,Gold};
+                        Disc(x+3,-13,18,18,Tone(face,-40));for(int i=0;i<6;i++)Disc(x,-17,18-i*3,18-i*3,ring[i]);}
+                    shafts=false;break;
+                case "Defense":
+                    foreach(int x in four)Shield(x,-17,18,x%4==0?Wine:0x41578a);
+                    shafts=false;break;
+                case "Mobility":
+                    for(int x=a+8;x<a+190;x+=26){
+                        Line(x,2,x+22,-34,Ink,6);Line(x,1,x+22,-35,Tone(Wood,20),4);Line(x-1,0,x+21,-36,Tone(Wood,54));
+                        Line(x+22,2,x,-34,Ink,5);Line(x+22,1,x,-35,Tone(Silver,24),2);
+                    }
+                    shafts=false;break;
+                case "Endurance":
+                    foreach(int x in four){Rect(x-15,-30,30,34,Ink);for(int j=0;j<3;j++){int w=26-j*5;Rect(x-w/2,-7-j*10,w,9,Tone(Stone,8+j*6));Rect(x-w/2,-7-j*10,w,1,Tone(Stone,50));Rect(x-w/2,-j*10,w,2,Tone(Stone,-30));}}
+                    shafts=false;break;
+                case "Adaptation": case "Mastery":
+                    Wheel(mid,-17,20,h.Name=="Mastery"?7:6,h.Name=="Mastery"?Wine:0x5f86a4);
+                    three=new[]{mid};Banner(a+34,-36,42,0x5d4d7a,12);Banner(a+166,-36,42,0x5d4d7a,12);
+                    break;
+                case "Trial Register": case "Hall of Records": case "Forbidden Archives":
+                    Shelf(a+8,-36,80,3);Shelf(a+108,-36,80,3);
+                    shafts=false;break;
+                case "Armory": case "Knight's Chapel": case "Trial of Force":
+                    foreach(int x in four){
+                        Line(x-16,3,x+15,-34,Ink,6);Line(x+16,3,x-15,-34,Ink,6);
+                        Line(x-16,2,x+15,-35,Tone(Silver,30),3);Line(x+16,2,x-15,-35,Silver,3);Shield(x,-16,14,Wine);
+                    }
+                    shafts=false;break;
+                case "Prison":
+                    for(int k=0;k<2;k++){
+                        int x=a+8+k*98;
+                        Rect(x-2,-36,88,42,Ink);Rect(x,-34,84,40,0x10141f);Rect(x+4,-4,60,8,0x1d2433);Rect(x+8,-7,26,4,0x4d4a52);
+                        for(int i=0;i<84;i+=9){Rect(x+i+1,-34,4,41,Slate);Rect(x+i+1,-34,1,41,0x9298a0);}
+                        foreach(int y in new[]{-24,-6}){Rect(x,y,84,4,Slate);Rect(x,y,84,1,0x9298a0);}
+                        Rect(x+38,-14,11,10,Ink);Rect(x+39,-13,9,8,Brass);Rect(x+42,-10,2,4,Ink);
+                    }
+                    shafts=false;break;
+                case "Treasury":
+                    foreach(int x in new[]{a+30,a+170})Lancet(x,1,40,13,pane);
+                    foreach(int x in new[]{a+30,mid,a+170}){
+                        for(int i=0;i<44;i++){int u=R(52)-26,v=R(Math.Max(1,17-Math.Abs(u)/2));Rect(x+u-1,9-v,4,3,Tone(Brass,-40));Rect(x+u-1,8-v,3,2,i%3==0?Gold:Brass);}
+                        if(x==mid){Rect(x-17,-18,34,24,Ink);Rect(x-16,-17,32,9,Tone(Wood,30));Rect(x-16,-8,32,13,Wood);foreach(int i in new[]{-14,10})Rect(x+i,-17,4,22,Brass);Rect(x-4,-11,8,8,Gold);Rect(x-1,-8,2,3,Ink);}
+                        Glow(x,0,40,20,0xffc860,.8);
+                    }
+                    break;
+                case "Fountain Garden":
+                    Lancet(a+18,1,40,13,pane);Lancet(a+182,1,40,13,pane);three=new[]{a+18,a+182};
+                    Rect(mid-54,-6,108,17,Ink);Rect(mid-53,-5,106,6,Tone(Stone,34));Rect(mid-53,-5,106,1,Tone(Stone,62));Rect(mid-48,-2,96,4,0x3f8ca0);Rect(mid-53,2,106,8,Tone(Stone,-14));
+                    Disc(mid,-26,13,13,Ink);Disc(mid,-26,11,11,Tone(Stone,20));Disc(mid-3,-29,6,6,Tone(Stone,46));Rect(mid-5,-29,3,2,Ink);Rect(mid+3,-29,3,2,Ink);Rect(mid-3,-22,7,4,Ink);
+                    for(int i=-3;i<=3;i++){Rect(mid+i,-20,1,19,i%2==0?0xd9f5ee:0x6fb8c2);}
+                    Rect(mid-9,-3,19,2,0xc4ebe6);
+                    Ivy(mid-50,-24,6,true);Ivy(mid+48,-24,6,true);
+                    break;
+                case "Hall of Heroes": case "Empty Throne": case "Grand Cathedral":
+                    foreach(int x in four){
+                        if(h.Name=="Empty Throne" && x==(side==0?four[3]:four[0])){Throne(x,7);continue;}
+                        if(x==four[1] || x==four[2]){Lancet(x,1,40,14,pane);Reflect(x,pane);}
+                        else Banner(x,-36,43,keep?Wine:0x41578a,13);
+                    }
+                    three=new[]{four[1],four[2]};
+                    break;
+                case "Gallery of Eyes": case "Observatory": case "Laboratory": case "Ballroom":
+                    foreach(int x in three){Wheel(x,-17,18,h.Name=="Observatory"?12:7,pane);Reflect(x,pane);if(!dawn)Glow(x,-17,30,28,pane,.4);}
+                    break;
+                case "Trial of Wisdom": case "Trial of Resolve": case "Cathedral Gates":
+                    three=new[]{a+22,mid,a+178};Lancet(a+22,1,40,14,pane);Lancet(a+178,1,40,14,pane);
+                    Wheel(mid,-17,20,h.Name=="Trial of Resolve"?4:8,h.Name=="Trial of Resolve"?0xc86a34:pane);Reflect(mid,pane);
+                    break;
+                case "Memorial Hall":
+                    foreach(int x in four)Banner(x,-36,43,0x4d6088,13);
+                    shafts=false;
+                    break;
+                default: Windows();break;
+            }
+            // Slim half columns part the bays.
+            if(h.Name is not ("Prison" or "Trial Register" or "Hall of Records" or "Forbidden Archives" or "Mobility" or "Precision" or "Defense" or "Endurance"
+                or "Armory" or "Knight's Chapel" or "Trial of Force" or "Hall of Heroes" or "Empty Throne" or "Grand Cathedral" or "Memorial Hall"))
+                foreach(int x in new[]{a+65,a+135})
+                    Column(x,T,50,5,Tone(face,20),false);
+            if(!keep && !arms && h.Name.StartsWith("Tr"))Ivy(side==0?2:478,-28,4);
+            if(shafts)foreach(int x in three)Shaft(x-2,34,30,58,dawn?0xffd58a:pane,dawn?.3:.2);
+        }
+        if(visit.Current.North!="")return;
+        // A closed north wall still has a centre.
+        if(h.Name=="Chamber of the Oath" || !keep){Lancet(240,3,46,24,dawn?0xffd98c:0x5f9ac4);Wheel(240,-20,14,7,0x5490b8);Reflect(240,pane);foreach(int x in new[]{206,274})Column(x,T+3,54,7,Tone(face,20));}
+        else if(crypt){Rect(214,-34,52,42,Ink);Wheel(240,-13,18,7,pane);foreach(int x in new[]{206,274})Column(x,T+3,54,7,Tone(face,20));}
+        else{Banner(240,-37,46,Wine,20);foreach(int x in new[]{206,274})Column(x,T+3,54,7,Tone(face,20));}
     }
 }
