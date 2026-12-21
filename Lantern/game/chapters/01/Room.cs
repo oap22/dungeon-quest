@@ -79,11 +79,13 @@ public partial class Room : SatchelScreen
             }
         }
         if(titleActive){TitleInput(e);return;}
+        if(paused && e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.Escape} && BackExtra())return;
         if(Button(e,JoyButton.Start,Key.Escape) || e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.I}){
             if(!visit.Transitioning)Pause(!paused || closing);
             return;
         }
         if(paused){if(!closing)MenuInput(e);return;}
+        if(visit.Line!="" && e is InputEventMouseButton{Pressed:true} mouse){DialogueMouse(mouse);return;}
         if(visit.ChartReveal>0 && Button(e,JoyButton.A,Key.E)){
             Pause(true);SelectPage(Page.Map);return;
         }
@@ -131,6 +133,7 @@ public partial class Room : SatchelScreen
         }
         V aim=pads.Count==0?V.Zero:new(Input.GetJoyAxis(pads[0],JoyAxis.RightX),Input.GetJoyAxis(pads[0],JoyAxis.RightY));
         visit.Hero.SpecialHeld=Input.IsKeyPressed(Key.R) || pads.Count>0 && Input.IsJoyButtonPressed(pads[0],JoyButton.Y);
+        PageDialogue();
         StepPlayer(dt,move,aim);
         select=0;talk=false;
         clock+=dt;

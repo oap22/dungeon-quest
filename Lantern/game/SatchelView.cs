@@ -40,12 +40,14 @@ public abstract partial class SatchelScreen
         label.AddThemeColorOverride("font_color", Color.FromHtml(color));
         label.Show();
     }
+    protected virtual int TextWidth(string text)=>text.Length*6;
+    protected virtual void DescriptionAt(string text)=>TextAt(242,141,text,9);
     protected void ActionBox(Rect2I rect, string name, bool active = false)
     {
         Rim(rect, active ? "ffda83" : "b57b47", active ? "73442e" : "40252a");
         Ink(new(rect.Position.X + 1, rect.Position.Y + 1, rect.Size.X - 2, 2), "845033");
         Ink(new(rect.Position.X + 1, rect.End.Y - 3, rect.Size.X - 2, 2), "271921");
-        TextAt(rect.Position.X + 7, rect.Position.Y + 4, name, 10);
+        TextAt(rect.Position.X + (rect.Size.X-TextWidth(name))/2, rect.Position.Y + 4, name, 10);
     }
     protected void DrawMenu()
     {
@@ -53,15 +55,15 @@ public abstract partial class SatchelScreen
         board.BlitRect(timber, new Rect2I(0, 0, 480, 270), Vector2I.Zero);
         Ink(new(37, 51, 405, 1), "73583c");
         Ink(new(37, 216, 405, 1), "73583c");
-        Ink(new(104, 23, 272, 28), "1e151e");
+        Ink(new(37, 23, 405, 28), "1e151e");
         foreach (var tab in Tabs)
         {
             var r = TabRect(tab);
             bool selected = page == tab;
             Rim(r, selected ? "ffd47c" : "895234", selected ? "78442c" : "332028");
             if (selected) Ink(new(r.Position.X + 3, 45, r.Size.X-6, 2), "eeae56");
-            int inset = Tabs.Length>3 ? (r.Size.X-tab.ToString().Length*6)/2 : tab switch { Page.Inventory => 16, Page.Saves => 27, _ => 31 };
-            TextAt(r.Position.X + inset, 28, tab.ToString(), 11, selected ? "fff0b8" : "d8baa0");
+            int inset = Tabs.Length>3 ? (r.Size.X-TextWidth(tab.ToString()))/2 : tab switch { Page.Inventory => 16, Page.Saves => 27, _ => 31 };
+            TextAt(r.Position.X + inset, 30, tab.ToString(), 11, selected ? "fff0b8" : "d8baa0");
         }
         TextAt(40, 30, "LB/RB", 10, "efc081");
         ActionBox(CloseButton, "B");
@@ -88,7 +90,7 @@ public abstract partial class SatchelScreen
             TextAt(294, 145, notice, 11, "ffcb74");
             ActionBox(SaveButton, confirm == Operation.Save ? "Confirm" : "Save   A", confirm == Operation.Save);
             ActionBox(LoadButton, confirm == Operation.Load ? "Confirm" : "Load   X", confirm == Operation.Load);
-            TextAt(40, 225, "D-pad   Select      A   Save      X   Load      Y   Quicksave", 10);
+            TextAt(53,225, "D-pad   Select      A   Save      X   Load      Y   Quicksave", 10);
         }
         else
         {
@@ -108,11 +110,11 @@ public abstract partial class SatchelScreen
             Rim(new(237, 120, 200, 57), "915c38", "2b1c20");
             string item = Items.Item(cursor);
             TextAt(242, 123, item == "" ? "Empty slot" : Inventory.Name(item), 13, "ffdb8e");
-            if (item != "") TextAt(242, 141, Description(item), 9);
-            TextAt(242, 161, notice != "" ? notice : heldSlot < 0 ? "" : "Moving " + Inventory.Name(Items.Item(heldSlot)), 10, "7cdbcc");
+            if (item != "") DescriptionAt(Description(item));
+            TextAt(242, 162, notice != "" ? notice : heldSlot < 0 ? "" : "Moving " + Inventory.Name(Items.Item(heldSlot)), 10, "7cdbcc");
             ActionBox(EquipButton, cursor >= 20 ? "Unequip   X" : "Equip   X");
             ActionBox(MoveButton, heldSlot < 0 ? "Move   A" : "Place   A", heldSlot >= 0);
-            TextAt(40, 225, "A   Move      X   Equip      LB / RB   Tabs      B   Back", 10);
+            TextAt(53,225, "A   Move      X   Equip      LB / RB   Tabs      B   Back", 10);
         }
         frame.BlendRect(board, new Rect2I(0, 0, 480, 270), new Vector2I(0, boardY));
         for (int i = used; i < captions.Count; i++) captions[i].Hide();

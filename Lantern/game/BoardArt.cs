@@ -77,6 +77,12 @@ static class BoardArt
         // Dark leather insets leave visible timber between compartments.
         Block(36, 218, 407, 24, "291c20");
         Block(36, 219, 407, 1, "955c36");
+        // Inlaid brass stops on the lower rail.
+        foreach(int x in new[]{42,436}){
+            Block(x-3,229,7,1,"815137");
+            Block(x-1,227,3,5,"a86c3e");
+            Block(x,227,1,3,"ffda83");
+        }
         return wood;
     }
 }

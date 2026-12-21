@@ -1,4 +1,5 @@
 using Godot;
+using System.Linq;
 using System;
 using System.Collections.Generic;
 
@@ -27,7 +28,7 @@ public partial class Room
             if(r>=l)metrics[(char)code]=(l,r-l+1);
         }
     }
-    char Glyph(char c)=>metrics.ContainsKey(c)?c:'?';
+    char Glyph(char c)=>c=='’'?'\'':metrics.ContainsKey(c)?c:'?';
     int Width(string s)
     {
         int w=0;
@@ -46,25 +47,35 @@ public partial class Room
             x+=w+1;
         }
     }
-    List<string> Wrap(string s,int width)
+    string Short(string text,int width)
+    {
+        if(Width(text)<=width)return text;
+        int end=0,remaining=width-Width("...");
+        while(end<text.Length && (remaining-=Width(text[end].ToString()))>=0)end++;
+        int space=text[..end].LastIndexOf(' ');
+        if(space>end/2 && text[end]!=' ')end=space;
+        return text[..end].TrimEnd(' ','.',',')+"...";
+    }
+    List<string> Wrap(string text,int width)
     {
         var lines=new List<string>();
-        string row="";
-        foreach(var word in s.Split(' ')){
-            var next=row==""?word:row+" "+word;
-            if(Width(next)>width){lines.Add(row);row=word;}
-            else row=next;
-        }
-        // Keep short endings like Bram's laugh together.
-        if(lines.Count>0 && Width(row)<width/4){
-            string previous=lines[^1];
-            int split=previous.LastIndexOf(". ",StringComparison.Ordinal);
-            if(split>0 && Width(previous[(split+2)..]+" "+row)<=width){
-                row=previous[(split+2)..]+" "+row;
-                lines[^1]=previous[..(split+1)];
+        foreach(string paragraph in text.Split('\n')){
+            string row="";
+            int used=0;
+            foreach(string word in paragraph.Split(' ',StringSplitOptions.RemoveEmptyEntries)){
+                if(used>0 && used+4+Width(word)>width){
+                    lines.Add(row);row="";used=0;
+                }
+                if(used>0){row+=" ";used+=4;}
+                foreach(char c in word){
+                    int advance=metrics[Glyph(c)].width+1;
+                    if(used+advance>width){lines.Add(row);row="";used=0;}
+                    row+=c;
+                    used+=advance;
+                }
             }
+            lines.Add(row);
         }
-        lines.Add(row);
         return lines;
     }
     void Box(int x,int y,int w,int h,string hex)=>frame.FillRect(new(x,y,w,h),new Color(hex));
@@ -106,54 +117,124 @@ public partial class Room
     {
         for(int k=-3;k<=3;k++){int w=3-Math.Abs(k);Box(x-w,y+k,2*w+1,1,color);}
     }
+    const int SpeechRows=5,ChoiceRows=6;
+    int speechPage,choicePage,lastChoice;
+    string lastSpeech="";
+    bool moreSpeech,moreChoice;
+    Rect2I speechBounds;
+    readonly List<(Rect2I rect,int index)> answers=new();
+
     void Dialogue()
     {
+        if(lastSpeech!=visit.Line){
+            lastSpeech=visit.Line;
+            speechPage=choicePage=0;
+        }
+        if(lastChoice!=visit.Selected){lastChoice=visit.Selected;choicePage=0;}
         if(visit.Line=="")return;
-        const int inset=46,left=22+inset+64,right=458-inset-16;
-        var lines=Wrap(visit.Line,right-left-22);
-        int n=visit.Options.Length;
-        int h=54+Math.Max(0,lines.Count-2)*11+(n>0?6+n*12:0);
-        int top=259-h;
-        if(n==0 && (visit.Map==Visit.Place.Mill?visit.Shrine?.Stag.Enemy.Y:visit.Feet.Y-cy)>top+9 && visit.Scene!=Visit.Beat.Arrival)top=10;
-        if(visit.InShop && visit.Map!=Visit.Place.Store){
-            // Keep the shelves and both characters visible above the counter prompt.
-            if(n==2){
-                Panel(212,52,inset);
-                Label(visit.Speaker.ToUpperInvariant(),84,221,"gold");
-                Label(visit.Line,145,221);
-                for(int i=0;i<2;i++){
-                    int x=85+i*154;
-                    if(visit.Selected==i)Box(x-3,237,142,14,"f5c779");
-                    Label(visit.Options[i].Text,x+6,240,visit.Selected==i?"dark":"type");
-                }
-                return;
+        DrawSpeech(visit.Speaker,visit.Line,visit.Options,visit.Selected,Horizontal);
+    }
+    void DrawSpeech(string speaker,string text,Visit.Reply[] options,int selected,bool horizontal)
+    {
+        answers.Clear();
+        moreSpeech=moreChoice=false;
+        const int left=132,right=396,inset=46;
+        string name=speaker.ToUpperInvariant();
+        if(horizontal && Width(name)<=54 && Width(text)<=246 && options.All(o=>Width(o.Text)<=130)){
+            speechBounds=new(68,212,344,52);
+            Panel(212,52,inset);
+            Label(name,84,221,"gold");
+            Label(text,145,221);
+            for(int i=0;i<2;i++){
+                int x=85+i*154;
+                answers.Add((new(x-3,237,142,14),i));
+                if(selected==i)Box(x-3,237,142,14,"f5c779");
+                Label(options[i].Text,x+6,240,selected==i?"dark":"type");
             }
-            top=265-h;
+            return;
         }
+        var lines=Wrap(text,234);
+        // Keep the nameplate short while retaining the complete attribution.
+        if(Width(name)>238)lines.InsertRange(0,Wrap(speaker,234));
+        int start=speechPage*SpeechRows;
+        moreSpeech=lines.Count>start+SpeechRows;
+        var visible=lines.Skip(start).Take(SpeechRows).ToArray();
+        var choices=new List<(string line,int index)>();
+        int focus=0;
+        if(!moreSpeech)for(int i=0;i<options.Length;i++){
+            var reply=Wrap(options[i].Text,222);
+            if(i==selected){
+                focus=choices.Count;
+                moreChoice=reply.Count>(choicePage+1)*ChoiceRows;
+            }
+            foreach(string line in reply.Skip(i==selected?choicePage*ChoiceRows:0).Take(ChoiceRows))
+                choices.Add((line,i));
+        }
+        int count=Math.Min(ChoiceRows,choices.Count);
+        int first=Math.Min(focus,choices.Count-count);
+        int h=36+Math.Max(2,visible.Length)*13+(count>0?5+count*15:0);
+        int top=visit.InShop && visit.Map!=Visit.Place.Store?265-h:259-h;
+        if(options.Length==0 && (visit.Map==Visit.Place.Mill?visit.Shrine?.Stag.Enemy.Y:visit.Feet.Y-cy)>top+9 && visit.Scene!=Visit.Beat.Arrival)top=10;
+        speechBounds=new(68,top,344,h);
         Panel(top,h,inset);
-        if(visit.Speaker=="Aldren")AldrenPortrait(left-31,top+27);
-        else Portrait(visit.Speaker,left-31,top+27);
-        Label(visit.Speaker.ToUpperInvariant(),left,top+10,"gold");
-        int divider=left+Width(visit.Speaker.ToUpperInvariant())+10;
-        Box(divider,top+13,right-divider,1,"71513f");
-        Diamond(divider,top+13,"edb864");
-        int y=top+24;
-        foreach(string line in lines){Label(line,left+6,y);y+=11;}
-        if(n>0){
-            y=top+h-10-n*12;
-            for(int i=0;i<n;i++,y+=12){
-                bool active=i==visit.Selected;
-                if(active){
-                    Box(left-3,y-2,right-left+3,12,"a56134");
-                    Box(left-2,y-1,right-left+1,10,"f5c779");
-                }
-                Diamond(left+6,y+3,active?"763d29":"947454");
-                Label(visit.Options[i].Text,left+16,y,active?"dark":"type");
-            }
-        }else{
-            Label("A",right-22,top+h-20,"gold");
-            int arrow=top+h-20+(int)MathF.Round(2*MathF.Sin(clock*MathF.Tau));
-            for(int j=0;j<5;j++)Box(right-10+j,arrow+j,9-2*j,1,"ffcf76");
+        if(speaker=="Aldren")AldrenPortrait(left-31,top+31);
+        else Portrait(speaker,left-31,top+31);
+        string title=Short(name,238);
+        Label(title,left,top+11,"gold");
+        int divider=left+Width(title)+10;
+        Box(divider,top+15,right-divider,1,"71513f");
+        Diamond(divider,top+15,"edb864");
+        int y=top+26;
+        foreach(string line in visible){Label(line,left,y);y+=13;}
+        y=top+h-10-count*15;
+        int previous=-1;
+        foreach(var (line,i) in choices.Skip(first).Take(count)){
+            bool active=i==selected;
+            answers.Add((new(left-3,y-3,right-left+3,15),i));
+            if(active)Box(left-3,y-3,right-left+3,15,"f5c779");
+            if(previous!=i)Diamond(left+6,y+4,active?"763d29":"947454");
+            previous=i;
+            Label(line,left+16,y,active?"dark":"type");
+            y+=15;
         }
+        if(choices.Count>count)Label($"{selected+1}/{options.Length}",left-45,top+h-23,"gold");
+        if(count==0 || moreChoice){
+            Label("A",right-22,top+h-22,moreChoice?"dark":"gold");
+            int arrow=top+h-20+(int)MathF.Round(2*MathF.Sin(clock*MathF.Tau));
+            for(int j=0;j<5;j++)Box(right-10+j,arrow+j,9-2*j,1,moreChoice?"763d29":"ffcf76");
+        }
+    }
+    void DialogueMouse(InputEventMouseButton mouse)
+    {
+        var p=(Vector2I)mouse.Position;
+        if(!speechBounds.HasPoint(p))return;
+        if(mouse.ButtonIndex is MouseButton.WheelDown or MouseButton.WheelUp){
+            int step=mouse.ButtonIndex==MouseButton.WheelDown?1:-1;
+            if(step<0 && choicePage>0)choicePage--;
+            else if(step<0 && speechPage>0 && answers.Count==0)speechPage--;
+            else if(step>0 && (moreSpeech || moreChoice))talk=true;
+            else if(answers.Count>0)select=step;
+        }else if(mouse.ButtonIndex==MouseButton.Left){
+            if(answers.Count==0)talk=true;
+            foreach(var (rect,index) in answers)if(rect.HasPoint(p)){
+                select=index-visit.Selected;
+                talk=index==visit.Selected || Width(visit.Options[index].Text)<=222;
+                break;
+            }
+        }
+    }
+    void PageDialogue()
+    {
+        if(visit.Line=="" || visit.Line!=lastSpeech)return;
+        if(moreSpeech)select=0;
+        if(!talk)return;
+        if(moreSpeech){speechPage++;talk=false;}
+        else if(select!=0 && visit.Options.Length>0){
+            int target=(visit.Selected+select+visit.Options.Length)%visit.Options.Length;
+            if(Width(visit.Options[target].Text)>222)talk=false;
+            else speechPage=choicePage=0;
+        }
+        else if(moreChoice && select==0){choicePage++;talk=false;}
+        else speechPage=choicePage=0;
     }
 }

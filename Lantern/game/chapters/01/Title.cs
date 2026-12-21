@@ -27,7 +27,7 @@ public partial class Room
             try{
                 var saved=Visit.Resume(File.ReadAllText(path)).Progress;
                 victoriesBySlot[i]=saved.Blessed?8:saved.Victories.Length;
-                dates[i]=File.GetLastWriteTime(path).ToString("MMM d  HH:mm");
+                dates[i]=File.GetLastWriteTime(path).ToString("MMM d  HH:mm", System.Globalization.CultureInfo.InvariantCulture);
             }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException){
                 dates[i]="Unreadable";
             }
@@ -74,9 +74,14 @@ public partial class Room
     void TitleInput(InputEvent e)
     {
         if (transition > 0) return;
-        if (Button(e, JoyButton.B, Key.Escape) || e is InputEventKey { Pressed:true, Keycode:Key.Backspace })
+        if (Button(e, JoyButton.B, Key.Escape) || e is InputEventKey { Pressed:true, Keycode:Key.Backspace }
+            || e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Right})
         {
             if (choosingSlot) { TitleRows(false); selection = Math.Max(0, rows.FindIndex(r => r.Action == Choice.Load)); }
+            return;
+        }
+        if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.WheelDown or MouseButton.WheelUp} wheel){
+            selection=(selection+rows.Count+(wheel.ButtonIndex==MouseButton.WheelDown?1:-1))%rows.Count;
             return;
         }
         int step = Button(e, JoyButton.DpadDown, Key.Down) ? 1 : Button(e, JoyButton.DpadUp, Key.Up) ? -1 : 0;
