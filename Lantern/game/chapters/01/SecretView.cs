@@ -57,15 +57,5 @@ public partial class Room
             for(int j=-1;j<=1;j+=2)Box(a+j*18-2,b-38,5,26,"71482f");
             Box(a-22,b-38,44,5,"633a27");Box(a,b-35,1,21,"d8b382");
         }
-        if(visit.Map==Visit.Place.Country && visit.Progress.Area is "deepwood" or "graveyard" or "mines" or "glassdunes" or "glacier" or "hollow"){
-            int x=410-cx,y=203-cy;
-            Oval(x,y,29,8,"2a2633");
-            for(int j=-4;j<=4;j++){
-                int h=36-j*j;
-                Box(x+j*6-3,y-h,6,h,Math.Abs(j)>2?"625860":"242132");
-                Box(x+j*6-3,y-h,6,6,"998575");
-            }
-            Diamond(x,y-30,"f7c26d");
-        }
     }
 }

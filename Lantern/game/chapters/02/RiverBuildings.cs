@@ -52,7 +52,7 @@ internal sealed partial class RiverPaint
     void Elderhollow()
     {
         // Inn with a projecting gable and a sheltered timber gallery.
-        Wash(230,198,184,48,Ink,.78);
+        Slant(118,214,162,34,38);
         Masonry(122,144,154,70,0x585154);
         for(int j=0;j<9;j++)Beam(124,121+j*9,150,10,0x674138);
         for(int x=128;x<280;x+=46)Beam(x,125,9,82,0x53312b);
@@ -72,7 +72,7 @@ internal sealed partial class RiverPaint
         }
         Lamp(221,173);Lamp(273,173);
         // Apothecary with a low extension that fits the shared bottle shelf.
-        Wash(555,207,128,40,Ink,.79);
+        Slant(459,216,68,14,24);Slant(545,213,144,34,38);
         for(int i=0;i<10;i++)Beam(548,124+8*i,138,9,0x614239);
         Beam(545,201,144,12,0x534646);
         Window(563,161,36,27,true);Window(627,164,42,18,relieved);
@@ -81,7 +81,7 @@ internal sealed partial class RiverPaint
         Beam(459,157,9,59,0x754632);Beam(527,157,9,59,0x754632);
         Shakes(450,153,109,4,4,0x87583c);
         Lamp(540,180);
-        for(int i=0;i<13;i++)Frond(556+i*10,206,5+Next(7));
+        for(int i=0;i<13;i++)Fern(556+i*10,214,6+Next(7));
         if(relieved){
             for(int i=0;i<16;i++){
                 int x=551+i*9,y=198-Next(6);
@@ -89,7 +89,7 @@ internal sealed partial class RiverPaint
             }
         }
         // Basket market on the near bank. Keep the entire apron above y=341 free.
-        Wash(291,408,77,26,Ink,.74);
+        Slant(243,412,102,34,28);
         Beam(244,357,9,56,0x754433);Beam(335,357,9,56,0x754433);
         Beam(243,389,102,23,0x744836);
         for(int i=0;i<4;i++){
@@ -108,7 +108,7 @@ internal sealed partial class RiverPaint
     void Ironhaven()
     {
         // Stone bunkhouse with a flat, iron-bound parapet and inset porch.
-        Wash(245,201,155,47,Ink,.81);
+        Slant(122,212,234,34,36);
         Masonry(122,111,154,100,0x64545a);
         Masonry(277,100,78,80,0x544655);
         for(int j=0;j<5;j++)Beam(114,75+j*11,167,12,0x414154);
@@ -122,7 +122,7 @@ internal sealed partial class RiverPaint
         for(int j=0;j<3;j++)Beam(211-j*3,203+j*4,54+j*6,5,0x736368);
         Lamp(202,166);Lamp(271,166);
         // Forge. Staggered stacks feed a stepped furnace over the smith's anvil.
-        Wash(574,202,154,53,Ink,.81);
+        Slant(464,181,92,20,26);Slant(542,216,162,36,38);
         Masonry(542,116,162,100,0x56414a);
         for(int j=0;j<3;j++){
             int x=551+j*49,y=34+j*21;

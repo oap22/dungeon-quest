@@ -24,7 +24,10 @@ internal sealed partial class RiverPaint(int width,int height,int seed,int left=
         int from=Math.Max(0,x),count=Math.Min(width,x+w)-from;
         if(count<=0)return;
         for(int b=Math.Max(y,0);b<Math.Min(height,y+h);b++)
+        {
             Array.Fill(pixels,c,b*width+from,count);
+            if(raised)Array.Fill(solid,true,b*width+from,count);
+        }
     }
     void Line(int x,int y,int a,int b,int c,int size=1)
     {

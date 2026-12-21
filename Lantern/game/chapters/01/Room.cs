@@ -269,9 +269,8 @@ public partial class Room : SatchelScreen
         else Outdoors(visit.Map==Visit.Place.Bridge);
         if((!visit.Locked || visit.Map==Visit.Place.Green) && visit.Chamber==null)DrawSecretEntry();
         if(visit.Hero.Fight!=null)DrawSignature();
-        if(visit.Map==Visit.Place.Country && visit.Progress.Area is "ironhaven" or "keep/14"){
-            bool town=visit.Progress.Area=="ironhaven";
-            int x=town?500-cx:134,y=town?215-cy:137;
+        if(visit.Map==Visit.Place.Country && visit.Progress.Area=="keep/14"){
+            int x=134,y=137;
             Oval(x,y,21,7,"251d28");Box(x-13,y-19,26,19,"764234");
             Box(x-9,y-22,18,12,"4f5262");Box(x-19,y-27,38,8,"313142");
             Box(x-20,y-29,40,3,"ded8c8");Box(x-11,y-31,19,3,"f27837");

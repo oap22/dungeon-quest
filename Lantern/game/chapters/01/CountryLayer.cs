@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Godot;
 
 public abstract partial class CountryLayer : Node2D
@@ -41,71 +43,132 @@ public partial class Room
                 }
                 Box(356-cx,37-cy,108,6,"543434");
             }
-            int x=318-cx,y=201-cy;
-            Box(x+41,y-34,7,47,"3e2730");
-            Box(x+42,y-33,3,44,"bd8356");
-            void Board(string name,int a,int b){
-                Box(a,b,Width(name)+12,16,"2a1b24");
-                Box(a+1,b+1,Width(name)+10,13,"75432b");
-                Box(a+1,b+1,Width(name)+9,1,"c08b55");
-                Label(name,a+5,b+3);
-            }
-            Board("Weald",x,y-32);
-            Board("Peaks",x+38,y-14);
         }
-        if(visit.Progress.Area=="elderhollow"){
+        // Everything that stands in the street is drawn in the order of its feet.
+        standing.Clear();
+        void Stand(int y,Action draw)=>standing.Add((y,draw));
+        string area=visit.Progress.Area;
+        if(area is "deepwood" or "graveyard" or "mines" or "glassdunes" or "glacier" or "hollow")SunkenStair(410-cx,203-cy);
+        if(area=="elderhollow")Stand(225,()=>{
             int a=497-cx,b=225-cy;
             Box(a-29,b-58,58,31,"3f2630");
             Box(a-27,b-56,54,24,"6d4436");
             for(int j=-1;j<=1;j++)ItemIcons.Draw(frame,"potion",a+j*17,b-46);
             Person("Elowen","12",497,225);
-            Box(a-31,b-11,62,13,"452532");Box(a-30,b-10,60,6,"bb8251");
-        }
-        if(district.Settlement){
-            int x=346-cx,y=213-cy;
-            Box(x-20,y-31,7,34,"462a28");
-            Box(x-18,y-31,3,32,"b77a47");
-            Box(x-21,y-39,43,23,"39212c");
-            Box(x-20,y-38,41,20,"bc7948");
-            Box(x-18,y-36,37,16,"613c39");
-            Label("INN",x-9,y-32,"gold");
-            Oval(x+13,y-9,5,6,"ffac47");Oval(x+13,y-10,3,4,"fff6ae");
-        }
-        if(visit.Progress.Area=="greyhold"){
-            Person("Hilda","15",312,286);
-            Person("Oren","03",454,211);
+            Box(a-31,b-11,62,13,"452532");Box(a-30,b-10,60,6,"bb8251");Box(a-30,b-10,60,1,"e0ac74");Box(a-30,b-3,60,4,"87513c");
+        });
+        if(area=="crossroads")Stand(214,()=>Signpost(361-cx,214-cy));
+        if(area=="ironhaven")Stand(215,()=>Anvil(500-cx,215-cy));
+        if(district.Settlement)Stand(214,()=>InnSign(357-cx,214-cy));
+        if(area=="greyhold"){
+            Stand(286,()=>Person("Hilda","15",312,286));
+            Stand(211,()=>Person("Oren","03",454,211));
             if(visit.Progress.InsigniaReturned)
                 for(int i=0;i<5;i++)Diamond(294+i*8-cx,298-cy,"c1e3fa");
         }
-        if(visit.Local!=""){
-            if(visit.Local=="Iris"){
-                int x=531-cx,y=250-cy;
-                for(int i=0;i<70;i++){
-                    int half=10+i/11;
-                    Box(x-half,y-70+i,half*2,1,(i/15)%2==0?"c9af90":"97483b");
-                    Box(x-half,y-70+i,4,1,"534153");
-                }
-                Box(x-15,y-88,30,18,"342d40");Box(x-10,y-86,20,12,visit.Progress.Lighthouse?"ffed93":"4d5965");
-                for(int j=0;j<15;j++)Box(x-j,y-103+j,j*2+1,1,"ac4d3d");
+        if(visit.Local=="Iris")Stand(250,()=>{
+            int x=531-cx,y=250-cy;
+            frame.CastBlock(x-16,y,32,12,30);
+            for(int i=0;i<70;i++){
+                int half=10+i/11;
+                string c=(i/15)%2==0?"c9af90":"97483b";
+                Box(x-half-1,y-70+i,half*2+2,1,"2b2230");
+                Box(x-half,y-70+i,half*2,1,c);
+                Box(x-half,y-70+i,half/2,1,(i/15)%2==0?"ecd8b4":"bf6650");
+                Box(x+half/3,y-70+i,half-half/3,1,(i/15)%2==0?"97806f":"6e3335");
             }
-            if(visit.Local=="Zahra"){
-                int x=526-cx,y=245-cy;
-                Oval(x,y,22,8,"685446");Box(x-17,y-12,34,13,"c7995f");
-                Box(x-10,y-43,14,30,"c5a776");Oval(x-4,y-50,8,10,"deb875");
-                if(visit.Progress.Taken.Contains("tomb:Relic of Memory")){
-                    Oval(x,y+4,30,7,"216680");Oval(x,y+3,25,4,"46a7ae");
-                    for(int i=0;i<5;i++)Box(x+7,y-29+(int)(visit.Time*20+i*7)%31,2,3,"bdffff");
-                }
-                Stroke(x,y-40,x+14,y-31,5,"e6c590");Oval(x+15,y-25,5,6,"cead77");Box(x+10,y-21,10,10,"bd935c");
+            Box(x-4,y-15,8,15,"2b2230");Box(x-3,y-14,6,14,"6d4436");
+            Box(x-15,y-88,30,18,"342d40");Box(x-10,y-86,20,12,visit.Progress.Lighthouse?"ffed93":"4d5965");
+            Box(x-1,y-86,2,12,"342d40");Box(x-16,y-72,32,3,"8b7f86");
+            for(int j=0;j<15;j++){Box(x-j-1,y-103+j,j*2+3,1,"2b2230");Box(x-j,y-103+j,j*2+1,1,"8d3a35");Box(x-j,y-103+j,j,1,"c75d47");}
+        });
+        if(visit.Local=="Zahra")Stand(249,()=>{
+            int x=526-cx,y=245-cy;
+            frame.CastBlock(x-17,y+3,34,10,24);
+            Oval(x,y,22,8,"685446");Box(x-17,y-12,34,13,"a97e50");Box(x-17,y-12,34,3,"dcb47a");Box(x+9,y-9,8,10,"86603f");
+            Box(x-10,y-43,14,30,"c5a776");Box(x-10,y-43,4,30,"e6cb98");Box(x,y-43,4,30,"97794f");Oval(x-4,y-50,8,10,"deb875");
+            if(visit.Progress.Taken.Contains("tomb:Relic of Memory")){
+                Oval(x,y+4,30,7,"216680");Oval(x,y+3,25,4,"46a7ae");
+                for(int i=0;i<5;i++)Box(x+7,y-29+(int)(visit.Time*20+i*7)%31,2,3,"bdffff");
             }
-            Person(visit.Local,visit.Local switch{"Maren"=>"03","Zahra"=>"05","Iris"=>"12","Freya"=>"06",_=>"07"},498,285);
-        }
+            Stroke(x,y-40,x+14,y-31,5,"e6c590");Oval(x+15,y-25,5,6,"cead77");Box(x+10,y-21,10,10,"bd935c");
+        });
+        if(visit.Local!="")Stand(285,()=>Person(visit.Local,visit.Local switch{"Maren"=>"03","Zahra"=>"05","Iris"=>"12","Freya"=>"06",_=>"07"},498,285));
+        standing.Sort((a,b)=>a.Y.CompareTo(b.Y));
+        foreach(var (y,draw) in standing)if(y<=visit.Feet.Y)draw();
         DrawPassage();
         Hero();
+        foreach(var (y,draw) in standing)if(y>visit.Feet.Y)draw();
         Sprinkle(false);
         DrawHealth();
         int width=Width(district.Name);
         Box(234-width/2,Head(8),width+12,16,"1c1726");
         Label(district.Name,240-width/2,Head(12),"gold");
+    }
+
+    readonly List<(int Y,Action Draw)> standing=new();
+    void InnSign(int x,int y)
+    {
+        frame.CastBlock(x-2,y,5,3,14);
+        Box(x-3,y-3,8,4,"2a1f28");Box(x-2,y-3,6,3,"6d6266");Box(x-2,y-3,6,1,"a09290");
+        Box(x-2,y-45,6,43,"2f1f24");Box(x-1,y-44,4,42,"8a5a3c");Box(x-1,y-44,1,42,"d09a62");
+        Box(x-3,y-42,33,4,"2f1f24");Box(x-2,y-41,31,2,"a56f48");Box(x-2,y-41,31,1,"dba66c");
+        foreach(int a in new[]{x+7,x+25})Box(a,y-38,1,4,"b8a894");
+        Box(x+3,y-34,27,16,"2f1f24");Box(x+4,y-33,25,14,"7a4b36");Box(x+4,y-33,25,1,"c98f5c");Box(x+4,y-20,25,1,"4c2e2b");
+        Label("INN",x+8,y-30,"gold");
+        Box(x-1,y-52,4,8,"2f1f24");Oval(x+1,y-49,4,5,"ffac47");Oval(x+1,y-50,2,3,"fff6ae");Box(x-3,y-55,9,2,"2f1f24");
+        frame.Glow(x+1,y-45,30,26,Canvas.Ink("ff9a3c"),.26f);
+    }
+    void Signpost(int x,int y)
+    {
+        frame.CastBlock(x-2,y,6,3,18);
+        foreach(int j in new[]{-6,3}){Oval(x+j,y-1,5,3,"2a1f28");Oval(x+j-1,y-2,4,2,"85777a");}
+        Box(x-2,y-50,7,49,"2f1f24");Box(x-1,y-49,5,48,"8a5a3c");Box(x-1,y-49,2,48,"cf9660");Box(x-3,y-52,9,3,"2f1f24");Box(x-2,y-52,7,1,"d9a268");
+        void Board(string name,int b,int side){
+            int w=Width(name)+12,a=side<0?x-w+3:x;
+            for(int i=0;i<15;i++){
+                // The far end is cut to an arrow head.
+                int tip=7-Math.Abs(i-7),left=side<0?a-tip:a,right=side<0?a+w:a+w+tip;
+                Box(left-1,b+i-1,right-left+2,3,"2f1f24");
+            }
+            for(int i=1;i<14;i++){
+                int tip=7-Math.Abs(i-7),left=side<0?a-tip:a,right=side<0?a+w:a+w+tip;
+                Box(left+1,b+i,right-left-2,1,i==1?"d9a268":i>11?"5b382f":"80503a");
+            }
+            Label(name,a+(side<0?5:6),b+4);
+        }
+        Board("Weald",y-47,-1);
+        Board("Peaks",y-30,1);
+    }
+    void Anvil(int x,int y)
+    {
+        frame.CastBlock(x-13,y,26,7,14);
+        Oval(x,y,18,5,"251d28");
+        Box(x-13,y-18,26,19,"2b2028");Box(x-12,y-17,24,17,"764234");Box(x-12,y-17,7,17,"9c6144");Box(x+5,y-17,7,17,"54302b");
+        Box(x-13,y-13,26,3,"3c3e4d");Box(x-13,y-5,26,3,"3c3e4d");
+        Box(x-9,y-23,18,7,"2b2c3a");Box(x-8,y-23,15,6,"4f5262");Box(x-8,y-23,4,6,"7a7e8e");
+        Box(x-19,y-29,38,7,"23232f");Box(x-23,y-28,5,3,"23232f");Box(x-18,y-28,36,5,"4a4d5e");
+        Box(x-22,y-28,40,1,"cfd0cc");Box(x-18,y-27,36,1,"858a98");
+        Box(x-9,y-31,17,3,"c8431e");Box(x-9,y-31,17,1,"ffb347");Box(x-3,y-31,6,1,"fff0b0");
+        frame.Glow(x,y-28,26,16,Canvas.Ink("ff7a2c"),.3f);
+    }
+    // The way down to a secret hall lies flush with the road.
+    void SunkenStair(int x,int y)
+    {
+        frame.Contact(x,y-6,37,15);
+        Box(x-32,y-24,64,34,"241f2a");
+        foreach(int side in new[]{-1,1})for(int j=0;j<4;j++){
+            int a=x+side*27-5,b=y-23+j*8;
+            Box(a,b,10,7,"77696b");Box(a,b,10,2,"ab9a8e");Box(a+7,b+2,3,5,"574b55");
+        }
+        for(int i=0;i<5;i++){int a=x-22+i*9;Box(a,y-24,8,5,"8d7d78");Box(a,y-24,8,1,"c4b19c");}
+        for(int j=0;j<6;j++){
+            int b=y-18+j*4,half=21;
+            Box(x-half,b,half*2,4,j switch{0=>"14121d",1=>"1c1925",2=>"292430",3=>"3a323c",4=>"4e434a",_=>"645659"});
+            if(j>0)Box(x-half,b,half*2,1,j switch{1=>"25202d",2=>"3a333e",3=>"544850",4=>"706066",_=>"96847c"});
+        }
+        Box(x-32,y+6,64,5,"3a323c");Box(x-31,y+6,62,3,"85766f");Box(x-31,y+6,62,1,"b9a691");
+        Diamond(x,y-27,"f7c26d");
+        frame.Glow(x,y-20,30,18,Canvas.Ink("f7b04d"),.22f);
     }
 }
