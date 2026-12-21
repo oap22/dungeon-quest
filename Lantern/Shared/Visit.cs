@@ -3,8 +3,8 @@ using System.Numerics;
 
 public sealed partial class Visit
 {
-    public enum Place { Bridge, Green, Inn, Mill }
-    public enum Beat { Arrival, Splash, NellaApproach, Greeting, Part, Free, Wave, Approach, Look, Hold, Return, Depart }
+    public enum Place { Bridge, Green, Inn, Mill, Store, Bakery, Apothecary }
+    public enum Beat { Arrival, Splash, NellaApproach, Greeting, Part, Free, Depart }
     public Place Map { get; private set; }
     public Beat Scene { get; private set; }
     public Vector2 Feet { get; private set; }=new(53,235);
@@ -13,20 +13,26 @@ public sealed partial class Visit
     public float Distance { get; private set; }
     public bool Moving { get; private set; }
     public float Time { get; private set; }
-    public float Notice { get; private set; }
     public bool Locked => Transitioning || Scene!=Beat.Free || Line.Length>0 || Journal || PackOpen;
     bool entered;
+    public bool InShop=>Map is Place.Store or Place.Bakery or Place.Apothecary;
     public string Target {
         get {
             if(Locked)return "";
             bool Near(float x,float y,float r=35)=>Vector2.Distance(Feet,new(x,y))<=r;
+            if(InShop){
+                if(Feet.Y>=211 && Math.Abs(Feet.X-240)<27)return "Door";
+                if(Map==Place.Store && Near(240,157,25))return "Oswin";
+                if(Map==Place.Bakery && Near(202,163,24))return "Nella";
+                if(Map==Place.Apothecary && Near(214,152,26))return "Mari";
+            }
             if(Map==Place.Bridge){
                 if(Near(544,201,48))return "Tavern";
                 if(Near(491,254))return "Pip";
             }
             if(Map==Place.Green){
-                if(Near(208,510,41))return "Oswin";
-                if(Near(585,273,36))return "Mari";
+                if(Near(208,510,41))return "General store";
+                if(Near(585,273,36))return "Apothecary";
                 if(Near(190,272,26))return "Bakery";
                 if(Near(387,34,44))return "Mill road";
                 if(Near(340,110,29))return "Corn";
@@ -44,32 +50,34 @@ public sealed partial class Visit
     }
     void Next(Beat beat){Scene=beat;Time=0;}
     public bool Transitioning => travelTime>0;
-    public bool Sliding => Transitioning && !door;
-    public float Slide => Ease(1-travelTime/SlideDuration);
-    public float Darkness => !Transitioning || !door ? 0 :
-        Ease((.36f-Math.Abs(travelTime-.36f))/.30f);
-    const float SlideDuration=.56f;
+    const float FadeOut=.42f, FadeIn=.82f, Hold=.12f;
+    const float Duration=FadeOut+Hold+FadeIn;
+    public float Darkness=>Ease(Math.Min((Duration-travelTime)/FadeOut,travelTime/FadeIn));
     float travelTime;
-    bool door;
+    bool arrived;
     Place destination;
     Vector2 landing;
     string direction;
     void Transfer(Place map,Vector2 where,string facing)
     {
         destination=map;landing=where;direction=facing;
-        // Only the connected outdoor maps share a scrolling boundary.
-        door=(Map,map) is not ((Place.Bridge,Place.Green) or (Place.Green,Place.Bridge));
-        travelTime=door ? .72f:SlideDuration;
+        arrived=false;travelTime=Duration;
         Moving=false;
     }
     void Arrive()
     {
+        arrived=true;
+        if(Mill.ChangingRoom){Mill.Arrive();return;}
+        if(Mill.Leaving)Mill.ReturnToRoad();
         Map=destination;Feet=landing;Facing=direction;
         Next(Beat.Free);
         Follow(1);
-        if(Map==Place.Inn && !entered){
-            entered=true;Camera=Vector2.Zero;Next(Beat.Wave);
-        }
+    }
+    void LeaveShop(){
+        Vector2 outside=Map switch {
+            Place.Store=>new(209,525),Place.Bakery=>new(193,294),_=>new(586,288)
+        };
+        Transfer(Place.Green,outside,"s");
     }
     void Enter()=>Transfer(Place.Inn,new(240,254),"n");
     void Exit()=>Transfer(Place.Bridge,new(544,226),"s");
@@ -120,6 +128,7 @@ public sealed partial class Visit
     void Follow(float weight)
     {
         Vector2 target=Map switch {
+            Place.Store or Place.Apothecary or Place.Bakery=>Vector2.Zero,
             Place.Inn=>Vector2.Clamp(Feet-new Vector2(240,138),new(-216,0),new(192,120)),
             Place.Green=>Vector2.Clamp(Feet-new Vector2(240,160),Vector2.Zero,new(320,370)),
             _=>Vector2.Clamp(Feet-new Vector2(195,168),Vector2.Zero,new(240,90))
@@ -130,7 +139,7 @@ public sealed partial class Visit
     {
         if(Transitioning){
             travelTime=Math.Max(0,travelTime-dt);
-            if(Map!=destination && travelTime<=(door ? .36f:0))Arrive();
+            if(!arrived && travelTime<=FadeIn+Hold/2)Arrive();
             return;
         }
         if(PackOpen || Journal){
@@ -144,8 +153,8 @@ public sealed partial class Visit
         if(journal && Scene==Beat.Free && Line==""){Journal=true;return;}
         if(Map==Place.Mill){
             Mill.Update(dt,input);
-            if(Mill.Leaving){
-                Mill.ReturnToRoad();
+            if(Mill.ChangingRoom)Transfer(Map,Feet,Facing);
+            else if(Mill.Leaving){
                 Transfer(Place.Green,new(387,64),"s");
             }
             return;
@@ -154,7 +163,7 @@ public sealed partial class Visit
             float next=(ServiceTime+dt)%7;
             if(!Contact(Feet,new(324,ServerAt(next))))ServiceTime=next;
         }
-        Moving=false;Notice=Math.Max(0,Notice-dt);
+        Moving=false;
         if(Line.Length>0){
             if(Options.Length>0)Selected=(Selected+select+Options.Length)%Options.Length;
             if(talk){if(Options.Length>0)ReplyTo(Selected);else Advance();}
@@ -166,7 +175,7 @@ public sealed partial class Visit
             case Beat.Arrival:
                 Move(new(Math.Min(406,Feet.X+dt*83),235));
                 Follow(blend);
-                if(Feet.X>=406){Follow(1);Outside();}
+                if(Feet.X>=406){Follow(1);Next(Beat.Free);Moving=false;}
                 return;
             case Beat.Splash:
                 if(Time>=1.2f){Next(Beat.Free);Advance();}
@@ -179,38 +188,26 @@ public sealed partial class Visit
                 Camera=new(185+26*Ease(Time/1.5f),67);
                 if(NellaFeet.X>=716)Next(Beat.Free);
                 return;
-            case Beat.Wave:
-                if(Time>=1.2f)Next(Beat.Approach);
-                return;
-            case Beat.Approach:
-                Move(new(240,Math.Max(138,Feet.Y-dt*65)));
-                if(Feet.Y<=138){Next(Beat.Free);Welcome();}
-                return;
-            case Beat.Look:
-                Camera=new(192*Ease(Time/1.35f),0);
-                if(Time>=1.35f)Next(Beat.Hold);
-                return;
-            case Beat.Hold:
-                if(Time>=1.7f)Next(Beat.Return);
-                return;
-            case Beat.Return:
-                Camera=new(192*(1-Ease(Time/1.35f)),0);
-                if(Time>=1.35f)Next(Beat.Free);
-                return;
             case Beat.Depart:
                 var focus=Vector2.Clamp(StrangerFeet-new Vector2(240,138),new(0,0),new(192,120));
                 Camera=Vector2.Lerp(Camera,Time<8.2f?focus:Vector2.Clamp(Feet-new Vector2(240,138),Vector2.Zero,new(192,120)),blend);
-                if(Time>=9.05f){Next(Beat.Free);Quest=true;Notice=5;}
+                if(Time>=9.05f){Next(Beat.Free);Quest=true;}
                 return;
         }
         if(talk && Target!=""){Speak();return;}
         if(input.LengthSquared()>=.04f){
-            Facing=Math.Abs(input.X)>Math.Abs(input.Y)?input.X>0?"e":"w":input.Y>0?"s":"n";
+            // Keep the current axis near a diagonal instead of flipping every frame.
+            float ax=Math.Abs(input.X),ay=Math.Abs(input.Y);
+            bool horizontal=Facing is "e" or "w" ? ax*1.18f>ay : ax>ay*1.18f;
+            Facing=horizontal?input.X>0?"e":"w":input.Y>0?"s":"n";
             var delta=Vector2.Normalize(input)*(dt*92);
+            var previous=Feet;
             Move(new(Feet.X+delta.X,Feet.Y));
             Move(new(Feet.X,Feet.Y+delta.Y));
+            Distance+=Vector2.Distance(previous,Feet);
         }
-        if(Map==Place.Green && Feet.Y<=32 && Armed)GoUpstream();
+        if(InShop && Feet.Y>=225 && Math.Abs(Feet.X-240)<27)LeaveShop();
+        else if(Map==Place.Green && Feet.Y<=32 && Armed)GoUpstream();
         else if(Map==Place.Bridge && Feet.X>=708)Transfer(Place.Green,new(22,340),"e");
         else if(Map==Place.Green && Feet.X<=10)Transfer(Place.Bridge,new(692,236),"w");
         else if(Map==Place.Bridge && Feet.Y<=202 && Math.Abs(Feet.X-544)<20)Enter();
@@ -274,6 +271,9 @@ public sealed partial class Visit
                     if(Math.Abs(p.X-tree.X)<=13 && Math.Abs(p.Y-tree.Y+5)<=9)return false;
                 // Both market stalls and the handcart.
                 return !In(491,366,582,442) && !In(650,352,742,429) && !In(660,476,726,522);
+            case Place.Store: return In(195,158,285,229) || In(165,173,315,211);
+            case Place.Bakery: return In(176,164,284,229);
+            case Place.Apothecary: return In(170,156,287,229);
             case Place.Inn:
                 if(!In(-175,133,650,362))return false;
                 if(p.X < -60 && !In(-175,233,-60,254))return false;
@@ -294,11 +294,11 @@ public sealed partial class Visit
             if(Contact(p,new(324,ServerY)))return;
         }else if(Map==Place.Bridge){
             if(Contact(p,new(491,254)))return;
-        }else{
+        }else if(Map==Place.Green){
             if(p.X>=240 && p.X<=282 && p.Y>=550)return;
             foreach(var resident in residents)if(Contact(p,resident))return;
         }
-        Distance+=Vector2.Distance(Feet,p);
+        if(Scene==Beat.Arrival)Distance+=Vector2.Distance(Feet,p);
         Moving|=Feet!=p;
         Feet=p;
     }

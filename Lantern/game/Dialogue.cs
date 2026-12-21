@@ -102,22 +102,14 @@ public partial class Room
     {
         if(visit.PackOpen){DrawPack();return;}
         if(visit.Journal){DrawJournal();return;}
-        if(visit.Line==""){
-            if(visit.Notice>0 && !visit.Armed){
-                Box(103,11,274,32,"1a1d2e");
-                Box(103,11,274,1,"dca764");
-                Label("JOURNAL   /   The Failing Harvest",119,17,"gold");
-                Label("Ask the shopkeeper about a weapon.",119,30);
-            }
-            return;
-        }
+        if(visit.Line=="")return;
         const int inset=46,left=22+inset+64,right=458-inset-16;
         var lines=Wrap(visit.Line,right-left-22);
         int n=visit.Options.Length;
         int h=54+Math.Max(0,lines.Count-2)*11+(n>0?6+n*12:0);
         int top=259-h;
         if(n==0 && visit.Feet.Y-cy>top+9 && visit.Scene!=Visit.Beat.Arrival)top=10;
-        if(visit.Counter!=""){
+        if(visit.InShop && visit.Map!=Visit.Place.Store){
             // Keep the shelves and both characters visible above the counter prompt.
             if(n==2){
                 Panel(212,52,inset);

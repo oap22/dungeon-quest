@@ -7,18 +7,13 @@ public sealed partial class Visit
     public MillRoute Mill { get; } = new();
     public Inventory Gear { get; } = new() { Slots = new string[Inventory.SlotCount] };
     public bool Armed => Gear.Item(Inventory.WeaponSlot)=="sword";
-    public string Counter { get; private set; }="";
+    public string Counter=>Map switch {
+        Place.Store=>Armed?"oswin-return":"oswin",Place.Bakery=>"room",Place.Apothecary=>"mari",_=>""
+    };
     public int Coins { get; private set; }=3;
     public int Bread { get; private set; }
     public bool Potion { get; private set; }
     void GoUpstream()=>Transfer(Place.Mill,new(297,227),"n");
-    public string Objective => Map==Place.Mill && Mill.Room==3 ? "The Gallery gate is sealed. The stairs lead back south." :
-        Map==Place.Mill && Mill.Room==2 ? "The Gallery lies through the north arch." :
-        Map==Place.Mill && Mill.Map ? "The chart marks a passage north of the sluice." :
-        Map==Place.Mill ? "Find the chart beneath the mill." :
-        Armed ? "Take the north track past the farmer to the mill." :
-        Quest ? "Find Oswin at the shop by the docks, south of the bakery." :
-        Map==Place.Inn ? "Find the stranger by the east window." : "Visit Bram at the inn beside the bridge.";
     [Flags] public enum Clue { None=0, Bread=1, Water=2, Wheat=4 }
     public Clue Known { get; private set; }
     public bool Quest { get; private set; }
@@ -31,7 +26,7 @@ public sealed partial class Visit
         Lead.Window => new(1,"Bram","That hooded fellow by the window has news of an adventure. I have a feeling that would be of interest for you."),
         Lead.Mill => new(1,"Stranger","There is an old mill upstream. Beneath it lies something considerably older."),
         Lead.Weapon => new(1,"Stranger","I would suggest acquiring a weapon first. The village shopkeeper should be able to accommodate you."),
-        Lead.Chart => new(1,"Oswin","The path runs north past the wheat. Look for a chart in the sluice room."),
+        Lead.Chart => new(1,"Oswin","My brother kept a chart of the old waterways. He never brought it home."),
         _=>throw new ArgumentOutOfRangeException(nameof(lead))
     };
     readonly List<Lead> heard=new();
@@ -46,11 +41,14 @@ public sealed partial class Visit
     public bool Journal { get; private set; }
     public string[] Notes {
         get {
-            var entries=new List<string> { Objective };
+            var entries=new List<string>();
             if(Known.HasFlag(Clue.Bread)) entries.Add("The same grain yields half the flour.");
             if(Known.HasFlag(Clue.Water)) entries.Add("Only crops fed by mill water are failing.");
             if(Known.HasFlag(Clue.Wheat)) entries.Add("Ripe wheat has nearly empty husks.");
-            if(Quest)entries.Add("Investigate what lies beneath the old mill.");
+            if(Quest)entries.Add("The stranger spoke of something older than the mill.");
+            if(Armed)entries.Add("Oswin lent me a sword and shield.");
+            if(Mill.Map)entries.Add("I found a water-stained chart.");
+            if(entries.Count==0)entries.Add("Nothing recorded yet.");
             return entries.ToArray();
         }
     }
@@ -69,7 +67,7 @@ public sealed partial class Visit
         Line=Speaker="";
         Selected=0;
         Options=Array.Empty<Reply>();
-        if(pages.TryDequeue(out var show)) show(); else Counter="";
+        if(pages.TryDequeue(out var show)) show();
     }
     void Choose(string person,string question)
     {
@@ -101,6 +99,14 @@ public sealed partial class Visit
     }
     void ReplyTo(int index)
     {
+        if(Map==Place.Store){
+            if(index==2){Advance();return;}
+            if(index==1 && Quest && !Armed){
+                Say("Oswin","Take this sword and shield. Bring them back when the wheel turns again.");
+                Say(Lead.Chart);
+                pages.Enqueue(()=>{EquipLoan();Advance();});
+            }
+        }
         if(index==0 && Counter is "room" or "mari"){
             Coins--;
             if(Counter=="room")Bread++;else Potion=true;
@@ -111,8 +117,10 @@ public sealed partial class Visit
         Selected=0;
         Line=answer;
     }
+    public bool MetPip {get;private set;}
     void Outside()
     {
+        Say("Pip","Watch this!");
         Say("Bram","Pip! Other way. You're soaking my customers.");
         pages.Enqueue(()=>Next(Beat.Splash));
         Say("Nella","I'm afraid that's all I've got for you today.");
@@ -131,27 +139,29 @@ public sealed partial class Visit
         switch(Target){
             case "Mill road":
                 if(Armed){GoUpstream();return;}
-                Say("Traveller",Objective);break;
+                Say("Traveller","I feel a little exposed out here without a weapon.");break;
             case "Corn":
                 Say("Traveller","The stalks along this ditch are brown all the way to the roots.");break;
+            case "General store":Transfer(Place.Store,new(240,218),"n");return;
+            case "Bakery":Transfer(Place.Bakery,new(240,218),"n");return;
+            case "Apothecary":Transfer(Place.Apothecary,new(240,218),"n");return;
             case "Oswin":
-                Counter="oswin";
-                if(!Quest)Say("Oswin","Looking for work? Bram has a guest asking after adventurers.");
-                else if(Armed)Say("Oswin","Follow the track north across the little plank bridge. Keep going past the wheat.");
-                else {
-                    Say("Oswin","Below the old mill? My brother used to tend that wheel. Nothing grows right downstream anymore.");
-                    Say("Oswin","Take this sword and shield. Find out what's happened to our water.");
-                    Say(Lead.Chart);
-                    pages.Enqueue(()=>{
-                        EquipLoan();
-                        Advance();
-                    });
-                }
-                break;
-            case "Bakery": case "Mari":
-                bool loaf=Target=="Bakery";
+                Facing="n";
+                Speaker="Oswin";
+                Line="Mind the globe. Last fellow spun it so hard he lost an island.";
+                Options=new[]{
+                    new Reply("How are you doing?","A little stiff. Bram says I should retire. I keep telling him I already did."),
+                    new Reply("What can you do to help me?",!Quest?
+                        "Bram mentioned a guest asking after adventurers. Unusual company for him.":Armed?
+                        "That shield still bears my brother's initials. Take care of it, will you?":
+                        "Going below the mill? My brother used to tend that wheel. Let me find you something sturdy."),
+                    new Reply("Just browsing. Goodbye.","")
+                };
+                return;
+            case "Nella" when Map==Place.Bakery: case "Mari":
+                bool loaf=Map==Place.Bakery;
+                Facing="n";
                 string who=loaf?"Nella":"Mari";
-                Counter=loaf?"room":"mari";
                 if(loaf?Bread==2:Potion)Say(who,loaf?"Two loaves are enough for that little pack.":"Your bottle is still full.");
                 else if(Coins==0)Say(who,"Keep your last things. Come by when you have a coin.");
                 else pages.Enqueue(()=>{
@@ -160,8 +170,10 @@ public sealed partial class Visit
                 });
                 break;
             case "Tavern": Enter();return;
-            case "Door": Exit();return;
-            case "Pip": Say("Pip","Bet I can make it splash all the way to the bakery!");break;
+            case "Door": if(InShop)LeaveShop();else Exit();return;
+            case "Pip":
+                if(!MetPip && !entered && !Quest){MetPip=true;Outside();return;}
+                Say("Pip","Bet I can make it splash all the way to the bakery!");break;
             case "Nella":
                 Say("Nella","Six for Bram, two for the boat... Sorry. I keep losing count.");
                 Say(Lead.Flour);
@@ -174,7 +186,8 @@ public sealed partial class Visit
                 Say("Traveller","It looks ripe. But when I rub the heads between my palms, only two grains fall out.");
                 Learn(Clue.Wheat);break;
             case "Bram":
-                Say("Bram",Quest?"Try the shop across the green. And come back in one piece.":
+                if(!entered && !Quest){entered=true;Facing="n";Welcome();return;}
+                Say("Bram",Quest?"That fellow left without touching his drink.":
                     "By the window, on your right. Hasn't touched his drink all evening.");break;
             case "Stranger":
                 Facing="n";
@@ -196,7 +209,6 @@ public sealed partial class Visit
         Say("Bram","Come in, come in, leave the rain on the mat. Ha ha ha!");
         Choose("Bram","What brings you to our little corner of the kingdom?");
         Say(Lead.Window);
-        pages.Enqueue(()=>Next(Beat.Look));
         Advance();
     }
 }

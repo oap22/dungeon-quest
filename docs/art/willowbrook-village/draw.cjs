@@ -108,7 +108,22 @@ function field(corn,full){
     for(let x=x0;x<x0+w;x+=corn?9:3){
       if(x<285&&y>57)continue
       let u=x+r(4),v=y+r(4)
-      let thin=!full&&hypot((u-(corn?333:463))*.87,v-130)<43+r(8)
+      // Bare soil breaks the rows nearest the sluice into ragged islands.
+      const damage=!corn&&!full && [
+        [455,115,19,20],[489,83,29,16],[457,62,14,13],
+        [529,49,31,15],[557,79,18,13],[600,108,21,13],
+        [478,26,20,11],[639,68,26,14]
+      ].some(([cx,cy,rx,ry])=>hypot((u-cx)/rx,(v-cy)/ry)<1+.15*sin(u*.39+v*.14)+r(10)/50)
+      let thin=damage||(!full&&hypot((u-(corn?333:463))*.87,v-130)<43+r(8))
+      if(damage){
+        oval(u,v-4,5,6,pick([0x775035,0x68422e,0x805638,0x92633c]))
+        line(u-2,v-4,u+2,v-5,0x523528)
+        if(!r(3))continue
+        line(u,v,u-3,v-7,0x412c25)
+        line(u+1,v,u-2,v-6,0xc68945)
+        line(u-2,v-6,u+3,v-3,0xd5a44c)
+        continue
+      }
       if(thin){
         oval(u,v,4,2,0x563829,.6)
         if(!r(4))continue
@@ -212,6 +227,14 @@ function village(full){
       let d=abs(i%18-6)
       if(d<=6)box(372+i,y+1,1,13-2*d,[0xd7543c,0xffcf65,0x48a99c][Math.floor(i/18)%3])
     }
+  }
+  if(process.argv.includes('--chapter')){
+    // Preserve the campaign's separate tree layers and shop fronts.
+    const path=root+'chapter/meadow.png'
+    const {out}=read(path)
+    for(let y=0;y<143;y++)p.copy(out,(y*W+426)*4,(y*W+426)*4,(y*W+800)*4)
+    write(path,W,H,[out])
+    process.exit(0)
   }
   write(full?'return.png':'arrival.png',W,H,[p])
 }

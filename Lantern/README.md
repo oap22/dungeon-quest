@@ -1,12 +1,10 @@
 # Chapter One · The Failing Harvest
 
-Open Play.command in the prepared Mac folder. Select New Game with Enter, A or a click. Move with WASD, arrows or the left stick. Use E or A to talk, enter, advance and confirm. Select replies with up and down. I or Xbox X opens inventory from arrival, even during dialogue. J or Y opens the chapter journal during exploration. Use up and down to switch between quest notes and speakers. Only important lines you have heard appear, once per speaker. Escape or B closes either panel.
+Open Play.command in the prepared Mac folder. Select New Game with Enter, A or a click. Move with WASD, arrows or the left stick. Use E or A to talk, enter, advance and confirm. Select replies with up and down. I or Xbox Menu (☰) opens inventory from arrival, even during dialogue. J or Y opens the chapter journal during exploration. Use up and down to switch between quest notes and speakers. Only important lines you have heard appear, once per speaker. Escape or B closes either panel.
 
-Cross the bridge, enter the tavern and walk around the long table to the stranger by the right window. Exit south and continue east. The bakery and apothecary are optional. Oswin’s shop faces the docks south of the bakery. Walk around the building to its river side. Take the plank bridge north between the shops, pass the farmer and follow the track upstream.
+Explore at your own pace. Only nearby interactions show a prompt. Conversations wait for you to press A or E. The journal records observations and lines you have heard. There are no enemies in this build.
 
-Walk through the mill and down the north stairs. Hold north against the sled until the diamonds meet. Wait for the lift, cross east, collect the chart and enter the north arch. Continue through Lantern Vault to Gloam Gallery. The sealed gate ends the current route. Retrace your steps south to go home. No enemies or victory state are active.
-
-Continue resumes the latest readable chapter save. Load Game offers area checkpoints and the autosave. These local files are separate from practice saves. New Game replaces the autosave once the arrival finishes and replaces each area checkpoint when you enter that area. The shop counters are short interactions. Prices and quantities are temporary. Food and medicine are carried only.
+Continue resumes the latest readable chapter save. Load Game offers area checkpoints and the autosave. These local files are separate from practice saves. New Game replaces the autosave once the arrival finishes and replaces each area checkpoint when you enter that area. Prices and quantities are temporary. Food and medicine are carried only.
 
 ## Developer checks
 

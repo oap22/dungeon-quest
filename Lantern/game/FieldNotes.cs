@@ -20,7 +20,7 @@ public partial class Room
             .GroupBy(q=>q.Speaker).ToArray();
         journalRows=1+speakers.Length;
         Book($"JOURNAL    /    CHAPTER {chapter}    /    THE FAILING HARVEST",
-            "Up / Down   Browse                   Esc / B   Close");
+            "D-pad   Browse                         B   Close");
         Box(153,66,1,132,"71513f");
         for(int i=0;i<journalRows;i++){
             int y=72+i*20;
@@ -34,6 +34,13 @@ public partial class Room
         }
         var entries=journalRow==0?visit.Notes:speakers[journalRow-1].Select(q=>q.Text);
         int top=70;
+        if(journalRow>0){
+            var who=speakers[journalRow-1].Key;
+            Portrait(who,190,86);
+            Label(who=="Stranger"?"???":who.ToUpperInvariant(),224,81,"gold");
+            Box(224,96,205,1,"71513f");
+            top=117;
+        }
         foreach(string entry in entries){
             Diamond(169,top+3,"d9a15b");
             foreach(string line in Wrap(entry,250)){
@@ -46,7 +53,7 @@ public partial class Room
 
     void DrawPack()
     {
-        Book("INVENTORY    /    TRAVELLER","I / X   Inventory                   Esc / B   Close");
+        Book("INVENTORY    /    TRAVELLER","Menu   Inventory                         B   Close");
         Box(240,66,1,132,"71513f");
         Label("PROVISIONS",50,72,"gold");
         Label("EQUIPPED",260,72,"gold");

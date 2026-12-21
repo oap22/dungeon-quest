@@ -1,6 +1,6 @@
 using System;
-
 using System.Numerics;
+
 public sealed class MillRoute
 {
     internal record State(int Room,int X,int Y,int Weight,int Drain,bool Map);
@@ -11,11 +11,11 @@ public sealed class MillRoute
             s.Weight is <111 or >180 || s.Drain is <0 or >LiftTicks || s.Weight!=111 && s.Drain!=0 ||
             s.Map && s.Drain!=LiftTicks || s.Room>=2 && !s.Map)
             throw new System.IO.InvalidDataException("Invalid mill save");
-        Enter(s.Room,s.X,s.Y);
+        (Room,X,Y)=(s.Room,s.X,s.Y);
         (Weight,Drain,Map)=(s.Weight,s.Drain,s.Map);
     }
     public bool Leaving { get; private set; }
-    public void ReturnToRoad(){Leaving=false;Enter(-1,297,227);}
+    public void ReturnToRoad(){Leaving=false;(Room,X,Y)=(-1,297,227);}
     public int Frame { get; private set; }
     public string Facing { get; private set; }="n";
     public bool Moving { get; private set; }
@@ -27,28 +27,35 @@ public sealed class MillRoute
     {
         time+=dt;
         if(stick.LengthSquared()<.06f)stick=Vector2.Zero;
-        int x=Math.Abs(stick.X)>.38f*Math.Abs(stick.Y)?Math.Sign(stick.X):0;
-        int y=Math.Abs(stick.Y)>.38f*Math.Abs(stick.X)?Math.Sign(stick.Y):0;
-        Moving=false;
+        // Give an established direction a small margin at the edge of a diagonal.
+        float thresholdX=!Moving ? .414f : Facing is "n" or "s" ? .48f : .34f;
+        float thresholdY=!Moving ? .414f : Facing is "e" or "w" ? .48f : .34f;
+        int x=Math.Abs(stick.X)>thresholdX*Math.Abs(stick.Y)?Math.Sign(stick.X):0;
+        int y=Math.Abs(stick.Y)>thresholdY*Math.Abs(stick.X)?Math.Sign(stick.Y):0;
         bool pushing=y<0 && AtBar;
         while(Frame<(int)(time*24)){
             Tick();PushTick(pushing);Frame++;
         }
-        if(pushing || PushPose>=Settle){Facing="n";return;}
-        if(x==0 && y==0)return;
+        if(pushing || PushPose>=Settle){Facing="n";Moving=false;return;}
+        if(x==0 && y==0){Moving=false;remainder=0;return;}
         Facing=(y<0?"n":y>0?"s":"")+(x<0?"w":x>0?"e":"");
         double stride=x*y==0?1:Math.Sqrt(2);
         remainder+=105*dt;
+        // A render frame can be shorter than one pixel of travel. Keep
+        // the previous gait until collision or a real step resolves it.
+        if(remainder<stride)return;
+        Moving=false;
         while(remainder>=stride){
             remainder-=stride;
             var before=(X,Y);
-            int room=Room;
+
             if(x!=0)Step(x,0);
-            if(y!=0 && room==Room)Step(0,y);
-            if(room!=Room){Distance=0;Moving=false;ChangedRoom?.Invoke();return;}
+            if(y!=0 && !ChangingRoom)Step(0,y);
+            if(ChangingRoom){Moving=false;return;}
             if(before==(X,Y))continue;
-            if(Room==0)Footstep?.Invoke(new(X,Y),Facing,Distance,Distance+stride,Frame);
-            Distance+=stride;
+            double travel=Math.Sqrt((X-before.X)*(X-before.X)+(Y-before.Y)*(Y-before.Y));
+            if(Room==0)Footstep?.Invoke(new(X,Y),Facing,Distance,Distance+travel,Frame);
+            Distance+=travel;
             Moving=true;
         }
     }
@@ -94,7 +101,15 @@ public sealed class MillRoute
         if (Weight == 111 && !Docked) Drain++;
     }
 
-    void Enter(int room, int x, int y) => (Room,X,Y) = (room,x,y);
+    (int Room,int X,int Y)? pending;
+    internal bool ChangingRoom=>pending.HasValue;
+    void Enter(int room,int x,int y)=>pending=(room,x,y);
+    internal void Arrive(){
+        (Room,X,Y)=pending.Value;
+        pending=null;
+        remainder=Distance=0;
+        ChangedRoom?.Invoke();
+    }
 
     public void Step(int dx, int dy)
     {

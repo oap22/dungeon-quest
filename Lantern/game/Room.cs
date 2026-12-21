@@ -29,6 +29,8 @@ public partial class Room : Sprite2D
         PrepareLeaves("west",new(0,0,200,190));
         PrepareLeaves("east",new(260,0,220,190));
         art["mantle"].Resize(58*24,65*5,Image.Interpolation.Nearest);
+        foreach(var name in new[]{"oswin","oswin-return"})
+            art[name].Resize(420,236,Image.Interpolation.Nearest);
         MeasureFont(); PreparePortraits();
         screen=ImageTexture.CreateFromImage(frame);
         Texture=screen;
@@ -65,7 +67,7 @@ public partial class Room : Sprite2D
         }
         if(e is InputEventJoypadButton {Pressed:true} button){
             if(button.ButtonIndex==JoyButton.A)talk=true;
-            if(button.ButtonIndex==JoyButton.X)inventory=true;
+            if(button.ButtonIndex==JoyButton.Start)inventory=true;
             if(button.ButtonIndex==JoyButton.B)back=true;
             if(button.ButtonIndex==JoyButton.Y)journal=true;
             if(button.ButtonIndex==JoyButton.DpadUp)select=-1;
@@ -176,7 +178,7 @@ public partial class Room : Sprite2D
     void Render()
     {
         cx=(int)Math.Round(visit.Camera.X); cy=(int)Math.Round(visit.Camera.Y);
-        if(visit.Sliding){SlideOutside();return;}
+
         if(visit.Map==Visit.Place.Mill){
             cx=cy=0;
             (mill??=new Mill(visit)).Render(frame);
@@ -184,7 +186,7 @@ public partial class Room : Sprite2D
         else if(visit.Counter!="")Counter();
         else if(visit.Map==Visit.Place.Inn)Interior();
         else Outdoors(visit.Map==Visit.Place.Bridge);
-        Guide();
+        InteractionPrompt();
         Dialogue();
         if(visit.Darkness>0){
             curtain.Fill(new Color(0,0,0,visit.Darkness));
@@ -206,7 +208,7 @@ public partial class Room : Sprite2D
         Stamp("fire",46,50,new((int)(clock*12)%12*40,0,40,32));
         Person("Bram","02",240,94);
         Actor("01",179,94);
-        if(visit.Scene==Visit.Beat.Wave)
+        if(!visit.Quest && visit.Time<1.2f && visit.Scene==Visit.Beat.Free)
         {
             int lift=(int)MathF.Round(10*MathF.Sin(MathF.PI*Math.Clamp((visit.Time-.1f)/.95f,0,1)));
             Stamp("wave",240,55,new(lift*26,0,26,24));

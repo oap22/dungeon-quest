@@ -8,13 +8,13 @@ public sealed partial class Visit
     // Save only at rest between story beats. The dialogue queue contains callbacks.
     public bool CanSave => !Locked && (Map!=Place.Mill || Mill.PushPose<0);
     record State(int Version,Place Place,float X,float Y,string Facing,bool Entered,
-        Clue Known,bool Quest,bool Armed,int Coins,int Bread,bool Potion,MillRoute.State Mill,Lead[] Heard=null);
+        Clue Known,bool Quest,bool Armed,int Coins,int Bread,bool Potion,MillRoute.State Mill,Lead[] Heard=null,bool MetPip=false);
 
     public string Save()
     {
         if(!CanSave)throw new InvalidOperationException("Wait for the scene to finish");
         return JsonSerializer.Serialize(new State(1,Map,Feet.X,Feet.Y,Facing,entered,
-            Known,Quest,Armed,Coins,Bread,Potion,Mill.Capture(),heard.ToArray()));
+            Known,Quest,Armed,Coins,Bread,Potion,Mill.Capture(),heard.ToArray(),MetPip));
     }
     public static Visit Resume(string json)
     {
@@ -25,7 +25,7 @@ public sealed partial class Visit
            s.Coins+s.Bread+(s.Potion?1:0)!=3 ||
            s.Place!=Place.Mill && !Walkable(s.Place,new(s.X,s.Y)))
             throw new InvalidDataException("Invalid chapter save");
-        var v=new Visit {Map=s.Place,Feet=new Vector2(s.X,s.Y),Facing=s.Facing,entered=s.Entered,
+        var v=new Visit {Map=s.Place,Feet=new Vector2(s.X,s.Y),Facing=s.Facing,entered=s.Entered,MetPip=s.MetPip,
             Known=s.Known,Quest=s.Quest,Coins=s.Coins,Bread=s.Bread,Potion=s.Potion,Scene=Beat.Free};
         // Earlier saves have no transcript. Keep their quest flags without guessing dialogue.
         if(s.Heard!=null)foreach(var lead in s.Heard){

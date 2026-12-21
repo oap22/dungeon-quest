@@ -22,15 +22,17 @@ public partial class Room
     }
     void Hero()
     {
-        if(visit.Sliding)return;
+        // Round relative to the same camera sample, once, at the foot pivot.
+        int x=(int)Math.Round(visit.Feet.X-visit.Camera.X)+cx;
+        int y=(int)Math.Round(visit.Feet.Y-visit.Camera.Y)+cy;
         if(visit.Armed){
             var strip=outfit.Strip(art[(visit.Moving?"run-":"idle-")+visit.Facing],visit.Gear,
                 visit.Facing switch {"e"=>0,"s"=>2,"w"=>4,_=>6},visit.Moving);
             int pose=visit.Moving?(int)(visit.Distance/1.5f)%24:(int)(clock*12)%48;
-            frame.BlendRect(strip,new(pose*64,0,64,54),new((int)visit.Feet.X-cx-32,(int)visit.Feet.Y-cy-47));
+            frame.BlendRect(strip,new(pose*64,0,64,54),new(x-cx-32,y-cy-47));
             return;
         }
-        Actor((visit.Moving?"run-":"idle-")+visit.Facing,(int)visit.Feet.X,(int)visit.Feet.Y,0,
+        Actor((visit.Moving?"run-":"idle-")+visit.Facing,x,y,0,
             visit.Moving?(int)(visit.Distance/1.5f)%24:(int)(clock*12)%48);
     }
     // Cache opacity steps at load. Only foliage fades, never bark or ground shadows.
@@ -57,7 +59,7 @@ public partial class Room
             float edge=Math.Min(radius+12-Math.Abs(feet.X-x),feet.Y-y+height);
             float fade=Math.Clamp(edge/20,0,1);
             fade*=Math.Clamp((y-feet.Y)/12,0,1);
-            if(visit.Sliding)fade=0;
+
             Stamp(key+(int)Math.Round(10*fade),left,top);
         }
         if(bridge){
@@ -68,24 +70,6 @@ public partial class Room
             Draw("tree",x,y,x-32,y-76,30,74);
         }
     }
-    void SlideOutside()
-    {
-        // Join both live maps at their edges. Draw the traveller once over the seam.
-        bool east=visit.Map==Visit.Place.Bridge;
-        float u=visit.Slide;
-        int shift=(int)Math.Round(480*(east?u:1-u));
-        int startX=(int)visit.Feet.X-cx,startY=(int)visit.Feet.Y-cy;
-        int sourceY=cy;
-        cx=240+shift;cy=east?sourceY:68;
-        Outdoors(true);
-        cx=shift-480;cy=east?180:sourceY;
-        Outdoors(false);
-        cx=cy=0;
-        int x=(int)Math.Round(Mathf.Lerp(startX,east?22:452,u));
-        int y=(int)Math.Round(Mathf.Lerp(startY,east?160:168,u));
-        int stride=(int)((visit.Distance+u*(east?34:38))/1.5f)%24;
-        Actor(east?"run-e":"run-w",x,y,0,stride);
-    }
     void Outdoors(bool bridge)
     {
         if(bridge){
@@ -94,11 +78,11 @@ public partial class Room
             Stamp("shade");Stamp("yard");
             bool part=visit.Scene==Visit.Beat.Part;
             bool before=visit.Scene==Visit.Beat.Arrival;
-            int pip=before?446:491;
+            int pip=491;
             int lift=0;
             if(visit.Scene==Visit.Beat.Splash){
                 float jump=Math.Clamp((visit.Time-.15f)/.6f,0,1);
-                pip=446+(int)(45*jump);lift=(int)(15*MathF.Sin(jump*MathF.PI));
+                lift=(int)(15*MathF.Sin(jump*MathF.PI));
                 if(visit.Time>.72f && visit.Time<1.04f)
                     for(int i=-4;i<=4;i++)Box(481+i*4-cx,250-cy-(int)(Math.Abs(i)*3*MathF.Sin((visit.Time-.72f)*9)),2,2,"cfecfc");
             }
@@ -139,7 +123,7 @@ public partial class Room
     void Sprinkle(bool bridge)
     {
         void Drop(int x,int y,float amount){
-            if(x>=0 && x<480 && y>=0 && y<270 && (!visit.Sliding || (bridge?x+cx<720:x+cx>=0)))
+            if(x>=0 && x<480 && y>=0 && y<270)
                 frame.SetPixel(x,y,frame.GetPixel(x,y).Lerp(new Color("c5e5f2"),amount));
         }
         for(int i=0;i<105;i++){
