@@ -53,6 +53,7 @@ public partial class Room
         GetTree().Quit();
     }
 
+    partial void CheckPeers(string directory);
     void CheckChapter(string directory)
     {
         void Check(bool ok,string message){
@@ -497,6 +498,7 @@ public partial class Room
             Button(JoyButton.Start);
             Checkpoint(2);
             System.IO.File.Copy(ChapterFile(3),System.IO.Path.Combine(directory,"chapter-two.json"),true);
+            CheckPeers(directory);
             GD.Print("PASS drawbridge, crossroads, Mossroad and Elderhollow autosave");
         }else{
             Check(visit.Map==Visit.Place.Bridge && visit.CanSave,"prefix endpoint");

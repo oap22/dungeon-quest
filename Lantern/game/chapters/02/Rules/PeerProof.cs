@@ -1,0 +1,163 @@
+using System;
+using System.Linq;
+using System.Numerics;
+
+// Action-only route. Start from the chapter proof's real title-to-Elderhollow save.
+internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
+{
+    internal Visit Game=initial;
+    Visit.Journey P=>Game.Progress;
+    Vector2 Feet=>Game.Feet;
+    const float Frame=1f/60;
+    void Check(bool predicate,string name)
+    {
+        if(!predicate)throw new Exception($"{name} at {P.Area} {Feet}, hearts {Game.Hero.Hearts}, deaths {P.Deaths}, target {Game.Target}, weapon {Game.Gear.Item(20)}, items {string.Join(',',P.Taken)}");
+    }
+    void Tick(Vector2 input=default,bool talk=false,bool attack=false,bool guard=false,Vector2 aim=default)
+        =>Game.Step(Frame,input,talk,attack:attack,guard:guard,aim:aim);
+    void Finish()
+    {
+        for(int i=0;i<240 && Game.Locked;i++)Tick();
+        Check(!Game.Locked,"transition");
+        Visit.Resume(Game.Save());
+    }
+    void Walk(float x,float y)
+    {
+        Tick();
+        for(int i=0;i<650 && !Game.Locked;i++){
+            var d=new Vector2(x,y)-Feet;
+            if(d.Length()<1.1f)return;
+            Tick(Vector2.Normalize(d));
+        }
+        Check(Game.Locked,"walk to "+x+","+y);
+        Finish();
+    }
+    void Door(char direction)
+    {
+        bool inside=Game.Chamber!=null;
+        string from=P.Area;
+        if(inside)Walk(240,145);else Walk(410,260);
+        switch(direction){
+            case 'N':Walk(inside?240:410,0);break;
+            case 'S':Walk(inside?240:410,520);break;
+            case 'E':Walk(820,inside?145:260);break;
+            case 'W':Walk(0,inside?145:260);break;
+        }
+        Check(P.Area!=from,"closed "+direction);
+    }
+    void Route(string route){foreach(char door in route)Door(door);}
+    void Claim()
+    {
+        Walk(240,131);
+        Tick(talk:true);
+        Check(Game.Has(Game.Chamber.Object),"pickup "+Game.Chamber.Object);
+        Game=Visit.Resume(Game.Save());
+    }
+    void Equip(string item)
+    {
+        var gear=Game.Gear;
+        if(gear.Item(20)==item)return;
+        if(Inventory.TwoHanded(item) && gear.Item(21)!="")Check(gear.Equip(21),"stow shield");
+        Check(gear.Equip(Array.IndexOf(gear.Slots,item)),"equip "+item);
+        if(!Inventory.TwoHanded(item) && gear.Item(21)=="")Check(gear.Equip(Array.IndexOf(gear.Slots,"rusty-shield")),"raise shield");
+    }
+    void Win()
+    {
+        string area=P.Area;
+        var trial=(RiverTrial)Game.Challenge;
+        var battle=Game.Hero.Fight;
+        int deaths=P.Deaths;
+        if(trial.Roots || trial.Serpent)capture(Game,Game.Chamber.Enemy+trial.Rank);
+        for(int i=0;i<5400 && !battle.Cleared;i++){
+            Check(deaths==P.Deaths && P.Area==area,"defeat or exit");
+            if(Game.Hero.Hearts<=1.25f && trial.Roots)Game.Drink();
+            var foe=battle.Foes.Where(f=>f.Life>0).MinBy(f=>Vector2.Distance(f.Enemy,Feet));
+            Vector2 goal=foe.Enemy;
+            bool use=false,hit=true,block=false;
+            if(trial.Serpent){
+                goal=RiverTrial.Outlets[trial.Outlet];
+                use=trial.Opening==0 && Vector2.Distance(Feet,goal)<32;
+                hit=trial.Opening>0;
+                if(trial.Clock<trial.Warning+.1f && trial.Clock>.55f){
+                    goal=new Vector2(trial.Mark.X<240?trial.Mark.X+65:trial.Mark.X-65,trial.Mark.Y<145?87:210);
+                }
+            }else if(trial.Roots){
+                if(trial.Clock<trial.Warning+.06f){
+                    goal=new(trial.SafeX,100);
+                    hit=false;
+                }else if(trial.Opening>0)goal=battle.Foes[0].Enemy;
+                use=Game.Target=="Ember Lantern";
+                block=battle.Shot is {Reflected:false} || trial.Late && trial.Clock>trial.Warning+.8f && trial.Clock<trial.Warning+1.48f;
+                if(trial.Opening>0)foe=battle.Foes[0];
+            }else{
+                use=Game.Target=="Ember Lantern";
+                block=Game.Gear.Item(21)!="" && foe.Attack is >1.15f and <1.94f || battle.Shot is {Reflected:false};
+            }
+            var delta=goal-Feet;
+            bool reach=hit && delta.Length()<34;
+            var move=delta.Length()> (hit?25:4)?Vector2.Normalize(delta):Vector2.Zero;
+            if(reach && Game.Hero.SwingTime==0 && !block){
+                Tick(guard:true,aim:delta);
+                if(Game.Gear.Item(21)=="")Tick(Vector2.Normalize(delta));
+                Tick(attack:true);
+            }else Tick(move,use,false,block,battle.Shot is {Reflected:false} bolt?-bolt.Direction:foe.Enemy-Feet);
+            if((i==60 || i==105) && (trial.Roots || trial.Serpent))
+                capture(Game,Game.Chamber.Enemy+trial.Rank+(i==60?"-tell":"-impact"));
+        }
+        Check(battle.Cleared && deaths==P.Deaths && P.Area==area,"combat");
+        Finish();
+    }
+
+    void Rest()
+    {
+        Walk(410,260);Walk(346,219);
+        Check(Game.Target=="Inn","inn sign");
+        Tick(talk:true);Tick(talk:true);Finish();
+        Check(Game.Hero.Hearts==StreetRun.MaxHearts,"inn healing");
+    }
+    void Scout()
+    {
+        Door('N');Win();Claim();
+        Check(Game.Chart().HasMap,"chart");
+        Door('S');Door('S');
+        Game=Visit.Resume(Game.Save());
+    }
+    void Grove()
+    {
+        Equip("rusty-sword");
+        Route("NN");Claim();
+        Door('N');Claim();
+        Door('W');Win();Claim();
+        Door('W');Win();Claim();
+        Route("EEE");Win();Claim();
+        Door('E');Win();Claim();
+        Route("WWN");Win();Claim();
+        Route("SSSSSSS");
+    }
+    void Foundry()
+    {
+        Route("NN");Win();Claim();
+        Door('W');Win();Claim();
+        Route("EE");Win();Equip("hammer");Claim();
+        Equip("rusty-sword");
+        Route("WN");Win();Claim();
+        Equip("hammer");
+        Door('N');Win();Claim();
+        Route("SSSSSS");
+    }
+    internal void Play(bool westFirst)
+    {
+        Route("NNN");Scout();
+        Route("SSEEEENN");Scout();
+        Route("S");Rest();Route("WWWW");Rest();
+        if(westFirst){
+            Route("NNN");Grove();
+            Route("EEEE");Rest();Route("NN");Foundry();
+        }else{
+            Route("EEEE");Rest();Route("NN");Foundry();
+            Route("WWWW");Rest();Route("NNN");Grove();
+        }
+        Check(P.Victories.SequenceEqual(westFirst?new[]{"Aldren","Sylvaran","Varkun"}:new[]{"Aldren","Varkun","Sylvaran"}),"order");
+        Check(P.Taken.Contains("grove:Relic of Growth") && P.Taken.Contains("mines:Relic of Flame"),"relics");
+    }
+}

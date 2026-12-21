@@ -21,10 +21,18 @@ public sealed partial class Visit
     public bool Locked => Transitioning || Scene!=Beat.Free || Line.Length>0;
     bool entered;
     public bool InShop=>Map is Place.Store or Place.Bakery or Place.Apothecary;
+    partial void SecretTarget(ref string target);
+    partial void SecretUse(ref bool handled);
     public string Target {
         get {
             if(Locked)return "";
+            if(Chamber!=null)return RoomPrompt;
+            string hidden="";
+            SecretTarget(ref hidden);
+            if(hidden!="")return hidden;
             bool Near(float x,float y,float r=35)=>Vector2.Distance(Feet,new(x,y))<=r;
+            if(Progress.Area=="elderhollow" && Near(497,225))return "Elowen";
+            if(Current?.Settlement==true && Near(346,213,37))return "Inn";
             if(InShop){
                 if(Feet.Y>=211 && Math.Abs(Feet.X-240)<27)return "Door";
                 if(Map==Place.Store && Near(240,StoreFront,25))return "Oswin";
@@ -148,6 +156,7 @@ public sealed partial class Visit
     {
         Vector2 target=Map switch {
             Place.Store or Place.Apothecary or Place.Bakery=>Vector2.Zero,
+            Place.Country when Chamber!=null=>Vector2.Zero,
             Place.Country=>Vector2.Clamp(Feet-new Vector2(240,146),Vector2.Zero,new(340,250)),
             Place.Riverside=>Feet-new Vector2(240,148),
             Place.Inn=>Vector2.Clamp(Feet-new Vector2(240,138),new(-216,0),new(192,120)),
@@ -169,6 +178,7 @@ public sealed partial class Visit
         bool attack=false,bool guard=false,Vector2 aim=default)
     {
         Revival=Math.Max(0,Revival-dt);
+        if(!Locked && Chamber!=null){StepHall(dt,input,talk,attack,guard,aim);return;}
         if(!Locked && Map==Place.Riverside){
             RiverStep(dt,input,attack,guard,aim,talk);
             return;
@@ -264,6 +274,17 @@ public sealed partial class Visit
                 Camera=Vector2.Lerp(Camera,Time<8.2f?focus:Vector2.Clamp(Feet-new Vector2(240,138),Vector2.Zero,new(192,120)),blend);
                 if(Time>=9.05f){Next(Beat.Free);Quest=true;}
                 return;
+        }
+        if(talk){
+            bool handled=false;
+            SecretUse(ref handled);
+            if(handled)return;
+        }
+        if(talk && Target=="Inn"){
+            RestAtInn();
+            Say("Traveller","A warm bed and a dry change of clothes. I feel rested.");
+            Advance();
+            return;
         }
         if(talk && Target!=""){Speak();return;}
         if(input.LengthSquared()>=.04f){

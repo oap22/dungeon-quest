@@ -77,7 +77,7 @@ public sealed partial class Visit
             Hero.ChangeHealth(1);
             heart=null;
         }
-        if(Hero.Hearts>0 && use && BesideChest){
+        if(Hero.Hearts>0 && Hero.Hearts<StreetRun.MaxHearts && use && BesideChest){
             Progress.RiverChest=true;
             Hero.ChangeHealth(1);
         }

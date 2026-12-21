@@ -1,0 +1,145 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+
+public sealed partial class Visit
+{
+    internal sealed record Hall(int X,int Y,string Name,string Object="",string Enemy="",string Requires="",string Gear="",string Guardian="");
+    internal sealed record Site(string Name,string Door,Hall[] Rooms,Func<Visit,Trial> Create);
+    static readonly Dictionary<string,Site> sites=new();
+    static readonly Dictionary<string,(Site Site,Hall Hall)> chambers=new();
+    internal Hall Chamber=>Current!=null && chambers.TryGetValue(Progress.Area,out var pair)?pair.Hall:null;
+    internal Site Temple=>chambers[Progress.Area].Site;
+    static string Key(Site site,Hall hall)=>site.Door+"/"+Array.IndexOf(site.Rooms,hall);
+    static void RegisterSite(int chapter,string name,string door,Func<Visit,Trial> create,params Hall[] rooms)
+    {
+        var site=new Site(name,door,rooms,create);
+        sites.Add(door,site);
+        foreach(var h in rooms){
+            string Neighbor(int x,int y)=>rooms.SingleOrDefault(n=>n.X==h.X+x && n.Y==h.Y+y) is Hall next?Key(site,next):"";
+            string key=Key(site,h);
+            chambers.Add(key,(site,h));
+            country.Add(key,new(chapter,h.Name,Neighbor(-1,0),Neighbor(1,0),Neighbor(0,-1),
+                h==rooms[0]?door:Neighbor(0,1)));
+        }
+        country[door]=country[door] with {North=Key(site,rooms[0])};
+    }
+
+    internal DungeonChart Chart()
+    {
+        var site=Temple;
+        var nodes=site.Rooms.Select((h,i)=>new DungeonChart.Room(i,h.X,h.Y,Progress.Visited.Contains(Key(site,h)))).ToArray();
+        var edges=from a in nodes from b in nodes where a.Id<b.Id && Math.Abs(a.X-b.X)+Math.Abs(a.Y-b.Y)==1
+                  select new DungeonChart.Door(a.Id,b.Id);
+        return new DungeonChart(nodes,edges.ToArray(),Array.IndexOf(site.Rooms,Chamber),Has("Map")).Visible();
+    }
+
+    internal bool Has(string item)=>Progress.Taken.Contains(Temple.Door+":"+item);
+    internal bool Available=>Chamber.Object!="" && !Has(Chamber.Object) && Hero.Fight.Cleared;
+    internal bool Unlocked(Hall h)=>h.Requires=="" || h.Requires.Split('|').All(Has);
+    internal static readonly Vector2 Plinth=new(240,131);
+    internal static Vector2 FloorPoint(Vector2 p)=>Vector2.Clamp(p,new(64,56),new(416,233));
+    internal Trial Challenge {get;private set;}
+    internal string RoomPrompt=>Challenge?.Prompt is {Length:>0} prompt?prompt:
+        Available && Vector2.Distance(Feet,Plinth)<34?Chamber.Object:"";
+
+    void Collect()
+    {
+        var h=Chamber;
+        if(h.Object=="Heavy switch" && Gear.Item(20)!="hammer")return;
+        if(h.Object=="Fountain")RestAtInn();
+        if(!Progress.Taken.Add(Temple.Door+":"+h.Object))return;
+        if(h.Gear!="" && !Pack(h.Gear))Progress.Chest.Add(h.Gear);
+        Challenge.Collected();
+    }
+
+    IEnumerable<string> EarnedGear()=>chambers.Values.Where(pair=>pair.Hall.Gear!="" &&
+        Progress.Taken.Contains(pair.Site.Door+":"+pair.Hall.Object)).Select(pair=>pair.Hall.Gear);
+
+    void ValidateTemples()
+    {
+        if(Progress.Taken==null || Progress.Clears==null ||
+           Progress.Clears.Any(key=>!chambers.ContainsKey(key) || !Progress.Visited.Contains(key)))
+            throw new InvalidDataException("Invalid dungeon history");
+        var legal=new HashSet<string>();
+        foreach(var (key,(site,h)) in chambers){
+            if(!Progress.Visited.Contains(key))continue;
+            if(h.Requires!="" && !h.Requires.Split('|').All(id=>Progress.Taken.Contains(site.Door+":"+id)))
+                throw new InvalidDataException("Unopened route");
+            if(h.Object!="" && (h.Guardian=="" || Progress.Victories.Contains(h.Guardian)))
+                legal.Add(site.Door+":"+h.Object);
+        }
+        if(!Progress.Taken.IsSubsetOf(legal))throw new InvalidDataException("Invalid dungeon item");
+        var seen=new HashSet<string>();
+        foreach(var name in Progress.Victories.Skip(1)){
+            if(!seen.Add(name) || !chambers.Any(pair=>pair.Value.Hall.Guardian==name &&
+                Progress.Clears.Contains(pair.Key)))throw new InvalidDataException("Unknown guardian");
+        }
+        foreach(var key in Progress.Clears){
+            var h=chambers[key].Hall;
+            if(h.Guardian!="" && !seen.Contains(h.Guardian))throw new InvalidDataException("Missing guardian");
+        }
+    }
+
+    void EnterHall()
+    {
+        Camera=Vector2.Zero;
+        var battle=new Encounter{Boundary=FloorPoint,Foes=Array.Empty<Foe>()};
+        Hero.EnterEncounter(battle,Feet,Array.IndexOf(Directions,Facing));
+        Challenge=Temple.Create(this);
+        Challenge.Start(Progress.Clears.Contains(Progress.Area));
+        battle.Pattern=Challenge.Tick;
+    }
+
+
+    internal bool PassageOpen(string id)
+    {
+        if(id==Temple.Door)return true;
+        var next=chambers[id].Hall;
+        return Challenge.Allows(next) && Unlocked(next) && (Hero.Fight.Cleared || next.Y>Chamber.Y || Math.Abs(next.X)<Math.Abs(Chamber.X));
+    }
+
+    void StepHall(float dt,Vector2 input,bool talk,bool attack,bool guard,Vector2 aim)
+    {
+        if(talk){
+            if(!Challenge.Use() && RoomPrompt!="")Collect();
+        }
+        Hero.GuardHeld=guard;
+        Hero.AimGuard(aim,Gear);
+        if(attack)Hero.Swing(Gear);
+        Hero.Step(input,false,dt,Gear);
+        Feet=Hero.Feet;
+        Moving=Hero.Moving;
+        Progress.Health=Hero.Hearts;
+        if(Hero.Fight.Cleared && Progress.Clears.Add(Progress.Area) && Chamber.Guardian!=""){
+            Progress.Victories=Progress.Victories.Append(Chamber.Guardian).ToArray();
+            RestAtInn();
+        }
+        if(Hero.Hearts==0){
+            Progress.Deaths++;
+            var site=Temple;
+            Progress.Clears.RemoveWhere(key=>chambers[key].Site==site && chambers[key].Hall.Guardian=="" &&
+                chambers[key].Hall.Enemy!="Knight");
+            RestAtInn();
+            Revival=3;
+            ToDistrict(Key(site,site.Rooms[0]),new(240,205),"n");
+            return;
+        }
+        void Door(string id,Vector2 point,string facing){
+            if(id=="")return;
+            if(id==Temple.Door){ToDistrict(id,new(410,36),"s");return;}
+            if(PassageOpen(id))
+                ToDistrict(id,point,facing);
+        }
+        if(Math.Abs(Feet.X-240)<29){
+            if(Feet.Y<=59)Door(Current.North,new(240,211),"n");
+            if(Feet.Y>=230)Door(Current.South,new(240,79),"s");
+        }
+        if(Math.Abs(Feet.Y-145)<26){
+            if(Feet.X<=67)Door(Current.West,new(392,145),"w");
+            if(Feet.X>=413)Door(Current.East,new(88,145),"e");
+        }
+    }
+}

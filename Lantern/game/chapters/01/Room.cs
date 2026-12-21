@@ -83,6 +83,11 @@ public partial class Room : SatchelScreen
             return;
         }
         if(paused){if(!closing)MenuInput(e);return;}
+        if(Button(e,JoyButton.X,Key.H)){visit.Drink();return;}
+        if(!visit.Locked && visit.Hero.SwingTime<=0){
+            if(Button(e,JoyButton.LeftShoulder,Key.Q))visit.Gear.CycleWeapon(-1);
+            if(Button(e,JoyButton.RightShoulder,Key.F))visit.Gear.CycleWeapon(1);
+        }
         if(!visit.Locked && Button(e,JoyButton.B,Key.Space)){attack=true;return;}
         if (e is InputEventKey {Pressed:true,Echo:false} k)
         {
@@ -210,6 +215,7 @@ public partial class Room : SatchelScreen
         Stamp("mantle",x-29,top,cell);
     }
     readonly Image curtain=Image.CreateEmpty(480,270,false,Image.Format.Rgba8);
+    partial void DrawSecretEntry();
     void Render()
     {
         cx=(int)Math.Round(visit.Camera.X); cy=(int)Math.Round(visit.Camera.Y);
@@ -223,6 +229,7 @@ public partial class Room : SatchelScreen
         else if(visit.Counter!="")Counter();
         else if(visit.Map==Visit.Place.Inn)Interior();
         else Outdoors(visit.Map==Visit.Place.Bridge);
+        if(!visit.Locked && visit.Chamber==null)DrawSecretEntry();
         if(visit.Dreaming)DrawDream();
         if(visit.Unfolded)DrawParchment();
         if(paused)DrawMenu();

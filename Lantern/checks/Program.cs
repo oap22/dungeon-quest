@@ -1,5 +1,13 @@
 using System;
 using System.Numerics;
+if(Environment.GetEnvironmentVariable("LANTERN_PEERS") is string file){
+    foreach(bool west in new[]{true,false}){
+        var proof=new PeerProof(Visit.Resume(System.IO.File.ReadAllText(file)),(v,id)=>Console.WriteLine(id));
+        proof.Play(west);
+        Console.WriteLine("PASS "+string.Join(", ",proof.Game.Progress.Victories));
+    }
+    return;
+}
 SceneryChecks.Run();
 CampaignSaveChecks.Run();
 MillChecks.Run();

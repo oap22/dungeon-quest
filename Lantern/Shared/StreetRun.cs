@@ -62,12 +62,12 @@ public sealed class StreetRun
     public const int MaxHearts = 3;
     public float Hearts { get; private set; } = MaxHearts;
     public void ChangeHealth(float delta) => Hearts = Math.Clamp(Hearts + delta, 0, MaxHearts);
-    public void Heal(Inventory gear)
+    public void Heal(Inventory gear,int hearts=1)
     {
         if (Hearts <= 0) return;
         if (Hearts >= MaxHearts) { Say("Full health"); return; }
         if (!gear.ConsumePotion()) { Say("No potions left"); return; }
-        ChangeHealth(1);
+        ChangeHealth(hearts);
         Say("Used a healing potion");
     }
 
@@ -93,7 +93,7 @@ public sealed class StreetRun
             return;
         }
         queued = false;
-        SwingDuration = weapon == "axe" ? AxeSeconds : SwordSeconds;
+        SwingDuration = weapon is "axe" or "hammer" ? AxeSeconds : SwordSeconds;
         if (Fight != null) foreach (var crab in Fight.Foes) crab.HitThisSwing = false;
         SwingFacing = Facing;
         SwingTime = SwingDuration;
@@ -234,7 +234,7 @@ public sealed class StreetRun
     internal bool Hits(Vector2 delta, Inventory gear)
     {
         string weapon = gear.Item(Inventory.WeaponSlot);
-        bool axe = weapon == "axe";
+        bool axe = weapon is "axe" or "hammer";
         float frame = 23 * SwingProgress;
         return weapon != "" && frame >= (axe ? 10 : 8) && frame <= 14 &&
             delta.Length() <= (axe ? 35 : 39) && Encounter.InArc(delta, SwingFacing, axe ? .45f : .60f);

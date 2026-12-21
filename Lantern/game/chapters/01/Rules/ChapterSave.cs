@@ -50,6 +50,8 @@ public sealed partial class Visit
         File.Move(path+".tmp",path,true);
     }
 
+    partial void ValidateSecrets();
+    partial void ValidateThird();
     public static Visit Resume(string json)
     {
         var s=JsonSerializer.Deserialize<State>(json);
@@ -68,7 +70,6 @@ public sealed partial class Visit
            (s.Known & ~(Clue.Bread|Clue.Water|Clue.Wheat))!=0 || !Enum.IsDefined(s.Place) ||
            s.Facing is not ("n" or "s" or "w" or "e") || s.Armed && !s.Quest ||
            s.Place is Place.Mill or Place.Riverside && !s.Armed || s.Version==1 && s.Place is Place.Riverside or Place.Country || s.Coins<0 || s.Bread is <0 or >2 ||
-           s.Coins+s.Bread+(s.Potion?1:0)!=3 ||
            s.Place is not (Place.Mill or Place.Country) && !Walkable(s.Place,new(s.X,s.Y)))
             throw new InvalidDataException("Invalid chapter save");
         var v=new Visit {Map=s.Place,Feet=new Vector2(s.X,s.Y),Facing=s.Facing,entered=s.Entered,MetPip=s.MetPip,
@@ -82,9 +83,13 @@ public sealed partial class Visit
         v.Mill.Restore(s.Mill);
         if(s.Version==1 && s.Mill.Room>3)throw new InvalidDataException("Invalid legacy room");
         for(int i=0;i<s.Bread;i++)v.Pack("bread");
-        if(s.Potion)v.Pack("potion");
         if(s.Version==2 && s.Progress!=null)v.Progress=s.Progress;
-        if(v.Progress.Chest==null || v.Progress.Chest.Any(string.IsNullOrEmpty))
+        if(v.Progress.Taken==null || v.Progress.ExtraFills is <0 or >3 || !s.Potion && v.Progress.ExtraFills!=0 ||
+           v.Filled>v.Bottles || v.Progress.Drunk<0 ||
+           (long)s.Coins+s.Bread+v.Filled+v.Progress.Drunk+(v.Progress.ElowenBottle?1:0)!=3)
+            throw new InvalidDataException("Invalid purchases");
+        for(int i=0;i<v.Filled;i++)v.Pack("potion");
+        if(v.Progress.Taken==null || v.Progress.Chest==null || v.Progress.Chest.Any(string.IsNullOrEmpty))
             throw new InvalidDataException("Invalid chest");
         // Old saves use the placements above. New ones must contain exactly those items.
         if(s.Items!=null){
@@ -96,7 +101,7 @@ public sealed partial class Visit
             if(chart>=0 && chart<Inventory.BagSize && v.Mill.Map)s.Items[chart]=null;
             var saved=new Inventory { Slots=s.Items };
             if(!saved.Valid() || !saved.Slots.Concat(v.Progress.Chest).Where(id=>id!=null).Order()
-                .SequenceEqual(v.Gear.Slots.Where(id=>id!=null).Order()))
+                .SequenceEqual(v.Gear.Slots.Where(id=>id!=null).Concat(v.EarnedGear()).Order()))
                 throw new InvalidDataException("Invalid chapter inventory");
             v.Gear.Slots=s.Items;
         }
@@ -105,7 +110,10 @@ public sealed partial class Visit
             v.Hero.ChangeHealth(v.Progress.Health-v.Hero.Hearts);
         }
         v.ValidateRoads();
+        v.ValidateSecrets();
+        v.ValidateThird();
         v.RestHero();
+        if(v.Chamber!=null)v.EnterHall();
         if(v.Map==Place.Mill)v.EnterMillRoom();
         if(v.Map==Place.Riverside)v.EnterRiver();
         v.Follow(1);

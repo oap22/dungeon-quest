@@ -114,6 +114,7 @@ public sealed partial class Visit
     }
     void ReplyTo(int index)
     {
+        if(Speaker=="Elowen"){TradeBottle(index);return;}
         if(Map==Place.Store){
             if(index==2){Advance();return;}
             if(index==1 && Quest && !Armed){
@@ -130,7 +131,7 @@ public sealed partial class Visit
                 return;
             }
             Coins--;
-            if(Counter=="room"){Bread++;HandingBread=true;}else Potion=true;
+            if(Counter=="room"){Bread++;HandingBread=true;}else {if(Potion)Progress.ExtraFills++;Potion=true;}
         }
         string answer=Options[index].Answer;
 
@@ -159,6 +160,7 @@ public sealed partial class Visit
     {
         if(HarvestConversation(Target))return;
         switch(Target){
+            case "Elowen":Elowen();return;
             case "Mill road":
                 if(Armed){GoUpstream();return;}
                 Say("Traveller","I feel a little exposed out here without a weapon.");break;
@@ -184,7 +186,7 @@ public sealed partial class Visit
                 bool loaf=Map==Place.Bakery;
                 Facing="n";
                 string who=loaf?"Nella":"Mari";
-                if(loaf?Bread==2:Potion)Say(who,loaf?"Two loaves are enough for that little pack.":"Your bottle is still full.");
+                if(loaf?Bread==2:Filled>=Bottles)Say(who,loaf?"Two loaves are enough for that little pack.":"Your bottle is still full.");
                 else if(Coins==0)Say(who,"Keep your last things. Come by when you have a coin.");
                 else pages.Enqueue(()=>{
                     Speaker=who; Line=$"One coin. You have {Coins}.";

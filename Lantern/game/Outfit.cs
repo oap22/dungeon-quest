@@ -192,8 +192,8 @@ sealed class Outfit
         if (IsSword) return SwordStrike(idle, jog, d, running, pose, progress);
         // Hold the loaded shoulder and the follow-through. An axe spends
         // longer loading and takes a shorter, heavier cut than a sword.
-        float load = worn.Weapon == "axe" ? .34f : .24f;
-        float finish = worn.Weapon == "axe" ? .58f : .55f;
+        float load = worn.Weapon is "axe" or "hammer" ? .34f : .24f;
+        float finish = worn.Weapon is "axe" or "hammer" ? .58f : .55f;
         progress = progress < load ? .29f * Mathf.SmoothStep(0, load, progress)
             : progress < finish ? Mathf.Lerp(.30f, .60f, (progress - load) / (finish - load))
             : progress < .73f ? .61f : Mathf.Lerp(.62f, 1, (progress - .73f) / .27f);
@@ -264,7 +264,7 @@ sealed class Outfit
         int origin = target == action ? 8 : t * Width + 8;
         Vector2I At(Vector2 p) => new(Mathf.RoundToInt(p.X), Mathf.RoundToInt(p.Y));
         var hand = running ? new Hands(Grip(Right[d], t), Grip(Left[d], t)) : Rest[d];
-        var grip = CarryGrip(d, worn.Weapon == "axe", running, t, hand.Weapon);
+        var grip = CarryGrip(d, worn.Weapon is "axe" or "hammer", running, t, hand.Weapon);
         var arm = At(hand.Shield);
         // A braced shield leads with the left forearm instead of dangling
         // from a free-running hand. Keep its boss directly over the fist.
@@ -374,7 +374,7 @@ sealed class Outfit
         {
             if (worn.Weapon == "") return;
 
-            bool axe = worn.Weapon == "axe";
+            bool axe = worn.Weapon is "axe" or "hammer";
             Vector2 axis = CarryAxis(d, axe, running, t);
             if (swordSwing)
             {
@@ -451,7 +451,8 @@ sealed class Outfit
                         if (along is >= 2 and <= 16 && edge <= 1)
                             color = edge == 1 ? "2c1920" : along is 3 or 5 or 9 ? "e9a44d" : "b55c30";
                         bool carry = progress < .18f || progress > .83f;
-                        if (carry && d == 1) color = AxeHead.Southeast(along, cross) ?? color;
+                        if (worn.Weapon=="hammer") color=ItemIcons.Hammer(along,cross) ?? color;
+                        else if (carry && d == 1) color = AxeHead.Southeast(along, cross) ?? color;
                         else if (carry && d >= 5) color = AxeHead.Rear(along, cross) ?? color;
                         else color = AxeHead.Pixel(along, carry && d == 0 ? cross : -cross) ?? color;
                     }
@@ -540,6 +541,6 @@ sealed class Outfit
         if (!shieldBehind && shieldInFront) Shield();
         // Pass the high northwest carry behind the hair, leaving the fist
         // and lower guard visible over the shoulder.
-        if (d == 5 && worn.Weapon == "axe" && progress < 0) target.BlendRect(body, new Rect2I(10, 0, 17, 15), new(origin + 10, 0));
+        if (d == 5 && worn.Weapon is "axe" or "hammer" && progress < 0) target.BlendRect(body, new Rect2I(10, 0, 17, 15), new(origin + 10, 0));
     }
 }

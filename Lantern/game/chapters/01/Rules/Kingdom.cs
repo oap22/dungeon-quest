@@ -22,7 +22,9 @@ public sealed partial class Visit
     }
 
     static readonly Dictionary<string,District> country=new();
-    static Visit(){RegisterSecond();}
+    static Visit(){RegisterSecond();RegisterThird();RegisterSecrets();}
+    static partial void RegisterThird();
+    static partial void RegisterSecrets();
     static partial void RegisterSecond();
     internal static bool HasCrossroads=>country.ContainsKey("crossroads");
     internal District Current=>Map==Place.Country?country[Progress.Area]:null;
@@ -39,6 +41,8 @@ public sealed partial class Visit
         Progress.Area=destinationArea;
         if(Current.Settlement)Progress.LastInn=Progress.Area;
         if(!Progress.Visited.Contains(Progress.Area))Progress.Visited.Add(Progress.Area);
+        if(Chamber!=null)EnterHall();
+        else Hero.EnterEncounter(null,Feet,Array.IndexOf(Directions,Facing));
     }
 
     void RoadExit()
@@ -46,7 +50,7 @@ public sealed partial class Visit
         var place=Current;
         if(Feet.X<=11 && place.West!="")ToDistrict(place.West,new(785,260),"w");
         else if(Feet.X>=809 && place.East!="")ToDistrict(place.East,new(35,260),"e");
-        else if(Feet.Y<=11 && place.North!="")ToDistrict(place.North,new(410,485),"n");
+        else if(Feet.Y<=11 && place.North!="")ToDistrict(place.North,sites.ContainsKey(Progress.Area)?new(240,210):new(410,485),"n");
         else if(Feet.Y>=509 && place.South!=""){
             if(place.South=="home")Transfer(Place.Bridge,new(48,232),"e");
             else ToDistrict(place.South,new(410,35),"s");
@@ -61,8 +65,10 @@ public sealed partial class Visit
            Progress.LastInn==null || Progress.LastInn!="home" &&
                (!Progress.Visited.Contains(Progress.LastInn) || !country[Progress.LastInn].Settlement) ||
            !Progress.FirstDream && Progress.Visited.Count!=0 ||
-           Map==Place.Country && (!Progress.FirstDream || !Progress.Visited.Contains(Progress.Area) || !Current.Open(Feet)) ||
+           Map==Place.Country && (!Progress.FirstDream || !Progress.Visited.Contains(Progress.Area) || (Chamber!=null?FloorPoint(Feet)!=Feet:!Current.Open(Feet))) ||
            Map!=Place.Country && Progress.Area!="")
             throw new System.IO.InvalidDataException("Invalid road or settlement");
+        if(Progress.ElowenBottle && !Progress.Visited.Contains("elderhollow"))throw new System.IO.InvalidDataException("Invalid bottle");
+        ValidateTemples();
     }
 }

@@ -4,9 +4,14 @@ using System.Numerics;
 
 public sealed partial class Visit
 {
-    internal sealed class Journey
+    internal sealed partial class Journey
     {
         public System.Collections.Generic.List<string> Chest {get;set;}=new();
+        public System.Collections.Generic.HashSet<string> Taken {get;set;}=new();
+        public System.Collections.Generic.HashSet<string> Clears {get;set;}=new();
+        public int Drunk {get;set;}
+        public int ExtraFills {get;set;}
+        public bool ElowenBottle {get;set;}
         public string Area {get;set;}="";
         public string LastInn {get;set;}="home";
         public System.Collections.Generic.List<string> Visited {get;set;}=new();
@@ -35,7 +40,7 @@ public sealed partial class Visit
     void ValidateProgress()
     {
         if(Progress.Health is <=0 or >StreetRun.MaxHearts || Progress.Deaths<0 || Progress.BankClears is <0 or >7 || Progress.MillVisits is <0 or >63 ||
-           Progress.Victories==null || Progress.Victories.Length>1 ||
+           Progress.Victories==null || Progress.Victories.Length>7 ||
            AldrenFallen && (Progress.Victories[0]!="Aldren" || !Mill.Map) ||
            Progress.FirstDream && !Progress.RegionMap || Progress.RegionMap && !Progress.Spring ||
            Progress.Spring && !AldrenFallen ||

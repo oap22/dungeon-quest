@@ -13,6 +13,7 @@ public partial class Room
     Image landscape;
     void DrawCountry()
     {
+        if(visit.Chamber!=null){DrawHall();return;}
         var district=visit.Current;
         if(sectionNumber!=district.Chapter){
             section?.QueueFree();
@@ -40,6 +41,24 @@ public partial class Room
             }
             Board("Weald",x,y-32);
             Board("Peaks",x+38,y-14);
+        }
+        if(visit.Progress.Area=="elderhollow"){
+            int a=497-cx,b=225-cy;
+            Box(a-29,b-58,58,31,"3f2630");
+            Box(a-27,b-56,54,24,"6d4436");
+            for(int j=-1;j<=1;j++)ItemIcons.Draw(frame,"potion",a+j*17,b-46);
+            Person("Elowen","12",497,225);
+            Box(a-31,b-11,62,13,"452532");Box(a-30,b-10,60,6,"bb8251");
+        }
+        if(district.Settlement){
+            int x=346-cx,y=213-cy;
+            Box(x-20,y-31,7,34,"462a28");
+            Box(x-18,y-31,3,32,"b77a47");
+            Box(x-21,y-39,43,23,"39212c");
+            Box(x-20,y-38,41,20,"bc7948");
+            Box(x-18,y-36,37,16,"613c39");
+            Label("INN",x-9,y-32,"gold");
+            Oval(x+13,y-9,5,6,"ffac47");Oval(x+13,y-10,3,4,"fff6ae");
         }
         Hero();
         Sprinkle(false);

@@ -1,0 +1,31 @@
+using System;
+using System.Numerics;
+
+internal abstract class Trial(Visit visit)
+{
+    protected readonly Visit World=visit;
+    protected readonly Encounter Battle=visit.Hero.Fight;
+    protected readonly string Species=visit.Chamber.Enemy;
+    internal readonly int Rank=visit.Progress.Victories.Length;
+    internal virtual string Prompt=>"";
+    internal virtual bool Allows(Visit.Hall next)=>true;
+    internal virtual void Collected(){}
+    internal virtual bool Use()=>false;
+    internal abstract void Start(bool cleared);
+    internal abstract void Tick(StreetRun hero,Inventory gear,float dt);
+    protected static Vector2 Unit(Vector2 delta)=>delta.LengthSquared()<.01f?Vector2.UnitY:Vector2.Normalize(delta);
+    protected void Hit(Vector2 source,float damage=1)=>Battle.ResolveHit(World.Hero,World.Gear,
+        Unit(source-World.Hero.Feet),Encounter.AttackKind.Melee,damage);
+    protected void Shoot(Vector2 source,Vector2 target)
+    {
+        if(Battle.Shot==null)Battle.Shot=new Bolt{Position=source,Direction=Unit(target-source)};
+    }
+    protected bool Strike(Foe foe,float damage,float push=0)
+    {
+        var d=foe.Enemy-World.Hero.Feet;
+        if(foe.Life<=0 || foe.HitThisSwing || !World.Hero.Hits(d,World.Gear))return false;
+        foe.HitThisSwing=true;
+        Battle.Damage(foe,Unit(d),damage,push,false);
+        return true;
+    }
+}

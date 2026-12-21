@@ -1,0 +1,171 @@
+using System;
+using System.Numerics;
+
+internal sealed class RiverTrial(Visit visit):Trial(visit)
+{
+    internal static readonly Vector2[] Outlets={new(132,99),new(348,99),new(348,197),new(132,197)};
+    internal bool Late=>Rank>=2;
+    internal float Clock,Opening,Light;
+    internal int Cycle,Valve=-1;
+    internal Vector2 Mark;
+    internal bool Lit=>Light>0;
+    internal bool Casting=>Opening<=0;
+    internal float Span=>Late?4.8f:5.8f;
+    internal float SafeX=>Cycle%2==0?180:300;
+    internal bool Roots=>Species=="Sylvaran";
+    internal bool Serpent=>Species=="Varkun";
+    internal bool Alive=>!Battle.Cleared;
+    internal bool Healing=>Species=="Knight" && Clock>3.3f && !Lit;
+    internal float Warning=>Late?1.35f:1.65f;
+    float water;
+    bool warned,burst,second;
+    readonly Vector2[] directions=new Vector2[4];
+
+    internal override void Start(bool cleared)
+    {
+        if(cleared || Species=="")return;
+        int life=Roots?8:Serpent?6:Species=="Knight"?4:2;
+        var boss=new Foe{Enemy=Roots?new(240,77):Serpent?Outlets[0]:new(240,122),Life=life};
+        Battle.Foes=Roots?new[]{boss,new Foe(),new Foe()}:Species=="Briarwolf"?
+            new[]{new Foe{Enemy=new(165,131),Life=1.5f},new Foe{Enemy=new(315,131),Life=1.5f}}:new[]{boss};
+        Mark=World.Feet;
+    }
+
+    int Nearby=>Array.FindIndex(Outlets,p=>Vector2.Distance(World.Feet,p)<38);
+    internal override string Prompt=>!Alive?"":Serpent && Nearby>=0?"Sluice":
+        World.Temple.Door=="grove" && World.Has("Ember Lantern") && Light<=0?"Ember Lantern":"";
+
+    internal override bool Use()
+    {
+        if(!Alive)return false;
+        if(Serpent && Nearby>=0){Valve=Nearby;water=2;return true;}
+        if(Prompt=="Ember Lantern"){
+            Light=2.8f;
+            if(Species=="Knight")Opening=2.2f;
+            return true;
+        }
+        return false;
+    }
+
+    internal override void Tick(StreetRun hero,Inventory gear,float dt)
+    {
+        if(!Alive)return;
+        Clock+=dt;
+        Opening=Math.Max(0,Opening-dt);
+        Light=Math.Max(0,Light-dt);
+        foreach(var f in Battle.Foes)f.Flash=Math.Max(0,f.Flash-dt);
+        var boss=Battle.Foes[0];
+        if(Roots)Everroot(boss,dt);
+        else if(Serpent)Wyrm(boss,dt);
+        else{
+            for(int i=0;i<Battle.Foes.Length;i++)Creature(Battle.Foes[i],i,dt,Species);
+            if(Clock>5){
+                if(Healing && boss.Life>0)boss.Life=Math.Min(4,boss.Life+1);
+                Clock=0;
+            }
+        }
+    }
+
+    void Creature(Foe foe,int index,float dt,string kind)
+    {
+        if(foe.Life<=0)return;
+        var delta=World.Hero.Feet-foe.Enemy;
+        var dir=Unit(delta);
+        bool knight=kind=="Knight",armored=kind=="Beetle";
+        bool ranged=kind is "Archer" or "Spitter" or "Miner";
+        bool hammer=World.Gear.Item(20)=="hammer";
+        if((!knight || !Healing) && (!armored || hammer || foe.Attack is >0 and <1.2f))
+            Strike(foe,hammer?1:World.Gear.Item(20)=="rusty-sword"?.5f:1,knight?0:5);
+        if(foe.Life<=0 || knight && (Opening>0 || Healing))return;
+        if(Lit && kind is "Rootling" or "Sporecap"){
+            foe.Enemy=Visit.FloorPoint(foe.Enemy-dir*dt*24);
+            return;
+        }
+        if(foe.Attack<=0){
+            if(delta.Length()<(ranged?210:knight?60:85)){
+                directions[index]=dir;
+                foe.Attack=2.4f;
+            }else{
+                if(kind=="Briarwolf")dir=Unit(dir+new Vector2(dir.Y,-dir.X)*(index==0?1:-1)*.7f);
+                foe.Enemy=Visit.FloorPoint(foe.Enemy+dir*dt*(Late?50:40));
+            }
+            return;
+        }
+        float old=foe.Attack;
+        foe.Attack=Math.Max(0,old-dt);
+        if(ranged){
+            if(old>1.65f && foe.Attack<=1.65f)Shoot(foe.Enemy,foe.Enemy+directions[index]);
+            if(foe.Attack<1)foe.Enemy=Visit.FloorPoint(foe.Enemy+new Vector2(MathF.Sign(240-foe.Enemy.X)*dt*40,0));
+        }else if(foe.Attack is <=1.65f and >1.15f){
+            foe.Enemy=Visit.FloorPoint(foe.Enemy+directions[index]*dt*(knight?36:176));
+            if(delta.Length()<(knight?52:22)){Hit(foe.Enemy);foe.Attack=1.15f;}
+        }
+    }
+
+    internal bool Threat(Vector2 p)
+    {
+        if(Serpent)return Vector2.Distance(p,Mark)<37 || Late && Math.Abs(p.Y-145)<12;
+        return Math.Abs(p.X-SafeX)>50 && (Math.Abs(p.Y-Mark.Y)<30 ||
+            Vector2.Distance(p,Mark)<54 || Late && Math.Abs(p.X-240)<25 || Cycle%3==2);
+    }
+
+    void Everroot(Foe tree,float dt)
+    {
+        tree.Enemy=new(240,77);
+        if(tree.Life<=0){foreach(var add in Battle.Foes)add.Life=0;return;}
+        if(Clock<.55f)Mark=World.Hero.Feet;
+        if(Clock>=Warning && !warned){
+            warned=true;
+            if(Threat(World.Hero.Feet))Hit(Mark);
+            for(int i=1;i<Battle.Foes.Length;i++)
+                if(Threat(Battle.Foes[i].Enemy))Battle.Foes[i].Life=0;
+        }
+        if(Clock>=Warning+.4f && !burst){
+            burst=true;
+            Opening=Late?2.25f:2.95f;
+            Shoot(tree.Enemy,World.Hero.Feet);
+        }
+        if(Late && Clock>Warning+1.45f && !second && Battle.Shot==null){
+            second=true;
+            Shoot(tree.Enemy,World.Hero.Feet);
+        }
+        if(tree.Flash>0 && Battle.Shot==null && tree.Recoil!=Vector2.Zero){
+            Opening=Math.Max(Opening,2.5f);
+            tree.Recoil=Vector2.Zero;
+        }
+        if(Opening>0)Strike(tree,World.Gear.Item(20)=="rusty-sword"?.5f:1);
+        if(tree.Life==0){foreach(var add in Battle.Foes)add.Life=0;return;}
+        if(Clock>=Span){
+            Clock=0;Cycle++;warned=burst=second=false;
+            if(Cycle%2==1){
+                Battle.Foes[1]=new Foe{Enemy=new(145,110),Life=1};
+                if(Late)Battle.Foes[2]=new Foe{Enemy=new(335,110),Life=1};
+            }
+        }
+        Creature(Battle.Foes[1],1,dt,"Rootling");
+        Creature(Battle.Foes[2],2,dt,"Spitter");
+    }
+
+    internal int Outlet=>Cycle%4;
+    void Wyrm(Foe wyrm,float dt)
+    {
+        water-=dt;
+        if(water<=0)Valve=-1;
+        if(Opening>0){
+            if(World.Gear.Item(20)=="hammer" && Strike(wyrm,2)){
+                Opening=0;Valve=-1;Clock=Span;
+            }else return;
+        }
+        if(Clock>=Span){Cycle++;Clock=0;warned=false;}
+        if(Clock<.55f)Mark=World.Hero.Feet;
+        if(Clock>=Warning && !warned){
+            warned=true;
+            if(Threat(World.Hero.Feet))Hit(Mark);
+        }
+        wyrm.Enemy=Vector2.Lerp(Outlets[(Outlet+3)%4],Outlets[Outlet],Math.Clamp(Clock/(Span*.62f),0,1));
+        if(Valve==Outlet && Vector2.Distance(wyrm.Enemy,Outlets[Outlet])<30){
+            Opening=Late?2.1f:3.1f;
+            water=0;
+        }
+    }
+}

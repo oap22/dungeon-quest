@@ -37,7 +37,7 @@ public partial class Room
         TextAt(426,81,visit.Coins.ToString());
     }
     protected override string Description(string id)=>id switch {
-        "potion"=>"A bottle of healing potion.",
+        "potion"=>$"H / X   +2 hearts   {visit.Filled}/{visit.Bottles} filled",
         "map"=>"A chart of the old mill.",
         _=>Inventory.Description(id)
     };
@@ -115,7 +115,8 @@ public partial class Room
     {
         Rim(new(40,58,245,152),"ac713f","211925");
         var m=visit.Mill;
-        if(visit.Map==Visit.Place.Mill && m.Room>=0){
+        if(visit.Chamber!=null)DrawRooms(visit.Chart(),visit.Temple.Name);
+        else if(visit.Map==Visit.Place.Mill && m.Room>=0){
             var rooms=Enumerable.Range(0,6).Select(i=>new DungeonChart.Room(i,0,-i,(visit.Progress.MillVisits & 1<<i)!=0)).ToArray();
             var doors=Enumerable.Range(0,5).Select(i=>new DungeonChart.Door(i,i+1)).ToArray();
             DrawRooms(new DungeonChart(rooms,doors,m.Room,m.Map).Visible(),"Old Mill");

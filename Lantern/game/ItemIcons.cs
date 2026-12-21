@@ -100,15 +100,23 @@ public static class ItemIcons
         _ => System.Array.Empty<string>()
     };
 
+    internal static string Hammer(int along,int cross)
+    {
+        if(along<10 || along>19 || System.Math.Abs(cross)>8)return null;
+        if(along is 10 or 19 || System.Math.Abs(cross)==8)return "241d32";
+        if(System.Math.Abs(cross) is 5 or 6)return along>=16?"ffd57b":"b45931";
+        if(along==15 && System.Math.Abs(cross)<3)return "82ffff";
+        return along>16?"bad4da":along<13?"3b425b":"688197";
+    }
     static Image Build(string id)
     {
         var art = Image.CreateEmpty(24, 24, false, Image.Format.Rgba8);
         void Dot(int x, int y, string hex) { if (hex != null) art.SetPixel(x, y, Color.FromHtml(hex)); }
         if (id == "rusty-shield")
             KiteShield.Paint(2, new(11, 11), 0, Dot, true);
-        else if (id is "sword" or "rusty-sword" or "axe")
+        else if (id is "sword" or "rusty-sword" or "axe" or "hammer")
         {
-            bool axe = id == "axe";
+            bool axe = id is "axe" or "hammer";
             for (int y = 1; y < 23; y++) for (int x = 1; x < 23; x++)
                 {
                     int along = Mathf.RoundToInt((x - y) * .707f) + 8;
@@ -117,7 +125,8 @@ public static class ItemIcons
                     string c = null;
                     if (along >= -5 && along <= (axe ? 14 : 3) && edge <= 1)
                         c = along == -5 ? "ffcb63" : across == -1 ? "d88e45" : "75362c";
-                    if (axe) c = AxeHead.Pixel(along, across) ?? c;
+                    if(id=="hammer") c=Hammer(along,across) ?? c;
+                    else if (axe) c = AxeHead.Pixel(along, across) ?? c;
                     else
                     {
                         if (along is >= 3 and <= 20 && edge <= (along > 18 ? 0 : along > 16 ? 1 : 2))
