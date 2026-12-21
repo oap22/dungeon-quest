@@ -42,6 +42,16 @@ public sealed class StreetRun
     public const float GuardSpeed = .55f;
     // Live input, like direction. A loaded save uses the current trigger position.
     public bool GuardHeld;
+    // Room input sets this while the special button is down. Signatures with a
+    // charge phase use it; tap signatures resolve immediately on Special().
+    public bool SpecialHeld;
+    public int Upgrade { get; internal set; }
+    public float SpecialTime { get; private set; }
+    public float SpecialCooldown { get; private set; }
+    public int SpecialFacing { get; private set; }
+    public string SpecialKind { get; private set; } = "";
+    bool specialPending;
+    public float SpecialProgress => SpecialTime <= 0 ? 0 : 1 - SpecialTime / Math.Max(.01f, WeaponCombat.For(SpecialKind).SpecialSeconds);
     public float BraceAmount { get; private set; }
     public bool Braced(Inventory gear) => GuardHeld && Hearts > 0 && gear != null &&
         gear.Item(Inventory.ShieldSlot) != "";
@@ -93,7 +103,7 @@ public sealed class StreetRun
             return;
         }
         queued = false;
-        SwingDuration = weapon is "axe" or "hammer" ? AxeSeconds : SwordSeconds;
+        SwingDuration = weapon is "axe" or "hammer" ? AxeSeconds : WeaponCombat.For(weapon).SwingSeconds;
         if (Fight != null) foreach (var crab in Fight.Foes) crab.HitThisSwing = false;
         SwingFacing = Facing;
         SwingTime = SwingDuration;
@@ -103,6 +113,26 @@ public sealed class StreetRun
     {
         SwingTime = 0;
         queued = false;
+    }
+    /// <summary>Starts the equipped weapon's signature action when it is ready.</summary>
+    internal bool Special(Inventory gear)
+    {
+        if (gear == null || Hearts <= 0 || Won || SpecialCooldown > 0) return false;
+        string weapon = gear.Item(Inventory.WeaponSlot);
+        var profile = WeaponCombat.For(weapon);
+        if (!WeaponCombat.IsKnown(weapon) || profile.SpecialSeconds <= 0) return false;
+        SpecialKind = weapon;
+        SpecialFacing = Facing;
+        SpecialTime = profile.SpecialSeconds;
+        SpecialCooldown = profile.SpecialSeconds + .35f;
+        specialPending = true;
+        return true;
+    }
+    internal bool ConsumeSpecial(out string weapon, out int facing)
+    {
+        weapon = SpecialKind; facing = SpecialFacing;
+        bool pending = specialPending; specialPending = false;
+        return pending;
     }
     public float Rate = 1;
     float held, messageTime, heading, poseAngle;
@@ -201,6 +231,8 @@ public sealed class StreetRun
     {
         BraceAmount = Math.Clamp(BraceAmount + (Guarding(gear) ? 1 : -1) * dt * 10, 0, 1);
         SwingTime = SwingTime <= dt + .00001f ? 0 : SwingTime - dt;
+        SpecialCooldown = Math.Max(0, SpecialCooldown - dt);
+        SpecialTime = SpecialTime <= dt ? 0 : SpecialTime - dt;
     }
 
     // The chapter owns collision and actual distance. Use the same action clock
@@ -234,10 +266,11 @@ public sealed class StreetRun
     internal bool Hits(Vector2 delta, Inventory gear)
     {
         string weapon = gear.Item(Inventory.WeaponSlot);
-        bool axe = weapon is "axe" or "hammer";
+        var profile = WeaponCombat.For(weapon);
+        bool heavy = weapon is "axe" or "hammer";
         float frame = 23 * SwingProgress;
-        return weapon != "" && frame >= (axe ? 10 : 8) && frame <= 14 &&
-            delta.Length() <= (axe ? 35 : 39) && Encounter.InArc(delta, SwingFacing, axe ? .45f : .60f);
+        return weapon != "" && weapon != "starfall" && frame >= (heavy ? 10 : 8) && frame <= 14 &&
+            delta.Length() <= profile.Range && Encounter.InArc(delta, SwingFacing, profile.ArcCosine);
     }
 
     void StepMovement(Vector2 input, bool use, float dt, bool braced)

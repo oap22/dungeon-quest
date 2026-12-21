@@ -28,6 +28,8 @@ public sealed class Encounter
     internal Vector2 Constrain(Vector2 p)=>Boundary?.Invoke(p) ?? Inside(p);
     internal Vector2 FlightOffset;
     internal Action<StreetRun,Inventory,float> Pattern;
+    // Chapter trials supply their own vulnerability gate for signature attacks.
+    internal Func<Foe,bool> SignatureAllowed { get; set; }
     internal bool Original => Boundary==null && !Gallery && Foes.Length == 1;
     internal EnemyStats Stats(Foe foe) => Gallery ? EnemyStats.Gloamwing :
         IsBoss(foe) ? EnemyStats.Mudbell : EnemyStats.SmallCrab;
@@ -83,11 +85,39 @@ public sealed class Encounter
     internal void Step(StreetRun hero, Inventory gear, float dt)
     {
         Impact = Math.Max(0, Impact - dt);
+        ResolveSignature(hero, gear);
         if(Pattern!=null)Pattern(hero,gear,dt);
         else foreach (var foe in Foes) UpdateFoe(foe, hero, gear, dt);
         if (Cleared) Shot = null;
         Shot?.Advance(this, hero, gear, dt);
         if (!Original && Pattern==null) Separate(hero.Feet);
+    }
+
+    // Signature attacks resolve in the shared encounter layer so practice and
+    // campaign combat use identical geometry. Chapter bosses still own their
+    // vulnerability windows; this only damages foes that their encounter exposes.
+    void ResolveSignature(StreetRun hero, Inventory gear)
+    {
+        if (!hero.ConsumeSpecial(out string weapon, out int facing)) return;
+        float angle = facing * MathF.PI / 4;
+        var direction = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+        float radius = weapon switch { "crescent" => 58, "thornlash" => 68, "winter" => 54, _ => 45 };
+        float cosine = weapon switch { "rapier" => .88f, "trident" => .82f, "sting" => .65f, _ => .12f };
+        foreach (var foe in Foes)
+        {
+            if (foe.Life <= 0 || SignatureAllowed != null && !SignatureAllowed(foe)) continue;
+            var delta = foe.Enemy - hero.Feet;
+            float distance = delta.Length();
+            bool hit = weapon == "dawnbringer" || weapon == "starfall"
+                ? distance <= 180 && InArc(delta, facing, .96f)
+                : distance <= radius && InArc(delta, facing, cosine);
+            if (!hit) continue;
+            float damage = WeaponCombat.Damage(weapon, hero.Upgrade) * (weapon is "crescent" or "maul" ? 1.5f : 1);
+            Damage(foe, direction, damage, weapon is "saber" or "fang" ? 10 : 5,
+                weapon is "crescent" or "maul");
+            if (weapon == "winter" || weapon == "thornlash") foe.Attack = Math.Max(0, foe.Attack - .25f);
+            if (weapon == "sting") foe.Flash = .16f; // Poison cue; damage remains immediate and capped per hit.
+        }
     }
 
     // Keep bodies apart so the smaller claws remain visible around the boss.
@@ -138,11 +168,11 @@ public sealed class Encounter
         float distance = delta.Length();
         var direction = distance > .001f ? delta / distance : Vector2.UnitX;
         string weapon = gear.Item(Inventory.WeaponSlot);
-        bool axe = weapon == "axe";
+        bool axe = weapon is "axe" or "hammer" or "crescent" or "winter" or "maul";
         if (!foe.HitThisSwing && hero.Hits(delta, gear))
         {
             foe.HitThisSwing = true;
-            Damage(foe, direction, weapon == "rusty-sword" ? .5f : 1, axe ? 16 : 6, axe);
+            Damage(foe, direction, WeaponCombat.Damage(weapon,hero.Upgrade), axe ? 16 : 6, axe);
             if (foe.Life == 0) return;
             delta = foe.Enemy - hero.Feet;
             distance = delta.Length();
