@@ -17,6 +17,7 @@ static class ReflectionChecks
         var room = StreetRun.Gallery();
         var gear = new Inventory();
         gear.Equip(1);
+        room.Fight.FlightSeed = 14;
         var wing = room.Fight.Foes[0];
         var start = wing.Enemy;
         int still = 0;
@@ -47,15 +48,59 @@ static class ReflectionChecks
                 room.Step(Vector2.Zero, false, Dt, gear);
                 saved.Run.Step(Vector2.Zero, false, Dt, saved.Gear);
                 Check(wing.Enemy == saved.Run.Fight.Foes[0].Enemy &&
-                    room.Fight.Shot?.Position == saved.Run.Fight.Shot?.Position, "resume flight");
+                    room.Fight.Shot?.Position == saved.Run.Fight.Shot?.Position &&
+                    room.Fight.FlightSeed == saved.Run.Fight.FlightSeed &&
+                    room.Fight.FlightTarget == saved.Run.Fight.FlightTarget, "resume flight");
             }
         }
         finally { File.Delete(file); }
         Console.WriteLine("PASS Gloamwing flight, pause, firing line, lane change and exact resume");
     }
 
+    static void CheckRoutes()
+    {
+        var gear = new Inventory();
+        gear.Equip(1);
+        var targets = new System.Collections.Generic.HashSet<int>();
+        int pauses = 0, moving = 0, drifts = 0;
+        for (int seed = 0; seed < 64; seed++)
+        {
+            var room = StreetRun.Gallery();
+            var fight = room.Fight;
+            fight.FlightSeed = seed;
+            var wing = fight.Foes[0];
+            for (int i = 0; i < 200 && fight.Shot?.Reflected != true; i++)
+                room.Step(Vector2.Zero, false, Dt, gear);
+            Check(fight.Shot?.Reflected == true, "opening reflection");
+            var atBlock = wing.Enemy;
+            for (int i = 0; i < 10; i++) room.Step(Vector2.Zero, false, Dt, gear);
+            Check(wing.Enemy.X < atBlock.X - 3, "keeps flying during return");
+            targets.Add(fight.FlightTarget);
+            bool hover = fight.PauseToAim;
+            int still = 0;
+            for (int i = 0; i < 300 && fight.Shot?.Reflected != false; i++)
+            {
+                var before = wing.Enemy;
+                room.Step(Vector2.Zero, false, Dt, gear);
+                still = before == wing.Enemy ? still + 1 : 0;
+            }
+            Check(fight.Shot?.Reflected == false, "second launch");
+            if (hover) { Check(still > 20, "occasional hover"); pauses++; }
+            else
+            {
+                Check(still <= 1, "aim in motion");
+                moving++;
+                if (Vector2.Dot(fight.Glide, fight.Shot.Direction) < .99f)
+                    drifts++;
+            }
+        }
+        Check(targets.Count == 4 && !targets.Contains(0) && pauses > 0 && moving > pauses && drifts > 0, "route diversity");
+        Console.WriteLine($"PASS 64 routes: {moving} moving casts, {pauses} pauses, {drifts} drifting shots");
+    }
+
     public static void Run()
     {
+        CheckRoutes();
         CheckFlight();
         foreach (int slot in new[] { 1, 2 })
         {

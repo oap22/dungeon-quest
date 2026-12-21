@@ -402,6 +402,7 @@ public partial class Street : Node2D
         if (run.Fight?.Gallery != true) throw new Exception("Gallery entry");
         gear = new Inventory();
         gear.Equip(1);
+        run.Fight.FlightSeed = 14; // Repeatable upper-lane capture.
         int last = 0;
         for (int i = 0; i < 1200 && !run.Fight.Cleared; i++)
         {

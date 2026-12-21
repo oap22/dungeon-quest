@@ -11,7 +11,11 @@ public sealed class Encounter
     public static int SmallLife => EnemyStats.SmallCrab.Health;
     public bool Gallery;
     public Bolt Shot;
-    public int FlightTarget;
+    public int FlightTarget, FlightSeed;
+    public bool PauseToAim = true;
+    public Vector2 Glide;
+    const int PauseEvery = 3; // One chance in three after the opening shot.
+    const float Drift = .28f; // Sideways speed as a fraction of forward speed.
     // Ground pixels per second. PauseSeconds also sets the firing animation length.
     const float FlightSpeed = 96, GlideSpeed = 47;
     internal const float PauseSeconds = .46f;
@@ -25,7 +29,7 @@ public sealed class Encounter
 
     internal static Encounter ShootingGallery() => new()
     {
-        Gallery = true,
+        Gallery = true, FlightSeed = Random.Shared.Next(),
         Foes = new[] { new Foe { Enemy = new(375, 110), Life = EnemyStats.Gloamwing.Health, Attack = PauseSeconds } }
     };
     public const float Windup = .58f, Recovery = .64f, PushSeconds = .18f;
@@ -52,7 +56,7 @@ public sealed class Encounter
     internal bool Cleared => Array.TrueForAll(Foes, crab => crab.Life == 0);
     internal bool IsBoss(Foe crab) => Foes.Length == 3 && crab == Foes[0];
     internal bool Valid() => Foes != null && Foes.Length is 1 or 3 && (!Gallery || Foes.Length == 1) &&
-        FlightTarget >= 0 && FlightTarget < FiringPoints.Length &&
+        FlightTarget >= 0 && FlightTarget < FiringPoints.Length && Glide.LengthSquared() <= 1.001f &&
         (Shot == null || (Gallery && Shot.Valid())) &&
         Array.TrueForAll(Foes, crab => crab != null && crab.Valid(Stats(crab).Health)) &&
         HitStop is >= 0 and <= .08f && GuardFacing is >= 0 and < 8 &&
@@ -167,25 +171,35 @@ public sealed class Encounter
         if (foe.Flash > 0) return;
         if (Shot != null)
         {
-            // Follow the original firing line so a well-aimed return can still connect.
-            if (!Shot.Reflected && aim.LengthSquared() > 100 * 100)
-                foe.Enemy = Inside(foe.Enemy + Shot.Direction * (GlideSpeed * dt));
+            // Commit at launch. The shield can turn the bolt without steering the moth.
+            if (aim.LengthSquared() < 42 * 42 && Vector2.Dot(Glide, aim) > 0)
+                Glide = new(-Glide.Y, Glide.X);
+            foe.Enemy = Inside(foe.Enemy + Glide * (GlideSpeed * dt));
             return;
         }
 
         var offset = FiringPoints[FlightTarget] - foe.Enemy;
-        // Stop early if the player occupies the destination.
-        if (foe.Attack >= PauseSeconds && offset.LengthSquared() > 1 &&
-            (aim.LengthSquared() > 21 * 21 || Vector2.Dot(offset, aim) <= 0))
+        // Usually aim during the approach. Occasionally hover for the entire cast.
+        float distance = offset.Length();
+        if (distance > 1 && (aim.LengthSquared() > 21 * 21 || Vector2.Dot(offset, aim) <= 0))
         {
-            foe.Enemy += Vector2.Normalize(offset) * Math.Min(offset.Length(), FlightSpeed * dt);
-            return;
+            float speed = PauseToAim ? FlightSpeed : Math.Min(FlightSpeed, distance / Math.Max(dt, foe.Attack));
+            foe.Enemy += offset * (Math.Min(distance, speed * dt) / distance);
+            if (PauseToAim || distance > FlightSpeed * PauseSeconds) return;
+            aim = player - foe.Enemy;
         }
 
         foe.Attack = Math.Max(0, foe.Attack - dt);
         if (foe.Attack > 0) return;
         Shot = new Bolt { Position = foe.Enemy, Direction = aim.LengthSquared() > .001f ? Vector2.Normalize(aim) : Vector2.UnitX };
-        FlightTarget = (FlightTarget + 1) % FiringPoints.Length;
+        // Save the next seed so replaying a save makes the same choices.
+        var random = new Random(FlightSeed);
+        FlightTarget = (FlightTarget + random.Next(1, FiringPoints.Length)) % FiringPoints.Length;
+        float drift = PauseToAim ? 0 : random.Next(-1, 2) * Drift;
+        var side = new Vector2(-Shot.Direction.Y, Shot.Direction.X);
+        Glide = Vector2.Normalize(Shot.Direction + side * drift);
+        PauseToAim = random.Next(PauseEvery) == 0;
+        FlightSeed = random.Next();
         foe.Attack = PauseSeconds;
     }
 
