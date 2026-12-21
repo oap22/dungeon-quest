@@ -44,10 +44,10 @@ public partial class Room
         }
     }
     // Carved and gilded: lit from the upper left, thick on the lower right.
-    void Word(Canvas target, string text, int top, int scale)
+    void Word(Canvas target, string text, int top, int scale, int center = TitleCenter)
     {
         int advance = 10 * scale + 1;
-        int left = TitleCenter - ((text.Length - 1) * advance + 9 * scale) / 2;
+        int left = center - ((text.Length - 1) * advance + 9 * scale) / 2;
         for (int pass = 0; pass < 4; pass++)
         for (int i = 0; i < text.Length; i++)
         {

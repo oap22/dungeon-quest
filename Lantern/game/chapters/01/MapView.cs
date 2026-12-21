@@ -113,7 +113,7 @@ public abstract partial class SatchelScreen
 {
     /// <summary>A worn sheet with darker, uneven borders.</summary>
     protected void Parchment(Rect2I area, bool blank = false) => Parchment(board, area, blank);
-    protected static void Parchment(Canvas target, Rect2I area, bool blank = false)
+    internal static void Parchment(Canvas target, Rect2I area, bool blank = false)
     {
         void Mark(int x, int y, int w, string color) => target.FillRect(new(x, y, w, 1), Canvas.Ink(color));
         string[] tone = blank ? ["55494a", "4a3f43", "3c333a", "5d5150"] : ["dcb676", "cfa465", "b88850", "e6c58a"];

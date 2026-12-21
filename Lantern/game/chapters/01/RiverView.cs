@@ -258,12 +258,12 @@ public partial class Room
             bool near=Math.Abs(visit.Feet.X-tree.X)<43 && tree.Y-visit.Feet.Y<80;
             Stamp(near?"tree6":"tree",tree.X-32,tree.Y-75);
         }
-        if(visit.AtFalls)Label(visit.Spray>0?"Cold spring water":"A / E   Catch the spray",171,Foot(245),"gold");
+        if(visit.AtFalls)Prompt(visit.Spray>0?"Cold spring water":"Catch the spray",Foot(249),visit.Spray<=0);
         for(int i=0;i<164;i++){
             int x=View.Left+Mathf.PosMod((int)(i*137-clock*92)-cx,View.Width),y=View.Top+Mathf.PosMod((int)(i*61+clock*293)-cy,View.Height);
             for(int j=0;j<4;j++)frame.Tint(x,y+j,Colors.LightCyan,.23f);
         }
         DrawHealth();
-        if(visit.BesideChest)Label("A / E    Open chest",190,Foot(244));
+        if(visit.BesideChest)Prompt("Open chest",Foot(249));
     }
 }

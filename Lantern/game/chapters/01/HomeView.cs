@@ -32,74 +32,109 @@ public partial class Room
     void DrawDream()
     {
         float t=visit.Time;
-        frame.Fill(new Color(t is >5.7f and <5.85f?"c3c4cf":"100f1f"));
-        for(int i=0;i<11;i++)Ring(new(240,150),38+i*11,"252438");
-        int lift=(int)(Math.Max(0,t-3)*Math.Sin(t*6));
-        for(int i=0;i<7;i++){
+        DreamHall(visit.Scene==Visit.Beat.SecondDream?3:1,150,.49f,i=>{
             float a=i*MathF.Tau/7+1.57f;
-            int x=240+(int)(159*Math.Cos(a)),y=142+(int)(78*Math.Sin(a));
-            Oval(x,y,23,7,"0c0914");
-            Box(x-17,y-8,35,7,"403e54");
-            if(i<(visit.Scene==Visit.Beat.SecondDream?3:1)){
-                Oval(x-6,y-13,18,8,"555166");
-                for(int d=-1;d<=1;d+=2)Stroke(x+10,y-12,x+23,y-16+d*9,2,"ac997d");
-                continue;
+            return new(240+(int)(188*Math.Cos(a)),142+(int)(92*Math.Sin(a)));
+        });
+        float swell=(float)(Math.Max(0,t-3)*Math.Sin(t*6));
+        int lift=(int)swell;
+        // A worn seal over the dark. It bulges, cracks and lets a cold light through.
+        Oval(240,152,50+lift,20+lift,"0b0918");Oval(240,151,47+lift,18+lift,"4b4863");
+        Oval(240,152,44+lift,16+lift,"25233a");Oval(240,153,34+lift,11+lift,"050611");
+        if(t>3){
+            int glow=Math.Clamp((int)(9+swell*2),4,20);
+            Oval(240,155+Math.Abs(lift)/2,glow+8,glow/3,"2a1f4c");Oval(240,155+Math.Abs(lift)/2,glow,glow/5+1,"6b4a9c");
+            foreach(var (a,b,u,v) in new[]{(200,150,172,143),(172,143,152,149),(281,157,306,165),(306,165,330,161),(262,168,272,184),(214,137,205,127)}){
+                Stroke(a,b,u,v+lift/2,3,"050611");Stroke(a,b+1,u,v+1+lift/2,1,"6b4a9c");
             }
-            for(int j=0;j<39;j++){
-                int w=9+j/10;
-                Box(x-w,y-47+j,w*2,1,"39384b");
-                Box(x-w,y-47+j,4,1,"69667b");
-            }
-            Oval(x,y-53,11,12,"504c60");
-            Oval(x-3,y-55,7,8,"696477");
-            Box(x-7,y-54,14,3,"242134");
         }
-        Oval(240,150,30+lift,8+lift,"050611");
-        if(t>3)Stroke(214,151,176,173+lift,2,"09081a");
-        if(t>4)Label(visit.Scene==Visit.Beat.SecondDream?"The floor rises and falls like a chest.":"Something moves beneath the stone.",145,249);
+        if(t is >5.7f and <5.85f)frame.Wash(Canvas.Ink("c3c4cf"),.5f);
+        if(t>4)Prompt(visit.Scene==Visit.Beat.SecondDream?"The floor rises and falls like a chest.":"Something moves beneath the stone.",Foot(249),false);
     }
 
+    // A sheet of paper held over the scene, with a shadow and a curled foot.
+    void Sheet(Rect2I area)
+    {
+        frame.CastBlock(area.Position.X+2,area.End.Y,area.Size.X-2,area.Size.Y-6,9,.6f);
+        frame.FillRect(area.Grow(1),Canvas.Ink("4a2d32"));
+        SatchelScreen.Parchment(frame,area);
+        Box(area.Position.X+3,area.Position.Y+2,area.Size.X-8,1,"f7dfae");
+    }
+
+    Canvas region;
+    bool regionFlooded;
     void DrawParchment()
     {
-        Box(108,17,264,131,"42252b");
-        Box(111,20,258,125,"cd9f61");
-        Box(114,23,252,119,"e1ba78");
-        for(int i=0;i<120;i++)Box(115+i*67%248,25+i*13%113,2,1,"d2a66a");
-        Stroke(236,112,243,81,4,"956034");
-        Stroke(243,81,164,58,3,"956034");Stroke(243,81,310,54,3,"956034");
-        for(int i=0;i<22;i++){
-            int x=133+i*23%59,y=32+i*11%33;
-            Box(x-1,y+5,3,10,"80562f");
-            for(int j=0;j<12;j++){
-                int w=j/2-j%4/2;
-                Box(x-w,y+j,2*w+1,1,"284738");Box(x-w,y+j,w+1,1,j%4==0?"8c9940":"536531");
-            }
+        frame.Wash(Canvas.Ink("0d1024"),.5f);
+        var area=new Rect2I(72,Head(14),336,184);
+        if(region==null || regionFlooded!=visit.Flooded)PaintRegion(area);
+        Sheet(area);
+        frame.Blend(region);
+    }
+    void PaintRegion(Rect2I area)
+    {
+        regionFlooded=visit.Flooded;
+        region=new Canvas();
+        int top=area.Position.Y;
+        void Ink(int x,int y,int w,int h,string hex)=>region.FillRect(new(x,top+y,w,h),Canvas.Ink(hex));
+        void Road(int x,int y,int u,int v)
+        {
+            int n=Math.Max(Math.Abs(u-x),Math.Abs(v-y));
+            for(int i=0;i<=n;i++)if(i%7<5)Ink(x+(u-x)*i/n-1,y+(v-y)*i/n+(int)(2*Math.Sin(i*.13)),3,2,"8a552f");
         }
-        for(int i=0;i<6;i++){
-            int x=286+i*11,y=33+i*7%20;
-            for(int j=0;j<16;j++){
-                int w=j*3/4;
-                Box(x-w,y+j,w*2+1,1,"763b31");Box(x-w,y+j,w,1,j<5?"ffe7b3":"bd6132");
-                Box(x+w,y+j,1,1,"472431");
-            }
+        int River(int x)=>126+(int)(Math.Sin(x*.036)*7);
+        for(int x=78;x<402;x++){
+            int y=River(x);
+            Ink(x,y-1,1,9,"8d7a55");Ink(x,y,1,7,"5b8a86");Ink(x,y+1,1,2,"86b0a2");Ink(x,y+5,1,2,"44706f");
+            if(x%17<6)Ink(x,y+3,1,1,"b9d2bb");
         }
-        for(int i=0;i<252;i++)Box(114+i,97+(int)(Math.Sin(i*.048)*5),1,4,"547d79");
-        for(int i=0;i<9;i++)Box(231,91+i*2,13,1,i%2==0?"644632":"ad6a32");
-        for(int i=-1;i<=1;i++){
-            int x=235+i*14;
-            Box(x-5,111,11,8,"82552d");
-            for(int j=0;j<7;j++)Box(x-j,105+j,1+j*2,1,"943827");
-            Box(x-1,114,3,5,"4e3529");
-        }
-        void Key(string text,int x,int y){
-            Box(x-4,y-3,Width(text)+8,15,"563c30");
-            Label(text,x,y);
-        }
+        Road(239,150,239,96);Road(239,96,150,70);Road(239,96,330,70);
         if(visit.Flooded){
-            Stroke(240,81,240,38,3,"956034");
-            Stroke(181,38,300,38,3,"956034");
-            Key("Coast",150,32);Key("Expanse",223,32);Key("Reach",299,32);
+            Road(239,96,239,44);Road(239,44,140,34);Road(239,44,340,34);
+            // Storm coast along the north.
+            for(int x=80;x<400;x++){
+                int h=14+(int)(3*Math.Sin(x*.07)+2*Math.Sin(x*.19));
+                Ink(x,4,1,h,"6d9691");Ink(x,4,1,h/2,"557f80");Ink(x,4+h,1,1,"7a6a4c");Ink(x,5+h,1,1,"efd49b");
+            }
+            for(int i=0;i<16;i++)Ink(88+i*61%300,8+i*5%8,7,1,"a9c8b6");
         }
-        Key("Weald",143,69);Key("Peaks",306,69);Key("Willowbrook",211,120);
+        // Weald to the west, peaks to the east. Rows run from back to front.
+        for(int i=0;i<30;i++){
+            int row=i/10,x=100+i%10*11+row*5,y=66+row*11+i*7%4;
+            Ink(x-4,y+17,14,3,"b48a55");Ink(x-1,y+12,3,6,"5d3d2c");
+            for(int j=0;j<14;j++){
+                int w=1+j/2-(j%5==4?1:0);
+                Ink(x-w-1,y+j,2*w+3,1,"2c3a2f");Ink(x-w,y+j,2*w+1,1,"3f5a38");Ink(x-w,y+j,w,1,j%5<2?"93a04b":"66803d");
+            }
+        }
+        for(int i=0;i<9;i++){
+            int row=i/5,x=302+i%5*20+row*10,y=60+row*17+i*7%5,size=20-i*5%5;
+            for(int j=0;j<=size;j++){
+                int w=j*4/5;
+                Ink(x-w-1,y+j,2*w+3,1,"4a2f33");Ink(x-w,y+j,w+j%4/2,1,j<6?"fff2cf":"c98552");Ink(x+j%4/2,y+j,w-j%4/2+1,1,j<5?"d6c4ad":"874b3b");
+            }
+            Ink(x-size*4/5,y+size+1,size*2,2,"b48a55");
+        }
+        for(int i=0;i<9;i++)Ink(231,River(238)-3+i*2,17,2,i%2==0?"6e472f":"b5753f");
+        Ink(230,River(238)-4,2,18,"4a2f2a");Ink(247,River(238)-4,2,18,"4a2f2a");
+        foreach(var (x,y) in new[]{(212,143),(238,147),(264,142)}){
+            Ink(x-8,y+9,22,3,"b48a55");Ink(x-7,y-1,15,11,"4a2f2a");Ink(x-6,y,8,9,"d9a867");Ink(x+2,y,5,9,"a87345");
+            for(int j=0;j<9;j++){Ink(x-j-1,y-9+j,2*j+3,1,"4a2028");Ink(x-j,y-9+j,j+1,1,"c4553a");Ink(x+1,y-9+j,j,1,"8d342c");}
+            Ink(x-2,y+4,4,5,"4e3529");Ink(x+4,y+3,2,2,"ffd98a");
+        }
+        // Compass rose in the free corner.
+        for(int j=-9;j<=9;j++){
+            int w=(9-Math.Abs(j))/3;
+            Ink(98-w,158+j,2*w+1,1,j<0?"a03f35":"6e472f");Ink(98+j,158-w,1,2*w+1,"6e472f");
+        }
+        Ink(97,157,3,3,"f7dfae");
+        void Key(string text,int x,int y)
+        {
+            int w=Width(text)+12;
+            Ink(x-w/2+1,y-3,w,15,"a97c49");Ink(x-w/2,y-4,w,15,"5d3d2c");Ink(x-w/2+1,y-3,w-2,13,"f0d49c");Ink(x-w/2+1,y-3,w-2,1,"fff0c8");
+            PrintOn(region,text,x-w/2+6,top+y,"dark");
+        }
+        if(visit.Flooded){Key("Reach",140,30);Key("Expanse",340,30);Key("Coast",239,24);}
+        Key("Weald",146,107);Key("Peaks",346,106);Key("Willowbrook",239,166);
     }
 }

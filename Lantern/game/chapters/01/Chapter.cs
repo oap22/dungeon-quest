@@ -91,11 +91,25 @@ public partial class Room
         string target=visit.Target;
         bool push=visit.Map==Visit.Place.Mill && visit.Mill.AtBar;
         if(target=="" && !push && !saveError)return;
-        string hint=saveError?"Unable to save progress":push?"Left stick    Push":"A    "+(target switch {
+        string hint=saveError?"Unable to save progress":push?"Left stick    Push":(target switch {
             "Mill road"=>"Path", "Stranger"=>"???", "Door"=>"Door", _=>target
         });
-        int width=Width(hint)+16;
-        Box(240-width/2,Foot(249),width,17,"171827");
-        Label(hint,248-width/2,Foot(253),"gold");
+        Prompt(hint,Foot(249),!saveError && !push);
+    }
+    // A dark leather tag with a brass rim. Key adds the round action button.
+    void Prompt(string text,int y,bool key=true)
+    {
+        if(visit.Hero.Fight is {Cleared:false})y=Math.Min(y,Foot(214));
+        int width=Width(text)+(key?32:18),x=240-width/2;
+        frame.Contact(241,y+18,width/2,4,.5f);
+        Box(x+1,y-1,width-2,20,"0e0b18");Box(x,y,width,18,"0e0b18");
+        Box(x+1,y,width-2,18,"8a5a35");Box(x+2,y,width-4,1,"e2ae68");Box(x+2,y+17,width-4,1,"55342a");
+        Box(x+2,y+1,width-4,16,"2a1f30");Box(x+2,y+1,width-4,1,"150f1e");Box(x+2,y+15,width-4,2,"352739");
+        foreach(int stud in new[]{x+1,x+width-3}){Box(stud,y+8,2,2,"ffd48a");Box(stud,y+10,2,1,"55342a");}
+        if(key){
+            Oval(x+14,y+10,7,7,"0e0b18");Oval(x+14,y+9,7,7,"a96a34");Oval(x+14,y+8,6,6,"f0bd6c");
+            Label("A",x+12,y+5,"dark");
+        }
+        Label(text,x+(key?25:9),y+5,"gold");
     }
 }

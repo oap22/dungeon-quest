@@ -57,9 +57,9 @@ public partial class Room
             Box(0,121,34,59,"0b0b14");
             for(int i=0;i<5;i++)Box(30,121+i*12,5,11,"78513d");
             for(int i=0;i<6;i++)Box(0,148+i*5,30-i*3,2,"58413b");
-            string hint=visit.AtCache?visit.Progress.Sluices==7?"A / E   Open coffer":"The lock has three water gauges.":
-                visit.AtWheel>=0 && visit.Progress.Sluices!=7?"A / E   Turn wheel":"";
-            Label(hint,240-Width(hint)/2,Foot(243),"gold");
+            string hint=visit.AtCache?visit.Progress.Sluices==7?"Open coffer":"The lock has three water gauges.":
+                visit.AtWheel>=0 && visit.Progress.Sluices!=7?"Turn wheel":"";
+            if(hint!="")Prompt(hint,Foot(249),!hint.StartsWith("The"));
         }
         if(m.Room==6)foreach(int x in new[]{56,424}){
             Box(x-1,5,3,36,"30212b");Box(x-7,35,15,21,"221725");
@@ -75,7 +75,7 @@ public partial class Room
             }
         if(m.Room is 3 or 5 && (!visit.Hero.Fight.Cleared || visit.Shrine?.Ending==true))
             for(int i=0;i<8;i++)Box(218+i*6,228,4,32,"664443");
-        if(visit.AtLift)Label("A / E   Ride lift outside",163,Foot(244),"gold");
+        if(visit.AtLift)Prompt("Ride lift outside",Foot(249));
     }
 
     void WheelMasonry()
