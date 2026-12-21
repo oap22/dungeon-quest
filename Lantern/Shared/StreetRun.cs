@@ -10,6 +10,8 @@ public sealed class StreetRun
 
     internal void EnterEncounter(Encounter encounter, Vector2 feet, int facing)
     {
+        specialCharging=specialPending=false;
+        SpecialTime=SpecialCooldown=SpecialCharge=0;
         Fight = encounter;
         Feet = feet;
         held = Travel = 0;

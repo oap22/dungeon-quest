@@ -102,6 +102,7 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         var battle=V.Hero.Fight;
         if(V.Chamber.Enemy=="Caelan"){Equip("saber");Equip("greatshield");}
         else if(V.Challenge is RoyalTrial){Equip("saber");Equip("greatshield");}
+        else if(V.Challenge is SecretTrial){Equip("rusty-sword");Equip("greatshield");}
         else Equip("hammer");
         int deaths=P.Deaths;
         if(V.Target is "Caelan" or "Stranger")Use(V.Target);
@@ -138,6 +139,7 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
                 }
                 block=f.Attack is >1.22f and <2.05f || oath.Arc>0 && oath.Arc<.3f;
             }
+            if(V.Challenge is SecretTrial)block=f.Attack is >.38f and <.98f;
             if(battle.Shot is {Reflected:false})block=true;
             var d=goal-Feet;
             bool reach=d.Length()<34 && attack;
@@ -166,6 +168,10 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         Take('N');Take('N');Door('N');
         Take('W');Sword();Door('E');Take('E');Door('W');
         Take('N');Take('N');Take('N');Take('N');Take('N');
+        Sword();Walk(134,137);
+        for(int i=0;i<3;i++){Use("Forge");Need(P.Temper["rusty-sword"]==i+1,"temper");}
+        V=Visit.Resume(V.Save());
+        Need(P.Temper["rusty-sword"]==3,"upgraded sword");
         capture(V,"descent");
         Take('N');Need(P.Blessed,"blessing");
         Walk(451,230);Use("Bram");Walk(491,230);Use("Pip");Walk(567,238);Use("Bucket");
@@ -173,5 +179,52 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         for(int i=0;i<540;i++)Tick();
         capture(V,"credits");Finish();V=Visit.Resume(V.Save());
         Need(P.Farewell==5 && P.Blessed,"morning");capture(V,"morning");
+    }
+
+    void Optional(string site)
+    {
+        if(site!="burrow")Walk(410,260);
+        Use(site=="burrow"?"Waterfall cave":"Hidden entrance");
+        Need(P.Area==site,"secret entrance");
+        Walk(410,8);
+        Door('N');Fight();Claim();
+        if(site=="armory"){
+            Take('W');Take('N');Door('E');Fight();Walk(240,131);Tick(use:true);Tick(use:true);Take('E');Take('S');Route("WN");
+        }else{
+            Door('N');Fight();Walk(240,131);
+            Tick(use:true);Tick(use:true);
+            Need(V.Has(V.Chamber.Object),"secret puzzle");
+        }
+        Door('N');Fight();capture(V,site);Claim();
+        Route("SSSS");
+        Need(P.Area==site,"return to entrance");
+        Use(V.Target);
+        Need(P.Area!=site,"return home");
+        V=Visit.Resume(V.Save());
+    }
+    internal void Postgame()
+    {
+        Walk(544,234);Use("Tavern");Walk(240,300);Walk(600,300);Walk(600,138);
+        for(int i=0;i<10;i++){
+            string original=V.Save();
+            Need(V.Target=="Memories","booth");
+            Tick(use:true);
+            V.Step(1f/60,default,true,select:2);
+            V.Step(1f/60,default,true,select:-1);
+            var copy=V.FollowMemory(0);
+            Need(copy.Memory && !copy.CanSave && copy.Awakened,"isolated replay");
+            for(int j=0;j<30;j++)copy.Step(1f/60,default,false);
+            Need(copy.Waking==V && V.Save()==original,"unchanged world");
+        }
+        Walk(600,300);Walk(240,300);Leave();
+        Walk(712,234);Walk(90,330);Walk(385,330);Walk(385,524);Walk(530,535);
+        Optional("burrow");Walk(385,524);Walk(385,330);Walk(90,330);Walk(8,340);
+        Walk(25,233);Route("WWN");Optional("thorncourt");Route("SEEEEN");Optional("crucible");
+        Route("SWWNWWN");Optional("blackwake");Route("SEEEEN");Optional("khepra");
+        Route("SWWNNWN");Optional("crystalabyss");Route("SESS");
+        Walk(410,260);Walk(502,205);Use("Northern Passage");Route("NN");Optional("armory");
+        Route("SSSSS");Walk(712,234);Walk(90,330);Walk(385,330);Walk(385,350);Walk(639,350);Walk(704,310);Use("Well");
+        Need(P.AdventurerCloak && P.Blessed && P.Victories.Length==7,"seven secrets");
+        V=Visit.Resume(V.Save());
     }
 }

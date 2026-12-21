@@ -104,7 +104,7 @@ public partial class Room
             Box(x-20,y,40,1,"eeb665");
             for(int j=0;j<6;j++)Box(x-10+j*7%12,y+7+j*2,13,1,"99734d");
         }
-        for (int i = 0; i < 115+titleVictories*130; i++)
+        for (int i = 0; i < (titleVictories==8?0:115+titleVictories*130); i++)
         {
             int x = Mathf.PosMod(73*i + 13*i*i - t/2, 480);
             int y = (i*109 + t*(3+i%3)) % 267;

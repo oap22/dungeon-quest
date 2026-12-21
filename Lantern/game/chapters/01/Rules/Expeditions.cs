@@ -71,6 +71,7 @@ public sealed partial class Visit
         Progress.Taken.Contains(pair.Site.Door+":"+pair.Hall.Object)).Select(pair=>pair.Hall.Gear)
         .Concat(Progress.Taken.Contains("gardens:Wardens' arms")?new[]{"greatshield"}:Array.Empty<string>())
         .Concat(Progress.AdventurerCloak?new[]{"adventurer"}:Array.Empty<string>())
+        .Concat(Progress.Axe?new[]{"axe"}:Array.Empty<string>())
         .Concat(Progress.Armor?new[]{"armor"}:Array.Empty<string>());
 
     void ValidateTemples()

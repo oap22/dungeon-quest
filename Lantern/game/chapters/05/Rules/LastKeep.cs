@@ -84,7 +84,7 @@ public sealed partial class Visit
     }
     partial void RitualLoss(ref bool handled)
     {
-        if(Chamber.Enemy!="Auren")return;
+        if(Chamber.Enemy!="Auren" || Memory)return;
         handled=true;
         RestAtInn();
         Say("Auren","Rest now. You've earned it.");

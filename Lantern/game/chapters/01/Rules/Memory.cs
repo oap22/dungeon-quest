@@ -1,0 +1,70 @@
+using System;
+using System.Linq;
+using System.Numerics;
+
+public sealed partial class Visit
+{
+    internal Visit Waking {get;private set;}
+    internal bool Memory=>Waking!=null;
+    internal bool Awakened {get;private set;}
+    internal int MemoryRank=-1;
+    internal bool Recall {get;private set;}
+    int memoryIndex;
+    string[] Memories=>new[]{"Aldren"}.Concat(chambers.Where(c=>Progress.Clears.Contains(c.Key) &&
+        (c.Value.Hall.Guardian!="" || c.Value.Hall.Enemy is "Auren" or "Perfect Knight" or "Twins" or "Castellan"
+         || SecretBosses.ContainsValue(c.Value.Hall.Enemy))).Select(c=>c.Value.Hall.Enemy)).ToArray();
+    void Album()
+    {
+        Speaker="Memory";Line=Memories[memoryIndex];
+        Options=new[]{new Reply("Remember",""),new Reply("Awaken",""),new Reply("Next",""),new Reply("Close","")};
+    }
+    void PickMemory(int index)
+    {
+        if(index==2){memoryIndex=(memoryIndex+1)%Memories.Length;Album();return;}
+        Advance();
+        if(index<2){Recall=true;Awakened=index==1;}
+    }
+    internal Visit BeginMemory()
+    {
+        string name=Memories[memoryIndex];
+        Recall=false;
+        var copy=Resume(Save());
+        copy.Awakened=Awakened;
+        Awakened=false;
+        copy.Waking=this;
+        copy.RestAtInn();
+        copy.MemoryRank=Array.IndexOf(Progress.Victories,name);
+        if(name=="Aldren"){
+            copy.Map=Place.Mill;
+            copy.Mill.Restore(new(5,240,211,111,72,true));
+            copy.EnterMillRoom();
+        }else{
+            copy.Map=Place.Country;
+            copy.Progress.Area=chambers.First(c=>c.Value.Hall.Enemy==name && Progress.Clears.Contains(c.Key)).Key;
+            copy.Progress.Clears.Remove(copy.Progress.Area);
+            copy.Feet=new(240,211);
+            copy.Facing="n";
+            copy.EnterHall();
+        }
+        return copy;
+    }
+    float echoTime;
+    internal Vector2 EchoMark;
+    internal bool EchoWarning=>Awakened && Memory && echoTime>=2;
+    internal Visit FollowMemory(float dt)
+    {
+        if(Recall)return BeginMemory();
+        if(!Memory)return this;
+        if(Transitioning || Hero.Hearts<=0 || Hero.Fight==null || Hero.Fight.Cleared)return Waking;
+        if(Awakened && !Locked){
+            if(echoTime<2)EchoMark=Hero.Feet;
+            echoTime+=dt;
+            if(echoTime>=3.15f){
+                if(Vector2.Distance(EchoMark,Hero.Feet)<42)Hero.ChangeHealth(-1);
+                echoTime=0;
+                if(Hero.Hearts<=0)return Waking;
+            }
+        }
+        return this;
+    }
+}

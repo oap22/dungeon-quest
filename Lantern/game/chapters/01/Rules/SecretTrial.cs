@@ -9,7 +9,7 @@ internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
     bool puzzleSolved;
     string Puzzle=>door switch {"burrow"=>"Bottle","thorncourt"=>"Lantern flower","crucible"=>"Forged workpiece","blackwake"=>"Key","khepra"=>"Sun weight","crystalabyss"=>"Cut strand",_=>"Adaptation seal"};
     internal override string Prompt=>World.Available && Vector2.Distance(World.Feet,Visit.Plinth)<34 && World.Chamber.Object==Puzzle
-        ? puzzleSolved?"Collect " + Puzzle:CanSolve?"Use the mechanism, then collect " + Puzzle:MechanismHint:"";
+        ? puzzleSolved?Puzzle:CanSolve?"Inspect mechanism":MechanismHint:"";
     bool CanSolve=>door switch {
         "burrow"=>World.Bottles>0,
         "thorncourt"=>World.Progress.Taken.Contains("grove:Ember Lantern")||World.Gear.Slots.Contains("lantern"),
@@ -28,9 +28,9 @@ internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
     {
         clock=0;
         if(Species=="")return;
-        int count=door=="khepra"?3:1;
+        int count=Species==boss && door=="khepra"?3:1;
         Battle.Foes=Array.ConvertAll(Enumerable.Range(0,count).ToArray(),i=>new Foe{
-            Life=cleared?0:3,Enemy=Species==boss?new Vector2(240+(i-1)*35,98):new Vector2(240,110),Attack=i*.2f});
+            Life=cleared?0:Species==boss?3:2,Enemy=Species==boss?new Vector2(240+(i-1)*35,98):new Vector2(240,110),Attack=door=="khepra"?2.45f:1.55f+i*.12f});
     }
     internal override void Tick(StreetRun hero,Inventory gear,float dt)
     {
@@ -43,17 +43,17 @@ internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
                 "crucible"=>clock%4.5f>2.8f,
                 "thorncourt"=>clock%3.8f<.8f,
                 "crystalabyss"=>clock%4.2f>3.0f,
-                "khepra"=>foe.Attack<.35f,
+                "khepra"=>foe.Attack>1.05f,
                 _=>true};
-            if(open && Strike(foe,bossFight?1.2f:1,door=="burrow"?3:1)){if(foe.Life<=0)continue;}
+            if(open && Strike(foe,bossFight?1.2f:1,door=="burrow"?3:1)){if(foe.Life<=0){World.DropHeart(foe.Enemy);continue;}}
             foe.Attack=Math.Max(0,foe.Attack-dt);
-            if(foe.Attack==0){foe.Attack=door switch {"blackwake"=>.8f,"khepra"=>1.65f,"crystalabyss"=>1.9f,"armory"=>1.1f,_=>1.35f};continue;}
+            if(foe.Attack==0){foe.Attack=door switch {"blackwake"=>1.85f,"khepra"=>2.45f,"crystalabyss"=>1.9f,"armory"=>1.65f,_=>1.35f};continue;}
             if(foe.Attack<.42f && distance<75){
-                if(door=="burrow")foe.Enemy=Encounter.Inside(foe.Enemy+Unit(delta)*48);
-                if(door=="blackwake")foe.Enemy=Encounter.Inside(foe.Enemy-Unit(delta)*52);
+                if(door=="burrow")foe.Enemy=Visit.FloorPoint(foe.Enemy+Unit(delta)*Math.Clamp(distance-24,0,48));
+                if(door=="blackwake")foe.Enemy=Visit.FloorPoint(foe.Enemy-Unit(delta)*24);
                 Hit(foe.Enemy,door=="crucible"?1.25f:1);
                 foe.Attack=0;
-            }else if(door=="khepra" && foe.Attack<.8f && distance<100){
+            }else if(door=="khepra" && foe.Attack<.65f && distance<100){
                 Hit(foe.Enemy);foe.Attack=.32f;
             }
         }

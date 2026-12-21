@@ -117,6 +117,8 @@ public sealed partial class Visit
     }
     void ReplyTo(int index)
     {
+        if(Speaker=="Forge"){Smith(index);return;}
+        if(Speaker=="Memory"){PickMemory(index);return;}
         if(Speaker=="Elowen"){TradeBottle(index);return;}
         if(Map==Place.Store){
             if(index==2){Advance();return;}
@@ -161,6 +163,7 @@ public sealed partial class Visit
     }
     void Speak()
     {
+        if(Target=="Memories"){Album();return;}
         if(FarewellTalk(Target) || NightTalk(Target) || HarvestConversation(Target))return;
         switch(Target){
             case "Elowen":Elowen();return;

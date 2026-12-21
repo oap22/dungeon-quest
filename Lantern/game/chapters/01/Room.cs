@@ -86,6 +86,7 @@ public partial class Room : SatchelScreen
         if(!visit.Locked && visit.Hero.Fight!=null && Button(e,JoyButton.Y,Key.R)){
             visit.Hero.Special(visit.Gear);return;
         }
+        if(visit.Memory && Button(e,JoyButton.Back,Key.M)){visit=visit.Waking;mill=null;return;}
         if(Button(e,JoyButton.X,Key.H)){visit.Drink();return;}
         if(!visit.Locked && visit.Hero.SwingTime<=0){
             if(Button(e,JoyButton.LeftShoulder,Key.Q))visit.Gear.CycleWeapon(-1);
@@ -135,6 +136,8 @@ public partial class Room : SatchelScreen
     void StepPlayer(float dt,V move,V aim)
     {
         visit.Step(dt,move,talk,select,attack,guardDown || Input.IsKeyPressed(Key.Shift),aim);
+        var next=visit.FollowMemory(dt);
+        if(next!=visit){visit=next;mill=null;}
         attack=false;
     }
     void DrawEquipped(int x,int y)
@@ -235,7 +238,18 @@ public partial class Room : SatchelScreen
         else Outdoors(visit.Map==Visit.Place.Bridge);
         if(!visit.Locked && visit.Chamber==null)DrawSecretEntry();
         if(visit.Hero.Fight!=null)DrawSignature();
+        if(visit.Progress.Area is "ironhaven" or "keep/14"){
+            bool town=visit.Progress.Area=="ironhaven";
+            int x=town?500-cx:134,y=town?215-cy:137;
+            Oval(x,y,21,7,"251d28");Box(x-13,y-19,26,19,"764234");
+            Box(x-9,y-22,18,12,"4f5262");Box(x-19,y-27,38,8,"313142");
+            Box(x-20,y-29,40,3,"ded8c8");Box(x-11,y-31,19,3,"f27837");
+        }
         DrawNight();
+        if(visit.Memory){
+            if(visit.EchoWarning)Ring(visit.EchoMark,42,"ff795c");
+            Label("Back / M   Leave memory",18,249,"gold");
+        }
         if(visit.Credits)DrawCredits();
         if(visit.Dreaming)DrawDream();
         if(visit.WalkingDream)DrawWalk();
@@ -283,6 +297,7 @@ public partial class Room : SatchelScreen
         bool departing=visit.Scene==Visit.Beat.Depart;
         if(departing && visit.Time>=.5f && visit.Time<8.2f)Train(visit.Time);
         if(visit.GuestInBooth && (!departing || visit.Time<1.35f))Mage(departing);
+        if(visit.Progress.Farewell==5){Actor("hood",600,102);Diamond(600-cx,105-cy,"fbe393");}
         Stamp("tables",192,0,new(0,0,480,120));
         Stamp("feast");
         Stamp("trim");

@@ -53,7 +53,7 @@ public static class ItemIcons
             "gacugyyggaaauuaa","gacuggggaaaauuaa","gacuugaaaaucuuaa",
             "gacuuuaaaaucuuaa"," gacccuccuccuaa"," gauuuuccuuuaaa",
             "  gaaauuuuaaaa","   ggaaaaaaaa","     aaaaaa"},
-        "cloak" => new[]{
+        "cloak" or "adventurer" => new[]{
             "      pprrr","     prrrrmm","    prrmmmmm","    rrkkkkkm","    rmkkkkkm",
             "   prrmmkkmmr","  prrrrmggmrrm","  prmmrgyagrmm"," rrrmrmmgamrrmm",
             " prrrmmrmkmrrmm"," prrmmrrmkmrrmmm"," rrmmrrmmkmmrrmm",

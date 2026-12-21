@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 
 public sealed partial class Visit
@@ -26,6 +27,7 @@ public sealed partial class Visit
     public string Target {
         get {
             if(Locked)return "";
+            if(AtForge)return "Forge";
             if(Chamber!=null)return RoomPrompt;
             if(LastTarget() is {Length:>0} end)return end;
             string night=NightTarget();
@@ -57,6 +59,7 @@ public sealed partial class Visit
                 if(Near(431,122,31))return "Wheat";
             }
             if(Map==Place.Inn){
+                if(Progress.Farewell==5 && Near(600,132,39))return "Memories";
                 if(GuestInBooth && Near(600,132,39))return "Stranger";
                 if(Near(240,130))return "Bram";
                 if(Near(240,349,37))return "Door";
@@ -186,6 +189,8 @@ public sealed partial class Visit
             if(CreditTime>22 || talk && CreditTime>4){Credits=false;Progress.Farewell=5;}
             return;
         }
+        if(!Locked && talk && AtForge){Forge();return;}
+        Hero.Upgrade=Progress.Temper.GetValueOrDefault(Gear.Item(20));
         Revival=Math.Max(0,Revival-dt);
         if(WalkingDream){WalkDream(input,dt,talk);return;}
         if(!Locked && talk && NightTarget() is {Length:>0} target && NightTalk(target))return;

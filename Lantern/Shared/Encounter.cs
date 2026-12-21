@@ -287,12 +287,12 @@ public sealed class Encounter
         string shield = gear.Item(Inventory.ShieldSlot);
         Blocked = hero.Blocks(towardSource, gear);
         float fraction = !Blocked ? 1 : kind == AttackKind.Projectile ? 0 :
-            shield switch { "rusty-shield" => .5f, "shield" => .125f, _ => .25f };
+            shield switch { "rusty-shield" => .5f, "greatshield" => .0625f, "shield" => .125f, _ => .25f };
         Impact = ProtectionSeconds;
         GuardFacing = hero.Facing;
         if (Blocked) HitStop = .045f;
         // One impact window prevents overlapping claws from taking three hearts at once.
-        float push = !Blocked ? UnshieldedPush : shield == "shield" ? OakPush : BucklerPush;
+        float push = !Blocked ? UnshieldedPush : shield is "shield" or "greatshield" ? OakPush : BucklerPush;
         hero.ReceiveBlow(-Vector2.Normalize(towardSource) * push, Blocked, hearts * fraction);
         return Blocked;
     }

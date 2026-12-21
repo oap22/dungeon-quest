@@ -5,6 +5,7 @@ public partial class Room
 {
     partial void SecretDetails()
     {
+        if(visit.Challenge is not SecretTrial)return;
         if(visit.Temple.Door=="burrow"){
             // Stolen furniture and oversized crown give this room family a readable identity.
             for(int i=0;i<6;i++){Box(205+i*12,74,9,8,i%2==0?"76533e":"513c39");Box(207+i*12,68,5,7,"b89757");}

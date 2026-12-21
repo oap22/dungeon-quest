@@ -7,7 +7,7 @@ using System.Linq;
 public sealed partial class Visit
 {
     // Save only at rest between story beats. The dialogue queue contains callbacks.
-    public bool CanSave => !Locked && (Map!=Place.Mill || Mill.PushPose<0);
+    public bool CanSave => !Memory && !Locked && (Map!=Place.Mill || Mill.PushPose<0);
     record State(int Version,Place Place,float X,float Y,string Facing,bool Entered,
         Clue Known,bool Quest,bool Armed,int Coins,int Bread,bool Potion,MillRoute.State Mill,Lead[] Heard=null,bool MetPip=false,string[] Items=null,Journey Progress=null);
 
@@ -111,6 +111,7 @@ public sealed partial class Visit
         }
         v.ValidateRoads();
         v.ValidateSecrets();
+        v.ValidateForge();
         v.ValidateThird();
         v.ValidateChronicle();
         v.ValidateNight();

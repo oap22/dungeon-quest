@@ -15,6 +15,8 @@ if(Environment.GetEnvironmentVariable("LANTERN_END") is string path){
     var ending=new EndingProof(proof.Game,(v,id)=>Console.WriteLine(id));
     ending.Play();
     Console.WriteLine("PASS morning");
+    ending.Postgame();
+    Console.WriteLine("PASS memories and seven secrets");
     return;
 }
 WeaponChecks.Run();

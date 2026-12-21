@@ -25,7 +25,8 @@ public partial class Room
             dates[i]=null;
             if(!File.Exists(path))continue;
             try{
-                victoriesBySlot[i]=Visit.Resume(File.ReadAllText(path)).Progress.Victories.Length;
+                var saved=Visit.Resume(File.ReadAllText(path)).Progress;
+                victoriesBySlot[i]=saved.Blessed?8:saved.Victories.Length;
                 dates[i]=File.GetLastWriteTime(path).ToString("MMM d  HH:mm");
             }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException){
                 dates[i]="Unreadable";

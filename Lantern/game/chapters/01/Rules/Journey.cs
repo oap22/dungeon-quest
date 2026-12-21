@@ -65,7 +65,7 @@ public sealed partial class Visit
             5=>new Encounter(),
             _=>null
         };
-        if(Mill.Room==5)Shrine=new Sanctuary(battle,AldrenFallen);
+        if(Mill.Room==5)Shrine=new Sanctuary(battle,AldrenFallen && !Memory);
         else if(battle!=null){
             if(Mill.Room==2 && Progress.Mudbell)battle.Foes[0].Life=0;
             if(Mill.Room==3)battle.FlightSeed=471;
