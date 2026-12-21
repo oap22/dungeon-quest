@@ -59,6 +59,17 @@ public partial class Room
             if(!visit.Progress.Blessed || !visit.Progress.AdventurerCloak || visit.Progress.Farewell!=5)
                 throw new Exception("Lost the morning after credits");
             GD.Print("PASS fresh process Continue after credits, cloak and blessing");
+            _Input(new InputEventKey{Pressed=true,Keycode=Key.I});
+            _Process(.35);
+            foreach(var tab in Tabs){
+                if(!paused || page!=tab)throw new Exception($"Postgame menu missed {tab}");
+                Render();
+                if(frame.SavePng(System.IO.Path.Combine(directory,$"postgame-{tab}.png"))!=Error.Ok)
+                    throw new Exception($"Postgame capture {tab}");
+                _Input(new InputEventJoypadButton{Pressed=true,ButtonIndex=JoyButton.RightShoulder});
+            }
+            if(page!=Page.Inventory)throw new Exception("Postgame tabs did not wrap");
+            GD.Print("PASS postgame menu cycle");
         }
         GetTree().Quit();
     }
