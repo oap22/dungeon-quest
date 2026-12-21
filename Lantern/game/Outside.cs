@@ -75,10 +75,11 @@ public partial class Room
             Stamp("shade");Stamp("yard");
             bool part=visit.Scene==Visit.Beat.Part;
             bool before=visit.Scene==Visit.Beat.Arrival;
-            int pip=491;
+            int pip=before?446:491;
             int lift=0;
             if(visit.Scene==Visit.Beat.Splash){
                 float jump=Math.Clamp((visit.Time-.15f)/.6f,0,1);
+                pip=446+(int)(45*jump);
                 lift=(int)(15*MathF.Sin(jump*MathF.PI));
                 if(visit.Time>.72f && visit.Time<1.04f)
                     for(int i=-4;i<=4;i++)Box(481+i*4-cx,250-cy-(int)(Math.Abs(i)*3*MathF.Sin((visit.Time-.72f)*9)),2,2,"cfecfc");

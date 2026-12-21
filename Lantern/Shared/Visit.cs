@@ -204,7 +204,7 @@ public sealed partial class Visit
             case Beat.Arrival:
                 Move(new(Math.Min(406,Feet.X+dt*83),235));
                 Follow(blend);
-                if(Feet.X>=406){Follow(1);Next(Beat.Free);Moving=false;}
+                if(Feet.X>=406){Follow(1);Moving=false;Outside();}
                 return;
             case Beat.Splash:
                 if(Time>=1.2f){Next(Beat.Free);Advance();}

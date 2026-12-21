@@ -121,7 +121,7 @@ public sealed partial class Visit
     public bool MetPip {get;private set;}
     void Outside()
     {
-        Say("Pip","Watch this!");
+        MetPip=true;
         Say("Bram","Pip! Other way. You're soaking my customers.");
         pages.Enqueue(()=>Next(Beat.Splash));
         Say("Nella","I'm afraid that's all I've got for you today.");
@@ -173,7 +173,6 @@ public sealed partial class Visit
             case "Tavern": Enter();return;
             case "Door": if(InShop)LeaveShop();else Exit();return;
             case "Pip":
-                if(!MetPip && !entered && !Quest){MetPip=true;Outside();return;}
                 Say("Pip","Bet I can make it splash all the way to the bakery!");break;
             case "Nella":
                 Say("Nella","Six for Bram, two for the boat... Sorry. I keep losing count.");

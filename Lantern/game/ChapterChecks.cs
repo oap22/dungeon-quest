@@ -33,7 +33,7 @@ public partial class Room
         AdvanceTitle(1.2f);
         OpenTitle();
         _Input(new InputEventKey{Pressed=true,Keycode=Key.Enter});
-        Expect(visit.Feet.X>x,"continue");
+        Expect(visit.Feet.X>x && !visit.Locked && visit.MetPip,"continue without replaying arrival");
         GD.Print("PASS title, blackout, arrival, slot selection, unreadable save, continue");
         GetTree().Quit();
     }
@@ -124,14 +124,25 @@ public partial class Room
         Button(JoyButton.B);
         Button(JoyButton.B);
         Tick(300);Shot("bridge");
-        Check(!visit.Locked,"no automatic bridge conversation");
+        Check(visit.Locked && visit.Speaker=="Bram" && visit.MetPip,"automatic bridge opening");
         Button(JoyButton.X);Check(!paused,"X unbound");
-        Walk(470,235);Tick(1,default,true);
         string greeting=visit.Line;
         Button(JoyButton.Start);Check(paused,"Menu opens inventory");Button(JoyButton.B);
         Check(!paused && greeting!="" && visit.Line==greeting,"resume dialogue");
+        Tick(1,default,true);Tick(27);Shot("jump");
+        Check(visit.Scene==Visit.Beat.Splash,"Pip jumps");
+        Tick(24);Shot("splash");
+        Tick(25);
+        Check(visit.Speaker=="Nella","basket delivery");
+        for(int i=0;i<10 && visit.Line!="";i++)Tick(1,default,true);
+        Check(visit.Scene==Visit.Beat.NellaApproach,"Nella approaches");
+        Tick(110);Shot("greeting");
+        Check(visit.Scene==Visit.Beat.Greeting && visit.Speaker=="Nella","Nella greets traveller");
         Finish();
-        Check(visit.Heard.Count==0,"skip banter");
+        Check(visit.Heard.Count==0 && visit.Scene==Visit.Beat.Free,"opening complete");
+        Walk(470,235);Tick(1,default,true);
+        Check(visit.Speaker=="Pip","optional Pip conversation after opening");
+        Finish();
         var legacy=System.Text.Json.Nodes.JsonNode.Parse(visit.Save()).AsObject();
         legacy.Remove("Heard");
         legacy.Remove("Items");
