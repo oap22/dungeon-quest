@@ -14,18 +14,47 @@ public sealed partial class Visit
     public string Save()
     {
         if(!CanSave)throw new InvalidOperationException("Wait for the scene to finish");
-        // Keep version 1 loan IDs readable by the earlier playtest.
-        var items=Array.ConvertAll(Gear.Slots,id=>id switch {
-            "rusty-sword"=>"sword","rusty-shield"=>"shield",_=>id
-        });
-        return JsonSerializer.Serialize(new State(1,Map,Feet.X,Feet.Y,Facing,entered,
-            Known,Quest,Armed,Coins,Bread,Potion,Mill.Capture(),heard.ToArray(),MetPip,items));
+        return JsonSerializer.Serialize(new State(2,Map,Feet.X,Feet.Y,Facing,entered,
+            Known,Quest,Armed,Coins,Bread,Potion,Mill.Capture(),heard.ToArray(),MetPip,Gear.Slots));
     }
+
+    internal static void WriteSave(string path,string data)
+    {
+        // Validate before touching the previous slot, including on autosave.
+        Resume(data);
+        if(File.Exists(path)){
+            bool legacy;
+            try{
+                using var previous=JsonDocument.Parse(File.ReadAllText(path));
+                var root=previous.RootElement;
+                legacy=root.ValueKind==JsonValueKind.Object && root.TryGetProperty("Version",out var version)
+                    && version.ValueKind==JsonValueKind.Number && version.TryGetInt32(out int value) && value==1;
+            }catch(JsonException){
+                // Retain an unreadable original for recovery when its slot is reused.
+                legacy=true;
+            }
+            if(legacy){
+                string backup=path+".v1.bak";
+                var bytes=File.ReadAllBytes(path);
+                for(int i=1;File.Exists(backup);i++){
+                    if(File.ReadAllBytes(backup).SequenceEqual(bytes))break;
+                    backup=path+".v1."+i+".bak";
+                }
+                if(!File.Exists(backup)){
+                    File.WriteAllBytes(backup+".tmp",bytes);
+                    File.Move(backup+".tmp",backup);
+                }
+            }
+        }
+        File.WriteAllText(path+".tmp",data);
+        File.Move(path+".tmp",path,true);
+    }
+
     public static Visit Resume(string json)
     {
         var s=JsonSerializer.Deserialize<State>(json);
         // Version 1 allowed standing partway inside the shop furniture.
-        if(s!=null){
+        if(s?.Version==1){
             float y=s.Place switch {
                 Place.Store when s.Y>=158=>Math.Max(s.Y,StoreFront),
                 Place.Bakery when s.Y>=164=>Math.Max(s.Y,BakeryFront),
@@ -34,7 +63,9 @@ public sealed partial class Visit
             };
             s=s with {Y=y};
         }
-        if(s is not {Version:1} || !Enum.IsDefined(s.Place) ||
+        if(s is not {Version:1 or 2} ||
+           s.Version==2 && (s.Items==null || s.Heard==null) ||
+           (s.Known & ~(Clue.Bread|Clue.Water|Clue.Wheat))!=0 || !Enum.IsDefined(s.Place) ||
            s.Facing is not ("n" or "s" or "w" or "e") || s.Armed && !s.Quest ||
            s.Place==Place.Mill && !s.Armed || s.Coins<0 || s.Bread is <0 or >2 ||
            s.Coins+s.Bread+(s.Potion?1:0)!=3 ||
@@ -55,7 +86,7 @@ public sealed partial class Visit
         // Old saves use the placements above. New ones must contain exactly those items.
         if(s.Items!=null){
             // Before the loan had its own art, saves used the practice IDs.
-            for(int i=0;i<s.Items.Length;i++)
+            if(s.Version==1)for(int i=0;i<s.Items.Length;i++)
                 if(s.Items[i] is "sword" or "shield")s.Items[i]="rusty-"+s.Items[i];
             var saved=new Inventory { Slots=s.Items };
             if(!saved.Valid() || !saved.Slots.Order().SequenceEqual(v.Gear.Slots.Order()))

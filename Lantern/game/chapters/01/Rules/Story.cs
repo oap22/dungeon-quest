@@ -10,7 +10,13 @@ public sealed partial class Visit
     public Inventory Gear { get; } = new() { Slots = new string[Inventory.SlotCount] };
     // Story progress tracks the loan even when the sword is in the bag.
     public bool Armed => Array.IndexOf(Gear.Slots,"rusty-sword")>=0;
-    void Pack(string item)=>Gear.Slots[Array.FindIndex(Gear.Slots,0,Inventory.BagSize,string.IsNullOrEmpty)]=item;
+    bool Pack(string item)
+    {
+        int slot=Array.FindIndex(Gear.Slots,0,Inventory.BagSize,string.IsNullOrEmpty);
+        if(slot<0)return false;
+        Gear.Slots[slot]=item;
+        return true;
+    }
     public string Counter=>Map switch {
         Place.Store=>Armed?"oswin-return":"oswin",Place.Bakery=>"room",Place.Apothecary=>"mari",_=>""
     };
@@ -115,7 +121,11 @@ public sealed partial class Visit
             }
         }
         if(index==0 && Counter is "room" or "mari"){
-            Pack(Counter=="room"?"bread":"potion");
+            if(!Pack(Counter=="room"?"bread":"potion")){
+                Options=Array.Empty<Reply>();
+                Line="Your pack is full. I'll keep it here for you.";
+                return;
+            }
             Coins--;
             if(Counter=="room"){Bread++;HandingBread=true;}else Potion=true;
         }

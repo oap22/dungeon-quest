@@ -6,11 +6,7 @@ public partial class Room
 {
     Mill mill;
     readonly Outfit outfit=new();
-    void WriteSlot(int slot,string data){
-        string path=ChapterFile(slot);
-        File.WriteAllText(path+".tmp",data);
-        File.Move(path+".tmp",path,true);
-    }
+    void WriteSlot(int slot,string data)=>Visit.WriteSave(ChapterFile(slot),data);
     int lastArea=-1;
     float elapsed;
     string lastSave;
@@ -32,7 +28,7 @@ public partial class Room
             lastSave=data;
             saveError=false;
         }
-        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidDataException){
             if(!saveError)GD.PushWarning(ex.Message);
             saveError=true;
         }
@@ -93,8 +89,9 @@ public partial class Room
         if(visit.Locked)return;
         string target=visit.Target;
         bool push=visit.Map==Visit.Place.Mill && visit.Mill.AtBar;
-        if(target=="" && !push && !saveError)return;
-        string hint=saveError?"Unable to save progress":push?"Left stick    Push":"A    "+(target switch {
+        bool full=visit.Map==Visit.Place.Mill && visit.Mill.ChartBlocked;
+        if(target=="" && !push && !full && !saveError)return;
+        string hint=saveError?"Unable to save progress":full?"Make room for the chart":push?"Left stick    Push":"A    "+(target switch {
             "Mill road"=>"Path", "Stranger"=>"???", "Door"=>"Door", _=>target
         });
         int width=Width(hint)+16;

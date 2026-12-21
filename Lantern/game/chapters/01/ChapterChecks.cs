@@ -147,6 +147,7 @@ public partial class Room
         Check(visit.Speaker=="Pip","optional Pip conversation after opening");
         Finish();
         var legacy=System.Text.Json.Nodes.JsonNode.Parse(visit.Save()).AsObject();
+        legacy["Version"]=1;
         legacy.Remove("Heard");
         legacy.Remove("Items");
         Check(Visit.Resume(legacy.ToJsonString()).Heard.Count==0,"legacy save");
@@ -283,6 +284,7 @@ public partial class Room
         Button(JoyButton.A);Button(JoyButton.DpadDown);Button(JoyButton.A);
         Check(Items.Item(5)=="bread","move bread");
         var legacyGear=System.Text.Json.Nodes.JsonNode.Parse(visit.Save()).AsObject();
+        legacyGear["Version"]=1;
         legacyGear.Remove("Items");
         var upgraded=Visit.Resume(legacyGear.ToJsonString());
         Check(upgraded.Armed && upgraded.Gear.Item(0)=="bread" && upgraded.Gear.Item(1)=="potion","legacy gear");

@@ -3,6 +3,8 @@ using System.Numerics;
 
 public sealed partial class Visit
 {
+    public Visit() => Mill.TakeChart=()=>Pack("map");
+
     public enum Place { Bridge, Green, Inn, Mill, Store, Bakery, Apothecary }
     public enum Beat { Arrival, Splash, NellaApproach, Greeting, Part, Free, Wave, Approach, Look, Hold, Return, Depart }
     public Place Map { get; private set; }
@@ -182,9 +184,7 @@ public sealed partial class Visit
             return;
         }
         if(Map==Place.Mill){
-            bool hadChart=Mill.Map;
             Mill.Update(dt,input,pace);
-            if(!hadChart && Mill.Map)Pack("map");
             if(Mill.ChangingRoom)Transfer(Map,Feet,Facing);
             else if(Mill.Leaving){
                 Transfer(Place.Green,new(387,64),"s");

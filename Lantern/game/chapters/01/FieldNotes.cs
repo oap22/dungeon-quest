@@ -13,12 +13,7 @@ public partial class Room
     // Keep manual saves separate from the three automatic checkpoints and autosave.
     protected override string SlotFile(int index)=>ChapterFile(index+4);
     protected override Inventory Preview(string file)=>Visit.Resume(File.ReadAllText(file)).Gear;
-    protected override void Store(string file)
-    {
-        string data=visit.Save();
-        File.WriteAllText(file+".tmp",data);
-        File.Move(file+".tmp",file,true);
-    }
+    protected override void Store(string file)=>Visit.WriteSave(file,visit.Save());
     protected override void Restore(string file)
     {
         visit=Visit.Resume(File.ReadAllText(file));

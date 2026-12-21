@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 SceneryChecks.Run();
+CampaignSaveChecks.Run();
 void Check(bool ok) { if (!ok) throw new Exception("Movement check failed"); }
 for (int i = 0; i < 8; i++)
 {

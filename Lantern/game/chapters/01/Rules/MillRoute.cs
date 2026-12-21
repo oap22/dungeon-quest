@@ -3,6 +3,8 @@ using System.Numerics;
 
 public sealed class MillRoute
 {
+    internal Func<bool> TakeChart;
+    internal bool ChartBlocked { get; private set; }
     internal record State(int Room,int X,int Y,int Weight,int Drain,bool Map);
     internal State Capture()=>new(Room,X,Y,Weight,Drain,Map);
     internal void Restore(State s)
@@ -11,6 +13,8 @@ public sealed class MillRoute
             s.Weight is <111 or >180 || s.Drain is <0 or >LiftTicks || s.Weight!=111 && s.Drain!=0 ||
             s.Map && s.Drain!=LiftTicks || s.Room>=2 && !s.Map)
             throw new System.IO.InvalidDataException("Invalid mill save");
+        if(!OnFloor(s.Room,s.X,s.Y,s.Drain==LiftTicks))
+            throw new System.IO.InvalidDataException("Mill position outside room");
         (Room,X,Y)=(s.Room,s.X,s.Y);
         if(Room==1 && OnPedestal(X,Y))Y=PedestalFront;
         (Weight,Drain,Map)=(s.Weight,s.Drain,s.Map);
@@ -117,14 +121,24 @@ public sealed class MillRoute
     static bool OnPedestal(int x,int y)=>x>PedestalLeft && x<PedestalRight &&
         y>PedestalBack && y<PedestalFront;
 
+    static bool OnFloor(int room,int x,int y,bool docked) => room switch {
+        -1 => x>=250 && x<=383 && y<=260 && (y>=176 || y>168 && Math.Abs(x-286)<17),
+        0 => x>=152 && (x<=328 || x<=380 && y>=204 && y<=227) && y>=78 && y<=237,
+        1 => y>=88 && y<=237 && x>=50 && x<=425 && !(x<95 && y<122 || x>390 && y>183)
+            && (x<=171 || x>=308 || docked && y>=137 && y<=173),
+        2 or 3 => Encounter.Inside(new(x,y))==new Vector2(x,y),
+        _ => false
+    };
+
     public void Step(int dx, int dy)
     {
         int x = X + dx, y = Y + dy;
+        if(ChartBlocked && (x<PedestalLeft || x>PedestalRight || y<PedestalBack || y>PedestalFront))
+            ChartBlocked=false;
         if (Room == -1)
         {
             if(y>260){Leaving=true;return;}
             if (y <= 168 && Math.Abs(x-286)<17) { Enter(0,240,220); return; }
-            if (x<250 || x>383 || y>260 || y<176 && Math.Abs(x-286)>=17) return;
         }
         else if (Room == 0)
         {
@@ -133,8 +147,6 @@ public sealed class MillRoute
                 if (y<=78) { Enter(1,111,220); return; }
                 if (y>=237) { Enter(-1,286,184); return; }
             }
-            bool besideSacks=x<=380 && y>=204 && y<=227;
-            if (x<152 || (x>328 && !besideSacks) || y<78 || y>237) return;
         }
         else if(Room>=2)
         {
@@ -146,14 +158,12 @@ public sealed class MillRoute
                     return;
                 }
             }
-            if(Encounter.Inside(new(x,y))!=new Vector2(x,y))return;
         }
         else
         {
             if(y<88 && Map && Math.Abs(x-358)<20){Enter(2,240,208);return;}
             if (y>=237 && Math.Abs(x-111)<18) { Enter(0,240,94); return; }
-            if (y<88 || y>237 || x<50 || x>425 || x<95 && y<122 || x>390 && y>183) return;
-            if (x>171 && x<308 && (!Docked || y<137 || y>173)) return;
+            if(!OnFloor(Room,x,y,Docked))return;
             if (Math.Abs(x-130)<28 && y>Weight-16 && y<Weight+38)
             {
                 if (Math.Abs(x-130)>19 || dy>=0 || Y<=Weight || Weight==111) return;
@@ -161,11 +171,16 @@ public sealed class MillRoute
                 X+=Math.Sign(130-X);
                 return;
             }
-            if(OnPedestal(x,y))return;
+
             // Collect from any edge. The plinth stays solid after pickup.
-            if(Docked && x>=PedestalLeft && x<=PedestalRight &&
-               y>=PedestalBack && y<=PedestalFront)Map=true;
+            if(!Map && Docked && x>=PedestalLeft && x<=PedestalRight &&
+               y>=PedestalBack && y<=PedestalFront){
+                Map=TakeChart?.Invoke() ?? true;
+                ChartBlocked=!Map;
+            }
+            if(OnPedestal(x,y))return;
         }
+        if(!OnFloor(Room,x,y,Docked))return;
         X=x;
         Y=y;
     }
