@@ -52,5 +52,6 @@ public partial class Room
                 side=-side;
             }
         }
+        if(visit.RoadFight is Patrol patrol)DrawPatrol(patrol);
     }
 }

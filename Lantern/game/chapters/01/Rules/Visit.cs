@@ -206,6 +206,12 @@ public sealed partial class Visit
         }
         bool busy=Locked || !Armed || (Map==Place.Mill && Mill.PushPose>=0);
         Hero.GuardHeld=guard && !busy;
+        bool patrol=!busy && Map==Place.Country && Hero.Fight!=null;
+        if(patrol){
+            if(!Hero.AdvanceImpact(dt))return;
+            Feet=Hero.Feet;
+            if(Hero.Fight.PushTime>0)input=Vector2.Zero;
+        }
         Explore(dt,input,talk,select,Hero.Braced(Gear)?StreetRun.GuardSpeed:1);
         bool mill=Map==Place.Mill;
         if(busy || Locked || (mill && Mill.PushPose>=0)){RestHero();return;}
@@ -219,8 +225,10 @@ public sealed partial class Visit
         }
         Hero.ChapterPose(mill?new(Mill.X,Mill.Y):Feet,travelDirection,mill?Mill.Moving:Moving,
             mill?(float)Mill.Distance:Distance,dt,Gear,guard,aim,attack);
+        if(patrol)StepPatrol(dt);
     }
 
+    partial void StepPatrol(float dt);
     partial void RoadSurface(float dt,ref Vector2 delta);
     void Explore(float dt,Vector2 input,bool talk,int select,float pace)
     {

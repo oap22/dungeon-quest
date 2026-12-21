@@ -12,6 +12,31 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
     void Tick(Vector2 move=default,bool use=false,bool attack=false,bool guard=false,Vector2 aim=default)=>Game.Step(Dt,move,use,attack:attack,guard:guard,aim:aim);
     void Finish(){for(int i=0;i<1800&&Game.Locked;i++)Tick(use:Game.Line.Length>0);Need(!Game.Locked,"transition timeout");try{Game=Visit.Resume(Game.Save());}catch(Exception e){throw new Exception($"reload failed at {Game.Map}/{P.Area} {Game.Feet}, door {Game.Current?.Name}, chamber {Game.Chamber?.Name}: {e.Message}",e);}}
     void Walk(float x,float y){for(int i=0;i<900;i++){var d=new Vector2(x,y)-Game.Feet;if(d.Length()<1.4f)return;Tick(Vector2.Normalize(d));if(Game.Locked){Finish();return;}}Need(false,$"walk {x},{y}");}
+    void PatrolCheck()
+    {
+        var patrol=Game.RoadFight;
+        Need(patrol!=null,"missing patrol");
+        var area=P.Area;
+        int rank=P.Victories.Length;
+        Equip("hammer");
+        for(int i=0;i<2000 && !patrol.Battle.Cleared;i++){
+            Need(!Game.Locked && Game.RoadFight==patrol,"lost patrol "+area);
+            var target=patrol.Pack.Where(m=>m.Body.Life>0 && !m.Hidden)
+                .MinBy(m=>Vector2.DistanceSquared(m.Body.Enemy,Game.Feet));
+            if(target==null){Tick();continue;}
+            if(Game.Hero.Hearts<=1)Game.Drink();
+            var delta=target.Body.Enemy-Game.Feet;
+            if(i%15==0 && delta.Length() is >65 and <95)capture?.Invoke(Game,"Patrol-"+area);
+            if(target.Warning is >.29f and <.31f)capture?.Invoke(Game,"Windup-"+target.Type);
+            var step=delta.Length()>.01f?Vector2.Normalize(delta):Vector2.Zero;
+            if(delta.Length()>22)Tick(step,attack:delta.Length()<34 && Game.Hero.SwingTime==0);
+            else if(Game.Hero.SwingTime==0)Tick(step,attack:true);
+            else Tick();
+        }
+        Need(patrol.Battle.Cleared && P.SafeRoads.Contains(area),"road clear "+area);
+        Game=Visit.Resume(Game.Save());
+        Need(Game.RoadFight==null && Game.Hero.Fight==null && P.Victories.Length==rank,"durable road clear");
+    }
     void Door(char d){bool hall=Game.Chamber!=null;var from=P.Area;if(hall)Walk(240,145);else Walk(410,260);switch(d){case 'N':Walk(hall?240:410,hall?0:0);break;case 'S':Walk(hall?240:410,hall?260:520);break;case 'E':Walk(hall?460:820,hall?145:260);break;case 'W':Walk(hall?20:0,hall?145:260);break;}Need(P.Area!=from,"blocked "+d);}
     void Claim(){Walk(240,131);Need(Game.Chamber!=null,"left dungeon");string reward=Game.Chamber.Gear;Tick(use:true);if(Game.Chamber.Guardian!="")capture?.Invoke(Game,"Restored-"+Game.Chamber.Guardian);Need(Game.Has(Game.Chamber.Object),"pickup "+Game.Chamber.Object);Finish();Game=Visit.Resume(Game.Save());}
     void Equip(string item){int slot=Array.IndexOf(Game.Gear.Slots,item);if(slot<0||slot>=Inventory.BagSize)return;if(Inventory.TwoHanded(item)&&Game.Gear.Item(21)!="")Game.Gear.Equip(21);Game.Gear.Equip(slot);}
@@ -308,7 +333,15 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
         // Leave the inn through the real bridge and enter the common junction.
         Walk(240,350);Tick(use:true);Finish();Walk(544,235);Walk(25,235);Walk(410,260);Walk(410,0);Need(P.Area=="junction","junction entry");
         foreach(var trip in new[]{("WWNNN","SSSEE"),("EENN","SSWW"),("NNNWNNN","SSSESSS")}){
-            foreach(char direction in trip.Item1)Door(direction);
+            foreach(char direction in trip.Item1){
+                Door(direction);
+                if(!allowChant && Patrol.Routes.ContainsKey(P.Area)){
+                    PatrolCheck();
+                    if(P.Area is "shoals" or "frostpass"){
+                        Door('E');PatrolCheck();Door('W');
+                    }
+                }
+            }
             Door('N');
             Need(Game.Chamber!=null && Game.Challenge.Rank==3,"first inspection");
             Game=Visit.Resume(Game.Save());

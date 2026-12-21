@@ -247,10 +247,19 @@ public sealed class StreetRun
             }
             return;
         }
+        if (!AdvanceImpact(dt)) return;
+        AdvancePose(dt, gear);
+        StepMovement(input, use, dt, Braced(gear),SpecialHeld&&gear?.Item(Inventory.WeaponSlot)=="starfall");
+        if (queued && SwingTime == 0 && gear != null) Swing(gear);
+        Fight?.Step(this, gear ?? throw new ArgumentNullException(nameof(gear)), dt);
+    }
+
+    internal bool AdvanceImpact(float dt)
+    {
         if (Fight != null && Fight.HitStop > 0)
         {
             Fight.HitStop = Math.Max(0, Fight.HitStop - dt);
-            return;
+            return false;
         }
         if (Fight != null && Fight.PushTime > 0)
         {
@@ -260,10 +269,7 @@ public sealed class StreetRun
             float after = Fight.PushTime / Encounter.PushSeconds;
             Feet = Fight.Constrain(Feet + Fight.Push * (before * before - after * after));
         }
-        AdvancePose(dt, gear);
-        StepMovement(input, use, dt, Braced(gear),SpecialHeld&&gear?.Item(Inventory.WeaponSlot)=="starfall");
-        if (queued && SwingTime == 0 && gear != null) Swing(gear);
-        Fight?.Step(this, gear ?? throw new ArgumentNullException(nameof(gear)), dt);
+        return true;
     }
 
     void AdvancePose(float dt, Inventory gear)
