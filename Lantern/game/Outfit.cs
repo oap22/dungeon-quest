@@ -92,8 +92,12 @@ sealed class Outfit
         int lift = running ? Mathf.RoundToInt(Mathf.Sin(cycle * 2)) : 0;
         return d switch
         {
-            0 => new((axe ? 39 : 35) + reach, 22 + lift),
+            0 => new((axe ? 39 : 35) + reach, (axe ? 26 : 22) + lift),
+            1 when axe => new(20 + reach, 26 + lift),
+            2 when !axe => new(16 + reach, 27 + lift),
             4 => new((axe ? 9 : 12) - reach, 22 + lift),
+            5 when !axe => new(16 + reach, 23 + lift),
+            6 when !axe => new(29, 16 + lift),
             5 => new(37 + reach, 16 + lift),
             6 => new(32 + reach, 20 + lift),
             7 => new(34 + reach, 20 + lift),
@@ -105,6 +109,9 @@ sealed class Outfit
     {
         float pitch = running ? Mathf.Sin(pose * Mathf.Tau / 24 - .6f) * (axe ? .055f : .095f) : 0;
         if (!axe && facing is 0 or 4) pitch = pitch * .65f + (facing == 0 ? -.15f : .15f);
+        if (!axe && facing == 2) pitch = .18f + .35f * pitch;
+        if (!axe && facing == 5) pitch = -.17f + .45f * pitch;
+        if (axe && facing == 0) pitch += .15f;
         return Vector2.Right.Rotated(facing * Mathf.Pi / 4 + pitch);
     }
 
@@ -114,7 +121,7 @@ sealed class Outfit
         if (!axe) return edge;
         // In profile the haft rises and the bevel points out. For the
         // rear views a dedicated head below presents the cutting edge on top.
-        return d switch { 0 => edge.Rotated(-Mathf.Pi / 2), >= 5 => edge, _ => edge.Rotated(Mathf.Pi / 2) };
+        return d switch { 0 => edge.Rotated(-Mathf.Pi / 2), 1 or >= 5 => edge, _ => edge.Rotated(Mathf.Pi / 2) };
     }
 
     static float Lean(float t) => -2.5f * Mathf.SmoothStep(0, .26f, t)
@@ -311,7 +318,8 @@ sealed class Outfit
                         if (along is >= 2 and <= 16 && edge <= 1)
                             color = edge == 1 ? "2c1920" : along is 3 or 5 or 9 ? "e9a44d" : "b55c30";
                         bool carry = progress < .18f || progress > .83f;
-                        if (carry && d >= 5) color = AxeHead.Rear(along, cross) ?? color;
+                        if (carry && d == 1) color = AxeHead.Southeast(along, cross) ?? color;
+                        else if (carry && d >= 5) color = AxeHead.Rear(along, cross) ?? color;
                         else color = AxeHead.Pixel(along, carry && d == 0 ? cross : -cross) ?? color;
                     }
                     else
@@ -359,7 +367,7 @@ sealed class Outfit
                 }
             }
         }
-        bool bladeBehind = progress is > .12f and < .88f ? d is 5 or 6 or 7 : d == 4;
+        bool bladeBehind = progress is > .12f and < .88f ? d is 5 or 6 or 7 : d == 4 || d is 5 or 6 && worn.Weapon == "sword";
         bool shieldBehind = d is 0 or 6 or 7;
         if (bladeBehind) Weapon();
         if (shieldBehind) Shield();
@@ -368,6 +376,6 @@ sealed class Outfit
         if (!shieldBehind) Shield();
         // Pass the high northwest carry behind the hair, leaving the fist
         // and lower guard visible over the shoulder.
-        if (d == 5 && progress < 0) target.BlendRect(body, new Rect2I(10, 0, 17, 15), new(origin + 10, 0));
+        if (d == 5 && worn.Weapon == "axe" && progress < 0) target.BlendRect(body, new Rect2I(10, 0, 17, 15), new(origin + 10, 0));
     }
 }
