@@ -29,12 +29,15 @@ public partial class Room
     {
         areaMap?.Dispose();areaMap=null;
         attack=talk=stickHeld=false;
-        select=journalRow=notePage=0;
+        BackExtra();
+        select=journalRow=0;
     }
     protected override void DrawCurrency()
     {
-        ItemIcons.Draw(board,"coin",416,85);
-        TextAt(426,81,visit.Coins.ToString());
+        string coins=visit.Coins.ToString();
+        int x=435-Width(coins);
+        ItemIcons.Draw(board,"coin",x-12,60);
+        TextAt(x,54,coins);
     }
     protected override string Description(string id)=>id switch {
         "potion"=>$"H / X   +2 hearts   {visit.Filled}/{visit.Bottles} filled",
@@ -42,58 +45,120 @@ public partial class Room
         _=>Inventory.Description(id)
     };
     protected override void TextAt(int x,int y,string text,int size=11,string color="f5e4bf")
-        =>PrintOn(board,text,x,y+2,color=="f5e4bf"?"type":"gold");
+    {
+        if(y==225 && Width(text)>374)text=string.Join(" ",text.Split(' ',StringSplitOptions.RemoveEmptyEntries));
+        PrintOn(board,text,x,y+2,color=="f5e4bf"?"type":"gold");
+    }
 
-    int journalRow,setting,notePage,notePages=1;
+    protected override int TextWidth(string text)=>Width(text);
+    protected override void DescriptionAt(string text)
+    {
+        int y=136;
+        foreach(var line in Wrap(text,189)){TextAt(242,y,line);y+=12;}
+    }
+    int journalRow,setting,notePage,noteLimit;
+    bool reading,guide;
+    const int VisibleEntries=5,ReaderRows=9;
+    static Rect2I NoteRect(int i)=>new(49,80+i*25,372,23);
+    static int WindowStart(int index,int count,int rows)=>Math.Clamp(index-rows/2,0,Math.Max(0,count-rows));
+    protected override bool BackExtra()
+    {
+        bool open=reading || guide;
+        reading=guide=false;
+        notePage=0;
+        return open;
+    }
+    protected override void ClickExtra(Vector2I p)
+    {
+        if(page==Page.Chest){ClickChest(p);return;}
+        if(page==Page.Settings){
+            if(guide)return;
+            for(int i=0;i<4;i++)if(SettingRect(i).HasPoint(p)){
+                setting=i;
+                BrowseExtra(i!=3 && p.X is >=245 and <320?-1:1,0);
+                return;
+            }
+        }
+        if(page!=Page.Journal)return;
+        if(reading){
+            if(p.Y is >=80 and <205)BrowseExtra(0,p.Y<142?-1:1);
+            return;
+        }
+        int count=Speakers().Length+1,first=WindowStart(journalRow,count,VisibleEntries);
+        for(int i=0;i<VisibleEntries && first+i<count;i++)if(NoteRect(i).HasPoint(p)){
+            journalRow=first+i;
+            reading=true;
+            return;
+        }
+    }
     protected override void BrowseExtra(int dx,int dy)
     {
         if(page==Page.Chest){BrowseChest(dx,dy);return;}
         if(page==Page.Journal){
-            int count=1+Speakers().Length;
-            journalRow=(journalRow+dy+count)%count;
-            notePage=dy!=0?0:(notePage+notePages+dx)%notePages;
-        }else{
-            setting=(setting+dy+3)%3;
-            if(dx!=0)ChangeSetting(dx);
+            if(reading)notePage=Math.Clamp(notePage+dy+dx*ReaderRows,0,noteLimit);
+            else if(dy==0 && dx>=0)reading=true;
+            else{
+                int count=1+Speakers().Length;
+                journalRow=(journalRow+dy+count)%count;
+            }
+        }else if(!guide){
+            setting=(setting+dy+4)%4;
+            if(setting==3 && dx>0)guide=true;
+            else if(dx!=0)ChangeSetting(dx);
         }
     }
-    const int ChapterNumber=Visit.ChapterNumber;
     IGrouping<string,Visit.Quote>[] Speakers()=>visit.Heard.Select(Visit.Source)
-        .Where(q=>q.Chapter==ChapterNumber).GroupBy(q=>q.Speaker).ToArray();
+        .Where(q=>q.Chapter==Visit.ChapterNumber).GroupBy(q=>q.Speaker).ToArray();
+    void ScrollMark(int x,int y,int h,int offset,int total,int rows)
+    {
+        if(total<=rows)return;
+        int thumb=Math.Max(5,h*rows/total);
+        Ink(new(x,y,2,h),"644435");
+        Ink(new(x,y+(h-thumb)*offset/(total-rows),2,thumb),"efbc72");
+    }
     protected override void DrawExtra()
     {
         if(page==Page.Chest){DrawChest();return;}
         if(page==Page.Settings){DrawSettings();return;}
-        Rim(new(39,54,401,158),"805036","281e23");
+        Rim(new(40,56,400,155),"805036","241b21");
         var speakers=Speakers();
-        TextAt(43,56,$"CHAPTER {visit.StoryChapter}    /    {visit.StoryName}",11,"ffdb99");
-        Ink(new(151,73,1,132),"71513f");
-        for(int i=0;i<=speakers.Length;i++){
-            int y=80+i*21;
-            string name=i==0?"Quest notes":speakers[i-1].Key;
-            if(name=="Stranger")name="???";
-            if(i==journalRow)Rim(new(41,y-3,100,18),"ffda79","644435");
-            TextAt(50,y,name,11,i==journalRow?"ffda79":"f5e4bf");
+        string Name(int i)=>i==0?"Quest notes":speakers[i-1].Key=="Stranger"?"???":speakers[i-1].Key;
+        var notes=visit.Notes;
+        var entries=speakers.Select(s=>s.Select(q=>q.Text).ToArray()).Prepend(notes).ToArray();
+        if(!reading){
+            TextAt(56,60,$"CHAPTER {visit.StoryChapter}    /    {visit.StoryName}",11,"ffdb99");
+            Ink(new(52,74,375,1),"71513f");
+            int first=WindowStart(journalRow,entries.Length,VisibleEntries);
+            for(int i=first;i<Math.Min(first+VisibleEntries,entries.Length);i++){
+                var r=NoteRect(i-first);
+                int y=r.Position.Y+5;
+                if(i==journalRow)Rim(r,"ca884c","54332b");
+                Ink(new(58,y+4,4,4),i==journalRow?"ffda79":"835434");
+                TextAt(70,y,Short(Name(i),87),11,"ffdb99");
+                TextAt(164,y,Short(entries[i][0],246));
+            }
+            ScrollMark(429,81,121,first,entries.Length,VisibleEntries);
+            TextAt(53,225,"Up / Down   Browse      A / Enter   Read      B   Inventory");
+            return;
         }
-        var entries=journalRow==0?visit.Notes:speakers[journalRow-1].Select(q=>q.Text);
-        int top=78;
-        if(journalRow>0){
-            var who=speakers[journalRow-1].Key;
-            Portrait(who,188,95,board);
-            TextAt(221,88,who=="Stranger"?"???":who.ToUpperInvariant(),11,"ffda79");
-            Ink(new(221,104,208,1),"71513f");
-            top=125;
+        if(journalRow>0)Portrait(speakers[journalRow-1].Key,78,97,board);
+        else ItemIcons.Draw(board,"map",78,97);
+        string title=Name(journalRow);
+        TextAt(116,61,Short(title,300),11,"ffda79");
+        Ink(new(116,75,304,1),"71513f");
+        var content=entries[journalRow].AsEnumerable();
+        if(Width(title)>300)content=content.Prepend(title);
+        var lines=content.SelectMany(entry=>Wrap(entry,292).Select((line,i)=>(line,first:i==0))).ToArray();
+        noteLimit=Math.Max(0,lines.Length-ReaderRows);
+        notePage=Math.Min(noteLimit,notePage);
+        int top=81;
+        foreach(var (line,first) in lines.Skip(notePage).Take(ReaderRows)){
+            if(first)Ink(new(116,top+4,4,4),"d9a15b");
+            TextAt(127,top,line);
+            top+=14;
         }
-        var lines=entries.SelectMany(entry=>Wrap(entry,255).Select((line,i)=>(line,first:i==0))).ToArray();
-        int rows=(208-top)/12;
-        notePages=Math.Max(1,(lines.Length+rows-1)/rows);
-        notePage=Math.Min(notePage,notePages-1);
-        foreach(var (line,first) in lines.Skip(rows*notePage).Take(rows)){
-            if(first)Ink(new(163,top+4,4,4),"d9a15b");
-            TextAt(174,top,line);
-            top+=12;
-        }
-        TextAt(40,225,notePages>1?$"Left / Right   Page {notePage+1} of {notePages}     Up / Down   Speaker":"D-pad   Browse      LB / RB   Tabs      B   Inventory");
+        ScrollMark(429,81,121,notePage,lines.Length,ReaderRows);
+        TextAt(53,225,noteLimit>0?"Up / Down   Scroll      Left / Right   Page      B   Back":"B / Backspace   Back");
     }
 
     Image areaMap;
@@ -149,6 +214,6 @@ public partial class Room
                 TextAt(335,185,"Willowbrook",11,"ffdb99");
             }
         }
-        TextAt(40,225,"LB / RB   Tabs      B   Inventory");
+        TextAt(53,225,"LB / RB   Tabs      B   Inventory");
     }
 }

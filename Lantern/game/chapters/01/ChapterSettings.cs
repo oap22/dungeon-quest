@@ -38,21 +38,40 @@ public partial class Room
         config.SetValue("play","deadZone",deadZone);
         notice=config.Save(SettingsFile)==Error.Ok?"":"Could not save settings";
     }
+    static Rect2I SettingRect(int index)=>new(82,66+index*33,316,27);
     void DrawSettings()
     {
-        string[] names={"Display","Master volume","Stick dead zone"};
-        string[] values={fullscreen?"Fullscreen":"Windowed",volume+"%",deadZone+"%"};
-        for(int i=0;i<names.Length;i++){
-            int y=74+i*42;
-            Rim(new(41,y-5,206,25),i==setting?"ffda79":"895234",i==setting?"644435":"241b21");
-            TextAt(50,y,names[i]);
-            TextAt(166,y,values[i],11,"ffdb99");
+        Rim(new(40,56,400,155),"805036","241b21");
+        if(guide){
+            string[] actions={"Walk","Interact / Confirm","Attack","Guard / Special","Aim","Potion","Cycle weapon","Move / Equip in bag","Change tab","Back","Pause / Resume"};
+            string[] pad={"Left stick","A","B or RT","LT / Y","Right stick","X","LB / RB","A / X","LB / RB","B","Menu"};
+            string[] keys={"WASD or arrows","E or Enter","Space","Shift / R","", "H","Q / F","Enter / E","Shift Tab / Tab","Backspace","Esc or I"};
+            TextAt(61,60,"CONTROLS",11,"ffda79");
+            TextAt(219,60,"CONTROLLER",11,"ffda79");
+            TextAt(320,60,"KEYBOARD",11,"ffda79");
+            Ink(new(57,74,366,1),"71513f");
+            for(int i=0;i<actions.Length;i++){
+                int y=76+i*12;
+                TextAt(61,y,actions[i]);
+                TextAt(219,y,pad[i],11,"ffdb99");
+                TextAt(320,y,keys[i]);
+            }
+            TextAt(53,225,"B / Backspace   Settings");
+            return;
         }
-        TextAt(45,196,notice);
-        Rim(new(255,64,183,143),"895234","241b21");
-        TextAt(266,72,"CONTROLLER GUIDE",11,"ffdb99");
-        string[] controls={"Left stick    Walk","A    Interact / Confirm","B    Back / Attack","RT    Attack   Y   Special","LT    Guard   RS    Aim","X    Equip in bag","LB / RB    Change tab","Menu    Pause / Resume"};
-        for(int i=0;i<controls.Length;i++)TextAt(266,89+14*i,controls[i]);
-        TextAt(40,225,"D-pad   Select / Adjust      LB / RB   Tabs      B   Inventory");
+        string[] names={"Display","Master volume","Stick dead zone","Controls guide"};
+        string[] values={fullscreen?"Fullscreen":"Windowed",volume+"%",deadZone+"%","Open"};
+        for(int i=0;i<names.Length;i++){
+            var r=SettingRect(i);
+            int y=r.Position.Y+7;
+            Rim(r,i==setting?"e9ab60":"674233",i==setting?"54332b":"302125");
+            TextAt(98,y,names[i]);
+            TextAt(320-Width(values[i])/2,y,values[i],11,"ffdb99");
+            for(int j=0;j<4;j++){
+                if(i!=3)Ink(new(268-j,y+3+j,1,7-2*j),"d49b5c");
+                Ink(new(372+j,y+3+j,1,7-2*j),"d49b5c");
+            }
+        }
+        TextAt(53,225,notice!=""?notice:"Up / Down   Select     Left / Right   Adjust     A   Open     B   Back");
     }
 }

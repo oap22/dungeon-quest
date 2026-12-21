@@ -114,6 +114,14 @@ public partial class Room
             _Input(new InputEventJoypadButton{Pressed=true,ButtonIndex=button});
             _Process(paused?.35:0);
         }
+        void Mouse(int x,int y,MouseButton button=MouseButton.Left){
+            _Input(new InputEventMouseButton{Position=new(x,y),Pressed=true,ButtonIndex=button});
+            _Process(0);
+        }
+        void PressKey(Key key){
+            _Input(new InputEventKey{Pressed=true,Keycode=key});
+            _Process(0);
+        }
         void Trigger(JoyAxis axis,float value)=>_Input(new InputEventJoypadMotion{Axis=axis,AxisValue=value});
         void CombatFrames(int count,V move=default,V aim=default){
             for(int i=0;i<count;i++){clock+=1f/60;StepPlayer(1f/60,move,aim);}
@@ -257,6 +265,14 @@ public partial class Room
         Button(JoyButton.Start);Button(JoyButton.RightShoulder);Button(JoyButton.DpadDown);Button(JoyButton.DpadDown);
         Check(paused && page==Page.Journal && journalRow==2,"speaker selection");
         Shot("unknown");
+        Button(JoyButton.A);Shot("reader");
+        Check(reading && journalRow==2,"open speaker");
+        Button(JoyButton.B);
+        Check(!reading && journalRow==2 && page==Page.Journal,"reader focus");
+        Mouse(100,90);
+        Check(reading && journalRow==0,"click notes");
+        Mouse(421,36);
+        Check(!reading && page==Page.Journal,"click back");
         Button(JoyButton.Start);
         Walk(600,300);Walk(240,300);Walk(240,350);Use("Door");
         Walk(544,236);Walk(711,236);Walk(90,330);Walk(191,330);Walk(191,288);
@@ -280,7 +296,8 @@ public partial class Room
         Check(visit.Selected==1,"horizontal shop choices");
         Button(JoyButton.DpadLeft);Tick(1,default,false);
         Check(visit.Selected==0,"return to loaf");
-        Tick(1,default,true);
+        Shot("counter");
+        Mouse(128,243);
         Check(visit.HandingBread && visit.Bread==1,"bakery handoff");
         Shot("bread-handoff");Finish();Leave();
         Check(visit.Heard.Count==4 && visit.Heard.Contains(Visit.Lead.Flour),"bakery clue recorded once");
@@ -290,7 +307,7 @@ public partial class Room
         Walk(586,350);Walk(385,350);Walk(385,524);Walk(209,524);Shop("General store",240,168);
         Tick(1,default,true);Shot("Oswin");
         Check(visit.Options.Length==3,"merchant options");
-        Tick(1,default,true);Finish();Check(!visit.Armed,"chat only");
+        Mouse(187,207);Finish();Check(!visit.Armed,"chat only");
         Tick(1,default,true);Button(JoyButton.DpadUp);Button(JoyButton.A);
         Check(!visit.Locked && !visit.Armed,"leave conversation");
         Tick(1,default,true);Button(JoyButton.DpadDown);Button(JoyButton.A);
@@ -329,6 +346,12 @@ public partial class Room
         Button(JoyButton.X);
         Check(visit.Armed && Items.Item(20)=="" && Items.Item(0)=="rusty-sword","loan survives unequip");
         Button(JoyButton.LeftShoulder);Shot("settings");
+        Mouse(360,177);Shot("guide");
+        Check(guide && setting==3,"click controls");
+        PressKey(Key.Backspace);
+        Check(!guide && setting==3 && page==Page.Settings,"guide focus");
+        PressKey(Key.Enter);Check(guide,"keyboard guide");
+        Button(JoyButton.B);Button(JoyButton.DpadDown);
         Button(JoyButton.A);Check(fullscreen,"fullscreen setting");Button(JoyButton.A);
         Button(JoyButton.DpadDown);Button(JoyButton.DpadLeft);Check(volume==95,"volume");
         Button(JoyButton.DpadRight);Button(JoyButton.DpadUp);
@@ -337,6 +360,10 @@ public partial class Room
         deadZone=20;ReadSettings();Check(deadZone==25,"persist settings");
         Button(JoyButton.LeftShoulder);Button(JoyButton.A);Shot("saves");
         Check(System.IO.File.Exists(SlotFile(0)),"manual save");
+        Mouse(320,190);Check(confirm==Operation.Save,"overwrite confirmation");
+        PressKey(Key.Backspace);Check(page==Page.Saves && confirm==Operation.None,"cancel overwrite");
+        Mouse(390,190);Check(confirm==Operation.Load,"load confirmation");
+        Button(JoyButton.B);Check(page==Page.Saves && confirm==Operation.None,"cancel load");
         Button(JoyButton.LeftShoulder);Shot("area");
         Button(JoyButton.LeftShoulder);Button(JoyButton.LeftShoulder);
         for(int i=0;i<5;i++)Button(JoyButton.DpadLeft);
@@ -568,15 +595,57 @@ public partial class Room
             Button(JoyButton.Start);
             Button(JoyButton.LeftShoulder);
             Check(page==Page.Chest,"settlement chest");
+            foreach(var tab in Tabs)Check(Width(tab.ToString())<=TabRect(tab).Size.X-6,"inn tab "+tab);
+            Check(40+Width("LB/RB")+4<=TabRect(Page.Inventory).Position.X,"shoulder hint gap");
+            Mouse(100,36);Check(page==Page.Inventory,"inn tab hit");
+            Button(JoyButton.LeftShoulder);
             Button(JoyButton.A);
             Check(visit.Progress.Chest.Count==1,"deposit");
             Button(JoyButton.DpadRight);Shot("inn-chest");
-            Button(JoyButton.A);
+            Mouse(273,92);
             Check(visit.Progress.Chest.Count==0,"withdraw");
+            var originalBag=(string[])Items.Slots.Clone();
+            for(int i=0;i<6;i++)Items.Slots[i]="crescent";
+            Button(JoyButton.DpadLeft);
+            for(int i=0;i<5;i++)Mouse(125,135,MouseButton.WheelDown);
+            Check(luggageRow==5,"chest scroll");
+            Shot("ui-chest-full");
+            Items.Slots=originalBag;
             Button(JoyButton.Start);
             Checkpoint(2);
             System.IO.File.Copy(ChapterFile(3),System.IO.Path.Combine(directory,"chapter-two.json"),true);
             CheckPeers(directory);
+            string postgame=System.IO.Path.Combine(directory,"postgame.json");
+            if(System.IO.File.Exists(postgame)){
+                var previous=visit;
+                visit=Visit.Resume(System.IO.File.ReadAllText(postgame));
+                Button(JoyButton.Start);Button(JoyButton.RightShoulder);Shot("ui-list");
+                PressKey(Key.Enter);Shot("ui-notes");
+                Check(reading && noteLimit>0,"long journal");
+                Mouse(190,110,MouseButton.WheelDown);
+                Check(notePage==1,"wheel scroll");
+                for(int i=0;i<20;i++)Button(JoyButton.DpadDown);
+                Check(notePage==noteLimit,"last journal line");Shot("ui-notes-end");
+                PressKey(Key.Escape);Check(!reading && paused,"keyboard back");
+                Button(JoyButton.Start);
+                visit=previous;
+            }
+            foreach(string item in new[]{"crescent","greatshield","winter","potion","lantern","armor","adventurer"}){
+                Check(Width(Inventory.Name(item))<=150 && Width("Moving "+Inventory.Name(item))<=189,"item name "+item);
+                Check(Wrap(Description(item),189).Count<=2,"description "+item);
+            }
+            Check(Width("Remove shield or 2H weapon first")<=189,"conflict notice");
+            string token=new string('W',600);
+            var split=Wrap(token,234);
+            Check(split.All(line=>line.Length>0 && Width(line)<=234) && string.Concat(split)==token,"unbroken word");
+            var replies=Enumerable.Range(0,12).Select(i=>new Visit.Reply(i==11?token:"Reply "+i,"")).ToArray();
+            DrawSpeech(token,token,replies,11,false);
+            Check(moreSpeech && answers.Count==0 && speechBounds.Position.Y>0,"read before choosing");
+            Check(frame.SavePng(directory+"/ui-long.png")==Error.Ok,"long speech capture");
+            DrawSpeech("Keeper","Choose",replies,11,false);
+            Check(moreChoice && answers.Count==ChoiceRows && answers.All(a=>a.index==11 && speechBounds.Encloses(a.rect)),"long selected choice");
+            Check(frame.SavePng(directory+"/ui-choice.png")==Error.Ok,"choice capture");
+            GD.Print("PASS measured UI, reader, guide, mouse, keyboard, controller and overflow");
             GD.Print("PASS drawbridge, crossroads, Mossroad and Elderhollow autosave");
         }else{
             Check(visit.Map==Visit.Place.Bridge && visit.CanSave,"prefix endpoint");

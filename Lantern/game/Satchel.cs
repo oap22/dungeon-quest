@@ -12,7 +12,15 @@ public abstract partial class SatchelScreen
     protected enum Page { Inventory, Saves, Map, Journal, Settings, Chest }
     protected Page page;
     bool onSaves => page == Page.Saves;
-    protected Rect2I TabRect(Page tab) => Tabs.Length==3 ? new(108 + (int)tab * 89,25,86,24) : Tabs.Length==6 ? new(72+Array.IndexOf(Tabs,tab)*55,25,53,24) : new(84+Array.IndexOf(Tabs,tab)*63,25,61,24);
+    protected Rect2I TabRect(Page tab)
+    {
+        int i=Array.IndexOf(Tabs,tab);
+        if(Tabs.Length==3)return new(108+i*89,25,86,24);
+        if(Tabs.Length==5)return new(84+i*63,25,61,24);
+        // Give Inventory and Settings the space saved by Map.
+        int[] edges={76,136,190,232,282,342,400};
+        return new(edges[i],25,edges[i+1]-edges[i]-2,24);
+    }
     protected string notice = "";
     readonly List<Label> captions = new();
     int used;
@@ -37,7 +45,7 @@ public abstract partial class SatchelScreen
             try
             {
                 savedGear[i] = Preview(path);
-                dates[i] = File.GetLastWriteTime(path).ToString("MMM d  HH:mm");
+                dates[i] = File.GetLastWriteTime(path).ToString("MMM d  HH:mm", System.Globalization.CultureInfo.InvariantCulture);
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
             {
@@ -59,6 +67,7 @@ public abstract partial class SatchelScreen
     protected void SelectPage(Page target)
     {
         if (page == target) return;
+        BackExtra();
         page = target;
         heldSlot = -1; confirm = Operation.None; notice = "";
         if (onSaves) RefreshSlots();
@@ -128,14 +137,20 @@ public abstract partial class SatchelScreen
         else if (dx < 0 && cursor % 5 == 0) cursor = 22;
         else cursor = (cursor + dx + dy * 5 + 20) % 20;
     }
+    protected virtual bool BackExtra()=>false;
+    protected virtual void ClickExtra(Vector2I p) {}
+    void MenuBack()
+    {
+        if (confirm != Operation.None || heldSlot >= 0) { confirm = Operation.None; heldSlot = -1; notice = ""; }
+        else if (BackExtra()) return;
+        else if (page != Page.Inventory) SelectPage(Page.Inventory);
+        else Pause(false);
+    }
     protected void MenuInput(InputEvent e)
     {
         bool KeyDown(Key k) => e is InputEventKey key && key.Pressed && !key.Echo && key.Keycode == k;
         if (Button(e, JoyButton.B, Key.Backspace))
-        {
-            if (confirm != Operation.None || heldSlot >= 0) { confirm = Operation.None; heldSlot = -1; notice = ""; }
-            else if (page != Page.Inventory) SelectPage(Page.Inventory); else Pause(false);
-        }
+            MenuBack();
         else if (Button(e, JoyButton.LeftShoulder, Key.F) || (KeyDown(Key.Tab) && e is InputEventKey { ShiftPressed: true })) Flip(-1);
         else if (Button(e, JoyButton.RightShoulder, Key.Tab)) Flip();
         else if (Button(e, JoyButton.DpadRight, Key.Right) || KeyDown(Key.D)) Navigate(1, 0);
@@ -144,7 +159,7 @@ public abstract partial class SatchelScreen
         else if (Button(e, JoyButton.DpadUp, Key.Up) || KeyDown(Key.W)) Navigate(0, -1);
         else if (Button(e, JoyButton.A, Key.Enter) || KeyDown(Key.Space))
         {
-            if(page==Page.Chest) BrowseExtra(0,0); else if (page==Page.Settings) BrowseExtra(1,0); else if (onSaves) StateAction(Operation.Save); else if (page == Page.Inventory) SelectCell(false);
+            if(page is Page.Chest or Page.Journal) BrowseExtra(0,0); else if (page==Page.Settings) BrowseExtra(1,0); else if (onSaves) StateAction(Operation.Save); else if (page == Page.Inventory) SelectCell(false);
         }
         else if (Button(e, JoyButton.X, Key.E))
         {
@@ -165,12 +180,14 @@ public abstract partial class SatchelScreen
             var p = (Vector2I)m.Position - new Vector2I(0, boardY);
             bool click = e is InputEventMouseButton b && b.Pressed && b.ButtonIndex == MouseButton.Left;
             bool right = e is InputEventMouseButton r && r.Pressed && r.ButtonIndex == MouseButton.Right;
-            if (click && CloseButton.HasPoint(p)) Pause(false);
+            if (e is InputEventMouseButton {Pressed:true, ButtonIndex:MouseButton.WheelUp or MouseButton.WheelDown} wheel)
+                Navigate(0,wheel.ButtonIndex==MouseButton.WheelUp?-1:1);
+            else if (click && CloseButton.HasPoint(p) || right && page!=Page.Inventory) MenuBack();
             else if (click && p.Y >= 25 && p.Y < 49)
             {
                 foreach (var tab in Tabs) if (TabRect(tab).HasPoint(p)) SelectPage(tab);
             }
-            else if (page is Page.Map or Page.Journal or Page.Settings or Page.Chest) return;
+            else if (page is Page.Map or Page.Journal or Page.Settings or Page.Chest) { if(click)ClickExtra(p); }
             else if (onSaves)
             {
                 if (click && SaveButton.HasPoint(p)) StateAction(Operation.Save);
