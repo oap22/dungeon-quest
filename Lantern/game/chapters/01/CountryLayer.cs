@@ -10,7 +10,7 @@ public partial class Room
     partial void DrawPassage();
     CountryLayer section;
     int sectionNumber;
-    string landscapeName;
+    (string Area, string[] Victories, bool Blessed, bool CastleOpen) landscapeState;
     Image landscape;
     void DrawCountry()
     {
@@ -22,12 +22,15 @@ public partial class Room
             section=GD.Load<PackedScene>(scene).Instantiate<CountryLayer>();
             AddChild(section);
             sectionNumber=district.Chapter;
-            landscapeName=null;
+            landscapeState=default;
         }
-        if(landscapeName!=visit.Progress.Area){
+        // A victory replaces the array. The scenery can change even while the camera stays in town.
+        var progress=visit.Progress;
+        var state=(progress.Area,progress.Victories,progress.Blessed,progress.CastleOpen);
+        if(landscapeState!=state){
             landscape?.Dispose();
             landscape=section.Terrain(visit,art["tree"],art["meadow"]);
-            landscapeName=visit.Progress.Area;
+            landscapeState=state;
         }
         frame.BlitRect(landscape,new(cx,cy,480,270),Vector2I.Zero);
         if(visit.Progress.Area=="crossroads"){
