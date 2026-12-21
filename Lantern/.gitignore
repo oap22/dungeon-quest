@@ -1,0 +1,7 @@
+runtime
+.local/
+game/.godot/
+shots/
+checks/bin/
+checks/obj/
+*.log

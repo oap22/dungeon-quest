@@ -1,0 +1,67 @@
+using System;
+using System.Numerics;
+void Check(bool ok) { if (!ok) throw new Exception("Movement check failed"); }
+for (int i=0;i<8;i++) {
+    var s=new StreetRun();
+    var d=new Vector2(MathF.Cos(i*MathF.PI/4),MathF.Sin(i*MathF.PI/4));
+    var start=s.Feet;
+    s.Step(d,false,1f/60);
+    Check(s.Feet==start && s.Facing==i);
+    for(int j=0;j<15;j++) s.Step(d,false,1f/60);
+    float expected = i%2==0 ? 22.75f : 19.3375f;
+    Check(Math.Abs(s.Travel-expected)<.01);
+    Check(Vector2.Distance(s.Feet,start+d*expected)<.01);
+    s.Step(Vector2.Zero,false,1f/60);
+    Check(!s.Moving && s.Facing==i);
+}
+var game=new StreetRun();
+void Walk(int x, int y, int ticks) {for(int j=0;j<ticks;j++) game.Step(new(x,y),false,1f/60);}
+void Use()=>game.Step(Vector2.Zero,true,1f/60);
+Walk(1,0,520); Use(); Check(!game.Open && game.Feet.X<473 && !game.Moving);
+Walk(-1,0,238); Use(); Use(); Check(game.HasKey);
+Walk(1,0,480); Use(); Check(game.Open && !game.HasKey);
+Walk(1,0,120); Check(game.Won);
+Console.WriteLine("8 taps, 8 holds, directional travel, release, wall, chest, gate and flag passed");
+
+var turn=new StreetRun();
+void Tick(Vector2 dir) => turn.Step(dir,false,1f/60);
+for(int j=0;j<5;j++) Tick(Vector2.UnitX);
+var before=turn.Feet;
+Tick(-Vector2.UnitY);
+Check(turn.Feet.X>before.X && turn.Feet.Y<before.Y && turn.Facing==7);
+for(int j=0;j<3;j++) Tick(-Vector2.UnitY);
+Check(turn.Facing==6);
+float x=turn.Feet.X;
+for(int j=0;j<8;j++) Tick(Vector2.UnitY);
+Check(Math.Abs(turn.Feet.X-x)<.001 && turn.Facing==2);
+Tick(Vector2.Zero);
+before=turn.Feet;
+for(int j=0;j<10;j++) Tick(new Vector2(.1f,.1f));
+Check(turn.Feet==before);
+Console.WriteLine("Cardinals travel 22.75 and diagonals 19.3375 screen pixels in 13 moving ticks. Turn, reversal, neutral passed.");
+foreach (float rate in new[]{.7f,1f,1.8f}) {
+    game=new StreetRun { Rate=rate };
+    Walk(1,0,600);
+    Check(game.Feet.X<473 && !game.Moving);
+    for(int i=0;i<600 && game.Feet.X>60;i++) Walk(-1,0,1);
+    Use();
+    Check(game.HasKey);
+    Walk(1,0,600);
+    Use();
+    Check(game.Open);
+    Walk(1,0,160);
+    Check(game.Won);
+}
+Console.WriteLine("Key and flag route passed at minimum, default and maximum speeds.");
+
+foreach(float rate in new[]{.7f,1f,1.8f}) {
+    foreach(var (direction,speed) in new[]{
+        (Vector2.UnitX,105f),(Vector2.One,89.25f),
+        (new Vector2(.9238795f,.3826834f),97.125f)}) {
+        var s=new StreetRun{Rate=rate};
+        var origin=s.Feet;
+        for(int j=0;j<13;j++) s.Step(direction,false,1f/60);
+        Check(Math.Abs(Vector2.Distance(s.Feet,origin)-speed*rate/6)<.001);
+    }
+}
+Console.WriteLine("Axis, two-button diagonal and intermediate stick pace verified at three rates.");
