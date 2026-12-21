@@ -323,9 +323,16 @@ public partial class Room
             Pool(490,166,26,22,.8f);Pool(600,166,26,22,.8f);
             Pool(108,146,42,34,1);Pool(362,146,42,34,1);
         }else{
-            Pool(193,280,52,18,1);Pool(190,244,74,30,.8f);
-            Pool(545,240,50,28,.7f);Pool(584,276,42,15,.7f);
-            Pool(228,512,50,16,.9f);Pool(210,474,74,28,.7f);
+            Pool(193,284,58,22,1.6f);Pool(190,244,74,30,.9f);Pool(154,196,22,16,.9f);
+            Pool(540,240,54,28,.9f);Pool(584,280,46,18,1.2f);Pool(517,190,24,16,.9f);
+            Pool(222,516,58,18,1.5f);Pool(210,474,74,28,1);Pool(187,433,18,14,.8f);Pool(240,433,18,14,.8f);
+            foreach(int side in new[]{0,1}){
+                // A lantern hangs from each market awning.
+                int x=573+side*160,y=404-side*14;
+                Pool(x-34,y+38,50,17,1.3f);Pool(x,y,24,20,1.1f);
+                Box(x-1-cx,y-9-cy,1,5,"2f2234");Box(x-3-cx,y-4-cy,6,8,"3a2a30");
+                Box(x-2-cx,y-3-cy,4,6,"ffc25e");Box(x-1-cx,y-2-cy,2,3,"fff3b8");
+            }
         }
     }
     void Well(int x,int y)

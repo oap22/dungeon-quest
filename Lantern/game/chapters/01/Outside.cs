@@ -202,8 +202,13 @@ public partial class Room
                 }
                 Person("Bram","02",453,254-(visit.Credits?lift:0));
                 if(stage<=2 || stage==5){
-                    Box(560-cx,224-cy,14,15,"815239");Box(560-cx,227-cy,14,2,"c3ac78");
-                    Oval(567-cx,224-cy,7,3,"91cfe0");
+                    // Bram's rain bucket: staves, two hoops and a bright surface.
+                    int x=567-cx,y=239-cy;
+                    frame.Contact(x+3,y,10,3,.45f);
+                    Box(x-7,y-14,14,14,"4a2f2b");Oval(x,y,6,2,"4a2f2b");
+                    for(int i=0;i<6;i++)Box(x-6+i*2,y-13,2,14,i<2?"b07a4a":i<4?"8f5d39":"6b4430");
+                    Box(x-7,y-10,14,2,"8d8a86");Box(x-7,y-4,14,2,"6b686c");Box(x-7,y-10,5,1,"d0ccbc");
+                    Oval(x,y-14,7,3,"5b3a2c");Oval(x,y-14,6,2,"5fa3b4");Box(x-4,y-15,4,1,"cfeef0");
                 }
             }else if(visit.AldrenFallen){
                 lift=(int)(16*Math.Max(0,Math.Sin(clock*4)));
@@ -260,18 +265,26 @@ public partial class Room
             }
         }
         Trees(true,bridge);
-        Evening();
+        Evening();Corners();
         VillageWeatherDetails(bridge);
         if(visit.Map==Visit.Place.Green)GreenLifeDetails();
         Sprinkle(bridge);
     }
     // Each fallen guardian brings a deeper blue evening until the blessing.
+    (float Red,float Green,float Blue) Sky()
+    {
+        if(visit.Progress.Blessed)return (1.05f,1.02f,.94f);
+        float t=Math.Min(1,visit.Fallen/7f);
+        return (.97f-.41f*t,.97f-.33f*t,1-.08f*t);
+    }
     void Evening()
     {
-        if(visit.Progress.Blessed){frame.Grade(1.05f,1.02f,.94f);return;}
-        float t=Math.Min(1,visit.Fallen/7f);
-        frame.Grade(.97f-.41f*t,.97f-.33f*t,1-.08f*t);
-        if(t>0)frame.Vignette(.3f+.3f*t);
+        var (red,green,blue)=Sky();
+        frame.Grade(red,green,blue);
+    }
+    void Corners()
+    {
+        if(visit.Fallen>0 && !visit.Progress.Blessed)frame.Vignette(.3f+Math.Min(.3f,visit.Fallen*.043f));
     }
     void Sprinkle(bool bridge)
     {
