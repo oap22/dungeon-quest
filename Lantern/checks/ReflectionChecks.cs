@@ -12,9 +12,16 @@ static class ReflectionChecks
 
     static Vector2 Aim(int facing) => new(MathF.Cos(facing * MathF.PI / 4), MathF.Sin(facing * MathF.PI / 4));
 
-    static void CheckFlight()
+    static StreetRun GuardedGallery()
     {
         var room = StreetRun.Gallery();
+        room.GuardHeld = true;
+        return room;
+    }
+
+    static void CheckFlight()
+    {
+        var room = GuardedGallery();
         var gear = new Inventory();
         gear.Equip(1);
         room.Fight.FlightSeed = 14;
@@ -43,6 +50,7 @@ static class ReflectionChecks
         {
             SaveGame.Write(file, new(room, gear, false, 0, 0));
             var saved = SaveGame.Read(file);
+            saved.Run.GuardHeld = true;
             for (int i = 0; i < 120; i++)
             {
                 room.Step(Vector2.Zero, false, Dt, gear);
@@ -65,7 +73,7 @@ static class ReflectionChecks
         int pauses = 0, moving = 0, drifts = 0;
         for (int seed = 0; seed < 64; seed++)
         {
-            var room = StreetRun.Gallery();
+            var room = GuardedGallery();
             var fight = room.Fight;
             fight.FlightSeed = seed;
             var wing = fight.Foes[0];
@@ -110,7 +118,7 @@ static class ReflectionChecks
             for (int facing = 0; facing < 8; facing++)
                 for (int offset = -1; offset <= 1; offset++)
                 {
-                    var hero = StreetRun.Gallery();
+                    var hero = GuardedGallery();
                     var direction = Aim(facing + offset);
                     hero.Fight.Shot = new Bolt { Position = hero.Feet + direction * 15, Direction = -direction };
                     hero.Step(Aim(facing), false, Dt, gear);
@@ -118,7 +126,7 @@ static class ReflectionChecks
                     Check(hero.Hearts == 3 && shot?.ReturnDamage == damage &&
                         Vector2.Distance(shot.Direction, Aim(facing)) < .00001f, $"aim {facing}, offset {offset}");
                 }
-            var room = StreetRun.Gallery();
+            var room = GuardedGallery();
             for (int i = 0; i < 180; i++) room.Step(Vector2.Zero, false, Dt, gear);
             Check(room.Fight.Shot?.Reflected == true, "actual launch");
             string file = Path.GetTempFileName();
@@ -127,6 +135,7 @@ static class ReflectionChecks
                 gear.Equip(slot == 1 ? 2 : 1);
                 SaveGame.Write(file, new(room, gear, false, 0, 0));
                 var saved = SaveGame.Read(file);
+                saved.Run.GuardHeld = true;
                 Check(saved.Run.Fight.Gallery && saved.Run.Fight.Shot.Position == room.Fight.Shot.Position, "mid-flight resume");
                 for (int i = 0; i < 100; i++) saved.Run.Step(Vector2.Zero, false, Dt, saved.Gear);
                 Check(saved.Run.Fight.Foes[0].Life == 6 - damage && saved.Run.Hearts == 3, "locked return damage");
@@ -147,10 +156,16 @@ static class ReflectionChecks
         }
         var oak = new Inventory();
         oak.Equip(1);
-        var miss = StreetRun.Gallery();
-        for (int i = 0; i < 240; i++) miss.Step(i == 150 ? Aim(7) : Vector2.Zero, false, Dt, oak);
+        var miss = GuardedGallery();
+        // Observe just the first return. A fast next lane may already fire by frame 240.
+        for (int i = 0; i < 170; i++) miss.Step(i == 150 ? Aim(7) : Vector2.Zero, false, Dt, oak);
+        Check(miss.Fight.Shot?.Reflected == true, "angled return launched");
+        for (int i = 0; i < 70 && miss.Fight.Shot != null; i++) miss.Step(Vector2.Zero, false, Dt, oak);
         Check(miss.Fight.Shot == null && miss.Hearts == 3 && miss.Fight.Foes[0].Life == 6, "angled return misses");
-        var unguarded = StreetRun.Gallery();
+        var lowered = StreetRun.Gallery();
+        for (int i = 0; i < 180; i++) lowered.Step(Vector2.Zero, false, Dt, oak);
+        Check(lowered.Hearts == 2 && !lowered.Fight.Blocked, "equipped shield requires guard");
+        var unguarded = GuardedGallery();
         var empty = new Inventory();
         for (int i = 0; i < 180; i++) unguarded.Step(Vector2.Zero, false, Dt, empty);
         Check(unguarded.Hearts == 2 && unguarded.Fight.Shot == null, "unblocked shot");

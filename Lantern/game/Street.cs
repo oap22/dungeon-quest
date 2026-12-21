@@ -94,16 +94,45 @@ public partial class Street : Node2D
     static bool Button(InputEvent e, JoyButton pad, Key key) =>
         e is InputEventJoypadButton j && j.Pressed && j.ButtonIndex == pad ||
         e is InputEventKey k && k.Pressed && !k.Echo && k.Keycode == key;
+    bool attackDown, guardDown;
+    public override void _Notification(int what)
+    {
+        if (what == NotificationApplicationFocusOut) attackDown = guardDown = false;
+    }
+    // Separate press/release thresholds keep analog trigger noise from repeating attacks.
+    static bool TriggerDown(float value, bool held) => value >= (held ? .25f : .55f);
+
     public override void _Input(InputEvent e)
     {
+        if (e is InputEventJoypadMotion { Axis: JoyAxis.TriggerLeft } guard)
+        {
+            guardDown = TriggerDown(guard.AxisValue, guardDown);
+            return;
+        }
+        if (e is InputEventJoypadMotion { Axis: JoyAxis.TriggerRight } trigger)
+        {
+            bool down = TriggerDown(trigger.AxisValue, attackDown);
+            if (down && !attackDown && !paused) run.Swing(gear);
+            attackDown = down;
+            return;
+        }
         if (Button(e, JoyButton.Start, Key.Escape)) { Pause(!paused || closing); return; }
         if (paused) { if (!closing) MenuInput(e); return; }
         if (Button(e, JoyButton.B, Key.Space)) run.Swing(gear);
         if (Button(e, JoyButton.Back, Key.Tab)) switchMap = true;
         if (Button(e, JoyButton.Y, Key.R)) restart = true;
-        if (Button(e, JoyButton.X, Key.T)) rain = !rain;
-        if (Button(e, JoyButton.LeftShoulder, Key.Minus)) rate = Math.Max(.7f, rate - .1f);
-        if (Button(e, JoyButton.RightShoulder, Key.Equal)) rate = Math.Min(1.8f, rate + .1f);
+        if (Button(e, JoyButton.X, Key.H)) run.Heal(gear);
+        if (run.SwingTime == 0 && run.Hearts > 0)
+        {
+            if (Button(e, JoyButton.LeftShoulder, Key.Q)) gear.CycleWeapon(-1);
+            if (Button(e, JoyButton.RightShoulder, Key.F)) gear.CycleWeapon(1);
+        }
+        if (e is InputEventKey { Pressed: true, Echo: false } key)
+        {
+            if (key.Keycode == Key.T) rain = !rain;
+            if (key.Keycode == Key.Minus) rate = Math.Max(.7f, rate - .1f);
+            if (key.Keycode == Key.Equal) rate = Math.Min(1.8f, rate + .1f);
+        }
         if (!paused && Button(e, JoyButton.A, Key.E)) interact = true;
     }
     readonly StickFilter stickFilter = new();
@@ -148,6 +177,7 @@ public partial class Street : Node2D
             Follow(1);
             switchMap = restart = paused = interact = false;
         }
+        run.GuardHeld = guardDown || Input.IsKeyPressed(Key.Shift);
         run.Rate = rate;
         run.Step(ReadDirection(), interact, (float)dt, gear);
         interact = false;
@@ -159,15 +189,17 @@ public partial class Street : Node2D
         {
             string destination = run.Fight.Gallery ? "Town" : "Gallery";
             help.Text = Input.GetConnectedJoypads().Count > 0
-                ? $"B Swing    Menu Pack    Y Retry    View {destination}"
-                : $"Space Swing    Esc Pack    R Retry    Tab {destination}";
+                ? $"LT Guard  RT Attack  LB/RB Weapon  X Heal  View {destination}"
+                : $"Shift Guard  Space Attack  Q/F Weapon  H Heal  Tab {destination}";
             if (run.Fight.Gallery && gear.Item(Inventory.ShieldSlot) == "" && run.Hearts > 0 && !run.Fight.Cleared)
                 status.Text = "Gloam Gallery   ·   Equip a shield to reflect shots";
             else if (!run.Fight.Gallery && gear.Item(Inventory.WeaponSlot) == "" && run.Hearts > 0 && !run.Fight.Cleared)
                 status.Text = "Equip a weapon in the pack";
             return;
         }
-        help.Text = $"{(Input.GetConnectedJoypads().Count > 0 ? "B Swing   Menu Pack   Y retry   X rain   LB/RB" : "Space Swing   Esc Pack   R retry   T rain   −/+")}  speed {rate:P0}    View / Tab   {(run.Village == null ? "Vault" : "V5")}";
+        help.Text = Input.GetConnectedJoypads().Count > 0
+            ? "A Talk  LT Guard  RT Attack  LB/RB Weapon  X Heal  Menu Pack  View Map"
+            : $"E Talk  Shift Guard  Space Attack  Esc Pack  Tab Map  −/+ {rate:P0}";
     }
     void Box(int x, int y, int w, int h, string color)
     {
@@ -234,11 +266,32 @@ public partial class Street : Node2D
         Weather(offset);
         DrawHud();
     }
+    void CaptureStance(string output)
+    {
+        gear = new Inventory();
+        gear.Equip(1);
+        run = StreetRun.Gallery();
+        run.Fight.Foes[0].Life = 0;
+        for (int i = 0; i < 180; i++)
+        {
+            run.GuardHeld = i is >= 24 and < 145;
+            V movement = i == 1 ? V.UnitY : i is >= 57 and < 110 ? V.UnitX : V.Zero;
+            if (i == 112) run.Swing(gear);
+            run.Step(movement, false, 1f / 60, gear);
+            if (i % 3 != 0) continue;
+            Render();
+            using var crop = frame.GetRegion(new Rect2I(75, 83, 160, 90));
+            crop.Resize(640, 360, Image.Interpolation.Nearest);
+            crop.SavePng(System.IO.Path.Combine(output, $"stance{i}.png"));
+        }
+    }
+
     void CaptureGuards(string output)
     {
         foreach (var (slot, name) in new[] { (-1, "direct"), (2, "buckler"), (1, "oak") })
         {
             run = StreetRun.Dungeon();
+            run.GuardHeld = true;
             run.Fight.Foes[0].Enemy = run.Feet + new V(31, 0);
             gear = new Inventory();
             if (slot >= 0) gear.Equip(slot);
@@ -257,6 +310,7 @@ public partial class Street : Node2D
     void CaptureDuel(string output, bool axe)
     {
         run = StreetRun.Dungeon();
+        run.GuardHeld = true;
         run.Fight.Foes = new[] { new Foe { Enemy = run.Feet + new V(31, 0), Life = 3 } };
         gear = new Inventory();
         gear.Equip(1);
@@ -345,9 +399,10 @@ public partial class Street : Node2D
         _Input(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Pressed = true });
         _PhysicsProcess(1.0 / 60);
         if (run.Village != null) throw new Exception("Map switch");
-        foreach (var button in new[] { JoyButton.A, JoyButton.Y, JoyButton.X, JoyButton.RightShoulder })
+        CheckCombatInput();
+        foreach (var button in new[] { JoyButton.A, JoyButton.Y })
             _Input(new InputEventJoypadButton { ButtonIndex = button, Pressed = true });
-        if (!interact || !restart || rain || paused || rate < 1.09f) throw new Exception("Xbox buttons");
+        if (!interact || !restart || paused) throw new Exception("Xbox buttons");
         _PhysicsProcess(1.0 / 60);
         void Walk(int dir, int count)
         {
@@ -367,6 +422,9 @@ public partial class Street : Node2D
         _PhysicsProcess(1.0 / 60);
         gear = new Inventory();
         gear.Equip(1);
+        Trigger(JoyAxis.TriggerLeft, 1);
+        _PhysicsProcess(1.0 / 60);
+        if (!run.Guarding(gear)) throw new Exception("LT guard");
         if (run.Fight == null || camera != 0 || cameraY != 0) throw new Exception("Vault entry");
         string proof = OS.GetEnvironment("LANTERN_VAULT");
         for (int i = 0; i < 2400 && !run.Fight.Cleared; i++)
@@ -375,7 +433,10 @@ public partial class Street : Node2D
             var delta = target.Enemy - run.Feet;
             bool danger = Array.Exists(run.Fight.Foes, c => c.Life > 0 && c.Attack > Encounter.Recovery && c.Attack < Encounter.Recovery + .38f);
             if (!danger && delta.Length() <= 35 && run.SwingTime <= 0)
-                _Input(new InputEventJoypadButton { ButtonIndex = JoyButton.B, Pressed = true });
+            {
+                Trigger(JoyAxis.TriggerRight, 1);
+                Trigger(JoyAxis.TriggerRight, 0);
+            }
             run.Step(delta.Length() > 28 ? V.Normalize(delta) : V.Zero, false, 1f / 60, gear);
             if (run.Hearts == 0) throw new Exception($"Vault defeat at {i}");
             if (proof != "" && i % 3 == 0)
@@ -392,6 +453,7 @@ public partial class Street : Node2D
             frame.SavePng(System.IO.Path.Combine(proof, "vaultClear.png"));
             CaptureDuel(proof, false);
             CaptureDuel(proof, true);
+            CaptureStance(proof);
             CaptureGuards(proof);
         }
         _Input(new InputEventJoypadButton { ButtonIndex = JoyButton.Y, Pressed = true });
@@ -410,6 +472,7 @@ public partial class Street : Node2D
             var wing = run.Fight.Foes[0];
             if (wing.Life < EnemyStats.Gloamwing.Health && run.Fight.Shot == null)
             {
+                run.GuardHeld = false; // Sprint to the new lane, then hold LT again.
                 V input = run.Feet.Y > wing.Enemy.Y + 2 ? -V.UnitY : V.UnitX;
                 run.Step(input, false, 1f / 60, gear);
                 Render();
@@ -427,7 +490,7 @@ public partial class Street : Node2D
         _Input(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Pressed = true });
         _PhysicsProcess(1.0 / 60);
         if (run.Village == null) throw new Exception("Town return");
-        GD.Print("PASS Xbox View enters fixed vault, B defeats Mudbell");
+        GD.Print("PASS Xbox View enters fixed vault, RT defeats Mudbell");
         GetTree().Quit();
     }
 }

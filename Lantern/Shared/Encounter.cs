@@ -210,7 +210,7 @@ public sealed class Encounter
     {
         if (Impact > 0 || hero.Hearts == 0) return false;
         string shield = gear.Item(Inventory.ShieldSlot);
-        Blocked = hero.SwingTime == 0 && shield != "" && InArc(towardSource, hero.Facing, .7071067f);
+        Blocked = hero.Guarding(gear) && InArc(towardSource, hero.Facing, .7071067f);
         float fraction = !Blocked ? 1 : kind == AttackKind.Projectile ? 0 :
             shield == "shield" ? .125f : .25f;
         Impact = ProtectionSeconds;

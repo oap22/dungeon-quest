@@ -7,6 +7,7 @@ static class CombatChecks
     static StreetRun Solo()
     {
         var hero = StreetRun.Dungeon();
+        hero.GuardHeld = true;
         hero.Fight.Foes = new[] { new Foe { Enemy = new(353, 153), Life = 3 } };
         return hero;
     }
@@ -34,6 +35,19 @@ static class CombatChecks
         Tick(180); Check(hero.Hearts == 0, "defeat");
         Tick(100); Check(hero.Hearts == 3 && hero.Feet == Encounter.Entrance, "respawn");
         gear.Equip(1);
+        float Travel(bool held, Inventory equipment)
+        {
+            var walker = new StreetRun();
+            walker.GuardHeld = held;
+            for (int i = 0; i < 30; i++) walker.Step(Vector2.UnitX, false, dt, equipment);
+            return walker.Travel;
+        }
+        float normal = Travel(false, gear);
+        Check(Math.Abs(Travel(true, gear) - normal * StreetRun.GuardSpeed) < .001f, "hunker pace");
+        Check(Travel(true, new Inventory()) == normal, "no slowdown with empty shield slot");
+        hero = StreetRun.Dungeon();
+        hero.Fight.ResolveHit(hero, gear, Vector2.UnitX, Encounter.AttackKind.Melee, 1);
+        Check(hero.Hearts == 2 && !hero.Fight.Blocked, "no passive melee guard");
         hero = Solo();
         Tick(300); Check(hero.Hearts == 2.875f && hero.Feet.X < 124, "shield push");
         Check(Encounter.InArc(new(1, -1), 6, .7071067f) && !Encounter.InArc(new(1.01f, -1), 6, .7071067f), "shield edge");
@@ -81,6 +95,7 @@ static class CombatChecks
         foreach (bool axe in new[] { false, true })
         {
             hero = StreetRun.Dungeon();
+            hero.GuardHeld = true;
             gear = new Inventory();
             if (axe) gear.Equip(0);
             var group = hero.Fight.Foes;
@@ -98,6 +113,7 @@ static class CombatChecks
             gear = new Inventory();
             if (slot >= 0) gear.Equip(slot);
             hero = StreetRun.Dungeon();
+            hero.GuardHeld = true;
             void Strike(Foe c)
             {
                 c.Enemy = hero.Feet + new Vector2(30, 0);
@@ -119,6 +135,7 @@ static class CombatChecks
                 Check(loaded.Fight.Foes.Length == 3 && loaded.Fight.PushTime == hero.Fight.PushTime &&
                     loaded.Fight.Impact == hero.Fight.Impact && loaded.Fight.Foes[1].Attack == group[1].Attack, "saved pack");
                 hero = loaded;
+                hero.GuardHeld = true;
             }
             finally { File.Delete(path); }
             Tick(10);
@@ -134,21 +151,25 @@ static class CombatChecks
             gear = new Inventory();
             gear.Equip(slot);
             hero = StreetRun.Dungeon();
+            hero.GuardHeld = true;
             hero.Fight.ResolveHit(hero, gear, Vector2.UnitX, Encounter.AttackKind.Projectile, 2);
             Check(hero.Fight.Blocked && hero.Hearts == 3, "projectile immunity");
             hero = StreetRun.Dungeon();
+            hero.GuardHeld = true;
             hero.Fight.ResolveHit(hero, gear, -Vector2.UnitX, Encounter.AttackKind.Projectile, 2);
             Check(!hero.Fight.Blocked && hero.Hearts == 1, "rear shot");
             hero = StreetRun.Dungeon();
+            hero.GuardHeld = true;
             hero.Fight.ResolveHit(hero, gear, Vector2.UnitX, Encounter.AttackKind.Melee, 2);
             Check(hero.Hearts == (slot == 1 ? 2.75f : 2.5f), "proportional guard");
             hero = StreetRun.Dungeon();
+            hero.GuardHeld = true;
             for (int i = 0; i < (slot == 1 ? 24 : 12); i++)
             {
                 hero.Fight.Impact = 0;
                 hero.Fight.ResolveHit(hero, gear, Vector2.UnitX, Encounter.AttackKind.Melee, 1);
             }
-            Check(hero.Hearts == 0, "passive guard eventually fails");
+            Check(hero.Hearts == 0, "held guard eventually fails");
         }
         Console.WriteLine("PASS shield fractions, lethal chip damage and full frontal projectile blocks");
         Console.WriteLine("PASS multi-target swings, overlapping claws, recovery save and shield distances");

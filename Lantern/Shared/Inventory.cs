@@ -63,6 +63,36 @@ public sealed class Inventory
         return false;
     }
 
+    // Stable order regardless of where the player moved an item in the bag.
+    static readonly string[] WeaponOrder = { "sword", "axe" };
+
+    public bool CycleWeapon(int direction)
+    {
+        if (direction is not (-1 or 1)) return false;
+        int current = System.Array.IndexOf(WeaponOrder, Item(WeaponSlot));
+        if (current < 0 && direction < 0) current = 0;
+        for (int step = 1; step <= WeaponOrder.Length; step++)
+        {
+            int index = (current + direction * step + WeaponOrder.Length) % WeaponOrder.Length;
+            string weapon = WeaponOrder[index];
+            if (weapon == Item(WeaponSlot)) continue;
+            for (int slot = 0; slot < BagSize; slot++)
+                if (Item(slot) == weapon) return Equip(slot);
+        }
+        return false;
+    }
+
+    public bool ConsumePotion()
+    {
+        for (int slot = 0; slot < BagSize; slot++)
+        {
+            if (Item(slot) != "potion") continue;
+            Slots[slot] = null;
+            return true;
+        }
+        return false;
+    }
+
     sealed record Definition(string Name, string Description, int Slot = -1);
     static readonly Dictionary<string, Definition> Catalog = new()
     {
@@ -72,7 +102,7 @@ public sealed class Inventory
         ["buckler"] = new("Buckler", "1/4 melee. Reflects 2.", ShieldSlot),
         ["cloak"] = new("Cloak", "A wool cloak for cold nights.", ClothingSlot),
         ["tunic"] = new("Tunic", "A simple linen tunic.", ClothingSlot),
-        ["potion"] = new("Potion", "A small bottle of restorative brew."),
+        ["potion"] = new("Potion", "Restores one heart. X or H."),
         ["apple"] = new("Apple", "A crisp apple for the journey."),
         ["map"] = new("Map", "A hand-drawn map of the valley."),
         ["lantern"] = new("Lantern", "A brass lantern with a fresh wick.")

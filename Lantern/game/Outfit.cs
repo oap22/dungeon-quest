@@ -6,10 +6,10 @@ using System.Collections.Generic;
 sealed class Outfit
 {
     public const int Width = 64; // Eight extra pixels per side for the blade.
-    readonly Dictionary<(int, bool), Image> strips = new();
+    readonly Dictionary<(int, bool, int), Image> strips = new();
     (string Weapon, string Shield, string Clothing) worn;
 
-    public Image Strip(Image original, Inventory gear, int facing, bool running)
+    public Image Strip(Image original, Inventory gear, int facing, bool running, int brace = 0)
     {
         var selected = (gear.Item(Inventory.WeaponSlot), gear.Item(Inventory.ShieldSlot), gear.Item(Inventory.ClothingSlot));
         if (selected != worn)
@@ -20,16 +20,17 @@ sealed class Outfit
             strikes.Clear();
             worn = selected;
         }
-        if (strips.TryGetValue((facing, running), out var cached)) return cached;
+        if (strips.TryGetValue((facing, running, brace), out var cached)) return cached;
         var result = Image.CreateEmpty(original.GetWidth() / 48 * Width, 54, false, Image.Format.Rgba8);
         using var body = Image.CreateEmpty(48, 54, false, Image.Format.Rgba8);
         for (int t = 0; t < original.GetWidth() / 48; t++)
         {
             body.BlitRect(original, new Rect2I(t * 48, 0, 48, 54), Vector2I.Zero);
             if (worn.Clothing != "cloak") ChangeCoat(body, worn.Clothing == "tunic", facing);
-            DrawPose(result, body, facing, running, t);
+            if (brace > 0) Hunker(body, facing, brace);
+            DrawPose(result, body, facing, running, t, depth: brace);
         }
-        return strips[(facing, running)] = result;
+        return strips[(facing, running, brace)] = result;
     }
 
     // Grip coordinates in a 48x54 cell, clockwise from east. Pairs are
@@ -195,7 +196,22 @@ sealed class Outfit
         return action;
     }
 
-    void DrawPose(Image target, Image body, int d, bool running, int t, float progress = -1)
+    // The knees absorb the drop. Preserve every boot contact in the original stride.
+    static void Hunker(Image body, int facing, int depth)
+    {
+        using var original = (Image)body.Duplicate();
+        body.Fill(Colors.Transparent);
+        float forward = Mathf.Cos(facing * Mathf.Pi / 4);
+        for (int y = 0; y < 54; y++)
+        {
+            int drop = Mathf.RoundToInt(depth * (1 - Mathf.SmoothStep(29, 41, y)));
+            int lean = Mathf.RoundToInt(forward * depth * (1 - Mathf.SmoothStep(16, 33, y)));
+            int knee = Mathf.RoundToInt(forward * depth * .65f * Mathf.Clamp(1 - Math.Abs(y - 35) / 5f, 0, 1));
+            if (y >= drop) body.BlitRect(original, new Rect2I(0, y - drop, 48, 1), new(lean + knee, y));
+        }
+    }
+
+    void DrawPose(Image target, Image body, int d, bool running, int t, float progress = -1, int depth = 0)
     {
         int origin = progress < 0 ? t * Width + 8 : 8;
         Vector2I At(Vector2 p) => new(Mathf.RoundToInt(p.X), Mathf.RoundToInt(p.Y));
@@ -211,6 +227,12 @@ sealed class Outfit
         if (d == 4) arm = new Vector2I(17, arm.Y - 2);
         bool kite = worn.Shield == "shield" && worn.Weapon != "axe";
         if (kite) arm = KiteShield.Brace(d, arm);
+        if (depth > 0)
+        {
+            var lead = Vector2.Right.Rotated(d * Mathf.Pi / 4);
+            arm += At(new Vector2(lead.X * 1.6f - lead.Y * 1.65f, lead.Y * .25f - 1.5f) * depth);
+            grip += At(new Vector2(-lead.X, .7f) * depth);
+        }
         bool swordSwing = progress >= 0 && worn.Weapon == "sword";
         var key = swordSwing ? SwordPose.Sample(d, progress, grip, arm, CarryAxis(d, false, running, t).Angle()) : default;
         if (swordSwing)
@@ -254,6 +276,7 @@ sealed class Outfit
             if (right && d is 5 or 6 or 7) shoulder = new Vector2(28, 18);
             if (swordSwing) shoulder = new Vector2(24, 18) + key.Shift + outward.Rotated(key.Turn * Mathf.Pi / 4) * 5;
             else if (progress >= 0) shoulder += forward * Lean(progress);
+            shoulder += new Vector2(forward.X * .85f, 1) * depth;
             var elbow = shoulder.Lerp(wrist, .54f) + outward * 1.5f + new Vector2(0, 2);
             if (right && d is 0 or 4 && progress < 0) elbow = new Vector2(d == 0 ? 26 : 20, 26);
             if (right && d is 5 or 6 or 7 && progress < 0) elbow = new Vector2(33, 23);

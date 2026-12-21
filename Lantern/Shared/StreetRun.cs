@@ -31,6 +31,13 @@ public sealed class StreetRun
     }
     // World pixels per second at the default speed slider setting.
     public const float Speed = 105f;
+    public const float GuardSpeed = .55f;
+    // Live input, like direction. A loaded save uses the current trigger position.
+    public bool GuardHeld;
+    public float BraceAmount { get; private set; }
+    public bool Braced(Inventory gear) => GuardHeld && Hearts > 0 && gear != null &&
+        gear.Item(Inventory.ShieldSlot) != "";
+    public bool Guarding(Inventory gear) => Braced(gear) && SwingTime == 0;
     public const float StickDeadZoneSquared = .06f;
     const float TapSeconds = .05001f;
     const float DiagonalReduction = .15f;
@@ -47,6 +54,15 @@ public sealed class StreetRun
     public const int MaxHearts = 3;
     public float Hearts { get; private set; } = MaxHearts;
     public void ChangeHealth(float delta) => Hearts = Math.Clamp(Hearts + delta, 0, MaxHearts);
+    public void Heal(Inventory gear)
+    {
+        if (Hearts <= 0) return;
+        if (Hearts >= MaxHearts) { Say("Full health"); return; }
+        if (!gear.ConsumePotion()) { Say("No potions left"); return; }
+        ChangeHealth(1);
+        Say("Used a healing potion");
+    }
+
     bool keeperSpeaking;
     public string SpeakerName => Village?.Speaker?.Name ??
         (keeperSpeaking && messageTime > 0 && !Won ? "Keykeeper" : "");
@@ -94,7 +110,7 @@ public sealed class StreetRun
     public string Hint => Fight != null ?
         Hearts == 0 ? "Defeated  ·  Returning to entrance" :
         Fight.Cleared ? "Room cleared!   Y / R   Fight again" :
-        messageTime > 0 ? message : Fight.Gallery ? "Gloam Gallery   ·   Face to aim your reflection" : "Lantern Vault   ·   Face the claw to guard with a shield" :
+        messageTime > 0 ? message : Fight.Gallery ? "Gloam Gallery   ·   Hold guard and face to aim" : "Lantern Vault   ·   Hold guard and face the claw" :
         Village != null ? Village.Prompt(Feet) : Won ? "Flag reached!   Y / R   Retry" :
         messageTime > 0 ? message :
         Near(Chest) && !HasKey && !Open ? "A / E   Take key" :
@@ -167,12 +183,13 @@ public sealed class StreetRun
             float after = Fight.PushTime / Encounter.PushSeconds;
             Feet = Encounter.Inside(Feet + Fight.Push * (before * before - after * after));
         }
-        StepMovement(input, use, dt);
+        BraceAmount = Math.Clamp(BraceAmount + (Guarding(gear) ? 1 : -1) * dt * 10, 0, 1);
+        StepMovement(input, use, dt, Braced(gear));
         if (queued && SwingTime == 0 && gear != null) Swing(gear);
         Fight?.Step(this, gear ?? throw new ArgumentNullException(nameof(gear)), dt);
     }
 
-    void StepMovement(Vector2 input, bool use, float dt)
+    void StepMovement(Vector2 input, bool use, float dt, bool braced)
     {
         Moving = false;
         if (Won) return;
@@ -190,7 +207,7 @@ public sealed class StreetRun
         UpdateHeading(input, dt);
         held += dt;
         if (held <= TapSeconds || Fight?.PushTime > 0) return;
-        Move(dt);
+        Move(braced ? dt * GuardSpeed : dt);
     }
 
     void UpdateHeading(Vector2 input, float dt)

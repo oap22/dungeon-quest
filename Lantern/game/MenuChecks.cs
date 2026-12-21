@@ -8,6 +8,47 @@ public partial class Street
         new DungeonChart.Room[] { new(0, 0, 1, true), new(1, 1, 1, true), new(2, 2, 1), new(3, 2, 0), new(4, 2, 2), new(5, 3, 2), new(6, 3, 1, false, true) },
         new DungeonChart.Door[] { new(0, 1), new(1, 2), new(2, 3), new(2, 4), new(4, 5), new(2, 6) }, 2, unlocked);
 
+    void Trigger(JoyAxis axis, float value) =>
+        _Input(new InputEventJoypadMotion { Axis = axis, AxisValue = value });
+
+    void CheckCombatInput()
+    {
+        void Press(JoyButton button) => _Input(new InputEventJoypadButton { ButtonIndex = button, Pressed = true });
+        gear = new Inventory();
+        gear.Equip(1);
+        gear.Move(4, 17);
+        Press(JoyButton.X);
+        if (gear.Item(17) != "potion") throw new Exception("Wasted potion");
+        run.ChangeHealth(-1.5f);
+        Press(JoyButton.X);
+        Press(JoyButton.X);
+        if (!rain || run.Hearts != 2.5f || gear.Item(17) != "") throw new Exception("Potion or weather");
+        Press(JoyButton.RightShoulder);
+        if (gear.Item(20) != "axe" || gear.Item(21) != "shield" || rate != 1) throw new Exception("Next weapon");
+        Press(JoyButton.LeftShoulder);
+        if (gear.Item(20) != "sword" || gear.Item(21) != "shield" || rate != 1) throw new Exception("Previous weapon");
+        Trigger(JoyAxis.TriggerLeft, .8f);
+        _PhysicsProcess(1.0 / 60);
+        if (!run.Guarding(gear)) throw new Exception("Guard raised");
+        Trigger(JoyAxis.TriggerLeft, .1f);
+        _PhysicsProcess(1.0 / 60);
+        if (run.Guarding(gear)) throw new Exception("Guard released");
+        Trigger(JoyAxis.TriggerRight, .4f);
+        if (run.SwingTime > 0) throw new Exception("Trigger noise");
+        Trigger(JoyAxis.TriggerRight, .8f);
+        Press(JoyButton.RightShoulder);
+        if (run.SwingTime <= 0 || gear.Item(20) != "sword") throw new Exception("Attack and weapon lock");
+        run.CancelSwing();
+        Trigger(JoyAxis.TriggerRight, .45f);
+        Trigger(JoyAxis.TriggerRight, .8f);
+        if (run.SwingTime > 0) throw new Exception("Trigger repeated");
+        Trigger(JoyAxis.TriggerRight, 0);
+        _Input(new InputEventKey { Keycode = Key.Equal, Pressed = true });
+        _Input(new InputEventKey { Keycode = Key.T, Pressed = true });
+        if (rain || rate < 1.09f) throw new Exception("Keyboard speed and rain");
+        GD.Print("PASS RT thresholds, weapon swaps, potion use and full health");
+    }
+
     void CheckMenu()
     {
         void Press(JoyButton button) => _Input(new InputEventJoypadButton { ButtonIndex = button, Pressed = true });

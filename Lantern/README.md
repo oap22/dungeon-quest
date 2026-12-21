@@ -8,13 +8,13 @@ Press View or Tab twice from town to enter the Lantern Vault. The cycle is town,
 
 ## Lantern Vault
 
-Defeat the Mudbell mini-boss (12 hits, gold meter) and its two smaller crabs (three hits each). Press B or Space to swing. Each swing can hit every crab inside its arc once. The sword reaches farther and swings in 0.30 seconds. The axe sweeps wider in 0.55 seconds and knocks a small crab back 16 pixels versus 6 for the sword. Mudbell moves half as far. Press again in the last 0.10 seconds to queue one follow-up. A warm flash and brief contact pause mark a hit. A blue arc marks a block. Watch the Mudbell’s claw to time a sidestep, or equip a shield and face the attack without swinging. The oak shield lets through ⅛ of melee damage and slides back 24 pixels. The buckler lets through ¼ and slides back 40. Both prevent all damage from guarded projectiles. The vault currently has melee enemies only. An unblocked claw costs one heart and pushes you 52 pixels. Walls limit travel. The player pulses during the 0.32-second protection window, which prevents overlapping attacks from stacking damage or knockback. Defeat returns you to the entrance after a short pause. Use Y or R for an immediate rematch. Save slots preserve all three enemies, swing timing and recoil. A saved solo encounter stays solo until a retry. Y or R resets the full room.
+Defeat the Mudbell mini-boss (12 hits, gold meter) and its two smaller crabs (three hits each). Press RT or Space to swing. Each swing can hit every crab inside its arc once. The sword reaches farther and swings in 0.30 seconds. The axe sweeps wider in 0.55 seconds and knocks a small crab back 16 pixels versus 6 for the sword. Mudbell moves half as far. Press again in the last 0.10 seconds to queue one follow-up. A warm flash and brief contact pause mark a hit. A blue arc marks a block. Watch the Mudbell’s claw to time a sidestep, or equip a shield, face the attack and hold LT or Shift. Guarding moves at 55% speed. You can attack while holding guard. The swing briefly interrupts protection and guard resumes after recovery. The oak shield lets through ⅛ of melee damage and slides back 24 pixels. The buckler lets through ¼ and slides back 40. Both prevent all damage from guarded projectiles. The vault currently has melee enemies only. An unblocked claw costs one heart and pushes you 52 pixels. Walls limit travel. The player pulses during the 0.32-second protection window, which prevents overlapping attacks from stacking damage or knockback. Defeat returns you to the entrance after a short pause. Use Y or R for an immediate rematch. Save slots preserve all three enemies, swing timing and recoil. A saved solo encounter stays solo until a retry. Y or R resets the full room.
 
 Tune reach, windup, recovery and knockback in [Encounter](Shared/Encounter.cs). [VaultView](game/VaultView.cs) draws the fixed room and the original Mudbell atlas. This is a single encounter for testing combat.
 
 ## Gloam Gallery
 
-Press View or Tab three times from town or once from the vault. Equip a shield and face right for the first shot. After the opening shot, the Gloamwing chooses one of four other firing positions. It usually aims in motion, with a one-in-three chance of hovering for 0.46 seconds. Watch its sideways drift as you line up your shield. It keeps flying through reflections. Guard without swinging. A shot within 45° of your facing turns blue and flies where you face at contact. Try turning diagonally to redirect it. Both shields prevent all damage on a successful block. The buckler returns 2 damage and oak returns 3 against the Gloamwing’s 6 health. Changing gear after contact leaves the shot unchanged. Press Y or R to retry.
+Press View or Tab three times from town or once from the vault. Equip a shield and face right for the first shot. After the opening shot, the Gloamwing chooses one of four other firing positions. It usually aims in motion, with a one-in-three chance of hovering for 0.46 seconds. Watch its sideways drift as you line up your shield. It keeps flying through reflections. Hold LT or Shift to guard without swinging. A shot within 45° of your facing turns blue and flies where you face at contact. Try turning diagonally to redirect it. Both shields prevent all damage on a successful block. The buckler returns 2 damage and oak returns 3 against the Gloamwing’s 6 health. Changing gear after contact leaves the shot unchanged. Press Y or R to retry.
 
 Tune FlightSpeed, GlideSpeed, Drift, PauseEvery, PauseSeconds and FiringPoints in [Encounter](Shared/Encounter.cs). Tune shield damage in [Bolt](Shared/Bolt.cs). In [EnemyStats](Shared/Foe.cs), set Knockback and ReflectedDamage independently for each enemy. A value of 1 gives full effect, 0.5 halves it and 0 gives immunity. Mudbell halves both effects and takes normal melee damage. The vault has no shooter, so the reflection check supplies a test shot there.
 
@@ -26,21 +26,24 @@ Switch maps to play the V5 course. Get the key from the chest on the left, open 
 | --- | --- | --- |
 | Move | Left stick or D-pad | WASD or arrows |
 | Interact | A | E |
-| Swing weapon | B | Space |
+| Hold shield | LT | Shift |
+| Swing weapon | RT (B also works) | Space |
+| Cycle main hand | LB / RB | Q / F |
+| Use healing potion | X | H |
 | Switch maps and reset position | View | Tab |
 | Restart | Y | R |
-| Adjust speed | LB or RB | Minus or equals |
-| Toggle rain | X | T |
+| Adjust speed | — | Minus or equals |
+| Toggle rain | — | T |
 | Pause | Menu | Escape |
 | Resume | B or Menu | Backspace or Escape |
 
-At 100%, straight travel is 105 native pixels per second and diagonal travel is 89.25. Stick angles in between ease smoothly between those speeds. LB and RB span 70% to 180%. The minimum straight speed matches the original maximum. Movement follows a normalized stick angle with short rounded turns. A direct reversal changes travel immediately while the sprite turns. A 50 ms tap turns in place. Stick movement starts at 0.27 and stops below 0.20. The camera allows three pixels of correction before tracking. Reruns preserve the selected speed. Saving is manual.
+At 100%, straight travel is 105 native pixels per second and diagonal travel is 89.25. Stick angles in between ease smoothly between those speeds. Minus and equals span 70% to 180%. The minimum straight speed matches the original maximum. Movement follows a normalized stick angle with short rounded turns. A direct reversal changes travel immediately while the sprite turns. A 50 ms tap turns in place. Stick movement starts at 0.27 and stops below 0.20. The camera allows three pixels of correction before tracking. Reruns preserve the selected speed. Saving is manual.
 
 ## Pack and saves
 
 Press Menu or Escape to pause. Use the left stick, D-pad, arrows or mouse to select a cell. Press A or Enter twice to pick up and place an item. Two left clicks do the same. X, E or right-click equips or removes gear. B or Backspace cancels. Menu or Escape closes the board.
 
-While paused, click Inventory, Saves or Map. Cycle with LB/RB or Shift+Tab/Tab. The map shows your position across the full town or V5 street. The vault shows its single room. Without a dungeon map you see the current and visited rooms. Collecting the map reveals ordinary rooms and passages. Undiscovered secrets stay hidden. On Saves, use up and down to select a row. Choose one of three manual slots or Quicksave. A or Enter saves, X or E loads. Y or F5 targets Quicksave. Repeat the action to confirm a load or overwrite. Saves live under Godot user://saves and persist across launches. Load manually after launching. The equipped weapon, shield and clothing appear on the player. Occupied slots preview saved gear. Three hearts show health. Older saves start at full health. Swings deal damage in the vault and gallery. Items are not yet consumable.
+While paused, click Inventory, Saves or Map. Cycle with LB/RB or Shift+Tab/Tab. The map shows your position across the full town or V5 street. The vault shows its single room. Without a dungeon map you see the current and visited rooms. Collecting the map reveals ordinary rooms and passages. Undiscovered secrets stay hidden. On Saves, use up and down to select a row. Choose one of three manual slots or Quicksave. A or Enter saves, X or E loads. Y or F5 targets Quicksave. Repeat the action to confirm a load or overwrite. Saves live under Godot user://saves and persist across launches. Load manually after launching. The equipped weapon, shield and clothing appear on the player. Occupied slots preview saved gear. Three hearts show health. Older saves start at full health. Swings deal damage in the vault and gallery. X or H during play consumes a potion from any bag slot and restores up to one heart. Full health and defeat prevent consumption. Weapon cycling leaves the shield equipped and is disabled during a swing.
 
 ## Checking the weapon poses
 
