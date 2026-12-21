@@ -224,17 +224,20 @@ public partial class Room
         Button(JoyButton.Start);
         Walk(600,300);Walk(240,300);Walk(240,350);Use("Door");
         Walk(544,236);Walk(711,236);Walk(90,330);Walk(191,330);Walk(191,288);
-        void Shop(string door,int x,int y){
+        void Shop(string door,int x,int front){
             Use(door);
             Tick(90);
             Check(visit.InShop && visit.Line=="" && visit.Feet.Y==218,"free entry "+door);
             Check(Visit.Resume(visit.Save()).Map==visit.Map,"resume "+door);
             Shot(door+"-inside");
-            Walk(x,y);
+            Walk(x,front+6);
+            Tick(45,-V.UnitY);
+            Check(visit.Feet.Y>=front && visit.Feet.Y<front+2,"solid counter "+door);
+            Shot(door+"-stop");
             Check(visit.Line=="","wait to talk");
         }
         void Leave(){Walk(240,220);Use("Door");}
-        Shop("Bakery",202,170);
+        Shop("Bakery",202,180);
         Check(visit.Target=="Nella","bread counter");
         Tick(1,default,true);Tick(1,default,true);
         Check(visit.HandingBread && visit.Bread==1,"bakery handoff");
@@ -243,7 +246,7 @@ public partial class Room
         Walk(166,313);Use("Nella");
         Walk(191,329);Walk(385,350);Walk(586,350);Walk(586,286);Shop("Apothecary",214,161);Use("Mari");Leave();
         Check(visit.Bread==1 && visit.Potion && visit.Coins==1,"purchases");
-        Walk(586,350);Walk(385,350);Walk(385,524);Walk(209,524);Shop("General store",240,165);
+        Walk(586,350);Walk(385,350);Walk(385,524);Walk(209,524);Shop("General store",240,168);
         Tick(1,default,true);Shot("Oswin");
         Check(visit.Options.Length==3,"merchant options");
         Tick(1,default,true);Finish();Check(!visit.Armed,"chat only");
@@ -362,7 +365,10 @@ public partial class Room
         Until(s,()=>m.Y>=171);Until(e,()=>m.X>=313);
         Until(n,()=>m.Y<=88);Until(e,()=>m.X>=358);Tick(15,n);
         Check(!m.Map && m.Room==1,"arch requires physical pickup");
-        Until(s,()=>m.Y>=151);
+        Tick(60,s);
+        Check(m.Y==120,"approach pedestal from north");
+        Tick(30,s);
+        Check(m.Y==120,"empty pedestal still solid");
         Check(m.Map,"chart");Shot("map");
         Until(n,()=>m.Room==2);Shot("vault");Combat("vault");Until(n,()=>m.Room==3);Shot("gallery");Combat("gallery");
         Tick(300,n);Check(m.Room==3,"sealed");
@@ -375,7 +381,7 @@ public partial class Room
         Check(restored.Heard.SequenceEqual(visit.Heard),"journal saved");
         Check(restored.Mill.Room==3 && restored.Mill.Map && restored.Armed && restored.Bread==1,"save");
         Until(s,()=>m.Room==2);Until(s,()=>m.Room==1);
-        Until(s,()=>m.Y>=157);Until(w,()=>m.X<=169);Until(s,()=>m.Y>=202);
+        Until(w,()=>m.X<=320);Until(s,()=>m.Y>=157);Until(w,()=>m.X<=169);Until(s,()=>m.Y>=202);
         Until(w,()=>m.X<=111);Until(s,()=>m.Room==0);Until(s,()=>m.Room==-1);
         Until(s,()=>visit.Transitioning);Finish();
         Check(visit.Map==Visit.Place.Green && visit.Mill.Map,"return");

@@ -22,9 +22,9 @@ public sealed partial class Visit
             bool Near(float x,float y,float r=35)=>Vector2.Distance(Feet,new(x,y))<=r;
             if(InShop){
                 if(Feet.Y>=211 && Math.Abs(Feet.X-240)<27)return "Door";
-                if(Map==Place.Store && Near(240,157,25))return "Oswin";
-                if(Map==Place.Bakery && Near(202,163,24))return "Nella";
-                if(Map==Place.Apothecary && Near(214,152,26))return "Mari";
+                if(Map==Place.Store && Near(240,StoreFront,25))return "Oswin";
+                if(Map==Place.Bakery && Near(202,BakeryFront,24))return "Nella";
+                if(Map==Place.Apothecary && Near(214,MariFront,26))return "Mari";
             }
             if(Map==Place.Bridge){
                 if(Near(544,201,48))return "Tavern";
@@ -293,6 +293,9 @@ public sealed partial class Visit
         return false;
     }
 
+    // First clear foot pivot below each counter, including the traveller's shadow.
+    const int StoreFront=168, BakeryFront=180, MariFront=161;
+
     internal static bool Walkable(Place map,Vector2 p)
     {
         bool In(int left,int top,int right,int bottom)=>
@@ -321,9 +324,9 @@ public sealed partial class Visit
                     if(Math.Abs(p.X-tree.X)<=13 && Math.Abs(p.Y-tree.Y+5)<=9)return false;
                 // Both market stalls and the handcart.
                 return !In(491,366,582,442) && !In(650,352,742,429) && !In(660,476,726,522);
-            case Place.Store: return In(195,158,285,229) || In(165,173,315,211);
-            case Place.Bakery: return In(176,164,284,229);
-            case Place.Apothecary: return In(170,156,287,229);
+            case Place.Store: return In(195,StoreFront,285,229) || In(165,173,315,211);
+            case Place.Bakery: return In(176,BakeryFront,284,229);
+            case Place.Apothecary: return In(170,MariFront,287,229);
             case Place.Inn:
                 if(!In(-175,133,650,362))return false;
                 if(p.X < -60 && !In(-175,233,-60,254))return false;

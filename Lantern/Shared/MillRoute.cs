@@ -12,6 +12,7 @@ public sealed class MillRoute
             s.Map && s.Drain!=LiftTicks || s.Room>=2 && !s.Map)
             throw new System.IO.InvalidDataException("Invalid mill save");
         (Room,X,Y)=(s.Room,s.X,s.Y);
+        if(Room==1 && OnPedestal(X,Y))Y=PedestalFront;
         (Weight,Drain,Map)=(s.Weight,s.Drain,s.Map);
     }
     public bool Leaving { get; private set; }
@@ -111,6 +112,11 @@ public sealed class MillRoute
         ChangedRoom?.Invoke();
     }
 
+    // Cellar art occupies x=345..390, y=125..157. Allow for boot width.
+    const int PedestalLeft=338, PedestalRight=397, PedestalBack=120, PedestalFront=163;
+    static bool OnPedestal(int x,int y)=>x>PedestalLeft && x<PedestalRight &&
+        y>PedestalBack && y<PedestalFront;
+
     public void Step(int dx, int dy)
     {
         int x = X + dx, y = Y + dy;
@@ -155,7 +161,10 @@ public sealed class MillRoute
                 X+=Math.Sign(130-X);
                 return;
             }
-            if (Docked && Math.Abs(x-368)<25 && Math.Abs(y-152)<14) Map=true;
+            if(OnPedestal(x,y))return;
+            // Collect from any edge. The plinth stays solid after pickup.
+            if(Docked && x>=PedestalLeft && x<=PedestalRight &&
+               y>=PedestalBack && y<=PedestalFront)Map=true;
         }
         X=x;
         Y=y;

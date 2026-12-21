@@ -24,6 +24,16 @@ public sealed partial class Visit
     public static Visit Resume(string json)
     {
         var s=JsonSerializer.Deserialize<State>(json);
+        // Version 1 allowed standing partway inside the shop furniture.
+        if(s!=null){
+            float y=s.Place switch {
+                Place.Store when s.Y>=158=>Math.Max(s.Y,StoreFront),
+                Place.Bakery when s.Y>=164=>Math.Max(s.Y,BakeryFront),
+                Place.Apothecary when s.Y>=156=>Math.Max(s.Y,MariFront),
+                _=>s.Y
+            };
+            s=s with {Y=y};
+        }
         if(s is not {Version:1} || !Enum.IsDefined(s.Place) ||
            s.Facing is not ("n" or "s" or "w" or "e") || s.Armed && !s.Quest ||
            s.Place==Place.Mill && !s.Armed || s.Coins<0 || s.Bread is <0 or >2 ||
