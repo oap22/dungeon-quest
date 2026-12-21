@@ -28,7 +28,7 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         for(int i=0;i<1000;i++){
             var d=new Vector2(x,y)-Feet;
             if(d.Length()<1.5f)return;
-            Tick(Vector2.Normalize(d));
+            Tick(V.Steer(Feet,new(x,y)));
             if(P.Area is "market" or "keep" && i is 24 or 72)
                 capture(V,P.Area+"-walk-"+i);
             if(V.Locked){Finish();return;}
@@ -55,15 +55,17 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
     void Route(string path){foreach(char d in path)Door(d);}
     void Claim()
     {
-        Walk(240,131);
+        Walk(V.Reach.X,V.Reach.Y);
         var item=V.Chamber.Object;
         string key=V.Temple.Door+":"+item;
         Use(item);
         Need(P.Taken.Contains(key),"pickup "+item);
         V=Visit.Resume(V.Save());
     }
+    string Blade=>P.Traded?"sword":"rusty-sword";
     void Equip(string id)
     {
+        if(P.Traded && id.StartsWith("rusty-"))id=id[6..];
         if(V.Gear.Item(20)==id || V.Gear.Item(21)==id)return;
         if(Inventory.TwoHanded(id) && V.Gear.Item(21)!="")Need(V.Gear.Equip(21),"shield removal");
         Need(V.Gear.Equip(Array.IndexOf(V.Gear.Slots,id)),"equip "+id);
@@ -192,11 +194,11 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         Take('W');Sword();Door('E');Take('E');Door('W');
         Take('N');Take('N');Take('N');Take('N');Take('N');
         Sword();Walk(134,137);
-        for(int i=0;i<3;i++){Use("Forge");Need(P.Temper["rusty-sword"]==i+1,"temper");}
+        for(int i=0;i<3;i++){Use("Forge");Need(P.Temper[Blade]==i+1,"temper");}
         V=Visit.Resume(V.Save());
-        Need(P.Temper["rusty-sword"]==3,"upgraded sword");
+        Need(P.Temper[Blade]==3,"upgraded sword");
         capture(V,"descent");
-        Take('N');Need(P.Blessed,"blessing");
+        Take('N');Need(P.Blessed && P.OriginalBlade,"blessing with Oswin's blade");
         Walk(451,230);Use("Bram");Walk(491,230);Use("Pip");Walk(567,238);Use("Bucket");
         Walk(472,230);Use("Pour");Tick(use:true);Need(V.Credits,"jump");
         for(int i=0;i<540;i++)Tick();
@@ -207,7 +209,7 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
     void Mechanism()
     {
         var trial=(SecretTrial)V.Challenge;
-        Walk(240,131);Tick(use:true);
+        Walk(V.Reach.X,V.Reach.Y);Tick(use:true);
         Need(!V.Has(V.Chamber.Object),"sealed mechanism bypass");
         for(int i=0;i<2;i++){
             var station=trial.Station;

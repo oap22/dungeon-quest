@@ -56,7 +56,7 @@ dotnet run --project checks
 LANTERN_TITLE_TEST=yes ./Play.command --headless --quit-after 3
 ```
 
-Check the PASS lines. `prove.sh` plays the whole story and runs the six orders of Chapter III at the same time. It should print 34 checks passed and no exception. The chapter check verifies the bridge arrival, splash, greeting, bar wave and walk-up, window pan and return, and stranger departure in order. It also drives shared movement through the route, attempts to bypass the map, saves in the gallery and returns to the green. Both checks use temporary saves. Keep the campaign and its captures outside training.
+Check the PASS lines. `prove.sh` plays the whole story and runs the six orders of Chapter III at the same time. It should print 36 checks passed and no exception. It stops with BUILD FAILED if the game does not compile. The chapter check verifies the bridge arrival, splash, greeting, bar wave and walk-up, window pan and return, and stranger departure in order. It also drives shared movement through the route, attempts to bypass the map, saves in the gallery and returns to the green. Both checks use temporary saves. Keep the campaign and its captures outside training.
 
 ## Separate town practice scene
 

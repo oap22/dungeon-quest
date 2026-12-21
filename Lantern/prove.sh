@@ -3,7 +3,9 @@
 # usage: ./prove.sh OUTDIR     prints failures and the number of passed checks
 set -e
 mkdir -p "$1"; out="${1:A}"; cd "${0:A:h}"; source env.sh
-dotnet build game 2>&1 | grep -E " error |rror\(s\)" | sort -u | cut -c1-220
+# Stop on a failed build: the old game would pass and hide the mistake.
+log=$(dotnet build game 2>&1) || { print -r -- "$log" | grep " error " | sort -u | cut -c1-220; echo "BUILD FAILED"; exit 1; }
+print -r -- "$log" | grep -E "rror\(s\)" | sort -u
 rm -f "$out/weald-first.json" "$out/peaks-first.json" "$out/part0.log"
 LANTERN_PROOF_ORDER=0 LANTERN_CHAPTER_TEST="$out" ./Play.command --headless --quit-after 3 > "$out/part0.log" 2>&1 &
 first=$!

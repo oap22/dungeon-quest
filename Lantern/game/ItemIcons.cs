@@ -158,6 +158,7 @@ public static class ItemIcons
         }
         if (Heads.ContainsKey(id)) PaintWeapon(id, Dot);
         if (id is "sunmirror" or "greatshield" or "armor") PaintPlate(id, Dot);
+        PaintFind(id, Dot);
         Finish(art);
         return art;
     }
@@ -269,6 +270,75 @@ public static class ItemIcons
                 ink = Head(a, c) ?? ink;
                 if (id is "saber" or "winter" && a is >= 2.6f and < 4.6f && side < 1.2f) ink = "5fe6d8";
                 dot(x, y, ink);
+            }
+    }
+
+    // Lit face, body, shade and foot of each relic stone.
+    static readonly Dictionary<string, string[]> Relics = new()
+    {
+        ["relic-spring"] = ["f4ffe0", "b8e07a", "e08aa0", "8a4668"],
+        ["relic-growth"] = ["dcffe0", "5fdc9c", "2a946a", "1a5248"],
+        ["relic-flame"] = ["fff0b0", "ffa840", "d8542c", "7a2430"],
+        ["relic-tides"] = ["dcffff", "5fc8e4", "2c7cb0", "20426e"],
+        ["relic-memory"] = ["fff6cc", "f0c45c", "b87a34", "6a4030"],
+        ["relic-winter"] = ["ffffff", "b4e2f8", "6c9cd4", "40588e"],
+        ["relic-valor"] = ["ffe8e0", "e8787c", "a83450", "581c3c"]
+    };
+
+    /// <summary>Things found in halls that never lie in the bag.</summary>
+    static void PaintFind(string id, System.Action<int, int, string> dot)
+    {
+        bool relic = Relics.TryGetValue(id, out var stone);
+        if (!relic && id is not ("heart" or "gear" or "seal" or "flame" or "star" or "hook" or "greaves")) return;
+        for (int y = 1; y < 23; y++) for (int x = 1; x < 23; x++)
+            {
+                float u = x - 11.5f, v = y - 11.5f, side = System.Math.Abs(u), r = new Vector2(u, v).Length();
+                string ink = null;
+                if (relic)
+                {
+                    // A long cut stone in a gold collar.
+                    float half = v < -4 ? (v + 10.5f) * 1.05f : (10.5f - v) * .48f;
+                    if (v is > -10.5f and < 10.5f && side < half) ink = v < -4 ? u < 0 ? stone[0] : stone[1] : side < half * .34f ? stone[0] : u < 0 ? stone[1] : stone[2];
+                    if (ink != null && v > 5) ink = u < 0 ? stone[2] : stone[3];
+                    if (v is >= -4.6f and < -2.6f && side < 8.4f) ink = u < 0 ? "ffe08a" : "b9742e";
+                }
+                else switch (id)
+                    {
+                        case "heart":
+                            float lobe = new Vector2(side - 4, v + 3).Length();
+                            if (lobe < 4.8f || v > -3 && side < 8.4f - (v + 3) * .82f && v < 7) ink = u + v < -7 ? "ffd6c8" : u - v * .3f < 3 ? "f0525a" : "a82444";
+                            break;
+                        case "gear":
+                            float tooth = System.MathF.Cos(System.MathF.Atan2(v, u) * 8) > 0 ? 10 : 7.6f;
+                            if (r < tooth && r > 3) ink = r > 7.2f ? "b9794a" : r < 4.4f ? "7a4a34" : u + v < 0 ? "e8b070" : "a0663e";
+                            break;
+                        case "seal":
+                            if (r < 9.6f) ink = r > 7.6f ? u + v < 0 ? "ffe49a" : "a8692e" : u + v < 0 ? "c98f48" : "a87038";
+                            if (r < 7 && (side < 1 || System.Math.Abs(v) < 1 || System.Math.Abs(side - System.Math.Abs(v)) < .8f && r < 5)) ink = "fff0b0";
+                            break;
+                        case "flame":
+                            float wide = v > 2 ? 7 - (v - 2) * .55f : (v + 11) * .54f;
+                            if (v is > -10.5f and < 9 && side < wide) ink = side < wide * .36f && v > -1 ? "fff6bc" : side < wide * .7f && v > -6 ? "ffb040" : "dd4c2a";
+                            break;
+                        case "star":
+                            if (side * System.Math.Abs(v) < 7.5f && r < 10.4f) ink = r < 3.4f ? "ffffff" : u + v < 0 ? "d6f4ff" : "7fb8e4";
+                            break;
+                        case "hook":
+                            // An iron claw on a coil of rope.
+                            float curl = new Vector2(u - 1, v + 3).Length();
+                            if (curl is > 4.4f and < 7.4f && (u > -1 || v < -3)) ink = u + v < -3 ? "d8f2ee" : u + v < 4 ? "8ab4ba" : "4f7480";
+                            if (side < 1.3f && v is > 2 and < 6) ink = "8ab4ba";
+                            if (new Vector2(u * .8f, v - 7.5f).Length() is > 1.6f and < 3.9f) ink = (x + y) % 3 == 0 ? "8a5c38" : "d9b078";
+                            break;
+                        case "greaves":
+                            // Two shin plates with a frost edge.
+                            float shin = side - 5;
+                            if (v is > -9.5f and < 6 && System.Math.Abs(shin) < 3.6f - System.Math.Max(0, v) * .12f) ink = shin * System.Math.Sign(u) < -1 ? "e6f8ff" : shin * System.Math.Sign(u) < 1.4f ? "9cc4dc" : "56799a";
+                            if (v is >= 6 and < 9.5f && side is > 1 and < 9.6f) ink = v < 7 ? "c8e8f4" : "456684";
+                            if (v is > -9.5f and < -7.5f && side is > 1 and < 9) ink = "ffd98a";
+                            break;
+                    }
+                if (ink != null) dot(x, y, ink);
             }
     }
 

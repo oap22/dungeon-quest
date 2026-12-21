@@ -42,26 +42,36 @@ Played on commit `e1a3100`. Praised: the Briar Knight fight. Keep it.
 
 | Problem | Where | Area | Status |
 |---|---|---|---|
-| It is unclear when sleep starts, and the dream comes too fast. Show the stairs, the room and lying down, or say it in dialogue. Fade the dream in. | Willow & Wheat | Town | Open |
-| Resting at an inn is unclear. Go in and come out, or fade and show the day. | Every inn | Town | Open |
-| The drawbridge looks like a wall. | Willowbrook | Town | Open |
-| Something like a fence is attached to the well. | Willowbrook | Town | Open |
-| The groceries on the street look wrong. | Willowbrook, Elderhollow | Town | Open |
-| The barrier to the Peaks looks poor and the hero can walk past it. | Trade Road | Weald | Open |
-| The upper road looks open but is blocked. | Trade Road | Weald | Open |
-| The question marks in the talk with Elowen look wrong. | Elderhollow | Weald | Open |
-| The map shows only the current view. Show a wider area. | Map page | Weald | Open |
-| Rowan does not say what Tobin planted. | Deepwood | Weald | Open |
-| The eyes in the tree should talk and give ominous hints. | Weald | Weald | Open |
-| Trees overlap the stump with the eyes. | Weald | Weald | Open |
-| The stair in the ground gives no reply. It is the shut entrance to the Court of Thorns. | Deepwood | Weald | Open |
-| Few people to talk to, so the next goal is unclear. | Weald | Weald | Open |
-| Equal potions do not stack. | Inventory | Items | Open |
-| The map does not show over the head when taken. | Elder Sanctum | Items | Open |
-| Gold and chests are absent or hard to see. | Elder Sanctum | Items | Open |
-| Fountain, Ember Lantern, Thorns, braziers and Inscription explain nothing. All use the same green gem. | Elder Sanctum | Items | Open |
-| The inventory does not describe items and buffs well. | Inventory | Items | Open |
-| The Ember Lantern is too strong. Enemies back away and do nothing. | Elder Sanctum | Items | Open |
-| Enemies drop nothing. Some should drop health. | Elder Sanctum | Items | Open |
-| The archer shoots fireballs and does not face the hero. Use arrows. | Archive | Items | Open |
-| The inscription stand has no collision. | Archive | Items | Open |
+| It is unclear when sleep starts, and the dream comes too fast. Show the stairs, the room and lying down, or say it in dialogue. Fade the dream in. | Willow & Wheat | Town | Fixed in code 2026-12-21, replay to confirm |
+| Resting at an inn is unclear. Go in and come out, or fade and show the day. | Every inn | Town | Fixed in code 2026-12-21, replay to confirm |
+| The drawbridge looks like a wall. | Willowbrook | Town | Fixed in code 2026-12-21, replay to confirm |
+| Something like a fence is attached to the well. | Willowbrook | Town | Fixed in code 2026-12-21, replay to confirm |
+| The groceries on the street look wrong. | Willowbrook, Elderhollow | Town | Fixed in code 2026-12-21, replay to confirm |
+| The barrier to the Peaks looks poor and the hero can walk past it. | Trade Road | Weald | Fixed in code 2026-12-21, replay to confirm |
+| The upper road looks open but is blocked. | Trade Road | Weald | Fixed in code 2026-12-21, replay to confirm |
+| The question marks in the talk with Elowen look wrong. | Elderhollow | Weald | Fixed in code 2026-12-21, replay to confirm |
+| The map shows only the current view. Show a wider area. | Map page | Weald | Fixed in code 2026-12-21, replay to confirm |
+| Rowan does not say what Tobin planted. | Deepwood | Weald | Fixed in code 2026-12-21, replay to confirm |
+| The eyes in the tree should talk and give ominous hints. | Weald | Weald | Fixed in code 2026-12-21, replay to confirm |
+| Trees overlap the stump with the eyes. | Weald | Weald | Fixed in code 2026-12-21, replay to confirm |
+| The stair in the ground gives no reply. It is the shut entrance to the Court of Thorns. | Deepwood | Weald | Fixed in code 2026-12-21, replay to confirm |
+| Few people to talk to, so the next goal is unclear. | Weald | Weald | Fixed in code 2026-12-21, replay to confirm |
+| Equal potions do not stack. | Inventory | Items | Fixed in code 2026-12-21, replay to confirm |
+| The map does not show over the head when taken. | Elder Sanctum | Items | Fixed in code 2026-12-21, replay to confirm |
+| Gold and chests are absent or hard to see. | Elder Sanctum | Items | Fixed in code 2026-12-21, replay to confirm |
+| Fountain, Ember Lantern, Thorns, braziers and Inscription explain nothing. All use the same green gem. | Elder Sanctum | Items | Fixed in code 2026-12-21, replay to confirm |
+| The inventory does not describe items and buffs well. | Inventory | Items | Fixed in code 2026-12-21, replay to confirm |
+| The Ember Lantern is too strong. Enemies back away and do nothing. | Elder Sanctum | Items | Fixed in code 2026-12-21, replay to confirm |
+| Enemies drop nothing. Some should drop health. | Elder Sanctum | Items | Fixed in code 2026-12-21, replay to confirm |
+| The archer shoots fireballs and does not face the hero. Use arrows. | Archive | Items | Fixed in code 2026-12-21, replay to confirm |
+| The inscription stand has no collision. | Archive | Items | Fixed in code 2026-12-21, replay to confirm |
+
+### Watch in the next playtest
+
+| Look for | Where | Why |
+|---|---|---|
+| The lantern may now feel too weak or too slow | Elder Sanctum | It stuns for 1.2 seconds and needs 6 seconds to recharge. The Briar Knight fight keeps its old timing. |
+| Potions may be too easy to buy | Weald and Peaks | Hall enemies and two gold chests now give coins. |
+| The sleep scene may feel slow after the first time | Willow & Wheat | It takes about 9 seconds before the dream. The action button skips ahead. |
+| Damage 2 may make early fights too short | Old Mines and Elder Sanctum | The warrior sword doubles the rusty sword. |
+| Relics after Growth and Flame give no power yet | Chapter III and later | Only the two Chapter II relics have a buff. |

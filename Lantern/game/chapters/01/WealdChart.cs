@@ -15,7 +15,7 @@ public partial class Room
     {
         // The drawing only changes when the traveller does, so keep it while the page is open.
         var p=visit.Progress;
-        string key=$"{visit.Here} {string.Join(',',p.Visited)} {p.SecondDream} {p.RegionMap} {p.FirstDream} {p.BankClears>0} {p.MillVisits>0} {visit.Mill.Map}";
+        string key=$"{visit.ChartPlace} {string.Join(',',p.Visited)} {p.SecondDream} {p.RegionMap} {p.FirstDream} {p.BankClears>0} {p.MillVisits>0} {visit.Mill.Map}";
         var whole=new Rect2I(40,58,400,152);
         if(chartKey!=key || chartSheet==null){
             DrawChart(whole);
@@ -32,7 +32,7 @@ public partial class Room
         Rim(whole,"ac713f","211925");
         Parchment(Paper);
         var roads=visit.Roads();
-        var known=roads.SelectMany(r=>new[]{r.From,r.To}).Append(visit.Here).Distinct().ToArray();
+        var known=roads.SelectMany(r=>new[]{r.From,r.To}).Append(visit.ChartPlace).Distinct().ToArray();
         // Follow the traveller, but never show more empty paper than needed.
         int Middle(Func<string,int> along,int here,int size,int margin)
         {
@@ -41,8 +41,8 @@ public partial class Room
         }
         int PlaceX(string id)=>Visit.Spots[id].X*Across;
         int PlaceY(string id)=>Visit.Spots[id].Y*Up;
-        int ox=Paper.GetCenter().X-Middle(PlaceX,PlaceX(visit.Here),Paper.Size.X-12,34);
-        int oy=Paper.GetCenter().Y-6-Middle(PlaceY,PlaceY(visit.Here),Paper.Size.Y-22,8);
+        int ox=Paper.GetCenter().X-Middle(PlaceX,PlaceX(visit.ChartPlace),Paper.Size.X-12,34);
+        int oy=Paper.GetCenter().Y-6-Middle(PlaceY,PlaceY(visit.ChartPlace),Paper.Size.Y-22,8);
         Vector2I At(string id)=>new(ox+PlaceX(id),oy+PlaceY(id));
         var view=Paper.Grow(-4);
         void Dot(int x,int y,int w,int h,string color)
@@ -153,7 +153,7 @@ public partial class Room
             var lines=Wrap(Visit.Spots[id].Name,Across-4);
             // A place whose name would be cut waits past the edge. Its road still leads there.
             int half=Math.Max(9,lines.Max(Width)/2);
-            if(id!=visit.Here && !view.Encloses(new(p.X-half,p.Y-9,half*2,17+lines.Count*9)))continue;
+            if(id!=visit.ChartPlace && !view.Encloses(new(p.X-half,p.Y-9,half*2,17+lines.Count*9)))continue;
             Mark(id,p.X,p.Y,seen);
             for(int i=0;i<lines.Count;i++)Name(lines[i],p.X,p.Y+8+i*9,seen?"dark":"faint");
         }
@@ -179,7 +179,7 @@ public partial class Room
         }
         static bool country(string id)=>id is "grove" or "mines" or "undertow" or "tomb" or "glacier" or "gardens" or "keep";
         // The traveller's pin stands on the place, with its point on the road.
-        var here=At(visit.Here);
+        var here=At(visit.ChartPlace);
         Pin(here.X,here.Y-7);
     }
 }

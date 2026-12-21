@@ -11,7 +11,7 @@ static partial class Bestiary
     /// <summary>Colours and size of an upright fighter.</summary>
     readonly record struct Suit(string Cloth,string Plate,float Bulk=1,float Rise=0,Func<float,float,int> Weave=null);
     // The near hand carries the weapon from a high guard, back, then across the body.
-    static void Guard(Clay c,Pose p,Suit s,Action<float,float> head,Action<float,float> far,Action<float,float,float> near)
+    static void Guard(Clay c,Pose p,Suit s,Action<float,float> head,Action<float,float> far,Action<float,float,float> near,float? aim=null)
     {
         float b=s.Bulk,lean=-3*p.Wind+6*p.Hit,sink=3*p.Wind+2*p.Hit+p.Breath,step=p.Step*3;
         float hip=-15-s.Rise*.55f+sink*.6f,chest=-25-s.Rise+sink,neck=-36-s.Rise-(b-1)*7+sink;
@@ -23,7 +23,11 @@ static partial class Bestiary
         }
         Leg(3*b,4*b-step+6*p.Hit+2*p.Wind,Math.Max(0,-p.Lift)*2,true);
         float fx=lean+13*b+3*p.Breath-5*p.Wind-9*p.Hit,fy=chest+5+2*p.Hit;
-        c.Tube(s.Cloth,Far,lean+5*b,chest-3,3.2f*b,lean+10*b,chest+2,3*b,fx,fy,2.6f*b);
+        if(aim is float up){
+            // Both hands work along the line of the shot.
+            fx=lean+3+MathF.Cos(up)*12;fy=chest-3+MathF.Sin(up)*12;
+            c.Tube(s.Cloth,Far,lean+3*b,chest-3,3.2f*b,(lean+3*b+fx)/2,(chest-3+fy)/2+1,3*b,fx,fy,2.6f*b);
+        }else c.Tube(s.Cloth,Far,lean+5*b,chest-3,3.2f*b,lean+10*b,chest+2,3*b,fx,fy,2.6f*b);
         Leg(-3*b,-4*b+step-3*p.Hit-3*p.Wind,Math.Max(0,p.Lift)*2,false);
         c.Ball(lean+6*b,chest-4,3.6f*b,3*b,s.Plate,.4f,Far);
         // Coat tails, a narrow waist and a breastplate that widens to the shoulders.
@@ -40,6 +44,10 @@ static partial class Bestiary
         else{
             hx=sx-3*b-2*p.Wind;hy=chest+8-17*p.Wind;
             angle=-1.35f-1.3f*p.Wind+p.Breath*.06f;
+        }
+        if(aim is float pull){
+            float back=p.Hit>0?-3:3+8*p.Wind;
+            hx=fx-MathF.Cos(pull)*back;hy=fy-MathF.Sin(pull)*back;
         }
         near(hx,hy,angle);
         c.Tube(s.Cloth,s.Weave,sx,sy,3.3f*b,(sx+hx)/2-1.5f*(1-p.Hit),(sy+hy)/2+1.5f,3*b,hx,hy,2.6f*b);
@@ -87,18 +95,9 @@ static partial class Bestiary
             c.Plate(Steel,2,x-4,y-6,x,y-7,x+4,y-6,x+3,y+3,x,y+7,x-3,y+3);
             c.Dot(x-1,y-3,2,5,"ffd98a");c.Dot(x-2,y-1,4,1,"ffd98a");
         },(x,y,a)=>Sword(c,x,y,a,26,Steel,5)));
-        Add("Archer",88,80,12,(c,p)=>Guard(c,p with {Frame=p.Hit>0?12:p.Frame},new("30222c 523735 7a5440 a97a50 d9ad74",Leafy,.92f),(x,y)=>{
-            c.Ball(x-1,y,7,7.5f,Leafy);
-            c.Plate(Leafy,2,x-7,y-2,x-13,y-3+p.Step,x-7,y+6);
-            c.Ball(x+2,y+1.5f,4.5f,5,Night);
-            c.Dot(x+1,y+1,2,1,"ffd35c");c.Dot(x+5,y+1,2,1,"ffd35c");
-        },(x,y)=>{
-            float pull=p.Wind*8;
-            c.Tube(Wood,null,x+1,y-17,1,x+6,y-9,1.7f,x+7,y,2,x+6,y+9,1.7f,x+1,y+17,1);
-            c.Line(x+1,y-17,x+1-pull,y,"f1e3c0");c.Line(x+1-pull,y,x+1,y+17,"f1e3c0");
-            if(p.Hit>0)return;
-            c.Line(x-pull,y,x+13-pull*.4f,y,"e9c58a");c.Spike(Steel,x+11-pull*.4f,y,0,6,4);
-        },(x,y,a)=>{}));
+        // Five drawings cover every direction once they are mirrored.
+        foreach(var (name,aim) in new[]{("",0f),(" Up",-1.57f),(" High",-.79f),(" Low",.79f),(" Down",1.57f)})
+            Add("Archer"+name,88,88,12,(c,p)=>Archer(c,p,aim));
         Add("Miner",92,84,13,(c,p)=>Guard(c,p,new("2d2536 4a3b4b 6f5a60 9c8178 cbb196",Rust,1.08f),(x,y)=>{
             c.Ball(x,y+1,7,7,Skin);
             c.Ball(x+1,y+6,6.5f,5,"4a2d2f 74463a a56d49 cf9c63 f2d08c",0,Fell);
@@ -113,6 +112,31 @@ static partial class Bestiary
             c.Tube(Steel,null,tx+v*13-u*5,ty-u*13-v*5,.8f,tx+v*5,ty-u*5,2.6f,tx-v*5,ty+u*5,2.6f,tx-v*13-u*5,ty+u*13-v*5,.8f);
         }));
         Add("Stonebound",100,92,19,Golem);
+    }
+
+    static void Archer(Clay c,Pose p,float aim)
+    {
+        bool away=aim<-1.2f,front=aim>1.2f;
+        Guard(c,p with {Frame=p.Hit>0?12:p.Frame},new("30222c 523735 7a5440 a97a50 d9ad74",Leafy,.92f),(x,y)=>{
+            c.Ball(x-1,y,7,7.5f,Leafy);
+            if(away){c.Plate(Leafy,2,x-6,y,x+4,y,x-1,y+9);return;}
+            if(!front)c.Plate(Leafy,2,x-7,y-2,x-13,y-3+p.Step,x-7,y+6);
+            float turn=front?-2.5f:0,nod=aim*1.4f;
+            c.Ball(x+2+turn,y+1.5f+nod,4.5f,5,Night);
+            string eye=p.Wind>0?"fffbd2":"ffd35c";
+            c.Dot(x+1+turn,y+1+nod,2,1,eye);c.Dot(x+5+turn-(front?1:0),y+1+nod,2,1,eye);
+        },(x,y)=>{
+            float u=MathF.Cos(aim),v=MathF.Sin(aim),pull=p.Hit>0?-1:2+p.Wind*8;
+            // Along the shot, then across it.
+            float X(float a,float b)=>x+a*u-b*v;
+            float Y(float a,float b)=>y+a*v+b*u;
+            float bend=p.Wind*2.5f;
+            c.Tube(Wood,null,X(0-bend,-16),Y(0-bend,-16),1,X(4,-9),Y(4,-9),1.7f,X(5,0),Y(5,0),2,X(4,9),Y(4,9),1.7f,X(0-bend,16),Y(0-bend,16),1);
+            c.Line(X(-bend,-16),Y(-bend,-16),X(-pull,0),Y(-pull,0),"f1e3c0");c.Line(X(-pull,0),Y(-pull,0),X(-bend,16),Y(-bend,16),"f1e3c0");
+            if(p.Hit>0)return;
+            c.Line(X(-pull,0),Y(-pull,0),X(14-pull*.4f,0),Y(14-pull*.4f,0),"e9c58a");
+            c.Spike(Steel,X(12-pull*.4f,0),Y(12-pull*.4f,0),aim,7,4.5f);
+        },(x,y,a)=>{},aim);
     }
 
     static void Wolf(Clay c,Pose p,string fur,string briar,string eye,bool thorn)
@@ -373,9 +397,28 @@ public partial class Room
         float hit=foe.Attack is >1.15f and <=1.65f?ranged?(foe.Attack-1.15f)*2:1:0;
         int side=foe.Enemy.X<=visit.Feet.X?1:-1;
         int lift=species=="Bat"?ready>0?14:hit>0?4:10:0;
-        Beast(species,foe,Pose.At(t.Clock+foe.Enemy.X*.01f,ready,hit,Math.Clamp(t.Rank-2,0,2)),side,lift);
+        int me=Array.IndexOf(visit.Hero.Fight.Foes,foe);
+        string body=species;
+        if(species=="Archer"){
+            // Nine parts of a half turn, folded onto five drawings.
+            var aim=t.Aim(me);
+            float slope=MathF.Atan2(aim.Y,Math.Abs(aim.X));
+            body+=slope switch{<-1.18f=>" Up",<-.39f=>" High",<.39f=>"",<1.18f=>" Low",_=>" Down"};
+            side=Math.Abs(slope)>1.18f || aim.X>=0?1:-1;
+        }
+        Beast(body,foe,Pose.At(t.Clock+foe.Enemy.X*.01f,ready,hit,Math.Clamp(t.Rank-2,0,2)),side,lift);
+        if(t.Staggered(me)){
+            // Dazed by the lantern: three sparks circle the head.
+            int head=(int)foe.Enemy.Y-Model(body,new(0),side).Crown-lift-4;
+            for(int i=0;i<3;i++){
+                float turn=clock*6+i*MathF.Tau/3;
+                int a=(int)(foe.Enemy.X+11*MathF.Cos(turn)),b=head+(int)(4*MathF.Sin(turn));
+                Box(a-2,b-1,5,3,"5a3428");Box(a-1,b-2,3,5,"5a3428");Box(a-1,b,3,1,"ffe482");Box(a,b-1,1,3,"fffbe0");
+            }
+            return;
+        }
         if(ready<=0 && !t.Healing)return;
-        int x=(int)foe.Enemy.X,y=(int)foe.Enemy.Y-Model(species,new(0),side).Crown-lift-14;
+        int x=(int)foe.Enemy.X,y=(int)foe.Enemy.Y-Model(body,new(0),side).Crown-lift-14;
         string cue=t.Healing?"83ff91":"ffb754";
         for(int d=-1;d<=1;d+=2){Stroke(x+d*12,y-1,x+d*5,y+2,4,"1b1322");Stroke(x+d*12,y-1,x+d*5,y+2,2,cue);}
         Diamond(x,y,"1b1322");Diamond(x,y+1,cue);

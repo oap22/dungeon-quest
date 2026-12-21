@@ -84,6 +84,7 @@ public sealed partial class Visit
     void MorningAfter()
     {
         Say("Bram","That thunder woke half the village. The drawbridge is down now, out east past the market.");
+        if(CanTrade)Say("Bram","See Oswin before you go. He wants his rusty sword back, and he has a better one waiting.");
         Advance();
     }
 }

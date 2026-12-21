@@ -46,10 +46,10 @@ public partial class Room
                 Picture(PaintTitle);
                 continue;
             }
-            // Map:deepwood opens a page while standing in that place.
+            // Map:deepwood opens a page while standing in that place. Inventory@24,0 sets the cursor.
             string[] opened=word.Split(':');
             paused=Enum.TryParse<Page>(opened[0],out var menu);
-            if(paused){openness=1;boardY=0;page=Page.Inventory;SelectPage(menu);word=opened.Length>1?opened[1]:"Green";}
+            if(paused){cursor=(int)(at?.X??0);openness=1;boardY=0;page=Page.Inventory;SelectPage(menu);word=opened.Length>1?opened[1]:"Green";}
             visit=Visit.Peek(save,word.TrimEnd('!'),at,word.EndsWith('!'));
             // ~talk presses the action button once, ~talk3 three times.
             if(who!=null && who.StartsWith("talk")){
@@ -57,7 +57,8 @@ public partial class Room
                 for(int j=0;j<presses;j++)visit.Step(1f/60,V.Zero,true);
             }else if(who!=null)visit.Voice(who);
             mill=null;titleActive=false;clock=7;
-            if(gift!=null)visit.Gain(gift);
+            // A find is written door:Its_name, such as grove:Ember_Lantern.
+            if(gift!=null && !(gift.Split(':') is {Length:2} find && visit.Announce(find[0],find[1].Replace('_',' '))))visit.Gain(gift);
             for(float t=0;t<seconds;t+=1f/60){
                 visit.Hero.ChangeHealth(3);
                 StepPlayer(1f/60,V.Zero,V.Zero);

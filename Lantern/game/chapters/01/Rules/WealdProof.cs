@@ -116,7 +116,7 @@ public sealed partial class Visit
         foreach(string area in country.Keys){
             var v=new Visit{Map=Place.Country};
             v.Progress.Area=area;
-            Need(Spots.ContainsKey(v.Here) && (area.Split('/')[0]=="burrow" || v.Here!="home"),"chart loses "+area);
+            Need(Spots.ContainsKey(v.ChartPlace) && (area.Split('/')[0]=="burrow" || v.ChartPlace!="home"),"chart loses "+area);
         }
         var early=At("elderhollow",District.Center);
         Need(early.Roads().Contains(("elderhollow","deepwood")) && !early.Reached("deepwood") && !early.Roads().Any(r=>r.To=="grove"),"chart shows neighbours only");

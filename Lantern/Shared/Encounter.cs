@@ -27,6 +27,8 @@ public sealed class Encounter
     internal Func<Vector2,Vector2> Boundary;
     internal Vector2 Constrain(Vector2 p)=>Boundary?.Invoke(p) ?? Inside(p);
     internal Vector2 FlightOffset;
+    /// <summary>Hearts that an unblocked shot costs.</summary>
+    internal float ShotHearts = 1;
     internal Action<StreetRun,Inventory,float> Pattern;
     // Chapter trials supply their own vulnerability gate for signature attacks.
     internal Func<Foe,bool> SignatureAllowed { get; set; }

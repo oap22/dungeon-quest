@@ -5,9 +5,9 @@ using System.Linq;
 public sealed partial class Visit
 {
     internal enum Land { Farm, Forest, Peak, Plain, Coast, Sand, Snow, City }
-    internal sealed record Spot(string Name,int X,int Y,Land Land);
+    internal sealed record ChartSpot(string Name,int X,int Y,Land Land);
     // Columns run west to east, rows run south to north. Drawn like a traveller's chart, not to scale.
-    internal static readonly Dictionary<string,Spot> Spots=new(){
+    internal static readonly Dictionary<string,ChartSpot> Spots=new(){
         ["mill"]=new("Old Mill",-2,0,Land.Farm),["millroad"]=new("Mill Road",-1,0,Land.Farm),["home"]=new("Willowbrook",0,0,Land.Farm),
         ["crossroads"]=new("Trade Road",0,-1,Land.Farm),["mossroad"]=new("Mossroad",-1,-1,Land.Forest),
         ["elderhollow"]=new("Elderhollow",-2,-1,Land.Forest),["deepwood"]=new("Deepwood",-2,-2,Land.Forest),["grove"]=new("Silent Grove",-2,-3,Land.Forest),
@@ -24,7 +24,7 @@ public sealed partial class Visit
         ["royal"]=new("Royal District",4,-7,Land.City),["gardens"]=new("Royal Gardens",4,-8,Land.City),["keep"]=new("The Seven Statues",5,-7,Land.City)
     };
     internal static bool Settled(string spot)=>spot=="home" || country.TryGetValue(spot,out var place) && place.Settlement;
-    internal string Here {
+    internal string ChartPlace {
         get {
             if(Map==Place.Riverside)return "millroad";
             if(Map==Place.Mill)return "mill";
@@ -34,7 +34,7 @@ public sealed partial class Visit
             return Spots.ContainsKey(area)?area:SecretHomes.TryGetValue(area,out var above) && Spots.ContainsKey(above)?above:"home";
         }
     }
-    internal bool Reached(string spot)=>spot=="home" || spot==Here || spot switch{
+    internal bool Reached(string spot)=>spot=="home" || spot==ChartPlace || spot switch{
         "millroad"=>Progress.BankClears>0 || Progress.MillVisits>0 || Mill.Map,
         "mill"=>Progress.MillVisits>0 || Mill.Map,
         _=>Progress.Visited.Contains(spot)};

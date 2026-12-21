@@ -37,7 +37,6 @@ public partial class Room
     void DrawHall()
     {
         var hall=visit.Chamber;
-        bool wood=visit.Temple.Door=="grove";
         int doors=0;
         foreach(string id in new[]{visit.Current.North,visit.Current.South,visit.Current.West,visit.Current.East})
             doors=doors*2+(id!="" && visit.PassageOpen(id)?1:0);
@@ -52,42 +51,25 @@ public partial class Room
         }
         frame.BlitRect(hallShell,new(0,0,View.Width,View.Height),Canvas.Window.Position);
         LightMasonry();
+        DrawSpoils();
+        // River halls sort their furniture among the creatures.
+        if(visit.Challenge is not RiverTrial)foreach(var (y,draw) in Furniture())Sorted(y,draw);
         RiverDetails();
         ThirdDetails();
         FourthDetails();
         FifthDetails();
         SecretDetails();
-        if(visit.Available){
-            // Low plinth: a lit slab on a shaded drum, with a pool of light around it.
-            if(!wood)frame.Glow(240,130,58,30,Canvas.Ink("ffcf8a"),.2f);
-            frame.Contact(243,132,25,8,.5f);
-            Oval(240,129,20,7,"241c2b");Box(222,117,37,12,"5a4a50");Box(222,117,9,12,"7a6664");Box(249,117,10,12,"40343f");
-            Oval(240,128,18,5,"4a3d47");Box(222,127,37,2,"3a2f3a");
-            Oval(240,117,20,7,"2f2430");Oval(240,116,19,6,"a98a66");Oval(239,115,16,4,"c9aa7c");
-            int y=100+(int)(Math.Sin(clock*3)*2);
-            if(hall.Gear!="")ItemIcons.Draw(frame,hall.Gear,240,y);
-            else if(hall.Object=="Map")ItemIcons.Draw(frame,"map",240,y);
-            else{
-                // A cut stone with four faces. The upper left face catches the light.
-                string[] cut=wood?new[]{"173f3d","2c9c80","54efbc","c9ffe6"}:new[]{"5a2a2a","c9692a","ffae3e","ffeaa6"};
-                frame.Glow(240,y,24,22,Canvas.Ink(cut[2]),.35f);
-                for(int j=-12;j<=12;j++){
-                    int half=j<-3?(j+12)*8/9:(12-j)*8/15;
-                    Box(240-half-1,y+j,half*2+3,1,"1a1322");
-                    if(Math.Abs(j)==12)continue;
-                    Box(240-half,y+j,half+1,1,cut[j<-3?3:2]);Box(241,y+j,half,1,cut[j<-3?2:1]);
-                }
-                Box(233,y-3,15,1,cut[3]);Box(240,y-2,1,12,cut[3]);Box(237,y-7,1,3,"ffffff");
-            }
-        }
         if(visit.heart is V h){
             int x=(int)h.X,y=(int)h.Y;
             frame.Contact(x,y,7,2,.45f);
             Heart(x-5,y-13+(int)(2*Math.Sin(clock*4)),1);
         }
         Hero();
-        if(visit.Hero.Fight.Shot is Bolt bolt)DrawShot(bolt);
+        if(visit.Hero.Fight.Shot is Bolt bolt){
+            if(hall.Enemy=="Archer")DrawArrow(bolt);else DrawShot(bolt);
+        }
         DrawHealth();
+        LanternCharge();
         NamePlate(hall.Name);
     }
     // A carved board with brass pins names the place.

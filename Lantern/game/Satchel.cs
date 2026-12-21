@@ -30,9 +30,41 @@ public abstract partial class SatchelScreen
     static readonly string[] GearTypes = { "Weapon", "Shield", "Clothing" };
     protected static readonly string[] Slots = { "Slot I", "Slot II", "Slot III", "Quicksave" };
     protected static Rect2I Cell(int i) => i < 20 ? new(40 + i % 5 * 35, 70 + i / 5 * 35, 32, 32) : new(249 + (i - 20) * 58, 70, 32, 32);
+    /// <summary>One tool or boon: icon, name and effect. These never take a bag slot.</summary>
+    protected readonly record struct Keepsake(string Icon, string Name, string Text);
+    protected virtual Keepsake[] Keepsakes => Array.Empty<Keepsake>();
+    // The cursor runs past the 23 slots into the tools.
+    protected const int FirstTool = Inventory.SlotCount, ToolsShown = 7;
+    bool Tooled => Keepsakes.Length > 0;
+    int ToolScroll => Math.Clamp(cursor - FirstTool - ToolsShown + 1, 0, Math.Max(0, Keepsakes.Length - ToolsShown));
+    static Rect2I ToolCell(int shown) => new(238 + shown * 28, 124, 26, 26);
+
+    // Where each stack is shown. A view choice only: saves keep one slot per item.
+    readonly System.Collections.Generic.Dictionary<string, int> stacks = new();
+    int Head(string id) => Items.StackHead(id, stacks.GetValueOrDefault(id, -1));
+    /// <summary>What a cell shows. A second potion hides behind the first.</summary>
+    protected string Shown(int slot)
+    {
+        string id = Items.Item(slot);
+        return slot < Inventory.BagSize && Inventory.Stacks(id) && Head(id) != slot ? "" : id;
+    }
+    bool Shift(int from, int to)
+    {
+        string moved = Items.Item(from);
+        // Pin every stack first, so a hidden loaf cannot jump out from under the hand.
+        foreach (string id in new[] { "potion", "bread", "apple" }) stacks[id] = Head(id);
+        if (!Items.Move(from, to)) return false;
+        if (Inventory.Stacks(moved)) stacks[moved] = to;
+        string swapped = Items.Item(from);
+        if (Inventory.Stacks(swapped) && stacks[swapped] == to) stacks[swapped] = from;
+        return true;
+    }
     static Rect2I Entry(int i) => new(40, 66 + i * 36, 237, 31);
     static readonly Rect2I CloseButton = new(405, 27, 38, 22),
-        EquipButton = new(242, 181, 94, 23), MoveButton = new(342, 181, 94, 23);
+        OldEquip = new(242, 181, 94, 23), OldMove = new(342, 181, 94, 23);
+    // The tool row pushes the buttons down.
+    Rect2I EquipButton => Tooled ? new(242, 200, 94, 15) : OldEquip;
+    Rect2I MoveButton => Tooled ? new(342, 200, 94, 15) : OldMove;
     protected static readonly Rect2I SaveButton = new(290, 181, 71, 23), LoadButton = new(365, 181, 71, 23);
     void RefreshSlots()
     {
@@ -108,6 +140,7 @@ public abstract partial class SatchelScreen
     {
         string previousWeapon = Items.Item(Inventory.WeaponSlot);
         notice = "";
+        if (cursor >= FirstTool) { notice = heldSlot < 0 ? "Always with you" : "Tools take no bag slot"; heldSlot = -1; return; }
         if (equip)
         {
             heldSlot = -1;
@@ -115,9 +148,9 @@ public abstract partial class SatchelScreen
         }
         else if (heldSlot < 0)
         {
-            if (Items.Item(cursor) != "") heldSlot = cursor;
+            if (Shown(cursor) != "") heldSlot = cursor;
         }
-        else if (cursor == heldSlot || Items.Move(heldSlot, cursor)) heldSlot = -1;
+        else if (cursor == heldSlot || Shift(heldSlot, cursor)) heldSlot = -1;
         else notice = Items.Conflicts(heldSlot) || Items.Conflicts(cursor) ? "Remove shield or 2H weapon first" : "Incompatible slot";
         if (Items.Item(Inventory.WeaponSlot) != previousWeapon) WeaponChanged();
     }
@@ -127,9 +160,18 @@ public abstract partial class SatchelScreen
         if (page is Page.Journal or Page.Settings or Page.Chest) { BrowseExtra(dx,dy); return; }
         if (page == Page.Map) return;
         if (onSaves) { slot = (slot + dy + 4) % 4; return; }
-        if (cursor >= 20)
+        int tools = Keepsakes.Length;
+        if (cursor >= FirstTool)
+        {
+            if (dy < 0) cursor = Inventory.WeaponSlot;
+            else if (dy > 0) cursor = 9;
+            else if (dx < 0 && cursor == FirstTool) cursor = 14;
+            else cursor = Math.Min(cursor + dx, FirstTool + tools - 1);
+        }
+        else if (cursor >= 20)
         {
             if (dx < 0 && cursor == 20) cursor = 4;
+            else if (dy > 0 && tools > 0) cursor = FirstTool;
             else if (dy != 0) cursor = 4 + (dy > 0 ? 5 : 15);
             else cursor = Math.Clamp(cursor + dx, 20, 22);
         }
@@ -196,6 +238,11 @@ public abstract partial class SatchelScreen
             }
             else if (click && EquipButton.HasPoint(p)) SelectCell(true);
             else if (click && MoveButton.HasPoint(p)) SelectCell(false);
+            else if (Tooled && p.Y >= 124 && p.Y < 150 && p.X >= 238)
+            {
+                int tool = (p.X - 238) / 28 + ToolScroll;
+                if (tool < Keepsakes.Length && ToolCell(tool - ToolScroll).HasPoint(p)) cursor = FirstTool + tool;
+            }
             else for (int i = 0; i < 23; i++) if (Cell(i).HasPoint(p))
                     {
                         cursor = i; if (click || right) SelectCell(right); break;

@@ -702,6 +702,29 @@ public partial class Room
             for(int i=0;i<5;i++)Mouse(125,135,MouseButton.WheelDown);
             Check(luggageRow==5,"chest scroll");
             Shot("ui-chest-full");
+            // Three potions share one cell here and one row in the chest. The slots stay as they are.
+            Array.Fill(Items.Slots,null,0,Inventory.BagSize);
+            Items.Slots[0]="axe";Items.Slots[1]=Items.Slots[4]=Items.Slots[7]="potion";Items.Slots[2]=Items.Slots[3]="bread";
+            Check(Packed().SequenceEqual(new[]{0,1,2}),"stacked chest rows");
+            Button(JoyButton.DpadUp);Shot("ui-chest-stacks");
+            SelectPage(Page.Inventory);
+            Check(Shown(1)=="potion" && Shown(4)=="" && Shown(7)=="" && Shown(2)=="bread" && Shown(3)=="","one cell for each stack");
+            void Drag(int from,int to){foreach(int i in new[]{from,to}){var p=Cell(i).GetCenter();Mouse(p.X,p.Y);}}
+            Drag(1,12);
+            Check(Shown(12)=="potion" && Shown(1)=="" && Items.Count("potion")==3,"move a stack");
+            // The axe lands on a cell that hides a potion. The stack does not jump.
+            Drag(0,4);
+            Check(Shown(4)=="axe" && Shown(12)=="potion" && Shown(0)=="" && Items.Count("potion")==3,"drop onto a hidden potion");
+            Drag(12,2);
+            Check(Shown(2)=="potion" && Shown(12)=="bread" && Shown(3)=="","swap two stacks");
+            cursor=2;Shot("ui-stacks");
+            cursor=20;Button(JoyButton.DpadDown);
+            Check(cursor==FirstTool && Keepsakes[0].Name=="Relic of Spring","tools and boons");
+            Button(JoyButton.X);Button(JoyButton.A);
+            Check(heldSlot<0 && Items.Slots.Count(id=>id=="potion")==3,"tools stay out of the bag");
+            Shot("ui-tools");
+            Button(JoyButton.DpadUp);Check(cursor==20,"leave tools");
+            cursor=0;
             Items.Slots=originalBag;
             Button(JoyButton.Start);
             Checkpoint(2);
@@ -728,9 +751,13 @@ public partial class Room
                 Button(JoyButton.Start);
                 visit=previous;
             }
-            foreach(string item in new[]{"crescent","greatshield","winter","potion","lantern","armor","adventurer"}){
+            foreach(string item in WeaponCombat.All.Select(w=>w.Id).Concat(new[]{"rusty-shield","shield","buckler","sunmirror","greatshield","potion","bread","lantern","armor","adventurer","cloak","tunic"})){
                 Check(Width(Inventory.Name(item))<=150 && Width("Moving "+Inventory.Name(item))<=189,"item name "+item);
                 Check(Wrap(Description(item),189).Count<=2,"description "+item);
+            }
+            foreach(var find in Visit.Finds()){
+                Check(Width(find.Title)<=180 && Wrap(find.Effect,189).Count<=2,"find text "+find.Title);
+                Check(Width(find.Effect)+52<=View.Width,"gift line "+find.Title);
             }
             Check(Width("Remove shield or 2H weapon first")<=189,"conflict notice");
             string token=new string('W',600);
