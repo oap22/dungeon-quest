@@ -39,6 +39,7 @@ public partial class Room
         ItemIcons.Draw(board,"coin",x-12,60);
         TextAt(x,54,coins);
     }
+    protected override Keepsake[] Keepsakes=>visit.Keepsakes().Select(find=>new Keepsake(find.Icon,find.Title,find.Effect)).ToArray();
     protected override string Description(string id)=>id switch {
         "potion"=>$"H / X   +2 hearts   {visit.Filled}/{visit.Bottles} filled",
         "map"=>"A chart of the old mill.",
@@ -53,7 +54,7 @@ public partial class Room
     protected override int TextWidth(string text)=>Width(text);
     protected override void DescriptionAt(string text)
     {
-        int y=136;
+        int y=DescriptionTop;
         foreach(var line in Wrap(text,189)){TextAt(242,y,line);y+=12;}
     }
     int journalRow,setting,notePage,noteLimit;

@@ -3,8 +3,13 @@ using System.Collections.Generic;
 public sealed partial class Visit
 {
     /// <summary>Something the traveller just received. Kind is "coin", "heart" or an item id.</summary>
-    internal sealed record Reward(string Kind,int Amount,float Age);
-    internal const float RewardSeconds=1.7f;
+    /// <param name="Title">Set for a find: Kind is then only its icon.</param>
+    internal sealed record Reward(string Kind,int Amount,float Age,string Title="",string Effect="")
+    {
+        internal bool Small=>Title=="" && (Kind is "coin" or "heart");
+        /// <summary>A gift with words stays long enough to read.</summary>
+        internal float Seconds=>Small?1.7f:2.8f;
+    }
     internal readonly List<Reward> Rewards=new();
     internal void Gain(string kind,int amount=1)=>Rewards.Add(new(kind,amount,0));
     internal void GainGold(int amount){Coins+=amount;Gain("coin",amount);}
@@ -19,7 +24,7 @@ public sealed partial class Visit
     {
         for(int i=Rewards.Count-1;i>=0;i--){
             var gift=Rewards[i];
-            if(gift.Age+dt>=RewardSeconds)Rewards.RemoveAt(i);
+            if(gift.Age+dt>=gift.Seconds)Rewards.RemoveAt(i);
             else Rewards[i]=gift with {Age=gift.Age+dt};
         }
     }

@@ -14,12 +14,6 @@ public partial class Room
                 Box(x+i*7%4,y<50?y+36:y+146,2,4,"b9f0ea");
             }
         }
-        if(hall.Object=="Fountain"){
-            for(int i=0;i<12;i++){
-                float p=(clock*1.4f+i/12f)%1;
-                Box(240+(int)((i%2==0?-26:26)*p),122-(int)(53*p*(1-p)),2,2,"97d9d2");
-            }
-        }
         for(int i=0;i<18;i++){
             int x=(i%2==0?Arena.Left+8:Arena.Right-46)+i*31%38,y=246-(int)(clock*14+i*37)%212;
             Box(x,y,1,2,wood?"90ae6f":"d88449");
@@ -251,37 +245,10 @@ internal sealed partial class RiverPaint
         }
         // Lamps hang on the piers and light the wall and the floor below them.
         foreach(int x in new[]{L+12,86,394,R-12})if(room!="Hanging Gardens" || x is 86 or 394){Lamp(x,Crown+19);Wash(x,T+10,30,16,Gold,.13);}
-        // Recessed fittings around the pickup. Shared code draws the item last.
-        if(hall.Object!="" && still){
+        // A recessed ring marks where the hall's object stands. Room draws the object itself.
+        if(hall.Object is not ("" or "Thorns") && (still || visit.Furnished)){
             Ground(243,134,39,14,.4);
             Disc(240,132,36,13,Shade(s.Floor,-50));Disc(240,130,35,12,Shade(s.Trim,-24));Disc(240,129,34,11,Shade(s.Trim,8));Disc(240,130,31,10,Shade(s.Floor,-16));
-            switch(hall.Object){
-                case "Heavy switch":
-                    Beam(208,123,64,15,0x614145);
-                    Beam(211,active?124:113,58,12,active?0x4a8878:0xaf703f);
-                    break;
-                case "Chain":
-                    for(int i=0;i<8;i++)Beam(208+i*8,121+i%2*3,10,8,0x746571);
-                    break;
-                case "Water release":
-                    Wheel(215,120,14,0xa76e45);Wheel(265,120,14,0xa76e45);
-                    Beam(219,130,42,8,active?0x478787:0x694249);break;
-                case "Fountain":
-                    Disc(240,124,28,10,0x488494);Disc(240,121,22,7,0x63b0ad);break;
-                case "Thorns":
-                    if(!active)for(int i=0;i<8;i++)Ivy(210+Next(60),108,25);
-                    break;
-                case "Inscription":
-                    Masonry(209,101,62,30,0x5c5654);
-                    for(int i=0;i<5;i++)Rect(213,106+i*5,54,1,0xc9a66f);
-                    break;
-                case "West brazier":case "East brazier":
-                    for(int d=-1;d<=1;d+=2){
-                        Beam(235+d*26,111,10,22,0x765448);
-                        if(active)Lamp(240+d*26,104);
-                    }
-                    break;
-            }
             Wash(240,125,60,40,wood?0x67e2a9:0xffa948,.15);
         }
     }

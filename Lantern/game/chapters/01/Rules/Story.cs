@@ -10,8 +10,8 @@ public sealed partial class Visit
     public const string ChapterTitle="The Failing Harvest";
     public MillRoute Mill { get; } = new();
     public Inventory Gear { get; } = new() { Slots = new string[Inventory.SlotCount] };
-    // Story progress tracks the loan even when the sword is in the bag.
-    public bool Armed => Array.IndexOf(Gear.Slots,"rusty-sword")>=0 || Progress.Chest.Contains("rusty-sword");
+    // Story progress tracks the loan even when the sword is in the bag. The trade keeps the promise.
+    public bool Armed => Progress.Traded || Array.IndexOf(Gear.Slots,"rusty-sword")>=0 || Progress.Chest.Contains("rusty-sword");
     bool Pack(string item)
     {
         int slot=Array.FindIndex(Gear.Slots,0,Inventory.BagSize,string.IsNullOrEmpty);
@@ -70,7 +70,9 @@ public sealed partial class Visit
             if(Known.HasFlag(Clue.Water)) entries.Add("Only crops fed by mill water are failing.");
             if(Known.HasFlag(Clue.Wheat)) entries.Add("Ripe wheat has nearly empty husks.");
             if(Quest)entries.Add("The stranger spoke of something older than the mill.");
-            if(Armed)entries.Add("Oswin lent me a rusty sword and shield.");
+            if(Progress.Traded)entries.Add("Oswin took back the rusty pair and gave me a warrior sword and shield.");
+            else if(CanTrade)entries.Add("Oswin wants his rusty sword and shield back. He has a better pair to trade.");
+            else if(Armed)entries.Add("Oswin lent me a rusty sword and shield.");
             if(Mill.Map)entries.Add("I found a water-stained chart.");
             if(entries.Count==0)entries.Add("Nothing recorded yet.");
             return entries.ToArray();
@@ -129,6 +131,7 @@ public sealed partial class Visit
         if(Speaker=="Elowen"){TradeBottle(index);return;}
         if(Map==Place.Store){
             if(index==2){Advance();return;}
+            if(index==0 && CanTrade)OfferTrade();
             if(index==1 && Quest && !Armed){
                 Say("Oswin","Nothing grows right downstream anymore. Find out what happened to our water.");
                 Say("Oswin","When the wheel turns again, meet Bram at the tavern. He'll want to hear what you found.");
@@ -189,10 +192,12 @@ public sealed partial class Visit
             case "Oswin":
                 Facing="n";
                 Speaker="Oswin";
-                Line=AldrenFallen && !Progress.FirstDream?
+                Line=CanTrade?"You got my brother's wheel turning! Bring those rusty things here. I have a proper sword and shield for you.":
+                    AldrenFallen && !Progress.FirstDream?
                     "I heard my brother's wheel turning this morning. Bram heard it all the way from the tavern.":
                     "Mind the globe. Last fellow spun it so hard he lost an island.";
                 Options=new[]{
+                    CanTrade?new Reply("Trade the rusty sword and shield.","Rust and all. You brought them home."):
                     new Reply("How are you doing?","A little stiff. Bram says I should retire. I keep telling him I already did."),
                     new Reply("What can you do to help me?",!Quest?
                         "Bram mentioned a guest asking after adventurers. Unusual company for him.":Armed?

@@ -85,21 +85,27 @@ public partial class Room
         }
         int l=u-21;
         if(lift==0)frame.CastBlock(380,170,43,16,15);
+        ChestBody(l,y,visit.Progress.Cache);
+        if(ready && t is >0 and <.12f)for(int i=0;i<3;i++){Dust(382-i*4,172,1-t*8,-1);Dust(420+i*4,172,1-t*8,1);}
+        if(ready && !visit.Progress.Cache && t==0)for(int i=0;i<7;i++){
+            float g=(clock*.6f+i/7f)%1;
+            Box(384+i*37%36,150-(int)(g*30),1,2,g<.5f?"fff0a3":"c98a2c");
+        }
+    }
+
+    /// <summary>The gold chest that every dungeon shares. (l,y) is its upper left corner.</summary>
+    void ChestBody(int l,int y,bool open)
+    {
         Box(l,y,43,38,"1b131b");
         Box(l+2,y+2,39,31,"70432e");Box(l+5,y+5,33,23,"a45e36");
         Box(l+6,y+7,31,8,"d18a48");Box(l+6,y+17,31,10,"633b31");
         Box(l+2,y+13,39,3,"e0a65c");Box(l+17,y+13,9,12,"291e29");
         Box(l+19,y+15,5,8,"f1c273");
         foreach(int x in new[]{l+4,l+36}){Box(x,y+1,3,34,"d5a45d");Box(x,y+5,3,3,"33232b");}
-        if(!visit.Progress.Cache)Box(l+21,y+16,2,7,"fff0a3");
+        if(!open)Box(l+21,y+16,2,7,"fff0a3");
         else{
             Box(l+3,y-3,37,20,"321e26");Box(l+5,y-2,33,12,"74462d");
             Box(l+5,y+13,33,8,"191628");Box(l+5,y+20,33,2,"9f6d42");
-        }
-        if(ready && t is >0 and <.12f)for(int i=0;i<3;i++){Dust(382-i*4,172,1-t*8,-1);Dust(420+i*4,172,1-t*8,1);}
-        if(ready && !visit.Progress.Cache && t==0)for(int i=0;i<7;i++){
-            float g=(clock*.6f+i/7f)%1;
-            Box(384+i*37%36,150-(int)(g*30),1,2,g<.5f?"fff0a3":"c98a2c");
         }
     }
 

@@ -51,8 +51,13 @@ public partial class Room
                 frame.BlendRect(Model(t.Roots?"Root Spike":t.Late?"Late Flame":"Flame",new(up<.2f?0:up<.7f?2:1,(lean+5)%3),1).Body,new(0,0,28,40),new(x-14,y-30));
             }
         }
-        if(t.Lit)for(int i=0;i<40;i++)
-            Box((int)(visit.Feet.X+55*Math.Sin(i*.157+clock)),(int)(visit.Feet.Y+35*Math.Cos(i*.157+clock)),2,2,"ffe482");
+        if(t.Lit){
+            // A flash runs out from the lantern, then the ring stays while the light holds.
+            float reach=Math.Min(1,(visit.Chamber.Enemy=="Knight"?2.8f-t.Light:RiverTrial.StaggerSeconds-t.Light)*5);
+            frame.Glow((int)visit.Feet.X,(int)visit.Feet.Y-14,70,46,Canvas.Ink("ffd27a"),.45f*(1.2f-reach));
+            for(int i=0;i<40;i++)
+                Box((int)(visit.Feet.X+(20+35*reach)*Math.Sin(i*.157+clock)),(int)(visit.Feet.Y+(13+22*reach)*Math.Cos(i*.157+clock)),2,2,"ffe482");
+        }
         var foes=visit.Hero.Fight.Foes;
         if(t.Roots){
             var pose=!t.Alive?new Pose((int)(clock*3)%8):t.Opening>0?new Pose((int)(clock*6)%8,1):
@@ -68,6 +73,7 @@ public partial class Room
                 Box(130+i*53%220+(int)(6*Math.Sin(clock*2+i)),10+(int)(fall*74),2,1,i%3==0?"ffeb97":"b8dc6a");
             }
         }
+        var standing=Furniture();
         foreach(var foe in foes.OrderBy(f=>f.Enemy.Y)){
             int i=Array.IndexOf(foes,foe);
             if(foe.Life<=0 || i==0 && t.Roots)continue;
@@ -95,8 +101,9 @@ public partial class Room
                     Beast("Varkun"+kind,foe,pose,wyrmSide,0,false);
                     if(t.Opening<=0)frame.Glow((int)foe.Enemy.X+wyrmSide*16,(int)foe.Enemy.Y-28,26,18,Canvas.Ink(t.Late?"d85cff":"ff7a2c"),.3f);
                 });
-            }else RiverCreature(foe,t.Roots?i==1?"Rootling":"Spitter":visit.Chamber.Enemy,t);
+            }else standing.Add((foe.Enemy.Y,()=>RiverCreature(foe,t.Roots?i==1?"Rootling":"Spitter":visit.Chamber.Enemy,t)));
         }
+        foreach(var (y,draw) in standing.OrderBy(thing=>thing.Y))Sorted(y,draw);
         if(t.Alive && (t.Roots || t.Serpent)){
             BossBar(foes[0].Life/(t.Roots?8:6),t.Opening>0?"f6ce60":"c34257",foes[0].Flash>0);
         }

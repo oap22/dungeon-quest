@@ -17,6 +17,16 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
     internal bool Alive=>!Battle.Cleared;
     internal bool Healing=>Species=="Knight" && Clock>3.3f && !Lit;
     internal float Warning=>Late?1.35f:1.65f;
+    /// <summary>The Ember Lantern holds small foes still, then needs time to gather light.</summary>
+    internal const float StaggerSeconds=1.2f,RechargeSeconds=6;
+    internal float Recharge {get;private set;}
+    internal float RechargePart=>Recharge/(Species=="Knight"?KnightLight:RechargeSeconds);
+    internal bool Lantern=>World.Temple.Door=="grove" && World.Has("Ember Lantern");
+    internal bool Staggered(int index)=>shaken[index]>0;
+    /// <summary>Where a foe looks: at the hero, or along an attack that is already set.</summary>
+    internal Vector2 Aim(int index)=>Battle.Foes[index].Attack>1.15f?directions[index]:Unit(World.Hero.Feet-Battle.Foes[index].Enemy);
+    const float KnightLight=2.8f,ArrowSet=1.95f;
+    readonly float[] shaken=new float[4];
     float water;
     bool warned,burst,second;
     readonly Vector2[] directions=new Vector2[4];
@@ -27,6 +37,8 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         if(cleared || Species=="")return;
         int life=Roots?8:Serpent?6:Species=="Knight"?4:2;
         var boss=new Foe{Enemy=Roots?new(240,77):Serpent?Outlets[0]:new(240,122),Life=life};
+        // Start beside the furniture, not inside it or hidden behind it.
+        if(World.Furnished)boss.Enemy=new(322,104);
         Battle.Foes=Roots?new[]{boss,new Foe(),new Foe()}:Species=="Briarwolf"?
             new[]{new Foe{Enemy=new(165,131),Life=1.5f},new Foe{Enemy=new(315,131),Life=1.5f}}:new[]{boss};
         Mark=World.Feet;
@@ -34,15 +46,22 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
 
     int Nearby=>Array.FindIndex(Outlets,p=>Vector2.Distance(World.Feet,p)<38);
     internal override string Prompt=>!Alive?"":Serpent && Nearby>=0?"Sluice":
-        World.Temple.Door=="grove" && World.Has("Ember Lantern") && Light<=0?"Ember Lantern":"";
+        Lantern && Recharge<=0?"Ember Lantern":"";
 
     internal override bool Use()
     {
         if(!Alive)return false;
         if(Serpent && Nearby>=0){Valve=Nearby;water=2;return true;}
         if(Prompt=="Ember Lantern"){
-            Light=2.8f;
-            if(Species=="Knight")Opening=2.2f;
+            // The knight's duel keeps its own rhythm.
+            bool knight=Species=="Knight";
+            Light=knight?KnightLight:StaggerSeconds;
+            Recharge=knight?KnightLight:RechargeSeconds;
+            if(knight)Opening=2.2f;
+            else for(int i=Roots?1:0;i<Battle.Foes.Length;i++)if(Battle.Foes[i].Life>0){
+                shaken[i]=StaggerSeconds;
+                Battle.Foes[i].Attack=0;
+            }
             return true;
         }
         return false;
@@ -54,6 +73,7 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         Clock+=dt;
         Opening=Math.Max(0,Opening-dt);
         Light=Math.Max(0,Light-dt);
+        Recharge=Math.Max(0,Recharge-dt);
         foreach(var f in Battle.Foes)f.Flash=Math.Max(0,f.Flash-dt);
         var boss=Battle.Foes[0];
         if(Roots)Everroot(boss,dt);
@@ -78,27 +98,32 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         if((!knight || !Healing) && (!armored || hammer || foe.Attack is >0 and <1.2f))
             Strike(foe,hammer?1:World.Gear.Item(20)=="rusty-sword"?.5f:1,knight?0:5);
         if(foe.Life<=0 || knight && (Opening>0 || Healing))return;
-        if(Lit && kind is "Rootling" or "Sporecap"){
-            foe.Enemy=Visit.FloorPoint(foe.Enemy-dir*dt*24);
-            return;
-        }
+        if(shaken[index]>0){shaken[index]-=dt;return;}
         if(foe.Attack<=0){
-            if(delta.Length()<(ranged?210:knight?60:85)){
+            // A stone in the way stops an arrow and a charge. Walk around it first.
+            if(delta.Length()<(ranged?210:knight?60:85) && World.ClearWay(foe.Enemy,World.Hero.Feet)){
                 directions[index]=dir;
                 foe.Attack=2.4f;
             }else{
+                dir=World.Steer(foe.Enemy,World.Hero.Feet);
                 if(kind=="Briarwolf")dir=Unit(dir+new Vector2(dir.Y,-dir.X)*(index==0?1:-1)*.7f);
-                foe.Enemy=Visit.FloorPoint(foe.Enemy+dir*dt*(Late?50:40));
+                foe.Enemy=World.Ground(foe.Enemy+dir*dt*(Late?50:40));
             }
             return;
         }
         float old=foe.Attack;
         foe.Attack=Math.Max(0,old-dt);
         if(ranged){
-            if(old>1.65f && foe.Attack<=1.65f)Shoot(foe.Enemy,foe.Enemy+directions[index]);
-            if(foe.Attack<1)foe.Enemy=Visit.FloorPoint(foe.Enemy+new Vector2(MathF.Sign(240-foe.Enemy.X)*dt*40,0));
+            // An archer follows the hero through the draw, then holds still for a moment.
+            if(kind=="Archer" && foe.Attack>ArrowSet)directions[index]=dir;
+            if(old>1.65f && foe.Attack<=1.65f){
+                // An arrow leaves from the bow, not from the boots.
+                var from=kind=="Archer"?World.Ground(foe.Enemy+directions[index]*14):foe.Enemy;
+                Shoot(from,from+directions[index]);
+            }
+            if(foe.Attack<1)foe.Enemy=World.Ground(foe.Enemy+new Vector2(MathF.Sign(240-foe.Enemy.X)*dt*40,0));
         }else if(foe.Attack is <=1.65f and >1.15f){
-            foe.Enemy=Visit.FloorPoint(foe.Enemy+directions[index]*dt*(knight?36:176));
+            foe.Enemy=World.Ground(foe.Enemy+directions[index]*dt*(knight?36:176));
             if(delta.Length()<(knight?52:22)){Hit(foe.Enemy);foe.Attack=1.15f;}
         }
     }

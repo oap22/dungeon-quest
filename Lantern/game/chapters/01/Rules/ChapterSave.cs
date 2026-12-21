@@ -86,13 +86,16 @@ public sealed partial class Visit
             if(!Enum.IsDefined(lead) || v.heard.Contains(lead))throw new InvalidDataException("Invalid journal");
             v.heard.Add(lead);
         }
-        if(s.Armed)v.EquipLoan();
+        if(s.Armed)v.EquipLoan(s.Version==2 && s.Progress?.Traded==true);
         v.Mill.Restore(s.Mill);
         if(s.Version==1 && s.Mill.Room>3)throw new InvalidDataException("Invalid legacy room");
         for(int i=0;i<s.Bread;i++)v.Pack("bread");
         if(s.Version==2 && s.Progress!=null)v.Progress=s.Progress;
         v.ValidateLoot();
-        int earned=v.Progress.GoldTaken.Count+(v.Progress.Cache?3:0)+(v.Progress.RiverCoin?1:0);
+        v.ValidateSpoils();
+        // Each coin has one source, and each source pays once.
+        int earned=v.Progress.GoldTaken.Count+(v.Progress.Cache?3:0)+(v.Progress.RiverCoin?1:0)
+            +v.Progress.Purse.Count+HoardGold*v.Progress.Hoards.Count;
         if(v.Progress.Taken==null || v.Progress.ExtraFills is <0 or >3 || !s.Potion && v.Progress.ExtraFills!=0 ||
            v.Filled>v.Bottles || v.Progress.Drunk<0 ||
            (long)s.Coins+s.Bread+v.Filled+v.Progress.Drunk+(v.Progress.ElowenBottle?1:0)!=3+earned)
@@ -121,6 +124,7 @@ public sealed partial class Visit
         v.ValidateRoads();
         v.ValidateSecrets();
         v.ValidateForge();
+        v.ValidateTrade();
         v.ValidateThird();
         v.ValidateChronicle();
         v.ValidateNight();
@@ -133,10 +137,10 @@ public sealed partial class Visit
         return v;
     }
 
-    void EquipLoan()
+    void EquipLoan(bool traded=false)
     {
-        Gear.Slots[Inventory.WeaponSlot]="rusty-sword";
-        Gear.Slots[Inventory.ShieldSlot]="rusty-shield";
+        Gear.Slots[Inventory.WeaponSlot]=traded?"sword":"rusty-sword";
+        Gear.Slots[Inventory.ShieldSlot]=traded?"shield":"rusty-shield";
         Gear.Slots[Inventory.ClothingSlot]="cloak";
     }
 }

@@ -104,33 +104,60 @@ public sealed class Inventory
         return false;
     }
 
+    /// <summary>Equal items of these kinds share one cell on the inventory page.</summary>
+    public static bool Stacks(string id) => id is "potion" or "bread" or "apple";
+    /// <summary>The slot that shows a stack. A preferred slot wins while it still holds the item.</summary>
+    public int StackHead(string id, int preferred = -1)
+    {
+        if (preferred >= 0 && preferred < BagSize && Item(preferred) == id) return preferred;
+        for (int i = 0; i < BagSize; i++) if (Item(i) == id) return i;
+        return -1;
+    }
+    public int Count(string id)
+    {
+        int n = 0;
+        for (int i = 0; i < BagSize; i++) if (Item(i) == id) n++;
+        return n;
+    }
+
+    /// <summary>Shown numbers are twice the engine's, so the rusty sword reads as 1.</summary>
+    const float Scale = 2;
+    static string Number(float value) => (value * Scale).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    static Definition Blade(string id, string name, string text)
+    {
+        var profile = WeaponCombat.For(id);
+        return new(name, $"Damage {Number(profile.Damage)}. {(profile.Hands == 2 ? "Two hands" : "One hand")}. {text}", WeaponSlot);
+    }
+    static Definition Guard(string name, string stops, float returned, string text = "") =>
+        new(name, $"Stops {stops} of a blow. Sends shots back for {Number(returned)}.{text}", ShieldSlot);
+
     sealed record Definition(string Name, string Description, int Slot = -1);
     static readonly Dictionary<string, Definition> Catalog = new()
     {
-        ["hammer"] = new("Stonebreaker Hammer", "2H   Breaks cracked stone.", WeaponSlot),
-        ["trident"] = new("Abyssal Trident", "2H   Piercing thrust.", WeaponSlot),
-        ["crescent"] = new("Executioner's Crescent", "2H   Wide, heavy swings.", WeaponSlot),
-        ["winter"] = new("Winter's Edge", "2H   Chilling diagonal cuts.", WeaponSlot),
-        ["saber"] = new("Lyra's Saber", "1H   Quick narrow slashes.", WeaponSlot),
-        ["rapier"] = new("Rat King's Rapier", "1H   Precision thrust.", WeaponSlot),
-        ["thornlash"] = new("Thornlash", "1H   A long, barbed sweep.", WeaponSlot),
-        ["maul"] = new("Furnace Maul", "2H   Banks heat on contact.", WeaponSlot),
-        ["fang"] = new("Corsair's Fang", "1H   Alternating cuts.", WeaponSlot),
-        ["sting"] = new("Sting of Khepra", "1H   Venomous strikes.", WeaponSlot),
-        ["starfall"] = new("Starfall", "2H   A bow of living crystal.", WeaponSlot),
-        ["dawnbringer"] = new("Dawnbringer", "1H   Three sunlit strokes.", WeaponSlot),
-        ["sunmirror"] = new("Sunmirror", "Reflects beams.", ShieldSlot),
-        ["greatshield"] = new("Warden's Greatshield", "Resists knockback.", ShieldSlot),
-        ["armor"] = new("Caelan's armor", "Plate of the last sentinel.", ClothingSlot),
-        ["rusty-sword"] = new("Rusty sword", "Pitted edge. Half damage.", WeaponSlot),
-        ["rusty-shield"] = new("Rusty shield", "Stops half of melee damage.", ShieldSlot),
-        ["sword"] = new("Sword", "A balanced blade for the road.", WeaponSlot),
-        ["axe"] = new("Axe", "A heavy axe with a broad edge.", WeaponSlot),
-        ["shield"] = new("Shield", $"1/8 melee. Reflects {Bolt.OakDamage}.", ShieldSlot),
-        ["buckler"] = new("Buckler", $"1/4 melee. Reflects {Bolt.BucklerDamage}.", ShieldSlot),
-        ["adventurer"] = new("Adventurer’s Cloak","Seven stitched stars.",ClothingSlot),
-        ["cloak"] = new("Cloak", "A wool cloak for cold nights.", ClothingSlot),
-        ["tunic"] = new("Tunic", "A simple linen tunic.", ClothingSlot),
+        ["hammer"] = Blade("hammer", "Stonebreaker Hammer", "Breaks cracked stone."),
+        ["trident"] = Blade("trident", "Abyssal Trident", "R / Y: piercing charge."),
+        ["crescent"] = Blade("crescent", "Executioner's Crescent", "R / Y: wide spin."),
+        ["winter"] = Blade("winter", "Winter's Edge", "R / Y: wave that slows foes."),
+        ["saber"] = Blade("saber", "Lyra's Saber", "Fast. R / Y: lunge."),
+        ["rapier"] = Blade("rapier", "Rat King's Rapier", "R / Y: counter a blow for double."),
+        ["thornlash"] = Blade("thornlash", "Thornlash", "Longest reach. R / Y: pulls foes in."),
+        ["maul"] = Blade("maul", "Furnace Maul", "Hits store heat. R / Y: burst."),
+        ["fang"] = Blade("fang", "Corsair's Fang", "R / Y: dash through foes."),
+        ["sting"] = Blade("sting", "Sting of Khepra", "Short. Poisons over time."),
+        ["starfall"] = Blade("starfall", "Starfall", "Bow. Hold for a stronger shot."),
+        ["dawnbringer"] = Blade("dawnbringer", "Dawnbringer", "Hits store light. R / Y: beam."),
+        ["sunmirror"] = Guard("Sunmirror", "3/4", Bolt.BucklerDamage, " Turns light."),
+        ["greatshield"] = Guard("Warden's Greatshield", "15/16", Bolt.BucklerDamage),
+        ["armor"] = new("Caelan's armor", "Plate of the last sentinel. Changes your look only.", ClothingSlot),
+        ["rusty-sword"] = Blade("rusty-sword", "Rusty sword", "Pitted edge."),
+        ["rusty-shield"] = Guard("Rusty shield", "1/2", Bolt.RustyDamage),
+        ["sword"] = Blade("sword", "Warrior sword", "Sharp and well balanced."),
+        ["axe"] = Blade("axe", "Axe", "Slow, broad swing."),
+        ["shield"] = Guard("Warrior shield", "7/8", Bolt.OakDamage),
+        ["buckler"] = Guard("Buckler", "3/4", Bolt.BucklerDamage),
+        ["adventurer"] = new("Adventurer’s Cloak", "Seven stitched stars. Changes your look only.", ClothingSlot),
+        ["cloak"] = new("Cloak", "Wool, for cold nights. Changes your look only.", ClothingSlot),
+        ["tunic"] = new("Tunic", "Simple linen. Changes your look only.", ClothingSlot),
         ["potion"] = new("Potion", "Restores one heart. X or H."),
         ["bread"] = new("Bread", "A fresh loaf from Nella."),
         ["apple"] = new("Apple", "A crisp apple for the journey."),

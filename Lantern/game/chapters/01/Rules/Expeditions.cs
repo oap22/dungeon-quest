@@ -44,15 +44,32 @@ public sealed partial class Visit
     internal static readonly Vector2 Plinth=new(240,131);
     internal static Vector2 FloorPoint(Vector2 p)=>Vector2.Clamp(p,new(Arena.Left,Arena.Top),new(Arena.Right,Arena.Bottom));
     internal Trial Challenge {get;private set;}
-    internal string RoomPrompt=>Challenge?.Prompt is {Length:>0} prompt?prompt:
-        Available && Vector2.Distance(Feet,Plinth)<34?Chamber.Gear=="trident"?"Abyssal Trident":Chamber.Object:"";
+    bool AtObject=>Vector2.Distance(Feet,Spot)<34;
+    // The stone can be read again, and the spring still runs for a hurt traveller.
+    bool Reusable=>Hero.Fight.Cleared && Has(Chamber.Object) &&
+        (Chamber.Object=="Inscription" || Chamber.Object=="Fountain" && Hero.Hearts<StreetRun.MaxHearts);
+    internal string RoomPrompt=>Challenge?.Prompt is {Length:>0} prompt?prompt:AtHoard?"Open chest":
+        !AtObject || !Available && !Reusable?"":Chamber.Gear=="trident"?"Abyssal Trident":
+        Here?.Prompt is {Length:>0} act?act:Chamber.Object;
 
     void Collect()
     {
         var h=Chamber;
-        if(h.Object=="Heavy switch" && Gear.Item(20)!="hammer")return;
+        if(h.Object=="Heavy switch" && Gear.Item(20)!="hammer"){
+            if(Rewards.Count==0)Rewards.Add(new("hammer",1,0,"Heavy switch","It needs Stonebreaker in your hands."));
+            return;
+        }
         if(h.Object=="Fountain")RestAtInn();
-        if(!Progress.Taken.Add(Temple.Door+":"+h.Object))return;
+        bool first=Progress.Taken.Add(Temple.Door+":"+h.Object);
+        // A weapon on a plinth announces itself below.
+        if((first || h.Object=="Fountain") && (h.Gear=="" || Here.Kind!=FindKind.Item || h.Object is "Tidehook" or "Frostwalker Greaves"))
+            Announce(Temple.Door,h.Object);
+        if(h.Object=="Inscription"){
+            Say("Inscription","Two fires wake the Crown of Roots.");
+            Say("Inscription","One burns past the thorns, where the knight keeps watch. One hangs in the gardens. Light both.");
+            Advance();
+        }
+        if(!first)return;
         if(h.Gear!="")Award(h.Gear);
         if(h.Object=="Wardens' arms")Award("greatshield");
         if(h.Object=="Rest")RestAtInn();
@@ -102,16 +119,26 @@ public sealed partial class Visit
         }
     }
 
-    void EnterHall()
+    internal void EnterHall()
     {
         heart=null;
         Camera=Vector2.Zero;
-        var battle=new Encounter{Boundary=FloorPoint,Foes=Array.Empty<Foe>()};
+        if(!Progress.Clears.Contains(Progress.Area))SweepHearts();
+        var battle=new Encounter{Boundary=Ground,Foes=Array.Empty<Foe>(),
+            ShotHearts=Flame && Chamber.Enemy!="Archer"?.5f:1};
         Hero.EnterEncounter(battle,Feet,Array.IndexOf(Directions,Facing));
         Challenge=Temple.Create(this);
         Challenge.Start(Progress.Clears.Contains(Progress.Area));
         battle.Pattern=Challenge.Tick;
         battle.SignatureAllowed=Challenge.SignatureAllowed;
+        // A trial can bring its own floor. The furniture stands on it all the same.
+        if(battle.Boundary is {} floor && floor!=Ground)battle.Boundary=p=>floor(Ground(floor(p)));
+        // An older save may stand where something solid is now.
+        var free=Clear(Hero.Feet);
+        if(free!=Hero.Feet){
+            Hero.EnterEncounter(battle,free,Array.IndexOf(Directions,Facing));
+            Feet=free;
+        }
     }
 
 
@@ -127,18 +154,22 @@ public sealed partial class Visit
     void StepHall(float dt,Vector2 input,bool talk,bool attack,bool guard,Vector2 aim)
     {
         if(talk){
-            if(!Challenge.Use() && Available && Vector2.Distance(Feet,Plinth)<34)Collect();
+            if(!Challenge.Use()){
+                if(AtHoard)OpenHoard();
+                else if(AtObject && (Available || Reusable))Collect();
+            }
             if(Locked)return;
         }
         Hero.GuardHeld=guard;
         Hero.AimGuard(aim,Gear);
         if(attack)Hero.Swing(Gear);
-        Hero.Step(input,false,dt,Gear);
+        FightInHall(dt,input);
         Feet=Hero.Feet;
         Moving=Hero.Moving;
         if(heart is Vector2 drop && Hero.Hearts>0 && Hero.Hearts<StreetRun.MaxHearts && Vector2.Distance(Feet,drop)<29){
             GainHeart();heart=null;
         }
+        GatherSpoils();
         Progress.Health=Hero.Hearts;
         if(Hero.Fight.Cleared && Progress.Clears.Add(Progress.Area) && Chamber.Guardian!=""){
             Progress.Victories=Progress.Victories.Append(Chamber.Guardian).ToArray();

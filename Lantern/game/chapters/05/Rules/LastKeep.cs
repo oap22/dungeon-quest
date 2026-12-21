@@ -58,7 +58,8 @@ public sealed partial class Visit
             Speaker="Auren";Line="Do you have any idea what they'll do with their freedom?";
             Options=new[]{new Reply("That's for them to decide.","..."),new Reply("They'll make mistakes. Just like you did.","..."),new Reply("They'll remember.","...")};
         });
-        Progress.OriginalBlade=Gear.Item(20)=="rusty-sword";
+        // The traded sword carries the same maker's mark.
+        Progress.OriginalBlade=Gear.Item(20) is "rusty-sword" or "sword";
         foreach(string spirit in Progress.Victories)Say(spirit,spirit switch{
             "Aldren"=>"Grass breaks through the stone. The stag bows his head.",
             "Sylvaran"=>"Roots catch the stones above you.",

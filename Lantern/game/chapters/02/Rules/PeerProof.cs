@@ -27,7 +27,7 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         for(int i=0;i<650 && !Game.Locked;i++){
             var d=new Vector2(x,y)-Feet;
             if(d.Length()<1.1f)return;
-            Tick(Vector2.Normalize(d));
+            Tick(Game.Steer(Feet,new(x,y)));
             if(Game.Chamber==null && !Game.Locked){
                 if(Math.Abs(Feet.Y-99)<1)View("north");
                 if(Math.Abs(Feet.Y-380)<1)View("south");
@@ -72,18 +72,48 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
     void Claim()
     {
         View("reward");
-        Walk(240,131);
+        string item=Game.Chamber.Object;
+        // The object is solid, and its interact radius reaches past its edge.
+        var stand=Game.Reach;
+        Walk(stand.X,stand.Y);
+        Check(Game.Ground(Game.Spot)!=Game.Spot,"solid "+item);
+        Check(Game.Target!="","no prompt at "+item);
+        int shown=Game.Rewards.Count;
         Tick(talk:true);
-        Check(Game.Has(Game.Chamber.Object),"pickup "+Game.Chamber.Object);
+        Check(Game.Has(item),"pickup "+item);
+        Check(Game.Rewards.Count>shown && Game.Rewards.Skip(shown).Any(r=>!r.Small),"silent pickup "+item);
+        for(int i=0;i<40;i++)Tick();
+        View("found");
+        if(item=="Inscription"){
+            Check(Game.Line!="","stone reads out");
+            capture(Game,"inscription-text");
+            FinishTalk();
+            Check(Game.Target=="Read the stone","stone reads again");
+        }
         Game=Visit.Resume(Game.Save());
+    }
+    void Hoard()
+    {
+        var chest=Game.HoardAt.Value;
+        Walk(chest.X-32,chest.Y+4);
+        Check(Game.Target=="Open chest" && Game.Ground(chest)!=chest,"gold chest");
+        int coins=Game.Coins;
+        Tick(talk:true);
+        View("chest");
+        Check(Game.Coins==coins+Visit.HoardGold && Game.HoardOpen,"chest gold");
+        Tick(talk:true);
+        Game=Visit.Resume(Game.Save());
+        Tick();
+        Check(Game.Coins==coins+Visit.HoardGold && Game.Target!="Open chest","chest opens once");
     }
     void Equip(string item)
     {
+        if(P.Traded && item=="rusty-sword")item="sword";
         var gear=Game.Gear;
         if(gear.Item(20)==item)return;
         if(Inventory.TwoHanded(item) && gear.Item(21)!="")Check(gear.Equip(21),"stow shield");
         Check(gear.Equip(Array.IndexOf(gear.Slots,item)),"equip "+item);
-        if(!Inventory.TwoHanded(item) && gear.Item(21)=="")Check(gear.Equip(Array.IndexOf(gear.Slots,"rusty-shield")),"raise shield");
+        if(!Inventory.TwoHanded(item) && gear.Item(21)=="")Check(gear.Equip(Array.IndexOf(gear.Slots,P.Traded?"shield":"rusty-shield")),"raise shield");
     }
     void Win()
     {
@@ -120,7 +150,7 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
             }
             var delta=goal-Feet;
             bool reach=hit && delta.Length()<34;
-            var move=delta.Length()> (hit?25:4)?Vector2.Normalize(delta):Vector2.Zero;
+            var move=delta.Length()> (hit?25:4)?Game.Steer(Feet,goal):Vector2.Zero;
             if(reach && Game.Hero.SwingTime==0 && !block){
                 Tick(guard:true,aim:delta);
                 if(Game.Gear.Item(21)=="")Tick(Vector2.Normalize(delta));
@@ -131,7 +161,8 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
                 if(trial.Opening>0)View("opening");
                 if(i%15==0 && trial.Cycle==0)View("cycle-"+i);
                 if(trial.Cycle==1)View("repeat");
-            }else if(foe.Attack>1.65f)View("tell");
+            }else if(trial.Recharge is >5 and <5.6f)View("lantern");
+            else if(foe.Attack>1.65f)View("tell");
             else if(foe.Attack>1.1f)View("strike");
             if((i==60 || i==105) && (trial.Roots || trial.Serpent))
                 capture(Game,Game.Chamber.Enemy+trial.Rank+(i==60?"-tell":"-impact"));
@@ -160,7 +191,7 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
     {
         Equip("rusty-sword");
         Route("NN");Claim();
-        Door('N');Claim();
+        Door('N');Claim();Hoard();
         Door('W');Win();Claim();
         Door('W');Win();Claim();
         Route("EEE");Win();Claim();
@@ -170,7 +201,7 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
     }
     void Foundry()
     {
-        Route("NN");Win();Claim();
+        Route("NN");Win();Claim();Hoard();
         Door('W');Win();Claim();
         Route("EE");Win();Equip("hammer");Claim();
         Equip("rusty-sword");
@@ -204,6 +235,33 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         Check(P.Letter && P.SecondDream && P.PipAtAwning,"second morning");
         Game=Visit.Resume(Game.Save());
     }
+    // Oswin swaps the rusty loan. This run plays every later chapter with the new pair.
+    void Trade()
+    {
+        Walk(240,350);Tick(talk:true);Finish();
+        Walk(712,234);Walk(90,330);Walk(385,346);Walk(385,524);Walk(209,524);
+        Check(Game.Target=="General store","store door");
+        Tick(talk:true);Finish();
+        Walk(240,174);
+        Check(Game.CanTrade && Game.Notes.Any(note=>note.Contains("better pair")),"journal points to the trade");
+        Tick(talk:true);
+        Check(Game.Speaker=="Oswin" && Game.Line.Contains("proper sword") && Game.Options[0].Text.StartsWith("Trade"),"trade offer");
+        capture(Game,"trade-offer");
+        for(int i=0;i<12 && Game.Line!="";i++)Tick(talk:true);
+        Check(P.Traded && !Game.CanTrade && Game.Armed && Game.Rewards.Count==2,"trade");
+        for(int i=0;i<40;i++)Tick();
+        capture(Game,"trade-done");
+        Check(new[]{"sword","shield"}.All(id=>Game.Gear.Slots.Contains(id)) && !Game.Gear.Slots.Any(id=>id?.StartsWith("rusty")==true),"new pair");
+        Finish();
+        Tick(talk:true);
+        Check(!Game.Options[0].Text.StartsWith("Trade"),"one trade");
+        for(int i=0;i<2;i++)Game.Step(Frame,default,false,1);
+        Tick(talk:true);
+        Walk(240,220);Tick(talk:true);Finish();
+        Walk(385,524);Walk(385,346);Walk(90,330);Walk(8,340);Walk(544,234);Tick(talk:true);Finish();
+        Walk(240,140);
+        Game=Visit.Resume(Game.Save());
+    }
     void FinishTalk()
     {
         for(int i=0;i<50 && Game.Line!="";i++)Tick(talk:true);
@@ -225,5 +283,6 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         Check(P.Victories.SequenceEqual(westFirst?new[]{"Aldren","Sylvaran","Varkun"}:new[]{"Aldren","Varkun","Sylvaran"}),"order");
         Check(P.Taken.Contains("grove:Relic of Growth") && P.Taken.Contains("mines:Relic of Flame"),"relics");
         ReturnHome();
+        if(!westFirst)Trade();
     }
 }

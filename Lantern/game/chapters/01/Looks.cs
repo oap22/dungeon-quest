@@ -47,11 +47,12 @@ public partial class Room
                 continue;
             }
             paused=Enum.TryParse<Page>(word,out var menu);
-            if(paused){openness=1;boardY=0;page=Page.Inventory;SelectPage(menu);word="Green";}
+            if(paused){cursor=(int)(at?.X??0);openness=1;boardY=0;page=Page.Inventory;SelectPage(menu);word="Green";}
             visit=Visit.Peek(save,word.TrimEnd('!'),at,word.EndsWith('!'));
             if(who!=null)visit.Voice(who);
             mill=null;titleActive=false;clock=7;
-            if(gift!=null)visit.Gain(gift);
+            // A find is written door:Its_name, such as grove:Ember_Lantern.
+            if(gift!=null && !(gift.Split(':') is {Length:2} find && visit.Announce(find[0],find[1].Replace('_',' '))))visit.Gain(gift);
             for(float t=0;t<seconds;t+=1f/60){
                 visit.Hero.ChangeHealth(3);
                 StepPlayer(1f/60,V.Zero,V.Zero);
