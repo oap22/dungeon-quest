@@ -72,6 +72,7 @@ public partial class Room
         DrawHealth();
         LanternCharge();
         NamePlate(hall.Name);
+        GoalBanner();
     }
     // A carved board with brass pins names the place.
     // The board hangs in the corner. In the middle it would hide a hero who comes in from the north.

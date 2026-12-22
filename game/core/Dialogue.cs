@@ -53,7 +53,7 @@ public partial class Room
     {
         target??=frame;
         string id=name switch {
-            "Garrick"=>"04","Hesper"=>"14","Tobin"=>"09","Bryn"=>"06","Hollow tree"=>name,
+            "Garrick"=>"04","Corin"=>"13","Wren"=>"11","Perrin"=>"16","Marta"=>"05","Wil"=>"15","Maud"=>"03","Hesper"=>"14","Tobin"=>"09","Bryn"=>"06","Hollow tree"=>name,
             "Hilda"=>"15","Freya"=>"06","Iris" or "Elowen"=>"12","Zahra"=>"05",
             "Maren" or "Oren"=>"03","Auren" or "Voice"=>"hood","Eirik" or "Finn" or "Rowan" or "Miner"=>"07",
             "Oswin"=>"keeper","Mari"=>"03","Stranger"=>"hood","Bram"=>"02","Pip"=>"08","Nella"=>"05","Farmer"=>"15",
@@ -106,10 +106,10 @@ public partial class Room
     }
     void PreparePortraits()
     {
-        // The girl beside Hesper on Mossroad.
-        Load("10",ProjectSettings.GlobalizePath("res://art/town/10.png"));
-        foreach(var id in "keeper 03 hood 02 04 09 14 08 05 06 07 12 15 idle-s".Split()){
-            var im=art[id].GetRegion(new(12,id is "08" or "09"?10:2,24,24));
+        // Children of the Weald.
+        foreach(string id in new[]{"10","11"})Load(id,ProjectSettings.GlobalizePath($"res://art/town/{id}.png"));
+        foreach(var id in "keeper 03 hood 02 04 09 14 08 05 06 07 11 12 13 15 16 idle-s".Split()){
+            var im=art[id].GetRegion(new(12,id is "08" or "09" or "11"?10:2,24,24));
             im.Resize(48,48,Image.Interpolation.Nearest);
             art["face"+id]=im;
         }

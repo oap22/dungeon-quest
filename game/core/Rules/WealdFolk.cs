@@ -16,7 +16,13 @@ public sealed partial class Visit
         new("crossroads","Garrick","04",new(298,206)),
         new("mossroad","Hesper","14",new(502,205)),
         new("elderhollow","Tobin","09",new(476,322)),
-        new("deepwood","Bryn","06",new(694,229))};
+        new("deepwood","Bryn","06",new(694,229)),
+        new("mossroad","Corin","13",new(330,214)),
+        new("mossroad","Wren","11",new(446,410)),
+        new("elderhollow","Perrin","16",new(178,231)),
+        new("elderhollow","Marta","05",new(376,394)),
+        new("elderhollow","Wil","15",new(444,150)),
+        new("deepwood","Maud","03",new(604,231))};
     internal const string Slide="Rockslide",Eyes="Eyes in the dark",Sealed="Examine the stair";
     bool GroveFreed=>Progress.Taken.Contains("grove:Relic of Growth");
     bool MinesCooled=>Progress.Taken.Contains("mines:Relic of Flame");
@@ -67,11 +73,52 @@ public sealed partial class Visit
                 else Tell("I'm trying to cut these roots, but they grow back too fast.",
                     "They come from the Silent Grove. Go north from here and look for two stone pillars. Something in there is making them grow.");
                 break;
+            case "Corin":
+                if(dawn)Tell("No wolves for weeks. I may take up fishing.");
+                else if(GroveFreed)Tell("The wolves went back to the deep forest. The road is safe.");
+                else if(Progress.SafeRoads.Contains("mossroad"))Tell("You drove the wolves off! They may come back, so stay ready.",
+                    "Elderhollow is just ahead. Keep going west.");
+                else Tell("Careful! Two wolves are on the road, just west of here.",
+                    "They circle you, then they jump. Step aside when one jumps. Hit it while it rests.",
+                    "Elderhollow is past them. You can sleep at the inn there.");
+                break;
+            case "Wren":
+                if(dawn)Tell("The ducks have babies now! Seven of them!");
+                else if(GroveFreed)Tell("All the ducks came back! I counted them.");
+                else Tell("I'm counting ducks. There used to be more.","My dad says the forest went quiet when the roots came. Even the birds left.");
+                break;
+            case "Perrin":
+                if(dawn)Tell("I can breathe the forest air again. It smells like flowers.");
+                else if(GroveFreed)Tell("The dust is gone, and so is my cough. Thank you!");
+                else Tell("Cough! Sorry. I breathed in sporecap dust, up in the Deepwood.",
+                    "They look like big mushrooms. When you beat one, dust comes out. Get away from it fast.",
+                    "Elowen is making me better. Her shop is across the square.");
+                break;
+            case "Marta":
+                if(dawn)Tell("Fresh bread, fresh apples, and nobody is afraid. A good day!");
+                else if(GroveFreed)Tell("The first cart came through this morning! We'll have fresh food again.");
+                else Tell("No carts can reach us, so this is all the food we have left.",
+                    "Going north? Buy a potion from Elowen first. She's by the red bottles.");
+                break;
+            case "Wil":
+                if(dawn)Tell("Nothing to report. I love saying that.");
+                else if(GroveFreed)Tell("The north road is quiet. People are going home to the Deepwood!");
+                else Tell("This road goes north to the Deepwood. The roots took every house up there.",
+                    "Rootlings hide under the dirt. If the ground moves, step back. Hit them when they come up.",
+                    "Find Rowan first. Rowan knows where the roots come from.");
+                break;
+            case "Maud":
+                if(dawn)Tell("New roof, new door, same old stove. I'm home.");
+                else if(GroveFreed)Tell("The root in my kitchen turned to dust! I can build the house again.");
+                else Tell("That was my house. A root came up through the kitchen floor.",
+                    "Every night the roots grow a little more. They all come from the north, from the Silent Grove.");
+                break;
             case "Rowan":
                 if(GroveFreed)Tell("Look! There's a new leaf, right at the top.","Tobin planted this oak. He'll be so happy.");
                 else Tell("This is a young oak tree. My neighbour's boy, Tobin, planted it. Now it's dying.",
                     "Giant roots are killing everything here. They destroyed Tobin's house too.",
-                    "The roots come from the Silent Grove. It's north, straight up this road. Please stop them.");
+                    "The roots come from the Silent Grove. It's north, straight up this road.",
+                    "There is an old temple there, the Elder Sanctum. Something inside it is awake. Please stop it.");
                 break;
             case Eyes:
                 if(dawn)Say("Traveller","Two owls. Only two owls.");
@@ -123,10 +170,15 @@ public sealed partial class Visit
         var notes=new List<string>();
         bool Heard(string who)=>Progress.Asked.Contains(who);
         if(!GroveFreed){
-            if(Heard("Rowan") || Heard("Bryn"))notes.Add("The roots spread from the Silent Grove, north of the Deepwood, past two stone pillars.");
+            if(Heard("Rowan") || Heard("Bryn") || Heard("Maud"))notes.Add("The roots spread from the Silent Grove, north of the Deepwood, past two stone pillars.");
             if(Heard("Rowan") || Heard("Tobin"))notes.Add("Tobin planted an oak sapling in the Deepwood, north of Elderhollow. Rowan watches over it.");
             if(Heard("Hesper"))notes.Add("Hesper's family lost their house to the roots. Tobin ran ahead to Elderhollow, west of Mossroad.");
-        }else if(Heard("Rowan") || Heard("Tobin") || Heard("Hesper"))notes.Add("Tobin's oak has a leaf. His family is going home.");
+            if(Heard("Corin"))notes.Add("Wolves hunt on Mossroad. They circle, then jump. Step aside, then hit them while they rest.");
+            if(Heard("Wil"))notes.Add("Rootlings hide under moving dirt. Step back when the ground cracks. Hit them when they come up.");
+            if(Heard("Perrin"))notes.Add("Sporecaps let out poison dust, and more when they fall. Get away from the dust fast.");
+            if(Heard("Marta"))notes.Add("Elowen sells potions in Elderhollow, by the red bottles.");
+            if(Heard("Wren"))notes.Add("The birds left the Weald when the roots came.");
+        }else if(Array.Exists(Wayfarers,w=>w.Area!="crossroads" && Heard(w.Name)) || Heard("Rowan"))notes.Add("Tobin's oak has a leaf. His family is going home.");
         if(Progress.SecondDream){
             if(Heard(Slide) || Heard("Garrick"))notes.Add("The rockslide is cleared. The north road runs on to the old junction.");
         }else{

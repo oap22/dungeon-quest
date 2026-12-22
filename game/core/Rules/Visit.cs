@@ -247,7 +247,6 @@ public sealed partial class Visit
         if(patrol)StepPatrol(dt);
     }
 
-    partial void StepPatrol(float dt);
     partial void RoadSurface(float dt,ref Vector2 delta);
     void Explore(float dt,Vector2 input,bool talk,int select,float pace)
     {

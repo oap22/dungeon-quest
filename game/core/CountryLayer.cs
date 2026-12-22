@@ -10,6 +10,7 @@ public abstract partial class CountryLayer : Node2D
 public partial class Room
 {
     partial void DrawPassage();
+    partial void WealdLife(string area);
     partial void Stairway(string area);
     partial void HollowEyes();
     partial void WealdStands(string area,Action<int,Action> stand);
@@ -93,11 +94,13 @@ public partial class Room
         standing.Sort((a,b)=>a.Y.CompareTo(b.Y));
         foreach(var (y,draw) in standing)if(y<=visit.Feet.Y)draw();
         DrawPassage();
+        WealdLife(area);
         Hero();
         foreach(var (y,draw) in standing)if(y>visit.Feet.Y)draw();
         Sprinkle(false);
         DrawHealth();
         NamePlate(district.Name);
+        GoalBanner();
     }
 
     readonly List<(int Y,Action Draw)> standing=new();
@@ -127,7 +130,12 @@ public partial class Room
         frame.CastBlock(x-2,y,6,3,18);
         foreach(int j in new[]{-6,3}){Oval(x+j,y-1,5,3,"2a1f28");Oval(x+j-1,y-2,4,2,"85777a");}
         Box(x-2,y-50,7,49,"2f1f24");Box(x-1,y-49,5,48,"8a5a3c");Box(x-1,y-49,2,48,"cf9660");Box(x-3,y-52,9,3,"2f1f24");Box(x-2,y-52,7,1,"d9a268");
-        void Board(string name,int b,int side){
+        ArrowBoard(west,x,y-47,-1);
+        ArrowBoard(east,x,y-30,1);
+    }
+    /// <summary>A board on a post. Its cut end points west (-1) or east (1).</summary>
+    void ArrowBoard(string name,int x,int b,int side)
+    {
             int w=Width(name)+12,a=side<0?x-w+3:x;
             for(int i=0;i<15;i++){
                 // The far end is cut to an arrow head.
@@ -139,9 +147,6 @@ public partial class Room
                 Box(left+1,b+i,right-left-2,1,i==1?"d9a268":i>11?"5b382f":"80503a");
             }
             Label(name,a+(side<0?5:6),b+4);
-        }
-        Board(west,y-47,-1);
-        Board(east,y-30,1);
     }
     void Anvil(int x,int y)
     {

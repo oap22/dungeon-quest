@@ -4,6 +4,24 @@ using System.Collections.Generic;
 public sealed partial class Visit
 {
     internal readonly record struct Aim(string Note,string Speech="");
+    /// <summary>The next step for a traveller who has started on the Weald. It names the person or the place that comes next.</summary>
+    string WealdStep()
+    {
+        if(GroveFreed || !Progress.Visited.Contains("mossroad") || Progress.Area is "pass" or "ironhaven" ||
+            Progress.Area?.StartsWith("mines")==true)return "";
+        bool Been(string area)=>Progress.Visited.Contains(area);
+        bool Heard(string who)=>Progress.Asked.Contains(who);
+        if(Been("grove/0"))return SanctumStep();
+        if(Been("grove"))return "The Elder Sanctum is at the north end of the Silent Grove. The roots come from inside it.";
+        if(Heard("Rowan") || Heard("Bryn") || Heard("Maud"))return "The roots come from the Silent Grove. It is north of the Deepwood, straight up the road.";
+        if(Been("deepwood"))return "Rowan should be near the young oak in the Deepwood. I can ask where the roots come from.";
+        if(Heard("Tobin") || Heard("Wil"))return "The Deepwood is north of Elderhollow. Rowan is there, taking care of Tobin's oak.";
+        if(Been("elderhollow"))return Heard("Hesper")?"Hesper's grandson Tobin is somewhere in Elderhollow. I should talk to him.":
+            "People in Elderhollow may know where the roots come from. A boy stands in the square.";
+        if(Heard("Hesper"))return "Hesper's grandson Tobin went to Elderhollow. It is west, down Mossroad.";
+        return "This is the Weald. An old woman on Mossroad looks worried. I should talk to her.";
+    }
+    string SanctumStep()=>"Something in the Elder Sanctum makes the roots grow. I have to find it.";
     internal Aim Goal
     {
         get {
@@ -14,6 +32,7 @@ public sealed partial class Visit
             if(!Progress.RegionMap)return new("The stranger is back at the inn, by the window.");
             if(!Progress.FirstDream)return new("Bram has a room for me. The drawbridge comes down in the morning.");
             if(!Progress.SecondDream){
+                if(WealdStep() is {Length:>0} step)return new(step,"Cross the drawbridge and go west to Elderhollow. Ask the people there about the roots."+(MinesCooled?"":" Ironhaven, to the east, needs help too."));
                 if(!GroveFreed && !MinesCooled)return new("The Weald, to the west, and Ironhaven, to the east, both need help.",
                     "Cross the drawbridge, east of the market. Then west takes you to the Weald, and east takes you to Ironhaven. They both need help. Pick either one.");
                 if(!MinesCooled)return new("The Weald is safe. Ironhaven, over the eastern pass, still needs help.",

@@ -687,6 +687,8 @@ public partial class Room
             Walk(410,260);Shot("crossroads");
             Walk(8,260);
             Check(visit.Progress.Area=="mossroad","west road");
+            // This route only tests the road. Chapter II tests the wolves on it.
+            visit.Progress.SafeRoads.Add("mossroad");visit.EnterPatrol();
             Walk(8,260);
             Check(visit.Progress.Area=="elderhollow" && visit.Progress.LastInn=="elderhollow","second settlement");
             Walk(410,260);Shot("elderhollow");

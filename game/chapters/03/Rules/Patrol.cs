@@ -5,38 +5,14 @@ using System.Numerics;
 
 public sealed partial class Visit
 {
-    internal Patrol RoadFight {get;private set;}
-    partial void EnterPatrol()
+    internal Patrol RoadFight=>Band as Patrol;
+    static void RegisterPatrols()
     {
-        RoadFight=null;
-        if(SafeWalk || Progress.SafeRoads.Contains(Progress.Area) ||
-           !Patrol.Routes.TryGetValue(Progress.Area,out var group) ||
-           Progress.Remembered(group.Guardian))return;
-        RoadFight=new Patrol(this,group.Members);
-        Hero.EnterEncounter(RoadFight.Battle,Feet,Array.IndexOf(Directions,Facing));
-    }
-
-    partial void StepPatrol(float dt)
-    {
-        Hero.Fight.Step(Hero,Gear,dt);
-        Feet=Hero.Feet;
-        Progress.Health=Hero.Hearts;
-        if(Hero.Hearts<=0){
-            Progress.Deaths++;
-            LoseDrops();
-            RestAtInn();
-            Revival=3;
-            if(Progress.LastInn=="home")Transfer(Place.Inn,new(240,312),"n");
-            else ToDistrict(Progress.LastInn,District.Center,"s");
-        }else if(Hero.Fight.Cleared){
-            Progress.SafeRoads.Add(Progress.Area);
-            Hero.EnterEncounter(null,Feet,Hero.Facing);
-            RoadFight=null;
-        }
+        foreach(var (area,group) in Patrol.Routes)Haunts.Add(area,new(group.Guardian,false,v=>new Patrol(v,group.Members)));
     }
 }
 
-internal sealed class Patrol
+internal sealed class Patrol:RoadBand
 {
     internal enum Kind {Brineclaw,Sailor,Gull,Eel,Siren,Fang,Burrower,Bat,Knight,Troll,Wisp,Drake}
     internal sealed class Member(Kind kind,int x,int y,float health)
@@ -69,14 +45,13 @@ internal sealed class Patrol
         ["glacier"]=new("Ylvara",()=>[new(Kind.Drake,421,275,4)])
     };
     internal readonly Member[] Pack;
-    internal readonly Encounter Battle;
     readonly Visit visit;
     internal Patrol(Visit visit,Func<Member[]> create)
     {
         this.visit=visit;
         Pack=create();
         Battle=new Encounter{
-            Boundary=p=>visit.Current.Open(p)?p:visit.Hero.Feet,
+            Boundary=visit.RoadPoint,
             Foes=Pack.Select(m=>m.Body).ToArray(),Pattern=Update,
             SignatureAllowed=foe=>Array.Exists(Pack,m=>m.Body==foe && !m.Hidden)
         };
