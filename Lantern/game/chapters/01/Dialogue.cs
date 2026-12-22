@@ -5,66 +5,6 @@ using System.Collections.Generic;
 
 public partial class Room
 {
-    readonly Dictionary<char,(int left,int width)> metrics=new();
-    void MeasureFont()
-    {
-        // The tavern font has no numerals. Reuse the menu's five-column digits.
-        foreach(string key in new[]{"type","dark","gold"}){
-            var ink=new Color(key switch {"type"=>"fff1cc","gold"=>"ffc671",_=>"352333"});
-            string[] percent={"##  #","##  #","   # ","  #  "," #   ","#  ##","#  ##"};
-            for(int y=0;y<7;y++)for(int x=0;x<5;x++)
-                if(percent[y][x]=='#')art[key].SetPixel(30+x,y+1,ink);
-            // Signs the font lacks. Without them every bracket was printed as a question mark.
-            foreach(var (sign,rows) in signs)for(int y=0;y<7;y++)for(int x=0;x<5;x++)
-                if(rows[y][x]=='#')art[key].SetPixel((sign-32)*6+x,y+1,ink);
-            for(int i=1;i<6;i++){art[key].SetPixel(('+'-32)*6+i-1,5,ink);art[key].SetPixel(('+'-32)*6+2,i+2,ink);}
-            for(int d=0;d<10;d++)
-                for(int x=0;x<5;x++){
-                    byte bits=Convert.ToByte(Small[26+d].Substring(x*2,2),16);
-                    for(int y=0;y<7;y++)
-                        if((bits & (1<<y))!=0)art[key].SetPixel((16+d)*6+x,y+1,ink);
-                }
-        }
-        // Names of places not visited yet are printed in faded ink.
-        var faded=Image.CreateEmpty(art["dark"].GetWidth(),art["dark"].GetHeight(),false,Image.Format.Rgba8);
-        for(int y=0;y<20;y++)for(int x=0;x<384;x++)
-            if(art["dark"].GetPixel(x,y).A>0)faded.SetPixel(x,y,new Color("94693f"));
-        art["faint"]=faded;
-        for(int code=33;code<=122;code++){
-            int n=code-32,l=5,r=-1;
-            for(int i=0;i<5;i++)for(int j=0;j<9;j++)
-                if(art["type"].GetPixel(n%64*6+i,n/64*10+j).A>0){l=Math.Min(l,i);r=Math.Max(r,i);}
-            if(r>=l)metrics[(char)code]=(l,r-l+1);
-        }
-    }
-    static readonly Dictionary<char,string[]> signs=new(){
-        ['(']=new[]{"  #  "," #   ","#    ","#    ","#    "," #   ","  #  "},
-        [')']=new[]{"#    "," #   ","  #  ","  #  ","  #  "," #   ","#    "},
-        ['"']=new[]{"# #  ","# #  ","# #  ","     ","     ","     ","     "},
-        [';']=new[]{"     "," #   ","     ","     "," #   "," #   ","#    "},
-        ['=']=new[]{"     ","     ","#### ","     ","#### ","     ","     "},
-        ['*']=new[]{"     ","# # #"," ### ","#####"," ### ","# # #","     "},
-        ['#']=new[]{" # # "," # # ","#####"," # # ","#####"," # # "," # # "}
-    };
-    char Glyph(char c)=>c is '“' or '”'?'"':c=='’'?'\'':metrics.ContainsKey(c)?c:'?';
-    int Width(string s)
-    {
-        int w=0;
-        foreach(char c in s)w+=c==' '?4:metrics[Glyph(c)].width+1;
-        return w;
-    }
-    void Label(string s,int x,int y,string color="type")=>PrintOn(frame,s,x,y,color);
-    void PrintOn(Canvas target,string s,int x,int y,string color)
-    {
-        foreach(char c in s){
-            if(c==' '){x+=4;continue;}
-            char glyph=Glyph(c);
-            int n=glyph-32;
-            var (l,w)=metrics[glyph];
-            target.BlendRect(art[color],new(n%64*6+l,n/64*10,w,9),new(x,y));
-            x+=w+1;
-        }
-    }
     string Short(string text,int width)
     {
         if(Width(text)<=width)return text;

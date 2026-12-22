@@ -17,30 +17,23 @@ public partial class Room
         ['S'] = [253,391,387,448,240,124,30,7,387,451,382],
         ['T'] = [511,307,305,48,48,48,48,48,48,48,120]
     };
-    // Five columns per glyph, least significant bit at the top.
-    static readonly string[] Small = {
-        "7e1111117e","7f49494936","3e41414122","7f4141221c","7f49494941","7f09090901",
-        "3e41495172","7f0808087f","00417f4100","2040413f01","7f08142241","7f40404040",
-        "7f020c027f","7f0408107f","3e4141413e","7f09090906","3e4151215e","7f09192946",
-        "4649494931","01017f0101","3f4040403f","1f2040201f","7f2018207f","6314081463",
-        "0304780403","6151494543","3e5149453e","00427f4000","4261514946","2145494b31",
-        "1814127f10","2745454539","3c4a494930","0171090503","3649494936","064949291e","0036360000"
-    };
     const int TitleCenter = 85, TitleRule = 108;
-    void Lettering(string text, int y, string ink, int spacing = 8)
+    int TitleWidth(string text) => Width(text.ToUpperInvariant()) + text.Length - 2;
+    void Lettering(string text, int y, string ink)
     {
-        int x = TitleCenter - (text.Length * spacing - spacing + 5) / 2;
-        foreach (char c in text.ToUpperInvariant())
+        // The menu alphabet in capitals, one pixel wider apart.
+        text = text.ToUpperInvariant();
+        int x = TitleCenter - TitleWidth(text) / 2;
+        var color = Color.FromHtml(ink);
+        foreach (char c in text)
         {
-            int index = c is >= 'A' and <= 'Z' ? c - 'A' : c is >= '0' and <= '9' ? c - '0' + 26 : c == ':' ? 36 : -1;
-            if (index >= 0)
-                for (int i = 0; i < 5; i++)
-                {
-                    byte bits = Convert.ToByte(Small[index].Substring(i * 2, 2), 16);
-                    for (int j = 0; j < 7; j++)
-                        if ((bits & (1 << j)) != 0) frame.SetPixel(x + i, y + j, Color.FromHtml(ink));
-                }
-            x += spacing;
+            if (c == ' ') { x += 5; continue; }
+            char glyph = Glyph(c);
+            int n = glyph - 32, w = metrics[glyph].width;
+            for (int i = 0; i < w; i++)
+                for (int j = 0; j < GlyphTall; j++)
+                    if (art["type"].GetPixel(n % GlyphRow * GlyphCell + i, n / GlyphRow * GlyphCell + j).A > 0) frame.SetPixel(x + i, y + j, color);
+            x += w + 2;
         }
     }
     // Carved and gilded: lit from the upper left, thick on the lower right.
@@ -170,7 +163,7 @@ public partial class Room
             Lettering(text, y+1, "050d1c");
             Lettering(text, y, i == selection ? "ffcf72" : "e1e9e3");
             if (i != selection) continue;
-            int offset = text.Length * 4 + 8;
+            int offset = TitleWidth(text) / 2 + 9;
             for (int j = -3; j <= 3; j++)
             {
                 int w = 4 - Math.Abs(j);
@@ -179,7 +172,7 @@ public partial class Room
             }
         }
         var row = rows[selection];
-        if (titleError != "") Lettering(titleError, Foot(250), "ffb691", 6);
-        else if (row.Index >= 0) Lettering(chapterSlots[row.Index] + "   " + dates[row.Index], Foot(250), "c3d8dc", 6);
+        if (titleError != "") Lettering(titleError, Foot(250), "ffb691");
+        else if (row.Index >= 0) Lettering(chapterSlots[row.Index] + "   " + dates[row.Index], Foot(250), "c3d8dc");
     }
 }

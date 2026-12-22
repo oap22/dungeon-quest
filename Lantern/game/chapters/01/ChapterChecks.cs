@@ -759,7 +759,7 @@ public partial class Room
                 Check(Width(find.Title)<=180 && Wrap(find.Effect,189).Count<=2,"find text "+find.Title);
                 Check(Width(find.Effect)+52<=View.Width,"gift line "+find.Title);
             }
-            Check(Width("Remove shield or 2H weapon first")<=189,"conflict notice");
+            Check(Width("Both hands must be free first")<=189,"conflict notice");
             string token=new string('W',600);
             var split=Wrap(token,234);
             Check(split.All(line=>line.Length>0 && Width(line)<=234) && string.Concat(split)==token,"unbroken word");

@@ -20,5 +20,5 @@ for i in 1 2 3 4 5; do
     ./Play.command --headless --quit-after 3 > "$out/part$i.log" 2>&1 &
 done
 wait
-grep -h -A6 -E "Exception|FAIL" "$out"/part?.log | head -20 || true
 echo "$(cat "$out"/part?.log | grep -c '^PASS') checks passed"
+if grep -h -A6 -E "Exception|FAIL" "$out"/part?.log | head -20 | grep .; then echo "STORY FAILED"; exit 1; fi

@@ -88,6 +88,6 @@ public partial class Room
                 Ink(new(372+j,y+3+j,1,7-2*j),"d49b5c");
             }
         }
-        TextAt(53,225,notice!=""?notice:"Up / Down   Select     Left / Right   Adjust     A   Open     B   Back");
+        TextAt(53,225,notice!=""?notice:"Arrows   Select and adjust      A   Open      B   Back");
     }
 }

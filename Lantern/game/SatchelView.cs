@@ -100,7 +100,7 @@ public abstract partial class SatchelScreen
                 var rect = Entry(i);
                 Rim(rect, slot == i ? "ffd07a" : "95633f", slot == i ? "694032" : "2d2024");
                 TextAt(51, rect.Position.Y + 7, Slots[i]);
-                TextAt(113, rect.Position.Y + 8, dates[i], 9, "bfc8d2");
+                TextAt(120, rect.Position.Y + 7, dates[i], 9, "bfc8d2");
                 if (savedGear[i] != null) for (int item = 0; item < 3; item++)
                     {
                         var id = savedGear[i].Item(Inventory.WeaponSlot + item);
@@ -146,12 +146,12 @@ public abstract partial class SatchelScreen
                     Ink(new(rect.End.X - wide - 4, rect.End.Y - 12, wide + 3, 11), "1c1118");
                     TextAt(rect.End.X - wide - 2, rect.End.Y - 13, tag, 9, "ffe7be");
                 }
-                if (i >= 20) TextAt(rect.Position.X - 2, Tooled ? 101 : 103, GearTypes[i - 20], 9, "ffe7be");
+                if (i >= 20) TextAt(rect.Position.X - 2, Tooled ? 99 : 103, GearTypes[i - 20], 9, "ffe7be");
             }
             DrawCurrency();
             if (Tooled)
             {
-                TextAt(245, 111, tools.Length > ToolsShown ? $"TOOLS AND BOONS   {tools.Length}" : "TOOLS AND BOONS", 10, "ffdb99");
+                TextAt(245, 112, tools.Length > ToolsShown ? $"TOOLS AND BOONS   {tools.Length}" : "TOOLS AND BOONS", 10, "ffdb99");
                 for (int i = 0; i < Math.Min(ToolsShown, tools.Length); i++)
                 {
                     int tool = i + ToolScroll;

@@ -45,7 +45,9 @@ public partial class Room
     };
     protected override void TextAt(int x,int y,string text,int size=11,string color="f5e4bf")
     {
-        if(y==225 && Width(text)>374)text=string.Join(" ",text.Split(' ',StringSplitOptions.RemoveEmptyEntries));
+        // A long hint row closes its gaps step by step, so each key stays beside its action.
+        if(y==225)foreach(string gap in new[]{"      ","     ","    ","   ","  "})
+            if(Width(text)>374)text=text.Replace(gap,gap[1..]);
         PrintOn(board,text,x,y+2,color=="f5e4bf"?"type":"gold");
     }
 

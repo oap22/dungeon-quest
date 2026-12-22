@@ -51,7 +51,7 @@ public partial class Room
     // A beaten creature breaks into rising flecks where it last stood.
     record struct Stand(string Name,Pose Pose,int Side,V Feet,int Lift,string Place,float Seen,float Fell);
     readonly Dictionary<Foe,Stand> lastSeen=new();
-    string Place=>visit.Map+visit.Progress.Area;
+    string Place=>visit.Map+visit.Progress.Area+(visit.Map==Visit.Place.Mill?visit.Mill.Room:"");
     void DrawFallen()
     {
         foreach(var (foe,last) in new List<KeyValuePair<Foe,Stand>>(lastSeen)){
