@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Numerics;
 
 internal sealed class RiverTrial(Visit visit):Trial(visit)
@@ -22,35 +23,66 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
     internal float Recharge {get;private set;}
     internal float RechargePart=>Recharge/(Species=="Knight"?KnightLight:RechargeSeconds);
     internal bool Lantern=>World.Temple.Door=="grove" && World.Has("Ember Lantern");
-    internal bool Staggered(int index)=>shaken[index]>0;
+    internal bool Staggered(int index)=>Pack!=null?Pack.Pack[index].Daze>0:shaken[index]>0;
+    /// <summary>The Sanctum's small foes fight as a pack.</summary>
+    internal Wilds Pack {get;private set;}
+    /// <summary>Brambles that are burning down, with the time since they caught fire.</summary>
+    internal readonly System.Collections.Generic.List<(Visit.Fitting What,float Age)> Fires=new();
     /// <summary>Where a foe looks: at the hero, or along an attack that is already set.</summary>
-    internal Vector2 Aim(int index)=>Battle.Foes[index].Attack>1.15f?directions[index]:Unit(World.Hero.Feet-Battle.Foes[index].Enemy);
+    internal Vector2 Aim(int index)=>Pack!=null?Pack.Pack[index].Aim:Battle.Foes[index].Attack>1.15f?directions[index]:Unit(World.Hero.Feet-Battle.Foes[index].Enemy);
     const float KnightLight=2.8f,ArrowSet=1.95f;
     readonly float[] shaken=new float[4];
     float water;
     bool warned,burst,second;
     readonly Vector2[] directions=new Vector2[4];
 
-    internal override bool SignatureAllowed(Foe foe)=>!Serpent && (!Roots || Opening>0) && Species!="Knight" && foe.Enemy.X>=0;
+    internal override bool SignatureAllowed(Foe foe)=>!Serpent && (!Roots || Opening>0) && Species!="Knight" && foe.Enemy.X>=0 && Pack?.Reachable(foe)!=false;
+    static (int X,int Y,float Life)[] Group(string species)=>species switch{
+        "Briarwolf"=>new[]{(170,96,1.5f),(310,96,1.5f),(240,62,1.5f)},
+        "Rootling"=>new[]{(262,60,2f),(172,236,2f),(66,206,2f)},
+        "Archer"=>new[]{(322,104,2f),(300,176,2f)},
+        "Sporecap"=>new[]{(322,104,2f),(306,182,2f),(176,72,2f)},_=>null};
     internal override void Start(bool cleared)
     {
         if(cleared || Species=="")return;
+        if(World.Temple.Door=="grove" && Group(Species) is {} group){
+            var pack=group.Select(g=>new Wild(Species,new Foe{Enemy=World.Clear(new(g.X,g.Y)),Life=g.Life})).ToArray();
+            Battle.Foes=pack.Select(w=>w.Body).ToArray();
+            Pack=new(World,Battle,pack,(_,to)=>World.Ground(to),World.Steer,World.ClearWay,Cut,p=>World.Clear(p));
+            return;
+        }
         int life=Roots?8:Serpent?6:Species=="Knight"?4:2;
         var boss=new Foe{Enemy=Roots?new(240,77):Serpent?Outlets[0]:new(240,122),Life=life};
         // Start beside the furniture, not inside it or hidden behind it.
         if(World.Furnished)boss.Enemy=new(322,104);
-        Battle.Foes=Roots?new[]{boss,new Foe(),new Foe()}:Species=="Briarwolf"?
-            new[]{new Foe{Enemy=new(165,131),Life=1.5f},new Foe{Enemy=new(315,131),Life=1.5f}}:new[]{boss};
+        Battle.Foes=Roots?new[]{boss,new Foe(),new Foe()}:new[]{boss};
         Mark=World.Feet;
+    }
+    /// <summary>Where to stand to burn the next bramble of the labyrinth, or null when the way is open.</summary>
+    internal Vector2? Maze(Vector2 from)
+    {
+        // Brambles lie from east to west, so the nearest one to the east door comes first.
+        var next=World.Fittings.Where(f=>f.Kind=="bramble").OrderByDescending(f=>f.Body.At.X).FirstOrDefault();
+        return next==null?null:next.Body.At+new Vector2(from.X>next.Body.At.X?26:-26,0);
+    }
+    void Cut(Foe foe)
+    {
+        string weapon=World.Gear.Item(20);
+        Strike(foe,weapon=="rusty-sword"?.5f:1,5);
     }
 
     int Nearby=>Array.FindIndex(Outlets,p=>Vector2.Distance(World.Feet,p)<38);
     internal override bool SortsFurniture=>true;
-    internal override string Prompt=>!Alive?"":Serpent && Nearby>=0?"Sluice":
+    internal override string Prompt=>World.BrambleNear!=null?"Burn the brambles":!Alive?"":Serpent && Nearby>=0?"Sluice":
         Lantern && Recharge<=0?"Ember Lantern":"";
 
     internal override bool Use()
     {
+        if(World.BrambleNear is {} bramble){
+            World.Burn(bramble);
+            Fires.Add((bramble,0));
+            return true;
+        }
         if(!Alive)return false;
         if(Serpent && Nearby>=0){Valve=Nearby;water=2;return true;}
         if(Prompt=="Ember Lantern"){
@@ -59,6 +91,7 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
             Light=knight?KnightLight:StaggerSeconds;
             Recharge=knight?KnightLight:RechargeSeconds;
             if(knight)Opening=2.2f;
+            else if(Pack!=null)Pack.Dazzle(StaggerSeconds);
             else for(int i=Roots?1:0;i<Battle.Foes.Length;i++)if(Battle.Foes[i].Life>0){
                 shaken[i]=StaggerSeconds;
                 Battle.Foes[i].Attack=0;
@@ -70,11 +103,16 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
 
     internal override void Tick(StreetRun hero,Inventory gear,float dt)
     {
-        if(!Alive)return;
+        for(int i=Fires.Count-1;i>=0;i--){
+            Fires[i]=(Fires[i].What,Fires[i].Age+dt);
+            if(Fires[i].Age>1.4f)Fires.RemoveAt(i);
+        }
+        if(!Alive){Pack?.Clouds.Clear();return;}
         Clock+=dt;
         Opening=Math.Max(0,Opening-dt);
         Light=Math.Max(0,Light-dt);
         Recharge=Math.Max(0,Recharge-dt);
+        if(Pack!=null){Pack.Tick(hero,gear,dt);return;}
         foreach(var f in Battle.Foes)f.Flash=Math.Max(0,f.Flash-dt);
         var boss=Battle.Foes[0];
         if(Roots)Everroot(boss,dt);
@@ -107,7 +145,6 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
                 foe.Attack=2.4f;
             }else{
                 dir=World.Steer(foe.Enemy,World.Hero.Feet);
-                if(kind=="Briarwolf")dir=Unit(dir+new Vector2(dir.Y,-dir.X)*(index==0?1:-1)*.7f);
                 foe.Enemy=World.Ground(foe.Enemy+dir*dt*(Late?50:40));
             }
             return;

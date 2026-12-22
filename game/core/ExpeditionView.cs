@@ -12,7 +12,7 @@ public partial class Room
     partial void FifthDetails();
     partial void SecretDetails();
     Image hallShell;
-    (string Area,int Doors,bool Claimed,bool Cleared,bool Blessed) hallState;
+    (string Area,int Doors,bool Claimed,bool Cleared,bool Blessed,int Burnt) hallState;
     Canvas hallLight;
     string lightSource;
     void LightMasonry()
@@ -42,7 +42,7 @@ public partial class Room
         int doors=0;
         foreach(string id in new[]{visit.Current.North,visit.Current.South,visit.Current.West,visit.Current.East})
             doors=doors*2+(id!="" && visit.PassageOpen(id)?1:0);
-        var state=(visit.Progress.Area,doors,visit.Has(hall.Object),visit.Hero.Fight.Cleared,visit.Progress.Blessed);
+        var state=(visit.Progress.Area,doors,visit.Has(hall.Object),visit.Hero.Fight.Cleared,visit.Progress.Blessed,visit.Burnt);
         if(hallState!=state){
             hallShell?.Dispose();
             var paint=new RiverPaint(View.Width,View.Height,107+hall.X*37+hall.Y*179,-View.Left,-View.Top).Shell(visit);

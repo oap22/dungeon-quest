@@ -15,11 +15,11 @@ public sealed partial class Visit
         // Elder Sanctum
         ["grove:Map"]=new("Sanctum chart","Shows every room on the map page.","map",Prompt:"Take the chart"),
         ["Fountain"]=new("Fountain","Hearts restored.","heart",Prompt:"Drink from the fountain"),
-        ["Ember Lantern"]=new("Ember Lantern","In the Sanctum: stuns small foes 1.2 s, ready again in 6 s.","lantern",FindKind.Item),
+        ["Ember Lantern"]=new("Ember Lantern","Burns brambles. Stuns small foes. Ready again in 6 seconds.","lantern",FindKind.Item),
         ["Thorns"]=new("Brambles burned","The west passage is open.","flame",Prompt:"Burn the brambles"),
         ["West brazier"]=new("Western brazier","","flame",Prompt:"Light the brazier"),
         ["East brazier"]=new("Garden brazier","","flame",Prompt:"Light the brazier"),
-        ["Inscription"]=new("Carved stone","The way to the gardens is open.","seal",Prompt:"Read the stone"),
+        ["Inscription"]=new("Carved stone","The way east to the gardens is open.","seal",Prompt:"Read the stone"),
         ["Relic of Growth"]=new("Relic of Growth","Boon: fallen foes drop hearts almost twice as often.","relic-growth",FindKind.Boon),
         // Sunken Foundry
         ["mines:Map"]=new("Foundry chart","Shows every room on the map page.","map",Prompt:"Take the chart"),
@@ -112,7 +112,7 @@ public sealed partial class Visit
 
     /// <summary>The pair of devices that opens one door, and the name of that door.</summary>
     static string Pair(string item)=>item switch{
-        "West brazier"=>"East brazier|lit|The Crown of Roots is open.","East brazier"=>"West brazier|lit|The Crown of Roots is open.",
+        "West brazier"=>"East brazier|lit|The great door in the Atrium is open.","East brazier"=>"West brazier|lit|The great door in the Atrium is open.",
         "Water release"=>"Heavy switch|open|The Obsidian Bridge is open.","Heavy switch"=>"Water release|open|The Obsidian Bridge is open.",
         _=>""};
     /// <summary>Hold a find overhead with its name and its effect.</summary>

@@ -38,20 +38,30 @@ internal sealed class Wilds
     readonly Func<Vector2,Vector2,Vector2> steer;
     readonly Func<Vector2,Vector2,bool> sight;
     readonly Action<Foe> blade;
+    readonly Func<Vector2,Vector2> rise;
     float breath;
 
     /// <param name="step">Move from one point to another as far as the ground allows.</param>
     /// <param name="blade">Test the hero's swing against one creature.</param>
+    /// <param name="rise">Where a tunnel may break the floor. Without it, a rootling follows the ground above.</param>
     internal Wilds(Visit world,Encounter battle,IEnumerable<Wild> pack,Func<Vector2,Vector2,Vector2> step,
-        Func<Vector2,Vector2,Vector2> steer,Func<Vector2,Vector2,bool> sight,Action<Foe> blade)
+        Func<Vector2,Vector2,Vector2> steer,Func<Vector2,Vector2,bool> sight,Action<Foe> blade,Func<Vector2,Vector2> rise=null)
     {
-        this.world=world;this.battle=battle;this.step=step;this.steer=steer;this.sight=sight;this.blade=blade;
+        this.world=world;this.battle=battle;this.step=step;this.steer=steer;this.sight=sight;this.blade=blade;this.rise=rise;
         Pack=pack.ToArray();
     }
     internal static Vector2 Unit(Vector2 v)=>v.LengthSquared()>.001f?Vector2.Normalize(v):Vector2.UnitX;
     internal bool Reachable(Foe foe)=>Array.Exists(Pack,w=>w.Body==foe && !w.Buried);
-    // One creature commits at a time, so every warning can be read.
-    bool Taken(Wild but)=>Array.Exists(Pack,w=>w!=but && w.Body.Life>0 && w.Body.Attack>Spent);
+    // One creature commits at a time, two in a larger pack, so every warning can be read.
+    bool Taken(Wild but)=>Pack.Count(w=>w!=but && w.Body.Life>0 && w.Body.Attack>Spent)>=(Pack.Length>2?2:1);
+    /// <summary>Light holds every small foe still, and drives a rootling out of the ground.</summary>
+    internal void Dazzle(float seconds)
+    {
+        foreach(var one in Pack)if(one.Body.Life>0){
+            if(one.Buried){one.Buried=false;one.Above=.8f;if(rise!=null)one.Body.Enemy=rise(one.Body.Enemy);}
+            one.Daze=seconds;one.Body.Attack=0;
+        }
+    }
 
     internal void Tick(StreetRun hero,Inventory gear,float dt)
     {
@@ -133,7 +143,8 @@ internal sealed class Wilds
             f.Attack=Math.Max(0,old-dt);
             if(old>Strike && f.Attack<=Strike){
                 one.Buried=false;
-                one.Above=3.1f;
+                one.Above=.8f;
+                if(rise!=null)f.Enemy=rise(f.Enemy);
                 if(Vector2.Distance(hero.Feet,f.Enemy)<BurstReach)Bite(one,hero,gear);
             }
             return;
@@ -141,13 +152,17 @@ internal sealed class Wilds
         if(one.Buried){
             if(far>150)return;
             if(far<18 && one.Rest<=0 && !Taken(one)){one.Target=f.Enemy;f.Attack=Windup;}
-            else if(far>=14)Walk(one,steer(f.Enemy,hero.Feet),dt*74);
+            else if(far>=14){
+                // Under a hall it digs straight on, below hedges and walls.
+                if(rise!=null)f.Enemy=Visit.FloorPoint(f.Enemy+one.Aim*dt*74);
+                else Walk(one,steer(f.Enemy,hero.Feet),dt*74);
+            }
             return;
         }
         // Above ground it is slow. Now is the time to hit it.
         one.Above-=dt;
         if(one.Above<=0){one.Buried=true;one.Rest=.8f;}
-        else if(far<70)Walk(one,-one.Aim,dt*20);
+        else if(far>24)Walk(one,one.Aim,dt*20);
     }
 
     // A sporecap shuffles close, swells and lets out dust. It lets out more when it dies.
@@ -160,7 +175,7 @@ internal sealed class Wilds
         if(old>0){
             f.Attack=Math.Max(0,old-dt);
             if(old>Strike && f.Attack<=Strike)Clouds.Add(new(f.Enemy,PuffCloud,2.4f));
-            if(f.Attack<=0)one.Rest=1.6f;
+            if(f.Attack<=0)one.Rest=1.1f;
         }else if(far<44 && one.Rest<=0 && !Taken(one))f.Attack=Windup;
         else if(far is <170 and >30)Walk(one,steer(f.Enemy,hero.Feet),dt*30);
     }
@@ -192,8 +207,9 @@ internal sealed class Wilds
             var a=Pack[i];var b=Pack[j];
             if(a.Body.Life<=0 || b.Body.Life<=0 || a.Striking || b.Striking)continue;
             var gap=a.Body.Enemy-b.Body.Enemy;
-            if(gap.Length()>=26)continue;
-            var push=Unit(gap)*(26-gap.Length())*.5f;
+            float room=a.Kind=="Briarwolf"?42:28;
+            if(gap.Length()>=room)continue;
+            var push=Unit(gap)*Math.Min(2,room-gap.Length())*.5f;
             a.Body.Enemy=step(a.Body.Enemy,a.Body.Enemy+push);
             b.Body.Enemy=step(b.Body.Enemy,b.Body.Enemy-push);
         }

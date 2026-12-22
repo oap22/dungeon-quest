@@ -23,6 +23,7 @@ public partial class Room
         if(visit.Challenge is not RiverTrial t)return;
         bool wood=visit.Temple.Door=="grove";
         RiverMotion(wood);
+        SanctumDetails(t);
         if(t.Serpent){
             for(int i=0;i<4;i++){
                 var p=RiverTrial.Outlets[i];
@@ -87,6 +88,10 @@ public partial class Room
             }
         }
         var standing=Furniture();
+        if(t.Pack!=null){
+            foreach(var cloud in t.Pack.Clouds)DustCloud(cloud);
+            foreach(var one in t.Pack.Pack)if(one.Body.Life>0)standing.Add((one.Body.Enemy.Y,()=>WildCreature(one)));
+        }else
         foreach(var foe in foes.OrderBy(f=>f.Enemy.Y)){
             int i=Array.IndexOf(foes,foe);
             if(foe.Life<=0 || i==0 && t.Roots)continue;

@@ -65,8 +65,8 @@ public sealed partial class Visit
         if((first || h.Object=="Fountain") && (h.Gear=="" || Here.Kind!=FindKind.Item || h.Object is "Tidehook" or "Frostwalker Greaves"))
             Announce(Temple.Door,h.Object);
         if(h.Object=="Inscription"){
-            Say("Inscription","Two fires wake the Crown of Roots.");
-            Say("Inscription","One burns past the thorns, where the knight keeps watch. One hangs in the gardens. Light both.");
+            Say("Inscription","Two fires open the great door in the Atrium.");
+            Say("Inscription","One burns in the west, past the thorns, where the knight keeps watch. One burns here in the east, in the gardens. Light both.");
             Advance();
         }
         if(!first)return;
@@ -122,6 +122,7 @@ public sealed partial class Visit
     internal void EnterHall()
     {
         heart=null;
+        burnt.Clear();
         Camera=Vector2.Zero;
         if(!Progress.Clears.Contains(Progress.Area))SweepHearts();
         var battle=new Encounter{Boundary=Ground,Foes=Array.Empty<Foe>(),
