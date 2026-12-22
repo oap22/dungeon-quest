@@ -40,38 +40,38 @@ public sealed partial class Visit
                 Say("Traveller","Rock and broken timber, right across the road. Nobody goes north until this is dug out.");
                 break;
             case "Garrick":
-                if(dawn)Tell("Dry road, full cart. I keep looking up for the rain.");
-                else if(Progress.SecondDream)Tell("They dug all night. The north road is open, all the way to the old junction.");
-                else if(GroveFreed && MinesCooled)Tell("Miners on one side of that slide, woodcutters on the other. They'll be through by morning.",
-                    "You look worn out. Isn't there a bed for you in Willowbrook?");
-                else if(GroveFreed)Tell("Wagons are rolling out of the Weald again! No word from Ironhaven, though. East, over the pass.");
-                else if(MinesCooled)Tell("Ore came down the pass this morning! Nobody has come out of the Weald, though. West, past the mossy wall.");
-                else Tell("The hill came down on the north road and nearly took my horse. It needs a whole crew to dig it out.",
-                    "West is the Weald. East is the pass to Ironhaven. Both of them sent for help, and I'm one man with a broken axle.");
+                if(dawn)Tell("No more rain, and a full cart. What a day!");
+                else if(Progress.SecondDream)Tell("They cleared the rocks! The north road is open. It goes to the old junction.");
+                else if(GroveFreed && MinesCooled)Tell("Everyone came to help clear these rocks. The road will be open by morning.",
+                    "You look tired. Go back to Willowbrook and get some sleep.");
+                else if(GroveFreed)Tell("The Weald is safe again! But Ironhaven still needs help. Go east, over the mountain pass.");
+                else if(MinesCooled)Tell("Ironhaven is safe again! But the Weald still needs help. Go west, through Mossroad.");
+                else Tell("The north road is blocked. Rocks fell on it, so nobody can get through.",
+                    "You can still go west to the Weald, or east to Ironhaven. They both need help. Pick either one.");
                 break;
             case "Hesper":
-                if(dawn)Tell("Sun on the moss. I'd forgotten it was this green.");
-                else if(GroveFreed)Tell("The roots let go of our house. We're just resting our feet before the walk home.");
-                else Tell("Roots came up through our floor in the Deepwood. We left with what we could carry.",
-                    "My grandson Tobin ran ahead to Elderhollow. Follow this road west until you see the inn lantern.");
+                if(dawn)Tell("Look at that sun! We're so happy to be home.");
+                else if(GroveFreed)Tell("The roots are gone. We're going home! We just need a short rest.");
+                else Tell("Giant roots broke our house in the Deepwood. We had to run.",
+                    "My grandson Tobin went to Elderhollow. Can you check on him? Just follow this road west.");
                 break;
             case "Tobin":
-                if(dawn)Tell("My oak is taller than my knee now!");
-                else if(GroveFreed)Tell("Rowan says my oak has a leaf! I'm going to show Gran.");
-                else Tell("I planted an oak by the road in the Deepwood. It had two leaves. Then the roots took our house.",
-                    "Rowan is looking after it. Go north, under the big trees. Can you see if it's still standing?");
+                if(dawn)Tell("My tree is taller than my knee now!");
+                else if(GroveFreed)Tell("Rowan says my tree has a leaf! I have to tell Gran.");
+                else Tell("I planted a little oak tree in the Deepwood. Then the giant roots came and broke our house.",
+                    "Rowan is taking care of my tree. Go north from here. Can you see if it's still alive?");
                 break;
             case "Bryn":
-                if(dawn)Tell("I put the axe down. Nothing here needs cutting.");
-                else if(GroveFreed)Tell("One swing and the root came clean away. And listen. Birds!");
-                else Tell("I came to cut the roots back. They grow faster than I can swing.",
-                    "They all run down from the Silent Grove. Take the road north to the two stone pillars. The birds stop before you get there.");
+                if(dawn)Tell("I put my axe away. The forest is healthy again.");
+                else if(GroveFreed)Tell("The roots are dead! Listen. The birds came back.");
+                else Tell("I'm trying to cut these roots, but they grow back too fast.",
+                    "They come from the Silent Grove. Go north from here and look for two stone pillars. Something in there is making them grow.");
                 break;
             case "Rowan":
-                if(GroveFreed)Tell("A leaf, right there at the tip.","Tobin will want to see it. He planted this oak himself.");
-                else Tell("This was an oak sapling. Tobin planted it, the boy from the house next to mine.",
-                    "Then roots came up from below the Silent Grove. They choked his oak. They choke everything, and they pushed his family out.",
-                    "The grove is north, straight up this road. Nothing will grow here until those roots let go.");
+                if(GroveFreed)Tell("Look! There's a new leaf, right at the top.","Tobin planted this oak. He'll be so happy.");
+                else Tell("This is a young oak tree. My neighbour's boy, Tobin, planted it. Now it's dying.",
+                    "Giant roots are killing everything here. They destroyed Tobin's house too.",
+                    "The roots come from the Silent Grove. It's north, straight up this road. Please stop them.");
                 break;
             case Eyes:
                 if(dawn)Say("Traveller","Two owls. Only two owls.");

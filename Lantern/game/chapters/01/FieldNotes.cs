@@ -124,7 +124,9 @@ public partial class Room
         Rim(new(40,56,400,155),"805036","241b21");
         var speakers=Speakers();
         string Name(int i)=>i==0?"Quest notes":speakers[i-1].Key=="Stranger"?"???":speakers[i-1].Key;
-        var notes=visit.WealdNotes().Concat(visit.Notes).ToArray();
+        // The current goal opens the page.
+        int goal=visit.Goal.Note is {Length:>0}?1:0;
+        var notes=visit.Notes.Take(goal).Concat(visit.WealdNotes()).Concat(visit.Notes.Skip(goal)).ToArray();
         var entries=speakers.Select(s=>s.Select(q=>q.Text).ToArray()).Prepend(notes).ToArray();
         if(!reading){
             TextAt(56,60,$"CHAPTER {visit.StoryChapter}    /    {visit.StoryName}",11,"ffdb99");

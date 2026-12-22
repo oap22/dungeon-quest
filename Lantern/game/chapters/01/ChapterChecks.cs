@@ -621,6 +621,7 @@ public partial class Room
         Tick(110);Shot("morning");
         Check(visit.CardShade==1 && visit.DayCard=="Day 2, morning","morning card");
         for(int i=0;i<600 && visit.Line=="";i++)Tick();
+        Check(visit.Goal is {Note.Length:>0,Speech.Length:>0} && visit.Notes[0]==visit.Goal.Note,"journal opens with the goal");
         Check(visit.Speaker=="Bram" && visit.Line.Contains("drawbridge") && visit.Map==Visit.Place.Inn && visit.Feet.Y==138,"Bram after waking");
         Finish();
         // The action button moves the night along.

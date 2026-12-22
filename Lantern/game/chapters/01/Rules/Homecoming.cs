@@ -18,22 +18,22 @@ public sealed partial class Visit
         if(FloodConversation(target))return true;
         switch(target){
             case "Farmer":
-                Say("Farmer","Hold out your hand. Look how much grain came from a single head!");
-                Say("Farmer","Even the field beside the mill channel. I sent three carts to Nella this morning.");
+                Say("Farmer","Look at all this grain! The wheat is healthy again.");
+                Say("Farmer","I sent three carts to Nella this morning. Thank you.");
                 break;
             case "Wheat":case "Corn":
-                Say("Traveller","The water runs clear. Heavy heads of grain bend under the rain.");
+                Say("Traveller","The water is clear. The wheat is full of grain.");
                 break;
             case "Nella" when Map==Place.Green:
-                Say("Nella","Fresh bread, traveller! I had to wake my second oven. First time in a year.");
-                Say("Nella","Bram's out jumping in puddles. Don't tell him I saw.");
+                Say("Nella","Fresh bread, traveller! We have plenty now.");
+                Say("Nella","Bram is so happy, he's jumping in puddles. Go and talk to him.");
                 break;
             case "Drawbridge":
-                Say("Traveller","The winch is humming. The mill is feeding it again, but the bridge is still up.");
-                if(Progress.RegionMap)Say("Traveller","Bram said it would be down by morning.");
+                Say("Traveller","The mill is powering the winch again, but the bridge is still up.");
+                if(Progress.RegionMap)Say("Traveller","Bram said it comes down in the morning. I should sleep at the inn.");
                 break;
             case "Pip":
-                Say("Pip","I told him to jump the other way. Know what he did?");
+                Say("Pip","I told him to jump the other way!");
                 Say("Bram","I turned around, of course.");
                 break;
             case "Stranger" when Progress.RegionMap:
@@ -49,19 +49,19 @@ public sealed partial class Visit
                 pages.Enqueue(()=>{Unfolded=false;Progress.RegionMap=true;Advance();});
                 break;
             case "Bram" when !Progress.Spring:
-                Say("Bram","That wheel is turning! They say a light's still burning under the mill.");
+                Say("Bram","The wheel is turning! But something is still glowing under the mill. Go back down and get it.");
                 break;
             case "Bram" when !Progress.RegionMap:
-                Say("Bram","The old wheel has enough power to lower the bridge. That fellow by the window wants a word first.");
+                Say("Bram","You did it! That hooded man is back. He's by the window, and he wants to talk to you.");
                 break;
             case "Bram" when !Progress.FirstDream:
-                Say("Bram","Warm stew, dry sheets. Tonight's on the house. By morning the drawbridge will be down.");
-                Say("Bram","Your room's up the stairs, past the casks. Leave the lamp if you like.");
+                Say("Bram","It's late. Sleep here tonight, for free. The drawbridge will be down in the morning.");
+                Say("Bram","Your room is up the stairs. Good night.");
                 pages.Enqueue(()=>SleepUpstairs(Beat.FirstDream,MorningAfter));
                 break;
             case "Bram":
-                Say("Bram","Always a room for you here. Sleep well.");
-                if(Progress.Visited.Count==0)Say("Bram","If you're heading out, the drawbridge is down. East, past the market.");
+                if(Goal.Speech is {Length:>0} way)Say("Bram",way);
+                Say("Bram","Get some sleep first. There's always a room for you here.");
                 pages.Enqueue(RestTillMorning);
                 break;
             default:return false;
@@ -83,8 +83,9 @@ public sealed partial class Visit
     }
     void MorningAfter()
     {
-        Say("Bram","That thunder woke half the village. The drawbridge is down now, out east past the market.");
-        if(CanTrade)Say("Bram","See Oswin before you go. He wants his rusty sword back, and he has a better one waiting.");
+        Say("Bram","Good morning! The drawbridge is down now. It's at the east end of the market road.");
+        if(CanTrade)Say("Bram","See Oswin before you go. He has a better sword and shield for you.");
+        if(Progress.Visited.Count==0)Say("Bram","Past the bridge, the road splits. West is the Weald. East is Ironhaven. They both need help. Pick either one.");
         Advance();
     }
 }

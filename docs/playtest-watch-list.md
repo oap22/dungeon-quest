@@ -83,3 +83,4 @@ Played on commit `e1a3100`. Praised: the Briar Knight fight. Keep it.
 | Problem | Where | Status |
 |---|---|---|
 | The font is hard to read everywhere. | All text | Fixed in code 2026-12-21, replay to confirm. New letters with thicker strokes on every screen, sign and the title. |
+| Dialogue should be simpler and say more about where to go. The Stranger must stay ambiguous. | All chapters | Changed 2026-12-21, replay to confirm. Short, plain lines for the villagers. Bram names the next place after the first dream. The first journal note is the current goal. The Stranger's lines did not change. |

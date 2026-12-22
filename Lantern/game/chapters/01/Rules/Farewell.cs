@@ -20,24 +20,24 @@ public sealed partial class Visit
         if(!Progress.Blessed)return false;
         switch(target){
             case "Bram":
-                Say("Bram","I was beginning to think you'd forgotten us.");
+                Say("Bram","You're back! Pip is waiting for you.");
                 if(Progress.Farewell==0)Progress.Farewell=1;
                 if(Map==Place.Inn)pages.Enqueue(RestTillMorning);else RestAtInn();
                 break;
             case "Pip":
                 if(Progress.Farewell<=1){
                     Say("Pip","You kept it?");
-                    Say("Pip","I was going to show you how high I can jump now. But the puddle's gone.");
+                    Say("Pip","I wanted to jump in the puddle with you. But the rain stopped, and it dried up.");
                     Progress.Farewell=2;
                 }else Say("Pip","A picture of the day Willowbrook saved you.");
                 break;
             case "Bucket":Progress.Farewell=3;return true;
             case "Pour":Progress.Farewell=4;Say("Bram","Pip! My good boots!");break;
             case "Jump":Credits=true;CreditTime=0;return true;
-            case "Nella" when Map==Place.Green:Say("Nella","A proper loaf. Feel how light it is!");break;
-            case "Farmer":Say("Farmer","Here. Open it. Full to the very tip.");break;
+            case "Nella" when Map==Place.Green:Say("Nella","Fresh bread! We have more than enough now.");break;
+            case "Farmer":Say("Farmer","Look at the wheat. Every stalk is full.");break;
             case "Oswin":
-                Say("Oswin","I remember him telling me what to say. I gave you that sword.");
+                Say("Oswin","I remember now. That man told me what to say to you. And I gave you that sword.");
                 Say("Traveller",Progress.OriginalBlade?"And that sword finished it.":"You gave me a fighting chance.");break;
             default:return false;
         }

@@ -6,7 +6,7 @@ public sealed partial class Visit
     {
         switch(name){
             case "Tidebound" when Chamber.Object=="Map":
-                Say("Traveller","The chart was wrapped around a coil of rope. The hook still holds.");
+                Say("Traveller","A map, and a hook on a rope. I can use this to pull things from far away.");
                 break;
             case "Commander Eirik":
                 Say("Eirik","My shield... turn it outwards. Nothing must reach her.");

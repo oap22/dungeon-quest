@@ -34,12 +34,12 @@ public sealed partial class Visit
     public enum Lead { Flour=1, Water=2, Window=3, Mill=4, Weapon=5, Chart=6 }
     public record Quote(int Chapter,string Speaker,string Text);
     public static Quote Source(Lead lead)=>lead switch {
-        Lead.Flour => new(ChapterNumber,"Nella","A sack of grain used to fill both these bins. Now it barely fills one. Same weight, half the flour."),
-        Lead.Water => new(ChapterNumber,"Farmer","The spring feeds the good rows. The failing ones get their water from the abandoned mill."),
-        Lead.Window => new(ChapterNumber,"Bram","That hooded fellow by the window has news of an adventure. I have a feeling that would be of interest for you."),
+        Lead.Flour => new(ChapterNumber,"Nella","One sack of grain used to fill both bins. Now it fills one. Something is wrong with our wheat."),
+        Lead.Water => new(ChapterNumber,"Farmer","Rows with spring water grow fine. Rows with water from the old mill die. Something is wrong up there."),
+        Lead.Window => new(ChapterNumber,"Bram","Talk to that hooded man by the window. He's been asking for someone who wants an adventure."),
         Lead.Mill => new(ChapterNumber,"Stranger","There is an old mill upstream. Beneath it lies something considerably older."),
         Lead.Weapon => new(ChapterNumber,"Stranger","I would suggest acquiring a weapon first. The village shopkeeper should be able to accommodate you."),
-        Lead.Chart => new(ChapterNumber,"Oswin","My brother kept a chart of the old waterways. He never brought it home."),
+        Lead.Chart => new(ChapterNumber,"Oswin","My brother drew a map of the tunnels under the mill. It's still down there. Find it."),
         _=>throw new ArgumentOutOfRangeException(nameof(lead))
     };
     readonly List<Lead> heard=new();
@@ -53,10 +53,10 @@ public sealed partial class Visit
     public string[] Notes {
         get {
             var entries=new List<string>();
-            if(Missing)entries.Add("Someone is waiting for me in Willowbrook.");
+            if(Goal.Note is {Length:>0} next)entries.Add(next);
             if(Progress.Drawing)entries.Add(Progress.Blessed?"A picture of the day Willowbrook saved you.":"A picture of the day you saved Willowbrook.");
             if(Progress.Letter)entries.Add("The stranger left a sealed letter and a larger map.");
-            else if(Progress.RegionMap)entries.Add("The drawbridge stands east of the Willowbrook market. Beyond it lie the Weald and the Peaks.");
+            else if(Progress.RegionMap)entries.Add("The drawbridge stands east of the Willowbrook market.");
             if(Tidehook)entries.Add("A coiled Tidehook lay inside the cathedral chart case.");
             if(Progress.Lighthouse)entries.Add("Three lights answered Iris from the bay.");
             if(Progress.Spring)entries.Add("The white stag left the Relic of Spring.");
@@ -103,20 +103,20 @@ public sealed partial class Visit
         void Add(string text,string response)=>replies.Add(new(text,response));
         if(Known.HasFlag(Clue.Bread))
             Add("Nella says the grain gives her half the flour.",bar?
-                "She still sends the first loaf over every morning. Even now.":
+                "It gets worse every year. If this goes on, we won't have bread by winter.":
                 "A baker weighs the cost of a harvest more precisely than any king.");
         if(Known.HasFlag(Clue.Water))
             Add("Why is only the mill water harming the crops?",bar?
-                "Good question. That wheel hasn't turned in years, but the water still runs.":
+                "That's what I want to know. The mill wheel stopped years ago. Someone should go and look.":
                 "Even a silent wheel casts a long shadow. I would follow that water upstream.");
         if(Known.HasFlag(Clue.Wheat))
             Add("I found empty husks in the wheat.",bar?
-                "A field full of gold and barely enough for a loaf. Makes no sense.":
+                "Aye. It looks ripe, but there's no grain in it.":
                 "A fine appearance can conceal a great deal, can it not?");
         if(bar){
-            Add("I'm looking for adventure.","You've picked a fine day for it. Someone here has been asking about the old mill.");
-            Add("I heard there's trouble with the harvest.","Aye. Some blame the water from the old mill. Nobody knows for sure.");
-            Add("Just passing through.","So was I, once. Before you go, you might like to hear an offer.");
+            Add("I'm looking for adventure.","You've picked a fine day for it. A man here has been asking about the old mill.");
+            Add("I heard there's trouble with the harvest.","Aye. The wheat is failing. I think it's the water from the old mill.");
+            Add("Just passing through.","So was I, once. Hear one offer before you go.");
         } else {
             Add("What do you mean by that?","Most travellers come in out of the rain. You came looking for a reason to go back out.");
             Add("Bram said you knew about the mill.","He has a good ear, our host. I know a little of what lies beneath it.");
@@ -133,8 +133,8 @@ public sealed partial class Visit
             if(index==2){Advance();return;}
             if(index==0 && CanTrade)OfferTrade();
             if(index==1 && Quest && !Armed){
-                Say("Oswin","Nothing grows right downstream anymore. Find out what happened to our water.");
-                Say("Oswin","When the wheel turns again, meet Bram at the tavern. He'll want to hear what you found.");
+                Say("Oswin","The water from the old mill is killing our crops. Please find out why.");
+                Say("Oswin","Leave the market by the north road, between the fields. Then follow the river up to the mill. Tell Bram what you find.");
                 Say(Lead.Chart);
                 pages.Enqueue(()=>{EquipLoan();Advance();});
             }
@@ -160,17 +160,17 @@ public sealed partial class Visit
     public bool MetPip {get;private set;}
     void Outside()
     {
-        Say("Bram","Pip! Other way. You're soaking my customers.");
+        Say("Bram","Pip! Jump the other way. You're soaking my customers.");
         pages.Enqueue(()=>Next(Beat.Splash));
-        Say("Nella","I'm afraid that's all I've got for you today.");
-        Say("Bram","Half a basket? You've been eating them on the way over again?");
+        Say("Nella","That's all the bread I have today.");
+        Say("Bram","Half a basket? Did you eat the rest on the way?");
         pages.Enqueue(()=>{MetPip=true;Advance();});
-        Say("Nella","I wish. Father's barely brought in enough grain to keep the ovens going.");
-        Say("Bram","Another poor harvest?");
+        Say("Nella","I wish. We hardly have enough grain to bake.");
+        Say("Bram","Another bad harvest?");
         Say("Nella","Worse than the last.");
         pages.Enqueue(()=>Next(Beat.NellaApproach));
-        Say("Nella","Oh! Forgive me. We don't often see unfamiliar faces around here.");
-        Say("Nella","Bram's got the warmest fire in Willowbrook. I'll be at the bakery across the green if you'd like a loaf.");
+        Say("Nella","Oh! Hello. We don't get many visitors.");
+        Say("Nella","Go inside and warm up. Bram runs the inn. My bakery is just east, on the green.");
         pages.Enqueue(()=>Next(Beat.Part));
         Advance();
     }
@@ -183,9 +183,9 @@ public sealed partial class Visit
             case "Elowen":Elowen();return;
             case "Mill road":
                 if(Armed){GoUpstream();return;}
-                Say("Traveller","I feel a little exposed out here without a weapon.");break;
+                Say("Traveller","The mill is up this road. I need a weapon first.");break;
             case "Corn":
-                Say("Traveller","The stalks along this ditch are brown all the way to the roots.");break;
+                Say("Traveller","This corn gets its water from the old mill. It's dead down to the roots.");break;
             case "General store":Transfer(Place.Store,new(240,218),"n");return;
             case "Bakery":Transfer(Place.Bakery,new(240,218),"n");return;
             case "Apothecary":Transfer(Place.Apothecary,new(240,218),"n");return;
@@ -200,9 +200,9 @@ public sealed partial class Visit
                     CanTrade?new Reply("Trade the rusty sword and shield.","Rust and all. You brought them home."):
                     new Reply("How are you doing?","A little stiff. Bram says I should retire. I keep telling him I already did."),
                     new Reply("What can you do to help me?",!Quest?
-                        "Bram mentioned a guest asking after adventurers. Unusual company for him.":Armed?
-                        "That shield still bears my brother's initials. Take care of it, will you?":
-                        "Going below the mill? My brother used to tend that wheel. Let me find you something sturdy."),
+                        "Go and see Bram at the inn, west of the market. He knows a man who is looking for help.":Armed?
+                        "The mill is up the north road, between the fields. Follow the river. And keep that shield up.":
+                        "You're going to the old mill? You'll need a weapon. Take this sword and shield."),
                     new Reply("Just browsing. Goodbye.","")
                 };
                 return;
@@ -210,16 +210,16 @@ public sealed partial class Visit
                 bool loaf=Map==Place.Bakery;
                 Facing="n";
                 string who=loaf?"Nella":"Mari";
-                if(loaf && AldrenFallen)Say(who,"The flour bins are full again. Bram saved you a seat by the fire.");
-                if(!loaf && AldrenFallen && !Progress.FirstDream)Say(who,"The well runs clear again. Even the mint by the bank has come back.");
+                if(loaf && AldrenFallen)Say(who,"Both flour bins are full again! Go and see Bram. He wants to thank you.");
+                if(!loaf && AldrenFallen && !Progress.FirstDream)Say(who,"The water is clear again. You did that! Bram is looking for you at the inn.");
                 if(loaf && !AldrenFallen && (Bread==2 || Coins==0) && !Known.HasFlag(Clue.Bread)){
                     Say(Lead.Flour);Learn(Clue.Bread);
                 }
-                if(loaf?Bread==2:Filled>=Bottles)Say(who,loaf?"Two loaves are enough for that little pack.":"Your bottle is still full.");
-                else if(Coins==0)Say(who,"Keep your last things. Come by when you have a coin.");
+                if(loaf?Bread==2:Filled>=Bottles)Say(who,loaf?"You already have two loaves.":"Your bottle is still full.");
+                else if(Coins==0)Say(who,"It costs one coin. Come back when you have one.");
                 else pages.Enqueue(()=>{
                     Speaker=who; Line=$"One coin. You have {Coins}.";
-                    Options=new[]{new Reply(loaf?"Buy a loaf":"Fill my bottle",loaf?"Still warm.":"One healing potion. Bring the bottle back."),new Reply("Maybe later.","I'll be here.")};
+                    Options=new[]{new Reply(loaf?"Buy a loaf":"Fill my bottle",loaf?"Still warm.":"Drink it when you're hurt. It heals two hearts."),new Reply("Maybe later.","I'll be here.")};
                 });
                 break;
             case "Tavern": Enter();return;
@@ -227,21 +227,21 @@ public sealed partial class Visit
             case "Pip":
                 Say("Pip","Bet I can make it splash all the way to the bakery!");break;
             case "Nella":
-                Say("Nella","Six for Bram, two for the boat... Sorry. I keep losing count.");
+                Say("Nella","I'm counting loaves. There aren't enough for everyone.");
                 Say(Lead.Flour);
                 Learn(Clue.Bread);break;
             case "Farmer":
-                Say("Farmer","Same seed. Sowed both before lunch. Take a look.");
+                Say("Farmer","I planted both rows on the same day, with the same seed. Look at them now.");
                 Say(Lead.Water);
                 Learn(Clue.Water);break;
             case "Drawbridge":
-                Say("Traveller","The drawbridge is up and the winch is dead. It must run off the mill wheel.");break;
+                Say("Traveller","The drawbridge is up. The old mill powers it, and the mill has stopped.");break;
             case "Wheat":
-                Say("Traveller","It looks ripe. But when I rub the heads between my palms, only two grains fall out.");
+                Say("Traveller","It looks ripe, but there's almost no grain inside.");
                 Learn(Clue.Wheat);break;
             case "Bram":
                 if(!entered && !Quest){entered=true;Facing="n";Welcome();return;}
-                Say("Bram",Quest?"That fellow left without touching his drink.":
+                Say("Bram",Quest?Armed?"The old mill is up the north road from the market. Follow the river. Be careful.":"If you're going to the old mill, see Oswin first. His store is south of the market, by the water.":
                     "By the window, on your right. Hasn't touched his drink all evening.");break;
             case "Stranger":
                 Facing="n";
@@ -260,8 +260,8 @@ public sealed partial class Visit
     void Learn(Clue clue)=>pages.Enqueue(()=>{Known|=clue;Advance();});
     void Welcome()
     {
-        Say("Bram","Come in, come in, leave the rain on the mat. Ha ha ha!");
-        Choose("Bram","What brings you to our little corner of the kingdom?");
+        Say("Bram","Come in, come in! Get out of the rain. I'm Bram.");
+        Choose("Bram","What brings you to Willowbrook?");
         Say(Lead.Window);
         pages.Enqueue(()=>{barCamera=Camera;Next(Beat.Look);});
         Advance();
