@@ -209,6 +209,7 @@ public sealed partial class Visit
     {
         var notes=new List<string>();
         if(HeardFrom("Marta") && !BladeFound)notes.Add("Marta's grandfather hid his best blade in the old temple. Three marks on the wall, where the wolves sleep.");
+        if(Progress.Taken.Contains("grove:Inscription") && !Progress.Visited.Contains("grove/8"))notes.Add("The stone in the Archive said: wake the heart the way a tree grows. Seed, root, leaf, flower.");
         if(HeardFrom("Wren") && !GroveFreed)notes.Add("The birds left the Weald when the roots came.");
         if(HeardFrom(Eyes) && !Progress.Blessed)notes.Add(GroveFreed?"The hollow tree asked which way the seven were facing.":"The hollow tree asked what the stag was standing in front of.");
         foreach(var (door,seal) in Seals)if(HeardFrom(door) && !Progress.Visited.Contains(door+"/0"))

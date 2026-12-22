@@ -145,3 +145,17 @@ Owen wants to design dungeons on a shared whiteboard from now on. The Elder Sanc
 | The Briar Blade may make the Foundry too easy | Hunter's Rest | It does 2.5 damage where the warrior sword does 2. |
 | The Seed Vault wall may be too easy or too hard to notice | Hanging Gardens | The dry roots have the colour of the brambles. The carved stone gives a hint. |
 | The weapon room may be too well hidden | Root Gallery | Owen asked for a big secret. Three small marks on the west wall are the only sign. Marta in Elderhollow hints at them. |
+
+## Elder Sanctum finished, 2026-12-21
+
+Owen asked to build the Sanctum out fully. No playtest yet.
+
+| Change | Where | Status |
+|---|---|---|
+| Four floor stones hold the last door shut after the fight. They wake in the order a tree grows: seed, root, leaf, flower. The stone in the Archive tells the order, and the journal keeps it. A wrong stone puts them all to sleep. | Heart Stair, Archive | Done in code, play to confirm |
+| Bare rooms got their own things: stag statues and a runner, old weapons, petals, shallow water, a broken shelf, seed drawers and glowing sprouts, a hunter's bed and trophies. | Seven rooms | Done in code, play to confirm |
+
+| Look for | Where | Why |
+|---|---|---|
+| The stone puzzle may be too easy or too hard to connect with its clue | Heart Stair | The clue is one line of the Archive stone. |
+| New statues, beds and drawers may block a fight | Silent Threshold, Drowned Cloister, Hunter's Rest, Seed Vault | They are solid. |

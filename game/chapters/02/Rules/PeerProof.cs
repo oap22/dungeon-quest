@@ -273,7 +273,7 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         Door('E');Win();Claim();
         Wall("grove/13",new(240,250));Door('S');Hoard();
         Route("NWSW");
-        Door('N');Win();
+        Door('N');Win();Stones();
         Door('N');Win();Claim();
         // The light where the relic lay leads straight out.
         Walk(Game.Reach.X,Game.Reach.Y);
@@ -282,6 +282,25 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         Tick(talk:true);Finish();
         Check(P.Area=="grove","back on the road");
         Route("SS");
+    }
+    /// <summary>The last door opens only after the four stones wake in the right order.</summary>
+    void Stones()
+    {
+        var trial=(RiverTrial)Game.Challenge;
+        void Tread(int stone){
+            // From the middle of the floor, no path crosses another stone.
+            Walk(240,157);Walk(RiverTrial.Stones[stone].At.X,RiverTrial.Stones[stone].At.Y);
+        }
+        Check(!Game.PassageOpen("grove/8") && Game.Goal.Note.Contains("Four carved stones"),"last door waits for the stones");
+        Check(Game.WealdNotes().Any(note=>note.Contains("Seed, root, leaf, flower")),"journal keeps the clue");
+        Tread(0);Check(trial.Woken==1,"seed wakes");
+        Tread(3);Check(trial.Woken==0 && trial.Sour>0,"a wrong stone puts them to sleep");
+        View("stones-wrong");
+        for(int i=0;i<4;i++){Tread(i);Check(trial.Woken==i+1,"stone "+i);if(i==2)View("stones");}
+        Check(Game.PassageOpen("grove/8") && Game.Goal.Note.Contains("awake"),"the last door opens");
+        for(int i=0;i<30;i++)Tick();
+        View("stones-done");
+        Walk(240,157);
     }
     /// <summary>A hidden room cannot be entered or seen on the chart before its wall burns.</summary>
     void Wall(string room,Vector2 stand,string prompt="Burn the dry roots")

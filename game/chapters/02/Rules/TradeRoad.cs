@@ -33,7 +33,7 @@ public sealed partial class Visit
         // Ovals are pillars. The rest has straight sides.
         Fitting Pillar(int x,int y)=>new("pillar",new(new(x,y),14,8));
         Fitting Slab(string kind,int x,int y,int wide,int deep)=>new(kind,new(new(x,y),wide,deep,true));
-        Layouts["grove/0"]=new[]{Pillar(110,98),Pillar(370,98),Pillar(110,206),Pillar(370,206)};
+        Layouts["grove/0"]=new[]{Slab("stag",176,46,15,7),Slab("stag",304,46,15,7),Pillar(110,98),Pillar(370,98),Pillar(110,206),Pillar(370,206)};
         Layouts["grove/1"]=new[]{Pillar(116,88),Pillar(364,88),Pillar(116,206),Pillar(364,206)};
         Layouts["grove/2"]=new[]{Pillar(96,84),Pillar(384,84),Pillar(96,214),Pillar(384,214),Slab("table",176,214,30,7),Slab("table",304,214,30,7)};
         Layouts["grove/3"]=new[]{Pillar(100,92),Pillar(100,212),Pillar(380,212),Slab("bowl",178,30,10,7),Slab("bowl",302,30,10,7)};
@@ -42,11 +42,11 @@ public sealed partial class Visit
             Slab("bramble",220,241,10,41),Slab("bramble",130,47,10,41)};
         Layouts["grove/6"]=new[]{Slab("shelf",50,84,42,8),Slab("shelf",50,216,42,8),Slab("shelf",240,60,44,8),Slab("shelf",240,216,44,8),Slab("shelf",424,84,42,8),Slab("shelf",424,216,42,8)};
         Layouts["grove/7"]=new[]{Slab("planter",96,80,38,10),Slab("planter",96,214,38,10),Slab("planter",384,80,38,10),Slab("planter",384,214,38,10),Slab("planter",240,214,30,9)};
-        Layouts["grove/9"]=new[]{Slab("pool",150,70,60,20),Slab("pool",150,222,60,20),Slab("pool",290,145,34,20)};
+        Layouts["grove/9"]=new[]{Slab("pool",150,70,60,20),Slab("pool",150,222,60,20),Slab("pool",290,145,34,20),Pillar(414,58),Pillar(414,236)};
         Layouts["grove/10"]=new[]{Slab("root",120,104,92,9),Slab("root",350,196,92,9)};
-        Layouts["grove/11"]=new[]{Slab("table",110,96,34,8),Pillar(380,96)};
-        Layouts["grove/12"]=new[]{Slab("shelf",120,96,64,8),Slab("shelf",360,96,40,8),Slab("shelf",80,206,50,8),Slab("shelf",372,206,70,8)};
-        Layouts["grove/13"]=new[]{Slab("planter",110,150,36,10),Slab("planter",370,150,36,10)};
+        Layouts["grove/11"]=new[]{Slab("table",110,96,34,8),Slab("bed",334,216,36,11),Pillar(380,96)};
+        Layouts["grove/12"]=new[]{Slab("shelf",120,96,64,8),Slab("fallen",350,96,52,13),Slab("shelf",80,206,50,8),Slab("shelf",372,206,70,8)};
+        Layouts["grove/13"]=new[]{Slab("drawers",84,70,38,8),Slab("drawers",396,70,38,8),Slab("planter",110,150,36,10),Slab("planter",370,150,36,10)};
         Layouts["grove/14"]=new[]{Pillar(130,84),Pillar(350,84),Pillar(80,170),Pillar(400,170),Pillar(160,226),Pillar(320,226)};
         RegisterSite(2,"Sunken Foundry","mines",v=>new RiverTrial(v),
             new(0,0,"Mine Lift"),
