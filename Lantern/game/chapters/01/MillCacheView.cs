@@ -57,8 +57,16 @@ public partial class Room
                 Branch(x,36,x+3,64+i%3*4,3,"4d442e","88724b",i%2==0?4:-3);
                 Bud(x+3,51+i%4*4,i%2==0?1:-1,true);
             }
-        if(m.Room is 3 or 5 && (!visit.Hero.Fight.Cleared || visit.Shrine?.Ending==true))
+        if(m.Room is >=2 and <=5 && (!visit.Hero.Fight.Cleared || visit.Shrine?.Ending==true))
             Portcullis(m.Room==3);
+        // The far arch of the vault stays barred until Mudbell falls.
+        if(m.Room==2 && !visit.Hero.Fight.Cleared){
+            for(int x=226;x<256;x+=6){
+                int top=26+(int)(Math.Abs(x+1.5f-240.5f)*Math.Abs(x+1.5f-240.5f)/28);
+                Box(x-1,top,5,66-top,"100c16");Box(x,top,3,66-top,"5f5c6c");Box(x,top,1,66-top,"b5b2be");
+            }
+            foreach(int y in new[]{39,54}){Box(224,y-1,33,5,"100c16");Box(224,y,33,3,"5f5c6c");Box(224,y,33,1,"c5c2cc");}
+        }
         if(visit.AtLift)Prompt("Ride lift outside",Foot(249));
     }
 

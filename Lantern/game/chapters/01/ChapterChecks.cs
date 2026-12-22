@@ -527,7 +527,11 @@ public partial class Room
         var exitProbe=new MillRoute();
         exitProbe.Restore(m.Capture());
         exitProbe.TrackFight(new(240,84),n,false);
-        Check(exitProbe.ChangingRoom,"crab room open");
+        Check(!exitProbe.ChangingRoom,"crab room locked");
+        exitProbe.TrackFight(new(240,222),s,false);
+        Check(!exitProbe.ChangingRoom,"crab room retreat locked");
+        exitProbe.TrackFight(new(240,84),n,true);
+        Check(exitProbe.ChangingRoom,"crab room opens");
         exitProbe.Arrive();
         exitProbe.TrackFight(new(240,222),s,false);
         Check(!exitProbe.ChangingRoom,"gallery retreat locked");
@@ -559,8 +563,8 @@ public partial class Room
         for(int i=0;i<360 && casualty.Locked;i++)casualty.Step(1f/60,V.Zero,false);
         Check(casualty.Mill.Room==0,"rootlings return player to entrance");
         var afterDeath=Visit.Resume(casualty.Save()).Progress;
-        Check(afterDeath.Mudbell && afterDeath.GalleryClear && !afterDeath.VaultClear &&
-            !afterDeath.RootsClear,"miniboss victories survive death and reload");
+        Check(afterDeath.Mudbell && afterDeath.GalleryClear && afterDeath.VaultClear &&
+            !afterDeath.RootsClear && afterDeath.Prizes.Count==0,"miniboss victories survive death and reload, drops do not");
         MillProof.Fight(visit);
         Center();
         Until(n,()=>m.Room==5);

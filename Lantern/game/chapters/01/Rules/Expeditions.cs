@@ -144,6 +144,7 @@ public sealed partial class Visit
 
     internal bool PassageOpen(string id)
     {
+        if(LockedIn)return false;
         if(id==Temple.Door)return true;
         var next=chambers[id].Hall;
         return Challenge.Allows(next) && Unlocked(next) && (Hero.Fight.Cleared || next.Y>Chamber.Y || Math.Abs(next.X)<Math.Abs(Chamber.X));
@@ -176,6 +177,7 @@ public sealed partial class Visit
             RestAtInn();
         }
         if(Hero.Hearts==0){
+            if(!Memory)LoseDrops();
             bool handled=false;
             SecretLoss(ref handled);
             if(!handled)RitualLoss(ref handled);
@@ -183,7 +185,7 @@ public sealed partial class Visit
             Progress.Deaths++;
             var site=Temple;
             Progress.Clears.RemoveWhere(key=>chambers[key].Site==site && chambers[key].Hall.Guardian=="" &&
-                chambers[key].Hall.Enemy!="Knight" && chambers[key].Hall.Gear=="");
+                !Miniboss(site,chambers[key].Hall));
             RestAtInn();
             Revival=3;
             ToDistrict(Key(site,site.Rooms[0]),new(240,Arena.Bottom-28),"n");
@@ -192,9 +194,9 @@ public sealed partial class Visit
         if(Locked)return;
         void Door(string id,Vector2 point,string facing){
             if(id=="")return;
-            if(id==Temple.Door){ToDistrict(id,new(410,36),"s");return;}
-            if(PassageOpen(id))
-                ToDistrict(id,point,facing);
+            if(!PassageOpen(id))return;
+            if(id==Temple.Door)ToDistrict(id,new(410,36),"s");
+            else ToDistrict(id,point,facing);
         }
         if(Math.Abs(Feet.X-240)<29){
             if(input.Y<0 && Feet.Y<=Arena.Top+3)Door(Current.North,new(240,Arena.Bottom-22),"n");

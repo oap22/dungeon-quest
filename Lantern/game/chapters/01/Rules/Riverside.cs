@@ -108,6 +108,7 @@ public sealed partial class Visit
         Follow(1-MathF.Exp(-dt*9));
         if(Hero.Hearts<=0){
             Progress.Deaths++;
+            LoseDrops();
             Progress.BankClears=0;
             Hero.ChangeHealth(StreetRun.MaxHearts);
             Progress.Health=Hero.Hearts;
