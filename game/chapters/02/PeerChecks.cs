@@ -4,7 +4,6 @@ using System.IO;
 
 public partial class Room
 {
-    partial void CheckThirdPeers(string directory);
     partial void CheckPeers(string directory)
     {
         var start=visit;

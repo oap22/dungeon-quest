@@ -75,6 +75,7 @@ public partial class Room
     }
 
     partial void CheckPeers(string directory);
+    partial void CheckWealdView(string directory);
     void CheckChapter(string directory)
     {
         void Check(bool ok,string message){

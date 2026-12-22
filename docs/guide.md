@@ -40,7 +40,7 @@ Omit `--through` to include all listed chapters. Each build compiles an isolated
 
 ### Add a chapter
 
-1. Add the next two-digit folder beside [01](../game/chapters/01). Give it a Room.tscn entry, a uniquely named Godot script, plain C# in Rules, and local art. Use a distinct namespace for new types. Keep shared movement, inventory and combat in Shared. Keep extension work inside the new section until it is ready.
+1. Add the next two-digit folder beside [01](../game/chapters/01). Give it a Room.tscn entry, a uniquely named Godot script, plain C# in Rules, and local art. Use a distinct namespace for new types. Put code that several chapters use in [core](../game/core). Core must compile without a later chapter, so it calls one only through a `partial void` hook. Keep extension work inside the new section until it is ready.
 2. Append the next number to order.txt. At the previous chapter's completion trigger, use `Campaign.Scene(current + 1)` to resolve the next scene. A null result keeps the previous endpoint playable. Keep dependencies one-way so older builds compile without later code. The first prefix covers the mill and first homecoming. The final prefix includes all five chapters.
 3. Test both cutoffs from fresh output folders. Exercise the previous save, transfer inventory and story progress using the previous section's save reader, and verify return travel where applicable. Preserve the existing chapter-1 save filenames.
 
@@ -52,15 +52,16 @@ With Godot mono 4.5.1 and .NET 8 in runtime, run from the repository root.
 source env.sh
 dotnet build game
 dotnet run --project checks
+python3 tools/package.py --check
 tools/prove.sh shots/chapter
 QUEST_TITLE_TEST=yes ./Play.command --headless --quit-after 3
 ```
 
-Check the PASS lines. `tools/prove.sh` plays the whole story and runs the six orders of Chapter III at the same time. It should print 36 checks passed and no exception. It stops with BUILD FAILED if the game does not compile. The chapter check verifies the bridge arrival, splash, greeting, bar wave and walk-up, window pan and return, and stranger departure in order. It also drives shared movement through the route, attempts to bypass the map, saves in the gallery and returns to the green. Both checks use temporary saves. Keep the campaign and its captures outside training.
+Check the PASS lines. `tools/prove.sh` plays the whole story and runs the six orders of Chapter III at the same time. It should print 36 checks passed and no exception. It stops with BUILD FAILED if the game does not compile. `package.py --check` compiles chapter 1 alone, then 1 to 2, up to the full game. Each line should say PASS. The chapter check verifies the bridge arrival, splash, greeting, bar wave and walk-up, window pan and return, and stranger departure in order. It also drives shared movement through the route, attempts to bypass the map, saves in the gallery and returns to the green. Both checks use temporary saves. Keep the campaign and its captures outside training.
 
 ## Separate town practice scene
 
-Use `./Play.command res://Street.tscn` for the original practice controls below.
+Use `./Play.command res://playground/Street.tscn` for the original practice controls below.
 
 Tap to face, hold to run, release to idle. Explore Bell Street, Lantern Row and Dock Street. Use Fountain Lane or the outer alleys to cross between them. Walk close to a resident to talk. Eight keep their posts and nine roam, including four children. Restart to vary their routes. The first launch uses seed 47 for repeatable comparisons. Buildings are exteriors only.
 
@@ -70,13 +71,13 @@ Press View or Tab twice from town to enter the Lantern Vault. The cycle is town,
 
 Defeat the Mudbell mini-boss (12 hits, gold meter) and its two smaller crabs (three hits each). Press RT or Space to swing. Each swing can hit every crab inside its arc once. The sword reaches farther and swings in 0.30 seconds. The axe sweeps wider in 0.55 seconds and knocks a small crab back 16 pixels versus 6 for the sword. Mudbell moves half as far. Press again in the last 0.10 seconds to queue one follow-up. A warm flash and brief contact pause mark a hit. A blue arc marks a block. Watch the Mudbell’s claw to time a sidestep, or equip a shield, face the attack and hold LT or Shift. Guarding moves at 55% speed. Face your target before raising the shield. Hold guard to backpedal or strafe while keeping the same aim for blocks, reflections and swings. While holding LT, point the right stick to turn your guard in eight directions. Center it to keep the last aim. Release LT to face your movement again. You can attack while holding guard. The swing briefly interrupts protection and guard resumes after recovery. The oak shield lets through ⅛ of melee damage and slides back 24 pixels. The buckler lets through ¼ and slides back 40. Both prevent all damage from guarded projectiles. The vault currently has melee enemies only. An unblocked claw costs one heart and pushes you 52 pixels. Walls limit travel. The player pulses during the 0.32-second protection window, which prevents overlapping attacks from stacking damage or knockback. Defeat returns you to the entrance after a short pause. Use Y or R for an immediate rematch. Save slots preserve all three enemies, swing timing and recoil. A saved solo encounter stays solo until a retry. Y or R resets the full room.
 
-Tune reach, windup, recovery and knockback in [Encounter](../Shared/Encounter.cs). [VaultView](../game/VaultView.cs) draws the fixed room and the original Mudbell atlas. This is a single encounter for testing combat.
+Tune reach, windup, recovery and knockback in [Encounter](../game/core/Rules/Encounter.cs). [VaultView](../game/playground/VaultView.cs) draws the fixed room and the original Mudbell atlas. This is a single encounter for testing combat.
 
 ## Gloam Gallery
 
 Press View or Tab three times from town or once from the vault. Equip a shield and face right for the first shot. After the opening shot, the Gloamwing chooses one of four other firing positions. It usually aims in motion, with a one-in-three chance of hovering for 0.46 seconds. Watch its sideways drift as you line up your shield. It keeps flying through reflections. Hold LT or Shift to guard without swinging. A shot within 45° of your facing turns blue and flies where you face at contact. Try turning diagonally to redirect it. Both shields prevent all damage on a successful block. The buckler returns 1 damage and oak returns 1.5 against the Gloamwing’s 6 health. That takes six or four successful returns, respectively. Changing gear after contact leaves the shot unchanged. Press Y or R to retry.
 
-Tune FlightSpeed, GlideSpeed, Drift, PauseEvery, PauseSeconds and FiringPoints in [Encounter](../Shared/Encounter.cs). Tune shield damage in [Bolt](../Shared/Bolt.cs). In [EnemyStats](../Shared/Foe.cs), set Knockback and ReflectedDamage independently for each enemy. A value of 1 gives full effect, 0.5 halves it and 0 gives immunity. Mudbell halves both effects and takes normal melee damage. For larger enemies, check how many successful returns each shield needs before tuning health. Adjust ReflectedDamage to change that count independently of melee durability. The vault has no shooter, so the reflection check supplies a test shot there.
+Tune FlightSpeed, GlideSpeed, Drift, PauseEvery, PauseSeconds and FiringPoints in [Encounter](../game/core/Rules/Encounter.cs). Tune shield damage in [Bolt](../game/core/Rules/Bolt.cs). In [EnemyStats](../game/core/Rules/Foe.cs), set Knockback and ReflectedDamage independently for each enemy. A value of 1 gives full effect, 0.5 halves it and 0 gives immunity. Mudbell halves both effects and takes normal melee damage. For larger enemies, check how many successful returns each shield needs before tuning health. Adjust ReflectedDamage to change that count independently of melee durability. The vault has no shooter, so the reflection check supplies a test shot there.
 
 ## V5
 
@@ -108,7 +109,7 @@ While paused, click Inventory, Saves or Map. Cycle with LB/RB or Shift+Tab/Tab. 
 
 ## Checking the weapon poses
 
-Set QUEST_POSES to an existing absolute directory and launch headless to export the synchronized carry and attack previews. SwordFrames contains individual sword and shield poses. Sword.png and Axe.png each hold 24 frames across and eight directions down, clockwise from east. A cell is 64 by 54 pixels with feet at (32, 47). The player keeps the weapon in the right hand. Adjust CarryGrip for wrist positions, CarryAxis for the haft, and [SwordPose](../game/SwordPose.cs) for each direction’s windup, extension, contact, follow-through and return at frames 5, 8, 11, 14 and 20. [KiteShield](../game/KiteShield.cs) controls the shield angle and rim. The 1536 × 432 RGBA sheet costs 2.53 MiB decoded. Set QUEST_REFERENCE to an earlier Sword.png when exporting poses to compare the old and new swings side by side. AttackStrip caches the standing strikes. Running strikes use the same poses over distance-driven legs. Keep the hand over the hilt and inspect opposite directions together.
+Set QUEST_POSES to an existing absolute directory and launch headless to export the synchronized carry and attack previews. SwordFrames contains individual sword and shield poses. Sword.png and Axe.png each hold 24 frames across and eight directions down, clockwise from east. A cell is 64 by 54 pixels with feet at (32, 47). The player keeps the weapon in the right hand. Adjust CarryGrip for wrist positions, CarryAxis for the haft, and [SwordPose](../game/core/SwordPose.cs) for each direction’s windup, extension, contact, follow-through and return at frames 5, 8, 11, 14 and 20. [KiteShield](../game/core/KiteShield.cs) controls the shield angle and rim. The 1536 × 432 RGBA sheet costs 2.53 MiB decoded. Set QUEST_REFERENCE to an earlier Sword.png when exporting poses to compare the old and new swings side by side. AttackStrip caches the standing strikes. Running strikes use the same poses over distance-driven legs. Keep the hand over the hilt and inspect opposite directions together.
 
 The art is original. [SLYNYRD’s movement study](https://www.slynyrd.com/blog/2025/10/2/pixelblog-58-top-down-character-animation-part-3) informed the reduced arm travel. [The attack study](https://www.slynyrd.com/blog/2025/5/23/pixelblog-56-top-down-character-attack-animation) informed the different holds for each weapon.
 
@@ -116,23 +117,23 @@ The art is original. [SLYNYRD’s movement study](https://www.slynyrd.com/blog/2
 
 | Change | Source |
 | --- | --- |
-| Run speed, turning, tap threshold and diagonal penalty | [StreetRun](../Shared/StreetRun.cs) constants, UpdateHeading and Move |
-| Residents, home positions, patrol radius, dialogue, pace | [Town](../Shared/Town.cs) People and UpdateResident |
-| Item labels, legal equipment, starter loadout | [Inventory](../Shared/Inventory.cs) Catalog, Fits and StarterSlots |
-| Saved fields and version | [SaveGame](../Shared/SaveGame.cs) Snapshot and Session |
-| Input and overwrite confirmation | [Satchel](../game/Satchel.cs) MenuInput and StateAction |
-| Board slide times, layout, materials | [SatchelView](../game/SatchelView.cs), [BoardArt](../game/BoardArt.cs) |
-| Stick filtering and camera | [StickFilter](../Shared/StickFilter.cs), [TownView](../game/TownView.cs) Follow |
-| Health and speech | [StreetRun](../Shared/StreetRun.cs), [GameHud](../game/GameHud.cs) |
-| Grips and weapon angles | [Outfit](../game/Outfit.cs), [AxeHead](../game/AxeHead.cs) |
-| Walk cadence, prop depth, fountain loop | [TownView](../game/TownView.cs) |
+| Run speed, turning, tap threshold and diagonal penalty | [StreetRun](../game/core/Rules/StreetRun.cs) constants, UpdateHeading and Move |
+| Residents, home positions, patrol radius, dialogue, pace | [Town](../game/core/Rules/Town.cs) People and UpdateResident |
+| Item labels, legal equipment, starter loadout | [Inventory](../game/core/Rules/Inventory.cs) Catalog, Fits and StarterSlots |
+| Saved fields and version | [SaveGame](../game/core/Rules/SaveGame.cs) Snapshot and Session |
+| Input and overwrite confirmation | [Satchel](../game/core/Satchel.cs) MenuInput and StateAction |
+| Board slide times, layout, materials | [SatchelView](../game/core/SatchelView.cs), [BoardArt](../game/core/BoardArt.cs) |
+| Stick filtering and camera | [StickFilter](../game/core/Rules/StickFilter.cs), [TownView](../game/playground/TownView.cs) Follow |
+| Health and speech | [StreetRun](../game/core/Rules/StreetRun.cs), [GameHud](../game/playground/GameHud.cs) |
+| Grips and weapon angles | [Outfit](../game/core/Outfit.cs), [AxeHead](../game/core/AxeHead.cs) |
+| Walk cadence, prop depth, fountain loop | [TownView](../game/playground/TownView.cs) |
 | Town art pipeline | [Workflow and style profile](art/town-workflow.md) |
 
 For example, to slow the courier, lower Ren’s pace from 32 pixels per second in Town.People. Leave the stride alone. The renderer uses distance traveled, so the feet automatically slow down. A zero radius keeps a resident at their post. Keep resident names and order stable for existing save files. Change CurrentVersion when making incompatible changes.
 
 ## Local development
 
-Run from the repository root. The local runtime symlink points to a sibling runtime directory with the SDK, dotnet host and Godot_mono.app. Use source env.sh, dotnet build game, dotnet run --project checks and QUEST_TEST=yes ./Play.command --headless --quit-after 5 res://Street.tscn. Check for the PASS line. The smoke check directly supplies button events and drives directional simulation inputs. It does not exercise physical hardware. To capture, set QUEST_CAPTURE to an existing absolute folder, run Play.command headless, and use tools/art/preview.swift on shots/ with the desired destination directory as its first argument.
+Run from the repository root. The local runtime symlink points to a sibling runtime directory with the SDK, dotnet host and Godot_mono.app. Use source env.sh, dotnet build game, dotnet run --project checks and QUEST_TEST=yes ./Play.command --headless --quit-after 5 res://playground/Street.tscn. Check for the PASS line. The smoke check directly supplies button events and drives directional simulation inputs. It does not exercise physical hardware. To capture, set QUEST_CAPTURE to an existing absolute folder, run Play.command headless, and use tools/art/preview.swift on shots/ with the desired destination directory as its first argument.
 
 ## Rebuild the playtest from a checkout
 

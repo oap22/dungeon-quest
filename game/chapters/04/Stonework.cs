@@ -4,6 +4,7 @@ using System;
 // Flat pixel brushes for the baked castle. Light falls from the upper left.
 internal partial class Stonework
 {
+    static readonly int[] Relics={0xe0ac54,0x71ba89,0xe67244,0x4faedb,0xffd47a,0xbde5ee,0xca9ae6};
     readonly Canvas c;
     readonly Random dice;
     readonly bool dawn;

@@ -214,19 +214,6 @@ public partial class Room
         }
     }
 
-    /// <summary>The lantern's light returns from the bottom of its glass.</summary>
-    void LanternCharge()
-    {
-        if(visit.Challenge is not RiverTrial {Lantern:true,Alive:true} trial || trial.Serpent)return;
-        int x=View.Left+20,y=Head(39);
-        bool ready=trial.Recharge<=0;
-        Box(x-12,y-12,25,25,"140e1a");Box(x-11,y-11,23,23,ready?"e2ae68":"5b4a4c");Box(x-10,y-10,21,21,"241a28");
-        ItemIcons.Draw(frame,"lantern",x,y);
-        if(ready){if(clock%1.2f<.6f)frame.Glow(x,y,14,14,Canvas.Ink("ffd27a"),.35f);return;}
-        int dark=(int)MathF.Ceiling(21*trial.RechargePart);
-        for(int b=0;b<dark;b++)for(int a=0;a<21;a++)frame.Tint(x-10+a,y-10+b,Canvas.Ink("0d0a14"),.72f);
-        Label(((int)MathF.Ceiling(trial.Recharge)).ToString(),x-2,y-4,"gold");
-    }
 
     // An arrow lies along its flight. A shield sends it back point first.
     void DrawArrow(Bolt shot)

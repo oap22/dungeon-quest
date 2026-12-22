@@ -4,7 +4,7 @@ using Godot;
 // Travellers, the hollow tree, Tobin's oak and the sealed stairs.
 public partial class Room
 {
-    void WealdStands(string area,Action<int,Action> stand)
+    partial void WealdStands(string area,Action<int,Action> stand)
     {
         foreach(var one in Visit.Wayfarers)if(one.Area==area){
             int x=(int)one.At.X,y=(int)one.At.Y;
@@ -76,7 +76,7 @@ public partial class Room
         if(spark<4)Box(x-6+spark,top-5-spark,1,1,"f4ffc4");
     }
     // Two eyes open in the hollow giant west of the Deepwood road. They follow the traveller.
-    void HollowEyes()
+    partial void HollowEyes()
     {
         int x=55-cx,y=288-cy;
         if(x<View.Left-30)return;
@@ -95,7 +95,7 @@ public partial class Room
         }
     }
     // Closed, the stair is a lid that shows what holds it. Open, the lid lies in pieces beside the steps.
-    void Stairway(string area)
+    partial void Stairway(string area)
     {
         int x=(int)Visit.Stair.X-cx,y=(int)Visit.Stair.Y-cy;
         if(visit.StairOpen){SunkenStair(x,y);Remains(area,x,y);return;}

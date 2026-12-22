@@ -45,6 +45,7 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
     }
 
     int Nearby=>Array.FindIndex(Outlets,p=>Vector2.Distance(World.Feet,p)<38);
+    internal override bool SortsFurniture=>true;
     internal override string Prompt=>!Alive?"":Serpent && Nearby>=0?"Sluice":
         Lantern && Recharge<=0?"Ember Lantern":"";
 

@@ -5,7 +5,7 @@ using V=System.Numerics.Vector2;
 
 static partial class Bestiary
 {
-    static void Road()
+    static partial void Road()
     {
         const string deep="1b2b4a 2f5077 4b7fa3 86b9cf dff6fb";
         Add("Brineclaw",84,60,17,Crab);

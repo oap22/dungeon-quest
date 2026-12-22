@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Draw places quickly for art review. See game/chapters/01/Looks.cs.
+# Draw places quickly for art review. See game/core/Looks.cs.
 # usage: tools/look.sh SAVE.json OUTDIR place[@x,y][+seconds][=label] ...
 set -e
 save="${1:A}"; mkdir -p "$2"; out="${2:A}"; shift 2

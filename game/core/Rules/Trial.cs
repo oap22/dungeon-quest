@@ -11,6 +11,8 @@ internal abstract class Trial(Visit visit)
     internal virtual bool Sealed=>false;
     /// <summary>A puzzle, or a foe who still only talks. The traveller may leave.</summary>
     internal virtual bool Peaceful=>false;
+    /// <summary>The trial draws the furniture itself, sorted among its creatures.</summary>
+    internal virtual bool SortsFurniture=>false;
     internal virtual bool Allows(Visit.Hall next)=>true;
     internal virtual bool SignatureAllowed(Foe foe)=>foe.Enemy.X>=0 && Species!=World.Chamber.Guardian;
     internal virtual void Collected(){}

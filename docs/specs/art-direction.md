@@ -20,7 +20,7 @@ Owen chose a **640 × 360 view** on 2026-12-21. It replaces the 480 × 270 stage
 
 ### Stage and window
 
-- Rooms, boss patterns and saves keep the old stage coordinates. The stage centre is (240, 145). [View](../../Shared/View.cs) shows stage x from -80 to 560 and y from -45 to 315. Grow a scene outward. Never scale it.
+- Rooms, boss patterns and saves keep the old stage coordinates. The stage centre is (240, 145). [View](../../game/core/Rules/View.cs) shows stage x from -80 to 560 and y from -45 to 315. Grow a scene outward. Never scale it.
 - `Arena` in the same file is the walkable floor of a dungeon chamber. Walls and doors sit on its edges.
 - The game window opens at the largest whole multiple of 640 × 360 that the screen can hold. Fullscreen is in Settings.
 - Area names hang in the top right corner, away from every road.
@@ -28,7 +28,7 @@ Owen chose a **640 × 360 view** on 2026-12-21. It replaces the 480 × 270 stage
 
 ### Light and shadow
 
-One light comes from the **upper left** in every scene. Highlights sit on upper and left edges. Shadows fall down and to the right, in night blue, never in pure black. [Canvas](../../game/Canvas.cs) and [Shade](../../game/Shade.cs) hold the shared tools.
+One light comes from the **upper left** in every scene. Highlights sit on upper and left edges. Shadows fall down and to the right, in night blue, never in pure black. [Canvas](../../game/core/Canvas.cs) and [Shade](../../game/core/Shade.cs) hold the shared tools.
 
 | Tool | Use |
 | --- | --- |
@@ -42,7 +42,7 @@ Give volume with a lit top face, a mid front face and a dark foot. Use three to 
 
 ### Look tool
 
-`tools/look.sh SAVE.json OUTDIR place ...` draws any place in about two seconds and writes one sheet. See [Looks](../../game/chapters/01/Looks.cs) for the place names. `roster` draws every creature. `wardrobe` draws every outfit in eight directions, standing and mid swing. Add `@x,y` to put the hero at an edge, because the centre hides faults such as a sign over a doorway.
+`tools/look.sh SAVE.json OUTDIR place ...` draws any place in about two seconds and writes one sheet. See [Looks](../../game/core/Looks.cs) for the place names. `roster` draws every creature. `wardrobe` draws every outfit in eight directions, standing and mid swing. Add `@x,y` to put the hero at an edge, because the centre hides faults such as a sign over a doorway.
 
 Use the [town camera pass](../art/traveller/jog/town.mp4) for scale and the [closer street pass](../art/traveller/jog/motion.mp4) to inspect the animation. The traveller always moves at a light run. Match the red cloak, visible leather and detailed pixel shading through eight facings. The street and square are art studies. The shared simulation still owns the speed and collision footprint.
 

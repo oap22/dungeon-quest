@@ -15,12 +15,12 @@ The existing campaign is chapter 01, through a sealed Gloam Gallery gate. Combat
 
 | Inspect | Reason |
 |---|---|
-| game/chapters/order.txt and package.py | Prefix packages must compile without later sections. Group peers within the appropriate chapter. A missing next scene leaves a usable endpoint |
-| game/chapters/01/Rules/Visit.cs and Story.cs | Current Mill road transfers directly to the mill and return lands on the green. Route both through the riverside path. Armed checks for the rusty sword, including in the bag. Do not let later equipment changes strand a return |
-| game/chapters/01/Rules/ChapterSave.cs | Preserve existing chapter filenames, manual slots, quicksave, checkpoints, autosave and older gallery progress. Verify old positions and chart grants |
-| Shared/Inventory.cs and Story.cs | Twenty bag slots and three gear slots. Pack assumes a free slot. Handle full bags and one-time grants without exceptions, lost gear or soft locks |
-| Shared/Encounter.cs, Foe.cs, Bolt.cs, StreetRun.cs, SaveGame.cs | Reuse tested combat and inspect weapon-specific branching and validation. Carry over tells, diagonal aim, shield interruption and reflected projectile ownership |
-| game/GalleryView.cs, VaultView.cs, Street.cs and game/chapters/01 | Practice art and test drivers are precedents. Prove the actual campaign traverses real encounters |
+| game/chapters/order.txt and tools/package.py | Prefix packages must compile without later sections. Group peers within the appropriate chapter. A missing next scene leaves a usable endpoint |
+| game/core/Rules/Visit.cs and Story.cs | Current Mill road transfers directly to the mill and return lands on the green. Route both through the riverside path. Armed checks for the rusty sword, including in the bag. Do not let later equipment changes strand a return |
+| game/core/Rules/ChapterSave.cs | Preserve existing chapter filenames, manual slots, quicksave, checkpoints, autosave and older gallery progress. Verify old positions and chart grants |
+| game/core/Rules/Inventory.cs and Story.cs | Twenty bag slots and three gear slots. Pack assumes a free slot. Handle full bags and one-time grants without exceptions, lost gear or soft locks |
+| game/core/Rules/Encounter.cs, Foe.cs, Bolt.cs, StreetRun.cs, SaveGame.cs | Reuse tested combat and inspect weapon-specific branching and validation. Carry over tells, diagonal aim, shield interruption and reflected projectile ownership |
+| game/playground/GalleryView.cs, VaultView.cs, Street.cs and game/chapters/01 | Practice art and test drivers are precedents. Prove the actual campaign traverses real encounters |
 
 Recommended first proof after a go is Mill road → earned chart → combat → Aldren → changed Willowbrook → drawbridge → either peer → save, quit and reload. Then prove both orders, all three next peers and the path through credits. Use this order to catch state errors early. Keep building through the agreed scope. Preserve the existing cumulative chapter workflow and include a terminal playable when a later chapter is omitted.
 

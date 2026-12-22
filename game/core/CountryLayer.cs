@@ -10,6 +10,9 @@ public abstract partial class CountryLayer : Node2D
 public partial class Room
 {
     partial void DrawPassage();
+    partial void Stairway(string area);
+    partial void HollowEyes();
+    partial void WealdStands(string area,Action<int,Action> stand);
     CountryLayer section;
     int sectionNumber;
     (string Area, string[] Victories, bool Blessed, bool CastleOpen, bool Shut) landscapeState;

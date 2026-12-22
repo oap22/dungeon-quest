@@ -4,7 +4,7 @@ using Godot;
 
 public partial class Room
 {
-    void CheckWealdView(string directory)
+    partial void CheckWealdView(string directory)
     {
         // A sign without a drawing is printed as a question mark.
         foreach(char c in "()\"';:=*#%+-.,!?/&0123456789")
