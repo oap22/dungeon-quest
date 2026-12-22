@@ -25,6 +25,9 @@ public sealed partial class Visit
     {
         bool Got(string item)=>Progress.Taken.Contains("grove:"+item);
         bool west=Got("West brazier"),east=Got("East brazier");
+        if(west && east && Progress.Clears.Contains("grove/14") && !Progress.Visited.Contains("grove/8"))
+            return Progress.Area=="grove/14" && Challenge?.Allows(chambers["grove/8"].Hall)==true?"The four stones are awake. The last door is open. What feeds the roots is behind it.":
+                "Roots hold the last door shut. Four carved stones lie in the floor of the Heart Stair. The stone in the Archive said how to wake them.";
         if(west && east)return "Both bowls burn. The great door in the Atrium is open. What feeds the roots is behind it.";
         if(west)return "One bowl burns. The other brazier is in the Hanging Gardens. Go east through the Archive, then north.";
         if(east)return "One bowl burns. The other brazier is in the Western Shrine. Go west through the thorns and the Root Gallery, then north.";

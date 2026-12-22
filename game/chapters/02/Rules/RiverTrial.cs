@@ -37,6 +37,30 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
     bool warned,burst,second;
     readonly Vector2[] directions=new Vector2[4];
 
+    /// <summary>The four floor stones of the Heart Stair, in the order that wakes them: the way a tree grows.</summary>
+    internal static readonly (string Name,Vector2 At)[] Stones={("Seed",new(286,196)),("Root",new(194,118)),("Leaf",new(286,118)),("Flower",new(194,196))};
+    internal bool Stair=>World.Temple.Door=="grove" && World.Chamber.Name=="Heart Stair";
+    /// <summary>How many stones are awake.</summary>
+    internal int Woken {get;private set;}
+    /// <summary>Counts down after a wrong step.</summary>
+    internal float Sour {get;private set;}
+    int trodden=-1;
+    internal static int StoneAt(Vector2 p)=>Array.FindIndex(Stones,s=>((p-s.At)/new Vector2(21,13)).LengthSquared()<1);
+    internal override bool Allows(Visit.Hall next)=>!Stair || next.Guardian=="" || Woken==Stones.Length;
+    void StepStones(Vector2 feet,float dt)
+    {
+        Sour=Math.Max(0,Sour-dt);
+        int stone=StoneAt(feet);
+        bool entered=stone>=0 && stone!=trodden;
+        trodden=stone;
+        // A stone that is awake stays quiet, so the hero may cross it again.
+        if(!entered || stone<Woken)return;
+        if(stone>Woken){Woken=0;Sour=.9f;return;}
+        if(++Woken<Stones.Length)return;
+        World.Progress.HeartAwake=true;
+        World.Rewards.Add(new("seal",1,0,"The heart wakes","Seed, root, leaf and flower. The roots let go of the last door."));
+    }
+
     internal override bool SignatureAllowed(Foe foe)=>!Serpent && (!Roots || Opening>0) && Species!="Knight" && foe.Enemy.X>=0 && Pack?.Reachable(foe)!=false;
     static readonly System.Collections.Generic.Dictionary<string,(string Kind,int X,int Y,float Life)[]> groups=new(){
         ["Watch of Briars"]=new[]{("Briarwolf",170,96,2.5f),("Briarwolf",310,96,2.5f),("Briarwolf",240,62,2.5f)},
@@ -49,6 +73,8 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         ["Heart Stair"]=new[]{("Briarwolf",180,80,3f),("Briarwolf",300,80,3f),("Archer",240,50,3f),("Rootling",240,120,3f)}};
     internal override void Start(bool cleared)
     {
+        // Whoever has seen the Crown has already woken the stones.
+        if(Stair && (World.Progress.HeartAwake || World.Progress.Visited.Contains("grove/8")))Woken=Stones.Length;
         if(cleared || Species=="")return;
         if(World.Temple.Door=="grove" && groups.TryGetValue(World.Chamber.Name,out var group)){
             var pack=group.Select(g=>new Wild(g.Kind,new Foe{Enemy=World.Clear(new(g.X,g.Y)),Life=g.Life})).ToArray();
@@ -121,7 +147,13 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
             Fires[i]=(Fires[i].What,Fires[i].Age+dt);
             if(Fires[i].Age>1.4f)Fires.RemoveAt(i);
         }
-        if(!Alive){Pack?.Clouds.Clear();return;}
+        if(!Alive){
+            Pack?.Clouds.Clear();
+            // The flash fades even when the fight ends under it.
+            Light=Math.Max(0,Light-dt);
+            if(Stair)StepStones(hero.Feet,dt);
+            return;
+        }
         Clock+=dt;
         Opening=Math.Max(0,Opening-dt);
         Light=Math.Max(0,Light-dt);

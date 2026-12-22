@@ -431,10 +431,52 @@ static class HallChecks
         hall.Hero.Fight.Shot=new Bolt{Position=new(240,30),Direction=Vector2.UnitY};
         for(int i=0;i<30;i++)hall.Hero.Fight.Shot?.Advance(hall.Hero.Fight,hall.Hero,hall.Gear,Frame);
         Require(hall.Hero.Fight.Shot==null,"arrow flies through a shelf");
+        Stones();
         // Bigger groups fight in the Sanctum. The Foundry and the knight stay as they were.
         foreach(var (area,count) in new[]{("grove/1",3),("grove/4",3),("grove/5",1),("grove/6",2),("grove/7",3),("mines/2",1)})
             Require(Open(Hall(area)).Hero.Fight.Foes.Length==count,"group in "+area);
         Console.WriteLine("PASS Sanctum shapes, thorn labyrinth, shelves as cover and enemy groups");
+    }
+
+    static void Stones()
+    {
+        Visit Stair(bool crown){
+            var save=Hall("grove/1");
+            var progress=save["Progress"].AsObject();
+            save["X"]=240;save["Y"]=157;
+            progress["Area"]="grove/14";
+            progress["Visited"]=new JsonArray(Enumerable.Range(0,15).Where(i=>i is not (11 or 13) && (i!=8 || crown)).Select(i=>(JsonNode)("grove/"+i)).ToArray());
+            progress["Taken"]=new JsonArray(new[]{"Map","Fountain","Ember Lantern","Thorns","West brazier","Inscription","East brazier"}.Select(id=>(JsonNode)("grove:"+id)).ToArray());
+            progress["Clears"]=new JsonArray("grove/14");
+            return Open(save);
+        }
+        // Every order but one keeps the door shut.
+        int opened=0;
+        for(int code=0;code<256;code++){
+            var order=new[]{code&3,code>>2&3,code>>4&3,code>>6&3};
+            if(order.Distinct().Count()<4)continue;
+            var v=Stair(false);
+            foreach(int stone in order){Walk(v,new(240,157));Walk(v,RiverTrial.Stones[stone].At);}
+            if(!v.PassageOpen("grove/8"))continue;
+            opened++;
+            Require(Visit.Resume(v.Save()).PassageOpen("grove/8"),"a solved puzzle stays solved after a reload");
+            Require(order.SequenceEqual(new[]{0,1,2,3}),"wrong order opens the last door");
+        }
+        Require(opened==1,"the right order opens the last door");
+        Require(Stair(true).PassageOpen("grove/8"),"the last door stays open after the Crown");
+        // The way in and out never touches a stone.
+        for(int y=Arena.Top;y<=Arena.Bottom;y++)Require(RiverTrial.StoneAt(new(240,y))<0,"stone on the straight path");
+        foreach(var (name,at) in RiverTrial.Stones)Require(Stair(false).Clear(at)==at,"no room to stand on "+name);
+        // During the fight the stones sleep.
+        var fight=Hall("grove/1");
+        fight["Progress"]["Area"]="grove/14";
+        fight["Progress"]["Visited"]=new JsonArray(Enumerable.Range(0,15).Where(i=>i is not (8 or 11 or 13)).Select(i=>(JsonNode)("grove/"+i)).ToArray());
+        fight["Progress"]["Taken"]=new JsonArray(new[]{"Map","Fountain","Ember Lantern","Thorns","West brazier","Inscription","East brazier"}.Select(id=>(JsonNode)("grove:"+id)).ToArray());
+        fight["X"]=286;fight["Y"]=196;
+        var busy=Open(fight);
+        Tick(busy);
+        Require(busy.LockedIn && ((RiverTrial)busy.Challenge).Woken==0,"a stone wakes during the fight");
+        Console.WriteLine("PASS four stones of the Heart Stair open the last door in one order only");
     }
 
     static void Solids()

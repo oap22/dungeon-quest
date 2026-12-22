@@ -48,6 +48,8 @@ public sealed partial class Visit
     {
         /// <summary>Hidden rooms whose wall the traveller has burned open.</summary>
         public HashSet<string> Opened {get;set;}=new();
+        /// <summary>The four stones of the Heart Stair are awake. A solved puzzle stays solved.</summary>
+        public bool HeartAwake {get;set;}
     }
     /// <summary>A hidden room behind a wall of this hall, and the place on the wall that gives it away.</summary>
     internal (string Id,Vector2 At,int Side)? HiddenDoor
@@ -113,6 +115,7 @@ public sealed partial class Visit
         if(h.Object=="Inscription"){
             Say("Inscription","Two fires open the great door in the Atrium.");
             Say("Inscription","One burns in the west, past the thorns, where the knight keeps watch. One burns here in the east, in the gardens. Light both.");
+            Say("Inscription","Past the great door, the heart sleeps. Wake it the way a tree grows: seed, root, leaf, flower.");
             Say("Inscription","The garden keeps its gold under its own roots.");
             Advance();
         }
@@ -148,6 +151,7 @@ public sealed partial class Visit
             throw new InvalidDataException("Invalid dungeon history");
         if(Progress.Opened==null || Progress.Opened.Any(key=>key==null || !chambers.TryGetValue(key,out var room) || !room.Hall.Secret))
             throw new InvalidDataException("Invalid hidden room");
+        if(Progress.HeartAwake && !Progress.Visited.Contains("grove/14"))throw new InvalidDataException("Stones woken from afar");
         var legal=new HashSet<string>();
         foreach(var (key,(site,h)) in chambers){
             if(!Progress.Visited.Contains(key))continue;
