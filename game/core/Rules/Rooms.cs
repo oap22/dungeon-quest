@@ -21,6 +21,7 @@ public sealed partial class Visit
         Fragments.Clear();
         heart=null;
         Progress.Spoils.Clear();
+        Progress.SafeRoads.RemoveWhere(area=>Haunts.TryGetValue(area,out var haunt) && haunt.Returns);
         // Mudbell (20) and the Gloamwing (30) never return, so their record stays.
         Progress.FallenFoes.RemoveWhere(id=>id is not (20 or 30) && Progress.Prizes.ContainsKey(id));
         Progress.Prizes.Clear();

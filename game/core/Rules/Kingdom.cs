@@ -5,7 +5,7 @@ using System.Numerics;
 public sealed partial class Visit
 {
     internal sealed record District(int Chapter,string Name,string West="",string East="",
-        string North="",string South="",bool Settlement=false)
+        string North="",string South="",bool Settlement=false,string Blind="")
     {
         internal const int Width=820,Height=520;
         internal static readonly Vector2 Center=new(410,260);
@@ -15,11 +15,15 @@ public sealed partial class Visit
             foreach(var block in Solid)if(block.Holds(p))return false;
             return Road(p);
         }
+        /// <summary>An arm of the crossing that leads nowhere is left to the forest.</summary>
+        internal bool Overgrown(Vector2 p)=>Blind!="" && (p.Y<183 && Blind.Contains('N') || p.Y>340 && Blind.Contains('S') ||
+            p.X<280 && Blind.Contains('W') || p.X>540 && Blind.Contains('E'));
         /// <summary>The shape of the roads, without the things that stand on them.</summary>
         internal bool Road(Vector2 p)
         {
             if(p.X<8 || p.Y<8 || p.X>Width-8 || p.Y>Height-8)return false;
             bool middle=Math.Abs(p.Y-260)<44, vertical=Math.Abs(p.X-410)<48;
+            if(Overgrown(p))return false;
             if(p.X<100)return West!="" && middle;
             if(p.X>720)return East!="" && middle;
             if(p.Y<80)return North!="" && vertical;
@@ -44,7 +48,6 @@ public sealed partial class Visit
         Transfer(Place.Country,point,facing);
     }
 
-    partial void EnterPatrol();
     void EnterDistrict()
     {
         Progress.Area=destinationArea;
@@ -72,6 +75,7 @@ public sealed partial class Visit
     void ValidateRoads()
     {
         ValidateWeald();
+        ValidateHaunts();
         if(Map==Place.Country && Progress.Area!=null && country.ContainsKey(Progress.Area) && Chamber==null)Feet=Clear(Current,Feet);
         if(Progress.Area==null || Progress.Visited==null || Progress.Visited.Count>country.Count ||
            Progress.Visited.Exists(a=>a==null || !country.ContainsKey(a)) ||

@@ -54,8 +54,9 @@ public sealed partial class Visit
         }
 
         foreach(var one in Wayfarers){
-            var beside=one.At+new Vector2(0,one.Area=="elderhollow"?-24:24);
+            var beside=one.At+new Vector2(0,24);
             var before=At(one.Area,beside);
+            if(!before.Current.Open(beside)){beside=one.At-new Vector2(0,24);before=At(one.Area,beside);}
             Need(before.Current.Open(beside) && before.Target==one.Name,"reach "+one.Name);
             Need(!before.Current.Open(one.At),"solid "+one.Name);
             // The cart ruts stay clear on both sides of the middle.
@@ -70,6 +71,9 @@ public sealed partial class Visit
         }
         var rowan=At("deepwood",new(480,285));
         Need(string.Join(' ',Talk(rowan)) is var told && told.Contains("Tobin") && told.Contains("oak") && told.Contains("north"),"Rowan explains");
+
+        CheckHaunts(At,Need);
+        CheckGuide(At,Need);
 
         var stages=new HashSet<string>();
         for(int stage=0;stage<4;stage++){
@@ -94,7 +98,7 @@ public sealed partial class Visit
 
         // Saves from before this work, including ones that stood where something solid stands now.
         foreach(var (area,x,y) in new[]{("crossroads",410f,40f),("crossroads",366f,150f),("crossroads",298f,206f),("mossroad",502f,205f),("elderhollow",476f,322f),
-            ("deepwood",322f,216f),("deepwood",520f,320f),("deepwood",694f,229f),("deepwood",410f,260f)}){
+            ("deepwood",322f,216f),("deepwood",520f,320f),("deepwood",694f,229f),("mossroad",410f,120f),("grove",120f,260f),("grove",700f,260f),("deepwood",410f,260f)}){
             var root=JsonNode.Parse(At(area,new(x,y)).Save()).AsObject();
             root["Progress"].AsObject().Remove("Asked");
             var v=Resume(root.ToJsonString());
@@ -120,5 +124,72 @@ public sealed partial class Visit
         }
         var early=At("elderhollow",District.Center);
         Need(early.Roads().Contains(("elderhollow","deepwood")) && !early.Reached("deepwood") && !early.Roads().Any(r=>r.To=="grove"),"chart shows neighbours only");
+    }
+
+    // The packs on the roads: they warn, they hurt, they can be beaten, and they come back after a death.
+    static void CheckHaunts(Func<string,Vector2,string[],Visit> at,Action<bool,string> need)
+    {
+        foreach(var (area,spot) in new[]{("mossroad",new Vector2(250,260)),("deepwood",new Vector2(410,170))}){
+            // Standing still among them costs hearts, but never more than half a heart at once.
+            var idle=at(area,spot,Array.Empty<string>());
+            idle.EnterPatrol();
+            need(idle.Band is WealdBand,"no pack in "+area);
+            float last=idle.Hero.Hearts;
+            for(int i=0;i<1500 && idle.Progress.Area==area && idle.Hero.Hearts>1;i++){
+                idle.Step(1f/60,default,false);
+                need(last-idle.Hero.Hearts<=.5f,"hard bite in "+area);
+                last=idle.Hero.Hearts;
+                foreach(var one in ((WealdBand)idle.Band).Wilds.Pack)need(one.Body.Life<=0 || idle.Current.Open(one.Body.Enemy),one.Kind+" left the road");
+            }
+            need(idle.Hero.Hearts<=1,"harmless pack in "+area);
+            var v=at(area,spot,Array.Empty<string>());
+            v.EnterPatrol();
+            var pack=((WealdBand)v.Band).Wilds;
+            for(int i=0;i<9000 && v.Band!=null;i++){
+                v.Hero.ChangeHealth(StreetRun.MaxHearts-v.Hero.Hearts);
+                var goal=pack.Pack.Where(w=>w.Body.Life>0).MinBy(w=>Vector2.Distance(w.Body.Enemy,v.Feet));
+                var gap=goal.Body.Enemy-v.Feet;
+                bool close=gap.Length()<36 && !goal.Buried;
+                v.Step(1f/60,close?gap*.001f:Vector2.Normalize(gap+new Vector2(.01f,0)),false,attack:close && v.Hero.SwingTime<=0,aim:gap);
+            }
+            need(v.Band==null && v.Progress.SafeRoads.Contains(area),"pack cannot be beaten in "+area);
+            need(Resume(v.Save()).Band==null,"pack returns on reload in "+area);
+            v.LoseDrops();
+            need(!v.Progress.SafeRoads.Contains(area),"pack stays gone after a death in "+area);
+            v.EnterPatrol();
+            need(v.Band!=null,"pack returns after a death in "+area);
+            v.Progress.Victories=new[]{"Aldren","Sylvaran"};
+            v.EnterPatrol();
+            need(v.Band==null,"pack outlives the Everroot in "+area);
+        }
+        need(!Haunts.ContainsKey("elderhollow") && !Haunts.ContainsKey("grove"),"village and grove stay safe");
+        foreach(var (area,p) in new[]{("mossroad",new Vector2(410,120)),("grove",new Vector2(200,260)),("grove",new Vector2(620,260))})
+            need(!country[area].Road(p),"blind lane in "+area);
+    }
+    // Each talk moves the first journal note on to the next person or place.
+    static void CheckGuide(Func<string,Vector2,string[],Visit> at,Action<bool,string> need)
+    {
+        var v=at("mossroad",District.Center,Array.Empty<string>());
+        var steps=new List<string>{v.Goal.Note};
+        void Next(string word,Action change)
+        {
+            change();
+            need(v.Goal.Note!=steps[^1] && v.Goal.Note.Contains(word),"guide to "+word+": "+v.Goal.Note);
+            need(v.Notes[0]==v.Goal.Note,"journal starts with the goal");
+            steps.Add(v.Goal.Note);
+        }
+        void Go(string area){v.Progress.Area=area;v.Progress.Visited.Add(area);}
+        need(steps[0].Contains("Mossroad"),"guide starts on Mossroad");
+        Next("Elderhollow",()=>v.Progress.Asked.Add("Hesper"));
+        Next("Tobin",()=>Go("elderhollow"));
+        Next("Deepwood",()=>v.Progress.Asked.Add("Tobin"));
+        Next("Rowan",()=>Go("deepwood"));
+        Next("Silent Grove",()=>v.Progress.Asked.Add("Rowan"));
+        Next("Elder Sanctum",()=>Go("grove"));
+        // Someone who talks to nobody still gets a direction in every place.
+        v=at("deepwood",District.Center,Array.Empty<string>());
+        need(v.Goal.Note.Contains("Rowan")==false || v.Goal.Note.Contains("Deepwood"),"silent traveller");
+        v.Progress.Visited.Add("mossroad");v.Progress.Visited.Add("pass");v.Progress.Area="pass";
+        need(v.Goal.Note.Contains("Ironhaven"),"the Peaks keep their own goal");
     }
 }

@@ -27,6 +27,7 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         for(int i=0;i<650 && !Game.Locked;i++){
             var d=new Vector2(x,y)-Feet;
             if(d.Length()<1.1f)return;
+            if(Threat() is Wild)Clash();
             Tick(Game.Steer(Feet,new(x,y)));
             if(Game.Chamber==null && !Game.Locked){
                 if(Math.Abs(Feet.Y-99)<1)View("north");
@@ -36,6 +37,34 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         }
         Check(Game.Locked,"walk to "+x+","+y);
         Finish();
+    }
+    // A pack on the road stops the walk until it is beaten.
+    Wild Threat()=>(Game.Band as WealdBand)?.Wilds.Pack.Where(w=>w.Body.Life>0 && Vector2.Distance(w.Body.Enemy,Feet)<130)
+        .MinBy(w=>Vector2.Distance(w.Body.Enemy,Feet));
+    void Clash()
+    {
+        string area=P.Area;
+        var wilds=((WealdBand)Game.Band).Wilds;
+        View("pack");
+        for(int i=0;i<5400 && Game.Band!=null;i++){
+            Check(P.Area==area && !Game.Locked,"road fight");
+            var foe=wilds.Pack.Where(w=>w.Body.Life>0).MinBy(w=>Vector2.Distance(w.Body.Enemy,Feet));
+            var gap=foe.Body.Enemy-Feet;
+            var dust=wilds.Clouds.Find(c=>Vector2.Distance(c.At,Feet)<c.Radius+8);
+            Vector2 way=Wilds.Unit(gap);
+            bool hit=!foe.Buried && gap.Length()<34;
+            // Step out of the dust and off the breaking ground. Raise the shield at a jump.
+            if(dust!=null)way=Wilds.Unit(Feet-dust.At);
+            else if(foe.Buried && foe.Warning)way=-way;
+            else if(gap.Length()<24 && !foe.Buried)way=Vector2.Zero;
+            bool block=foe.Kind=="Briarwolf" && foe.Body.Attack is >1.15f and <1.9f;
+            if(hit && !block && Game.Hero.SwingTime==0)Tick(attack:true,aim:gap);
+            else Tick(way,guard:block,aim:gap);
+            View(foe.Buried?"tunnel":foe.Warning?"tell":foe.Striking?"strike":"pack");
+            if(wilds.Clouds.Count>0)View("dust");
+        }
+        Check(Game.Band==null && P.SafeRoads.Contains(area),"road is clear");
+        View("calm");
     }
     // Observe the existing route without adding steps or changing the save.
     readonly System.Collections.Generic.HashSet<string> seen=new();
