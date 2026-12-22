@@ -21,7 +21,7 @@ public partial class Room
         // The lesser members of a guardian's brood keep their common size.
         if(foe!=null && foe!=visit.Hero.Fight.Foes[0])name=name switch{"Rat King"=>"Rat","Khepra"=>"Scorpion","Astraea"=>"Spider",_=>name};
         if(foe==null){Pedestal(name,pose,side,x,y,0,flash);return;}
-        if(visit.Challenge is SecretTrial && !thrust)pose=Pose.At(clock+x*.01f,Math.Clamp((.95f-foe.Attack)/.4f,0,1),0);
+        if(visit.Challenge is SecretTrial && !thrust)pose=Pose.At(clock+x*.01f,foe.Attack>SecretTrial.Impact?Math.Clamp((SecretTrial.Windup-foe.Attack)/(SecretTrial.Windup-SecretTrial.Impact),.05f,1):0,0);
         Beast(name,foe,pose,side,name=="Wisp"?6:name=="Pale Wing"?14:0,visit.Challenge is SecretTrial);
     }
     static string Warden(string hue,bool crown)

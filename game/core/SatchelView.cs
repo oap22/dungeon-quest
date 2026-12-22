@@ -116,67 +116,7 @@ public abstract partial class SatchelScreen
             ActionBox(LoadButton, confirm == Operation.Load ? "Confirm" : "Load   X", confirm == Operation.Load);
             TextAt(53,225, "D-pad   Select      A   Save      X   Load      Y   Quicksave", 10);
         }
-        else
-        {
-            int filled = 0;
-            for (int i = 0; i < Inventory.BagSize; i++) if (Items.Item(i) != "") filled++;
-            var tools = Keepsakes;
-            cursor = Math.Min(cursor, FirstTool + tools.Length - 1);
-            TextAt(40, 53, $"BAG   {filled}/{Inventory.BagSize}", 10, "ffdb99");
-            TextAt(245, 53, "EQUIPPED", 10, "ffdb99");
-            void Frame(Rect2I rect, bool chosen, bool held)
-            {
-                Rim(rect, chosen ? "ffda79" : held ? "77dbcc" : "a36d46", chosen ? "644435" : "241b21");
-                if (!chosen) return;
-                Ink(rect.Grow(-1), "bf8844");
-                Rim(rect.Grow(-2), "2a1a1f", "5b3d31");
-            }
-            for (int i = 0; i < 23; i++)
-            {
-                var rect = Cell(i);
-                string shown = Shown(i);
-                Frame(rect, i == cursor, heldSlot == i);
-                if (shown != "") ItemIcons.Draw(board, shown, rect.Position.X + 16, rect.Position.Y + 16);
-                else if (i >= 20) ItemIcons.Ghost(board, new[] { "sword", "shield", "cloak" }[i - 20], rect.Position.X + 16, rect.Position.Y + 16);
-                if (i < 20 && Inventory.Stacks(shown) && Items.Count(shown) is > 1 and int many)
-                {
-                    // Always a dark tag, so the number reads over any icon.
-                    string tag = "x" + many;
-                    int wide = TextWidth(tag);
-                    Ink(new(rect.End.X - wide - 4, rect.End.Y - 12, wide + 3, 11), "1c1118");
-                    TextAt(rect.End.X - wide - 2, rect.End.Y - 13, tag, 9, "ffe7be");
-                }
-                if (i >= 20) TextAt(rect.Position.X - 2, Tooled ? 99 : 103, GearTypes[i - 20], 9, "ffe7be");
-            }
-            DrawCurrency();
-            if (Tooled)
-            {
-                TextAt(245, 112, tools.Length > ToolsShown ? $"TOOLS AND BOONS   {tools.Length}" : "TOOLS AND BOONS", 10, "ffdb99");
-                for (int i = 0; i < Math.Min(ToolsShown, tools.Length); i++)
-                {
-                    int tool = i + ToolScroll;
-                    var rect = ToolCell(i);
-                    Frame(rect, cursor == FirstTool + tool, false);
-                    ItemIcons.Draw(board, tools[tool].Icon, rect.Position.X + 13, rect.Position.Y + 13);
-                }
-            }
-            bool onTool = cursor >= FirstTool;
-            int top = Tooled ? 152 : 120;
-            Rim(new(237, top, 200, Tooled ? 46 : 57), "915c38", "2b1c20");
-            string item = onTool ? "" : Shown(cursor);
-            string title = onTool ? tools[cursor - FirstTool].Name : item == "" ? "Empty slot" : Inventory.Name(item);
-            if (item != "" && cursor < 20 && Inventory.Stacks(item) && Items.Count(item) > 1) title += "   x" + Items.Count(item);
-            TextAt(242, top + 3, title, 13, "ffdb8e");
-            string note = notice != "" ? notice : heldSlot < 0 ? "" : "Moving " + Inventory.Name(Items.Item(heldSlot));
-            // The short panel has no spare line, so a notice takes the place of the text.
-            if (note != "" && Tooled) TextAt(242, DescriptionTop, note, 10, "7cdbcc");
-            else if (onTool) DescriptionAt(tools[cursor - FirstTool].Text);
-            else if (item != "") DescriptionAt(Description(item));
-            if (!Tooled) TextAt(242, 162, note, 10, "7cdbcc");
-            ActionBox(EquipButton, onTool ? "In use" : cursor >= 20 ? "Unequip   X" : "Equip   X");
-            ActionBox(MoveButton, onTool ? "Kept" : heldSlot < 0 ? "Move   A" : "Place   A", heldSlot >= 0);
-            TextAt(53,225, "A   Move      X   Equip      LB / RB   Tabs      B   Back", 10);
-        }
+        else DrawBag();
         // The game stays visible but falls back behind the board.
         frame.Wash(Canvas.Ink("0d1024"), .52f * openness);
         for (int i = 0; i < 9; i++)
@@ -188,4 +128,97 @@ public abstract partial class SatchelScreen
         frame.BlendRect(board, new Rect2I(0, 0, 480, 270), new Vector2I(0, boardY));
         for (int i = used; i < captions.Count; i++) captions[i].Hide();
     }
+    void DrawBag()
+    {
+        int filled = 0;
+        for (int i = 0; i < Inventory.BagSize; i++) if (Items.Item(i) != "") filled++;
+        var tools = Keepsakes;
+        cursor = Math.Min(cursor, FirstTool + tools.Length - 1);
+        TextAt(40, 53, $"BAG   {filled}/{Inventory.BagSize}", 10, "ffdb99");
+        TextAt(245, 53, "EQUIPPED", 10, "ffdb99");
+        void Frame(Rect2I rect, bool chosen, bool held)
+        {
+            Rim(rect, chosen ? "ffda79" : held ? "77dbcc" : "a36d46", chosen ? "644435" : "241b21");
+            if (!chosen) return;
+            Ink(rect.Grow(-1), "bf8844");
+            Rim(rect.Grow(-2), "2a1a1f", "5b3d31");
+        }
+        for (int i = 0; i < 23; i++)
+        {
+            var rect = Cell(i);
+            string shown = Shown(i);
+            Frame(rect, i == cursor, heldSlot == i);
+            if (shown != "") ItemIcons.Draw(board, shown, rect.Position.X + 16, rect.Position.Y + 16);
+            else if (i >= 20) ItemIcons.Ghost(board, new[] { "sword", "shield", "cloak" }[i - 20], rect.Position.X + 16, rect.Position.Y + 16);
+            if (i < 20 && Inventory.Stacks(shown) && Items.Count(shown) is > 1 and int many)
+            {
+                // Always a dark tag, so the number reads over any icon.
+                string tag = "x" + many;
+                int wide = TextWidth(tag);
+                Ink(new(rect.End.X - wide - 4, rect.End.Y - 12, wide + 3, 11), "1c1118");
+                TextAt(rect.End.X - wide - 2, rect.End.Y - 13, tag, 9, "ffe7be");
+            }
+            if (i >= 20) TextAt(rect.Position.X - 2, Tooled ? 99 : 103, GearTypes[i - 20], 9, "ffe7be");
+        }
+        DrawCurrency();
+        if (Tooled)
+        {
+            TextAt(245, 113, "TOOLS", 10, "ffdb99");
+            TextAt(245, 154, "RELICS   one at a time", 10, "ffdb99");
+            for (int i = 0; i < 14; i++) Rim(new(238 + i % 7 * 28, i < 7 ? 124 : 165, 26, 26), "4a3330", "1e161c");
+            for (int i = 0; i < tools.Length; i++)
+            {
+                var rect = ToolCell(i);
+                Frame(rect, cursor == FirstTool + i, tools[i].Active);
+                ItemIcons.Draw(board, tools[i].Icon, rect.Position.X + 13, rect.Position.Y + 13);
+                // A lit corner marks the relic in use.
+                if (tools[i].Active) for (int k = 0; k < 6; k++) Ink(new(rect.End.X - 7 + k, rect.Position.Y + 1, 1, k + 1), "77dbcc");
+            }
+            InfoBox(tools);
+            return;
+        }
+        bool onTool = cursor >= FirstTool;
+        int top = Tooled ? 152 : 120;
+        Rim(new(237, top, 200, Tooled ? 46 : 57), "915c38", "2b1c20");
+        string item = onTool ? "" : Shown(cursor);
+        string title = onTool ? tools[cursor - FirstTool].Name : item == "" ? "Empty slot" : Inventory.Name(item);
+        if (item != "" && cursor < 20 && Inventory.Stacks(item) && Items.Count(item) > 1) title += "   x" + Items.Count(item);
+        TextAt(242, top + 3, title, 13, "ffdb8e");
+        string note = notice != "" ? notice : heldSlot < 0 ? "" : "Moving " + Inventory.Name(Items.Item(heldSlot));
+        // The short panel has no spare line, so a notice takes the place of the text.
+        if (note != "" && Tooled) TextAt(242, DescriptionTop, note, 10, "7cdbcc");
+        else if (onTool) DescriptionAt(tools[cursor - FirstTool].Text);
+        else if (item != "") DescriptionAt(Description(item));
+        if (!Tooled) TextAt(242, 162, note, 10, "7cdbcc");
+        ActionBox(EquipButton, onTool ? "In use" : cursor >= 20 ? "Unequip   X" : "Equip   X");
+        ActionBox(MoveButton, onTool ? "Kept" : heldSlot < 0 ? "Move   A" : "Place   A", heldSlot >= 0);
+        TextAt(53,225, "A   Move      X   Equip      LB / RB   Tabs      B   Back", 10);
+    }
+    /// <summary>The name and effect of the chosen thing, in a box right below it.</summary>
+    void InfoBox(Keepsake[] tools)
+    {
+        bool onTool = cursor >= FirstTool;
+        var kept = onTool ? tools[cursor - FirstTool] : default;
+        string item = onTool ? "" : Shown(cursor);
+        ActionBox(EquipButton, onTool ? kept.Boon ? kept.Active ? "In use" : "Use   A" : "Kept" : cursor >= 20 ? "Unequip   X" : "Equip   X");
+        ActionBox(MoveButton, onTool ? "" : heldSlot < 0 ? "Move   A" : "Place   A", heldSlot >= 0);
+        TextAt(53, 225, onTool && kept.Boon ? "A   Use this relic      LB / RB   Tabs      B   Back" : "A   Move      X   Equip      LB / RB   Tabs      B   Back", 10);
+        string note = notice != "" ? notice : heldSlot < 0 ? "" : "Moving " + Inventory.Name(Items.Item(heldSlot));
+        if (!onTool && item == "" && note == "") return;
+        string title = onTool ? kept.Name : item == "" ? "Empty slot" : Inventory.Name(item);
+        if (kept.Active) title += "   in use";
+        if (item != "" && cursor < 20 && Inventory.Stacks(item) && Items.Count(item) > 1) title += "   x" + Items.Count(item);
+        var lines = Lines(onTool ? kept.Text : item == "" ? "" : Description(item));
+        var cell = onTool ? ToolCell(cursor - FirstTool) : Cell(cursor);
+        int h = 21 + lines.Length * 12 + (note != "" ? 12 : 0), w = 204;
+        int x = Math.Clamp(cell.GetCenter().X - w / 2, 40, 436 - w), y = cell.End.Y + 3;
+        if (y + h > 215) y = cell.Position.Y - h - 3;
+        for (int i = 0; i < w; i++) for (int j = 0; j < 3; j++) board.Tint(x + i + 2, y + h + j, Canvas.Ink("0b0914"), .5f - j * .14f);
+        Ink(new(x - 1, y - 1, w + 2, h + 2), "140c12");
+        Rim(new(x, y, w, h), "d9a25c", "2b1c20");
+        TextAt(x + 7, y + 4, title, 13, "ffdb8e");
+        for (int i = 0; i < lines.Length; i++) TextAt(x + 7, y + 18 + i * 12, lines[i], 9);
+        if (note != "") TextAt(x + 7, y + 18 + lines.Length * 12, note, 10, "7cdbcc");
+    }
+    protected virtual string[] Lines(string text) => text == "" ? Array.Empty<string>() : new[] { text };
 }

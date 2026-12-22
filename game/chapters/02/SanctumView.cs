@@ -6,19 +6,42 @@ using Godot;
 public partial class Room
 {
     /// <summary>Height of the drawing above the lower edge of the footprint.</summary>
-    static int Tall(Visit.Fitting f)=>f.Kind switch{"pillar"=>70,"shelf"=>42,"planter"=>30,"table"=>26,"hedge" or "bramble"=>(int)(f.Body.Deep*2)+16,_=>24};
+    static int Tall(Visit.Fitting f)=>f.Kind switch{"pillar"=>70,"shelf"=>42,"planter"=>30,"table"=>26,"pool"=>0,"root"=>22,"hedge" or "bramble"=>(int)(f.Body.Deep*2)+16,_=>24};
+    /// <summary>Whoever walks behind something tall is covered by it, hero and foe alike.</summary>
+    void Coverings(System.Collections.Generic.List<(float Y,Action Draw)> standing)
+    {
+        foreach(var f in visit.Fittings){
+            int foot=(int)(f.Body.At.Y+f.Body.Deep),wide=f.Kind=="pillar"?11:(int)f.Body.Wide,high=Tall(f),x=(int)f.Body.At.X;
+            // A hedge runs away from the eye, so only its far end can cover anyone.
+            bool hedge=f.Kind is "hedge" or "bramble";
+            float edge=hedge?f.Body.At.Y-f.Body.Deep+3:foot-2;
+            if(high==0)continue;
+            int top=Math.Max(View.Top,foot-high);
+            bool Behind(System.Numerics.Vector2 p)=>p.Y<edge && Math.Abs(p.X-x)<wide+30 && p.Y>foot-high-8;
+            if(!Behind(visit.Feet) && !Array.Exists(visit.Hero.Fight.Foes,foe=>foe.Life>0 && !foe.Below && Behind(foe.Enemy)))continue;
+            standing.Add((edge,()=>frame.BlitRect(hallShell,new(x-wide-View.Left,top-View.Top,wide*2,foot-top),new Vector2I(x-wide,top)-new Vector2I(View.Left,View.Top)+Canvas.Window.Position)));
+        }
+    }
+    partial void RiverLantern(ref float wait)
+    {
+        if(visit.Challenge is RiverTrial {Serpent:false} t && (t.Lantern && t.Alive || visit.BrambleNear!=null || visit.Brambles && visit.AtObject))
+            wait=t.Alive?t.Recharge:0;
+    }
+    /// <summary>The first turns of the fight with the Everroot say what to do. After that the player knows.</summary>
+    void BossHint(RiverTrial t)
+    {
+        if(!t.Roots || t.Cycle>3)return;
+        string words=t.Opening>0?"His mouth is open. Strike now!":
+            visit.Hero.Fight.Shot is {Reflected:false}?"Raise your shield to send it back.":
+            t.Clock<t.Warning?"Stand where nothing grows.":"";
+        if(words=="")return;
+        int w=Width(words)+16,x=240-w/2,y=View.Bottom-28;
+        Plaque(x,y,w,17,t.Opening>0?"ffd25e":"b98a52");
+        Label(words,x+8,y+5,t.Opening>0?"gold":"type");
+    }
     void SanctumDetails(RiverTrial t)
     {
         if(visit.Temple.Door!="grove")return;
-        // A traveller who walks behind something tall is covered by it.
-        foreach(var f in visit.Fittings.OrderBy(f=>f.Body.At.Y)){
-            int foot=(int)(f.Body.At.Y+f.Body.Deep),wide=f.Kind=="pillar"?11:(int)f.Body.Wide,high=Tall(f),x=(int)f.Body.At.X;
-            // A hedge runs away from the eye, so only its far end can cover anyone.
-            if(f.Kind is "hedge" or "bramble" && visit.Feet.Y>f.Body.At.Y-f.Body.Deep+3)continue;
-            if(visit.Feet.Y>=foot-2 || Math.Abs(visit.Feet.X-x)>wide+24 || visit.Feet.Y<foot-high-8)continue;
-            int top=Math.Max(View.Top,foot-high);
-            nearer.Add(()=>frame.BlitRect(hallShell,new(x-wide-View.Left,top-View.Top,wide*2,foot-top),new Vector2I(x-wide,top)-new Vector2I(View.Left,View.Top)+Canvas.Window.Position));
-        }
         if(visit.Chamber.Name=="Atrium"){
             // Each bowl beside the great door burns once its brazier does.
             if(visit.Has("West brazier"))Flames(178,8,8,17);
@@ -47,6 +70,8 @@ internal sealed partial class RiverPaint
             case "planter":Bed(x,y,wide,deep);break;
             case "table":Altar(x,y,wide,deep);break;
             case "bowl":FireBowl(x,y);break;
+            case "pool":Pool(x,y,wide,deep);break;
+            case "root":GreatRoot(x-wide+4,y-deep,x+wide-4,y-deep-2,x<240?-6:6,11);break;
             case "hedge":Hedge(x,(int)f.Body.At.Y-deep,y,wide,false);break;
             case "bramble":Hedge(x,(int)f.Body.At.Y-deep,y,wide,true);break;
         }
@@ -106,6 +131,17 @@ internal sealed partial class RiverPaint
             int a=x-w+5+Next(w*2-10),b=y-19-Next(9),c=new[]{0xf0b46c,0xd078a0,0xe8e6d8}[Next(3)];
             Disc(a,b,3,2,Shade(c,-70));Disc(a,b,2,1,c);Rect(a,b,1,1,0xfff0b0);
         }
+    }
+    // A sunk basin of rain water with a worn kerb.
+    void Pool(int x,int y,int w,int d)
+    {
+        int h=d*2;
+        Rect(x-w-3,y-h-3,w*2+6,h+6,Ink);Rect(x-w-2,y-h-2,w*2+4,h+4,0x7f8a70);Rect(x-w-2,y-h-2,w*2+4,1,0xb7c2a0);Rect(x-w-2,y+1,w*2+4,1,0x4c5a4c);
+        Rect(x-w,y-h,w*2,h,0x1f4652);Rect(x-w,y-h,w*2,5,0x14303a);
+        for(int i=0;i<w/2;i++)Rect(x-w+3+Next(w*2-16),y-h+6+Next(h-8),6+Next(9),1,i%3==0?0x63bcbc:0x3f8f9c);
+        for(int i=0;i<4;i++){int a=x-w+8+Next(w*2-16),b=y-h+9+Next(h-13);Disc(a,b,5,2,0x24503a);Disc(a,b-1,4,1,0x6fa85a);}
+        for(int i=0;i<5;i++)Rect(x-w-2+Next(w*2),y-h-2+Next(2)*(h+2),7,2,0x5f8a4a);
+        Wash(x,y-h/2,w+14,h,0x5fd8d0,.12);
     }
     void Altar(int x,int y,int w,int d)
     {
@@ -174,6 +210,20 @@ internal sealed partial class RiverPaint
     void Sanctum(Visit visit)
     {
         if(visit.Chamber.Name=="Atrium")GreatDoor(visit.Has("West brazier") && visit.Has("East brazier"));
+        switch(visit.Chamber.Name){
+            case "Drowned Cloister":foreach(int x in new[]{43,437})Niche(x,0x5fd8d0);foreach(int x in new[]{125,355})Light(x);Fern(478,T+22,17);Fern(476,B-5,16);break;
+            case "Root Gallery":GreatRoot(20,T-20,150,T-6,8,8);GreatRoot(470,T-24,330,T-4,-8,7);foreach(var (x,y,r) in new[]{(472,B-6,18),(8,B-5,16)})Bramble(x,y,r,false);Mushrooms(180,T+12);Mushrooms(300,T+10);break;
+            case "Hunter's Rest":
+                foreach(int x in new[]{125,355})Rack(x,0x9ab08a);
+                Crate(20,T+20,30,14,0x71563f);Barrel(440,T+18,0x6b5038);Barrel(456,T+22,0x7d5638);
+                // A bedroll, a cold fire and an old banner.
+                Rect(300,206,70,20,Ink);Rect(301,207,68,18,0x6a4a5a);Rect(301,207,16,18,0xd8c8a8);Rect(301,207,68,2,0x9a7288);
+                Disc(200,216,13,6,Ink);Disc(200,215,11,4,0x5a5560);for(int i=0;i<5;i++)Rect(192+i*4,212+i%2*2,6,3,0x3a2a28);
+                Wash(110,90,50,40,0xffc26a,.3);break;
+            case "Fallen Shelves":foreach(int x in new[]{43,437})Shelf(x);for(int i=0;i<16;i++){int a=60+Next(360),b=T+30+Next(B-T-50);Rect(a-1,b-1,9,6,Ink);Rect(a,b,7,4,new[]{0x7d4540,0x4d6a5a,0x9a7a48}[Next(3)]);Rect(a,b,7,1,0xe3d5ac);}break;
+            case "Seed Vault":foreach(int x in Bays)Shelf(x);foreach(int x in new[]{12,468})Planter(x,T+24);Wash(240,110,90,60,0xffd48a,.3);break;
+            case "Heart Stair":foreach(int d in new[]{-1,1})for(int i=0;i<8;i++)Root(d<0?L:R,T+10+i*30,-d,40+Next(30),0x6b4c38);foreach(int x in Bays)Niche(x,0xffb347);break;
+        }
         foreach(var f in System.Linq.Enumerable.OrderBy(visit.Fittings,f=>f.Body.At.Y))Fit(f);
     }
 }

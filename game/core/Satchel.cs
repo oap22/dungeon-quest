@@ -30,13 +30,16 @@ public abstract partial class SatchelScreen
     protected static readonly string[] Slots = { "Slot I", "Slot II", "Slot III", "Quicksave" };
     protected static Rect2I Cell(int i) => i < 20 ? new(40 + i % 5 * 35, 70 + i / 5 * 35, 32, 32) : new(249 + (i - 20) * 58, 70, 32, 32);
     /// <summary>One tool or boon: icon, name and effect. These never take a bag slot.</summary>
-    protected readonly record struct Keepsake(string Icon, string Name, string Text);
+    protected readonly record struct Keepsake(string Icon, string Name, string Text, bool Boon = false, bool Active = false);
+    /// <summary>Pick a relic to use. Returns the line to show.</summary>
+    protected virtual string UseKeepsake(Keepsake kept) => "Always with you";
     protected virtual Keepsake[] Keepsakes => Array.Empty<Keepsake>();
     // The cursor runs past the 23 slots into the tools.
-    protected const int FirstTool = Inventory.SlotCount, ToolsShown = 7;
-    bool Tooled => Keepsakes.Length > 0;
-    int ToolScroll => Math.Clamp(cursor - FirstTool - ToolsShown + 1, 0, Math.Max(0, Keepsakes.Length - ToolsShown));
-    static Rect2I ToolCell(int shown) => new(238 + shown * 28, 124, 26, 26);
+    protected const int FirstTool = Inventory.SlotCount;
+    protected virtual bool Tooled => Keepsakes.Length > 0;
+    int ToolCount => Array.FindAll(Keepsakes, k => !k.Boon).Length;
+    // Tools fill the upper row and relics the lower one.
+    Rect2I ToolCell(int i) => i < ToolCount ? new(238 + i * 28, 124, 26, 26) : new(238 + (i - ToolCount) * 28, 165, 26, 26);
 
     // Where each stack is shown. A view choice only: saves keep one slot per item.
     readonly System.Collections.Generic.Dictionary<string, int> stacks = new();
@@ -139,7 +142,7 @@ public abstract partial class SatchelScreen
     {
         string previousWeapon = Items.Item(Inventory.WeaponSlot);
         notice = "";
-        if (cursor >= FirstTool) { notice = heldSlot < 0 ? "Always with you" : "Tools take no bag slot"; heldSlot = -1; return; }
+        if (cursor >= FirstTool) { notice = heldSlot < 0 ? UseKeepsake(Keepsakes[cursor - FirstTool]) : "Tools take no bag slot"; heldSlot = -1; return; }
         if (equip)
         {
             heldSlot = -1;
@@ -162,10 +165,12 @@ public abstract partial class SatchelScreen
         int tools = Keepsakes.Length;
         if (cursor >= FirstTool)
         {
-            if (dy < 0) cursor = Inventory.WeaponSlot;
-            else if (dy > 0) cursor = 9;
-            else if (dx < 0 && cursor == FirstTool) cursor = 14;
-            else cursor = Math.Min(cursor + dx, FirstTool + tools - 1);
+            int at = cursor - FirstTool, split = ToolCount;
+            bool boon = at >= split;
+            if (dy < 0) cursor = boon && split > 0 ? FirstTool : Inventory.WeaponSlot;
+            else if (dy > 0) cursor = !boon && tools > split ? FirstTool + split : 19;
+            else if (dx < 0 && (at == 0 || at == split)) cursor = 14;
+            else cursor = FirstTool + Math.Clamp(at + dx, boon ? split : 0, (boon ? tools : split) - 1);
         }
         else if (cursor >= 20)
         {
@@ -237,10 +242,9 @@ public abstract partial class SatchelScreen
             }
             else if (click && EquipButton.HasPoint(p)) SelectCell(true);
             else if (click && MoveButton.HasPoint(p)) SelectCell(false);
-            else if (Tooled && p.Y >= 124 && p.Y < 150 && p.X >= 238)
+            else if (Tooled && p.Y >= 124 && p.Y < 192 && p.X >= 238)
             {
-                int tool = (p.X - 238) / 28 + ToolScroll;
-                if (tool < Keepsakes.Length && ToolCell(tool - ToolScroll).HasPoint(p)) cursor = FirstTool + tool;
+                for (int i = 0; i < Keepsakes.Length; i++) if (ToolCell(i).HasPoint(p)) { cursor = FirstTool + i; if (click || right) SelectCell(false); }
             }
             else for (int i = 0; i < 23; i++) if (Cell(i).HasPoint(p))
                     {

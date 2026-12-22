@@ -26,8 +26,8 @@ public sealed partial class Visit
         bool Got(string item)=>Progress.Taken.Contains("grove:"+item);
         bool west=Got("West brazier"),east=Got("East brazier");
         if(west && east)return "Both bowls burn. The great door in the Atrium is open. What feeds the roots is behind it.";
-        if(west)return "One bowl burns. The other brazier is in the east, in the Hanging Gardens, past the Archive.";
-        if(east)return "One bowl burns. The other brazier is in the west, in the Western Shrine, past the thorns.";
+        if(west)return "One bowl burns. The other brazier is in the Hanging Gardens. Go east through the Archive, then north.";
+        if(east)return "One bowl burns. The other brazier is in the Western Shrine. Go west through the thorns and the Root Gallery, then north.";
         if(Got("Ember Lantern"))return "The great door in the Atrium has two dark fire bowls. A brazier in the west and a brazier in the east will light them.";
         if(Progress.Visited.Contains("grove/3"))return "The great door in the Atrium is sealed. I need a flame. The lantern in the middle of the room still burns.";
         if(Got("Map"))return "The chart shows a large room to the north, the Atrium. A great door stands there.";

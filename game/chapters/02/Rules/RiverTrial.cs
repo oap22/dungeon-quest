@@ -16,12 +16,12 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
     internal bool Roots=>Species=="Sylvaran";
     internal bool Serpent=>Species=="Varkun";
     internal bool Alive=>!Battle.Cleared;
-    internal bool Healing=>Species=="Knight" && Clock>3.3f && !Lit;
+    internal bool Healing=>Species=="Knight" && Clock>5 && !Lit;
     internal float Warning=>Late?1.35f:1.65f;
     /// <summary>The Ember Lantern holds small foes still, then needs time to gather light.</summary>
     internal const float StaggerSeconds=1.2f,RechargeSeconds=6;
     internal float Recharge {get;private set;}
-    internal float RechargePart=>Recharge/(Species=="Knight"?KnightLight:RechargeSeconds);
+    internal float RechargePart=>Recharge/RechargeSeconds;
     internal bool Lantern=>World.Temple.Door=="grove" && World.Has("Ember Lantern");
     internal bool Staggered(int index)=>Pack!=null?Pack.Pack[index].Daze>0:shaken[index]>0;
     /// <summary>The Sanctum's small foes fight as a pack.</summary>
@@ -30,6 +30,7 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
     internal readonly System.Collections.Generic.List<(Visit.Fitting What,float Age)> Fires=new();
     /// <summary>Where a foe looks: at the hero, or along an attack that is already set.</summary>
     internal Vector2 Aim(int index)=>Pack!=null?Pack.Pack[index].Aim:Battle.Foes[index].Attack>1.15f?directions[index]:Unit(World.Hero.Feet-Battle.Foes[index].Enemy);
+    internal const int KnightLife=7,TreeLife=11;
     const float KnightLight=2.8f,ArrowSet=1.95f;
     readonly float[] shaken=new float[4];
     float water;
@@ -37,21 +38,25 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
     readonly Vector2[] directions=new Vector2[4];
 
     internal override bool SignatureAllowed(Foe foe)=>!Serpent && (!Roots || Opening>0) && Species!="Knight" && foe.Enemy.X>=0 && Pack?.Reachable(foe)!=false;
-    static (int X,int Y,float Life)[] Group(string species)=>species switch{
-        "Briarwolf"=>new[]{(170,96,1.5f),(310,96,1.5f),(240,62,1.5f)},
-        "Rootling"=>new[]{(262,60,2f),(172,236,2f),(66,206,2f)},
-        "Archer"=>new[]{(322,104,2f),(300,176,2f)},
-        "Sporecap"=>new[]{(322,104,2f),(306,182,2f),(176,72,2f)},_=>null};
+    static readonly System.Collections.Generic.Dictionary<string,(string Kind,int X,int Y,float Life)[]> groups=new(){
+        ["Watch of Briars"]=new[]{("Briarwolf",170,96,2.5f),("Briarwolf",310,96,2.5f),("Briarwolf",240,62,2.5f)},
+        ["Drowned Cloister"]=new[]{("Spitter",330,60,3f),("Spitter",330,232,3f),("Rootling",240,145,3f)},
+        ["Thorn Labyrinth"]=new[]{("Rootling",262,60,3f),("Rootling",172,236,3f),("Rootling",66,206,3f)},
+        ["Root Gallery"]=new[]{("Briarwolf",250,60,3f),("Briarwolf",120,150,3f),("Spitter",60,60,3f)},
+        ["Archive"]=new[]{("Archer",322,104,3f),("Archer",300,176,3f)},
+        ["Fallen Shelves"]=new[]{("Archer",400,60,3f),("Archer",60,60,3f),("Sporecap",240,120,3f)},
+        ["Hanging Gardens"]=new[]{("Sporecap",322,104,3f),("Sporecap",306,182,3f),("Sporecap",176,72,3f)},
+        ["Heart Stair"]=new[]{("Briarwolf",180,80,3f),("Briarwolf",300,80,3f),("Archer",240,50,3f),("Rootling",240,120,3f)}};
     internal override void Start(bool cleared)
     {
         if(cleared || Species=="")return;
-        if(World.Temple.Door=="grove" && Group(Species) is {} group){
-            var pack=group.Select(g=>new Wild(Species,new Foe{Enemy=World.Clear(new(g.X,g.Y)),Life=g.Life})).ToArray();
+        if(World.Temple.Door=="grove" && groups.TryGetValue(World.Chamber.Name,out var group)){
+            var pack=group.Select(g=>new Wild(g.Kind,new Foe{Enemy=World.Clear(new(g.X,g.Y)),Life=g.Life})).ToArray();
             Battle.Foes=pack.Select(w=>w.Body).ToArray();
             Pack=new(World,Battle,pack,(_,to)=>World.Ground(to),World.Steer,World.ClearWay,Cut,p=>World.Clear(p));
             return;
         }
-        int life=Roots?8:Serpent?6:Species=="Knight"?4:2;
+        int life=Roots?TreeLife:Serpent?6:Species=="Knight"?KnightLife:2;
         var boss=new Foe{Enemy=Roots?new(240,77):Serpent?Outlets[0]:new(240,122),Life=life};
         // Start beside the furniture, not inside it or hidden behind it.
         if(World.Furnished)boss.Enemy=new(322,104);
@@ -73,9 +78,11 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
 
     int Nearby=>Array.FindIndex(Outlets,p=>Vector2.Distance(World.Feet,p)<38);
     internal override bool SortsFurniture=>true;
-    internal override string Prompt=>World.BrambleNear!=null?"Burn the brambles":!Alive?"":Serpent && Nearby>=0?"Sluice":
+    internal override string Prompt=>World.BrambleNear!=null?"Burn the brambles":World.DryWall!=null?"Burn the dry roots":WestDoor?"":!Alive?"":Serpent && Nearby>=0?"Sluice":
         Lantern && Recharge<=0?"Ember Lantern":"";
 
+    // The brambles at the west door burn before the lantern turns on a foe.
+    bool WestDoor=>World.Brambles && World.AtObject;
     internal override bool Use()
     {
         if(World.BrambleNear is {} bramble){
@@ -83,13 +90,20 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
             Fires.Add((bramble,0));
             return true;
         }
+        if(World.DryWall is {} wall){
+            bool across=wall.Side<2;
+            Fires.Add((new("wall",new(wall.At,across?26:5,across?5:26,true)),0));
+            World.OpenWall();
+            return true;
+        }
+        if(WestDoor)return false;
         if(!Alive)return false;
         if(Serpent && Nearby>=0){Valve=Nearby;water=2;return true;}
         if(Prompt=="Ember Lantern"){
             // The knight's duel keeps its own rhythm.
             bool knight=Species=="Knight";
             Light=knight?KnightLight:StaggerSeconds;
-            Recharge=knight?KnightLight:RechargeSeconds;
+            Recharge=RechargeSeconds;
             if(knight)Opening=2.2f;
             else if(Pack!=null)Pack.Dazzle(StaggerSeconds);
             else for(int i=Roots?1:0;i<Battle.Foes.Length;i++)if(Battle.Foes[i].Life>0){
@@ -119,8 +133,9 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         else if(Serpent)Wyrm(boss,dt);
         else{
             for(int i=0;i<Battle.Foes.Length;i++)Creature(Battle.Foes[i],i,dt,Species);
-            if(Clock>5){
-                if(Healing && boss.Life>0)boss.Life=Math.Min(4,boss.Life+1);
+            // The knight pulls new vines up every seven seconds, unless light falls on them.
+            if(Clock>(Species=="Knight"?7:5)){
+                if(Healing && boss.Life>0)boss.Life=Math.Min(KnightLife,boss.Life+1);
                 Clock=0;
             }
         }

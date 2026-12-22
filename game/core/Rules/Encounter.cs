@@ -71,10 +71,14 @@ public sealed class Encounter
         HitStop is >= 0 and <= .08f && GuardFacing is >= 0 and < 8 &&
         PushTime is >= 0 and <= PushSeconds && Push.LengthSquared() <= UnshieldedPush * UnshieldedPush + .01f && Impact is >= 0 and <= ProtectionSeconds;
 
-    internal bool Clear(Vector2 p)
+    /// <summary>Whether the hero may step to p. A step away from a foe is always free, so nobody gets pinned.</summary>
+    internal bool Clear(Vector2 p, Vector2 from)
     {
         foreach (var crab in Foes)
-            if (crab.Life > 0 && Vector2.DistanceSquared(p, crab.Enemy) < 20 * 20) return false;
+        {
+            float gap = Vector2.DistanceSquared(p, crab.Enemy);
+            if (crab.Life > 0 && !crab.Below && gap < 20 * 20 && gap <= Vector2.DistanceSquared(from, crab.Enemy)) return false;
+        }
         return true;
     }
 

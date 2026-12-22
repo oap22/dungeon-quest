@@ -53,7 +53,7 @@ public partial class Room
     {
         target??=frame;
         string id=name switch {
-            "Garrick"=>"04","Corin"=>"13","Wren"=>"11","Perrin"=>"16","Marta"=>"05","Wil"=>"15","Maud"=>"03","Hesper"=>"14","Tobin"=>"09","Bryn"=>"06","Hollow tree"=>name,
+            "Garrick"=>"04","Innkeeper"=>"02","Corin"=>"13","Wren"=>"11","Perrin"=>"16","Marta"=>"05","Wil"=>"15","Maud"=>"03","Hesper"=>"14","Tobin"=>"09","Bryn"=>"06","Hollow tree"=>name,
             "Hilda"=>"15","Freya"=>"06","Iris" or "Elowen"=>"12","Zahra"=>"05",
             "Maren" or "Oren"=>"03","Auren" or "Voice"=>"hood","Eirik" or "Finn" or "Rowan" or "Miner"=>"07",
             "Oswin"=>"keeper","Mari"=>"03","Stranger"=>"hood","Bram"=>"02","Pip"=>"08","Nella"=>"05","Farmer"=>"15",

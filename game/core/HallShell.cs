@@ -332,9 +332,25 @@ internal sealed partial class RiverPaint
     }
 
     // Side 0 is north, 1 south, 2 west and 3 east.
+    // Pale dry roots over a wall. The colour is the same as the brambles that burn.
+    void DryRoots(int side)
+    {
+        int x=side==2?L+3:side==3?R-3:240,y=side==0?T-12:side==1?B-1:145;
+        bool across=side<2;
+        for(int i=0;i<34;i++){
+            int a=x+(across?Next(56)-28:Next(9)-4),b=y+(across?Next(12)-7:Next(56)-28);
+            Disc(a,b,4,3,0x2c1c22);Disc(a,b-1,3,2,Shade(0x7a5a3c,Next(26)-12));
+        }
+        for(int i=0;i<7;i++){
+            int a=x+(across?i*9-28:Next(7)-6),b=y+(across?Next(7)-4:i*9-28),u=a+(across?14:7),v=b+(across?5:12);
+            Line(a,b,u,v,Ink,4);Line(a,b,u,v,0xb07a52,2);Rect(u,v-3,1,3,0xead8b0);
+        }
+        for(int i=0;i<3;i++){int a=x+(across?i*17-17:0),b=y+(across?-1:i*17-17);Disc(a,b,2,2,0x4a1230);Rect(a-1,b-1,2,2,0xc0344e);}
+    }
     void Door(HallStone s,Visit visit,string id,int side)
     {
         if(id=="")return;
+        if(visit.Hidden(id)){DryRoots(side);return;}
         bool open=visit.PassageOpen(id),outside=id==visit.Temple.Door;
         int sill=Shade(s.Floor,20),frame=Shade(s.Trim,2),night=0x0d0d1a;
         int sun=outside?visit.Progress.Blessed?0xffe9b0:0x9fb6c4:s.Light;

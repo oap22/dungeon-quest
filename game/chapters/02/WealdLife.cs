@@ -136,7 +136,7 @@ public partial class Room
         var foe=one.Body;
         int x=(int)foe.Enemy.X-cx,y=(int)foe.Enemy.Y-cy;
         if(one.Buried){Burrowed(one,x,y);return;}
-        float ready=one.Warning?(Wilds.Windup-foe.Attack)/.75f+.01f:0;
+        float ready=one.Warning?(one.Lead-foe.Attack)/(one.Lead-Wilds.Strike)+.01f:0;
         bool ranged=one.Kind is "Archer" or "Spitter";
         float hit=one.Striking?ranged?(foe.Attack-Wilds.Spent)*2:1:0;
         int side=one.Aim.X>=0?1:-1;
@@ -148,24 +148,15 @@ public partial class Room
         }
         Beast(body,foe,Pose.At(clock+foe.Enemy.X*.01f,ready,hit,Math.Clamp(visit.Fallen-2,0,2)),side);
         int crown=y-Model(body,new(0),side).Crown;
-        if(one.Daze>0){Stars(x,crown-4);return;}
+        if(one.Daze>0){Stunned(x,crown-4);return;}
         if(ready<=0)return;
         for(int d=-1;d<=1;d+=2){Stroke(x+d*12,crown-15,x+d*5,crown-12,4,"1b1322");Stroke(x+d*12,crown-15,x+d*5,crown-12,2,"ffb754");}
         Diamond(x,crown-14,"1b1322");Diamond(x,crown-13,"ffb754");
     }
-    // Dazed: three sparks circle the head.
-    void Stars(int x,int y)
-    {
-        for(int i=0;i<3;i++){
-            float turn=clock*6+i*MathF.Tau/3;
-            int a=(int)(x+11*MathF.Cos(turn)),b=y+(int)(4*MathF.Sin(turn));
-            Box(a-2,b-1,5,3,"5a3428");Box(a-1,b-2,3,5,"5a3428");Box(a-1,b,3,1,"ffe482");Box(a,b-1,1,3,"fffbe0");
-        }
-    }
     // A mound of turned earth. It splits in a ring before the rootling breaks out.
     void Burrowed(Wild one,int x,int y)
     {
-        float wind=one.Warning?(Wilds.Windup-one.Body.Attack)/.75f:0;
+        float wind=one.Warning?(one.Lead-one.Body.Attack)/(one.Lead-Wilds.Strike):0;
         int shake=wind>0?(int)(clock*30)%2*2-1:0,lift=(int)(wind*4);
         frame.Contact(x+1,y+1,15,6,.5f);
         Oval(x+shake,y-2-lift/2,15,7+lift/2,"21171c");Oval(x+shake,y-3-lift/2,14,6+lift/2,"5a4236");Oval(x-3+shake,y-5-lift,8,3,"7d5c46");

@@ -80,7 +80,22 @@ public sealed partial class Visit
 
     // One step in front of the door, clear of the sign.
     static Vector2 InnDoor(string area)=>area switch {
-        "elderhollow"=>new(254,232),"ironhaven"=>new(238,236),_=>new(322,246)};
+        "elderhollow"=>new(250,241),"ironhaven"=>new(238,241),_=>new(322,246)};
+    /// <summary>The doorstep. Walk north from here to go in.</summary>
+    internal static Vector2 InnGate(string area)=>area switch {
+        "elderhollow"=>new(248,221),"ironhaven"=>new(238,221),_=>new(322,190)};
+    void AskRest()
+    {
+        Speaker="Innkeeper";
+        Line="Come in, out of the rain! I have a bed for you. Do you want to sleep until morning?";
+        Options=new[]{new Reply("Yes, please.",""),new Reply("Not now.","")};
+    }
+    void AnswerInn(int index)
+    {
+        Advance();
+        if(index==0)RestTillMorning();
+        else{Feet=InnGate(Progress.Area)+new Vector2(0,9);Facing="s";}
+    }
     void LeaveInn()
     {
         if(Map==Place.Inn){Map=Place.Bridge;Feet=new(544,226);}
