@@ -22,6 +22,18 @@ public sealed partial class Visit
             new(1,-3,"Archive","Inscription","Archer","Ember Lantern"),
             new(2,-3,"Hanging Gardens","East brazier","Sporecap","Inscription"),
             new(0,-4,"Crown of Roots","Relic of Growth","Sylvaran","West brazier|East brazier",Guardian:"Sylvaran"));
+        // Ovals are pillars. The rest has straight sides.
+        Fitting Pillar(int x,int y)=>new("pillar",new(new(x,y),14,8));
+        Fitting Slab(string kind,int x,int y,int wide,int deep)=>new(kind,new(new(x,y),wide,deep,true));
+        Layouts["grove/0"]=new[]{Pillar(110,98),Pillar(370,98),Pillar(110,206),Pillar(370,206)};
+        Layouts["grove/1"]=new[]{Pillar(116,88),Pillar(364,88),Pillar(116,206),Pillar(364,206)};
+        Layouts["grove/2"]=new[]{Pillar(96,84),Pillar(384,84),Pillar(96,214),Pillar(384,214),Slab("table",176,214,30,7),Slab("table",304,214,30,7)};
+        Layouts["grove/3"]=new[]{Pillar(100,92),Pillar(100,212),Pillar(380,212),Slab("bowl",178,30,10,7),Slab("bowl",302,30,10,7)};
+        // The way through the labyrinth winds down, up, down and up. Two brambles must burn.
+        Layouts["grove/4"]=new[]{Slab("hedge",400,60,10,140),Slab("hedge",310,230,10,142),Slab("hedge",220,60,10,140),Slab("hedge",130,230,10,142),
+            Slab("bramble",220,241,10,41),Slab("bramble",130,47,10,41)};
+        Layouts["grove/6"]=new[]{Slab("shelf",50,84,42,8),Slab("shelf",50,216,42,8),Slab("shelf",240,60,44,8),Slab("shelf",240,216,44,8),Slab("shelf",424,84,42,8),Slab("shelf",424,216,42,8)};
+        Layouts["grove/7"]=new[]{Slab("planter",96,80,38,10),Slab("planter",96,214,38,10),Slab("planter",384,80,38,10),Slab("planter",384,214,38,10),Slab("planter",240,214,30,9)};
         RegisterSite(2,"Sunken Foundry","mines",v=>new RiverTrial(v),
             new(0,0,"Mine Lift"),
             new(0,-1,"Survey Office","Map","Slime"),

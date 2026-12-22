@@ -89,3 +89,27 @@ Played on commit `e1a3100`. Praised: the Briar Knight fight. Keep it.
 | Hearts and coins on the ground survive a death. | Everywhere | Fixed in code 2026-12-21, replay to confirm. All drops are lost. A regular enemy that returns can drop its coin again. |
 | A room full of enemies should lock the player in. | Every dungeon and the mill | Changed 2026-12-21, replay to confirm. All doors shut until the fight ends. Puzzle rooms stay open. |
 | A beaten miniboss should empty its room forever. Rooms with only regular enemies should fill again after a death. | Every dungeon and the mill | Changed 2026-12-21, replay to confirm. The minibosses are listed in `game/core/Rules/Rooms.cs`. |
+
+## The Weald and the Elder Sanctum, 2026-12-21
+
+Owen approved Chapter I and asked for a fuller Weald, a clearer route and a better dungeon. He chose enemies on the Mossroad and Deepwood roads. Elderhollow and the Silent Grove stay safe.
+
+| Change | Where | Status |
+|---|---|---|
+| Signposts at each junction. Two blind lanes are closed by the forest. | Mossroad to Silent Grove | Done in code, replay to confirm |
+| Each person sends the traveller to the next one. The first journal note changes at each step, and it shows at the bottom of the screen for 7 seconds. | Weald and Elder Sanctum | Done in code, replay to confirm |
+| Six new people, broken houses, roots, hens, ducks and birds. | Weald | Done in code, replay to confirm |
+| Two wolves on Mossroad. Two rootlings and a sporecap in the Deepwood. They return after a death, until Sylvaran falls. | Weald | Done in code, replay to confirm |
+| Every room has its own shape. The Thorn Labyrinth is a maze with two brambles to burn. Shelves stop arrows. | Elder Sanctum | Done in code, replay to confirm |
+| The great door in the Atrium has two fire bowls. Each one lights with its brazier. | Elder Sanctum | Done in code, replay to confirm |
+| Groups of three wolves, three rootlings, two archers and three sporecaps. The Briar Knight and Sylvaran did not change. | Elder Sanctum | Done in code, replay to confirm |
+
+### Watch in the next playtest
+
+| Look for | Where | Why |
+|---|---|---|
+| Road packs may be too hard with three hearts, or dull on a second walk | Mossroad, Deepwood | A bite costs half a heart. They return after each death. |
+| Rootlings may be hard to read | Deepwood, Thorn Labyrinth | They dig under hedges and break out where the ground cracks. |
+| Poison dust may feel unfair | Deepwood, Hanging Gardens | It hurts after half a second inside the ring. |
+| The goal note may stay too long or say too much | Chapter II | It hides during talks and locked fights. |
+| The maze may be slow to cross again | Thorn Labyrinth | The brambles stay burned once the west door is free. |

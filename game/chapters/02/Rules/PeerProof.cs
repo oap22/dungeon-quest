@@ -104,6 +104,16 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         string item=Game.Chamber.Object;
         // The object is solid, and its interact radius reaches past its edge.
         var stand=Game.Reach;
+        while(Game.Challenge is RiverTrial river && river.Maze(Feet) is Vector2 thorn){
+            int burnt=Game.Burnt;
+            Walk(thorn.X,thorn.Y);
+            Check(Game.Target=="Burn the brambles","bramble prompt");
+            View("bramble");
+            Tick(talk:true);
+            Check(Game.Burnt==burnt+1,"bramble burns");
+            for(int i=0;i<20;i++)Tick();
+            View("burning");
+        }
         Walk(stand.X,stand.Y);
         Check(Game.Ground(Game.Spot)!=Game.Spot,"solid "+item);
         Check(Game.Target!="","no prompt at "+item);
@@ -174,8 +184,16 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
                 block=battle.Shot is {Reflected:false} || trial.Late && trial.Clock>trial.Warning+.8f && trial.Clock<trial.Warning+1.48f;
                 if(trial.Opening>0)foe=battle.Foes[0];
             }else{
-                use=Game.Target=="Ember Lantern";
+                use=Game.Target is "Ember Lantern" or "Burn the brambles";
                 block=Game.Gear.Item(21)!="" && foe.Attack is >1.15f and <1.94f || battle.Shot is {Reflected:false};
+                if(trial.Pack is {} pack){
+                    var wild=pack.Pack[Array.IndexOf(battle.Foes,foe)];
+                    var dust=pack.Clouds.Find(c=>Vector2.Distance(c.At,Feet)<c.Radius+8);
+                    hit=!wild.Buried;
+                    if(dust!=null){goal=Game.Ground(Feet+Wilds.Unit(Feet-dust.At)*40);hit=false;}
+                    else if(wild.Buried && wild.Warning && Vector2.Distance(foe.Enemy,Feet)<34){goal=Game.Ground(Feet+Wilds.Unit(Feet-foe.Enemy)*40);hit=false;}
+                    else if(trial.Maze(Feet) is Vector2 way && !Game.ClearWay(Feet,foe.Enemy)){goal=way;hit=false;}
+                }
             }
             var delta=goal-Feet;
             bool reach=hit && delta.Length()<34;
