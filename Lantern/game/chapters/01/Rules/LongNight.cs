@@ -37,7 +37,7 @@ public sealed partial class Visit
     internal bool ShowDrawing {get;private set;}
     internal static readonly Vector2 LostChild=RiverPoint(132)+new Vector2(38,0);
     // Where the stranger waits beside the drawbridge.
-    internal static readonly Vector2 Crossing=new(995,276);
+    internal static readonly Vector2 Crossing=new(842,312);
     internal static readonly Vector2 PassageGate=new(502,205);
     internal static readonly Vector2 FireSeat=new(108,286);
 
@@ -95,8 +95,11 @@ public sealed partial class Visit
                 break;
             case "Bram" when Fallen==7 && Progress.Drawing && !Progress.Still:
                 Say("Bram","There's a bowl by the fire, stranger. Stay the night if you like.");
-                pages.Enqueue(()=>{RestAtInn();Progress.Still=true;Advance();});
-                Say("Traveller","No dreams. Even the rain has stopped.");
+                pages.Enqueue(()=>SleepUpstairs(null,()=>{
+                    Progress.Still=true;
+                    Say("Traveller","No dreams. Even the rain has stopped.");
+                    Advance();
+                }));
                 break;
             case "Bram" when Fallen==7:
                 Say("Bram","Come in, come in. Leave the rain on the mat. First time in Willowbrook?");
@@ -110,7 +113,7 @@ public sealed partial class Visit
                 Say("Bram","Pip! Come here. Never mind your boots. Let me look at you.");
                 Say("Pip","We came all the way back together.");
                 Say("Bram","He's asleep now. Whatever it is you're doing out there... Please finish it soon.");
-                pages.Enqueue(()=>{Progress.Escort=false;Progress.Reunited=true;RestAtInn();StartWalk(false);});
+                pages.Enqueue(()=>{Progress.Escort=false;Progress.Reunited=true;SleepUpstairs(Beat.Six,null);});
                 break;
             case "Bram" when Progress.Searching && !Progress.Reunited:
                 Say("Bram","Some nights I can hear him singing over the sound of the wheel.");
@@ -176,9 +179,8 @@ public sealed partial class Visit
                     _=>"Is she... still up there?"
                 };
             }else if(DreamWords is "Turn back." or "Please come back."){
-                if(Scene==Beat.Six)Progress.HeardKnight=true;
-                else{Progress.SevenDream=true;ToDistrict("gardens",new(410,42),"s");}
-                Next(Beat.Free);
+                if(Scene==Beat.Six){Progress.HeardKnight=true;WakeUpstairs();}
+                else{Progress.SevenDream=true;ToDistrict("gardens",new(410,42),"s");Next(Beat.Free);}
             }else DreamWords=Scene==Beat.Six?"Turn back.":"Please come back.";
             return;
         }

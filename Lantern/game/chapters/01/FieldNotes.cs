@@ -22,12 +22,10 @@ public partial class Room
         lastArea=-1;
         lastSave=null;
         journalRow=0;
-        areaMap?.Dispose();areaMap=null;
     }
     protected override void WeaponChanged()=>visit.Hero.CancelSwing();
     protected override void MenuVisibility(bool open)
     {
-        areaMap?.Dispose();areaMap=null;
         attack=talk=stickHeld=false;
         BackExtra();
         select=journalRow=0;
@@ -39,6 +37,7 @@ public partial class Room
         ItemIcons.Draw(board,"coin",x-12,60);
         TextAt(x,54,coins);
     }
+    protected override Keepsake[] Keepsakes=>visit.Keepsakes().Select(find=>new Keepsake(find.Icon,find.Title,find.Effect)).ToArray();
     protected override string Description(string id)=>id switch {
         "potion"=>$"H / X   +2 hearts   {visit.Filled}/{visit.Bottles} filled",
         "map"=>"A chart of the old mill.",
@@ -53,7 +52,7 @@ public partial class Room
     protected override int TextWidth(string text)=>Width(text);
     protected override void DescriptionAt(string text)
     {
-        int y=136;
+        int y=DescriptionTop;
         foreach(var line in Wrap(text,189)){TextAt(242,y,line);y+=12;}
     }
     int journalRow,setting,notePage,noteLimit;
@@ -123,7 +122,7 @@ public partial class Room
         Rim(new(40,56,400,155),"805036","241b21");
         var speakers=Speakers();
         string Name(int i)=>i==0?"Quest notes":speakers[i-1].Key=="Stranger"?"???":speakers[i-1].Key;
-        var notes=visit.Notes;
+        var notes=visit.WealdNotes().Concat(visit.Notes).ToArray();
         var entries=speakers.Select(s=>s.Select(q=>q.Text).ToArray()).Prepend(notes).ToArray();
         if(!reading){
             TextAt(56,60,$"CHAPTER {visit.StoryChapter}    /    {visit.StoryName}",11,"ffdb99");
@@ -161,78 +160,21 @@ public partial class Room
         TextAt(53,225,noteLimit>0?"Up / Down   Scroll      Left / Right   Page      B   Back":"B / Backspace   Back");
     }
 
-    Image areaMap;
-    Vector2I areaPin;
-    void PrepareAreaMap()
-    {
-        // Only the area being visited. Interiors use their visible room.
-        bool bridge=visit.Map==Visit.Place.Bridge,green=visit.Map==Visit.Place.Green;
-        Image source=green?Willowbrook().Image:bridge?art["river"]:frame.Image;
-        areaMap=source.GetRegion(new Rect2I(Vector2I.Zero,source.GetSize()));
-        if(bridge)foreach(string key in terrain.Skip(1).Append("shade").Append("yard"))
-            areaMap.BlendRect(art[key],new Rect2I(Vector2I.Zero,art[key].GetSize()),Vector2I.Zero);
-        Vector2 feet=visit.Map==Visit.Place.Mill?new(visit.Mill.X,visit.Mill.Y):new(visit.Feet.X,visit.Feet.Y);
-        if(!green && !bridge)feet-=new Vector2(cx+View.Left,cy+View.Top);
-        float scale=Math.Min(225f/source.GetWidth(),134f/source.GetHeight());
-        Vector2I size=(Vector2I)((Vector2)source.GetSize()*scale);
-        // Average each block, so roofs and paths survive the small scale.
-        var world=new Canvas(areaMap);
-        // Plates hold daylight. The chart shows the hour outside.
-        if(green || bridge){
-            var sky=Sky();
-            world.Grade(sky.Red,sky.Green,sky.Blue);
-        }
-        Canvas.Forget(areaMap);
-        areaMap=Image.CreateEmpty(size.X,size.Y,false,Image.Format.Rgba8);
-        for(int y=0;y<size.Y;y++)for(int x=0;x<size.X;x++){
-            int left=x*world.Width/size.X,right=Math.Max(left+1,(x+1)*world.Width/size.X);
-            int top=y*world.Height/size.Y,bottom=Math.Max(top+1,(y+1)*world.Height/size.Y);
-            Vector3 sum=Vector3.Zero;
-            for(int j=top;j<bottom;j++)for(int i=left;i<right;i++){var c=world.GetPixel(i,j);sum+=new Vector3(c.R,c.G,c.B);}
-            sum/=(right-left)*(bottom-top);
-            areaMap.SetPixel(x,y,new(sum.X,sum.Y,sum.Z));
-        }
-        areaPin=new Vector2I(162,134)-size/2+(Vector2I)(feet*scale);
-    }
     protected override void DrawMap()
     {
+        var m=visit.Mill;
+        bool hall=visit.Chamber!=null,mill=visit.Map==Visit.Place.Mill && m.Room>=0;
+        if(!hall && !mill){DrawRegion();return;}
         Rim(new(40,58,245,152),"ac713f","211925");
         Rim(new(290,58,150,152),"805036","241b21");
-        var m=visit.Mill;
-        if(visit.Chamber!=null)DrawRooms(visit.Chart(),visit.Temple.Name);
-        else if(visit.Map==Visit.Place.Mill && m.Room>=0){
+        if(hall)DrawRooms(visit.Chart(),visit.Temple.Name);
+        else{
             var rooms=Enumerable.Range(0,7).Select(i=>new DungeonChart.Room(i,i==6?1:0,i==6?-1:-i,(visit.Progress.MillVisits & 1<<i)!=0)).ToArray();
             var doors=Enumerable.Range(0,5).Select(i=>new DungeonChart.Door(i,i+1)).Append(new DungeonChart.Door(1,6)).ToArray();
             DrawRooms(new DungeonChart(rooms,doors,m.Room,m.Map).Visible(),"Old Mill");
             if(m.Map && !visit.Progress.Cache){
                 ItemIcons.Draw(board,"coin",189,167);
                 TextAt(299,191,"Coin   Treasure");
-            }
-        }else{
-            if(areaMap==null)PrepareAreaMap();
-            var size=areaMap.GetSize();
-            Parchment(new(44,62,237,144));
-            var sheet=new Rect2I(new Vector2I(162,134)-size/2,size);
-            Ink(new(sheet.Position+Vector2I.One*2,size),"8a5f3b");
-            Ink(sheet.Grow(1),"4a2c28");
-            board.BlitRect(areaMap,new(Vector2I.Zero,size),new Vector2I(162,134)-size/2);
-            Pin(areaPin.X,areaPin.Y);
-            TextAt(296,72,Location,12,"ffdb99");
-            TextAt(296,96,"Current area");
-            bool region=visit.Progress.RegionMap && visit.Map is Visit.Place.Inn or Visit.Place.Green or Visit.Place.Bridge;
-            if(!region){Pin(302,137);TextAt(315,131,"You are here");}
-            else{
-                Rim(new(293,119,144,88),"9a6440","3a2526");
-                TextAt(302,129,"Weald",11,"ffdb99");
-                TextAt(393,129,"Peaks",11,"ffdb99");
-                for(int i=0;i<34;i++){
-                    Ink(new(332+i,144+i/2,2,2),"d4b574");
-                    Ink(new(400-i,144+i/2,2,2),"d4b574");
-                }
-                Ink(new(365,160,3,22),"d4b574");
-                Ink(new(299,170,135,4),"5c9baa");
-                for(int i=0;i<5;i++)Ink(new(361,167+i*2,11,1),"ecc18c");
-                TextAt(335,185,"Willowbrook",11,"ffdb99");
             }
         }
         TextAt(53,225,"LB / RB   Tabs      B   Inventory");

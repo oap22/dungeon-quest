@@ -9,6 +9,11 @@ public sealed partial class Visit
 
     bool HarvestConversation(string target)
     {
+        if(target=="Stairs"){
+            Say("Traveller","The guest rooms. Bram will know if one is free.");
+            Advance();
+            return true;
+        }
         if(!AldrenFallen)return false;
         if(FloodConversation(target))return true;
         switch(target){
@@ -51,12 +56,13 @@ public sealed partial class Visit
                 break;
             case "Bram" when !Progress.FirstDream:
                 Say("Bram","Warm stew, dry sheets. Tonight's on the house. By morning the drawbridge will be down.");
-                pages.Enqueue(()=>{RestAtInn();Next(Beat.FirstDream);});
+                Say("Bram","Your room's up the stairs, past the casks. Leave the lamp if you like.");
+                pages.Enqueue(()=>SleepUpstairs(Beat.FirstDream,MorningAfter));
                 break;
             case "Bram":
-                RestAtInn();
                 Say("Bram","Always a room for you here. Sleep well.");
                 if(Progress.Visited.Count==0)Say("Bram","If you're heading out, the drawbridge is down. East, past the market.");
+                pages.Enqueue(RestTillMorning);
                 break;
             default:return false;
         }
@@ -73,8 +79,12 @@ public sealed partial class Visit
     void FinishDream()
     {
         Progress.FirstDream=true;
-        Next(Beat.Free);
+        WakeUpstairs();
+    }
+    void MorningAfter()
+    {
         Say("Bram","That thunder woke half the village. The drawbridge is down now, out east past the market.");
+        if(CanTrade)Say("Bram","See Oswin before you go. He wants his rusty sword back, and he has a better one waiting.");
         Advance();
     }
 }

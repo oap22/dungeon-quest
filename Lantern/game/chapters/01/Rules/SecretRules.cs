@@ -41,12 +41,10 @@ public sealed partial class Visit
         }
         string door=SecretHomes.FirstOrDefault(x=>Map==Place.Green && x.Key=="burrow" || Map==Place.Country && (Progress.Area==x.Value || Progress.Area==x.Key)).Key;
         if(door==null || !sites.ContainsKey(door))return;
-        bool ready=door switch {
-            "burrow"=>HasAnywhere("Tidehook"),"thorncourt"=>Progress.Taken.Contains("grove:Ember Lantern"),
-            "crucible"=>Progress.Taken.Contains("mines:Stonebreaker"),"blackwake"=>HasAnywhere("Tidehook"),
-            "khepra"=>HasAnywhere("Sunmirror")||HasAnywhere("sunmirror"),"crystalabyss"=>HasAnywhere("Frostwalker Greaves")||HasAnywhere("greaves"),
-            "armory"=>Progress.Victories.Contains("Caelan") || Progress.Victories.Length==7, _=>false};
-        if(ready && Progress.Area!=door && Vector2.Distance(Feet,door=="burrow"?new(530,535):District.Center)<58)target=door=="burrow"?"Waterfall cave":"Hidden entrance";
+        if(AtSecret(door)){
+            if(SecretReady(door))target=door=="burrow"?"Waterfall cave":"Hidden entrance";
+            else if(door!="burrow")target=Sealed;
+        }
         if(Map==Place.Country && Progress.Area==door && Feet.Y<52)target="Return to " + SecretHomes[door];
     }
     partial void SecretUse(ref bool handled)
@@ -70,11 +68,17 @@ public sealed partial class Visit
             handled=true;return;
         }
         if(Progress.Area==door)return;
-        bool ready=door switch {"burrow"=>HasAnywhere("Tidehook"),"thorncourt"=>Progress.Taken.Contains("grove:Ember Lantern"),"crucible"=>Progress.Taken.Contains("mines:Stonebreaker"),"blackwake"=>HasAnywhere("Tidehook"),"khepra"=>HasAnywhere("Sunmirror")||HasAnywhere("sunmirror"),"crystalabyss"=>HasAnywhere("Frostwalker Greaves")||HasAnywhere("greaves"),"armory"=>Progress.Victories.Contains("Caelan") || Progress.Victories.Length==7,_=>false};
-        if(!ready)return;
-        bool atEntrance=door=="burrow"?Map==Place.Green && Vector2.Distance(Feet,new(530,535))<58:Map==Place.Country && Progress.Area==SecretHomes[door] && Vector2.Distance(Feet,District.Center)<58;
-        if(atEntrance){ToDistrict(destination,new(410,36),"n");handled=true;}
+        if(!AtSecret(door))return;
+        if(!SecretReady(door)){
+            if(door=="burrow")return;
+            Say("Traveller",Seals[door].Clue);
+            Progress.Asked.Add(door);
+            Advance();handled=true;return;
+        }
+        ToDistrict(destination,new(410,36),"n");handled=true;
     }
+    bool AtSecret(string door)=>door=="burrow"?Map==Place.Green && Vector2.Distance(Feet,new(530,535))<58:
+        Map==Place.Country && Progress.Area==SecretHomes[door] && Vector2.Distance(Feet,Stair)<44;
     bool HasAnywhere(string item)=>item=="Tidehook" && Tidehook || Progress.Taken.Any(x=>x.EndsWith(":"+item,StringComparison.Ordinal)) || Gear.Slots.Any(x=>x==item);
     partial void ValidateSecrets()
     {
@@ -116,7 +120,7 @@ public sealed partial class Visit
             foreach(var door in SecretDoors){
                 var visit=new Visit();var home=SecretHomes[door];
                 if(door=="burrow"){visit.Map=Place.Green;visit.Feet=new(530,535);visit.Gear.Slots[0]="Tidehook";}
-                else{visit.Map=Place.Country;visit.Progress.Area=home;visit.Feet=District.Center;
+                else{visit.Map=Place.Country;visit.Progress.Area=home;visit.Feet=new(Stair.X,Stair.Y+24);
                     if(door=="thorncourt")visit.Progress.Taken.Add("grove:Ember Lantern");
                     if(door=="crucible")visit.Progress.Taken.Add("mines:Stonebreaker");
                     if(door=="blackwake")visit.Gear.Slots[0]="Tidehook";

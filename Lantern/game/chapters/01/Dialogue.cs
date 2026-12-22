@@ -14,6 +14,9 @@ public partial class Room
             string[] percent={"##  #","##  #","   # ","  #  "," #   ","#  ##","#  ##"};
             for(int y=0;y<7;y++)for(int x=0;x<5;x++)
                 if(percent[y][x]=='#')art[key].SetPixel(30+x,y+1,ink);
+            // Signs the font lacks. Without them every bracket was printed as a question mark.
+            foreach(var (sign,rows) in signs)for(int y=0;y<7;y++)for(int x=0;x<5;x++)
+                if(rows[y][x]=='#')art[key].SetPixel((sign-32)*6+x,y+1,ink);
             for(int i=1;i<6;i++){art[key].SetPixel(('+'-32)*6+i-1,5,ink);art[key].SetPixel(('+'-32)*6+2,i+2,ink);}
             for(int d=0;d<10;d++)
                 for(int x=0;x<5;x++){
@@ -22,6 +25,11 @@ public partial class Room
                         if((bits & (1<<y))!=0)art[key].SetPixel((16+d)*6+x,y+1,ink);
                 }
         }
+        // Names of places not visited yet are printed in faded ink.
+        var faded=Image.CreateEmpty(art["dark"].GetWidth(),art["dark"].GetHeight(),false,Image.Format.Rgba8);
+        for(int y=0;y<20;y++)for(int x=0;x<384;x++)
+            if(art["dark"].GetPixel(x,y).A>0)faded.SetPixel(x,y,new Color("94693f"));
+        art["faint"]=faded;
         for(int code=33;code<=122;code++){
             int n=code-32,l=5,r=-1;
             for(int i=0;i<5;i++)for(int j=0;j<9;j++)
@@ -29,7 +37,16 @@ public partial class Room
             if(r>=l)metrics[(char)code]=(l,r-l+1);
         }
     }
-    char Glyph(char c)=>c=='’'?'\'':metrics.ContainsKey(c)?c:'?';
+    static readonly Dictionary<char,string[]> signs=new(){
+        ['(']=new[]{"  #  "," #   ","#    ","#    ","#    "," #   ","  #  "},
+        [')']=new[]{"#    "," #   ","  #  ","  #  ","  #  "," #   ","#    "},
+        ['"']=new[]{"# #  ","# #  ","# #  ","     ","     ","     ","     "},
+        [';']=new[]{"     "," #   ","     ","     "," #   "," #   ","#    "},
+        ['=']=new[]{"     ","     ","#### ","     ","#### ","     ","     "},
+        ['*']=new[]{"     ","# # #"," ### ","#####"," ### ","# # #","     "},
+        ['#']=new[]{" # # "," # # ","#####"," # # ","#####"," # # "," # # "}
+    };
+    char Glyph(char c)=>c is '“' or '”'?'"':c=='’'?'\'':metrics.ContainsKey(c)?c:'?';
     int Width(string s)
     {
         int w=0;
@@ -96,6 +113,7 @@ public partial class Room
     {
         target??=frame;
         string id=name switch {
+            "Garrick"=>"04","Hesper"=>"14","Tobin"=>"09","Bryn"=>"06","Hollow tree"=>name,
             "Hilda"=>"15","Freya"=>"06","Iris" or "Elowen"=>"12","Zahra"=>"05",
             "Maren" or "Oren"=>"03","Auren" or "Voice"=>"hood","Eirik" or "Finn" or "Rowan" or "Miner"=>"07",
             "Oswin"=>"keeper","Mari"=>"03","Stranger"=>"hood","Bram"=>"02","Pip"=>"08","Nella"=>"05","Farmer"=>"15",
@@ -128,6 +146,11 @@ public partial class Room
                 Fill(9,12,7,4,"3a3c4c");Fill(9,12,2,4,"5c6072");Fill(7,16,11,3,"3a3c4c");Fill(7,16,11,1,"767c90");
                 Fill(9,6,6,2,"ff9d3c");Fill(10,6,3,1,"ffe9a0");Fill(7,4,1,1,"ffcf76");Fill(17,3,1,1,"ffcf76");Fill(14,2,1,1,"ff9d3c");
                 break;
+            case "Hollow tree":
+                Fill(0,0,24,24,"3a2824");Fill(1,0,4,24,"6b4c3c");Fill(19,0,4,24,"53392f");Fill(2,0,1,24,"8f6a50");
+                Fill(5,3,14,21,"15131f");Fill(7,1,10,3,"15131f");
+                foreach(int a in new[]{6,13}){Fill(a,7,5,5,"1f8a74");Fill(a,8,5,3,"8affd8");Fill(a+1,7,3,5,"8affd8");Fill(a+2,8,1,3,"0c0a16");Fill(a+1,8,1,1,"ffffff");}
+                break;
             case "Willowbrook":
                 for(int i=0;i<8;i++){Fill(11-i,4+i,2*i+2,1,"8d342c");Fill(11-i,4+i,i+1,1,"c4553a");}
                 Fill(6,12,12,8,"4a2f2a");Fill(7,12,10,7,"d9a867");Fill(13,12,4,7,"a87345");Fill(10,14,4,5,"4e3529");Fill(8,14,1,2,"ffe9a0");Fill(15,14,1,2,"ffe9a0");
@@ -143,8 +166,10 @@ public partial class Room
     }
     void PreparePortraits()
     {
-        foreach(var id in "keeper 03 hood 02 08 05 06 07 12 15 idle-s".Split()){
-            var im=art[id].GetRegion(new(12,id=="08"?10:2,24,24));
+        // The girl beside Hesper on Mossroad.
+        Load("10",ProjectSettings.GlobalizePath("res://art/town/10.png"));
+        foreach(var id in "keeper 03 hood 02 04 09 14 08 05 06 07 12 15 idle-s".Split()){
+            var im=art[id].GetRegion(new(12,id is "08" or "09"?10:2,24,24));
             im.Resize(48,48,Image.Interpolation.Nearest);
             art["face"+id]=im;
         }

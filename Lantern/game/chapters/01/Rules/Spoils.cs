@@ -1,0 +1,112 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+
+// Hearts and coins from hall foes, and the gold chest of each Chapter II dungeon.
+public sealed partial class Visit
+{
+    internal sealed record Spoil(string Hall,float X,float Y,bool Gold);
+    internal sealed partial class Journey
+    {
+        /// <summary>Drops still on the floor. A coin uses its foe's id. A heart adds "h".</summary>
+        public Dictionary<string,Spoil> Spoils {get;set;}=new();
+        /// <summary>Foes whose single coin has been picked up.</summary>
+        public HashSet<string> Purse {get;set;}=new();
+        /// <summary>Halls whose gold chest is open.</summary>
+        public HashSet<string> Hoards {get;set;}=new();
+        /// <summary>Hall foes beaten so far. It drives the heart roll, so a reload changes nothing.</summary>
+        public int Falls {get;set;}
+    }
+    internal const int HoardGold=3,MostFoes=10;
+    static readonly Dictionary<string,Vector2> hoards=new(){["grove/3"]=new(372,108),["mines/2"]=new(372,108)};
+    internal Vector2? HoardAt=>Chamber!=null && hoards.TryGetValue(Progress.Area,out var at)?at:null;
+    internal bool HoardOpen=>Progress.Hoards.Contains(Progress.Area);
+    internal bool AtHoard=>HoardAt is Vector2 at && !HoardOpen && Hero.Fight.Cleared && Vector2.Distance(Feet,at)<38;
+    void OpenHoard()
+    {
+        if(!Progress.Hoards.Add(Progress.Area))return;
+        GainGold(HoardGold);
+        GainHeart();
+        Progress.Health=Hero.Hearts;
+    }
+
+    internal bool Growth=>Progress.Taken.Contains("grove:Relic of Growth");
+    internal bool Flame=>Progress.Taken.Contains("mines:Relic of Flame");
+    /// <summary>Chance in 100 that a fallen foe drops a heart.</summary>
+    internal int HeartOdds=>(Hero.Hearts<=1?75:34)+(Growth?25:0);
+    /// <summary>Two foes in five carry one coin. The id decides, so nothing is gained by entering again.</summary>
+    internal static bool CarriesCoin(string foe)
+    {
+        uint mix=17;
+        foreach(char letter in foe)mix=unchecked(mix*31+letter);
+        return mix%5<2;
+    }
+    // An even spread over 0..99 without a stored seed.
+    static int Roll(int fall)=>(int)(unchecked((uint)fall*2654435761u)>>8)%100;
+
+    internal void DropSpoils(int index,Vector2 at)
+    {
+        string foe=Progress.Area+":"+index;
+        at=Clear(at,true);
+        bool hurt=Roll(++Progress.Falls)<HeartOdds;
+        if(hurt)Progress.Spoils[foe+"h"]=new(Progress.Area,at.X,at.Y,false);
+        if(CarriesCoin(foe) && !Progress.Purse.Contains(foe)){
+            if(hurt)at=Clear(at+new Vector2(at.X<240?16:-16,0),true);
+            Progress.Spoils[foe]=new(Progress.Area,at.X,at.Y,true);
+        }
+    }
+    /// <summary>Step the hall fight and turn each regular foe that falls into loot.</summary>
+    void FightInHall(float dt,Vector2 input)
+    {
+        var foes=Hero.Fight.Foes;
+        bool regular=Chamber.Guardian=="" && !Memory;
+        var standing=foes.Select(foe=>foe.Life>0).ToArray();
+        Hero.Step(input,false,dt,Gear);
+        // Some fights leave a sure heart of their own.
+        if(!regular || heart!=null)return;
+        for(int i=0;i<Math.Min(foes.Length,MostFoes);i++)
+            if(standing[i] && foes[i].Life<=0 && foes[i].Enemy.X>=Arena.Left)DropSpoils(i,foes[i].Enemy);
+    }
+    void GatherSpoils()
+    {
+        if(Hero.Hearts<=0)return;
+        foreach(var (foe,drop) in Progress.Spoils.ToArray()){
+            if(drop.Hall!=Progress.Area || Vector2.Distance(Feet,new(drop.X,drop.Y))>27)continue;
+            if(drop.Gold){Progress.Purse.Add(foe);GainGold(1);}
+            else if(Hero.Hearts<StreetRun.MaxHearts)GainHeart();
+            else continue;
+            Progress.Spoils.Remove(foe);
+        }
+    }
+    void SweepHearts()
+    {
+        // The foes are back, so the old hearts go. An unclaimed coin stays.
+        foreach(var (foe,drop) in Progress.Spoils.ToArray())
+            if(!drop.Gold && drop.Hall==Progress.Area)Progress.Spoils.Remove(foe);
+    }
+
+    void ValidateSpoils()
+    {
+        if(Progress.Spoils==null || Progress.Purse==null || Progress.Hoards==null || Progress.Falls<0 || Progress.Visited==null)
+            throw new InvalidDataException("Missing hall loot");
+        bool Known(string foe,out string hall)
+        {
+            var part=foe.Split(':');
+            hall=part[0];
+            return part.Length==2 && int.TryParse(part[1],out int index) && index is >=0 and <MostFoes && part[1]==index.ToString() &&
+                chambers.TryGetValue(hall,out var room) && room.Hall.Enemy!="" && room.Hall.Guardian=="" && Progress.Visited.Contains(hall);
+        }
+        foreach(string foe in Progress.Purse)
+            if(!Known(foe,out _) || !CarriesCoin(foe) || Progress.Spoils.ContainsKey(foe))throw new InvalidDataException("Invalid hall coin");
+        foreach(var (id,drop) in Progress.Spoils){
+            string foe=drop?.Gold==false && id.EndsWith('h')?id[..^1]:id;
+            if(drop==null || drop.Gold==(foe!=id) || !Known(foe,out string hall) || hall!=drop.Hall || drop.Gold && !CarriesCoin(foe) ||
+               !float.IsFinite(drop.X) || !float.IsFinite(drop.Y) || FloorPoint(new(drop.X,drop.Y))!=new Vector2(drop.X,drop.Y))
+                throw new InvalidDataException("Invalid hall drop");
+        }
+        foreach(string hall in Progress.Hoards)
+            if(hall==null || !hoards.ContainsKey(hall) || !Progress.Visited.Contains(hall))throw new InvalidDataException("Invalid gold chest");
+    }
+}

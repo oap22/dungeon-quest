@@ -29,7 +29,7 @@ public sealed class Bolt
             if (!Reflected)
             {
                 if (Vector2.DistanceSquared(Position, hero.Feet) > 14 * 14) continue;
-                if (!room.ResolveHit(hero, gear, -Direction, Encounter.AttackKind.Projectile, 1))
+                if (!room.ResolveHit(hero, gear, -Direction, Encounter.AttackKind.Projectile, room.ShotHearts))
                 {
                     room.Shot = null;
                     return;

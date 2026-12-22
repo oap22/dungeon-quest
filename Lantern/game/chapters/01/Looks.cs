@@ -5,10 +5,10 @@ using System.Linq;
 using V=System.Numerics.Vector2;
 
 // Fast art review. Draws named places without playing through the story.
-// LANTERN_LOOK="outdir place[@x,y][+seconds][^gift][~Speaker[?]][=label] ..."
+// LANTERN_LOOK="outdir place[@x,y][+seconds][^gift][~Speaker[?]|~talkN][=label] ..."
 // Places: Bridge Green Inn Store Apothecary Bakery Riverside Mill:3, a district
 // such as deepwood, a hall such as mines/3, a menu page such as Journal, Title, a dream
-// (FirstDream SecondDream Six Seven), Letter, Drawing or Credits. Add ! to start the hall's fight.
+// (FirstDream SecondDream Six Seven), Lowering, Night, Rest, Letter, Drawing or Credits. Add ! to start the hall's fight.
 // A gift is coin, heart or an item id, shown as the player receives it.
 // LANTERN_LOOK_SAVE names the save that supplies story progress.
 public partial class Room
@@ -46,12 +46,19 @@ public partial class Room
                 Picture(PaintTitle);
                 continue;
             }
-            paused=Enum.TryParse<Page>(word,out var menu);
-            if(paused){openness=1;boardY=0;page=Page.Inventory;SelectPage(menu);word="Green";}
+            // Map:deepwood opens a page while standing in that place. Inventory@24,0 sets the cursor.
+            string[] opened=word.Split(':');
+            paused=Enum.TryParse<Page>(opened[0],out var menu);
+            if(paused){cursor=(int)(at?.X??0);openness=1;boardY=0;page=Page.Inventory;SelectPage(menu);word=opened.Length>1?opened[1]:"Green";}
             visit=Visit.Peek(save,word.TrimEnd('!'),at,word.EndsWith('!'));
-            if(who!=null)visit.Voice(who);
+            // ~talk presses the action button once, ~talk3 three times.
+            if(who!=null && who.StartsWith("talk")){
+                int presses=who=="talk"?1:int.Parse(who[4..]);
+                for(int j=0;j<presses;j++)visit.Step(1f/60,V.Zero,true);
+            }else if(who!=null)visit.Voice(who);
             mill=null;titleActive=false;clock=7;
-            if(gift!=null)visit.Gain(gift);
+            // A find is written door:Its_name, such as grove:Ember_Lantern.
+            if(gift!=null && !(gift.Split(':') is {Length:2} find && visit.Announce(find[0],find[1].Replace('_',' '))))visit.Gain(gift);
             for(float t=0;t<seconds;t+=1f/60){
                 visit.Hero.ChangeHealth(3);
                 StepPlayer(1f/60,V.Zero,V.Zero);
@@ -90,6 +97,19 @@ public sealed partial class Visit
         var v=Resume(save);
         v.Facing="s";
         v.Progress.Area="crossroads"; // The road home always passes here.
+        if(name=="Lowering"){
+            // Use +seconds to stop the leaf part way down.
+            v.Map=Place.Green;v.Feet=at??new(800,345);v.Facing="e";
+            v.Progress.BridgeDown=false;v.Next(Beat.Lowering);
+            v.Follow(1);
+            return v;
+        }
+        if(name is "Night" or "Rest"){
+            // A whole night upstairs, or a rest that ends outside the tavern. Pick the moment with +seconds.
+            v.Map=Place.Inn;v.Feet=new(240,138);v.Facing="n";v.Follow(1);
+            if(name=="Night")v.SleepUpstairs(Beat.FirstDream,v.MorningAfter);else v.RestTillMorning();
+            return v;
+        }
         if(name is "Letter" or "Drawing" or "Credits" || Enum.TryParse<Beat>(name,out _)){
             Enum.TryParse(name,out Beat beat);
             v.Map=name=="Credits"?Place.Green:Place.Inn;

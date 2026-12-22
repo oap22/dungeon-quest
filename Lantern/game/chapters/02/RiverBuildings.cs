@@ -88,21 +88,86 @@ internal sealed partial class RiverPaint
                 Disc(x,y,3,3,0xa34f53);Rect(x-1,y-2,3,2,0xffce79);
             }
         }
-        // Basket market on the near bank. Keep the entire apron above y=341 free.
-        Slant(243,412,102,34,28);
-        Beam(244,357,9,56,0x754433);Beam(335,357,9,56,0x754433);
-        Beam(243,389,102,23,0x744836);
-        for(int i=0;i<4;i++){
-            int x=257+i*24;
-            Disc(x,390,11,7,0xb27a43);Disc(x,388,10,5,Ink);
-            for(int j=0;j<11;j++)Disc(x+Next(15)-7,384+Next(7),2,2,Shade(i%2==0?0xb64436:0x95b24b,Next(41)-20));
-        }
-        for(int i=0;i<10;i++){
-            int x=234+i*12,y=343+(int)(5*Math.Sin(i*.35));
-            Beam(x,y,13,24,i%2==0?0x38726b:0xc29860);
-            Disc(x+6,y+23,6,4,i%2==0?0x39665d:0xa3764b);
-        }
+        // Grocer on the near bank. Keep the entire apron above y=341 free.
+        Grocer(294,412);
         Lamp(239,379);
+    }
+    // Same build as the Willowbrook stalls, under the green cloth of the Weald.
+    void Grocer(int x,int y)
+    {
+        const int half=51;
+        Slant(x-half,y,half*2,18,28);
+        Ground(x+2,y+1,half+5,5,.5);
+        // Shelter behind the counter, with a shelf of jars.
+        Rect(x-half+2,y-56,half*2-4,42,0x1d1624);
+        for(int i=0;i<12;i++)Rect(x-half+4+i*8,y-52,7,32,i%2==0?0x2c2030:0x271c2b);
+        Rect(x-half+4,y-42,half*2-8,2,0x5b3b30);
+        for(int i=0;i<11;i++){
+            int a=x-half+8+i*8,h=3+i*7%4;
+            Rect(a,y-42-h,4,h,i%3==0?0x6f8a86:i%3==1?0x8a5a3c:0x7a6a4c);Rect(a,y-42-h,1,h,0xb9ae98);
+        }
+        // Counter: a lit ledge over upright boards.
+        Rect(x-half,y-17,half*2,17,0x2b1b20);
+        for(int a=x-half+1,i=0;a<x+half-1;a+=7,i++){
+            int w=Math.Min(6,x+half-1-a);
+            Rect(a,y-15,w,14,i%3==0?0x7a4c34:i%3==1?0x84543a:0x6f4430);Rect(a,y-15,1,14,0xa8714a);
+        }
+        for(int j=0;j<3;j++)Dusk(x-half+1,y-13+j,half*2-2,1,.42-j*.12);
+        Rect(x-half-2,y-18,half*2+4,5,0x2b1b20);Rect(x-half-1,y-17,half*2+2,3,0xb07a4a);Rect(x-half-1,y-17,half*2+2,1,0xe8b87c);
+        string[] goods={"loaf","apple","cabbage","carrot"};
+        for(int k=0;k<4;k++)Goods(x-half+7+k*23,y-17,goods[k]);
+        // Posts and awning come last, in front of the shelter.
+        foreach(int a in new[]{x-half,x+half-4}){Rect(a-1,y-54,6,54,0x2b1b20);Rect(a,y-54,4,53,0x7a4c34);Rect(a,y-54,1,53,0xc08a55);}
+        const int rows=20,folds=13;
+        for(int j=0;j<rows;j++){
+            int wide=half-1+j*5/rows;
+            for(int i=-wide;i<=wide;i++){
+                float place=(i+wide)*(float)folds/(wide*2+1);
+                int stripe=(int)place;
+                bool green=stripe%2==0;
+                // Each stripe hangs in a small round fold.
+                if(j>=rows-3 && Math.Abs(place-stripe-.5f)>.38f-(rows-1-j)*.12f)continue;
+                Rect(x+i,y-70+j,1,1,j==0?0x2b1b20:j<3?green?0x5aa394:0xfff0cc:j>=rows-6?green?0x28554f:0xc9ae84:green?0x38726b:0xefd9a6);
+            }
+        }
+        Rect(x-half,y-72,half*2,3,0x2b1b20);Rect(x-half+1,y-72,half*2-2,2,0xb07a4a);Rect(x-half+1,y-72,half*2-2,1,0xe8b87c);
+        for(int j=0;j<4;j++)Dusk(x-half+4,y-50+j,half*2-8,1,.5-j*.1);
+    }
+    // An open crate 19 wide. The back is higher, so the goods face the street.
+    void Goods(int x,int y,string goods)
+    {
+        Rect(x-1,y-19,20,20,0x2b1b20);Rect(x,y-18,18,2,0x96694a);Rect(x,y-16,18,12,0x3a2526);
+        void Row(int step,int count,int shift,int b,Action<int,int,int> draw){for(int i=0;i<count;i++)draw(x+shift+i*step,b,i+b);}
+        void Loaf(int a,int b,int i)
+        {
+            Disc(a,b,5,3,0x5b2f1f);Disc(a,b-1,4,2,0xc57a34);Rect(a-3,b-3,5,1,0xf0b765);
+            foreach(int c in new[]{-2,1})Rect(a+c,b-2,1,2,0xf7d9a0);
+        }
+        void Apple(int a,int b,int i)
+        {
+            bool green=i%4==0;
+            Disc(a,b,3,3,0x4d1420);Rect(a-2,b-1,5,3,green?0x9fae3c:0xc8322e);Rect(a-1,b-2,3,5,green?0x9fae3c:0xc8322e);
+            Rect(a-1,b-2,2,2,green?0xd7dc7a:0xf07a5a);Rect(a,b-4,1,2,0x5b3b22);
+        }
+        void Cabbage(int a,int b,int i)
+        {
+            Disc(a,b,5,4,0x24432f);Disc(a,b,4,3,0x5c9a48);Rect(a-3,b-2,4,3,0xa9d06c);
+            Rect(a-4,b+1,3,1,0x8cbc5c);Rect(a+2,b-1,1,3,0x3f7a3c);Rect(a-1,b-2,1,4,0xdcecae);
+        }
+        switch(goods){
+            case "loaf":Row(8,2,5,y-14,Loaf);Row(9,2,5,y-8,Loaf);break;
+            case "apple":Row(6,3,3,y-15,Apple);Row(6,2,6,y-11,Apple);Row(6,3,3,y-7,Apple);break;
+            case "cabbage":Row(9,2,4,y-14,Cabbage);Row(9,2,5,y-8,Cabbage);break;
+            default:
+                // Bunches with their tops at the back and roots towards the street.
+                for(int i=0;i<5;i++){
+                    int a=x+1+i*3+i/2;
+                    for(int j=0;j<4;j++)Rect(a-1+(j+i)%3,y-18+j,2,1,j%2==0?0x7fb04a:0x3f7a3c);
+                    Rect(a-1,y-14,4,10,0x6d2c18);Rect(a,y-14,2,10,0xe8792c);Rect(a,y-14,1,8,0xffb05c);Rect(a+1,y-10,1,1,0xa84c1c);Rect(a+1,y-7,1,1,0xa84c1c);
+                }
+                break;
+        }
+        Rect(x-1,y-5,20,6,0x2b1b20);Rect(x,y-4,18,4,0x8a5a3c);Rect(x,y-4,18,1,0xd9a268);Rect(x+2,y-2,1,1,0x3a2526);Rect(x+15,y-2,1,1,0x3a2526);
     }
 
     void Ironhaven()

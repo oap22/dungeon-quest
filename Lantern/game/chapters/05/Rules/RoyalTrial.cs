@@ -109,7 +109,11 @@ internal sealed class RoyalTrial(Visit visit):Trial(visit)
                 return;
             }
         }
-        if(Phase==4 && !Active)return;
+        if(Phase==4 && !Active){
+            // The last light ends any attack in progress. A frozen warning would stay on the floor.
+            Warning=0;
+            return;
+        }
         if(Phase==3 && Time%4>3){
             Battle.Push=Unit(king.Enemy-hero.Feet)*22;
             Battle.PushTime=.06f;

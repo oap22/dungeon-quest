@@ -1,4 +1,5 @@
 using Godot;
+using System;
 
 public abstract partial class SatchelScreen
 {
@@ -51,7 +52,9 @@ public abstract partial class SatchelScreen
         label.Show();
     }
     protected virtual int TextWidth(string text)=>text.Length*6;
-    protected virtual void DescriptionAt(string text)=>TextAt(242,141,text,9);
+    /// <summary>Top of the item description. The tool row moves it down.</summary>
+    protected int DescriptionTop=>Tooled?167:136;
+    protected virtual void DescriptionAt(string text)=>TextAt(242,DescriptionTop+5,text,9);
     /// <summary>A raised timber button or tab with a lit top and a thick foot.</summary>
     void Block(Rect2I rect, bool active)
     {
@@ -67,7 +70,7 @@ public abstract partial class SatchelScreen
     protected void ActionBox(Rect2I rect, string name, bool active = false)
     {
         Block(rect, active);
-        TextAt(rect.Position.X + (rect.Size.X-TextWidth(name))/2, rect.Position.Y + 4, name, 10);
+        TextAt(rect.Position.X + (rect.Size.X-TextWidth(name))/2, rect.Position.Y + (rect.Size.Y < 20 ? 1 : 4), name, 10);
     }
     protected void DrawMenu()
     {
@@ -115,26 +118,63 @@ public abstract partial class SatchelScreen
         }
         else
         {
-            TextAt(40, 53, "BAG", 10, "ffdb99");
+            int filled = 0;
+            for (int i = 0; i < Inventory.BagSize; i++) if (Items.Item(i) != "") filled++;
+            var tools = Keepsakes;
+            cursor = Math.Min(cursor, FirstTool + tools.Length - 1);
+            TextAt(40, 53, $"BAG   {filled}/{Inventory.BagSize}", 10, "ffdb99");
             TextAt(245, 53, "EQUIPPED", 10, "ffdb99");
+            void Frame(Rect2I rect, bool chosen, bool held)
+            {
+                Rim(rect, chosen ? "ffda79" : held ? "77dbcc" : "a36d46", chosen ? "644435" : "241b21");
+                if (!chosen) return;
+                Ink(rect.Grow(-1), "bf8844");
+                Rim(rect.Grow(-2), "2a1a1f", "5b3d31");
+            }
             for (int i = 0; i < 23; i++)
             {
                 var rect = Cell(i);
-                Rim(rect, i == cursor ? "ffda79" : heldSlot == i ? "77dbcc" : "a36d46", i == cursor ? "644435" : "241b21");
-                if (i == cursor) Ink(rect.Grow(-1), "bf8844");
-                if (i == cursor) Rim(rect.Grow(-2), "2a1a1f", "5b3d31");
-                if (Items.Item(i) != "") ItemIcons.Draw(board, Items.Item(i), rect.Position.X + 16, rect.Position.Y + 16);
+                string shown = Shown(i);
+                Frame(rect, i == cursor, heldSlot == i);
+                if (shown != "") ItemIcons.Draw(board, shown, rect.Position.X + 16, rect.Position.Y + 16);
                 else if (i >= 20) ItemIcons.Ghost(board, new[] { "sword", "shield", "cloak" }[i - 20], rect.Position.X + 16, rect.Position.Y + 16);
-                if (i >= 20) TextAt(rect.Position.X - 2, 103, GearTypes[i - 20], 9, "ffe7be");
+                if (i < 20 && Inventory.Stacks(shown) && Items.Count(shown) is > 1 and int many)
+                {
+                    // Always a dark tag, so the number reads over any icon.
+                    string tag = "x" + many;
+                    int wide = TextWidth(tag);
+                    Ink(new(rect.End.X - wide - 4, rect.End.Y - 12, wide + 3, 11), "1c1118");
+                    TextAt(rect.End.X - wide - 2, rect.End.Y - 13, tag, 9, "ffe7be");
+                }
+                if (i >= 20) TextAt(rect.Position.X - 2, Tooled ? 101 : 103, GearTypes[i - 20], 9, "ffe7be");
             }
             DrawCurrency();
-            Rim(new(237, 120, 200, 57), "915c38", "2b1c20");
-            string item = Items.Item(cursor);
-            TextAt(242, 123, item == "" ? "Empty slot" : Inventory.Name(item), 13, "ffdb8e");
-            if (item != "") DescriptionAt(Description(item));
-            TextAt(242, 162, notice != "" ? notice : heldSlot < 0 ? "" : "Moving " + Inventory.Name(Items.Item(heldSlot)), 10, "7cdbcc");
-            ActionBox(EquipButton, cursor >= 20 ? "Unequip   X" : "Equip   X");
-            ActionBox(MoveButton, heldSlot < 0 ? "Move   A" : "Place   A", heldSlot >= 0);
+            if (Tooled)
+            {
+                TextAt(245, 111, tools.Length > ToolsShown ? $"TOOLS AND BOONS   {tools.Length}" : "TOOLS AND BOONS", 10, "ffdb99");
+                for (int i = 0; i < Math.Min(ToolsShown, tools.Length); i++)
+                {
+                    int tool = i + ToolScroll;
+                    var rect = ToolCell(i);
+                    Frame(rect, cursor == FirstTool + tool, false);
+                    ItemIcons.Draw(board, tools[tool].Icon, rect.Position.X + 13, rect.Position.Y + 13);
+                }
+            }
+            bool onTool = cursor >= FirstTool;
+            int top = Tooled ? 152 : 120;
+            Rim(new(237, top, 200, Tooled ? 46 : 57), "915c38", "2b1c20");
+            string item = onTool ? "" : Shown(cursor);
+            string title = onTool ? tools[cursor - FirstTool].Name : item == "" ? "Empty slot" : Inventory.Name(item);
+            if (item != "" && cursor < 20 && Inventory.Stacks(item) && Items.Count(item) > 1) title += "   x" + Items.Count(item);
+            TextAt(242, top + 3, title, 13, "ffdb8e");
+            string note = notice != "" ? notice : heldSlot < 0 ? "" : "Moving " + Inventory.Name(Items.Item(heldSlot));
+            // The short panel has no spare line, so a notice takes the place of the text.
+            if (note != "" && Tooled) TextAt(242, DescriptionTop, note, 10, "7cdbcc");
+            else if (onTool) DescriptionAt(tools[cursor - FirstTool].Text);
+            else if (item != "") DescriptionAt(Description(item));
+            if (!Tooled) TextAt(242, 162, note, 10, "7cdbcc");
+            ActionBox(EquipButton, onTool ? "In use" : cursor >= 20 ? "Unequip   X" : "Equip   X");
+            ActionBox(MoveButton, onTool ? "Kept" : heldSlot < 0 ? "Move   A" : "Place   A", heldSlot >= 0);
             TextAt(53,225, "A   Move      X   Equip      LB / RB   Tabs      B   Back", 10);
         }
         // The game stays visible but falls back behind the board.

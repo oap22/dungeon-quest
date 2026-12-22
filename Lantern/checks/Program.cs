@@ -23,8 +23,10 @@ WeaponChecks.Run();
 SceneryChecks.Run();
 CampaignSaveChecks.Run();
 SecretChecks.Run();
+WealdChecks.Run();
 MillChecks.Run();
 ThirdChecks.Run();
+HallChecks.Run();
 void Check(bool ok) { if (!ok) throw new Exception("Movement check failed"); }
 for (int i = 0; i < 8; i++)
 {
