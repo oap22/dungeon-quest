@@ -50,6 +50,24 @@ static class WeaponChecks
             else if(id=="sting")Check(target.Poison==1,"poison stacks");
             else Check(target.Life<12,"signature damage "+id);
         }
+        // The Briar Blade: nothing on the first swing, a thorn on the second, and it flies past the blade's reach.
+        var (bh,bg,bt)=Setup("briar",110);
+        for(int swing=1;swing<=4;swing++){
+            float before=bt.Life;
+            bh.Swing(bg);
+            Check(bh.Fight.Thorns.Count==(swing%2==0?1:0),"thorn on swing "+swing);
+            Tick(bh,bg,45,false);
+            Check(bt.Life<before==(swing%2==0),"thorn wound on swing "+swing);
+            bt.Enemy=bh.Feet+new Vector2(110,0);
+        }
+        var (fh,fg,ft)=Setup("briar",190);
+        fh.Fight.Pattern=(_,_,_)=>{}; // This foe stands still.
+        fh.Swing(fg);Tick(fh,fg,40,false);fh.Swing(fg);Tick(fh,fg,90,false);
+        Check(ft.Life==12 && fh.Fight.Thorns.Count==0,"a thorn has a limit");
+        var (gh,gg,gt)=Setup("briar",80);
+        gh.Fight.SignatureAllowed=_=>false;gh.Fight.Pattern=(_,_,_)=>{};
+        gh.Swing(gg);Tick(gh,gg,40,false);gh.Swing(gg);Tick(gh,gg,40,false);
+        Check(gt.Life==12,"a guarded foe stops the thorn");
         var boss=Setup("sting",20);boss.Target.Life=12;
         boss.Hero.Swing(boss.Gear);
         for(int i=0;i<5;i++)boss.Hero.Step(Vector2.Zero,false,1f/60,boss.Gear);

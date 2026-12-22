@@ -143,4 +143,5 @@ Owen wants to design dungeons on a shared whiteboard from now on. The Elder Sanc
 |---|---|---|
 | The knight may now take too long | Western Shrine | He heals once every seven seconds if no light falls on him. |
 | The Briar Blade may make the Foundry too easy | Hunter's Rest | It does 2.5 damage where the warrior sword does 2. |
-| The hidden walls may be too easy or too hard to notice | Root Gallery, Hanging Gardens | The dry roots have the colour of the brambles. The carved stone gives a hint. |
+| The Seed Vault wall may be too easy or too hard to notice | Hanging Gardens | The dry roots have the colour of the brambles. The carved stone gives a hint. |
+| The weapon room may be too well hidden | Root Gallery | Owen asked for a big secret. Three small marks on the west wall are the only sign. Marta in Elderhollow hints at them. |
