@@ -5,15 +5,15 @@ For Owen’s chosen implementation agent. Contains spoilers. This is a local des
 ## Start here
 
 1. [Campaign loop Q1–22](../specs/2026-12-21-campaign-loop.md) sets the accepted progression and the 48 numbered behaviors. [Scene direction](../specs/campaign-scenes.md) and [hidden adventures](../specs/hidden-dungeons.md) are parts of that spec. Read all three before scoping. The [glossary](../../GLOSSARY.md) distinguishes encounters from permanent progress.
-2. Retain the [original decisions](../specs/2026-12-20-dungeon-quest.md), [opening](../specs/opening.md) and [art direction](../specs/art-direction.md). Later specific choices replace earlier pitches. Use the [live game guide](../../Lantern/README.md) for build facts. The older [build handoff](build.md) and [art handoff](art.md) predate Chapter One.
-3. Base inspected at `a9daa1a`. Use a commit containing this entire set. Inspect status, ownership, worktrees and chapter order again. Confirm the environment. The ignored Lantern/runtime directory was absent in the spec worktree. Copying a Git checkout alone does not establish a working Mac build. Check for the supported local Godot .NET 4.5.1 and .NET 8 setup before promising a playable.
+2. Retain the [original decisions](../specs/2026-12-20-dungeon-quest.md), [opening](../specs/opening.md) and [art direction](../specs/art-direction.md). Later specific choices replace earlier pitches. Use the [live game guide](../guide.md) for build facts. The older [build handoff](build.md) and [art handoff](art.md) predate Chapter One.
+3. Base inspected at `a9daa1a`. Use a commit containing this entire set. Inspect status, ownership, worktrees and chapter order again. Confirm the environment. The ignored runtime directory was absent in the spec worktree. Copying a Git checkout alone does not establish a working Mac build. Check for the supported local Godot .NET 4.5.1 and .NET 8 setup before promising a playable.
 4. The goal is a continuous playable scaffold from title and New Game to credits and Continue. The detailed design describes the full target. Exact first-build fidelity and scope have not been set. Get the separate build go after agreement. Keep any simplifications visible to Owen. A scene list, scripted victory or mock menu cannot demonstrate a playable campaign.
 
 ## Baseline and implementation judgment
 
 The existing campaign is chapter 01, through a sealed Gloam Gallery gate. Combat practice is separate. Preserve existing local work, story and learned controls. Keep the simulation in shared C#, Godot .NET handling input and rendering, and procedural training separate in Python. Both human devices and replay use shared actions. Never train, tune or select on campaign recordings, maps, captures or traces, including automated play. Keep private saves and captures outside tracked files.
 
-| Inspect under Lantern | Reason |
+| Inspect | Reason |
 |---|---|
 | game/chapters/order.txt and package.py | Prefix packages must compile without later sections. Group peers within the appropriate chapter. A missing next scene leaves a usable endpoint |
 | game/chapters/01/Rules/Visit.cs and Story.cs | Current Mill road transfers directly to the mill and return lands on the green. Route both through the riverside path. Armed checks for the rusty sword, including in the bag. Do not let later equipment changes strand a return |
@@ -59,7 +59,7 @@ Run isolated temporary saves. Preserve failing seeds and route traces locally. R
 | Equipment | Check hand conflicts, every signature action, blocked and unblocked hits, pickup at capacity, bottle limits, upgrades, no reward duplication. Win with an upgraded starting sword and no secret gear |
 | Final demonstration | Launch a fresh cumulative Mac package. Through gameplay actions reach every chapter, exit and reload, defeat Auren, return the relics, pour and jump, reach credits, Continue, clear a previously untouched secret and leave a memory with the world still restored |
 
-Baseline commands from [Lantern](../../Lantern/README.md), run separately there after verifying runtime prerequisites. Use fresh output directories for packaging, including prefix 01 and the full list. Confirm PASS messages, not just exit codes. Add coverage for later chapters. The baseline scripts alone cover only existing features.
+Baseline commands from [the guide](../guide.md), run separately from the repository root after verifying runtime prerequisites. Use fresh output directories for packaging, including prefix 01 and the full list. Confirm PASS messages, not just exit codes. Add coverage for later chapters. The baseline scripts alone cover only existing features.
 
 ```sh
 source env.sh
@@ -67,8 +67,8 @@ python3 -m unittest test_package
 dotnet build game
 dotnet run --project checks
 mkdir -p shots/chapter
-LANTERN_CHAPTER_TEST="$PWD/shots/chapter" ./Play.command --headless --quit-after 3
-LANTERN_TITLE_TEST=yes ./Play.command --headless --quit-after 3
+QUEST_CHAPTER_TEST="$PWD/shots/chapter" ./Play.command --headless --quit-after 3
+QUEST_TITLE_TEST=yes ./Play.command --headless --quit-after 3
 python3 package.py --through 1 "/tmp/Dungeon Quest Chapter One"
 python3 package.py "/tmp/Dungeon Quest Campaign"
 ```

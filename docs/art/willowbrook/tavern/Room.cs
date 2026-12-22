@@ -20,7 +20,7 @@ public partial class Room : Sprite2D
         foreach (var key in "hall counter tables hood seats beer fire wave floor snug meadow panel cameo type dark gold exit mantle back trim light feast casks".Split())
             Load(key,root+key+".png");
         foreach(var key in terrain.Concat(new[]{"west","east","shade","yard"}))Load(key,root+"../"+key+".png");
-        var town=root+"../../../../Lantern/game/art/";
+        var town=root+"../../../../game/art/";
         foreach (var id in "01 02 03 04 05 06 07 08 09 12 13 14 15 16".Split()) Load(id,town+"town/"+id+".png");
         foreach (var d in "n e s w".Split())
             foreach (var mode in new[]{"run-","idle-"}) Load(mode+d,town+mode+d+".png");

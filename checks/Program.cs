@@ -1,6 +1,6 @@
 using System;
 using System.Numerics;
-if(Environment.GetEnvironmentVariable("LANTERN_PEERS") is string file){
+if(Environment.GetEnvironmentVariable("QUEST_PEERS") is string file){
     foreach(bool west in new[]{true,false}){
         var proof=new PeerProof(Visit.Resume(System.IO.File.ReadAllText(file)),(v,id)=>Console.WriteLine(id));
         proof.Play(west);
@@ -8,7 +8,7 @@ if(Environment.GetEnvironmentVariable("LANTERN_PEERS") is string file){
     }
     return;
 }
-if(Environment.GetEnvironmentVariable("LANTERN_END") is string path){
+if(Environment.GetEnvironmentVariable("QUEST_END") is string path){
     var proof=new ThirdProof(Visit.Resume(System.IO.File.ReadAllText(path)));
     proof.Play(new[]{"coast","expanse","reach"});
     Console.WriteLine("PASS three regions");

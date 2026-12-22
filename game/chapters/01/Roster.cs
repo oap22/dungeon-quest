@@ -4,7 +4,7 @@ using System.Linq;
 
 public partial class Room
 {
-    // LANTERN_LOOK="outdir roster" draws every species beside the traveller:
+    // QUEST_LOOK="outdir roster" draws every species beside the traveller:
     // two idle frames, windup, strike and hurt.
     void Roster(string folder)
     {
@@ -27,7 +27,7 @@ public partial class Room
         }
         page.SavePng(System.IO.Path.Combine(folder,"roster.png"));
     }
-    // LANTERN_LOOK="outdir wardrobe" draws each outfit in eight directions: standing, then mid swing.
+    // QUEST_LOOK="outdir wardrobe" draws each outfit in eight directions: standing, then mid swing.
     void Wardrobe(string folder)
     {
         string[] clothes={"cloak","tunic","armor","adventurer"};

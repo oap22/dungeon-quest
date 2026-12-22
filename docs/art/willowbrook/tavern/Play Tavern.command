@@ -1,6 +1,6 @@
 #!/bin/zsh
 set -eu
-cd "${0:A:h}/../../../../Lantern"
+cd "${0:A:h}/../../../.."
 source env.sh
 config="$PWD/NuGet.Config"
 cd "${0:A:h}"

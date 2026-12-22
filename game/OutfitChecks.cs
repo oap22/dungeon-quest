@@ -56,7 +56,7 @@ public partial class Street
         }
         var runs = Array.ConvertAll(circles, image => image.GetRegion(new Rect2I(0, 0, 480, 240)));
         using var sheet = Image.CreateEmpty(24 * Outfit.Width, 54 * 8, false, Image.Format.Rgba8);
-        var reference = OS.GetEnvironment("LANTERN_REFERENCE");
+        var reference = OS.GetEnvironment("QUEST_REFERENCE");
         using var old = File.Exists(reference) ? Image.LoadFromFile(reference) : null;
         bool compare = old != null && !old.IsEmpty();
         if (compare && old.GetSize() != new Vector2I(24 * Outfit.Width, 8 * 54)) throw new IOException("Wrong reference sheet size");

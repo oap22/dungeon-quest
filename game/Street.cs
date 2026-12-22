@@ -44,11 +44,11 @@ public partial class Street : SatchelScreen
         speech.AddThemeFontSizeOverride("font_size", 11);
         speaker.Visible = speech.Visible = false;
         saveRoot = ProjectSettings.GlobalizePath("user://saves");
-        string poses = OS.GetEnvironment("LANTERN_POSES");
+        string poses = OS.GetEnvironment("QUEST_POSES");
         if (poses != "") { CaptureGear(poses); return; }
-        string menuShots = OS.GetEnvironment("LANTERN_MENU_CAPTURE");
+        string menuShots = OS.GetEnvironment("QUEST_MENU_CAPTURE");
         if (menuShots != "") { CaptureMenus(menuShots); return; }
-        capture = OS.GetEnvironment("LANTERN_CAPTURE");
+        capture = OS.GetEnvironment("QUEST_CAPTURE");
         if (!string.IsNullOrEmpty(capture))
         {
             // Same 60 Hz simulation as the interactive run, sampled at 35 fps.
@@ -78,7 +78,7 @@ public partial class Street : SatchelScreen
             GD.Print("Captured 245 frames, x=", run.Feet.X);
             GetTree().Quit();
         }
-        if (OS.GetEnvironment("LANTERN_TEST") == "yes") Smoke();
+        if (OS.GetEnvironment("QUEST_TEST") == "yes") Smoke();
     }
     bool attackDown, guardDown;
     public override void _Notification(int what)
@@ -448,7 +448,7 @@ public partial class Street : SatchelScreen
         _PhysicsProcess(1.0 / 60);
         if (!run.Guarding(gear)) throw new Exception("LT guard");
         if (run.Fight == null || camera != 0 || cameraY != 0) throw new Exception("Vault entry");
-        string proof = OS.GetEnvironment("LANTERN_VAULT");
+        string proof = OS.GetEnvironment("QUEST_VAULT");
         for (int i = 0; i < 2400 && !run.Fight.Cleared; i++)
         {
             var target = System.Linq.Enumerable.MinBy(run.Fight.Foes, c => c.Life == 0 ? float.MaxValue : V.DistanceSquared(run.Feet, c.Enemy));

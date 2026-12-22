@@ -13,7 +13,7 @@ static class HallChecks
     static string Root()
     {
         var folder=new DirectoryInfo(AppContext.BaseDirectory);
-        while(!File.Exists(Path.Combine(folder.FullName,"prove.sh")))folder=folder.Parent;
+        while(!File.Exists(Path.Combine(folder.FullName,"Play.command")))folder=folder.Parent;
         return folder.FullName;
     }
     /// <summary>A save with Aldren beaten and the rusty loan in hand, moved to the given place.</summary>

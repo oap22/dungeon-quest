@@ -81,4 +81,4 @@ This standalone GDScript art preview follows the opening bridge study. Keep it o
 
 Owen wants one identical indicator per service everywhere. Reuse the same pixels, palette and scale even when the building or proprietor changes. Keep local character in the building, stock and people. Omit personal monograms such as the Willow & Wheat crest.
 
-This study reuses the loaf from the first bay of Lantern/game/art/town/middle-east.png and the potion display from the right bay of Lantern/game/art/shops.png. Both are baked into their source façades. A tankard for inns and a coin purse for general merchants are candidates. Confirm the symbols before extracting a shared campaign atlas. The two striped produce stalls here are scenery, not general shops.
+This study reuses the loaf from the first bay of game/art/town/middle-east.png and the potion display from the right bay of game/art/shops.png. Both are baked into their source façades. A tankard for inns and a coin purse for general merchants are candidates. Confirm the symbols before extracting a shared campaign atlas. The two striped produce stalls here are scenery, not general shops.

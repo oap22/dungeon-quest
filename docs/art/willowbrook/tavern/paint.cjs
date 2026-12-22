@@ -1,6 +1,6 @@
 // Native Lantern grid. Each transparent plate uses the same world origin.
 const {read,write}=require('../../traveller/idle/png.cjs')
-const W=480,H=270,art='../../../../Lantern/game/art/'
+const W=480,H=270,art='../../../../game/art/'
 let seed=47, pixels
 const rand=n=>Math.floor(((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)*n)
 const {sin,cos,abs,round,sqrt,hypot,min,max}=Math

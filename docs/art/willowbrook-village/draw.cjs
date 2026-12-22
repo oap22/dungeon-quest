@@ -1,6 +1,6 @@
 // Pixel brushes and world coordinates, shared by both visits.
 const {read,write}=require('../traveller/idle/png.cjs')
-const root='../../../Lantern/game/art/'
+const root='../../../game/art/'
 const W=800,H=640
 const {sin,cos,abs,round,min,max,hypot}=Math
 let seed=151, p=Buffer.alloc(W*H*4)
