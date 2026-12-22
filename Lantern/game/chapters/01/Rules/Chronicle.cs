@@ -37,23 +37,25 @@ public sealed partial class Visit
         if(!Flooded)return false;
         switch(target){
             case "Pip":
-                Say("Pip","Mum says I'm not supposed to go near the water anymore.");
-                Say("Pip","I think it knows my name.");
-                Say("Bram","Pip! Inside now. Come help me count spoons.");
+                Say("Pip","I'm not allowed near the water anymore.");
+                Say("Pip","It called me. It knows my name.");
+                Say("Bram","Pip! Come inside, now. It isn't safe out here.");
                 pages.Enqueue(()=>{Progress.PipAtAwning=true;Advance();});
                 break;
             case "Nella" when Map==Place.Green:
-                Say("Nella","All that fine flour, and nowhere dry to store it. The river's up another stair.");
+                Say("Nella","The river keeps rising. Soon I'll have nowhere dry to keep the flour.");
                 break;
             case "Bram" when BothRelics && !Progress.SecondDream:
-                Say("Bram","Your friend left at dawn. First thing he ever paid for was a bit of sealing wax.");
-                Say("Bram","He left a map folded inside this letter. Here, the seal's still good.");
+                Say("Bram","That hooded man left this morning. He asked me to give you this letter.");
+                Say("Bram","There's a map inside. I haven't opened it.");
                 pages.Enqueue(()=>{Unfolded=true;Advance();});
                 Say("Letter","Three have fallen. The sickness spreads faster than I feared.");
                 Say("Letter","Make haste, before the storm takes what remains. We shall meet beyond the mountains.");
-                Say("Bram","I'll leave the fire burning for you tonight.");
+                Say("Bram","It's late. Sleep here tonight. You can leave in the morning.");
                 pages.Enqueue(()=>{Unfolded=false;Progress.Letter=true;SleepUpstairs(Beat.SecondDream,()=>{
                     Say("Bram","You were talking in your sleep. Something about a heartbeat.");
+                    Say("Bram","Good news. They cleared the rockslide. Cross the drawbridge and go north to the old junction.");
+                    Say("Bram","Three towns need help. Salthaven is west, by the sea. Greyhold is north, in the snow. Sunhaven is east, in the desert. Go in any order.");
                     Advance();
                 });});
                 break;

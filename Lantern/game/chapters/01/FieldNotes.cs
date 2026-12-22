@@ -45,7 +45,9 @@ public partial class Room
     };
     protected override void TextAt(int x,int y,string text,int size=11,string color="f5e4bf")
     {
-        if(y==225 && Width(text)>374)text=string.Join(" ",text.Split(' ',StringSplitOptions.RemoveEmptyEntries));
+        // A long hint row closes its gaps step by step, so each key stays beside its action.
+        if(y==225)foreach(string gap in new[]{"      ","     ","    ","   ","  "})
+            if(Width(text)>374)text=text.Replace(gap,gap[1..]);
         PrintOn(board,text,x,y+2,color=="f5e4bf"?"type":"gold");
     }
 
@@ -122,7 +124,9 @@ public partial class Room
         Rim(new(40,56,400,155),"805036","241b21");
         var speakers=Speakers();
         string Name(int i)=>i==0?"Quest notes":speakers[i-1].Key=="Stranger"?"???":speakers[i-1].Key;
-        var notes=visit.WealdNotes().Concat(visit.Notes).ToArray();
+        // The current goal opens the page.
+        int goal=visit.Goal.Note is {Length:>0}?1:0;
+        var notes=visit.Notes.Take(goal).Concat(visit.WealdNotes()).Concat(visit.Notes.Skip(goal)).ToArray();
         var entries=speakers.Select(s=>s.Select(q=>q.Text).ToArray()).Prepend(notes).ToArray();
         if(!reading){
             TextAt(56,60,$"CHAPTER {visit.StoryChapter}    /    {visit.StoryName}",11,"ffdb99");

@@ -25,8 +25,8 @@ public sealed partial class Visit
     }
     void OfferTrade()
     {
-        Say("Oswin","My brother forged this pair before he took to the wheel. Same maker's mark as the rusty ones.");
-        Say("Oswin","The sword cuts twice as deep. The shield stops nearly everything.");
+        Say("Oswin","My brother made these too. They have the same mark as the rusty ones.");
+        Say("Oswin","This sword hits twice as hard. The shield stops almost everything.");
         pages.Enqueue(()=>{Trade();Advance();});
     }
     void ValidateTrade()

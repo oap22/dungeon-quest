@@ -8,7 +8,7 @@ using Land=Visit.Land;
 public partial class Room
 {
     static readonly Rect2I Paper=new(44,62,392,144);
-    const int Across=66,Up=35;
+    const int Across=66,Up=35,NameWidth=Across+2;
     Image chartSheet;
     string chartKey="";
     void DrawRegion()
@@ -24,8 +24,8 @@ public partial class Room
             chartKey=key;
         }else board.BlitRect(chartSheet,new(Vector2I.Zero,whole.Size),whole.Position);
         TextAt(53,225,"LB / RB   Tabs      B   Inventory");
-        Pin(250,231);TextAt(260,225,"You are here");
-        Ink(new(342,227,9,9),"4a2c28");Ink(new(343,228,7,7),"d2ae72");TextAt(355,225,"Not visited");
+        Pin(246,231);TextAt(255,225,"You are here");
+        Ink(new(346,227,9,9),"4a2c28");Ink(new(347,228,7,7),"d2ae72");TextAt(359,225,"Not visited");
     }
     void DrawChart(Rect2I whole)
     {
@@ -88,7 +88,7 @@ public partial class Room
         foreach(string id in known){
             var p=At(id);
             busy.Add(new(p.X-12,p.Y-12,24,24));
-            var lines=Wrap(Visit.Spots[id].Name,Across-4);
+            var lines=Wrap(Visit.Spots[id].Name,NameWidth);
             for(int i=0;i<lines.Count;i++)busy.Add(new(p.X-Width(lines[i])/2-2,p.Y+8+i*9,Width(lines[i])+4,10));
         }
         int west=known.Min(id=>Visit.Spots[id].X)-2,east=known.Max(id=>Visit.Spots[id].X)+2;
@@ -150,7 +150,7 @@ public partial class Room
         foreach(string id in known){
             var p=At(id);
             bool seen=visit.Reached(id);
-            var lines=Wrap(Visit.Spots[id].Name,Across-4);
+            var lines=Wrap(Visit.Spots[id].Name,NameWidth);
             // A place whose name would be cut waits past the edge. Its road still leads there.
             int half=Math.Max(9,lines.Max(Width)/2);
             if(id!=visit.ChartPlace && !view.Encloses(new(p.X-half,p.Y-9,half*2,17+lines.Count*9)))continue;

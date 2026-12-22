@@ -22,41 +22,41 @@ public sealed partial class Visit
         if(WealdStory(Resident)){Advance();return;}
         switch(Resident){
             case "Hilda":
-                if(Progress.InsigniaReturned)Say("Hilda","I knew all their names. I'll make sure the children know them too.");
+                if(Progress.InsigniaReturned)Say("Hilda","I knew all their names. Now the children will know them too.");
                 else if(Progress.Taken.Contains("glacier:Relic of Winter") && Progress.Taken.Contains("glacier:Frostwalker Greaves")){
-                    Say("Traveller","These were under the ice. A silver wing on every one.");
-                    Say("Hilda","Eirik's company. We left a place for them at every feast.");
+                    Say("Traveller","I found these under the ice, in the citadel. Each one has a silver wing.");
+                    Say("Hilda","Those belonged to Eirik's soldiers. They never came home.");
                     Say("Hilda","Thank you for bringing them home.");
                     Progress.InsigniaReturned=true;
-                }else Say("Hilda","A wing on each collar and a watch fire on the wall. That's how we knew our own.");
+                }else Say("Hilda","Eirik's soldiers went up to the Frozen Citadel. They wore silver wings. If you find any, bring them to me.");
                 break;
             case "Oren":
                 Say("Oren",Progress.Taken.Contains("glacier:Relic of Winter")?
-                    "I remember a vow. Could it be we swore to protect her?":"Our watch used to face away from the citadel. Strange, isn't it?");
+                    "I remember now. We made a promise. I think we swore to protect the dragon.":"Our old guards stood with their backs to the citadel. They looked out, not in. Strange, isn't it?");
                 break;
             case "Iris":
-                if(Progress.Lighthouse)Say(Local,"Even through the storm, you can see the light from the graveyard.");
+                if(Progress.Lighthouse)Say(Local,"The lighthouse works! Ships can find their way home now.");
                 else if(Progress.Taken.Contains("grove:Ember Lantern") && Tidehook){
-                    Say(Local,"Hold the hook steady. Here, a little of that embershine...");
-                    Say(Local,"There! Three lights out on the bay. They're answering us!");
+                    Say(Local,"You have a hook and a flame! Pull me up, and I'll light the lamp.");
+                    Say(Local,"Look! Three boats in the bay. They can see us!");
                     Progress.Lighthouse=true;
-                }else Say(Local,"The ladder washed out with the last tide. The lamp is still up there.");
+                }else Say(Local,"The lighthouse is dark, and the ladder is gone. I need a hook to climb and a flame to light it. The cathedral is north of here.");
                 break;
             case "Finn":
-                Say(Local,Progress.Lighthouse?"Three crews came home by that light. I was on the last boat.":Progress.Taken.Contains("undertow:Relic of the Tides")?"We can walk to the bakery again. My mother is lighting the oven.":"I tied up at our upstairs window. The front door is six feet under.");
+                Say(Local,Progress.Lighthouse?"Three crews saw your light and came home. I was one of them. Thank you.":Progress.Taken.Contains("undertow:Relic of the Tides")?"The water is gone! We can walk to the bakery again.":"The sea is up to our upstairs windows. It comes from the old cathedral. Go north, over the causeway.");
                 break;
-            case "Maren":Say(Local,Progress.Lighthouse?"Finn saw the beacon. He brought three boats home.":Progress.Taken.Contains("undertow:Relic of the Tides")?"I found my doorstep this morning. It was under the sea for months.":"The high mark used to be below my knee.");break;
+            case "Maren":Say(Local,Progress.Lighthouse?"Finn saw the lighthouse. He brought three boats home.":Progress.Taken.Contains("undertow:Relic of the Tides")?"The sea went back down. I can see my front door again!":"The sea rises every day. It started when the old cathedral sank. Go north, through the Flooded Quarter.");break;
             case "Zahra":
-                if(Progress.Blessed)Say(Local,"Azhar. Our king. I can write his name again.");
+                if(Progress.Blessed)Say(Local,"King Azhar. I remember him now. I can write his name again.");
                 else if(Array.IndexOf(Progress.Victories,"Azhar")>=0){
                     Say(Local,"Beautiful, isn't it?");
                     Say("Traveller","King Azhar.");
                     Say(Local,"Is that his name?");
                 }
-                else{Say(Local,"Azhar gave that child the last water in his own flask. I've kept the records of his reign for fifty years.");Progress.Historian=true;}
+                else{Say(Local,"That's King Azhar. He gave a child his last water. Now his tomb is open, and our wells are dry. It's north, across the Glass Dunes.");Progress.Historian=true;}
                 break;
-            case "Freya":Say(Local,Progress.Blessed?"Hoofprints in the new snow. The herd came back.":"I found a knight frozen with his shield raised. He was facing down the mountain, away from her.");break;
-            case "Miner":Say(Local,Progress.Taken.Contains("mines:Relic of Flame")?"The stone is cool. We're opening the lifts again.":"The water boils before it reaches the forge.");break;
+            case "Freya":Say(Local,Progress.Blessed?"The storm is over. The herd came back!":"The storm comes from the dragon in the Frozen Citadel. Go west to Mirror Lake, then north up the mountain.");break;
+            case "Miner":Say(Local,Progress.Taken.Contains("mines:Relic of Flame")?"The fire is out. We're going back to work in the mines!":"Something in the Old Mines is on fire, and it's getting worse. Ironhaven is east of here. The mines are just north of it.");break;
             case "Archivist":Say("Inscription","Seven names. One oath. Beneath them, another name has been scraped away.");break;
         }
         Advance();

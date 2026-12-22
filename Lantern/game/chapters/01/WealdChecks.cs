@@ -19,7 +19,7 @@ public partial class Room
         visit=before;
         // Every place on the chart has room for its name.
         foreach(var spot in Visit.Spots.Values)
-            if(Wrap(spot.Name,Across-4) is var lines && (lines.Count>2 || string.Join(' ',lines)!=spot.Name))
+            if(Wrap(spot.Name,NameWidth) is var lines && (lines.Count>2 || string.Join(' ',lines)!=spot.Name))
                 throw new Exception("Chart name "+spot.Name);
         GD.Print("PASS brackets, Elowen's answers and chart names");
     }

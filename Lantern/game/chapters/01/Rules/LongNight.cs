@@ -71,7 +71,7 @@ public sealed partial class Visit
     {
         if(target=="Northern Passage"){
             if(Progress.Passage){ToDistrict("walls",new(410,460),"n");return true;}
-            Say("Traveller","Six worn hollows. I can just make out the outline of an antler.");
+            Say("Traveller","A sealed gate, with six hollows in it. One is shaped like an antler. The relics must fit here.");
             Advance();return true;
         }
         if(!Gathering)return false;
@@ -87,62 +87,66 @@ public sealed partial class Visit
                 }
                 return true;
             case "Nella" when Map==Place.Green:
-                Say("Nella","Have we met? That picture on the wall... someone brought the wheat back.");
+                Say("Nella","Have we met? Someone saved our wheat once. I can't remember who.");
                 break;
             case "Oswin" when Armed:
-                Say("Oswin",Fallen==7?"Looking for a weapon? There's an old sword out back.":"My mark on that blade. I dreamt I made it ready for someone.");
-                Say("Traveller",Fallen==7?"You've already given me one.":"You lent it to me when the wheel was still.");
+                Say("Oswin",Fallen==7?"Do you need a weapon? I have an old sword.":"That's my mark on your sword. Did I give it to you? I can't remember.");
+                Say("Traveller",Fallen==7?"You've already given me one.":"You did. You gave it to me when the mill was broken.");
                 break;
             case "Bram" when Fallen==7 && Progress.Drawing && !Progress.Still:
-                Say("Bram","There's a bowl by the fire, stranger. Stay the night if you like.");
+                Say("Bram","You look tired, stranger. You can sleep here tonight.");
                 pages.Enqueue(()=>SleepUpstairs(null,()=>{
                     Progress.Still=true;
                     Say("Traveller","No dreams. Even the rain has stopped.");
+                    Say("Bram","There's a hooded man out by the drawbridge. He says he's waiting for you.");
                     Advance();
                 }));
                 break;
             case "Bram" when Fallen==7:
-                Say("Bram","Come in, come in. Leave the rain on the mat. First time in Willowbrook?");
+                Say("Bram","Come in, come in! Get out of the rain. Is this your first time in Willowbrook?");
+                if(Progress.SevenDream && !Progress.Drawing)Say("Bram","There's a boy by the fire. He says he knows you.");
                 break;
             case "Bram" when SixRelics && !Progress.Searching:
                 Say("Bram","You came back. I knew you would.");
-                Say("Bram","Pip's missing. His boots are gone. The little ones with a split heel.");
+                Say("Bram","Pip is missing! He went up the mill road. Follow his boot prints. Please find him.");
                 pages.Enqueue(()=>{Progress.Searching=true;Progress.BankClears=0;Advance();});
                 break;
             case "Bram" when Progress.Escort:
-                Say("Bram","Pip! Come here. Never mind your boots. Let me look at you.");
-                Say("Pip","We came all the way back together.");
-                Say("Bram","He's asleep now. Whatever it is you're doing out there... Please finish it soon.");
+                Say("Bram","Pip! You're safe! Come here.");
+                Say("Pip","The traveller found me.");
+                Say("Bram","He's asleep now. Thank you. You should sleep too.");
                 pages.Enqueue(()=>{Progress.Escort=false;Progress.Reunited=true;SleepUpstairs(Beat.Six,null);});
                 break;
             case "Bram" when Progress.Searching && !Progress.Reunited:
-                Say("Bram","Some nights I can hear him singing over the sound of the wheel.");
+                Say("Bram","Pip is still out there. Go up the mill road and follow his boot prints.");
                 break;
             case "Pip" when Map==Place.Riverside:
                 Say("Pip","He said you'd come.");
-                Say("Pip","The man from the tavern. He said there's only one left.");
+                Say("Pip","The hooded man said so. He said there's only one relic left.");
                 Say("Pip","Can we go home now?");
                 pages.Enqueue(()=>{Progress.Escort=true;riverBank=-1;Hero.Fight.Foes=Array.Empty<Foe>();Hero.Fight.Shot=null;Advance();});
                 break;
             case "Pip" when Map==Place.Inn && Progress.SevenDream && !Progress.Drawing:
-                Say("Pip","You came back. Look, that's your sword. It didn't fit on the page.");
+                Say("Pip","You came back! I drew you. Look, that's your sword.");
                 pages.Enqueue(()=>{ShowDrawing=true;Advance();});
                 Say("Pip","I made this so I wouldn't forget.");
                 pages.Enqueue(()=>{ShowDrawing=false;Progress.Drawing=true;Advance();});
                 break;
             case "Pip" when Map==Place.Inn:
-                Say("Pip","Bram let me keep the last piece of charcoal.");
+                Say("Pip",Progress.SevenDream?"Nobody else remembers you. I do.":"The hooded man is waiting for you. He's by the drawbridge.");
                 break;
             case "Stranger" when BridgeGuest:
                 if(Progress.Still){
                     Say("Traveller","Where did the storm go?");
                     Say("Stranger","Even a storm must draw breath. The crossing is ready.");
+                    Say("Traveller","The castle. It stands east of the Royal District, past the northern gate.");
                     pages.Enqueue(()=>{Progress.CastleOpen=true;Advance();});
                 }else{
                     Say("Traveller","They're forgetting us. What did the mage do to them?");
                     Say("Stranger","A spell can reach into a home as easily as a forest. Into a memory, too.");
                     Say("Traveller","And the guardians? What were they keeping safe?");
                     Say("Stranger","Ask the last knight, if he remembers. Six relics will answer the northern gate.");
+                    Say("Traveller","The northern gate. That must be the sealed one at the old junction.");
                     pages.Enqueue(()=>{Progress.Passage=true;Advance();});
                 }
                 break;

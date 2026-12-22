@@ -621,6 +621,7 @@ public partial class Room
         Tick(110);Shot("morning");
         Check(visit.CardShade==1 && visit.DayCard=="Day 2, morning","morning card");
         for(int i=0;i<600 && visit.Line=="";i++)Tick();
+        Check(visit.Goal is {Note.Length:>0,Speech.Length:>0} && visit.Notes[0]==visit.Goal.Note,"journal opens with the goal");
         Check(visit.Speaker=="Bram" && visit.Line.Contains("drawbridge") && visit.Map==Visit.Place.Inn && visit.Feet.Y==138,"Bram after waking");
         Finish();
         // The action button moves the night along.
@@ -759,7 +760,7 @@ public partial class Room
                 Check(Width(find.Title)<=180 && Wrap(find.Effect,189).Count<=2,"find text "+find.Title);
                 Check(Width(find.Effect)+52<=View.Width,"gift line "+find.Title);
             }
-            Check(Width("Remove shield or 2H weapon first")<=189,"conflict notice");
+            Check(Width("Both hands must be free first")<=189,"conflict notice");
             string token=new string('W',600);
             var split=Wrap(token,234);
             Check(split.All(line=>line.Length>0 && Width(line)<=234) && string.Concat(split)==token,"unbroken word");

@@ -21,12 +21,13 @@ public sealed partial class Visit
     void Elowen()
     {
         Speaker="Elowen";
-        Line="The spores have reached our wells. I boil the water twice. Even then I taste the wood.";
+        Line=GroveFreed?"The water is clean again, and people are getting better. Do you need a potion?":
+            "Something in the Silent Grove is poisoning our water. It's north, past the Deepwood. Do you need a potion?";
         Options=new[]{
-            new Reply("Fill a bottle (1 coin)","Cork it tight. Two hearts in there."),
+            new Reply("Fill a bottle (1 coin)","Here. It heals two hearts."),
             new Reply(Progress.ElowenBottle?"How are the patients?":"A spare bottle (1 coin)",Progress.ElowenBottle?
-                "Two children walked home today. They shared a pair of shoes.":"This one belonged to a glassblower. She used it for violets."),
-            new Reply("Goodbye.","Keep warm.")
+                "Better. Two children went home today.":"Now you can carry one more potion. This bottle is empty, so fill it first."),
+            new Reply("Goodbye.","Stay safe.")
         };
     }
 

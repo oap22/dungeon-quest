@@ -16,9 +16,8 @@ public abstract partial class SatchelScreen
     {
         int i=Array.IndexOf(Tabs,tab);
         if(Tabs.Length==3)return new(108+i*89,25,86,24);
-        if(Tabs.Length==5)return new(84+i*63,25,61,24);
-        // Give Inventory and Settings the space saved by Map.
-        int[] edges={76,136,190,232,282,342,400};
+        // Long names get the space saved by short ones.
+        int[] edges=Tabs.Length==5?new[]{84,155,216,270,331,399}:new[]{78,146,203,239,287,349,400};
         return new(edges[i],25,edges[i+1]-edges[i]-2,24);
     }
     protected string notice = "";
@@ -144,14 +143,14 @@ public abstract partial class SatchelScreen
         if (equip)
         {
             heldSlot = -1;
-            if (!Items.Equip(cursor)) notice = Items.Conflicts(cursor) ? "Remove shield or 2H weapon first" : "Cannot equip here";
+            if (!Items.Equip(cursor)) notice = Items.Conflicts(cursor) ? "Both hands must be free first" : "Cannot equip here";
         }
         else if (heldSlot < 0)
         {
             if (Shown(cursor) != "") heldSlot = cursor;
         }
         else if (cursor == heldSlot || Shift(heldSlot, cursor)) heldSlot = -1;
-        else notice = Items.Conflicts(heldSlot) || Items.Conflicts(cursor) ? "Remove shield or 2H weapon first" : "Incompatible slot";
+        else notice = Items.Conflicts(heldSlot) || Items.Conflicts(cursor) ? "Both hands must be free first" : "Incompatible slot";
         if (Items.Item(Inventory.WeaponSlot) != previousWeapon) WeaponChanged();
     }
     void Navigate(int dx, int dy)
