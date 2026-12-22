@@ -3,7 +3,7 @@ using System;
 static partial class Bestiary
 {
     static int Wrap(float u,float v)=>(int)MathF.Floor((v*1.3f+MathF.Sin(u*3)*.25f)*3+30)%2==0?-1:0;
-    static void Third()
+    static partial void Third()
     {
         Add("Eel",92,84,15,(c,p)=>Serpent(c,p,"132b40 1c4c5c 2a7a7c 55b09a b9ecc0","8f5a3a c98a4a eebc62 ffe39a fffbe0","fff59e",true));
         Add("Sand Wraith",92,84,12,Wraith);
@@ -26,39 +26,6 @@ static partial class Bestiary
             c.Spike(Ice,x+u*16,y+v*16,a,18,7,3);
             c.Spike(Ice,x+u*17,y+v*17,a+2.2f,7,3.5f,2);c.Spike(Ice,x+u*17,y+v*17,a-2.2f,7,3.5f,3);
         }));
-    }
-    // A body that rises from its own pool. The fins open before a bite.
-    static void Serpent(Clay c,Pose p,string skin,string belly,string eye,bool lure)
-    {
-        float lean=-6*p.Wind+13*p.Hit,sway=p.Step*2,rise=4*p.Wind-9*p.Hit,hx=9+lean,hy=-37-rise+p.Breath*2;
-        if(belly==Brass){
-            // A land snake rests on two coils.
-            c.Tube(skin,Bands,-19,-4,3,-4,-7,4.5f,13,-5,4);c.Tube(skin,Bands,14,-5,4.5f,0,-3,5,-16,-3.5f,4.5f);
-        }else for(int i=0;i<2;i++)c.Ball(-1,-1.5f,17-i*5,4-i,i==0?"16324a 22566e 347f92 6ab7bf c5f3ec":skin,0,Far);
-        c.Tube(skin,Bands,-19,-3,1.5f,-24,-12-sway,2.6f,-19,-17-sway,1);
-        c.Plate(belly,2,-22,-13-sway,-32,-19-sway*2,-27,-10-sway);
-        float mx=-8+lean*.3f-sway,my=-20-rise*.5f;
-        c.Plate(belly,2,(u,v)=>(int)MathF.Floor(v*.5f+90)%2==0?-1:0,mx-4,my-9,mx-15-3*p.Wind,my-14-3*p.Wind,mx-13,my-3,mx-16,my+4,mx-5,my+8);
-        c.Tube(skin,(u,v)=>v>.35f?1:(int)MathF.Floor(u*14)%2==0?-1:0,3,-3,8,-7+lean*.1f-sway,-13,8,mx,my-5,7,hx-6,hy+3,6);
-        for(int i=0;i<5;i++)c.Dot(-1-i*1.6f+lean*.1f,-7-i*4-rise*.1f*i,4,1,belly.Split(' ')[3]);
-        float jaw=2+3*p.Wind+6*p.Hit;
-        c.Tube(skin,hx,hy+4,4,hx+11,hy+4+jaw,2);
-        if(p.Wind>0||p.Hit>0){
-            c.Plate("2a0e1d 4a1830 7a2a44 a8485a d67a78",1,hx+2,hy+2,hx+14,hy+1,hx+12,hy+2+jaw);
-            for(int i=0;i<3;i++)c.Dot(hx+6+i*3,hy+1+jaw,1,2,"fff5d3");
-        }
-        for(int d=0;d<2;d++)c.Plate(belly,2-d,hx-5,hy-1+d*3,hx-15-4*p.Wind,hy-9+d*9,hx-13-2*p.Wind,hy+1+d*9,hx-3,hy+5);
-        c.Ball(hx,hy,8,6.5f,skin,.1f);
-        c.Tube(skin,hx+3,hy-1,4.8f,hx+13,hy,2.8f);
-        for(int i=0;i<4;i++)c.Dot(hx+6+i*3,hy+3,1,2+i%2,"fff5d3");
-        c.Dot(hx+14,hy-2,1,1,"0f1424");
-        c.Eye(hx+3,hy-2,eye);
-        if(lure){
-            float lx=hx+14+3*p.Hit,ly=hy-13+p.Step*1.5f;
-            c.Tube(skin,hx,hy-6,1.5f,hx+7,hy-15,1,lx,ly,.8f);
-            c.Ball(lx+1,ly+2,3.2f,3.2f,"a8542a e0903c ffc75c ffeb9c ffffe8");
-        }else for(int i=0;i<4;i++)c.Spike(belly,hx-6+i*3,hy-4,-2.3f+i*.25f,9-i,3.6f);
-        Horns(c,p,hx-1,hy-4);
     }
     static void Wraith(Clay c,Pose p)
     {

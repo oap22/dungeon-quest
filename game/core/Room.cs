@@ -6,6 +6,8 @@ using V = System.Numerics.Vector2;
 
 public partial class Room : SatchelScreen
 {
+    // Story proofs of later chapters.
+    partial void CheckThirdPeers(string directory);
     readonly Dictionary<string,Image> art = new();
     Visit visit = new();
     ImageTexture screen;

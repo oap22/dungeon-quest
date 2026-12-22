@@ -1,10 +1,12 @@
 """Build a self-contained Mac playable through a selected campaign chapter."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,22 +31,44 @@ def stage(game, target, through=None):
     (target / "chapters/order.txt").write_text("".join(key + "\n" for key in selected))
 
 
+def compile_through(build, through, **options):
+    """Build the selected chapters alone in an empty folder."""
+    runtime = ROOT / "runtime"
+    stage(ROOT / "game", build / "game", through)
+    (build / "runtime").symlink_to(runtime.resolve())
+    shutil.copy2(ROOT / "NuGet.Config", build)
+    env = dict(os.environ, DOTNET_ROOT=str(runtime / "sdk"), DOTNET_CLI_HOME=str(build),
+               NUGET_PACKAGES=str(build / "packages"), DOTNET_NOLOGO="1",
+               DOTNET_CLI_TELEMETRY_OPTOUT="1")
+    return subprocess.run([runtime / "sdk/dotnet", "build", "game"], cwd=build, env=env, **options)
+
+
+def check():
+    """Compile every chapter cutoff at once. Core code must never need a later chapter."""
+    def errors(through):
+        with tempfile.TemporaryDirectory() as tmp:
+            build = Path(tmp).resolve()
+            done = compile_through(build, through, capture_output=True, text=True)
+            found = {line.strip().replace(str(build) + "/", "").split(" [")[0]
+                     for line in done.stdout.splitlines() if ": error " in line}
+            return sorted(found) if found or not done.returncode else ["the build stopped"]
+    count = len((ROOT / "game/chapters/order.txt").read_text().splitlines())
+    with ThreadPoolExecutor() as pool:
+        results = list(pool.map(errors, range(1, count + 1)))
+    for through, found in enumerate(results, 1):
+        print(f"{'FAIL' if found else 'PASS'} chapters 1 to {through} compile alone")
+        print("".join(f"  {line}\n" for line in found), end="")
+    return any(results)
+
+
 def package(output, through):
     """Compile only included sections and ship the runtime without SDK tools."""
     if output.exists():
         raise FileExistsError(output)
     runtime = ROOT / "runtime"
     with tempfile.TemporaryDirectory() as tmp:
-        build = Path(tmp)
-        game = build / "game"
-        stage(ROOT / "game", game, through)
-        (build / "runtime").symlink_to(runtime.resolve())
-        shutil.copytree(ROOT / "Shared", build / "Shared")
-        shutil.copy2(ROOT / "NuGet.Config", build)
-        env = dict(os.environ, DOTNET_ROOT=str(runtime / "sdk"), DOTNET_CLI_HOME=tmp,
-                   NUGET_PACKAGES=str(build / "packages"), DOTNET_NOLOGO="1",
-                   DOTNET_CLI_TELEMETRY_OPTOUT="1")
-        subprocess.run([runtime / "sdk/dotnet", "build", "game"], cwd=build, env=env, check=True)
+        game = Path(tmp) / "game"
+        compile_through(Path(tmp), through).check_returncode()
         output.mkdir(parents=True)
         for file in game.rglob("*"):
             relative = file.relative_to(game)
@@ -71,7 +95,12 @@ def package(output, through):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", type=Path)
+    parser.add_argument("output", type=Path, nargs="?")
     parser.add_argument("--through", type=int)
+    parser.add_argument("--check", action="store_true", help="only compile every chapter cutoff")
     args = parser.parse_args()
+    if args.check:
+        sys.exit(check())
+    if args.output is None:
+        parser.error("give an output folder, or --check")
     package(args.output.resolve(), args.through)

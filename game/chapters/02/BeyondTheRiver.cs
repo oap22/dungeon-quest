@@ -18,9 +18,6 @@ internal sealed partial class RiverPaint
     bool relieved,blight,dawn;
     // Distance to the edge of the walkable shape, positive inside and softly rounded.
     float[] edge;
-    // Pixels of trees, rocks and walls. They throw the shared cast shadow.
-    bool[] solid;
-    bool raised;
     readonly List<(int Y,Action Draw)> standing=new();
     void Stand(int y,Action draw)=>standing.Add((y,draw));
     float Edge(int x,int y)=>edge[Math.Clamp(y,0,height-1)*width+Math.Clamp(x,0,width-1)];

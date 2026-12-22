@@ -2,7 +2,6 @@ using Godot;
 
 internal partial class Stonework
 {
-    static readonly int[] Relics={0xe0ac54,0x71ba89,0xe67244,0x4faedb,0xffd47a,0xbde5ee,0xca9ae6};
     internal static Image SevenCourt(Visit visit)
     {
         var s=new Stonework(new(820,520),917,visit.Progress.Blessed);

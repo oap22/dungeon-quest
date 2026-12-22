@@ -406,4 +406,15 @@ internal sealed partial class RiverPaint
         Rect(outer,175,span,2,Shade(s.Wall,16));Rect(outer,176,span,1,Shade(s.Wall,-10));
         Rect(side==2?edge-1:edge-2,122,4,50,sill);Rect(side==2?edge-1:edge-2,122,1,50,Shade(sill,18));
     }
+    void Ivy(int x,int y,int h)
+    {
+        for(int i=0;i<h;i++){
+            int a=x+(int)(4*Math.Sin(i*.17)),b=y+i;
+            Rect(a,b,2,1,0x666443);
+            if(i%3!=0)continue;
+            int u=a+Next(9)-5;
+            Rect(u,b,4,4,0x192930);Rect(u,b,3,3,Next(2)==0?0x52703e:0x375540);
+            Rect(u,b,2,1,0x91a451);
+        }
+    }
 }

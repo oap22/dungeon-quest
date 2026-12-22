@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw
 
 OUT = Path(__file__).resolve().parent
 WORLD = (1160, 940)
-# Fixed bottom-center positions from Shared/Town.cs.
+# Fixed bottom-center positions from game/core/Rules/Town.cs.
 FOUNTAIN_FEET = (640, 523)
 TREE_FEET = ((46, 285), (48, 594), (1090, 574), (590, 262), (692, 274),
              (684, 734), (1085, 832), (72, 864), (520, 877), (371, 291),

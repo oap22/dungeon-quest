@@ -8,6 +8,7 @@ public partial class HollowKingdom:CountryLayer
 
 public partial class Room
 {
+    partial void Roofed(ref bool roofed)=>roofed=visit.Map==Visit.Place.Country && Stonework.Roofed(visit.Progress.Area);
     partial void FourthDetails()
     {
         if(visit.Challenge is SecretTrial && visit.Temple.Door=="armory")DrawRelief();

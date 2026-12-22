@@ -21,8 +21,10 @@ Dungeon Quest is a solo, top-down action RPG and a reinforcement learning enviro
 
 | Folder | What it holds |
 | --- | --- |
-| [game](game) | The Godot project. `chapters/01` to `chapters/05` hold the campaign. |
-| [Shared](Shared) | Movement, combat and inventory rules that run without Godot |
+| [game/core](game/core) | Code that every chapter uses: menus, saves, map, dialogue, dungeon halls |
+| [game/core/Rules](game/core/Rules) | The same for rules: movement, combat, items, story state. Runs without Godot |
+| [game/chapters](game/chapters) | Chapters 01 to 05, each with its own places, creatures, rules and art |
+| [game/playground](game/playground) | The early test town, vault and gallery |
 | [checks](checks) | Rule tests |
 | [tools](tools) | Story proof, picture tool, packaging and one-time art scripts |
 | [docs](docs) | [Guide](docs/guide.md), specs, handoffs and art sources |

@@ -3,6 +3,8 @@ using System;
 
 public partial class Room
 {
+    // Some districts of the old capital keep the rain out.
+    partial void Roofed(ref bool roofed);
     void Outline(string key,int x,int y,Rect2I source)
     {
         var img=art[key];
@@ -329,7 +331,9 @@ public partial class Room
             if(lightning)frame.Wash(new Color(.81f,.91f,1),.24f);
             else if(visit.Map==Visit.Place.Country)frame.Wash(new Color(.05f,.06f,.16f),visit.Fallen*.061f);
         }
-        if(visit.Map==Visit.Place.Country && Stonework.Roofed(visit.Progress.Area))return;
+        bool roofed=false;
+        Roofed(ref roofed);
+        if(roofed)return;
         for(int i=0;i<187+visit.Fallen*224;i++){
             int fall=(int)(clock*(115+i%5*17));
             int y=Down(i*193+fall-cy);

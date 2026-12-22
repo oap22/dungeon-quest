@@ -4,6 +4,8 @@ using V=System.Numerics.Vector2;
 
 public partial class Room
 {
+    partial void PaintHall(RiverPaint paint);
+    partial void LanternCharge();
     partial void RiverDetails();
     partial void ThirdDetails();
     partial void FourthDetails();
@@ -45,15 +47,14 @@ public partial class Room
             hallShell?.Dispose();
             var paint=new RiverPaint(View.Width,View.Height,107+hall.X*37+hall.Y*179,-View.Left,-View.Top).Shell(visit);
             if(visit.Challenge is SecretTrial)paint.Secret(visit);
-            if(visit.Challenge is RiverTrial)paint.Interior(visit);
+            PaintHall(paint);
             hallShell=paint.Bake();
             hallState=state;
         }
         frame.BlitRect(hallShell,new(0,0,View.Width,View.Height),Canvas.Window.Position);
         LightMasonry();
         DrawSpoils();
-        // River halls sort their furniture among the creatures.
-        if(visit.Challenge is not RiverTrial)foreach(var (y,draw) in Furniture())Sorted(y,draw);
+        if(!visit.Challenge.SortsFurniture)foreach(var (y,draw) in Furniture())Sorted(y,draw);
         RiverDetails();
         ThirdDetails();
         FourthDetails();

@@ -3,6 +3,7 @@ using System;
 
 public partial class Room
 {
+    partial void PaintHall(RiverPaint paint){if(visit.Challenge is RiverTrial)paint.Interior(visit);}
     // The fittings are part of the baked hall. Only water and sparks move.
     void RiverMotion(bool wood)
     {
@@ -36,17 +37,6 @@ internal sealed partial class RiverPaint
             Line(x,y,x+(int)(Math.Cos(angle)*(r-3)),y+(int)(Math.Sin(angle)*(r-3)),metal,2);
         }
         Disc(x,y,6,6,Ink);Disc(x,y,4,4,Shade(metal,36));Disc(x,y,2,2,Ink);
-    }
-    void Ivy(int x,int y,int h)
-    {
-        for(int i=0;i<h;i++){
-            int a=x+(int)(4*Math.Sin(i*.17)),b=y+i;
-            Rect(a,b,2,1,0x666443);
-            if(i%3!=0)continue;
-            int u=a+Next(9)-5;
-            Rect(u,b,4,4,0x192930);Rect(u,b,3,3,Next(2)==0?0x52703e:0x375540);
-            Rect(u,b,2,1,0x91a451);
-        }
     }
     void Deck(int c)
     {

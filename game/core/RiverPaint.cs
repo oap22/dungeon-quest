@@ -5,6 +5,9 @@ using Godot;
 // (left,top) is the origin, so a dungeon hall can use stage coordinates.
 internal sealed partial class RiverPaint(int width,int height,int seed,int left=0,int top=0)
 {
+    // Pixels of trees, rocks and walls. They throw the shared cast shadow.
+    bool[] solid;
+    bool raised;
     readonly int[] pixels=new int[width*height];
     readonly Random rng=new(seed);
     const int Ink=0x171725, Gold=0xfdb05a, Cream=0xffedac;
