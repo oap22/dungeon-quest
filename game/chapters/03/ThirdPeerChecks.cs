@@ -7,14 +7,14 @@ public partial class Room
     partial void CheckEnding(string directory,Visit start,string route);
     partial void CheckThirdPeers(string directory)
     {
-        string supplied=System.Environment.GetEnvironmentVariable("LANTERN_THIRD_PEERS")??directory;
+        string supplied=System.Environment.GetEnvironmentVariable("QUEST_THIRD_PEERS")??directory;
         string[] starts={"weald-first.json","peaks-first.json"};
         string[][] orders={
             new[]{"coast","expanse","reach"},new[]{"coast","reach","expanse"},
             new[]{"expanse","coast","reach"},new[]{"expanse","reach","coast"},
             new[]{"reach","coast","expanse"},new[]{"reach","expanse","coast"}};
         // prove.sh gives each process one order. Without this setting, one process plays all six.
-        if(int.TryParse(System.Environment.GetEnvironmentVariable("LANTERN_PROOF_ORDER"),out int only))orders=new[]{orders[only]};
+        if(int.TryParse(System.Environment.GetEnvironmentVariable("QUEST_PROOF_ORDER"),out int only))orders=new[]{orders[only]};
         var captured=new System.Collections.Generic.HashSet<string>();
         double totalMs=0;
         int frames=0;

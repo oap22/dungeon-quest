@@ -4,7 +4,7 @@ A traveller walks into town in the rain. A stranger in the tavern promises treas
 
 Dungeon Quest is a solo, top-down action RPG and a reinforcement learning environment. The campaign is handcrafted. The research question is whether an agent can learn in generated adventures and finish that campaign without seeing it during training.
 
-**Chapter One** starts at the Willowbrook title screen. [Play the chapter](Lantern/README.md) through the tavern, village green and old mill to the sealed gate in Gloam Gallery. You can walk back to town. The separate combat practice scene remains available for development.
+**Chapter One** starts at the Willowbrook title screen. [Play the chapter](docs/guide.md) through the tavern, village green and old mill to the sealed gate in Gloam Gallery. You can walk back to town. The separate combat practice scene remains available for development.
 
 ## Start here
 
@@ -16,6 +16,18 @@ Dungeon Quest is a solo, top-down action RPG and a reinforcement learning enviro
 | Develop the look of the game | [Art handoff](docs/handoffs/art.md) · [Art direction and enemy coverage](docs/specs/art-direction.md) |
 | Understand the full campaign, systems and research rules | [Design decisions, including spoilers](docs/specs/2026-12-20-dungeon-quest.md) |
 | Work in the repo | [Agent and worktree instructions](AGENTS.md) |
+
+## Folders
+
+| Folder | What it holds |
+| --- | --- |
+| [game](game) | The Godot project. `chapters/01` to `chapters/05` hold the campaign. |
+| [Shared](Shared) | Movement, combat and inventory rules that run without Godot |
+| [checks](checks) | Rule tests |
+| [tools](tools) | Story proof, picture tool, packaging and one-time art scripts |
+| [docs](docs) | [Guide](docs/guide.md), specs, handoffs and art sources |
+
+Start the game with `Play.command`. `runtime`, `shots` and `.local` stay out of git.
 
 ## First playable
 

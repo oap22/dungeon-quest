@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent
-ART = HERE.parents[2] / "Lantern/game/chapters/01/art"
+ART = HERE.parents[2] / "game/chapters/01/art"
 NIGHT = (18, 20, 43)
 
 

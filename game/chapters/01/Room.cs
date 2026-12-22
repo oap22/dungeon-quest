@@ -40,18 +40,18 @@ public partial class Room : SatchelScreen
         art["mantle"].Resize(58*24,65*5,Image.Interpolation.Nearest);
         MeasureFont(); PreparePortraits();
         screen=ShowFrame();
-        var proof=OS.GetEnvironment("LANTERN_CHAPTER_TEST");
+        var proof=OS.GetEnvironment("QUEST_CHAPTER_TEST");
         saveRoot=ProjectSettings.GlobalizePath("user://");
-        if(OS.GetEnvironment("LANTERN_LOOK") is {Length:>0} look){
+        if(OS.GetEnvironment("QUEST_LOOK") is {Length:>0} look){
             try{Look(look);}catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
             return;
         }
-        var restart=OS.GetEnvironment("LANTERN_RESTART_TEST");
-        if(restart!="" || proof!="" || OS.GetEnvironment("LANTERN_TITLE_TEST")=="yes"){
+        var restart=OS.GetEnvironment("QUEST_RESTART_TEST");
+        if(restart!="" || proof!="" || OS.GetEnvironment("QUEST_TITLE_TEST")=="yes"){
             saveRoot=System.IO.Directory.CreateTempSubdirectory("chapter-test-").FullName;
             try{
                 OpenTitle();
-                if(restart!="")CheckRestart(restart);else if(OS.GetEnvironment("LANTERN_THIRD_PEERS")!=""){CheckThirdPeers(proof);GetTree().Quit();}
+                if(restart!="")CheckRestart(restart);else if(OS.GetEnvironment("QUEST_THIRD_PEERS")!=""){CheckThirdPeers(proof);GetTree().Quit();}
                 else if(proof!="")CheckChapter(proof);else CheckTitle();
             }catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
             return;

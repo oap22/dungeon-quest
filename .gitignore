@@ -8,3 +8,10 @@ __pycache__/
 *.replay
 *.save
 .env
+
+# Local tools, captures and build output
+/runtime
+/.local/
+/shots/
+/checks/bin/
+/checks/obj/

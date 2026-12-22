@@ -10,7 +10,7 @@ window/size/window_height_override=720
 window/stretch/mode="viewport"
 window/stretch/scale_mode="integer"
 [dotnet]
-project/assembly_name="Lantern"
+project/assembly_name="DungeonQuest"
 [rendering]
 renderer/rendering_method="gl_compatibility"
 textures/canvas_textures/default_texture_filter=0

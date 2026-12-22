@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import tempfile
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def stage(game, target, through=None):
@@ -59,7 +59,7 @@ def package(output, through):
         binaries = Path(".godot/mono/temp/bin/Debug")
         shutil.copytree(game / binaries, output / "game" / binaries, ignore=shutil.ignore_patterns("*.pdb"))
     shutil.copy2(ROOT / "Play.command", output)
-    (output / "Readme.txt").write_text((ROOT / "README.md").read_text().split("## Developer checks")[0])
+    (output / "Readme.txt").write_text((ROOT / "docs/guide.md").read_text().split("## Developer checks")[0])
     shutil.copytree(runtime / "Godot_mono.app", output / "runtime/Godot_mono.app", symlinks=True)
     sdk = output / "runtime/sdk"
     sdk.mkdir()

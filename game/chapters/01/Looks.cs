@@ -5,18 +5,18 @@ using System.Linq;
 using V=System.Numerics.Vector2;
 
 // Fast art review. Draws named places without playing through the story.
-// LANTERN_LOOK="outdir place[@x,y][+seconds][^gift][~Speaker[?]|~talkN][=label] ..."
+// QUEST_LOOK="outdir place[@x,y][+seconds][^gift][~Speaker[?]|~talkN][=label] ..."
 // Places: Bridge Green Inn Store Apothecary Bakery Riverside Mill:3, a district
 // such as deepwood, a hall such as mines/3, a menu page such as Journal, Title, a dream
 // (FirstDream SecondDream Six Seven), Lowering, Night, Rest, Letter, Drawing or Credits. Add ! to start the hall's fight.
 // A gift is coin, heart or an item id, shown as the player receives it.
-// LANTERN_LOOK_SAVE names the save that supplies story progress.
+// QUEST_LOOK_SAVE names the save that supplies story progress.
 public partial class Room
 {
     void Look(string request)
     {
         var words=request.Split(' ',StringSplitOptions.RemoveEmptyEntries);
-        string save=File.ReadAllText(OS.GetEnvironment("LANTERN_LOOK_SAVE"));
+        string save=File.ReadAllText(OS.GetEnvironment("QUEST_LOOK_SAVE"));
         if(words[1]=="roster"){visit=Visit.Resume(save);Roster(words[0]);GetTree().Quit();return;}
         if(words[1]=="wardrobe"){Wardrobe(words[0]);GetTree().Quit();return;}
         var sheet=new Canvas(View.Width*2,View.Height*((words.Length)/2));
