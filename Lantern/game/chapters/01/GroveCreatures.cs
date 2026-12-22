@@ -191,6 +191,12 @@ public partial class Room
         SpringAttacks(s);
         SpringRoots(s,false);
         bool free=s.Ending;
+        // A gold ring marks the time when the sword can hurt.
+        if(s.Vulnerable)for(int i=0;i<44;i++){
+            float a=i*MathF.Tau/44+clock*.8f;
+            bool bright=(i+(int)(clock*8))%4==0;
+            Box(x+(int)(46*MathF.Cos(a))-1,y-6+(int)(19*MathF.Sin(a)),3,2,bright?"fffbe0":"ffd25e");
+        }
         float release=phase==Sanctuary.Move.Release?1-s.Time/Sanctuary.ReleaseSeconds:0;
         float bow=phase==Sanctuary.Move.Bow?1-s.Time/Sanctuary.BowSeconds:free?1:0;
         if(release>0)ReturnSpring(x,y,release);
@@ -216,6 +222,17 @@ public partial class Room
             float turn=clock*4+i*MathF.PI/2;
             int u=x+stagSide*34+(int)(15*Math.Cos(turn)),v=y-62+(int)(5*Math.Sin(turn));
             Box(u-1,v,3,1,"ffe69a");Box(u,v-1,1,3,"fffbe0");
+        }
+        if(s.Vulnerable)frame.Glow(x,y-30,52,40,Canvas.Ink("ffcf6a"),.22f+.1f*MathF.Sin(clock*9));
+        if(s.Glance>0){
+            // Cold sparks: the bark turned the blade.
+            float age=1-s.Glance/Sanctuary.GlanceSeconds;
+            int u=(int)s.GlancePoint.X,v=(int)s.GlancePoint.Y-20;
+            for(int i=0;i<9;i++){
+                float a=i*MathF.Tau/9+.3f,far=6+age*(12+i%3*6);
+                Box(u+(int)(far*MathF.Cos(a))-1,v+(int)(far*MathF.Sin(a)*.8f)-1,age<.5f?3:2,age<.5f?3:2,age<.4f?"f4ffff":"8fb4c8");
+            }
+            if(age<.4f)Diamond(u,v,"f4ffff");
         }
         SpringRoots(s,true);
         if(backdrop!=null){

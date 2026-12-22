@@ -37,6 +37,31 @@ internal sealed class Sanctuary
     internal readonly Foe Stag;
     internal bool Rising=>Stag.Life<=Life/2;
     internal bool Vulnerable=>Phase is Move.Stunned or Move.Recover;
+    // The body on the ground: as long as it is drawn, and a little deeper behind than in front.
+    static readonly Vector2 tail=new(-30,-15),chest=new(30,3);
+    /// <summary>The point of the body nearest to p.</summary>
+    internal Vector2 Flank(Vector2 p)=>Vector2.Clamp(p,Stag.Enemy+tail,Stag.Enemy+chest);
+    /// <summary>A charge hurts a little inside the drawn body, so a near miss is a miss.</summary>
+    bool Tramples(Vector2 p)=>Vector2.Distance(p,Vector2.Clamp(p,Stag.Enemy+new Vector2(-14,-8),Stag.Enemy+new Vector2(14,2)))<13;
+    /// <summary>A standing stag is solid. A running one is not, so it can never trap the hero.</summary>
+    bool Solid=>Stag.Life>0 && Phase is not (Move.Charge or Move.Prowl);
+    /// <summary>Where a swing last glanced off the bark, and how long the spark still shows.</summary>
+    internal Vector2 GlancePoint {get;private set;}
+    internal float Glance {get;private set;}
+    internal const float GlanceSeconds=.3f;
+    Vector2 Ground(Vector2 p)
+    {
+        p=Floor(p);
+        // Only steps of the hero are stopped: shots pass, and a hero who is already inside may walk out.
+        const float room=5;
+        if(!Solid || Vector2.Distance(p,feet)>8 || Vector2.Distance(Flank(feet),feet)<room)return p;
+        var d=p-Flank(p);
+        if(d.Length()>=room)return p;
+        d=d.LengthSquared()<.01f?feet-Stag.Enemy:d;
+        d=d.LengthSquared()<.01f?Vector2.UnitY:Vector2.Normalize(d);
+        return p+d*room;
+    }
+    Vector2 feet;
     internal static Vector2 Floor(Vector2 p)
     {
         p=Encounter.Inside(p);
@@ -53,7 +78,7 @@ internal sealed class Sanctuary
         room.SignatureAllowed=_=>Vulnerable;
         Stag=new Foe{Life=defeated?0:Life,Enemy=Altar};
         room.Foes=new[]{Stag};
-        room.Boundary=Floor;
+        room.Boundary=Ground;
         room.Pattern=Step;
         Begin(defeated?Move.Quiet:Move.Bound,1.6f);
     }
@@ -109,9 +134,16 @@ internal sealed class Sanctuary
         Stag.Flash=Math.Max(0,Stag.Flash-dt);
         var offset=hero.Feet-Stag.Enemy;
         var toward=offset.LengthSquared()<.001f?Vector2.UnitY:Vector2.Normalize(offset);
-        if(Vulnerable && !Stag.HitThisSwing && hero.Hits(-offset,gear)){
+        feet=hero.Feet;
+        Glance=Math.Max(0,Glance-dt);
+        // Measure from the nearest side of the body, not from its middle.
+        var side=Flank(hero.Feet);
+        var reach=side-hero.Feet;
+        if(reach.LengthSquared()<1)reach=-toward;
+        if(Stag.Life>0 && !Stag.HitThisSwing && hero.Hits(reach,gear)){
             Stag.HitThisSwing=true;
-            room.Damage(Stag,-toward,gear.Item(Inventory.WeaponSlot)=="rusty-sword"?.5f:1,0,false);
+            if(Vulnerable)room.Damage(Stag,-toward,gear.Item(Inventory.WeaponSlot)=="rusty-sword"?.5f:1,0,false);
+            else{Glance=GlanceSeconds;GlancePoint=side;}
         }
         if(Stag.Life<=0){
             if(Phase==Move.Bow && Time==0)Begin(Move.Farewell,0);
@@ -159,7 +191,7 @@ internal sealed class Sanctuary
                     break;
                 }
                 Stag.Enemy=next;
-                if(offset.Length()<26)Hurt();
+                if(Tramples(hero.Feet))Hurt();
                 break;
             case Move.Stunned:
                 if(Time==0)Begin(Move.Rear,1.1f);
