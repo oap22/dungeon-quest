@@ -66,7 +66,7 @@ static class HallChecks
     internal static void Run()
     {
         Require(Visit.UnnamedObjects().Length==0,"silent objects "+string.Join(", ",Visit.UnnamedObjects()));
-        Trade();Stacks();Lantern();Arrows();Drops();Chests();Solids();Shapes();
+        Trade();Stacks();Lantern();Arrows();Drops();Chests();Solids();Shapes();Fair();Relics();
         Console.WriteLine("PASS named finds, trade, stacks, lantern recharge, drops, gold chests and solid hall objects");
         var (fights,puzzles)=Visit.ProveRooms(Start().ToJsonString());
         Console.WriteLine($"PASS {fights} fights lock their doors, {puzzles} puzzles stay open, deaths clear drops, only minibosses stay beaten");
@@ -282,6 +282,106 @@ static class HallChecks
         return burnt;
     }
 
+    /// <summary>Reports from the playtest of 2026-12-21: foes that could not be beaten, dodged or escaped.</summary>
+    static void Fair()
+    {
+        // Every hidden dungeon: a warned player can step off each mark, and a sword can win.
+        int rooms=0;
+        foreach(string area in Visit.SecretRooms()){
+            var dodge=Visit.Trialled(area,"sword");
+            var trial=(SecretTrial)dodge.Challenge;
+            var foes=dodge.Hero.Fight.Foes;
+            if(foes.Length==0)continue;
+            rooms++;
+            var way=Vector2.Zero;
+            for(int i=0;i<60*25;i++){
+                int k=Array.FindIndex(foes,f=>f.Life>0 && f.Attack>SecretTrial.Rested);
+                // Pick one side when the mark settles, and keep to it until the blow lands.
+                if(k<0 || foes[k].Attack>SecretTrial.Settled)way=Vector2.Zero;
+                else if(way==Vector2.Zero){
+                    var line=Vector2.Normalize(foes[k].Enemy-dodge.Feet+new Vector2(.01f,0));
+                    way=new(-line.Y,line.X);
+                    if(Vector2.Dot(way,new Vector2(240,145)-dodge.Feet)<0)way=-way;
+                }
+                float before=dodge.Hero.Hearts;
+                Tick(dodge,way);
+                Require(dodge.Hero.Hearts>=before,$"a dodged blow hurts in {area}, {Vector2.Distance(dodge.Feet,trial.Mark(Math.Max(0,k))):F0} px from the mark, reach {trial.Reach}, frame {i}");
+            }
+            Require(dodge.Hero.Hearts==3,"a dodged blow still hurts in "+area);
+            var win=Visit.Trialled(area,"sword");
+            trial=(SecretTrial)win.Challenge;foes=win.Hero.Fight.Foes;
+            for(int i=0;i<60*60 && !win.Hero.Fight.Cleared;i++){
+                win.Hero.ChangeHealth(3);
+                var foe=foes.Where(f=>f.Life>0).MinBy(f=>Vector2.Distance(f.Enemy,win.Feet));
+                var gap=foe.Enemy-win.Feet;
+                win.Step(Frame,gap.Length()>24?Vector2.Normalize(gap):default,false,attack:gap.Length()<38 && win.Hero.SwingTime<=0,aim:gap);
+            }
+            Require(win.Hero.Fight.Cleared,"no way to win in "+area);
+        }
+        Require(rooms>=30,"hidden rooms checked, "+rooms);
+        // The Ember Lantern works in there too.
+        var court=Visit.Trialled("thorncourt/1","sword");
+        court.Progress.Taken.Add("grove:Ember Lantern");
+        Require(court.Target=="Ember Lantern","lantern in the Court of Thorns");
+        Tick(court,talk:true);
+        Require(((SecretTrial)court.Challenge).Dazed(0) && court.Target=="","lantern stuns there");
+
+        // A rootling at the hero's feet never holds them. A second is enough to leave the ring.
+        var maze=Hall("grove/4");
+        maze["X"]=453;maze["Y"]=180;
+        var v=Open(maze);
+        foreach(var way in new[]{Vector2.UnitX,-Vector2.UnitX,Vector2.UnitY,-Vector2.UnitY}){
+            v=Open(maze);
+            var root=((RiverTrial)v.Challenge).Pack.Pack[0];
+            foreach(var other in v.Hero.Fight.Foes.Skip(1))other.Life=0;
+            root.Body.Enemy=v.Feet;root.Rest=0;
+            Tick(v);Tick(v);
+            Require(root.Warning,"rootling warns");
+            int frames=0;
+            for(;root.Warning && frames<120;frames++)Tick(v,frames<21?default:way);
+            Require(frames>=60 && v.Hero.Hearts==3 && Vector2.Distance(v.Feet,root.Body.Enemy)>Wilds.BurstReach,$"pinned by a rootling, {frames} frames, way {way}");
+        }
+
+        // The number on the lantern is true in every room, the knight's as well.
+        foreach(string area in new[]{"grove/5","grove/6"}){
+            v=Open(Hall(area));
+            var trial=(RiverTrial)v.Challenge;
+            Tick(v,talk:true);
+            int wait=0;
+            while(trial.Recharge>0 && wait<900){v.Hero.ChangeHealth(3);v.Hero.Fight.HitStop=0;Tick(v);wait++;}
+            Require(wait is >=355 and <=370,$"lantern took {wait/60f:F1} s in {area}");
+        }
+        // The last brambles burn from a few steps away, even before the fight is over.
+        maze["X"]=60;maze["Y"]=145;
+        v=Open(maze);
+        Require(v.Target=="Burn the brambles","last brambles out of reach");
+        Tick(v,talk:true);
+        Require(v.Has("Thorns") && v.LockedIn,"last brambles burn in the fight");
+        Console.WriteLine($"PASS {rooms} hidden fights can be dodged and won, rootlings let go, lantern takes 6 seconds");
+    }
+
+    static void Relics()
+    {
+        var save=Hall("grove/1");
+        save["Progress"]["Taken"]=new JsonArray("grove:Map");
+        var v=Open(save);
+        Require(v.Boon=="Relic of Spring" && !v.Choose("Relic of Growth"),"only owned relics");
+        v.Hero.ChangeHealth(-2);
+        foreach(var foe in v.Hero.Fight.Foes)foe.Life=0;
+        Tick(v);
+        Require(v.Hero.Hearts==2,"Relic of Spring heals a cleared room");
+        v.Progress.Taken.Add("grove:Relic of Growth");v.Progress.Taken.Add("mines:Relic of Flame");
+        Require(v.Boon=="Relic of Flame" && v.Flame && !v.Growth && !v.SpringBoon,"the newest relic works first");
+        foreach(string relic in v.Boons()){
+            Require(v.Choose(relic) && v.Boon==relic,"choose "+relic);
+            Require(new[]{v.Flame,v.Growth,v.SpringBoon}.Count(on=>on)==1,"one relic at a time");
+        }
+        var bad=Hall("grove/1");
+        bad["Progress"]["Boon"]="Relic of Flame";
+        Refuse(bad,"a relic that was never found");
+        Console.WriteLine("PASS one relic at a time, Spring heals, saves keep the choice");
+    }
+
     static void Shapes()
     {
         // The labyrinth: nobody passes the brambles without the fire, and every hedge holds.
@@ -305,6 +405,14 @@ static class HallChecks
         // Every shape leaves the doors, the object and the drops free.
         foreach(string area in Visit.Layouts.Keys){
             var room=Hall(area);
+            if(int.Parse(area.Split('/')[1])>8){
+                room["Items"][0]=null;
+                var progress=room["Progress"].AsObject();
+                progress["Visited"].AsArray().Add(area);
+                progress["Opened"]=new JsonArray("grove/11","grove/13");
+                progress["Taken"]=new JsonArray(new[]{"Map","Fountain","Ember Lantern","Thorns","West brazier","Inscription","East brazier"}.Select(id=>(JsonNode)("grove:"+id)).ToArray());
+                foreach(string more in new[]{"grove/2","grove/4","grove/5","grove/6","grove/7"})if(!progress["Visited"].AsArray().Any(n=>(string)n==more))progress["Visited"].AsArray().Add(more);
+            }
             room["Progress"]["Clears"]=new JsonArray(area);
             var v=Open(room);
             if(v.Challenge is RiverTrial)ClearMaze(v);

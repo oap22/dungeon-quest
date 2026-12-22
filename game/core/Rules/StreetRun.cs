@@ -389,7 +389,7 @@ public sealed class StreetRun
         var old = Feet;
         var x = Feet + new Vector2(delta.X, 0);
         bool Clear(Vector2 p) => CanStand(p) &&
-            (Fight == null || Fight.Clear(p));
+            (Fight == null || Fight.Clear(p, Feet));
         if (Clear(x)) Feet = x;
         var y = Feet + new Vector2(0, delta.Y);
         if (Clear(y)) Feet = y;

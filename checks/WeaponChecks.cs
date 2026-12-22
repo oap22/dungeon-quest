@@ -18,7 +18,7 @@ static class WeaponChecks
 
     internal static void Run()
     {
-        Check(WeaponCombat.All.Count==15,"profile roster");
+        Check(WeaponCombat.All.Count==16,"profile roster");
         foreach(var profile in WeaponCombat.All)
         {
             Check(Inventory.TwoHanded(profile.Id)==(profile.Hands==2),"hand assignment "+profile.Id);

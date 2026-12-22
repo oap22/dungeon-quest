@@ -113,3 +113,34 @@ Owen approved Chapter I and asked for a fuller Weald, a clearer route and a bett
 | Poison dust may feel unfair | Deepwood, Hanging Gardens | It hurts after half a second inside the ring. |
 | The goal note may stay too long or say too much | Chapter II | It hides during talks and locked fights. |
 | The maze may be slow to cross again | Thorn Labyrinth | The brambles stay burned once the west door is free. |
+
+## Fourth playtest by Owen, 2026-12-21
+
+Played on commit `7ee452f`. Praised: the sporecaps, the Everroot fight, and the look of the details. "That needs a revamp for the ages": the Sanctum was much too easy and too straight.
+
+Owen wants to design dungeons on a shared whiteboard from now on. The Elder Sanctum map is the first one.
+
+| Problem | Where | Status |
+|---|---|---|
+| The enemy past the Memorial Steps cannot be beaten. | Court of Thorns | Fixed in code, replay to confirm. It hit everything within 75 pixels with no warning. Every hidden dungeon had the same fault. A ring now shows the exact ground, and it can be left in time. The lantern works there. |
+| Rootlings lock you in. | Deepwood, Elder Sanctum | Fixed in code, replay to confirm. The game kept the hero 20 pixels from a foe that was still under the ground. The warning now lasts 1.1 seconds. |
+| Sleep starts at the sign. | Every inn | Fixed in code, replay to confirm. Walk into the door and the innkeeper asks. In Elderhollow the sign stands behind the barrels. |
+| The eyes in the tree should be more sinister. | Deepwood | Changed, replay to confirm. |
+| The Relic of Spring says nothing. | Inventory | Changed, replay to confirm. It gives a heart back for each room you clear. |
+| Only one boon at a time. More room for tools and boons. The text box belongs below the object. | Inventory | Changed, replay to confirm. |
+| It is unclear how to use the Ember Lantern. It does not take 6 seconds. | Elder Sanctum | Fixed in code, replay to confirm. It took 2.8 seconds in the knight's room. The key and the action now show beside the lantern. |
+| The last brambles are hard to burn. | Thorn Labyrinth | Fixed in code, replay to confirm. |
+| Enemies stand on the bookshelves. | Archive | Fixed in code, replay to confirm. They stood behind the shelves but were drawn in front. |
+| Quest notes are disorganized. | Journal | Changed, replay to confirm. Pages: Next step, Places, Dangers, Mysteries, My story, then people. |
+| Bigger poison cloud. Tougher enemies. The miniboss falls too fast. | Elder Sanctum | Changed, replay to confirm. Three hits for a regular foe. The knight has 7 life in place of 4, Sylvaran 11 in place of 8. |
+| The projectile in the Everroot fight is confusing. | Crown of Roots | Changed, replay to confirm. A short line says what to do in the first turns. |
+| Too few rooms, too symmetrical, no secrets. No way to teleport out. | Elder Sanctum | Changed, replay to confirm. 15 rooms in place of 9, two hidden rooms, a hidden weapon, and a light that leads out. |
+| It is unclear where the Court of Thorns lets you out. | Court of Thorns | Fixed in code, replay to confirm. The stair leads straight in and out. A sign names the place outside. |
+
+### Watch in the next playtest
+
+| Look for | Where | Why |
+|---|---|---|
+| The knight may now take too long | Western Shrine | He heals once every seven seconds if no light falls on him. |
+| The Briar Blade may make the Foundry too easy | Hunter's Rest | It does 2.5 damage where the warrior sword does 2. |
+| The hidden walls may be too easy or too hard to notice | Root Gallery, Hanging Gardens | The dry roots have the colour of the brambles. The carved stone gives a hint. |

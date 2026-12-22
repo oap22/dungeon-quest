@@ -56,7 +56,12 @@ public partial class Room
         });
         if(area=="crossroads")Stand(214,()=>Signpost(361-cx,214-cy,"Weald","Peaks",visit.ClosedPass));
         if(area=="ironhaven")Stand(215,()=>Anvil(500-cx,215-cy));
-        if(district.Settlement)Stand(214,()=>InnSign(357-cx,214-cy));
+        if(area=="elderhollow")Stand(196,()=>{
+            // The post stands behind the barrels, so draw them again in front of it.
+            InnSign(313-cx,200-cy);
+            frame.BlitRect(landscape,new(286,186,52,24),new(286-cx,186-cy));
+        });
+        else if(district.Settlement)Stand(214,()=>InnSign(357-cx,214-cy));
         if(area=="greyhold"){
             Stand(286,()=>Person("Hilda","15",312,286));
             Stand(211,()=>Person("Oren","03",454,211));

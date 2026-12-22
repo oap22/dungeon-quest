@@ -22,11 +22,29 @@ public partial class Room
             frame.Glow(x,y-30,30,24,Canvas.Ink("ffb04c"),.34f);
             Oval(x,y-27,4,5+flame/2,"e8692c");Oval(x,y-27,3,3,"ffc862");Box(x-1,y-28,2,3,"fffbe0");
         }
-        foreach(var foe in visit.Hero.Fight.Foes){
+        if(visit.Challenge is not SecretTrial trial)return;
+        var foes=visit.Hero.Fight.Foes;
+        // The ring lies on the exact ground that the blow will hit. It fills up, then it lands.
+        for(int i=0;i<foes.Length;i++)if(foes[i].Life>0 && trial.Warning(i) is >0 and var full){
+            var mark=trial.Mark(i);
+            string tone=foes[i].Attack>SecretTrial.Settled?"ffb950":clock%.12f<.06f?"fffbe0":"ff6a3c";
+            Ring(mark,trial.Reach,"481833");Ring(mark,trial.Reach-1,tone);Ring(mark,trial.Reach*full,tone);
+        }
+        for(int i=0;i<foes.Length;i++){
+            var foe=foes[i];
             if(foe.Life<=0)continue;
             int x=(int)foe.Enemy.X,y=(int)foe.Enemy.Y;
-            if(foe.Attack is >0 and <.9f)Ring(foe.Enemy,75,"ff9654");
-            Sentinel(x,y,hue,foe.Flash>0,visit.Chamber.Gear!="",foe.Attack<.5f);
+            Sentinel(x,y,hue,foe.Flash>0,visit.Chamber.Gear!="",trial.Striking(i));
+            if(trial.Dazed(i))Stunned(x,y-44);
+        }
+    }
+    // Dazed: three sparks circle the head.
+    void Stunned(int x,int y)
+    {
+        for(int i=0;i<3;i++){
+            float turn=clock*6+i*MathF.Tau/3;
+            int a=(int)(x+11*MathF.Cos(turn)),b=y+(int)(4*MathF.Sin(turn));
+            Box(a-2,b-1,5,3,"5a3428");Box(a-1,b-2,3,5,"5a3428");Box(a-1,b,3,1,"ffe482");Box(a,b-1,1,3,"fffbe0");
         }
     }
 }

@@ -39,7 +39,7 @@ public sealed partial class Visit
             if(hidden!="")return hidden;
             bool Near(float x,float y,float r=35)=>Vector2.Distance(Feet,new(x,y))<=r;
             if(Progress.Area=="elderhollow" && Near(497,225))return "Elowen";
-            if(Current?.Settlement==true && Near(346,213,37))return "Inn";
+            if(Current?.Settlement==true && Vector2.Distance(Feet,InnGate(Progress.Area))<17)return "Inn";
             if(InShop){
                 if(Feet.Y>=211 && Math.Abs(Feet.X-240)<27)return "Door";
                 if(Map==Place.Store && Near(240,StoreFront,25))return "Oswin";
@@ -333,8 +333,8 @@ public sealed partial class Visit
             SecretUse(ref handled);
             if(handled)return;
         }
-        if(talk && Target=="Inn"){
-            RestTillMorning();
+        if(Target=="Inn" && (talk || input.Y<-.5f && Math.Abs(input.X)<.5f && Feet.Y<=InnGate(Progress.Area).Y && Math.Abs(Feet.X-InnGate(Progress.Area).X)<13)){
+            AskRest();
             return;
         }
         if(BridgeReady){Next(Beat.Lowering);return;}

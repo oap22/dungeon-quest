@@ -190,6 +190,7 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
                     var wild=pack.Pack[Array.IndexOf(battle.Foes,foe)];
                     var dust=pack.Clouds.Find(c=>Vector2.Distance(c.At,Feet)<c.Radius+8);
                     hit=!wild.Buried;
+                    if(wild.Buried && !wild.Warning && Vector2.Distance(foe.Enemy,Feet)<30)goal=Feet;
                     if(dust!=null){goal=Game.Ground(Feet+Wilds.Unit(Feet-dust.At)*40);hit=false;}
                     else if(wild.Buried && wild.Warning && Vector2.Distance(foe.Enemy,Feet)<34){goal=Game.Ground(Feet+Wilds.Unit(Feet-foe.Enemy)*40);hit=false;}
                     else if(trial.Maze(Feet) is Vector2 way && !Game.ClearWay(Feet,foe.Enemy)){goal=way;hit=false;}
@@ -221,11 +222,16 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
 
     void Rest()
     {
-        Walk(410,260);Walk(346,219);
+        var gate=Visit.InnGate(P.Area);
+        Walk(410,260);Walk(gate.X,gate.Y);
         View("inn");
         Check(Game.Target=="Inn","inn sign");
         int day=P.Day;
         string area=P.Area;
+        // Walking into the door asks. The first answer goes to bed.
+        for(int i=0;i<30 && Game.Line=="";i++)Tick(-Vector2.UnitY);
+        Check(Game.Speaker=="Innkeeper","inn door opens");
+        capture(Game,area+"-innkeeper");
         Tick(talk:true);
         Check(Game.Scene==Visit.Beat.Sleep,"rest");
         for(int i=0;i<100;i++)Tick();
@@ -245,14 +251,42 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
     void Grove()
     {
         Equip("rusty-sword");
-        Route("NN");Claim();
+        Door('N');Door('E');Win();Hoard();Door('W');
+        Door('N');Claim();
         Door('N');Claim();Hoard();
         Door('W');Win();Claim();
-        Door('W');Win();Claim();
-        Route("EEE");Win();Claim();
+        Door('W');Win();
+        Wall("grove/11",new(26,145));Door('W');Claim();
+        Check(Game.Gear.Slots.Contains("briar"),"secret weapon");
+        Door('E');Door('N');Win();Claim();
+        Route("SEEE");Win();Claim();
+        Door('N');Win();
         Door('E');Win();Claim();
-        Route("WWN");Win();Claim();
-        Route("SSSSSSS");
+        Wall("grove/13",new(240,250));Door('S');Hoard();
+        Route("NWSW");
+        Door('N');Win();
+        Door('N');Win();Claim();
+        // The light where the relic lay leads straight out.
+        Walk(Game.Reach.X,Game.Reach.Y);
+        View("way-out");
+        Check(Game.Target=="Step into the light","way out");
+        Tick(talk:true);Finish();
+        Check(P.Area=="grove","back on the road");
+        Route("SS");
+    }
+    /// <summary>A hidden room cannot be entered or seen on the chart before its wall burns.</summary>
+    void Wall(string room,Vector2 stand)
+    {
+        Check(!Game.PassageOpen(room) && Game.Chart().Rooms.All(r=>!r.Secret || r.Visited),"secret is out: "+room);
+        Walk(stand.X,stand.Y);
+        View("dry-wall");
+        Check(Game.Target=="Burn the dry roots","dry wall prompt "+Game.Target);
+        Tick(talk:true);
+        for(int i=0;i<25;i++)Tick();
+        View("wall-burns");
+        Check(Game.PassageOpen(room),"wall stays shut "+room);
+        for(int i=0;i<80;i++)Tick();
+        Game=Visit.Resume(Game.Save());
     }
     void Foundry()
     {

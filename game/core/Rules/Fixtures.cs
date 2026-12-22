@@ -61,7 +61,7 @@ public sealed partial class Visit
     internal int Burnt=>burnt.Count;
     /// <summary>Brambles across a passage that the lantern can reach from here.</summary>
     internal Fitting BrambleNear=>Chamber==null || !Has("Ember Lantern")?null:
-        Fittings.FirstOrDefault(f=>f.Kind=="bramble" && f.Body.Holds(Feet,26));
+        Fittings.FirstOrDefault(f=>f.Kind=="bramble" && f.Body.Holds(Feet,38));
     internal bool Burn(Fitting bramble)=>burnt.Add(bramble);
 
     const float Berth=5;

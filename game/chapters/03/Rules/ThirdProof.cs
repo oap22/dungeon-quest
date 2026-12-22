@@ -90,7 +90,7 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
     void Claim(){Walk(Game.Reach.X,Game.Reach.Y);Need(Game.Chamber!=null,"left dungeon");string reward=Game.Chamber.Gear;Tick(use:true);if(Game.Chamber.Guardian!="")capture?.Invoke(Game,"Restored-"+Game.Chamber.Guardian);Need(Game.Has(Game.Chamber.Object),"pickup "+Game.Chamber.Object);Finish();Game=Visit.Resume(Game.Save());}
     // The run that traded with Oswin carries the warrior pair.
     void Equip(string item){if(P.Traded && item.StartsWith("rusty-"))item=item[6..];int slot=Array.IndexOf(Game.Gear.Slots,item);if(slot<0||slot>=Inventory.BagSize)return;if(Inventory.TwoHanded(item)&&Game.Gear.Item(21)!="")Game.Gear.Equip(21);Game.Gear.Equip(slot);}
-    void Rest(){capture?.Invoke(Game,P.Area);Walk(346,219);Need(Game.Target=="Inn","inn");int day=P.Day;Tick(use:true);Finish();Need(P.Day==day+1 && Game.Hero.Hearts==StreetRun.MaxHearts && Game.Current.Open(Game.Feet),"a night at the inn");}
+    void Rest(){capture?.Invoke(Game,P.Area);var gate=Visit.InnGate(P.Area);Walk(gate.X,gate.Y);Need(Game.Target=="Inn","inn");int day=P.Day;Tick(use:true);Need(Game.Speaker=="Innkeeper","innkeeper");Tick(use:true);Finish();Need(P.Day==day+1 && Game.Hero.Hearts==StreetRun.MaxHearts && Game.Current.Open(Game.Feet),"a night at the inn");}
     void Fight()
     {
         Equip("rusty-sword");Equip("rusty-shield");

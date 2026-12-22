@@ -534,9 +534,9 @@ sealed class Outfit
                         if (along is 3 or 4 && edge <= 1) color = along == 4 ? "9affee" : "167693";
                     }
                     string blade = worn.Weapon switch { "winter"=>"95dfff", "saber"=>"8ffff0", "rapier"=>"fff1bd",
-                        "thornlash"=>"82d275", "fang"=>"c7f3ed", "sting"=>"b9db58", "starfall"=>"c4adff",
+                        "thornlash"=>"82d275", "briar"=>"a8dc8c", "fang"=>"c7f3ed", "sting"=>"b9db58", "starfall"=>"c4adff",
                         "dawnbringer"=>"ffe178", "crescent"=>"ffb37c", "trident"=>"55dcf3", "maul"=>"c9d8e0", _=>"d7eef5" };
-                    if (along is >= 15 and <= 18 && edge <= 2 && worn.Weapon is "winter" or "saber" or "rapier" or "thornlash" or "fang" or "sting" or "dawnbringer")
+                    if (along is >= 15 and <= 18 && edge <= 2 && worn.Weapon is "winter" or "saber" or "rapier" or "thornlash" or "briar" or "fang" or "sting" or "dawnbringer")
                         color = edge==0?blade:edge==1?"211622":color;
                     if (worn.Weapon == "trident" && along is 16 or 17 && edge <= 3) color=edge==2?"211622":blade;
                     if (worn.Weapon == "starfall" && along is 14 or 15 && edge <= 4) color=edge==4?"211622":blade;

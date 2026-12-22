@@ -74,7 +74,7 @@ public sealed class Inventory
     }
 
     // Stable order regardless of where the player moved an item in the bag.
-    static readonly string[] WeaponOrder = { "sword", "axe", "rusty-sword", "hammer", "trident", "crescent", "winter",
+    static readonly string[] WeaponOrder = { "sword", "briar", "axe", "rusty-sword", "hammer", "trident", "crescent", "winter",
         "saber", "rapier", "thornlash", "maul", "fang", "sting", "starfall", "dawnbringer" };
 
     public bool CycleWeapon(int direction)
@@ -152,6 +152,7 @@ public sealed class Inventory
         ["rusty-sword"] = Blade("rusty-sword", "Rusty sword", "Pitted edge."),
         ["rusty-shield"] = Guard("Rusty shield", "1/2", Bolt.RustyDamage),
         ["sword"] = Blade("sword", "Warrior sword", "Sharp and well balanced."),
+        ["briar"] = Blade("briar", "Briar Blade", "A little longer than a sword."),
         ["axe"] = Blade("axe", "Axe", "Slow, broad swing."),
         ["shield"] = Guard("Warrior shield", "7/8", Bolt.OakDamage),
         ["buckler"] = Guard("Buckler", "3/4", Bolt.BucklerDamage),

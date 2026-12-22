@@ -129,6 +129,7 @@ public sealed partial class Visit
         if(Speaker=="Forge"){Smith(index);return;}
         if(Speaker=="Memory"){PickMemory(index);return;}
         if(Speaker=="Elowen"){TradeBottle(index);return;}
+        if(Speaker=="Innkeeper"){AnswerInn(index);return;}
         if(Map==Place.Store){
             if(index==2){Advance();return;}
             if(index==0 && CanTrade)OfferTrade();

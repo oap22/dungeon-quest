@@ -196,6 +196,7 @@ public static class ItemIcons
         ["winter"] = ["f4ffff", "a6e4ff", "5b9fd8", "36609c"],
         ["saber"] = ["f2ffff", "9deee6", "4fa9b5", "2d6684"],
         ["rapier"] = ["fffff2", "e6dcc0", "a79b94", "655f72"],
+        ["briar"] = ["f0ffd8", "a8dc8c", "4c9a68", "2a5a4a"],
         ["thornlash"] = ["d3f58f", "7fc961", "3f8a4c", "245540"],
         ["maul"] = ["dbe6ea", "93a5b4", "566477", "333a50"],
         ["fang"] = ["f2fffa", "aee0d6", "639ba4", "3a6076"],

@@ -125,13 +125,16 @@ public sealed partial class Visit
                 else if(Fallen>=6)Tell("So few of them left standing. The ground breathes easier. Can you hear it?",
                     "They all thank you. Has any of them slept?",
                     "A guard who faces the road keeps you out. What does a guard do when he faces the door?");
-                else if(GroveFreed)Tell("The old root let go. I felt it, under me.",
-                    "So green up there now. So loose down here.",
-                    "Seven of them, once, in a ring. Nobody remembers which way they were facing.");
-                else Tell("Little traveller. You smell of mill water.",
-                    "The stag lay down for you. Did you ask what he was standing in front of?",
-                    "Go north, then. The old root is holding on so very tightly.",
-                    "I wonder what he would drop, if he let go.");
+                else if(GroveFreed)Tell("You cut him down. He was holding something, you know. He held it for a very long time.",
+                    "They thanked you, didn't they? They always do. At first.",
+                    "It rained harder that night. Did nobody tell you?",
+                    "You are not very good at this, are you? You break every lock and call it help.",
+                    "Seven of them, once, in a ring. Ask yourself which way they were facing.");
+                else Tell("There you are. I heard the stag fall. Did it feel like a good deed?",
+                    "He was standing in front of something. You did not look behind him. Why not?",
+                    "What are you doing here, little traveller? No. What do you THINK you are doing?",
+                    "Someone sends you, and you go. Did you ask him why he does not go himself?",
+                    "North, then. The old root is holding on so very tightly. Pull. See what comes up.");
                 break;
             default:return false;
         }
@@ -164,34 +167,55 @@ public sealed partial class Visit
         "armory"=>Progress.Victories.Contains("Caelan") || Progress.Victories.Length==7,
         _=>false};
 
-    /// <summary>What the people of the Weald said, for the journal. Landmarks only.</summary>
-    internal string[] WealdNotes()
+    bool HeardFrom(string who)=>Progress.Asked.Contains(who);
+    /// <summary>What the people of the Weald and the Trade Road said about their places. Landmarks only.</summary>
+    string[] PlaceNotes()
     {
         var notes=new List<string>();
-        bool Heard(string who)=>Progress.Asked.Contains(who);
         if(!GroveFreed){
-            if(Heard("Rowan") || Heard("Bryn") || Heard("Maud"))notes.Add("The roots spread from the Silent Grove, north of the Deepwood, past two stone pillars.");
-            if(Heard("Rowan") || Heard("Tobin"))notes.Add("Tobin planted an oak sapling in the Deepwood, north of Elderhollow. Rowan watches over it.");
-            if(Heard("Hesper"))notes.Add("Hesper's family lost their house to the roots. Tobin ran ahead to Elderhollow, west of Mossroad.");
-            if(Heard("Corin"))notes.Add("Wolves hunt on Mossroad. They circle, then jump. Step aside, then hit them while they rest.");
-            if(Heard("Wil"))notes.Add("Rootlings hide under moving dirt. Step back when the ground cracks. Hit them when they come up.");
-            if(Heard("Perrin"))notes.Add("Sporecaps let out poison dust, and more when they fall. Get away from the dust fast.");
-            if(Heard("Marta"))notes.Add("Elowen sells potions in Elderhollow, by the red bottles.");
-            if(Heard("Wren"))notes.Add("The birds left the Weald when the roots came.");
-        }else if(Array.Exists(Wayfarers,w=>w.Area!="crossroads" && Heard(w.Name)) || Heard("Rowan"))notes.Add("Tobin's oak has a leaf. His family is going home.");
+            if(HeardFrom("Rowan") || HeardFrom("Bryn") || HeardFrom("Maud"))notes.Add("The roots spread from the Silent Grove, north of the Deepwood, past two stone pillars.");
+            if(HeardFrom("Rowan") || HeardFrom("Tobin"))notes.Add("Tobin planted an oak sapling in the Deepwood, north of Elderhollow. Rowan watches over it.");
+            if(HeardFrom("Hesper"))notes.Add("Hesper's family lost their house to the roots. Tobin ran ahead to Elderhollow, west of Mossroad.");
+            if(HeardFrom("Marta"))notes.Add("Elowen sells potions in Elderhollow, by the red bottles.");
+        }else if(Array.Exists(Wayfarers,w=>w.Area!="crossroads" && HeardFrom(w.Name)) || HeardFrom("Rowan"))notes.Add("Tobin's oak has a leaf. His family is going home.");
         if(Progress.SecondDream){
-            if(Heard(Slide) || Heard("Garrick"))notes.Add("The rockslide is cleared. The north road runs on to the old junction.");
+            if(HeardFrom(Slide) || HeardFrom("Garrick"))notes.Add("The rockslide is cleared. The north road runs on to the old junction.");
         }else{
-            if(Heard("Garrick"))notes.Add(GroveFreed && MinesCooled?"Miners and woodcutters are digging out the slide. Bram keeps a bed for me in Willowbrook.":
+            if(HeardFrom("Garrick"))notes.Add(GroveFreed && MinesCooled?"Miners and woodcutters are digging out the slide. Bram keeps a bed for me in Willowbrook.":
                 GroveFreed?"Wagons leave the Weald again. Ironhaven, over the eastern pass, is still silent.":
                 MinesCooled?"Ore comes down from Ironhaven again. The Weald, to the west, is still silent.":
                 "Garrick says both the Weald, to the west, and Ironhaven, over the eastern pass, sent for help.");
-            if(Heard(Slide) || Heard("Garrick"))notes.Add("A rockslide shuts the north road. It needs a whole crew to clear it.");
+            if(HeardFrom(Slide) || HeardFrom("Garrick"))notes.Add("A rockslide shuts the north road. It needs a whole crew to clear it.");
         }
-        if(Heard(Eyes) && !Progress.Blessed)notes.Add(GroveFreed?"The hollow tree asked which way the seven were facing.":"The hollow tree asked what the stag was standing in front of.");
-        foreach(var (door,seal) in Seals)if(Heard(door) && !Progress.Visited.Contains(door))
+        return notes.ToArray();
+    }
+    /// <summary>How to beat what waits on the roads.</summary>
+    string[] DangerNotes()
+    {
+        var notes=new List<string>();
+        if(GroveFreed)return notes.ToArray();
+        if(HeardFrom("Corin"))notes.Add("Wolves circle, then jump. Step aside, then hit them while they rest.");
+        if(HeardFrom("Wil"))notes.Add("Rootlings hide under moving dirt. Step back when the ground cracks. Hit them when they come up.");
+        if(HeardFrom("Perrin"))notes.Add("Sporecaps let out poison dust, and more when they fall. Get away from the dust fast.");
+        return notes.ToArray();
+    }
+    string[] MysteryNotes()
+    {
+        var notes=new List<string>();
+        if(HeardFrom("Wren") && !GroveFreed)notes.Add("The birds left the Weald when the roots came.");
+        if(HeardFrom(Eyes) && !Progress.Blessed)notes.Add(GroveFreed?"The hollow tree asked which way the seven were facing.":"The hollow tree asked what the stag was standing in front of.");
+        foreach(var (door,seal) in Seals)if(HeardFrom(door) && !Progress.Visited.Contains(door+"/0"))
             notes.Add(SecretReady(door)?seal.Note.Split(". ")[0].TrimEnd('.')+". I think I can open it now.":seal.Note);
         return notes.ToArray();
+    }
+    internal string[] WealdNotes()=>PlaceNotes().Concat(DangerNotes()).Concat(MysteryNotes()).ToArray();
+    /// <summary>The journal, sorted by what the reader looks for. Empty pages stay out.</summary>
+    internal (string Name,string[] Lines)[] Topics()
+    {
+        bool aim=Goal.Note is {Length:>0};
+        return new (string Name,string[] Lines)[]{
+            ("Next step",aim?new[]{Goal.Note}:Array.Empty<string>()),("Places",PlaceNotes()),("Dangers",DangerNotes()),
+            ("Mysteries",MysteryNotes()),("My story",Notes.Skip(aim?1:0).ToArray())}.Where(t=>t.Lines.Length>0).ToArray();
     }
     void ValidateWeald()
     {

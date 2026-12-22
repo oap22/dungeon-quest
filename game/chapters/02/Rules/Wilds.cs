@@ -13,6 +13,8 @@ internal sealed class Wild(string kind,Foe body)
     internal Vector2 Aim=Vector2.UnitX,Target=body.Enemy;
     internal float Rest=.5f,Daze,Above;
     internal bool Buried=kind=="Rootling",Fell;
+    /// <summary>Where the countdown starts. A rootling gives a full second to step away.</summary>
+    internal float Lead=>Kind=="Rootling"?Wilds.Strike+1.1f:Wilds.Windup;
     internal bool Warning=>Body.Attack>Wilds.Strike;
     internal bool Striking=>Body.Attack is >Wilds.Spent and <=Wilds.Strike;
 }
@@ -29,7 +31,7 @@ internal sealed class Dust(Vector2 at,float radius,float seconds)
 internal sealed class Wilds
 {
     internal const float Windup=2.4f,Strike=1.65f,Spent=1.15f;
-    internal const float DeathCloud=32,PuffCloud=38,BurstReach=25;
+    internal const float DeathCloud=46,PuffCloud=56,BurstReach=25;
     internal readonly Wild[] Pack;
     internal readonly List<Dust> Clouds=new();
     readonly Visit world;
@@ -67,6 +69,7 @@ internal sealed class Wilds
     {
         foreach(var one in Pack){
             var f=one.Body;
+            f.Below=one.Buried;
             f.Flash=Math.Max(0,f.Flash-dt);
             f.SlowTime=Math.Max(0,f.SlowTime-dt);
             if(f.Life>0 && !one.Buried)blade(f);
@@ -151,7 +154,7 @@ internal sealed class Wilds
         }
         if(one.Buried){
             if(far>150)return;
-            if(far<18 && one.Rest<=0 && !Taken(one)){one.Target=f.Enemy;f.Attack=Windup;}
+            if(far<18 && one.Rest<=0 && !Taken(one)){one.Target=f.Enemy;f.Attack=one.Lead;}
             else if(far>=14){
                 // Under a hall it digs straight on, below hedges and walls.
                 if(rise!=null)f.Enemy=Visit.FloorPoint(f.Enemy+one.Aim*dt*74);
@@ -176,7 +179,7 @@ internal sealed class Wilds
             f.Attack=Math.Max(0,old-dt);
             if(old>Strike && f.Attack<=Strike)Clouds.Add(new(f.Enemy,PuffCloud,2.4f));
             if(f.Attack<=0)one.Rest=1.1f;
-        }else if(far<44 && one.Rest<=0 && !Taken(one))f.Attack=Windup;
+        }else if(far<50 && one.Rest<=0 && !Taken(one))f.Attack=Windup;
         else if(far is <170 and >30)Walk(one,steer(f.Enemy,hero.Feet),dt*30);
     }
 
