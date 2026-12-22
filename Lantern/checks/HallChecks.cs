@@ -68,6 +68,8 @@ static class HallChecks
         Require(Visit.UnnamedObjects().Length==0,"silent objects "+string.Join(", ",Visit.UnnamedObjects()));
         Trade();Stacks();Lantern();Arrows();Drops();Chests();Solids();
         Console.WriteLine("PASS named finds, trade, stacks, lantern recharge, drops, gold chests and solid hall objects");
+        var (fights,puzzles)=Visit.ProveRooms(Start().ToJsonString());
+        Console.WriteLine($"PASS {fights} fights lock their doors, {puzzles} puzzles stay open, deaths clear drops, only minibosses stay beaten");
     }
 
     static void Trade()

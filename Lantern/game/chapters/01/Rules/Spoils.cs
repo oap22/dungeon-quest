@@ -64,6 +64,8 @@ public sealed partial class Visit
         bool regular=Chamber.Guardian=="" && !Memory;
         var standing=foes.Select(foe=>foe.Life>0).ToArray();
         Hero.Step(input,false,dt,Gear);
+        // A beaten miniboss takes its minions along.
+        if(Led && foes.Length>1 && standing[0] && foes[0].Life<=0)foreach(var minion in foes)minion.Life=0;
         // Some fights leave a sure heart of their own.
         if(!regular || heart!=null)return;
         for(int i=0;i<Math.Min(foes.Length,MostFoes);i++)

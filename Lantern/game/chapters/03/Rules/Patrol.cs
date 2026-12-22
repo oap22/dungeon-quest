@@ -23,6 +23,7 @@ public sealed partial class Visit
         Progress.Health=Hero.Hearts;
         if(Hero.Hearts<=0){
             Progress.Deaths++;
+            LoseDrops();
             RestAtInn();
             Revival=3;
             if(Progress.LastInn=="home")Transfer(Place.Inn,new(240,312),"n");

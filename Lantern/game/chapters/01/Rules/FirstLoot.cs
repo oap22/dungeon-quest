@@ -39,6 +39,8 @@ public sealed partial class Visit
         var foes=Hero.Fight.Foes;
         for(int i=0;i<foes.Length;i++)if(foes[i].Life>0)alive|=1<<i;
         Hero.Step(input,false,dt,Gear);
+        // Mudbell's crabs fall with it.
+        if(group==20 && (alive&1)!=0 && foes[0].Life<=0)foreach(var crab in foes)crab.Life=0;
         for(int i=Fragments.Count-1;i>=0;i--){
             var (at,time,room)=Fragments[i];
             if(time<=dt)Fragments.RemoveAt(i);

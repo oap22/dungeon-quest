@@ -136,9 +136,9 @@ public sealed class MillRoute
             if(X<=36 && Math.Abs(Y-151)<28 && input.X<-.3f)Enter(1,403,151);
             return;
         }
-        if(!cleared && Room is 3 or 5)return;
+        if(!cleared)return;
         if(Math.Abs(X-240)>=23)return;
-        if(Y<=85 && input.Y<-.3f && (cleared || Room==2) && Room<5)Enter(Room+1,240,208);
+        if(Y<=85 && input.Y<-.3f && Room<5)Enter(Room+1,240,208);
         if(Y>=221 && input.Y>.3f){
             if(Room>=3)Enter(Room-1,240,99);
             else Enter(1,358,106);

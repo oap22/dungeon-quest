@@ -74,10 +74,9 @@ public sealed partial class Visit
         };
         if(Mill.Room==5)Shrine=new Sanctuary(battle,AldrenFallen && !Memory);
         else if(battle!=null){
-            if(Mill.Room==2 && Progress.Mudbell)battle.Foes[0].Life=0;
             if(Mill.Room==3)battle.FlightSeed=471;
             if(Mill.Room==4)battle.Pattern=Rootlings;
-            if(Mill.Room==2?Progress.VaultClear:Mill.Room==3?Progress.GalleryClear:Progress.RootsClear)
+            if(Mill.Room==2?Progress.Mudbell:Mill.Room==3?Progress.GalleryClear:Progress.RootsClear)
                 foreach(var foe in battle.Foes)foe.Life=0;
         }
         var start=new Vector2(Mill.X,Mill.Y);
@@ -151,7 +150,10 @@ public sealed partial class Visit
         Progress.Health=Hero.Hearts;
         if(Hero.Hearts==0){
             Progress.Deaths++;
-            Progress.VaultClear=Progress.RootsClear=false;
+            LoseDrops();
+            // The vault stays empty once Mudbell is beaten. The Rootlings come back.
+            Progress.VaultClear=Progress.Mudbell;
+            Progress.RootsClear=false;
             Hero.ChangeHealth(StreetRun.MaxHearts);
             Progress.Health=Hero.Hearts;
             Revival=4.5f;

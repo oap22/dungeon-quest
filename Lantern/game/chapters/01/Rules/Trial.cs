@@ -9,6 +9,8 @@ internal abstract class Trial(Visit visit)
     internal readonly int Rank=visit.MemoryRank>=0?visit.MemoryRank:visit.Progress.Victories.Length;
     internal virtual string Prompt=>"";
     internal virtual bool Sealed=>false;
+    /// <summary>A puzzle, or a foe who still only talks. The traveller may leave.</summary>
+    internal virtual bool Peaceful=>false;
     internal virtual bool Allows(Visit.Hall next)=>true;
     internal virtual bool SignatureAllowed(Foe foe)=>foe.Enemy.X>=0 && Species!=World.Chamber.Guardian;
     internal virtual void Collected(){}

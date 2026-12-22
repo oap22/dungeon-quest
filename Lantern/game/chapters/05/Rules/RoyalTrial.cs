@@ -38,6 +38,7 @@ internal sealed class RoyalTrial(Visit visit):Trial(visit)
         return true;
     }
 
+    internal override bool Peaceful=>Circuit || King && Phase==0;
     internal override bool Allows(Visit.Hall next)=>!King || Phase==0 || Battle.Cleared;
     internal override bool SignatureAllowed(Foe foe)=>!King && !Circuit && (Species!="Castellan" || foe!=Battle.Foes[0] || Battle.Foes.Skip(1).All(f=>f.Life<=0));
     internal override void Collected()
