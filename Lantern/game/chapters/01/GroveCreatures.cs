@@ -199,12 +199,13 @@ public partial class Room
         float rear=phase==Sanctuary.Move.Rear?Math.Clamp(s.Time*5,0,1)*Math.Clamp((1.1f-s.Time)*4,0,1):0;
         int pose=phase switch {
             Sanctuary.Move.Charge=>Bestiary.Gallop+(int)(clock*14)%6,
+            Sanctuary.Move.Prowl=>Bestiary.Gallop+(int)(clock*9)%6,
             Sanctuary.Move.Rear when rear>.1f=>Bestiary.Rear+(int)Math.Ceiling(rear*4),
             Sanctuary.Move.Stunned=>Bestiary.Stunned,
             Sanctuary.Move.Scrape=>Bestiary.Scrape+(int)(s.Time*9)%4,
             _=>bow>0?Bestiary.Bow+(int)MathF.Round(5*MathF.Sin(Math.Min(1,bow*1.15f)*MathF.PI/2)):(int)(clock*5)%8};
         // Hold one side through a charge so the body cannot flip mid stride.
-        if(phase is Sanctuary.Move.Scrape or Sanctuary.Move.Charge){if(Math.Abs(s.Direction.X)>.05f)stagSide=Math.Sign(s.Direction.X);}
+        if(phase is Sanctuary.Move.Scrape or Sanctuary.Move.Charge or Sanctuary.Move.Prowl){if(Math.Abs(s.Direction.X)>.05f)stagSide=Math.Sign(s.Direction.X);}
         else if(!free && phase!=Sanctuary.Move.Stunned && Math.Abs(visit.Feet.X-p.X)>10)stagSide=visit.Feet.X>p.X?1:-1;
         Beast(free?"Aldren Free":"Aldren",s.Stag,new(pose),stagSide,0,false);
         // A pillar nearer to the viewer covers the stag.

@@ -25,6 +25,7 @@ CampaignSaveChecks.Run();
 SecretChecks.Run();
 WealdChecks.Run();
 MillChecks.Run();
+StagChecks.Run();
 ThirdChecks.Run();
 HallChecks.Run();
 void Check(bool ok) { if (!ok) throw new Exception("Movement check failed"); }
