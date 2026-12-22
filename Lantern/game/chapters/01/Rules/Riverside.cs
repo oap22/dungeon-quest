@@ -7,12 +7,19 @@ public sealed partial class Visit
     internal static float RiverCenter(float y)=>240+66*MathF.Sin(y/157)+25*MathF.Sin(y/79);
     internal static Vector2 RiverPoint(float y)=>new(RiverCenter(y),y);
     internal static bool Footbridge(float y)=>y is >=636 and <=752;
+    // The bank curves away where the side stream meets the river.
+    internal static float StreamMouth(float y)
+    {
+        const float radius=30;
+        float inside=radius-Math.Max(636-y,y-752);
+        return inside<=0 || Footbridge(y)?0:radius-MathF.Sqrt(Math.Max(0,radius*radius-inside*inside));
+    }
     internal static Vector2 RiverBounds(Vector2 p)
     {
         float y=Math.Clamp(p.Y,0,RiverLength);
         float x=RiverCenter(y);
         float span=Footbridge(y)?33:105;
-        float right=y is >=1174 and <=1205?RiverCenter(1190)+151:x+span;
+        float right=y is >=1174 and <=1205?RiverCenter(1190)+151:x+span-StreamMouth(y);
         var point=new Vector2(Math.Clamp(p.X,x-span,right),y);
         if(Math.Abs(y-RiverChest.Y)<12 && Math.Abs(point.X-RiverChest.X)<15)
             point.X=RiverChest.X+(point.X<RiverChest.X?-15:15);

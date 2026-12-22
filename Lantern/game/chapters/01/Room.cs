@@ -22,7 +22,7 @@ public partial class Room : SatchelScreen
     public override void _Ready()
     {
         string root=ProjectSettings.GlobalizePath("res://chapters/01/art/chapter/");
-        foreach (var key in "willowbrook oswin-return oswin keeper room mari hall counter tables hood seats beer fire wave floor snug meadow panel cameo type dark gold exit mantle back trim light feast casks".Split())
+        foreach (var key in "willowbrook keeper hall counter tables hood seats beer fire wave floor snug meadow panel cameo type dark gold exit mantle back trim light feast casks".Split())
             Load(key,root+key+".png");
         foreach(var key in terrain.Concat(new[]{"west","east","shade","yard"}))Load(key,root+key+".png");
         var town=ProjectSettings.GlobalizePath("res://art/");
@@ -38,13 +38,14 @@ public partial class Room : SatchelScreen
         PrepareLeaves("west",new(0,0,200,190));
         PrepareLeaves("east",new(260,0,220,190));
         art["mantle"].Resize(58*24,65*5,Image.Interpolation.Nearest);
-        foreach(var name in new[]{"oswin","oswin-return"})
-            art[name].Resize(420,236,Image.Interpolation.Nearest);
         MeasureFont(); PreparePortraits();
-        screen=ImageTexture.CreateFromImage(frame);
-        AddChild(new Sprite2D{Texture=screen,Centered=false});
+        screen=ShowFrame();
         var proof=OS.GetEnvironment("LANTERN_CHAPTER_TEST");
         saveRoot=ProjectSettings.GlobalizePath("user://");
+        if(OS.GetEnvironment("LANTERN_LOOK") is {Length:>0} look){
+            try{Look(look);}catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
+            return;
+        }
         var restart=OS.GetEnvironment("LANTERN_RESTART_TEST");
         if(restart!="" || proof!="" || OS.GetEnvironment("LANTERN_TITLE_TEST")=="yes"){
             saveRoot=System.IO.Directory.CreateTempSubdirectory("chapter-test-").FullName;
@@ -64,8 +65,13 @@ public partial class Room : SatchelScreen
         im.Convert(Image.Format.Rgba8);
         art[key]=im;
     }
+    // Prompts name the button of the device the player touched last. A plugged-in pad starts first.
+    bool keys=Input.GetConnectedJoypads().Count==0;
+    string ActKey=>keys?"E":"A";
     public override void _Input(InputEvent e)
     {
+        if(e is InputEventKey or InputEventMouseButton)keys=true;
+        else if(e is InputEventJoypadButton or InputEventJoypadMotion {AxisValue:>.5f or <-.5f})keys=false;
         if(e is InputEventJoypadMotion trigger){
             if(trigger.Axis==JoyAxis.TriggerLeft){
                 guardDown=TriggerDown(trigger.AxisValue,guardDown);
@@ -117,7 +123,7 @@ public partial class Room : SatchelScreen
         if(paused){
             AnimateMenu((float)delta);
             Render();
-            screen.Update(frame);
+            screen.Update(frame.Image);
             return;
         }
         int Down(Key a,Key b)=>Input.IsKeyPressed(a)||Input.IsKeyPressed(b)?1:0;
@@ -140,7 +146,7 @@ public partial class Room : SatchelScreen
         morningClock=visit.Progress.Farewell==5?morningClock+dt:0;
         Checkpoint(dt);
         Score();
-        Render(); screen.Update(frame);
+        Render(); screen.Update(frame.Image);
     }
     void StepPlayer(float dt,V move,V aim)
     {
@@ -157,7 +163,19 @@ public partial class Room : SatchelScreen
     void DrawEquipped(int x,int y)
     {
         var (strip,pose)=outfit.Pose(visit.Hero,visit.Gear,idle,jog,clock);
-        frame.BlendRect(strip,new(pose*Outfit.Width,0,Outfit.Width,54),new(x-Outfit.Width/2,y-47));
+        Figure(strip,new(pose*Outfit.Width,0,Outfit.Width,54),x,y);
+        Slash(x,y);
+        DrawNearer();
+    }
+    // Everyone stands in the same light, with a dark contact point at the feet.
+    void Figure(Image sheet,Rect2I cell,int x,int y,bool seated=false)
+    {
+        var at=new Vector2I(x-cell.Size.X/2,y-47);
+        if(!seated){
+            frame.Cast(sheet,cell,at,47);
+            frame.Contact(x,y,9,3,.5f);
+        }
+        frame.BlendRect(sheet,cell,at);
     }
     void Stamp(string key,int x=0,int y=0,Rect2I? crop=null)
     {
@@ -167,11 +185,7 @@ public partial class Room : SatchelScreen
     void Actor(string key,int x,int y,int row=0,int col=-1,bool sitting=false)
     {
         if(col<0)col=(int)(clock*3+x)%12;
-        if(!sitting)for(int i=-3;i<=3;i++){
-            int w=10-Math.Abs(i)*2;
-            frame.FillRect(new Rect2I(x-cx-w,y-cy+i,w*2,1).Intersection(new(0,0,480,270)),new Color("341d22"));
-        }
-        Stamp(key,x-24,y-47,new(col*48,row*54,48,sitting?35:54));
+        Figure(art[key],new(col*48,row*54,48,sitting?35:54),x-cx,y-cy,sitting);
     }
     // Sample the route further back for each successive fold. The trailing
     // edge rounds a corner about half a second after the shoulders.
@@ -186,12 +200,12 @@ public partial class Room : SatchelScreen
             var lag=Visit.Glide(t-.55f*u)-now;
             float wave=MathF.Sin(phase-7*u);
             int x=(int)MathF.Round(now.X+5+lag.X*.73f+u*wave*2)-cx;
-            if(x<0 || x>=480)continue;
+            if(x<View.Left || x>=View.Right)continue;
             int top=(int)MathF.Round(now.Y-32+12*u+lag.Y*.38f+u*wave*3)-cy;
             int len=(int)(26-15*u+3*u*MathF.Sin(phase-10*u));
             for(int j=0;j<len;j++){
                 int y=top+j;
-                if(y<0 || y>=270)continue;
+                if(y<View.Top || y>=View.Bottom)continue;
                 float v=(float)j/len;
                 if(u>.77f+.23f*MathF.Sin(v*8+1)*MathF.Sin(v*8+1))continue;
                 float fold=MathF.Cos(v*15-2*u+.6f*wave);
@@ -222,21 +236,21 @@ public partial class Room : SatchelScreen
         if(t>=1.35f){
             for(int j=-2;j<=2;j++){
                 int w=12-2*Math.Abs(j);
-                var shadow=new Rect2I(x-cx-w,y-cy+j,2*w,1).Intersection(new(0,0,480,270));
-                if(shadow.HasArea())frame.FillRect(shadow,new Color("291c2b"));
+                var shadow=new Rect2I(x-cx-w,y-cy+j,2*w,1);
+                frame.FillRect(shadow,new Color("291c2b"));
             }
             for(int i=0;i<7;i++){
                 float age=(t*1.6f+i*.37f)%1;
                 int px=x-cx+(int)(MathF.Sin(i*7)*12+age*(t<5?22:0));
                 int py=y-cy-3-(int)(age*(t<5?13:27));
-                if(px>=0 && px<480 && py>=0 && py<270)
-                    frame.SetPixel(px,py,frame.GetPixel(px,py).Lerp(new Color("b1baf2"),1-age));
+                frame.Tint(px,py,new Color("b1baf2"),1-age);
             }
         }
         Stamp("mantle",x-29,top,cell);
     }
-    readonly Image curtain=Image.CreateEmpty(480,270,false,Image.Format.Rgba8);
-    partial void DrawSecretEntry();
+    // Interface rows were placed on the old stage. Keep them on the window edge.
+    static int Head(int y)=>y+View.Top;
+    static int Foot(int y)=>y+View.Bottom-270;
     void Render()
     {
         cx=(int)Math.Round(visit.Camera.X); cy=(int)Math.Round(visit.Camera.Y);
@@ -249,7 +263,7 @@ public partial class Room : SatchelScreen
                 Box(x-13,y-10,26,20,"482536");Box(x-12,y-9,24,18,"ffdb91");
                 Stroke(x-8,y+4,x+7,y-5,2,"765034");
                 Box(x+5,y-6,4,4,"ae4134");
-                Box(169,238,142,20,"201724");Label("A / E   View map",188,244,"gold");
+                Prompt("View map",Foot(249));
             }
         }
         else if(visit.Map==Visit.Place.Riverside)DrawRiver();
@@ -257,11 +271,9 @@ public partial class Room : SatchelScreen
         else if(visit.Counter!="")Counter();
         else if(visit.Map==Visit.Place.Inn)Interior();
         else Outdoors(visit.Map==Visit.Place.Bridge);
-        if((!visit.Locked || visit.Map==Visit.Place.Green) && visit.Chamber==null)DrawSecretEntry();
         if(visit.Hero.Fight!=null)DrawSignature();
-        if(visit.Progress.Area is "ironhaven" or "keep/14"){
-            bool town=visit.Progress.Area=="ironhaven";
-            int x=town?500-cx:134,y=town?215-cy:137;
+        if(visit.Map==Visit.Place.Country && visit.Progress.Area=="keep/14"){
+            int x=134,y=137;
             Oval(x,y,21,7,"251d28");Box(x-13,y-19,26,19,"764234");
             Box(x-9,y-22,18,12,"4f5262");Box(x-19,y-27,38,8,"313142");
             Box(x-20,y-29,40,3,"ded8c8");Box(x-11,y-31,19,3,"f27837");
@@ -269,7 +281,9 @@ public partial class Room : SatchelScreen
         DrawNight();
         if(visit.Memory){
             if(visit.EchoWarning)Ring(visit.EchoMark,42,"ff795c");
-            Label("Back / M   Leave memory",18,249,"gold");
+            Box(View.Left+10,Foot(244),Width("Back / M   Leave memory")+16,17,"8a5a35");
+            Box(View.Left+11,Foot(245),Width("Back / M   Leave memory")+14,15,"2a1f30");
+            Label("Back / M   Leave memory",View.Left+18,Foot(249),"gold");
         }
         if(visit.Credits)DrawCredits();
         if(visit.Dreaming)DrawDream();
@@ -278,24 +292,24 @@ public partial class Room : SatchelScreen
         if(paused)DrawMenu();
         else {InteractionPrompt();Dialogue();}
         if(visit.Darkness>0){
-            curtain.Fill(new Color(0,0,0,visit.Darkness));
-            frame.BlendRect(curtain,new(0,0,480,270),Vector2I.Zero);
+            frame.Wash(Colors.Black,visit.Darkness);
         }
     }
     void Interior()
     {
-        foreach(int x in new[]{-480,0,480})Stamp("floor",x,270);
-        Stamp("hall");
-        Stamp("exit",0,270,new(0,0,480,120));
-        Stamp("back");
-        Stamp("casks");
-        Stamp("hall",480,0,new(288,0,192,270));
-        Stamp("casks",480,0,new(288,0,67,115));
-        Stamp("hall",-216,0,new(0,0,216,270));
-        Stamp("fire",-170,50,new((int)(clock*12)%12*40,0,40,32));
-        Stamp("snug",-216,114,new(0,0,216,255));
-        Stamp("fire",46,50,new((int)(clock*12)%12*40,0,40,32));
-        FurnishInn();
+        string dawn=visit.Progress.Blessed?"-dawn":"";
+        foreach(var name in new[]{"tavern","tavern-front"})
+            if(!art.ContainsKey(name+dawn))
+                Load(name+dawn,ProjectSettings.GlobalizePath($"res://chapters/01/art/shops/{name}{dawn}.png"));
+        frame.Show(art["tavern"+dawn],cx+216,cy);
+        // Furniture that hides people is painted again over them.
+        void Over(int x,int y,int width,int height)=>Stamp("tavern-front"+dawn,x,y,new(x+216,y-50,width,height));
+        for(int i=0;i<2;i++){
+            int x=i==0?46:-170;
+            Stamp("fire",x,50,new(((int)(clock*12)+i*5)%12*40,0,40,32));
+            float pulse=.09f+.04f*MathF.Sin(clock*7+i*2)*MathF.Sin(clock*3.1f+i);
+            frame.Glow(x+20-cx,96-cy,96,44,new("ff9a48"),pulse);
+        }
         Person("Bram","02",240,94);
         Actor("01",179,94);
         if(visit.Scene==Visit.Beat.Wave)
@@ -303,8 +317,7 @@ public partial class Room : SatchelScreen
             int lift=(int)MathF.Round(10*MathF.Sin(MathF.PI*Math.Clamp((visit.Time-.1f)/.95f,0,1)));
             Stamp("wave",240,55,new(lift*26,0,26,24));
         }
-        Stamp("counter");
-        Stamp("seats");
+        Over(130,50,200,80);
         // Guests face the bar, leaving Bram's sightline clear.
         Actor("06",185,130,6,-1,true);
         Actor("03",277,130,6,-1,true);
@@ -320,11 +333,8 @@ public partial class Room : SatchelScreen
         if(departing && visit.Time>=.5f && visit.Time<8.2f)Train(visit.Time);
         if(visit.GuestInBooth && (!departing || visit.Time<1.35f))Mage(departing);
         if(visit.Progress.Farewell==5){Actor("hood",600,102);Diamond(600-cx,105-cy,"fbe393");}
-        Stamp("tables",192,0,new(0,0,480,120));
-        Stamp("feast",0,17);
-        Stamp("trim");
-        Stamp("light");
-        TavernMaterialDetails();
+        Over(560,57,90,73);
+        Over(10,160,470,90);
         for(int i=0;i<6;i++){
             int lift=(int)(Math.Max(0,Math.Sin(clock*1.6+i*2)-.45)*33);
             int side=i%3==2?-1:1;

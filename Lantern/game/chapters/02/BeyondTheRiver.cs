@@ -1,5 +1,7 @@
 using Godot;
 using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 
 public partial class BeyondTheRiver : CountryLayer
 {
@@ -13,208 +15,318 @@ public partial class BeyondTheRiver : CountryLayer
 
 internal sealed partial class RiverPaint
 {
-    bool relieved,blight;
+    bool relieved,blight,dawn;
+    // Distance to the edge of the walkable shape, positive inside and softly rounded.
+    float[] edge;
+    // Pixels of trees, rocks and walls. They throw the shared cast shadow.
+    bool[] solid;
+    bool raised;
+    readonly List<(int Y,Action Draw)> standing=new();
+    void Stand(int y,Action draw)=>standing.Add((y,draw));
+    float Edge(int x,int y)=>edge[Math.Clamp(y,0,height-1)*width+Math.Clamp(x,0,width-1)];
+
+    float Lattice(int x,int y)
+    {
+        uint h=(uint)(x*374761393+y*668265263+seed*69069);
+        h=(h^h>>13)*1274126177;
+        return ((h^h>>16)&1023)/511.5f-1;
+    }
+    /// <summary>Smooth value noise from -1 to 1.</summary>
+    float Noise(float x,float y,float size)
+    {
+        x/=size;y/=size;
+        int a=(int)MathF.Floor(x),b=(int)MathF.Floor(y);
+        float u=x-a,v=y-b;
+        u*=u*(3-2*u);v*=v*(3-2*v);
+        float top=Lattice(a,b)*(1-u)+Lattice(a+1,b)*u,low=Lattice(a,b+1)*(1-u)+Lattice(a+1,b+1)*u;
+        return top*(1-v)+low*v;
+    }
+
+    void Survey(Visit visit)
+    {
+        edge=new float[pixels.Length];solid=new bool[pixels.Length];
+        var open=new bool[pixels.Length];
+        // Roads run on past the map border.
+        for(int y=0;y<height;y++)for(int x=0;x<width;x++)
+            open[y*width+x]=visit.Current.Open(new(Math.Clamp(x,8,width-8),Math.Clamp(y,8,height-8)));
+        var gap=new float[pixels.Length];
+        for(int side=0;side<2;side++){
+            for(int i=0;i<gap.Length;i++)gap[i]=open[i]==(side==0)?999:0;
+            void Relax(int k,int from,float step){if(gap[from]+step<gap[k])gap[k]=gap[from]+step;}
+            for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+                int k=y*width+x;
+                if(x>0)Relax(k,k-1,1);
+                if(y>0){Relax(k,k-width,1);if(x>0)Relax(k,k-width-1,1.4f);if(x<width-1)Relax(k,k-width+1,1.4f);}
+            }
+            for(int y=height-1;y>=0;y--)for(int x=width-1;x>=0;x--){
+                int k=y*width+x;
+                if(x<width-1)Relax(k,k+1,1);
+                if(y<height-1){Relax(k,k+width,1);if(x>0)Relax(k,k+width-1,1.4f);if(x<width-1)Relax(k,k+width+1,1.4f);}
+            }
+            for(int i=0;i<gap.Length;i++)if(gap[i]>0)edge[i]=side==0?gap[i]:-gap[i];
+        }
+        // Two box blurs round off the square corners.
+        for(int pass=0;pass<4;pass++){
+            bool across=pass%2==0;
+            int lines=across?height:width,count=across?width:height,step=across?1:width,r=8;
+            for(int line=0;line<lines;line++){
+                int start=across?line*width:line;
+                float sum=0;
+                float At(int i)=>edge[start+Math.Clamp(i,0,count-1)*step];
+                for(int i=-r;i<=r;i++)sum+=At(i);
+                for(int i=0;i<count;i++){
+                    gap[start+i*step]=sum/(2*r+1);
+                    sum+=At(i+r+1)-At(i-r);
+                }
+            }
+            (edge,gap)=(gap,edge);
+        }
+    }
+
+    bool[] Mask(Func<int,int,bool> inside)
+    {
+        var mask=new bool[pixels.Length];
+        Parallel.For(0,height,y=>{for(int x=0;x<width;x++)mask[y*width+x]=inside(x,y);});
+        return mask;
+    }
+
     internal Image Landscape(Visit visit)
     {
         string area=visit.Progress.Area;
-        bool rock=area is "pass" or "ironhaven" or "mines";
-        bool town=visit.Current.Settlement;
-        bool road=area is "crossroads" or "junction";
-        relieved=visit.Progress.Blessed || Array.Exists(visit.Progress.Victories,v=>v==(rock?"Varkun":"Sylvaran"));
-        blight=!visit.Progress.Blessed && visit.Progress.Victories.Length>=2;
-        int earth=rock?0x37303e:road?0x364b40:0x183638;
-        Rect(0,0,width,height,earth);
-        for(int i=0;i<8000;i++)
-            Disc(Next(width),Next(height),2+Next(12),1+Next(6),Shade(earth,Next(23)-11));
-
-        // Use the exact collision mask for both the paving and the verge.
-        int stone=rock?0x655962:road?0x85735e:0x626153;
-        if(town || area is "mines" or "grove" or "junction")
-            Masonry(0,0,width,height,stone,rock?14:11);
-        for(int y=0;y<height;y++)for(int x=0;x<width;x++){
-            bool open=visit.Current.Open(new(x,y));
-            if(!open){
-                if(town || area is "mines" or "grove" or "junction")pixels[y*width+x]=Shade(earth,Next(13)-6);
-                continue;
-            }
-            int k=y*width+x;
-            if(!town && area is not ("mines" or "grove" or "junction"))
-                pixels[k]=Shade(stone,(int)(5*Math.Sin(x*.04+y*.08)+4*Math.Cos(y*.17-x*.02)));
-            else if(pixels[k]==Ink)pixels[k]=Shade(stone,-25);
-            if(!visit.Current.Open(new(x,y-3)))pixels[k]=Shade(stone,-29);
-            if(!visit.Current.Open(new(x,y+2)))pixels[k]=Shade(stone,18);
-            if(!visit.Current.Open(new(x-2,y)) || !visit.Current.Open(new(x+2,y)))pixels[k]=Shade(stone,-19);
+        bool rock=area is "pass" or "ironhaven" or "mines" or "crucible",town=visit.Current.Settlement;
+        bool paved=town || area is "grove" or "mines" or "thorncourt",mixed=area=="crossroads";
+        dawn=visit.Progress.Blessed;
+        relieved=dawn || Array.Exists(visit.Progress.Victories,v=>v==(rock?"Varkun":"Sylvaran"));
+        blight=!dawn && visit.Progress.Victories.Length>=2;
+        Survey(visit);
+        int grass=dawn?0x587a42:relieved?0x4a6b44:blight?0x3f5546:0x46624a,scree=dawn?0x6e6466:0x574f5b;
+        int earth=mixed?0x7f6a52:rock?0x6b5d60:area=="deepwood"?0x5d5344:0x6c5d4a;
+        var stones=Mask((x,y)=>rock || mixed && x>478+34*Noise(x,y,46));
+        bool Stony(int x,int y)=>stones[Math.Clamp(y,0,height-1)*width+Math.Clamp(x,0,width-1)];
+        Ground(grass,scree,earth,paved,Stony);
+        if(paved)Paving(rock?0x6e626a:area=="grove"?0x6a7064:0x6d6a62,town?3:9);
+        else Ruts(earth,grass,Stony);
+        for(int i=0;i<(paved?8:15);i++){
+            int x=30+Next(width-60),y=30+Next(height-60);
+            if(Edge(x,y)>24)Puddle(x,y,10+Next(17),4+Next(4));
         }
-        for(int i=0;i<4000;i++){
-            int x=Next(width),y=Next(height);
-            if(!visit.Current.Open(new(x,y)))continue;
-            Rect(x,y,1+Next(6),1,Shade(stone,Next(32)-16));
-            if(i%23==0){
-                Disc(x,y,4+Next(6),2,Shade(stone,-17));
-                Rect(x-3,y-1,5,1,Shade(stone,13));
-            }
-        }
-        for(int i=0;i<38;i++){
-            int x=Next(width),y=Next(height);
-            if(!visit.Current.Open(new(x,y)))continue;
-            Wash(x,y,52,13,0x7195b1,.26);
-            for(int j=0;j<13;j++)Rect(x+Next(32)-16,y+Next(9)-4,3+Next(12),1,j%3==0?0x949b99:0x59646a);
-        }
-        var paving=(int[])pixels.Clone();
-        for(int y=5;y<590;y+=36)for(int x=0;x<860;x+=48){
-            int a=x+Next(30)-15,b=y+Next(20);
-            if(a>331 && a<490 || b>210 && b<365 || a>245 && a<575 && b>179 && b<395)continue;
-            if(rock || road && a>490)Crag(a,b,26+Next(35));
-            else Cedar(a,b,45+Next(40),area=="deepwood");
-        }
-        // Low material at the near edge keeps feet visible along the entire lane.
-        for(int i=0;i<2900;i++){
-            int x=Next(width),y=Next(height);
-            if(visit.Current.Open(new(x,y)))continue;
-            if(rock || road && x>460){
-                if(i%4!=0)continue;
-                Disc(x,y,3+Next(4),2,0x302939);Rect(x-2,y-2,4,2,0x71636a);
-            }else Frond(x,y,Next(5)+2);
-        }
-        if(area=="deepwood"){
-            Cedar(285,176,144,true);Cedar(537,170,153,true);
-            for(int i=0;i<11;i++)Mushrooms(120+Next(190),120+Next(58));
-        }
-        if(area=="grove")foreach(int x in new[]{306,514})Cedar(x,165,138,true);
-        for(int y=0;y<height;y++)for(int x=0;x<width;x++){
-            if(visit.Current.Open(new(x,y)))pixels[y*width+x]=paving[y*width+x];
-            else if(visit.Current.Open(new(x,y+1)) && Next(7)==0){
-                if(!rock && !road)Frond(x,y,3+Next(7));
-                else Rect(x,y-1,4,2,0x80736d);
-            }
-        }
+        if(area=="crossroads")River();
+        if(area=="pass")Chasm();
+        if(rock || mixed)Cliffs(Mask((x,y)=>Stony(x,y) && Edge(x,y)<-7+5*Noise(x,y,15) && !(y>126+7*Noise(x,3,19) && Kept(area,x+(int)(7*Noise(x,y,15)),y+(int)(6*Noise(y,x,13)),-4)) && !(area=="pass" && y>270) && !(mixed && y>418)));
+        Verge(area,Stony);
+        if(!rock)Woods(area,Stony);
+        // Trees and rocks lay their shade towards the lower right.
+        standing.Sort((a,b)=>a.Y.CompareTo(b.Y));
+        raised=true;
+        foreach(var (_,draw) in standing)draw();
+        raised=false;
+        Shade();
         switch(area){
-            case "elderhollow": Elderhollow();break;
-            case "ironhaven": Ironhaven();break;
-            case "crossroads": Bridge();break;
-            case "grove": Gate(false);break;
-            case "mines": Gate(true);break;
-            case "mossroad":
-                for(int i=0;i<5;i++)Masonry(30+i*50,185-Next(14),43,27,0x495955,9);
-                for(int i=0;i<7;i++)Mushrooms(64+Next(195),194+Next(19));
-                break;
-            case "pass":
-                for(int x=39;x<270;x+=58)Crag(x,177,100+Next(40));
-                for(int i=0;i<2;i++)Line(0,53+i*5,820,135+i*5,Ink,2);
-                Beam(217,61,12,134,0x61443e);Beam(204,66,38,8,0x86614c);Lamp(235,88);
-                break;
+            case "elderhollow":Elderhollow();break;
+            case "ironhaven":Ironhaven();break;
+            case "crossroads":Bridge();break;
+            case "grove":Gate(false);break;
+            case "mines":Gate(true);break;
         }
-        // A ragged contact shadow softens the square corners of the road.
-        if(!town){
-            for(int i=0;i<16000;i++){
-                int x=Next(width),y=Next(height);
-                if(!visit.Current.Open(new(x,y)))continue;
-                if(visit.Current.Open(new(x+8,y+8)) && visit.Current.Open(new(x-8,y-8)))continue;
-                if(x<12 || x>808 || y<12 || y>508)continue;
-                int c=Shade(stone,Next(27)-32);
-                Rect(x,y,Next(5)+1,2,c);Rect(x,y,2,1,Shade(c,23));
-            }
-        }
-        for(int i=0;i<16;i++)Wash(Next(width),Next(height),120,65,0x101326,.19);
-        if(blight)Wash(400,230,610,420,0x4e204e,.16);
+        Landmarks(area);
+        if(blight)Wash(400,230,610,420,0x4e204e,.12);
         return Bake();
     }
 
-    void Crag(int x,int y,int h)
+    void Ground(int grass,int scree,int earth,bool paved,Func<int,int,bool> stony)
     {
-        // Faults step across the face. Give adjoining outcrops different bedding
-        // angles and broken crowns rather than repeating a triangular peak.
-        int slope=Next(27)-13,lip=7+Next(14),offset=Next(12);
-        int face=Shade(0x615564,Next(21)-10);
-        int fault=Next(5)-2;
-        for(int j=0;j<h;j++){
-            int w=lip+j*(34-lip)/h;
-            int a=x+slope*(h-j)/h,b=y-h+j;
-            int split=a+(int)(Math.Sin(j*.15+offset)*3);
-            int left=a-w+(j+offset)/9%3*2,right=a+w-j/8%3;
-            Rect(left,b,right-left,1,Ink);
-            for(int u=left+1;u<right-1;u++){
-                int layer=(j+offset+(u-a)*fault/7+10)%21;
-                int shade=u<split?0:u<right-6?-28:-38;
-                if(u<left+4)shade+=17;
-                if(u>split-5 && u<split-2)shade-=12;
-                if(layer<2)shade-=17;
-                if(layer==2)shade+=16;
-                if(j<3+(right-u)/6)shade=u<split?32:8;
-                Rect(u,b,1,1,Shade(face,shade));
+        Parallel.For(0,height,y=>{for(int x=0;x<width;x++){
+            int k=y*width+x;
+            float d=edge[k],fine=Noise(x,y,7),broad=Noise(x*.7f,y,27);
+            int soil=stony(x,y)?scree:grass;
+            int step=broad>.3f?7:broad<-.32f?-8:0;
+            if(d<-9+5*fine)soil=Shade(soil,Math.Max(stony(x,y)?-24:-54,-22+(int)(d*.55f)));
+            // Mown and trodden bands follow the road.
+            int c=Shade(soil,step+(fine>.62f?6:0));
+            float t=d-(paved?2:9)-(paved?8:11)*Noise(x,y,31)-3*fine;
+            if(t>0){
+                float worn=Noise(x*.5f,y,19);
+                c=Shade(earth,worn>.35f?8:worn<-.35f?-8:0);
+                if(t<2)c=Shade(earth,-34);else if(t<4)c=Shade(earth,-15);
+                else if(t>13)c=Shade(c,6);
+            }else if(t>-1.4f)c=Shade(soil,17);
+            pixels[k]=c;
+        }});
+        for(int i=0;i<1500;i++){
+            int x=Next(width),y=Next(height);
+            float d=Edge(x,y);
+            if(d<-34)continue;
+            bool road=d>17,stone=stony(x,y);
+            if(road && paved)continue;
+            if(road && i%3==0)Rect(x,y,2+Next(6),1,Shade(earth,Next(2)==0?-17:15));
+            else if(road && i%11==0){Rect(x,y,4,3,Shade(earth,-40));Rect(x,y-1,3,2,0x8b8178);Rect(x,y-1,2,1,0xb8aa98);}
+            else if(!road && !stone)Tuft(x,y,2+Next(4),grass);
+            else if(!road && i%3==0){Rect(x,y,4,2,Shade(scree,-32));Rect(x,y-1,3,2,Shade(scree,14));Rect(x,y-1,2,1,Shade(scree,40));}
+        }
+    }
+    void Tuft(int x,int y,int h,int c)
+    {
+        for(int i=-2;i<=2;i++){
+            int tall=h-Math.Abs(i)+Next(2);
+            for(int j=0;j<tall;j++)Rect(x+i+(j>h/2?Math.Sign(i):0),y-j,1,1,Shade(c,j==0?-22:j*7-4+(i<0?9:0)));
+        }
+        if((relieved||dawn) && Next(6)==0)Rect(x,y-h,2,2,new[]{0xf0d072,0xe59aa8,0xe8e6d8,0x9fb2ec}[Next(4)]);
+    }
+    // Whole stones are laid or left out, so the street has a broken edge.
+    void Paving(int stone,int wear)
+    {
+        for(int y=-4,n=0;y<height;n++){
+            int h=11+Next(4);
+            for(int x=-Next(20);x<width;){
+                int w=15+Next(14),cx=x+w/2,cy=y+h/2;
+                float d=Edge(cx,cy)-wear-10*Noise(cx,cy,24);
+                bool laid=d>5 || d>0 && Next(4)!=0;
+                if(laid && Next(wear>5?22:70)!=0){
+                    int c=Shade(stone,Next(15)-8+(d>18?5:0)-(d<6?9:0));
+                    Rect(x,y,w,h,Shade(stone,-42));
+                    Rect(x,y,w-1,h-1,c);Rect(x+1,y,w-3,1,Shade(c,17));Rect(x,y+1,1,h-3,Shade(c,9));Rect(x+1,y+h-2,w-3,1,Shade(c,-14));
+                    Rect(x,y,1,1,Shade(stone,-42));Rect(x+w-2,y+h-2,1,1,Shade(stone,-42));
+                    if(Next(11)==0){int a=x+3+Next(w-8);for(int j=1;j<h-2;j++)Rect(a+j/3,y+j,1,1,Shade(c,-30));}
+                    if(d<9 && Next(3)==0)Tuft(x+Next(w),y+h,2,dawn?0x587a42:0x48624a);
+                }
+                x+=w;
             }
-            if(j>h/2 && h%3==0)Rect(split+2,b,2,1,blight?0xb16298:0xc37a52);
-        }
-        for(int i=0;i<5;i++){
-            int a=x+slope-lip+Next(lip*2),b=y-h-Next(5);
-            Rect(a,b,6,6,Shade(face,10));Rect(a,b,6,1,Shade(face,49));
+            y+=h;
         }
     }
-    void Frond(int x,int y,int h)
+    // Cart wheels wore two grooves along each road.
+    void Ruts(int earth,int grass,Func<int,int,bool> stony)
     {
-        int c=blight && x%5==0?0x814866:relieved?0x629450:0x466d50;
-        for(int d=-1;d<=1;d++){
-            Line(x,y,x+3*d,y-h,0x152735,2);
-            Line(x,y-1,x+3*d,y-h-1,Shade(c,Next(30)-16));
+        void Groove(int x,int y,bool across){
+            if(Edge(x,y)<17 || Noise(x,y,13)>.5f || Math.Abs(x-410)<58 && Math.Abs(y-260)<50 && Noise(x,y,21)>-.35f)return;
+            Rect(x,y,across?1:3,across?2:1,Shade(earth,-24));
+            Rect(across?x:x+3,across?y+2:y,1,1,Shade(earth,20));
+        }
+        for(int d=-1;d<=1;d+=2){
+            for(int x=0;x<width;x++)Groove(x,259+d*10+(int)(5*Noise(x,9,60)),true);
+            for(int y=0;y<height;y++)Groove(409+d*10+(int)(5*Noise(7,y,52)),y,false);
+        }
+        // Grass survives between the wheels, and leaves drift onto the forest roads.
+        for(int i=0;i<520;i++){
+            int x=Next(width),y=253+Next(15);
+            if(i%2==0){x=403+Next(15);y=Next(height);}
+            if(Edge(x,y)<18 || stony(x,y) || Noise(x,y,23)<.18f || Math.Abs(x-410)<64 && Math.Abs(y-260)<56)continue;
+            Tuft(x,y,2+Next(3),Shade(grass,-4));
+        }
+        for(int i=0;i<330;i++){
+            int x=Next(width),y=Next(height);
+            if(Edge(x,y)<8 || Edge(x,y)>38 || stony(x,y) || Noise(x,y,31)<.1f)continue;
+            int c=dawn?new[]{0xe8c4cc,0xd9d6a0,0x86a85a}[Next(3)]:new[]{0x9a6a3e,0x7c4a38,0x69713f}[Next(3)];
+            Rect(x,y+1,3,1,Shade(earth,-28));Rect(x,y,3,1,c);Rect(x+1,y-1,1,1,Shade(c,24));
+        }
+        for(int i=0;i<90;i++){
+            // Footprints wander between the grooves.
+            int x=Next(width),y=250+Next(20);
+            if(i%3==0){x=400+Next(20);y=Next(height);}
+            if(Edge(x,y)>20){Rect(x,y,3,2,Shade(earth,-18));Rect(x+4,y+3,3,2,Shade(earth,-18));}
         }
     }
-    void Mushrooms(int x,int y)
+    void Shade()
     {
-        for(int i=0;i<3;i++){
-            int a=x+Next(14),b=y-Next(7);
-            Rect(a,b,2,5,0x95b3a1);Disc(a,b,4,2,0x277673);Rect(a-2,b-2,5,2,0x87e9bd);
+        for(int y=height-1;y>=0;y--)for(int x=width-1;x>=0;x--){
+            if(solid[y*width+x])continue;
+            int near=0;
+            for(int k=1;k<=4;k++){int a=x-k*3,b=y-k*2;if(a>=0 && b>=0 && solid[b*width+a]){near=k;break;}}
+            if(near>0)Dim(x,y,near<4?.42:.22);
         }
-        Wash(x+7,y,19,14,0x4becc5,.21);
     }
-    void Cedar(int x,int y,int h,bool old)
+
+    // Parts of the map that belong to a building or landmark.
+    static readonly Dictionary<string,(int X,int Y,int W,int H)[]> plots=new(){
+        ["elderhollow"]=new[]{(98,0,262,216),(446,0,258,218),(222,330,142,96),(14,196,86,130)},
+        ["ironhaven"]=new[]{(104,34,256,186),(458,16,254,204),(222,336,142,96),(560,336,150,74)},
+        ["grove"]=new[]{(296,0,66,186),(458,0,66,186),(30,190,62,120),(728,190,64,120)},
+        ["mines"]=new[]{(272,0,90,186),(458,0,92,186),(24,196,72,110),(724,196,74,110)},
+        ["crossroads"]=new[]{(330,404,160,120),(0,436,820,84)},
+        ["mossroad"]=new[]{(362,0,96,84),(356,446,108,74),(120,150,120,60)},
+        ["deepwood"]=new[]{(12,182,88,140),(708,176,108,152)},
+        ["pass"]=new[]{(362,8,98,74)},
+        ["thorncourt"]=new[]{(362,440,96,80)},
+        ["crucible"]=new[]{(560,120,130,96)}
+    };
+    static bool Kept(string area,int x,int y,int pad=0)=>plots.TryGetValue(area,out var list) &&
+        Array.Exists(list,r=>x>r.X-pad && x<r.X+r.W+pad && y>r.Y-pad && y<r.Y+r.H+pad);
+
+    void Woods(string area,Func<int,int,bool> stony)
     {
-        int w=h/7;
-        Disc(x,y,w*2,6,0x13232a);
-        for(int j=-3;j<=3;j++){
-            int a=x+j*w/4,b=x+j*w/2;
-            Line(a,y-h/2,b,y-6,Ink,7);
-            Line(a,y-h/2,b,y-6,0x583c36,5);
-            Line(a,y-h/2,b,y-6,0x936249);
+        bool deep=area=="deepwood";
+        for(int y=14;y<height+90;y+=deep?25:21)for(int x=-14;x<width+30;x+=deep?39:32){
+            int a=x+Next(26)-13,b=y+Next(14)-7,h=(deep?74:54)+Next(deep?44:34);
+            bool behind=b<116 && area is "elderhollow" or "grove";
+            if(Edge(a,b)>-14 || stony(a,b) || area=="crossroads" && b>424)continue;
+            if(!behind && (Kept(area,a,b,13) || Kept(area,a,b-h/2,12)))continue;
+            // A few glades keep the forest from becoming a wall.
+            if(Noise(a,b,70)<-.62f && Edge(a,b)<-34){Glade(a,b);continue;}
+            bool fir=Noise(a+300,b,58)>(deep?.35f:.12f);
+            Ground(a+h/5,b+2,h/3,h/9,.5);
+            int far=(int)Math.Clamp((Edge(a,b)+46)*.28f,-17,0);
+            Stand(b,()=>{if(fir)Fir(a,b,h+12,far);else Oak(a,b,h,far);});
         }
-        for(int i=0;i<44;i++){
-            int a=x+Next(h)-h/2,b=y-h/3-i*h/75+Math.Abs(a-x)/3;
-            int c=Shade(old?0x23534a:0x31594a,Next(22)-12+i/3);
-            Disc(a,b,16,10,0x112732);Disc(a,b-3,15,10,c);
-            for(int j=0;j<15;j++){
-                int u=a+Next(24)-12,v=b-Next(13);
-                Rect(u,v,4,2,Shade(c,j%2==0?19:-13));Rect(u,v-1,2,1,Shade(c,35));
+    }
+    void Glade(int x,int y)
+    {
+        for(int i=0;i<4;i++){
+            int a=x+Next(30)-15,b=y+Next(18)-9;
+            switch(Next(4)){
+                case 0:Stand(b,()=>Mushrooms(a,b));break;
+                case 1:Stand(b,()=>Stump(a,b));break;
+                case 2:Stand(b,()=>Fern(a,b,9+Next(8)));break;
+                default:Stand(b,()=>Boulder(a,b,6+Next(6)));break;
             }
         }
-        if(old || relieved)Mushrooms(x+w,y-5);
     }
-    void Bridge()
+    // Bushes, stones and ferns mark where the walkable ground ends.
+    void Verge(string area,Func<int,int,bool> stony)
     {
-        Rect(0,441,820,79,0x284359);
-        for(int i=0;i<1400;i++)Rect(Next(820),441+Next(79),Next(17),1,i%4==0?0x558192:0x33566c);
-        for(int i=0;i<10;i++)Beam(357,434+i*10,106,11,Shade(0x835541,Next(16)));
-        foreach(int x in new[]{345,460}){
-            Beam(x,427,14,103,0x483337);
-            for(int y=431;y<540;y+=37){Beam(x-2,y-9,18,22,0x6c4740);Beam(x-3,y-12,20,9,0x986646);}
-            Lamp(x+7,416);
+        var used=new List<(int X,int Y)>();
+        for(int i=0;i<5200;i++){
+            int x=Next(width),y=Next(height);
+            float d=Edge(x,y);
+            if(d>-5 || d<-24 || Kept(area,x,y,3) || area=="pass" && y>262)continue;
+            bool stone=stony(x,y);
+            int size=5+Next(6);
+            if(Edge(x,y-size)>-1 || Edge(x-size,y)>0 || Edge(x+size,y)>0)continue;
+            if(used.Exists(p=>Math.Abs(p.X-x)<13 && Math.Abs(p.Y-y)<8))continue;
+            used.Add((x,y));
+            int pick=Next(10);
+            if(stone && pick<8 || pick==0)Stand(y,()=>Boulder(x,y,size+2));
+            else if(pick<5)Stand(y,()=>Bush(x,y,size+1));
+            else if(pick<8)Stand(y,()=>Fern(x,y,size+6));
+            else if(area is "deepwood" or "mossroad" or "grove")Stand(y,()=>Mushrooms(x,y));
+            else Stand(y,()=>Bush(x,y,size));
         }
+    }
+    void Puddle(int x,int y,int w,int h)
+    {
+        for(int j=-h;j<=h;j++)for(int i=-w;i<=w;i++){
+            float d=i*i/(float)(w*w)+j*j/(float)(h*h)+.34f*Noise(x+i,y+j,8);
+            if(d>1)continue;
+            Rect(x+i,y+j,1,1,d>.82f?j<0?0x37454f:0x8795a0:d>.62f?0x4a6370:j<-h/3?0x7693a4:0x587687);
+        }
+        Rect(x-w/2,y-h/3,w/2,1,0xb5c9d2);Rect(x+w/6,y+h/4,w/3,1,0x9ab2bf);
     }
     void Gate(bool iron)
     {
         for(int d=-1;d<=1;d+=2){
             int x=410+76*d;
             if(iron){
-                Masonry(x-25,21,50,150,0x504454);
-                Beam(x-13,4,26,168,0x5b3d39);
-                for(int j=0;j<4;j++)Beam(x-16,26+j*40,32,9,0x424456);
-                Line(x,75,x+d*69,148,Ink,12);Line(x,75,x+d*69,148,0x866053,8);
+                // Dressed stone in iron straps, with timber props driven into the rock.
+                Pillar(x-19,172,38,150,0x6c5a64);
+                foreach(int y in new[]{50,92,148}){Beam(x-22,y,44,8,0x474b5e);foreach(int a in new[]{x-17,x-1,x+14}){Rect(a,y+3,3,3,Ink);Rect(a,y+3,2,2,0xa4aab8);}}
+                Boulder(x+d*34,174,10);Boulder(x+d*50,176,7);
             }else{
-
-                Masonry(x-19,52,38,120,0x526461);
-                for(int j=0;j<3;j++)Beam(x-24,44+j*55,48,10,0x76604a);
-                Mushrooms(x-8,170);
+                Pillar(x-17,172,34,124,0x63766c);
+                foreach(int y in new[]{70,146}){Rect(x-19,y,38,7,Ink);Rect(x-18,y+1,36,5,0x7f8f80);Rect(x-18,y+1,36,1,0xb7c2a8);}
+                Ivy(x-14,46,40+Next(20));Ivy(x+8,52,24+Next(24));
+                Mushrooms(x-d*26,176);
             }
             Lamp(x,119);
         }
-        Wash(410,0,77,122,Ink,.84);
+        Wash(410,0,77,96,Ink,.8);
     }
 }

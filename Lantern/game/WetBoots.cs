@@ -85,15 +85,13 @@ sealed class WetBoots
         }
     }
 
-    public void Draw(Image img, int tick, Vector2I camera,bool foreground)
+    public void Draw(Canvas img, int tick, Vector2I camera,bool foreground)
     {
         marks.RemoveAll(m=>tick-m.Tick>=m.Life);
-        int width=img.GetWidth(), height=img.GetHeight();
         void Tint(Vector2I p,Color color,float alpha)
         {
             p-=camera;
-            if (p.X<0 || p.Y<0 || p.X>=width || p.Y>=height) return;
-            img.SetPixel(p.X,p.Y,img.GetPixel(p.X,p.Y).Lerp(color,alpha));
+            img.Tint(p.X,p.Y,color,alpha);
         }
         foreach (var m in marks)
         {

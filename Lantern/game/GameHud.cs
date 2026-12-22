@@ -21,6 +21,10 @@ public partial class Street
 
     void DrawHud()
     {
+        // The practice town keeps its small stage. Frame it so nothing is left over at the sides.
+        foreach (var edge in new Rect2I[] { new(View.Left, View.Top, View.Width, -View.Top), new(View.Left, 270, View.Width, View.Bottom - 270),
+            new(View.Left, 0, -View.Left, 270), new(480, 0, View.Right - 480, 270) })
+            frame.FillRect(edge, Canvas.Ink("0d1024"));
         bool talking = !paused && run.SpeakerName.Length > 0;
         status.Visible = help.Visible = !paused && !talking;
         speaker.Visible = speech.Visible = talking;

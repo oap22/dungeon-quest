@@ -56,8 +56,8 @@ public sealed partial class Visit
     internal string NightTarget()
     {
         bool Near(Vector2 point)=>Vector2.Distance(Feet,point)<35;
-        if(Progress.Area=="junction" && Near(PassageGate) && country.ContainsKey("walls"))return "Northern Passage";
-        if(Progress.Area=="gardens" && Progress.SevenDream && Near(new(320,210)))return "White stag";
+        if(Map==Place.Country && Progress.Area=="junction" && Near(PassageGate) && country.ContainsKey("walls"))return "Northern Passage";
+        if(Map==Place.Country && Progress.Area=="gardens" && Progress.SevenDream && Near(new(320,210)))return "White stag";
         if(Map==Place.Mill && Mill.Room==5 && Progress.SevenDream && Vector2.Distance(Hero.Feet,Sanctuary.Altar)<36)return "White stag";
         if(Map==Place.Riverside && Progress.Searching && Missing && Near(LostChild))return "Pip";
         if(Map==Place.Bridge && BridgeGuest && Near(new(365,229)))return "Stranger";

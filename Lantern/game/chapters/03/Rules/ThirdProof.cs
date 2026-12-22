@@ -86,7 +86,7 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
         Game=Visit.Resume(Game.Save());
         Need(Game.RoadFight==null && Game.Hero.Fight==null && P.Victories.Length==rank,"durable road clear");
     }
-    void Door(char d){bool hall=Game.Chamber!=null;var from=P.Area;if(hall)Walk(240,145);else Walk(410,260);switch(d){case 'N':Walk(hall?240:410,hall?0:0);break;case 'S':Walk(hall?240:410,hall?260:520);break;case 'E':Walk(hall?460:820,hall?145:260);break;case 'W':Walk(hall?20:0,hall?145:260);break;}Need(P.Area!=from,"blocked "+d);}
+    void Door(char d){bool hall=Game.Chamber!=null;var from=P.Area;if(hall)Walk(240,145);else Walk(410,260);switch(d){case 'N':Walk(hall?240:410,hall?-60:0);break;case 'S':Walk(hall?240:410,hall?340:520);break;case 'E':Walk(hall?560:820,hall?145:260);break;case 'W':Walk(hall?-60:0,hall?145:260);break;}Need(P.Area!=from,"blocked "+d);}
     void Claim(){Walk(240,131);Need(Game.Chamber!=null,"left dungeon");string reward=Game.Chamber.Gear;Tick(use:true);if(Game.Chamber.Guardian!="")capture?.Invoke(Game,"Restored-"+Game.Chamber.Guardian);Need(Game.Has(Game.Chamber.Object),"pickup "+Game.Chamber.Object);Finish();Game=Visit.Resume(Game.Save());}
     void Equip(string item){int slot=Array.IndexOf(Game.Gear.Slots,item);if(slot<0||slot>=Inventory.BagSize)return;if(Inventory.TwoHanded(item)&&Game.Gear.Item(21)!="")Game.Gear.Equip(21);Game.Gear.Equip(slot);}
     void Rest(){capture?.Invoke(Game,P.Area);Walk(346,219);Need(Game.Target=="Inn","inn");Tick(use:true);Finish();}
@@ -104,8 +104,9 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
         if(t.Nerath)Equip("trident");
         int flights=0;bool anchored=false;
         if(t.Ylvara)Equip("winter");
+        float entered=Game.Hero.Hearts;string enemy=Game.Chamber.Enemy;
         for(int i=0;i<7200 && !battle.Cleared;i++){
-            Need(Game.Hero.Fight==battle,"lost fight");
+            Need(Game.Hero.Fight==battle,"lost fight with "+enemy+" on frame "+i+", entered with "+entered+" hearts");
             if(Game.Hero.Hearts<=1)Game.Drink();
             var foe=battle.Foes[0];
             var d=foe.Enemy-Game.Feet;
@@ -199,7 +200,7 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
                 Need(t.Cap==4+t.Tier*2 && living<=t.Cap && t.Reserve>=0,"finite court");
                 if(allowChant && t.Chant>0){
                     if(waiting<0)waiting=t.Reserve;
-                    var retreat=new Vector2(299,181)-Game.Feet;
+                    var retreat=new Vector2(430,235)-Game.Feet;
                     Tick(retreat.Length()>10?Vector2.Normalize(retreat):default);
                     if(t.Chant==0){
                         Need(t.Reserve<waiting && living<battle.Foes.Skip(1).Count(f=>f.Life>0),"mass resurrection");

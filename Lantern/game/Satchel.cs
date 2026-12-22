@@ -177,7 +177,7 @@ public abstract partial class SatchelScreen
         }
         else if (e is InputEventMouse m)
         {
-            var p = (Vector2I)m.Position - new Vector2I(0, boardY);
+            var p = Pointer(m) - new Vector2I(0, boardY);
             bool click = e is InputEventMouseButton b && b.Pressed && b.ButtonIndex == MouseButton.Left;
             bool right = e is InputEventMouseButton r && r.Pressed && r.ButtonIndex == MouseButton.Right;
             if (e is InputEventMouseButton {Pressed:true, ButtonIndex:MouseButton.WheelUp or MouseButton.WheelDown} wheel)

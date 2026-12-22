@@ -21,7 +21,7 @@ public partial class Room
                 }
                 Stag(shrine);
             }
-            if(visit.NearSpring)Label("A / E    Take the Relic of Spring",160,244);
+            if(visit.NearSpring)Prompt("Take the Relic of Spring",Foot(249));
         }
         if(visit.Map==Visit.Place.Mill && visit.Mill.Room is 3 or 4 && fight.Cleared)
             Box(224,35,33,32,"141225");
@@ -40,15 +40,12 @@ public partial class Room
                 Load(id,ProjectSettings.GlobalizePath(wing?"res://art/gloamwing.png":"res://art/mudbell.png"));
                 var sheet=art[id];
                 sheet.Resize(sheet.GetWidth()/128*size,sheet.GetHeight()/128*size,Image.Interpolation.Nearest);
+                art[id+"-hurt"]=Struck(sheet);
             }
             float recoil=Math.Clamp((foe.Flash-.06f)/.1f,0,1);
             var feet=foe.Enemy-foe.Recoil*recoil*recoil;
             int px=(int)feet.X-ox,py=(int)feet.Y-oy;
-            if(px<0 || px>=480 || py<0 || py>=320)continue;
-            for(int j=-3;j<=3;j++){
-                int width=(boss?16:10)-Math.Abs(j)*2;
-                Box(px-width,py+j,2*width,1,"121426");
-            }
+            if(px<View.Left-40 || px>=View.Right+40 || py<View.Top || py>=View.Bottom+60)continue;
             int pose=(int)(clock*16)%8;
             if(wing){
                 if(foe.Attack<Encounter.PauseSeconds)
@@ -56,55 +53,152 @@ public partial class Room
             }else if(foe.Attack>Encounter.Recovery)
                 pose=8+(int)(11*(1-(foe.Attack-Encounter.Recovery)/Encounter.Windup));
             else if(foe.Attack>0)pose=19+(int)(9*(1-foe.Attack/Encounter.Recovery));
-            int rise=wing?size*4/5+(int)(2*Math.Sin(clock*8)):size*4/5;
-            Stamp(id,px-size/2,py-rise,new(pose*size,(foe.Facing+2)%8*size,size,size));
-            int widthBar=boss?120:wing?44:22;
-            int left=(boss?240:px)-widthBar/2,top=boss?29:py-rise+4;
-            Box(left-1,top-1,widthBar+2,5,"1c101b");
-            Box(left,top,(int)Math.Ceiling(widthBar*foe.Life/(small?3:fight.Stats(foe).Health)),3,
-                foe.Flash>0?"ffffbf":boss?"efa549":"f36e54");
+            int bob=wing?(int)(2*Math.Sin(clock*8)):0,rise=size*4/5+bob;
+            var cell=new Rect2I(pose*size,(foe.Facing+2)%8*size,size,size);
+            if(wing)frame.Contact(px+3,py,size/6-bob/2,size/18,.4f);
+            else{
+                frame.Cast(art[id],cell,new(px-size/2,py-size*4/5),size*4/5+2,.32f,.45f);
+                frame.Contact(px,py,boss?22:14,boss?6:4,.5f);
+            }
+            Stamp(foe.Flash>.09f?id+"-hurt":id,px-size/2,py-rise,cell);
+            if(foe.Flash>0){
+                if(!wing)Dust(px,py,1-foe.Flash/.16f,0);
+                Burst(px,py-size*3/10,foe.Flash/.16f,foe.HeavyHit);
+            }
+            float part=foe.Life/(small?3:fight.Stats(foe).Health);
+            if(boss)BossBar(part,"efa549",foe.Flash>0);
+            else if(part<1)LifeBar(px,py-(wing?size*4/5-2:size/2+6),part,foe.Flash>0);
         }
         DrawFirstLoot(ox,oy);
         if(!drawn)DrawEquipped(x,y);
-        if(fight.Shot is Bolt shot){
-            int sx=(int)shot.Position.X-ox,sy=(int)shot.Position.Y-oy-20;
-            for(int i=5;i>=0;i--){
-                int w=6-i;
-                Box(sx-(int)(shot.Direction.X*i*3)-w/2,sy-(int)(shot.Direction.Y*i*3)-w/2,w,w,
-                    shot.Reflected?"53cbff":"ff672b");
-            }
-            Box(sx-2,sy-2,4,4,"fffcc9");
-        }
-        if(fight.Impact>0){
-            for(int i=-6;i<=6;i++){
-                float a=fight.GuardFacing*MathF.PI/4+i*.13f;
-                Box(x+(int)(22*MathF.Cos(a)),y-20+(int)(18*MathF.Sin(a)),2,2,
-                    fight.Blocked?"96f6ff":"ff8c5c");
-            }
-        }
+        if(fight.Shot is Bolt shot)DrawShot(shot,ox,oy);
+        if(fight.Impact>0)Clash(x,y,fight);
         cx=ox;cy=oy;
     }
 
+    static Image Struck(Image sheet)
+    {
+        var copy=new Canvas(sheet);
+        var size=sheet.GetSize();
+        var white=new Color("fff3c8");
+        for(int y=0;y<size.Y;y++)for(int x=0;x<size.X;x++)
+            if(copy.GetPixel(x,y).A>0)copy.Tint(x,y,white,.66f);
+        return copy.Image;
+    }
+    void BossBar(float part,string color,bool flash)
+    {
+        int y=Head(27),fill=(int)Math.Ceiling(140*Math.Clamp(part,0,1));
+        Box(167,y,146,9,"130d1c");Box(168,y+1,144,7,"8a5a35");Box(169,y+1,142,1,"dca25c");
+        Box(169,y+2,142,5,"2a1826");
+        Box(170,y+3,fill,3,flash?"fff3c8":color);
+        if(!flash)Box(170,y+3,fill,1,"ffe2a0");
+        foreach(int x in new[]{166,314}){Diamond(x,y+4,"130d1c");Diamond(x,y+3,"eab568");Box(x,y+2,1,1,"fff3c8");}
+    }
+    /// <summary>A cutting arc that opens along the swing and thins behind the blade.</summary>
+    void Slash(int x,int y)
+    {
+        var hero=visit.Hero;
+        string weapon=visit.Gear.Item(Inventory.WeaponSlot);
+        if(hero.SwingTime<=0 || weapon is "" or "starfall")return;
+        float t=(hero.SwingProgress-.35f)/.36f;
+        if(t is <0 or >=1)return;
+        var blade=WeaponCombat.For(weapon);
+        float head=hero.SwingFacing*MathF.PI/4,half=Math.Min(1.25f,MathF.Acos(blade.ArcCosine)+.12f);
+        float reach=Math.Clamp(blade.Range*.8f,24,46);
+        // The edge arrives early, then the tail catches up with it.
+        float tip=Math.Min(1,t*2.1f),tail=Math.Clamp((t-.3f)/.7f,0,1);
+        bool heavy=blade.Damage>=1.35f || weapon=="axe";
+        string rim=weapon switch{"winter"=>"a7eaff","thornlash"=>"b9ee8a","sting"=>"d9f28a","dawnbringer" or "maul"=>"ffd977",
+            "rusty-sword"=>"e9b98a",_=>"cfe9f4"};
+        // Swords cut downward to the east and the other way round everywhere else.
+        int turn=hero.SwingFacing==0 && weapon is "sword" or "rusty-sword"?1:-1;
+        int steps=(int)(half*2*reach*1.3f);
+        for(int i=0;i<=steps;i++){
+            float s=i/(float)steps;
+            if(s<tail || s>tip)continue;
+            float a=head+turn*half*(2*s-1),along=(s-tail)/Math.Max(.01f,tip-tail);
+            int thick=(int)MathF.Round((heavy?7:5)*MathF.Sin(MathF.PI*MathF.Pow(along,1.6f))*(1-t*.55f));
+            float c=MathF.Cos(a),v=MathF.Sin(a)*.82f;
+            for(int j=0;j<=thick;j++){
+                int u=x+(int)MathF.Round(c*(reach-j)),w=y-20+(int)MathF.Round(v*(reach-j));
+                frame.Tint(u,w,Canvas.Ink(j==0?"fffdf0":rim),j==0?1:j<=thick/2?.8f:.42f);
+            }
+        }
+        if(heavy && t>.35f)Dust(x+(int)(MathF.Cos(head)*reach),y+(int)(MathF.Sin(head)*reach*.6f),(t-.35f)/.65f,0);
+    }
+    void DrawShot(Bolt shot,int ox=0,int oy=0)
+    {
+        int x=(int)shot.Position.X-ox,y=(int)shot.Position.Y-oy;
+        var way=shot.Direction;
+        string[] ink=shot.Reflected?new[]{"1c3f7a","2f86d8","74dcff","f2ffff"}:new[]{"7a1e2c","e04a28","ffa23c","fff6c4"};
+        frame.Contact(x,y,5,2,.4f);
+        frame.Glow(x,y-6,24,14,Canvas.Ink(ink[2]),.5f);
+        y-=20;
+        for(int i=7;i>0;i--){
+            int r=Math.Max(1,(8-i)/2),sway=(int)(1.6f*MathF.Sin(clock*30+i*1.7f));
+            int u=x-(int)(way.X*i*3.2f)-(int)(way.Y*sway),v=y-(int)(way.Y*i*3.2f)+(int)(way.X*sway);
+            Oval(u,v,r,r,ink[i>4?0:i>2?1:2]);
+        }
+        Oval(x,y,6,6,ink[0]);Oval(x,y,5,5,ink[1]);Oval(x-1,y-1,4,4,ink[2]);Oval(x-1,y-1,2,2,ink[3]);
+    }
+    // A guard throws a bright curved edge. A wound throws red sparks.
+    void Clash(int x,int y,Encounter fight)
+    {
+        float left=Math.Clamp(fight.Impact/Encounter.ProtectionSeconds,0,1),age=1-left;
+        float way=fight.GuardFacing*MathF.PI/4;
+        if(fight.Blocked){
+            for(int i=-14;i<=14;i++){
+                float a=way+i*.065f,r=19+7*age;
+                int thick=(int)((3-Math.Abs(i)/5)*left+.6f);
+                for(int j=0;j<=thick;j++)
+                    Box(x+(int)((r-j)*MathF.Cos(a)),y-20+(int)((r-j)*MathF.Sin(a)*.9f),2,1,j==0?"f4ffff":left>.5f?"96e8ff":"4a9ed0");
+            }
+        }
+        for(int i=0;i<9;i++){
+            float a=fight.Blocked?way+(i-4)*.3f:i*.7f,far=(fight.Blocked?22:9)+age*(12+i%3*5);
+            int u=x+(int)(far*MathF.Cos(a)),v=y-20+(int)(far*MathF.Sin(a)*.85f+age*age*9);
+            int size=age<.55f?2:1;
+            Box(u,v,size,size,fight.Blocked?age<.4f?"f4ffff":"8fdcff":age<.4f?"ffd9a0":"e8453c");
+        }
+    }
+
+    static readonly string[] heart={
+        ".kkk...kkk.",
+        "krrrk.krrrk",
+        "krhhrkrrrrk",
+        "krhrrrrrrdk",
+        "krrrrrrrrdk",
+        "krrrrrrrddk",
+        ".krrrrrddk.",
+        "..krrrddk..",
+        "...krddk...",
+        "....kdk....",
+        ".....k....."};
+    void Heart(int x,int y,float fill)
+    {
+        for(int row=0;row<heart.Length;row++)for(int j=0;j<11;j++){
+            char k=heart[row][j];
+            if(k=='.')continue;
+            bool full=j<fill*11;
+            Box(x+j+1,y+row+1,1,1,"120c1a");
+            Box(x+j,y+row,1,1,k switch{'k'=>"2c1226",'h'=>full?"ffe0cf":"6d5468",'d'=>full?"8f1f3c":"3a2a40",_=>full?row<4?"f0525a":"d43148":"4d3a50"});
+        }
+    }
     void DrawHealth()
     {
+        DrawNearer();
+        DrawFallen();
+        bool low=visit.Hero.Hearts<=1 && visit.Hero.Hearts>0;
         for(int i=0;i<StreetRun.MaxHearts;i++){
-            int x=12+15*i;
-            float fill=Math.Clamp(visit.Hero.Hearts-i,0,1);
-            for(int row=0;row<10;row++){
-                int inset=row<2?1:Math.Max(0,row-4);
-                for(int j=inset;j<12-inset;j++){
-                    if(row<2 && j is 5 or 6)continue;
-                    bool edge=j==inset || j==11-inset || row==0;
-                    Box(x+j,12+row,1,1,edge?"34172a":j<fill*12?(row<3?"ffb18a":"da344d"):"68556a");
-                }
-            }
+            int x=View.Left+12+14*i,y=Head(12)-(low && i==0 && clock%.8f<.16f?1:0);
+            Heart(x,y,Math.Clamp(visit.Hero.Hearts-i,0,1));
         }
         if(visit.Revival>0){
             const string whisper="A whisper draws you back.";
             int width=Width(whisper);
-            Box(225-width/2,23,width+30,23,"160f21");
-            Box(230-width/2,24,width+20,1,"89435e");
-            Label(whisper,240-width/2,30,"gold");
+            Box(225-width/2,Head(23),width+30,23,"160f21");
+            Box(230-width/2,Head(24),width+20,1,"89435e");
+            Label(whisper,240-width/2,Head(30),"gold");
         }
     }
 }

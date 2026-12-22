@@ -4,7 +4,7 @@ Owen selected Chapter One Playtest 02 at `944a044`. Start with [the art directio
 
 ## Work one scene at a time
 
-1. **Capture the existing scene.** At the 480 × 270 gameplay frame, mark the player's feet, paths, service points, exits, enemy reach and the brightest object. Take a second frame after the player moves. Keep both camera positions for comparison.
+1. **Capture the existing scene.** At the 640 × 360 gameplay frame, mark the player's feet, paths, service points, exits, enemy reach and the brightest object. Take a second frame after the player moves. Keep both camera positions for comparison.
 2. **Simplify the composition.** Decide what the player should recognize first. Remove anything that competes with it. Keep the middle quiet during combat. A painted rail across open floor implies a collision. A doorway at a dead end promises a route. Fix those mismatches before detailing.
 3. **Give the place an identity.** Draw each building for its site and use. Change its footprint, roof profile, construction, entrance and relationship to the land. Recognize the location in silhouette and grayscale. Share drawing tools and material techniques. Never paste a finished facade into another location or pass off a recolor as a new building. Keep a landmark recognizable on return visits.
 4. **Work into the surfaces.** Establish shadow, body color and a narrow lit edge. Put wear where feet travel, damp at the waterline and weight under eaves. Break repetition with varied seams and a few repairs. Keep contrast strongest near the action. Look at `Mill.cs`, `MillDecor.cs` and `SpringShrine.cs` in Lantern/game/chapters/01.

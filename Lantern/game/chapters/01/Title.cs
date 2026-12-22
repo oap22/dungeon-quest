@@ -68,8 +68,8 @@ public partial class Room
         rows.Add(new("Quit", Choice.Quit));
     }
 
-    int RowStep => rows.Count>5?11:20;
-    int RowY(int i) => rows.Count>5 ? 141+i*RowStep : 166 + 20 * i - (rows.Count - 2) * 6;
+    int RowStep => rows.Count>5?15:22;
+    int RowY(int i) => rows.Count>5 ? 122+i*RowStep : 154 + RowStep * i - (rows.Count - 2) * 9;
 
     void TitleInput(InputEvent e)
     {
@@ -98,8 +98,8 @@ public partial class Room
         if (e is InputEventMouse mouse)
         {
             if (mouse is InputEventMouseButton { Pressed: false }) return;
-            int hit = Mathf.FloorToInt((mouse.Position.Y - RowY(0) + 5) / RowStep);
-            if (mouse.Position.X is < 52 or >= 172 || hit < 0 || hit >= rows.Count) return;
+            int hit = Mathf.FloorToInt((Pointer(mouse).Y - RowY(0) + 5f) / RowStep);
+            if (Pointer(mouse).X is < TitleCenter-75 or >= TitleCenter+75 || hit < 0 || hit >= rows.Count) return;
             selection = hit;
             if (mouse is not InputEventMouseButton { Pressed:true, ButtonIndex:MouseButton.Left }) return;
         }
@@ -145,6 +145,6 @@ public partial class Room
         }
         float brightness = transition < .45f ? 1 - transition / .45f : Mathf.Clamp((transition - .6f) * 2, 0, 1);
         Modulate = new Color(brightness, brightness, brightness);
-        screen.Update(frame);
+        screen.Update(frame.Image);
     }
 }

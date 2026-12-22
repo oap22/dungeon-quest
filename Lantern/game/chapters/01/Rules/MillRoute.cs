@@ -119,7 +119,7 @@ public sealed class MillRoute
     static bool OnPedestal(int x,int y)=>x>PedestalLeft && x<PedestalRight &&
         y>PedestalBack && y<PedestalFront;
 
-    static bool OnFloor(int room,int x,int y,bool docked) => room switch {
+    internal static bool OnFloor(int room,int x,int y,bool docked) => room switch {
         -1 => x>=250 && x<=383 && y<=260 && (y>=176 || y>168 && Math.Abs(x-286)<17),
         0 => x>=152 && (x<=328 || x<=380 && y>=204 && y<=227) && y>=78 && y<=237,
         1 => y>=88 && y<=237 && x>=50 && x<=425 && !(x<95 && y<122 || x>390 && y>183)

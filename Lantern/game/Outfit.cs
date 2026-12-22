@@ -57,8 +57,7 @@ sealed class Outfit
         for (int t = 0; t < original.GetWidth() / 48; t++)
         {
             body.BlitRect(original, new Rect2I(t * 48, 0, 48, 54), Vector2I.Zero);
-            if (worn.Clothing == "armor") ChangeArmor(body, facing);
-            else if (worn.Clothing != "cloak") ChangeCoat(body, worn.Clothing == "tunic", facing);
+            Dress(body, facing);
             if (brace > 0) Hunker(body, facing, brace);
             DrawPose(result, body, facing, running, t, depth: brace);
         }
@@ -75,11 +74,11 @@ sealed class Outfit
         using var body = Image.CreateEmpty(48, 54, false, Image.Format.Rgba8);
         body.BlitRect(jog[facing], new Rect2I(pose * 48, 0, 48, 33), Vector2I.Zero);
         body.BlitRect(jog[legs], new Rect2I(stride * 48, 33, 48, 21), new(0, 33));
-        if (worn.Clothing == "armor") ChangeArmor(body, facing);
-        else if (worn.Clothing != "cloak") ChangeCoat(body, worn.Clothing == "tunic", facing);
+        Dress(body, facing);
         Hunker(body, facing, depth);
         action.Fill(Colors.Transparent);
         DrawPose(action, body, facing, true, pose, depth: depth);
+        Canvas.Forget(action);
         return action;
     }
 
@@ -118,6 +117,27 @@ sealed class Outfit
         Vector2 Sample(int i) => new(keys[i % 8 * 2], keys[i % 8 * 2 + 1]);
         return Sample(t / 3).Lerp(Sample(t / 3 + 1), t % 3 / 3f);
     }
+    // Standing, running, guarding and striking all wear the same clothes.
+    void Dress(Image body, int d)
+    {
+        if (worn.Clothing == "armor") ChangeArmor(body, d);
+        else if (worn.Clothing == "adventurer") DyeCloak(body);
+        else if (worn.Clothing != "cloak") ChangeCoat(body, worn.Clothing == "tunic", d);
+    }
+    static readonly Color[] Midnight = Array.ConvertAll("16203f 21386f 3560a8 6c9de0 ffe08a".Split(' '), hex => Color.FromHtml(hex));
+    static bool Wool(Color c) => c.R > c.G * 2.35f && c.B > c.G * .65f || Array.Exists(Midnight, c.IsEqualApprox);
+    // The cloak keeps its folds in dark blue. Seven stitched stars follow it.
+    static void DyeCloak(Image image)
+    {
+        for (int y = 9; y < 46; y++) for (int x = 0; x < 48; x++)
+            {
+                Color c = image.GetPixel(x, y);
+                if (c.A == 0 || !(c.R > c.G * 2.35f && c.B > c.G * .65f)) continue;
+                int tone = c.R > .68f ? 3 : c.R > .42f ? 2 : c.R > .27f ? 1 : 0;
+                bool star = tone > 0 && y > 17 && (x * 5 + y * 3) % 19 == 0;
+                image.SetPixel(x, y, Midnight[star ? 4 : tone]);
+            }
+    }
     static void ChangeCoat(Image image, bool tunic, int d)
     {
         // Cut the trailing red cloak back to the jacket and keep the collar.
@@ -134,22 +154,46 @@ sealed class Outfit
                     (c.R > .68f ? "b17749" : c.R > .42f ? "73482f" : "41293a")));
             }
     }
-    static void ChangeArmor(Image image,int d)
+    // Fitted plate over the jacket, with round shoulders and a gold gorget.
+    static readonly Color[] Plate = Array.ConvertAll("1f2536 3f5068 6d8799 a5bfc8 e8f4ef".Split(' '), hex => Color.FromHtml(hex));
+    static void ChangeArmor(Image image, int d)
     {
-        for(int y=11;y<34;y++)for(int x=13;x<36;x++)
+        // No cape hangs beside the plate.
+        for (int y = 18; y < 46; y++) for (int x = 0; x < 48; x++)
+                if (Math.Abs(x - 24) > 8 && Wool(image.GetPixel(x, y))) image.SetPixel(x, y, Colors.Transparent);
+        ChangeCoat(image, false, d);
+        for (int y = 15; y < 35; y++) for (int x = 10; x < 39; x++)
+            {
+                Color c = image.GetPixel(x, y);
+                // Skin and the bright cuffs stay. Leather and wool turn to steel.
+                if (c.A == 0 || c.R > .78f && Math.Abs(x - 24) > 5 && c.R > c.B * 1.4f || c.R < c.B * 1.12f && c.R < .2f) continue;
+                float light = c.R * .5f + c.G * .35f + c.B * .15f;
+                int tone = light > .42f ? 4 : light > .31f ? 3 : light > .2f ? 2 : light > .13f ? 1 : 0;
+                // Light falls from the left. Bands of plate overlap at the waist.
+                if (x < 22 && tone is > 0 and < 4) tone++;
+                if (y is 24 or 28 && tone > 1) tone -= 2;
+                image.SetPixel(x, y, Plate[tone]);
+            }
+        // Drop the loose scraps that the cape leaves behind.
+        for (int y = 18; y < 40; y++) for (int x = 1; x < 47; x++)
+            {
+                if (Math.Abs(x - 24) < 9 || image.GetPixel(x, y).A == 0) continue;
+                int near = 0;
+                for (int a = -1; a < 2; a++) for (int b = -1; b < 2; b++) if (image.GetPixel(x + a, y + b).A > 0) near++;
+                if (near < 6) image.SetPixel(x, y, Colors.Transparent);
+            }
+        for (int x = 10; x < 39; x++) for (int y = 15; y < 17; y++)
+                if (image.GetPixel(x, y).A > 0 && Math.Abs(x - 24) < 6) image.SetPixel(x, y, Color.FromHtml(y == 15 ? "f0c974" : "9a6a36"));
+        if (d is 0 or 4) Shoulder(24);
+        else { Shoulder(18); Shoulder(30); }
+        void Shoulder(int middle)
         {
-            Color c=image.GetPixel(x,y); if(c.A==0)continue;
-            bool coat=c.R>c.G*2.35f&&c.B>c.G*.65f;
-            bool fabric=c.G>c.R*1.5f&&c.B>=c.G;
-            if(!coat&&!fabric)continue;
-            string hex=y<16?(x%4==0?"e9c77c":"98b3bd"):y<28?(x%4==0?"647e91":"a9c0c8"):"586e82";
-            image.SetPixel(x,y,Color.FromHtml(hex));
-        }
-        int side=d is 3 or 4 or 5?-1:1;
-        for(int y=14;y<24;y++)for(int x=0;x<48;x++)
-        {
-            if((x-24)*side<9||Math.Abs(x-24)>16)continue;
-            Color c=image.GetPixel(x,y); if(c.A>0 && c.R>c.G*2.35f)image.SetPixel(x,y,Colors.Transparent);
+            for (int y = 0; y < 6; y++) for (int x = -4; x <= 4; x++)
+                {
+                    if (x * x * 6 + (y - 3) * (y - 3) * 10 > 100) continue;
+                    bool rim = x * x * 6 + (y - 3) * (y - 3) * 10 > 62;
+                    image.SetPixel(middle + x, 15 + y, Plate[rim ? 0 : x + y < 1 ? 4 : x + y < 4 ? 3 : 2]);
+                }
         }
     }
     // Offsets are authored in sprite space. Keep a bent elbow in profile
@@ -237,8 +281,9 @@ sealed class Outfit
             int sourceY = Math.Max(0, y - Mathf.RoundToInt(drop * Mathf.Clamp((30 - y) / 12f, 0, 1)));
             body.BlitRect(torso, new Rect2I(pose * 48, sourceY, 48, 1), new(dx, y));
         }
-        if (worn.Clothing != "cloak") ChangeCoat(body, worn.Clothing == "tunic", d);
+        Dress(body, d);
         DrawPose(action, body, d, running, pose, progress);
+        Canvas.Forget(action);
         return action;
     }
 
@@ -259,8 +304,9 @@ sealed class Outfit
             int view = sy is >= 14 and < 29 ? shoulders : d;
             body.BlitRect(source[view], new Rect2I(pose * 48, sy, 48, 1), new(dx, y));
         }
-        if (worn.Clothing != "cloak") ChangeCoat(body, worn.Clothing == "tunic", d);
+        Dress(body, d);
         DrawPose(action, body, d, running, pose, progress);
+        Canvas.Forget(action);
         return action;
     }
 
@@ -328,7 +374,7 @@ sealed class Outfit
                 {
                     if (x >= 18 && x <= 30) continue;
                     var pixel = body.GetPixel(x, y);
-                    if (pixel.A == 0 || pixel.R > pixel.G * 2.35f && pixel.B > pixel.G * .65f) continue;
+                    if (pixel.A == 0 || Wool(pixel)) continue;
                     var point = new Vector2(x, y);
                     if ((worn.Weapon != "" && point.DistanceSquaredTo(hand.Weapon) < 15) ||
                        (worn.Shield != "" && point.DistanceSquaredTo(hand.Shield) < 15))
@@ -377,7 +423,7 @@ sealed class Outfit
                             if (!cuff && py <= 21 && (uint)px < 48 && py >= 0)
                             {
                                 var cloth = body.GetPixel(px, py);
-                                bool cloak = cloth.R > cloth.G * 2.35f && cloth.B > cloth.G * .65f;
+                                bool cloak = Wool(cloth);
                                 bool tunic = cloth.G > cloth.R * 1.5f && cloth.B >= cloth.G;
                                 if (cloth.A > 0 && (cloak || tunic)) continue;
                             }

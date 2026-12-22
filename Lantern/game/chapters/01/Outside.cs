@@ -10,7 +10,6 @@ public partial class Room
         for(int j=0;j<source.Size.Y;j++)for(int i=0;i<source.Size.X;i++){
             if(img.GetPixel(source.Position.X+i,source.Position.Y+j).A<.4f)continue;
             int a=x+i-cx,b=y+j-cy;
-            if(a<2||a>477||b<2||b>267)continue;
             frame.FillRect(new(a-1,b-1,3,3),color);
         }
     }
@@ -64,19 +63,95 @@ public partial class Room
             Draw("east",367,172,260,0,92,151);
         }else foreach(var tree in Visit.Trees){
             int x=(int)tree.X,y=(int)tree.Y;
-            Draw("tree",x,y,x-32,y-76,30,74);
+            Draw(Kind(tree),x,y,x-32,y-76,30,74);
+        }
+    }
+    // A second crown shape keeps neighbours from looking like copies.
+    static string Kind(System.Numerics.Vector2 tree)=>(int)tree.X%4==1?"elm":"tree";
+    void PlantArt()
+    {
+        if(art.ContainsKey("elm"))return;
+        foreach(var key in new[]{"elm","bush"})
+            Load(key,ProjectSettings.GlobalizePath("res://art/town/"+key+".png"));
+        PrepareLeaves("elm",new(0,0,64,80));
+    }
+    Canvas roadside;
+    (bool Flooded,bool Spilled) roadsideState;
+    // The still parts of the bridge scene in one picture.
+    Canvas Roadside()
+    {
+        var g=new Canvas(720,360);
+        void Lay(string key)=>g.BlendRect(art[key],new(Vector2I.Zero,art[key].GetSize()),Vector2I.Zero);
+        Lay("river");Lay("shallows");Lay("banks");
+        if(roadsideState.Flooded)Flood(g);
+        // The piers stand in their own shade instead of a square fade.
+        for(int x=96;x<374;x++){
+            if(x is >150 and <318)continue;
+            int deep=8+(int)(Noise(x,3,13)*12);
+            for(int j=0;j<deep;j++)g.Tint(x,318+j,Canvas.Ink("12142b"),.5f-.4f*j/deep);
+        }
+        g.BlendRect(art["bridge"],new(0,0,720,318),Vector2I.Zero);
+        // Water darkens below the arch. The parapet shades the road surface.
+        for(int x=140;x<330;x++)for(int y=262;y<330;y++){
+            float d=(y-262)/68f;
+            if(art["bridge"].GetPixel(x,y).A<.1f && y<300)g.Tint(x,y,Canvas.Ink("0c1a30"),.55f*(1-d));
+        }
+        for(int x=98;x<372;x++)for(int j=0;j<5;j++)
+            g.Tint(x,205-(int)(9*MathF.Sin((x-98)/274f*MathF.PI))+j,Canvas.Ink("14152c"),.34f-j*.06f);
+        g.Cast(art["west"],new(0,0,182,176),new(0,0),176,.34f,.24f);
+        g.Cast(art["east"],new(278,0,190,174),new(278,0),174,.34f,.24f);
+        g.CastBlock(438,196,206,62,44,.4f);
+        // The porch side of the inn and the lane share worn earth and loose stones.
+        for(int x=440;x<645;x++){
+            if(x is >522 and <570)continue;
+            g.Tint(x,200,Canvas.Ink("14152c"),.3f);g.Tint(x,201,Canvas.Ink("14152c"),.2f);
+        }
+        Lay("inn");
+        for(int i=0;i<26;i++){
+            int x=390+Hash(i,41)%326,y=i%2==0?204+Hash(i,42)%6:266+Hash(i,43)%8;
+            if(x is >500 and <592 && y<220)continue;
+            if(i%3==0)Rock(g,x,y,2+i%2,2);
+            Tuft(g,x+4,y+1,Hash(i,44));
+        }
+        if(roadsideState.Spilled)Puddle(g,474,254,40,8);else Puddle(g,480,253,29,6);Puddle(g,636,243,17,4);
+        foreach(var (from,to) in new[]{(0,81),(389,527),(577,716)}){
+            var parts=new System.Collections.Generic.List<Rect2I>{new(0,5,to-from,3),new(0,13,to-from,3)};
+            for(int x=from==0?0:2;x<to-from;x+=24)parts.Add(new(x,0,4,22));
+            Shadow(g,from,326,22,.36f,parts.ToArray());
+        }
+        Lay("shade");Lay("yard");
+        return g;
+    }
+    // Rain has lifted the river over the low bank. The lane stays dry.
+    static void Flood(Canvas g)
+    {
+        for(int x=0;x<720;x++){
+            int edge=288+(int)(Noise(x,1,46)*12+Noise(x,2,11)*5);
+            for(int y=edge;y<360;y++){
+                int deep=y-edge;
+                if(deep<2){g.Tint(x,y,Canvas.Ink(deep==0?"a9cfcf":"24414f"),.75f);continue;}
+                float cover=Math.Min(.86f,.5f+deep*.012f);
+                g.Tint(x,y,Canvas.Ink(Noise(x,y*3,31)>.55f?"2f6375":"28566b"),cover);
+                if(Hash(x/9,y)%23==0)g.Tint(x,y,Canvas.Ink("8fbcc0"),.6f);
+            }
         }
     }
     void Outdoors(bool bridge)
     {
         if(bridge){
-            foreach(var key in terrain)Stamp(key);
+            var state=(visit.Flooded,visit.Progress.Blessed && visit.Progress.Farewell>=4);
+            if(roadside==null || roadsideState!=state){
+                roadsideState=state;
+                roadside=Roadside();
+            }
+            frame.BlitRect(roadside,new(cx+View.Left,cy+View.Top,View.Width,View.Height),Canvas.Window.Position);
             Trees(false,bridge);
-            Stamp("shade");Stamp("yard");
+            // Lamps stand in front of the willows.
+            Stamp("yard",100,128,new(100,128,16,58));Stamp("yard",354,128,new(354,128,16,58));
             if(visit.Scene==Visit.Beat.Arrival && visit.Time<2.8f){
-                Box(163,22,154,27,"221c2b");Box(169,24,142,1,"c19558");
+                Box(163,Head(22),154,27,"221c2b");Box(169,Head(24),142,1,"c19558");
                 string title="Willowbrook";
-                Label(title,240-Width(title)/2,31,"gold");
+                Label(title,240-Width(title)/2,Head(31),"gold");
             }
             bool part=visit.Scene==Visit.Beat.Part;
             bool before=visit.Scene==Visit.Beat.Arrival;
@@ -106,19 +181,21 @@ public partial class Room
             if(visit.Flooded){
                 lift=42;
                 int x=491-cx,y=212-cy;
+                for(int j=0;j<9;j++)for(int i=-34;i<36;i++)frame.Tint(x+i+3,y-40+j,Canvas.Ink("12142b"),.5f-j*.05f);
                 for(int i=0;i<7;i++){
                     Box(x-34+i*10,y-61,10,18,i%2==0?"964434":"deb870");
+                    Box(x-34+i*10,y-59,10,5,i%2==0?"b4584a":"f3d79a");
                     Oval(x-29+i*10,y-43,5,4,i%2==0?"743534":"b68651");
                 }
-                for(int j=0;j<22;j++){
-                    int a=18+j*32-cx,b=281+j%4-cy;
-                    Box(a,b,32,6,"47747a");Box(a,b,32,1,"a4cbd1");
+                Box(x-35,y-63,72,3,"3c2529");Box(x-35,y-63,72,1,"a87248");
+                for(int j=0;j<34;j++){
+                    int a=Hash(j,51)%720+(int)(4*MathF.Sin(clock+j)),b=306+Hash(j,52)%50;
+                    if(a is >90 and <376)continue;
+                    for(int i=0;i<5+j%7;i++)frame.Tint(a+i-cx,b-cy,Colors.LightCyan,.3f);
                 }
             }else if(visit.Progress.Blessed){
                 int stage=visit.Progress.Farewell;
                 if(stage>=4){
-                    Oval(472-cx,254-cy,39,7,"367077");
-                    Oval(472-cx,253-cy,35,4,"83b8bb");
                     lift=(int)(17*Math.Max(0,Math.Sin(clock*4)));
                     for(int j=0;j<20;j++){
                         float t=(clock*1.3f+j*.073f)%1;
@@ -127,8 +204,13 @@ public partial class Room
                 }
                 Person("Bram","02",453,254-(visit.Credits?lift:0));
                 if(stage<=2 || stage==5){
-                    Box(560-cx,224-cy,14,15,"815239");Box(560-cx,227-cy,14,2,"c3ac78");
-                    Oval(567-cx,224-cy,7,3,"91cfe0");
+                    // Bram's rain bucket: staves, two hoops and a bright surface.
+                    int x=567-cx,y=239-cy;
+                    frame.Contact(x+3,y,10,3,.45f);
+                    Box(x-7,y-14,14,14,"4a2f2b");Oval(x,y,6,2,"4a2f2b");
+                    for(int i=0;i<6;i++)Box(x-6+i*2,y-13,2,14,i<2?"b07a4a":i<4?"8f5d39":"6b4430");
+                    Box(x-7,y-10,14,2,"8d8a86");Box(x-7,y-4,14,2,"6b686c");Box(x-7,y-10,5,1,"d0ccbc");
+                    Oval(x,y-14,7,3,"5b3a2c");Oval(x,y-14,6,2,"5fa3b4");Box(x-4,y-15,4,1,"cfeef0");
                 }
             }else if(visit.AldrenFallen){
                 lift=(int)(16*Math.Max(0,Math.Sin(clock*4)));
@@ -142,23 +224,18 @@ public partial class Room
             if(!visit.Gathering)Person("Pip","08",pip,254-lift,before?9:3);
             if(visit.Feet.Y>=254-lift)Hero();
         }else{
-            Stamp("meadow");Trees(false,bridge);
-            if(visit.AldrenFallen){
-                HarvestCart(326-cx,111-cy);
-                HarvestCart(475-cx,308-cy);
-                Actor("07",307,120,3);
-                Actor("06",500,322);
-            }
+            PlantArt();
+            frame.BlitRect(village??=Village(),new(cx+View.Left,cy+View.Top,View.Width,View.Height),Canvas.Window.Position);
+            Trees(false,bridge);
             // Moving highlights on the water below the docks.
-            if(cy+270>586)for(int i=0;i<180;i++){
+            if(cy+View.Bottom>586)for(int i=0;i<180;i++){
                 int y=586+i*29%49;
                 int x=45+i*163%704;
                 if(x<302 || y<594)continue;
                 x+=(int)MathF.Round(3*MathF.Sin(i+clock*MathF.Tau/4))-cx;
                 y-=cy;
-                if(y<0 || y>=270)continue;
-                for(int j=Math.Max(0,x);j<Math.Min(x+6,480);j++)
-                    frame.SetPixel(j,y,frame.GetPixel(j,y).Lightened(.13f));
+                if(y<View.Top || y>=View.Bottom)continue;
+                for(int j=x;j<x+6;j++)frame.Tint(j,y,Colors.White,.13f);
             }
             // Draw in foot-height order when passing behind someone.
             bool drawn=false;
@@ -166,8 +243,16 @@ public partial class Room
                 if(!drawn && visit.Feet.Y<y){Hero();drawn=true;}
             }
             Before(104);Person("Farmer","15",385,104);
+            if(visit.AldrenFallen){
+                Before(111);HarvestCart(326-cx,111-cy);
+                Before(120);Actor("07",307,120,3);
+            }
+            Before(285);Well(704-cx,285-cy);
+            if(visit.AldrenFallen){Before(308);HarvestCart(475-cx,308-cy);}
             Before(322);Actor("09",442,322,3);
+            if(visit.AldrenFallen)Actor("06",500,322);
             Before(465);Actor("14",543,465,6);
+            Outfall(530-cx,535-cy);
             Before(592);Actor("13",261,592,3);
             if(!drawn)Hero();
         }
@@ -182,34 +267,52 @@ public partial class Room
             }
         }
         Trees(true,bridge);
+        Evening();Corners();
         VillageWeatherDetails(bridge);
         if(visit.Map==Visit.Place.Green)GreenLifeDetails();
         Sprinkle(bridge);
     }
+    // Each fallen guardian brings a deeper blue evening until the blessing.
+    (float Red,float Green,float Blue) Sky()
+    {
+        if(visit.Progress.Blessed)return (1.05f,1.02f,.94f);
+        float t=Math.Min(1,visit.Fallen/7f);
+        return (.97f-.41f*t,.97f-.33f*t,1-.08f*t);
+    }
+    void Evening()
+    {
+        var (red,green,blue)=Sky();
+        frame.Grade(red,green,blue);
+    }
+    void Corners()
+    {
+        if(visit.Fallen>0 && !visit.Progress.Blessed)frame.Vignette(.3f+Math.Min(.3f,visit.Fallen*.043f));
+    }
     void Sprinkle(bool bridge)
     {
-        void Drop(int x,int y,float amount){
-            if(x>=0 && x<480 && y>=0 && y<270)
-                frame.SetPixel(x,y,frame.GetPixel(x,y).Lerp(new Color("c5e5f2"),amount));
-        }
+        var water=new Color("c5e5f2");
+        void Drop(int x,int y,float amount)=>frame.Tint(x,y,water,amount);
+        // World fixed weather wraps around the window.
+        static int Across(double x)=>View.Left+Mathf.PosMod((int)x,View.Width);
+        static int Down(double y)=>View.Top-7+Mathf.PosMod((int)y,View.Height+8);
         bool restored=visit.Progress.Blessed;
         if(restored){
             // Leave the homecoming and the first daylight minute clear.
             if(visit.Progress.Farewell<5 || morningClock%265<120)return;
             float shower=Math.Clamp(Math.Min(morningClock%265-120,265-morningClock%265)/24,0,1);
-            for(int j=0;j<(int)(105*shower);j++){
-                int y=(int)((clock*93+137*j)%272);
-                int x=(int)((clock*11+j*57)%480);
+            for(int j=0;j<(int)(187*shower);j++){
+                int y=Down(clock*93+137*j-cy);
+                int x=Across(clock*11+j*57-cx);
                 Drop(x,y,.39f);Drop(x,y+1,.23f);
             }
             return;
         }
         if(visit.Progress.Still)return;
-        if(visit.Progress.Area is "greyhold" or "glacier" or "frostroad" or "watch" or "whitewood" or "frostpass" or "caverns" or "tower"){
-            int flakes=visit.Progress.Taken.Contains("glacier:Relic of Winter")?68:244;
+        if(visit.Map==Visit.Place.Country && visit.Progress.Area is "greyhold" or "glacier" or "frostroad" or "watch" or "whitewood" or "frostpass" or "caverns" or "crystalabyss" or "tower"){
+            int flakes=visit.Progress.Taken.Contains("glacier:Relic of Winter")?121:434;
             for(int j=0;j<flakes;j++){
-                int y=(int)((clock*(19+j%19)+j*83+540-cy)%270);
-                int x=(int)((clock*(7+j%13)+j*41+970-cx+7*Math.Sin(clock+j))%480);
+                int y=Down(clock*(19+j%19)+j*83-cy);
+                int x=Across(clock*(7+j%13)+j*41-cx+7*Math.Sin(clock+j));
                 Drop(x,y,.75f);if(j%3==0)Drop(x+1,y,.55f);
             }
             return;
@@ -217,13 +320,14 @@ public partial class Room
         if(visit.Fallen>=2){
             float flash=clock%11;
             bool lightning=visit.Fallen>=3 && (flash<.08f || flash is >.19f and <.24f);
-            curtain.Fill(lightning?new Color(.81f,.91f,1,.24f):new Color(.05f,.06f,.16f,visit.Fallen*.061f));
-            frame.BlendRect(curtain,new(0,0,480,270),Vector2I.Zero);
+            if(lightning)frame.Wash(new Color(.81f,.91f,1),.24f);
+            else if(visit.Map==Visit.Place.Country)frame.Wash(new Color(.05f,.06f,.16f),visit.Fallen*.061f);
         }
-        for(int i=0;i<105+visit.Fallen*126;i++){
+        if(visit.Map==Visit.Place.Country && Stonework.Roofed(visit.Progress.Area))return;
+        for(int i=0;i<187+visit.Fallen*224;i++){
             int fall=(int)(clock*(115+i%5*17));
-            int y=(i*193+fall+810-cy)%278-7;
-            int x=(i*83+4800-cx-(fall/5)%480)%480;
+            int y=Down(i*193+fall-cy);
+            int x=Across(i*83-cx-fall/5);
             int length=3+i%5;
             for(int j=0;j<length;j++)
                 Drop(x-j/4,y+j,(.18f+.36f*j/length)*(i%3==0?1:.68f));
@@ -238,8 +342,8 @@ public partial class Room
                 Drop(x+i,y+1,alpha);Drop(x+i,y-1,alpha*.6f);
             }
         }
-        if(bridge){Ripple(463,252);Ripple(485,254);Ripple(496,250);}
-        else{Ripple(331,376);Ripple(412,259);Ripple(578,346);Ripple(100,523);}
+        if(bridge){Ripple(463,252);Ripple(485,254);Ripple(496,250);Ripple(636,243);}
+        else if(visit.Map==Visit.Place.Green){Ripple(331,376);Ripple(412,259);Ripple(578,346);Ripple(100,523);}
     }
     static readonly string[] terrain="river shallows banks bridge inn".Split();
 }

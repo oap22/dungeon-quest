@@ -22,15 +22,13 @@ public partial class Street
         smallStruck = (Image)struck.Duplicate();
         foreach (var sheet in new[] { small, smallStruck })
             sheet.Resize(sheet.GetWidth() / 80 * 52, sheet.GetHeight() / 80 * 52, Image.Interpolation.Nearest);
-        using var court = LoadArt("court");
-        SanctuaryArt.Vault(frame,court);
-        vault = (Image)frame.Duplicate();
+        vault = LoadArt("../chapters/01/art/mill/vault");
     }
 
     void RenderVault()
     {
         if (vault == null) BuildVault();
-        frame.BlitRect(vault, new Rect2I(0, 0, 480, 270), Vector2I.Zero);
+        frame.BlitRect(vault, new Rect2I(Vector2I.Zero, vault.GetSize()), Canvas.Window.Position);
         var fight = run.Fight;
         if (fight.Gallery) DrawGallery();
         // Sort a copy so drawing never changes simulation or save order.

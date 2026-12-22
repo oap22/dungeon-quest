@@ -45,9 +45,9 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         string old=P.Area;
         bool hall=V.Chamber!=null;
         if(hall)Walk(240,145);else Walk(410,260);
-        if(dir=='N')Walk(hall?240:410,0);
+        if(dir=='N')Walk(hall?240:410,hall?-60:0);
         if(dir=='S')Walk(hall?240:410,520);
-        if(dir=='W')Walk(0,hall?145:260);
+        if(dir=='W')Walk(hall?-60:0,hall?145:260);
         if(dir=='E')Walk(820,hall?145:260);
         Need(P.Area!=old,"door "+dir);
         V=Visit.Resume(V.Save());

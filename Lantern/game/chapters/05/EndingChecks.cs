@@ -79,7 +79,7 @@ public sealed partial class Visit
                 if(v.Progress.Blessed && name!="center" && name!="north" && !(area=="royal" && name=="east"))continue;
                 v.Feet=new(x,y);
                 v.Hero.EnterEncounter(null,v.Feet,Array.IndexOf(Directions,v.Facing));
-                v.Camera=System.Numerics.Vector2.Clamp(v.Feet-new System.Numerics.Vector2(240,138),default,new(340,250));
+                v.Camera=View.Hold(v.Feet-new System.Numerics.Vector2(240,146),0,0,820,520);
                 snap(v,area+"-"+name);
             }
         }
