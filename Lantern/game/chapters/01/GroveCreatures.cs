@@ -135,8 +135,34 @@ public partial class Room
     {
         bool windup=foe.Attack>1.86f;
         float ready=windup?Math.Clamp((2.5f-foe.Attack)*1.6f,.05f,1):0,hit=foe.Attack is >1.42f and <=1.86f?(foe.Attack-1.42f)/.44f:0;
+        if(windup)Furrow(foe.Enemy,visit.Lunge(foe),ready);
         Beast("Rootling",foe,Pose.At(clock+foe.Enemy.X*.01f,ready,hit),foe.Enemy.X<=visit.Feet.X?1:-1);
-        if(windup)Ring(foe.Enemy-new V(cx,cy),18,"faac48");
+    }
+
+    // The floor splits along the exact line of the coming lunge.
+    void Furrow(V from,V way,float ready)
+    {
+        var side=new V(-way.Y,way.X);
+        int reach=(int)(Visit.LungeReach*Math.Min(1,ready*1.5f));
+        for(int layer=0;layer<3;layer++)for(int i=12;i<reach;i++){
+            float jag=((i/7)%2==0?1:-1)*(3-Math.Abs(i%7-3))*1.1f;
+            var p=from+way*i+side*jag;
+            if(Encounter.Inside(p)!=p)break;
+            int w=layer==0?6:layer==1?4:2;
+            Box((int)p.X-w/2,(int)p.Y-w/4,w,Math.Max(1,w*2/3),layer==0?"120d16":layer==1?"6b2f22":ready>.75f && (int)(clock*16)%2==0?"fff0b0":"f08a35");
+        }
+        for(int i=24;i<reach;i+=13){
+            // Root tips push up beside the crack.
+            var p=from+way*i+side*(i%2==0?7:-7);
+            if(Encounter.Inside(p)!=p)break;
+            int h=(int)(3+6*ready);
+            for(int k=0;k<h;k++)Box((int)p.X-(h-k)/4,(int)p.Y-k,1+(h-k)/3,1,k>h-3?"e2a45e":"5a2f34");
+        }
+        var end=from+way*reach;
+        if(ready>=.66f && Encounter.Inside(end)==end)for(int k=0;k<9;k++){
+            var a=end-way*k+side*k*.8f;var b=end-way*k-side*k*.8f;
+            Box((int)a.X,(int)a.Y,2,2,"ffc453");Box((int)b.X,(int)b.Y,2,2,"ffc453");
+        }
     }
 
     void AldrenPortrait(int x,int y)
@@ -161,6 +187,7 @@ public partial class Room
         }
         var p=s.Stag.Enemy;
         int x=(int)p.X,y=(int)p.Y;
+        BrokenPillars(s,false);
         SpringAttacks(s);
         SpringRoots(s,false);
         bool free=s.Ending;
@@ -178,8 +205,11 @@ public partial class Room
             _=>bow>0?Bestiary.Bow+(int)MathF.Round(5*MathF.Sin(Math.Min(1,bow*1.15f)*MathF.PI/2)):(int)(clock*5)%8};
         // Hold one side through a charge so the body cannot flip mid stride.
         if(phase is Sanctuary.Move.Scrape or Sanctuary.Move.Charge){if(Math.Abs(s.Direction.X)>.05f)stagSide=Math.Sign(s.Direction.X);}
-        else if(!free && Math.Abs(visit.Feet.X-p.X)>10)stagSide=visit.Feet.X>p.X?1:-1;
+        else if(!free && phase!=Sanctuary.Move.Stunned && Math.Abs(visit.Feet.X-p.X)>10)stagSide=visit.Feet.X>p.X?1:-1;
         Beast(free?"Aldren Free":"Aldren",s.Stag,new(pose),stagSide,0,false);
+        // A pillar nearer to the viewer covers the stag.
+        foreach(var post in Sanctuary.Pillars)if(post.Y>p.Y && post.Y-p.Y<60 && !free)Pillar(post,false,(int)(clock*19));
+        BrokenPillars(s,true);
         if(phase==Sanctuary.Move.Charge)for(int i=0;i<3;i++)Dust(x-stagSide*(14+i*11),y+i%2*2,(clock*3+i*.33f)%1,stagSide);
         if(phase==Sanctuary.Move.Stunned)for(int i=0;i<4;i++){
             float turn=clock*4+i*MathF.PI/2;

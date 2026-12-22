@@ -40,8 +40,13 @@ partial class Mill
 
     void Outside(Canvas img, int f)
     {
-        int wheel=owner.AldrenFallen?f:f/4;
+        bool free=owner.AldrenFallen;
+        int wheel=free?f:0;
         img.BlitRect(Art("mill/wheel"), new Rect2I(wheel/2%16*144,wheel/32%12*150,144,150), new(52,40));
+        // The wheel frames carry a strip of the old lawn.
+        for(int y=150;y<190;y++)for(int x=164;x<196;x++)img.SetPixel(x,y,Ground(img.GetPixel(x,y),x,y,free));
+        if(!free){StillRace(img,f);Bound(img,f);return;}
+        Freed(img,f);
         // Spray breaks into irregular arcs around the wheel and catches light
         // as it turns. The old channel stays dark behind the bright droplets.
         for(int i=0;i<68;i++)
@@ -221,8 +226,11 @@ partial class Mill
     {
         int f=route.Frame,px=route.X,py=route.Y;
         var room=Art("mill/"+rooms[route.Room+1]);
-        img.BlitRect(room,new(Vector2I.Zero,room.GetSize()),Canvas.Window.Position);
-        if (route.Room==-1) Outside(img,f);
+        if(route.Room==-1){
+            if(approach==null || approachFree!=owner.AldrenFallen)approach=Approach(approachFree=owner.AldrenFallen);
+            img.BlitRect(approach,Canvas.Window,Canvas.Window.Position);
+            Outside(img,f);
+        }else img.BlitRect(room,new(Vector2I.Zero,room.GetSize()),Canvas.Window.Position);
         if (route.Room==1) Cellar(img,f);
         if (route.Room==0)
         {

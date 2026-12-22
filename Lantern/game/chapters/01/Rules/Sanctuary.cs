@@ -13,6 +13,11 @@ internal sealed class Sanctuary
     internal const int Life=8;
     internal Vector2? ImpactPoint;
     internal float Dust;
+    /// <summary>Last pillar hit by a charge, and how badly each one is broken.</summary>
+    internal int Struck {get;private set;}
+    internal readonly int[] Cracks=new int[4];
+    internal const float CrashSeconds=1.3f;
+    internal float CrashTime {get;private set;}
     internal const float BowSeconds=3.4f, ReleaseSeconds=3.2f;
     internal bool Ending=>Phase is Move.Bow or Move.Farewell or Move.Release;
     int lineIndex;
@@ -60,6 +65,7 @@ internal sealed class Sanctuary
     void Step(StreetRun hero,Inventory gear,float dt)
     {
         Time=Math.Max(0,Time-dt);
+        CrashTime=Math.Max(0,CrashTime-dt);
         Stag.Flash=Math.Max(0,Stag.Flash-dt);
         var offset=hero.Feet-Stag.Enemy;
         var toward=offset.LengthSquared()<.001f?Vector2.UnitY:Vector2.Normalize(offset);
@@ -87,7 +93,9 @@ internal sealed class Sanctuary
                 break;
             case Move.Charge:
                 var next=Stag.Enemy+Direction*dt*(Rising?273:214);
-                if(Array.Exists(Pillars,p=>Vector2.Distance(p,next)<27)){
+                int struck=Array.FindIndex(Pillars,p=>Vector2.Distance(p,next)<27);
+                if(struck>=0){
+                    Struck=struck;Cracks[struck]=Math.Min(3,Cracks[struck]+1);CrashTime=CrashSeconds;
                     Begin(Move.Stunned,2.55f);
                     break;
                 }

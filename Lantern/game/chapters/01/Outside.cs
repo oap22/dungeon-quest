@@ -225,7 +225,7 @@ public partial class Room
             if(visit.Feet.Y>=254-lift)Hero();
         }else{
             PlantArt();
-            frame.BlitRect(village??=Village(),new(cx+View.Left,cy+View.Top,View.Width,View.Height),Canvas.Window.Position);
+            frame.BlitRect(Willowbrook(),new(cx+View.Left,cy+View.Top,View.Width,View.Height),Canvas.Window.Position);
             Trees(false,bridge);
             // Moving highlights on the water below the docks.
             if(cy+View.Bottom>586)for(int i=0;i<180;i++){
@@ -237,6 +237,7 @@ public partial class Room
                 if(y<View.Top || y>=View.Bottom)continue;
                 for(int j=x;j<x+6;j++)frame.Tint(j,y,Colors.White,.13f);
             }
+            if(cx+View.Right>840)EastWater();
             // Draw in foot-height order when passing behind someone.
             bool drawn=false;
             void Before(int y){
@@ -247,10 +248,13 @@ public partial class Room
                 Before(111);HarvestCart(326-cx,111-cy);
                 Before(120);Actor("07",307,120,3);
             }
+            if(visit.AldrenFallen && !visit.Gathering){Before(214);Actor("03",330,214,3);Actor("16",352,216,3);}
             Before(285);Well(704-cx,285-cy);
             if(visit.AldrenFallen){Before(308);HarvestCart(475-cx,308-cy);}
+            Before(314);Signpost(362-cx,314-cy,"Tavern","Drawbridge");
             Before(322);Actor("09",442,322,3);
             if(visit.AldrenFallen)Actor("06",500,322);
+            if(visit.AldrenFallen && !visit.Gathering){Before(456);Actor("04",690,456,3);Actor("12",714,458,3);}
             Before(465);Actor("14",543,465,6);
             Outfall(530-cx,535-cy);
             Before(592);Actor("13",261,592,3);
@@ -269,7 +273,7 @@ public partial class Room
         Trees(true,bridge);
         Evening();Corners();
         VillageWeatherDetails(bridge);
-        if(visit.Map==Visit.Place.Green)GreenLifeDetails();
+        if(visit.Map==Visit.Place.Green){GreenLifeDetails();Festival();}
         Sprinkle(bridge);
     }
     // Each fallen guardian brings a deeper blue evening until the blessing.

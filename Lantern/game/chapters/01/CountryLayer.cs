@@ -57,7 +57,7 @@ public partial class Room
             Person("Elowen","12",497,225);
             Box(a-31,b-11,62,13,"452532");Box(a-30,b-10,60,6,"bb8251");Box(a-30,b-10,60,1,"e0ac74");Box(a-30,b-3,60,4,"87513c");
         });
-        if(area=="crossroads")Stand(214,()=>Signpost(361-cx,214-cy));
+        if(area=="crossroads")Stand(214,()=>Signpost(361-cx,214-cy,"Weald","Peaks"));
         if(area=="ironhaven")Stand(215,()=>Anvil(500-cx,215-cy));
         if(district.Settlement)Stand(214,()=>InnSign(357-cx,214-cy));
         if(area=="greyhold"){
@@ -117,7 +117,7 @@ public partial class Room
         Box(x-1,y-52,4,8,"2f1f24");Oval(x+1,y-49,4,5,"ffac47");Oval(x+1,y-50,2,3,"fff6ae");Box(x-3,y-55,9,2,"2f1f24");
         frame.Glow(x+1,y-45,30,26,Canvas.Ink("ff9a3c"),.26f);
     }
-    void Signpost(int x,int y)
+    void Signpost(int x,int y,string west,string east)
     {
         frame.CastBlock(x-2,y,6,3,18);
         foreach(int j in new[]{-6,3}){Oval(x+j,y-1,5,3,"2a1f28");Oval(x+j-1,y-2,4,2,"85777a");}
@@ -135,8 +135,8 @@ public partial class Room
             }
             Label(name,a+(side<0?5:6),b+4);
         }
-        Board("Weald",y-47,-1);
-        Board("Peaks",y-30,1);
+        Board(west,y-47,-1);
+        Board(east,y-30,1);
     }
     void Anvil(int x,int y)
     {

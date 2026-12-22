@@ -56,7 +56,7 @@ public sealed partial class Visit
             if(Missing)entries.Add("Someone is waiting for me in Willowbrook.");
             if(Progress.Drawing)entries.Add(Progress.Blessed?"A picture of the day Willowbrook saved you.":"A picture of the day you saved Willowbrook.");
             if(Progress.Letter)entries.Add("The stranger left a sealed letter and a larger map.");
-            else if(Progress.RegionMap)entries.Add("Beyond the drawbridge lie the Weald and the Peaks.");
+            else if(Progress.RegionMap)entries.Add("The drawbridge stands east of the Willowbrook market. Beyond it lie the Weald and the Peaks.");
             if(Tidehook)entries.Add("A coiled Tidehook lay inside the cathedral chart case.");
             if(Progress.Lighthouse)entries.Add("Three lights answered Iris from the bay.");
             if(Progress.Spring)entries.Add("The white stag left the Relic of Spring.");
@@ -229,6 +229,8 @@ public sealed partial class Visit
                 Say("Farmer","Same seed. Sowed both before lunch. Take a look.");
                 Say(Lead.Water);
                 Learn(Clue.Water);break;
+            case "Drawbridge":
+                Say("Traveller","The drawbridge is up and the winch is dead. It must run off the mill wheel.");break;
             case "Wheat":
                 Say("Traveller","It looks ripe. But when I rub the heads between my palms, only two grains fall out.");
                 Learn(Clue.Wheat);break;

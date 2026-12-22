@@ -36,6 +36,8 @@ public sealed partial class Visit
     internal string DreamWords {get;private set;}="";
     internal bool ShowDrawing {get;private set;}
     internal static readonly Vector2 LostChild=RiverPoint(132)+new Vector2(38,0);
+    // Where the stranger waits beside the drawbridge.
+    internal static readonly Vector2 Crossing=new(995,276);
     internal static readonly Vector2 PassageGate=new(502,205);
     internal static readonly Vector2 FireSeat=new(108,286);
 
@@ -60,7 +62,7 @@ public sealed partial class Visit
         if(Map==Place.Country && Progress.Area=="gardens" && Progress.SevenDream && Near(new(320,210)))return "White stag";
         if(Map==Place.Mill && Mill.Room==5 && Progress.SevenDream && Vector2.Distance(Hero.Feet,Sanctuary.Altar)<36)return "White stag";
         if(Map==Place.Riverside && Progress.Searching && Missing && Near(LostChild))return "Pip";
-        if(Map==Place.Bridge && BridgeGuest && Near(new(365,229)))return "Stranger";
+        if(Map==Place.Green && BridgeGuest && Near(Crossing))return "Stranger";
         if(Map==Place.Inn && Progress.Reunited && Near(FireSeat))return "Pip";
         return "";
     }

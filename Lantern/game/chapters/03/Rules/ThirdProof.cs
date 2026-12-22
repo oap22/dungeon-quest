@@ -388,7 +388,7 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
     {
         Need(order.Length==3&&order.Distinct().Count()==3,"bad order");
         // Leave the inn through the real bridge and enter the common junction.
-        Walk(240,350);Tick(use:true);Finish();Walk(544,235);Walk(25,235);Walk(410,260);Walk(410,0);Need(P.Area=="junction","junction entry");
+        Walk(240,350);Tick(use:true);Finish();Walk(544,235);Walk(712,234);Walk(90,330);Walk(385,346);Walk(930,346);Walk(930,38);Walk(410,260);Walk(410,0);Need(P.Area=="junction","junction entry");
         foreach(var trip in new[]{("WWNNN","SSSEE"),("EENN","SSWW"),("NNNWNNN","SSSESSS")}){
             foreach(char direction in trip.Item1){
                 Door(direction);

@@ -51,7 +51,8 @@ public partial class Room : SatchelScreen
             saveRoot=System.IO.Directory.CreateTempSubdirectory("chapter-test-").FullName;
             try{
                 OpenTitle();
-                if(restart!="")CheckRestart(restart);else if(proof!="")CheckChapter(proof);else CheckTitle();
+                if(restart!="")CheckRestart(restart);else if(OS.GetEnvironment("LANTERN_THIRD_PEERS")!=""){CheckThirdPeers(proof);GetTree().Quit();}
+                else if(proof!="")CheckChapter(proof);else CheckTitle();
             }catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
             return;
         }
@@ -163,8 +164,10 @@ public partial class Room : SatchelScreen
     void DrawEquipped(int x,int y)
     {
         var (strip,pose)=outfit.Pose(visit.Hero,visit.Gear,idle,jog,clock);
+        DrawRewards(x,y,false);
         Figure(strip,new(pose*Outfit.Width,0,Outfit.Width,54),x,y);
         Slash(x,y);
+        DrawRewards(x,y,true);
         DrawNearer();
     }
     // Everyone stands in the same light, with a dark contact point at the feet.
@@ -257,6 +260,7 @@ public partial class Room : SatchelScreen
         if(visit.Map==Visit.Place.Mill){
             cx=cy=0;
             (mill??=new Mill(visit,DrawBattle)).Render(frame);
+            Jolt();
             if(visit.Mill.Room>=0)DrawHealth();
             if(visit.ChartReveal>0){
                 int x=visit.Mill.X,y=visit.Mill.Y-63;

@@ -1,4 +1,5 @@
 using System;
+using Godot;
 using V=System.Numerics.Vector2;
 
 public partial class Room
@@ -88,5 +89,65 @@ public partial class Room
                 Stroke(px-dx/3,tip,px-dx/3,tip+4,1,"ffebaa");
             }
         }
+    }
+
+    // Pillars keep the damage of every charge until the fight ends.
+    void BrokenPillars(Sanctuary s,bool front)
+    {
+        float t=1-s.CrashTime/Sanctuary.CrashSeconds;
+        for(int k=0;k<4;k++){
+            int hurt=s.Cracks[k];
+            if(hurt==0 || (Sanctuary.Pillars[k].Y>s.Stag.Enemy.Y)!=front)continue;
+            int x=(int)Sanctuary.Pillars[k].X,y=(int)Sanctuary.Pillars[k].Y;
+            for(int c=0;c<hurt*2;c++){
+                int a=x-9+Hash(k,c)%18,b=y-34+Hash(c,k+7)%8;
+                for(int j=0;j<5;j++){
+                    int u=Math.Clamp(a-5+Hash(k*7+c,j)%11,x-11,x+11),v=b+5+Hash(j,c)%3;
+                    Stroke(a,b,u,v,2,"100b14");Box(a+2,b,1,2,"b9a888");
+                    (a,b)=(u,v);
+                }
+            }
+            if(hurt>1)for(int j=0;j<9;j++)Box(x+12-j,y-38+j*2,j+1,2,"241d28");
+            for(int i=0;i<4+hurt*4;i++){
+                int a=x-24+Hash(i,k+3)%48,b=y+3+Hash(k,i)%9,w=2+Hash(i,i)%4;
+                Box(a-1,b-w/2-1,w+2,w,"140f18");Box(a,b-w/2,w,w-1,"7b7068");Box(a,b-w/2,w,1,"c0b196");
+            }
+        }
+        if(s.CrashTime<=0 || !front)return;
+        var at=Sanctuary.Pillars[s.Struck];
+        int px=(int)at.X,py=(int)at.Y-24;
+        if(t<.13f){
+            // One bright frame of impact.
+            for(int i=0;i<14;i++){
+                double a=i*Math.PI/7;
+                Stroke(px,py,px+(int)(Math.Cos(a)*(i%2==0?40:24)),py+(int)(Math.Sin(a)*(i%2==0?30:18)),3,"fff0b8");
+            }
+            Oval(px,py,15,13,"ffffff");
+        }
+        for(int i=0;i<34;i++){
+            double a=i*2.4;
+            float speed=22+Hash(i,3)%46,v=t*1.25f;
+            int u=px+(int)(Math.Cos(a)*speed*Math.Min(1,v*1.4f)),w=2+i%4;
+            int h=(int)(py+Math.Sin(a)*8-70*v+118*v*v);
+            int floor=(int)at.Y+4+i%13;
+            if(h>floor)h=floor;
+            Box(u-1,h-1,w+2,w+1,"140f18");Box(u,h,w,w-1,i%3==0?"b8a88c":"7b7068");Box(u,h,w,1,"dccfb0");
+        }
+        for(int i=0;i<16;i++)Dust(px-30+i*4,(int)at.Y+3+i%3*2,Math.Min(1,t*1.3f+i%4*.05f),i<8?-1:1);
+        // Grit shakes loose from the vault.
+        for(int i=0;i<40;i++){
+            int fall=(int)(t*t*300)-Hash(i,5)%70;
+            if(fall is >0 and <190)Box(90+Hash(i,6)%300,20+fall,1+i%2,2+i%3,"a59a8c");
+        }
+    }
+    // A short jolt of the whole room, strongest at the moment of contact.
+    void Jolt()
+    {
+        if(visit.Shrine is not Sanctuary s || visit.Map!=Visit.Place.Mill)return;
+        float left=s.CrashTime-(Sanctuary.CrashSeconds-.32f);
+        if(left<=0)return;
+        int reach=1+(int)(left*13),dx=(int)(clock*60)%2==0?reach:-reach,dy=(int)(clock*37)%2==0?reach/2:-reach/2;
+        var still=frame.Duplicate();
+        frame.BlitRect(still,Canvas.Window,Canvas.Window.Position+new Vector2I(dx,dy));
     }
 }

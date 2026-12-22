@@ -85,7 +85,7 @@ public sealed partial class Visit
         Spray=Math.Max(0,Spray-dt);
         if(use && AtFalls && Spray==0){
             Spray=2.5f;
-            Hero.ChangeHealth(1);
+            GainHeart();
         }
         Hero.GuardHeld=guard;
         Hero.AimGuard(aim,Gear);
@@ -101,8 +101,8 @@ public sealed partial class Visit
         if(Hero.Hearts>0 && use && BesideChest){
             Progress.RiverChest=true;
             Progress.RiverCoin=true;
-            Coins++;
-            Hero.ChangeHealth(1);
+            GainGold(1);
+            GainHeart();
         }
         Progress.Health=Hero.Hearts;
         Follow(1-MathF.Exp(-dt*9));
