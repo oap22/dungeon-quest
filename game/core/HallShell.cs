@@ -332,6 +332,15 @@ internal sealed partial class RiverPaint
     }
 
     // Side 0 is north, 1 south, 2 west and 3 east.
+    // Three short cuts from a hunter's knife, low on the wall. Nothing else gives the room away.
+    void OldMarks(int side)
+    {
+        int d=side==2?1:-1,x=side==2?L-13:R+13;
+        for(int i=0;i<3;i++){
+            int y=137+i*6;
+            Line(x,y+2,x+d*8,y,0x241a1c,2);Line(x,y+1,x+d*8,y-1,0xb59a78);
+        }
+    }
     // Pale dry roots over a wall. The colour is the same as the brambles that burn.
     void DryRoots(int side)
     {
@@ -350,7 +359,7 @@ internal sealed partial class RiverPaint
     void Door(HallStone s,Visit visit,string id,int side)
     {
         if(id=="")return;
-        if(visit.Hidden(id)){DryRoots(side);return;}
+        if(visit.Hidden(id)){if(visit.Marked(id))OldMarks(side);else DryRoots(side);return;}
         bool open=visit.PassageOpen(id),outside=id==visit.Temple.Door;
         int sill=Shade(s.Floor,20),frame=Shade(s.Trim,2),night=0x0d0d1a;
         int sun=outside?visit.Progress.Blessed?0xffe9b0:0x9fb6c4:s.Light;

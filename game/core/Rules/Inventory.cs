@@ -152,7 +152,7 @@ public sealed class Inventory
         ["rusty-sword"] = Blade("rusty-sword", "Rusty sword", "Pitted edge."),
         ["rusty-shield"] = Guard("Rusty shield", "1/2", Bolt.RustyDamage),
         ["sword"] = Blade("sword", "Warrior sword", "Sharp and well balanced."),
-        ["briar"] = Blade("briar", "Briar Blade", "A little longer than a sword."),
+        ["briar"] = Blade("briar", "Briar Blade", "Every second swing throws a thorn."),
         ["axe"] = Blade("axe", "Axe", "Slow, broad swing."),
         ["shield"] = Guard("Warrior shield", "7/8", Bolt.OakDamage),
         ["buckler"] = Guard("Buckler", "3/4", Bolt.BucklerDamage),

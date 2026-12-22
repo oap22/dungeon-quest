@@ -125,7 +125,10 @@ public sealed class StreetRun
         if (Fight != null) foreach (var crab in Fight.Foes) crab.HitThisSwing = false;
         SwingFacing = Facing;
         SwingTime = SwingDuration;
+        // The Briar Blade throws a thorn with every second swing.
+        if (weapon == "briar" && ++slashes % 2 == 0) Fight?.Throw(this);
     }
+    int slashes;
 
     public void CancelSwing()
     {

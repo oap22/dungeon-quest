@@ -93,11 +93,48 @@ public sealed class Encounter
         Impact = Math.Max(0, Impact - dt);
         TickPoison(dt);
         ResolveSignature(hero, gear);
+        FlyThorns(dt);
         if(Pattern!=null)Pattern(hero,gear,dt);
         else foreach (var foe in Foes) UpdateFoe(foe, hero, gear, dt);
         if (Cleared) Shot = null;
         Shot?.Advance(this, hero, gear, dt);
         if (!Original && Pattern==null) Separate(hero.Feet);
+    }
+
+    /// <summary>A thorn in flight from the Briar Blade.</summary>
+    internal sealed class Thorn { internal Vector2 At, Way; internal float Flown, Damage; }
+    internal readonly System.Collections.Generic.List<Thorn> Thorns = new();
+    internal const float ThornReach = 150;
+    const float ThornSpeed = 230, ThornDamage = .75f;
+    internal void Throw(StreetRun hero)
+    {
+        float angle = hero.Facing * MathF.PI / 4;
+        var way = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+        Thorns.Add(new() { At = hero.Feet + way * 16, Way = way, Damage = ThornDamage * (1 + .15f * hero.Upgrade) });
+    }
+    void FlyThorns(float dt)
+    {
+        for (int i = Thorns.Count - 1; i >= 0; i--)
+        {
+            var thorn = Thorns[i];
+            bool spent = false;
+            // Short steps, so a thorn never skips a foe or a wall.
+            for (float left = dt * ThornSpeed; left > 0 && !spent; left -= 4)
+            {
+                float step = Math.Min(4, left);
+                thorn.At += thorn.Way * step;
+                thorn.Flown += step;
+                spent = thorn.Flown > ThornReach || Constrain(thorn.At) != thorn.At;
+                foreach (var foe in Foes)
+                {
+                    if (spent || foe.Life <= 0 || foe.Below || Vector2.DistanceSquared(thorn.At, foe.Enemy) > 15 * 15) continue;
+                    // A guarded foe stops the thorn without a wound.
+                    if (SignatureAllowed == null || SignatureAllowed(foe)) Damage(foe, thorn.Way, thorn.Damage, 4, false);
+                    spent = true;
+                }
+            }
+            if (spent) Thorns.RemoveAt(i);
+        }
     }
 
     void TickPoison(float dt)

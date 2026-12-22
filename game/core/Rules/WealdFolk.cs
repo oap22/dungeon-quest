@@ -96,9 +96,14 @@ public sealed partial class Visit
                 break;
             case "Marta":
                 if(dawn)Tell("Fresh bread, fresh apples, and nobody is afraid. A good day!");
-                else if(GroveFreed)Tell("The first cart came through this morning! We'll have fresh food again.");
+                else if(GroveFreed){
+                    Tell("The first cart came through this morning! We'll have fresh food again.");
+                    if(!BladeFound)Tell("Did you see any old marks in that temple? Three of them? My grandfather would laugh at me for asking.");
+                }
                 else Tell("No carts can reach us, so this is all the food we have left.",
-                    "Going north? Buy a potion from Elowen first. She's by the red bottles.");
+                    "Going north? Buy a potion from Elowen first. She's by the red bottles.",
+                    "My grandfather used to hunt up there. He hid his best blade in the old temple, and he never told us where.",
+                    "He only laughed. 'Three marks on the wall,' he said, 'where the wolves sleep.'");
                 break;
             case "Wil":
                 if(dawn)Tell("Nothing to report. I love saying that.");
@@ -167,6 +172,7 @@ public sealed partial class Visit
         "armory"=>Progress.Victories.Contains("Caelan") || Progress.Victories.Length==7,
         _=>false};
 
+    bool BladeFound=>Progress.Opened.Contains("grove/11");
     bool HeardFrom(string who)=>Progress.Asked.Contains(who);
     /// <summary>What the people of the Weald and the Trade Road said about their places. Landmarks only.</summary>
     string[] PlaceNotes()
@@ -202,6 +208,7 @@ public sealed partial class Visit
     string[] MysteryNotes()
     {
         var notes=new List<string>();
+        if(HeardFrom("Marta") && !BladeFound)notes.Add("Marta's grandfather hid his best blade in the old temple. Three marks on the wall, where the wolves sleep.");
         if(HeardFrom("Wren") && !GroveFreed)notes.Add("The birds left the Weald when the roots came.");
         if(HeardFrom(Eyes) && !Progress.Blessed)notes.Add(GroveFreed?"The hollow tree asked which way the seven were facing.":"The hollow tree asked what the stag was standing in front of.");
         foreach(var (door,seal) in Seals)if(HeardFrom(door) && !Progress.Visited.Contains(door+"/0"))

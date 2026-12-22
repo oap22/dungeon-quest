@@ -63,12 +63,14 @@ public sealed partial class Visit
     }
     internal bool Hidden(string id)=>chambers.TryGetValue(id,out var room) && room.Hall.Secret && !Progress.Opened.Contains(id);
     /// <summary>The dry wall within reach of the lantern.</summary>
-    internal (string Id,Vector2 At,int Side)? DryWall=>HiddenDoor is {} door && Has("Ember Lantern") && Hero.Fight?.Cleared!=false && Vector2.Distance(Feet,door.At)<62?door:null;
+    internal (string Id,Vector2 At,int Side)? DryWall=>HiddenDoor is {} door && Has("Ember Lantern") && Hero.Fight?.Cleared!=false && Vector2.Distance(Feet,door.At)<(Marked(door.Id)?30:62)?door:null;
+    /// <summary>A room with a weapon is a deep secret. Three old marks on the wall are its only sign.</summary>
+    internal bool Marked(string id)=>chambers.TryGetValue(id,out var room) && room.Hall.Secret && room.Hall.Gear!="";
     internal void OpenWall()
     {
         if(DryWall is not {} door)return;
         Progress.Opened.Add(door.Id);
-        Rewards.Add(new("flame",1,0,"A hidden room","The dry roots burn away. There is a door behind them."));
+        Rewards.Add(new("flame",1,0,"A hidden room",Marked(door.Id)?"The wall was only painted bark. Someone hid a room here.":"The dry roots burn away. There is a door behind them."));
     }
     internal bool Unlocked(Hall h)=>(!h.Secret || Progress.Opened.Contains(Key(Temple,h))) && (h.Requires=="" || h.Requires.Split('|').All(Has));
     internal static readonly Vector2 Plinth=new(240,131);
@@ -111,7 +113,7 @@ public sealed partial class Visit
         if(h.Object=="Inscription"){
             Say("Inscription","Two fires open the great door in the Atrium.");
             Say("Inscription","One burns in the west, past the thorns, where the knight keeps watch. One burns here in the east, in the gardens. Light both.");
-            Say("Inscription","The hunter sleeps behind a dry wall in the west. The garden keeps its gold under its own roots.");
+            Say("Inscription","The garden keeps its gold under its own roots.");
             Advance();
         }
         if(!first)return;

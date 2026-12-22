@@ -169,6 +169,7 @@ public partial class Room : SatchelScreen
         DrawRewards(x,y,false);
         Figure(strip,new(pose*Outfit.Width,0,Outfit.Width,54),x,y);
         Slash(x,y);
+        ThornFlight(x,y);
         DrawRewards(x,y,true);
         DrawNearer();
     }

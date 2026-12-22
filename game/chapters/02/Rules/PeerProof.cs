@@ -256,8 +256,17 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         Door('N');Claim();Hoard();
         Door('W');Win();Claim();
         Door('W');Win();
-        Wall("grove/11",new(26,145));Door('W');Claim();
+        Wall("grove/11",new(2,145),"Three old marks");Door('W');Claim();
         Check(Game.Gear.Slots.Contains("briar"),"secret weapon");
+        Equip("briar");
+        for(int swing=0;swing<2;swing++){
+            Tick(attack:true,guard:true,aim:Vector2.UnitX);
+            for(int i=0;i<(swing==0?40:9);i++)Tick();
+        }
+        Check(Game.Hero.Fight.Thorns.Count==1,"thorn in the hall");
+        View("thorn");
+        for(int i=0;i<60;i++)Tick();
+        Equip("rusty-sword");
         Door('E');Door('N');Win();Claim();
         Route("SEEE");Win();Claim();
         Door('N');Win();
@@ -275,12 +284,14 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         Route("SS");
     }
     /// <summary>A hidden room cannot be entered or seen on the chart before its wall burns.</summary>
-    void Wall(string room,Vector2 stand)
+    void Wall(string room,Vector2 stand,string prompt="Burn the dry roots")
     {
         Check(!Game.PassageOpen(room) && Game.Chart().Rooms.All(r=>!r.Secret || r.Visited),"secret is out: "+room);
+        // The weapon room gives nothing away from a few steps off.
+        if(prompt!="Burn the dry roots"){Walk(40,145);Check(Game.Target=="","the deep secret shows too early");}
         Walk(stand.X,stand.Y);
         View("dry-wall");
-        Check(Game.Target=="Burn the dry roots","dry wall prompt "+Game.Target);
+        Check(Game.Target==prompt,"dry wall prompt "+Game.Target);
         Tick(talk:true);
         for(int i=0;i<25;i++)Tick();
         View("wall-burns");

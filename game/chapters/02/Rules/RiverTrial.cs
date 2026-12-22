@@ -78,7 +78,7 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
 
     int Nearby=>Array.FindIndex(Outlets,p=>Vector2.Distance(World.Feet,p)<38);
     internal override bool SortsFurniture=>true;
-    internal override string Prompt=>World.BrambleNear!=null?"Burn the brambles":World.DryWall!=null?"Burn the dry roots":WestDoor?"":!Alive?"":Serpent && Nearby>=0?"Sluice":
+    internal override string Prompt=>World.BrambleNear!=null?"Burn the brambles":World.DryWall is {} dry?World.Marked(dry.Id)?"Three old marks":"Burn the dry roots":WestDoor?"":!Alive?"":Serpent && Nearby>=0?"Sluice":
         Lantern && Recharge<=0?"Ember Lantern":"";
 
     // The brambles at the west door burn before the lantern turns on a foe.

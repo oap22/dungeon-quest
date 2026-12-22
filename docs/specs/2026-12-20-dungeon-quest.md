@@ -205,3 +205,14 @@ The numbered decisions capture Owen’s accepted choices. Q numbers refer to the
 - Which enemy families, regions and guardian themes will ship? Earlier example names are provisional.
 - How should we tune the tap threshold, collision footprint, stick dead zone and camera after Owen plays?
 - Which runtime versions, Python bridge, replay format and save compatibility policy should we adopt?
+
+## How we design dungeons (Owen, 2026-12-21)
+
+Owen prefers the rebuilt Elder Sanctum and wants its way of working as the default for every dungeon.
+
+1. Draw the dungeon on the shared whiteboard first ("Dungeon Quest dungeon maps"). Owen edits it there. Write code only for a map he has seen.
+2. Do not mirror the sides. Each wing has its own rooms, doors and length.
+3. Show the goal early. A great door in the middle opens after one task in each wing.
+4. Give each room its own shape and one clear task.
+5. Hide rooms. An easy one has a visible sign and a clue inside the dungeon. The best one holds a weapon and is a big secret: a very small sign, and a hint from a townsperson.
+6. Let the player leave straight from the boss room.
