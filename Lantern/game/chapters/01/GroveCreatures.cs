@@ -191,6 +191,12 @@ public partial class Room
         SpringAttacks(s);
         SpringRoots(s,false);
         bool free=s.Ending;
+        // A gold ring marks the time when the sword can hurt.
+        if(s.Vulnerable)for(int i=0;i<44;i++){
+            float a=i*MathF.Tau/44+clock*.8f;
+            bool bright=(i+(int)(clock*8))%4==0;
+            Box(x+(int)(46*MathF.Cos(a))-1,y-6+(int)(19*MathF.Sin(a)),3,2,bright?"fffbe0":"ffd25e");
+        }
         float release=phase==Sanctuary.Move.Release?1-s.Time/Sanctuary.ReleaseSeconds:0;
         float bow=phase==Sanctuary.Move.Bow?1-s.Time/Sanctuary.BowSeconds:free?1:0;
         if(release>0)ReturnSpring(x,y,release);
@@ -199,12 +205,13 @@ public partial class Room
         float rear=phase==Sanctuary.Move.Rear?Math.Clamp(s.Time*5,0,1)*Math.Clamp((1.1f-s.Time)*4,0,1):0;
         int pose=phase switch {
             Sanctuary.Move.Charge=>Bestiary.Gallop+(int)(clock*14)%6,
+            Sanctuary.Move.Prowl=>Bestiary.Gallop+(int)(clock*9)%6,
             Sanctuary.Move.Rear when rear>.1f=>Bestiary.Rear+(int)Math.Ceiling(rear*4),
             Sanctuary.Move.Stunned=>Bestiary.Stunned,
             Sanctuary.Move.Scrape=>Bestiary.Scrape+(int)(s.Time*9)%4,
             _=>bow>0?Bestiary.Bow+(int)MathF.Round(5*MathF.Sin(Math.Min(1,bow*1.15f)*MathF.PI/2)):(int)(clock*5)%8};
         // Hold one side through a charge so the body cannot flip mid stride.
-        if(phase is Sanctuary.Move.Scrape or Sanctuary.Move.Charge){if(Math.Abs(s.Direction.X)>.05f)stagSide=Math.Sign(s.Direction.X);}
+        if(phase is Sanctuary.Move.Scrape or Sanctuary.Move.Charge or Sanctuary.Move.Prowl){if(Math.Abs(s.Direction.X)>.05f)stagSide=Math.Sign(s.Direction.X);}
         else if(!free && phase!=Sanctuary.Move.Stunned && Math.Abs(visit.Feet.X-p.X)>10)stagSide=visit.Feet.X>p.X?1:-1;
         Beast(free?"Aldren Free":"Aldren",s.Stag,new(pose),stagSide,0,false);
         // A pillar nearer to the viewer covers the stag.
@@ -215,6 +222,17 @@ public partial class Room
             float turn=clock*4+i*MathF.PI/2;
             int u=x+stagSide*34+(int)(15*Math.Cos(turn)),v=y-62+(int)(5*Math.Sin(turn));
             Box(u-1,v,3,1,"ffe69a");Box(u,v-1,1,3,"fffbe0");
+        }
+        if(s.Vulnerable)frame.Glow(x,y-30,52,40,Canvas.Ink("ffcf6a"),.22f+.1f*MathF.Sin(clock*9));
+        if(s.Glance>0){
+            // Cold sparks: the bark turned the blade.
+            float age=1-s.Glance/Sanctuary.GlanceSeconds;
+            int u=(int)s.GlancePoint.X,v=(int)s.GlancePoint.Y-20;
+            for(int i=0;i<9;i++){
+                float a=i*MathF.Tau/9+.3f,far=6+age*(12+i%3*6);
+                Box(u+(int)(far*MathF.Cos(a))-1,v+(int)(far*MathF.Sin(a)*.8f)-1,age<.5f?3:2,age<.5f?3:2,age<.4f?"f4ffff":"8fb4c8");
+            }
+            if(age<.4f)Diamond(u,v,"f4ffff");
         }
         SpringRoots(s,true);
         if(backdrop!=null){
