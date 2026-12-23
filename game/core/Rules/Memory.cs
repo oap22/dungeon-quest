@@ -32,8 +32,10 @@ public sealed partial class Visit
         copy.Awakened=Awakened;
         Awakened=false;
         copy.Waking=this;
-        copy.RestAtInn();
         copy.MemoryRank=Array.IndexOf(Progress.Victories,name);
+        // The traveller remembers the fight with the hearts of that day.
+        copy.Hero.MaxHearts=copy.EarnedHearts;
+        copy.RestAtInn();
         if(name=="Aldren"){
             copy.Map=Place.Mill;
             copy.Mill.Restore(new(5,240,211,111,72,true));
@@ -60,7 +62,7 @@ public sealed partial class Visit
             if(echoTime<2)EchoMark=Hero.Feet;
             echoTime+=dt;
             if(echoTime>=3.15f){
-                if(Vector2.Distance(EchoMark,Hero.Feet)<42)Hero.ChangeHealth(-1);
+                if(Vector2.Distance(EchoMark,Hero.Feet)<42)Hero.ChangeHealth(-BlowCost(Rank));
                 echoTime=0;
                 if(Hero.Hearts<=0)return Waking;
             }

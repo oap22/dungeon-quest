@@ -159,3 +159,20 @@ Owen asked to build the Sanctum out fully. No playtest yet.
 |---|---|---|
 | The stone puzzle may be too easy or too hard to connect with its clue | Heart Stair | The clue is one line of the Archive stone. |
 | New statues, beds and drawers may block a fight | Silent Threshold, Drowned Cloister, Hunter's Rest, Seed Vault | They are solid. |
+
+## Life blessings, 2026-12-23
+
+Owen chose the heart in a gold setting and the growing boss blows. No playtest yet.
+
+| Change | Where | Status |
+|---|---|---|
+| Each guardian gives a Life Blessing and one more heart. Older saves receive the hearts they earned. | Seven guardians | Done in code, play to confirm |
+| The traveller faces you and holds every find up in both hands. A step, a swing or a guard ends the pose. | Everywhere | Done in code, play to confirm |
+| Guardians, Auren and hidden dungeon bosses hit harder after each victory. | Boss rooms | Done in code, play to confirm |
+
+| Look for | Where | Why |
+|---|---|---|
+| Boss blows may be too heavy or too light | Every boss from the second guardian on | The table is `blows` in Blessings.cs. |
+| Warnings may be too short | Nerath, Azhar, Ylvara, Caelan, Auren | Code can dodge them. A person may need longer. |
+| Regular enemies and minibosses may feel weak late in the game | Chapters III to V | They still cost half a heart or one heart. |
+| A potion still heals two hearts, which is little of ten | Chapters III to V | Not changed. |

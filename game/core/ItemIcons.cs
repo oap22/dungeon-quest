@@ -159,6 +159,7 @@ public static class ItemIcons
         if (Heads.ContainsKey(id)) PaintWeapon(id, Dot);
         if (id is "sunmirror" or "greatshield" or "armor") PaintPlate(id, Dot);
         PaintFind(id, Dot);
+        if (id.StartsWith("life-")) PaintBlessing(Relics["relic-" + id[5..]], Dot);
         Finish(art);
         return art;
     }
@@ -285,6 +286,27 @@ public static class ItemIcons
         ["relic-winter"] = ["ffffff", "b4e2f8", "6c9cd4", "40588e"],
         ["relic-valor"] = ["ffe8e0", "e8787c", "a83450", "581c3c"]
     };
+
+    /// <summary>A life blessing: a red heart in a gold setting around one stone in the guardian's color.</summary>
+    static void PaintBlessing(string[] stone, System.Action<int, int, string> dot)
+    {
+        static bool Heart(float u, float v, float size)
+        {
+            u /= size; v /= size;
+            float side = System.Math.Abs(u);
+            return new Vector2(side - 4, v + 3).Length() < 4.8f || v is > -3 and < 7 && side < 8.4f - (v + 3) * .82f;
+        }
+        for (int y = 1; y < 23; y++) for (int x = 1; x < 23; x++)
+            {
+                float u = x - 11.5f, v = y - 11.5f, gem = System.Math.Abs(u) + System.Math.Abs(v - .5f);
+                string ink = gem < 3.1f ? u + v < 0 ? stone[0] : stone[2]
+                    : gem < 4.2f ? "ffe08a"
+                    : Heart(u, v, .8f) ? u + v < -5 ? "ffd6c8" : u - v * .3f < 2 ? "f0525a" : "a82444"
+                    : Heart(u, v, .92f) ? "5a1430"
+                    : Heart(u, v, 1.2f) ? u + v < 0 ? "ffe08a" : "b9742e" : null;
+                if (ink != null) dot(x, y, ink);
+            }
+    }
 
     /// <summary>Things found in halls that never lie in the bag.</summary>
     static void PaintFind(string id, System.Action<int, int, string> dot)

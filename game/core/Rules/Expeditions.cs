@@ -82,7 +82,7 @@ public sealed partial class Visit
     internal bool AtObject=>Vector2.Distance(Feet,Spot)<(Brambles?82:34);
     // The stone can be read again, and the spring still runs for a hurt traveller.
     bool Reusable=>Hero.Fight.Cleared && Has(Chamber.Object) &&
-        (Leaves || Chamber.Object=="Inscription" || Chamber.Object=="Fountain" && Hero.Hearts<StreetRun.MaxHearts);
+        (Leaves || Chamber.Object=="Inscription" || Chamber.Object=="Fountain" && Hero.Hearts<Hero.MaxHearts);
     /// <summary>A beaten guardian leaves a way straight back to the road.</summary>
     internal bool Leaves=>Chamber is {Guardian.Length:>0} && Has(Chamber.Object) && Current.Chapter<=3 && !Memory && Hero.Fight.Cleared;
     /// <summary>What lies past the door of the first room.</summary>
@@ -222,16 +222,17 @@ public sealed partial class Visit
         FightInHall(dt,input);
         Feet=Hero.Feet;
         Moving=Hero.Moving;
-        if(heart is Vector2 drop && Hero.Hearts>0 && Hero.Hearts<StreetRun.MaxHearts && Vector2.Distance(Feet,drop)<29){
+        if(heart is Vector2 drop && Hero.Hearts>0 && Hero.Hearts<Hero.MaxHearts && Vector2.Distance(Feet,drop)<29){
             GainHeart();heart=null;
         }
         GatherSpoils();
         Progress.Health=Hero.Hearts;
         bool won=Hero.Fight.Cleared && Progress.Clears.Add(Progress.Area);
         // The Relic of Spring gives a heart back for each room that is won.
-        if(won && Chamber.Enemy!="" && SpringBoon && Hero.Hearts>0 && Hero.Hearts<StreetRun.MaxHearts)GainHeart();
+        if(won && Chamber.Enemy!="" && SpringBoon && Hero.Hearts>0 && Hero.Hearts<Hero.MaxHearts)GainHeart();
         if(won && Chamber.Guardian!=""){
             Progress.Victories=Progress.Victories.Append(Chamber.Guardian).ToArray();
+            Bless(Chamber.Guardian);
             RestAtInn();
         }
         if(Hero.Hearts==0){

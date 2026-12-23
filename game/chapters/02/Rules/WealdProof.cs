@@ -146,7 +146,7 @@ public sealed partial class Visit
             v.EnterPatrol();
             var pack=((WealdBand)v.Band).Wilds;
             for(int i=0;i<9000 && v.Band!=null;i++){
-                v.Hero.ChangeHealth(StreetRun.MaxHearts-v.Hero.Hearts);
+                v.Hero.ChangeHealth(v.Hero.MaxHearts-v.Hero.Hearts);
                 var goal=pack.Pack.Where(w=>w.Body.Life>0).MinBy(w=>Vector2.Distance(w.Body.Enemy,v.Feet));
                 var gap=goal.Body.Enemy-v.Feet;
                 bool close=gap.Length()<36 && !goal.Buried;

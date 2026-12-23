@@ -150,7 +150,7 @@ public sealed partial class Visit
     partial void SecretLoss(ref bool handled)
     {
         if(Progress.Area!="armory/7")return;
-        Hero.ChangeHealth(StreetRun.MaxHearts);
+        Hero.ChangeHealth(Hero.MaxHearts);
         Progress.Health=Hero.Hearts;
         ToDistrict("armory/0",new(240,205),"n");
         handled=true;

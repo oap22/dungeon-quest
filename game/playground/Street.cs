@@ -483,7 +483,7 @@ public partial class Street : SatchelScreen
         }
         _Input(new InputEventJoypadButton { ButtonIndex = JoyButton.Y, Pressed = true });
         _PhysicsProcess(1.0 / 60);
-        if (run.Fight?.Foes[0].Life != Encounter.BossLife || run.Hearts != StreetRun.MaxHearts) throw new Exception("Vault retry");
+        if (run.Fight?.Foes[0].Life != Encounter.BossLife || run.Hearts != StreetRun.StartHearts) throw new Exception("Vault retry");
         _Input(new InputEventJoypadButton { ButtonIndex = JoyButton.Back, Pressed = true });
         _PhysicsProcess(1.0 / 60);
         if (run.Fight?.Gallery != true) throw new Exception("Gallery entry");

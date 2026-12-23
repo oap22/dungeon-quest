@@ -86,8 +86,17 @@ public sealed class StreetRun
     public bool Moving { get; private set; }
     public float Travel { get; private set; }
     public float Clock { get; private set; }
-    public const int MaxHearts = 3;
-    public float Hearts { get; private set; } = MaxHearts;
+    public const int StartHearts = 3;
+    int maxHearts = StartHearts;
+    /// <summary>Full health. The campaign raises it with life blessings.</summary>
+    public int MaxHearts
+    {
+        get => maxHearts;
+        internal set { maxHearts = value; Hearts = Math.Min(Hearts, value); }
+    }
+    public float Hearts { get; private set; } = StartHearts;
+    /// <summary>A third of full health or less.</summary>
+    public bool Low => Hearts <= MaxHearts / 3f;
     public void ChangeHealth(float delta) => Hearts = Math.Clamp(Hearts + delta, 0, MaxHearts);
     public void Heal(Inventory gear,int hearts=1)
     {

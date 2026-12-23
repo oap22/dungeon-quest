@@ -189,6 +189,7 @@ public sealed partial class Visit
         bool attack=false,bool guard=false,Vector2 aim=default)
     {
         AgeRewards(dt);
+        StepBlessing(dt);
         if(Map==Place.Mill && Shrine?.Ending==true){
             if(Shrine.Phase!=Sanctuary.Move.Farewell)
                 FightInMill(dt,Vector2.Zero,false,false,default,false);

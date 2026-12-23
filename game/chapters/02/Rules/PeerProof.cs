@@ -239,7 +239,7 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         capture(Game,area+"-day-card");
         Finish();
         Check(P.Day==day+1 && P.Area==area && Game.Current.Open(Feet) && Game.Target=="","outside the inn door");
-        Check(Game.Hero.Hearts==StreetRun.MaxHearts,"inn healing");
+        Check(Game.Hero.Hearts==Game.Hero.MaxHearts,"inn healing");
     }
     void Scout()
     {
@@ -403,6 +403,7 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         }
         Check(P.Victories.SequenceEqual(westFirst?new[]{"Aldren","Sylvaran","Varkun"}:new[]{"Aldren","Varkun","Sylvaran"}),"order");
         Check(P.Taken.Contains("grove:Relic of Growth") && P.Taken.Contains("mines:Relic of Flame"),"relics");
+        Check(Game.Hero.MaxHearts==6,"three life blessings");
         ReturnHome();
         if(!westFirst)Trade();
     }

@@ -79,6 +79,8 @@ The numbered decisions capture Owen’s accepted choices. Q numbers refer to the
 
 15. The traveller grows through exploration and accomplishments, without XP levels or attribute points. Permanent upgrades include extra hearts that raise maximum health. Attire and weapons can benefit the wearer, and the player can choose a personal buff. Keep the number of choices small. (Q15)
 
+    Owen chose the source of the extra hearts on 2026-12-23. Each of the seven guardians gives one Life Blessing, from three hearts to ten. Hidden dungeon bosses give none. Boss blows grow with the victories before the fight: 1, 1.5, 1.5, 2, 2, 2.5, 3 and 3.5 hearts, so three or four unblocked big blows always defeat a full traveller. Minibosses and regular enemies keep their damage. Later guardians also leave less time to dodge and to strike back.
+
 16. Equip at most one weapon, one complete outfit and one personal buff at a time. Permanent upgrades remain active independently. Utility items are separate. A one-handed weapon leaves the other hand available for a shield. A two-handed weapon occupies both hands. Two weapons cannot be equipped together. (Q16)
 
     Verify that the traveller can use the starting sword alone, pair a one-handed weapon with a shield, or wield a two-handed weapon alone. Reject dual wielding and prevent shield benefits while wielding a two-handed weapon.

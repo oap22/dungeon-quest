@@ -33,7 +33,7 @@ static class HallChecks
         "grove/4" or "grove/6"=>new[]{"Map","Fountain","Ember Lantern"},"grove/5"=>new[]{"Map","Fountain","Ember Lantern","Thorns"},
         "grove/7"=>new[]{"Map","Fountain","Ember Lantern","Inscription"},
         "mines/5"=>new[]{"Map","Stonebreaker","Water release","Heavy switch"},_=>new[]{"Map","Stonebreaker"}};
-    static JsonNode Hall(string area)
+    internal static JsonNode Hall(string area)
     {
         var taken=Earned(area);
         var save=Start();

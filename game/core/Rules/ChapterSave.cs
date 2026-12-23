@@ -122,6 +122,7 @@ public sealed partial class Visit
         }
         if(s.Version==2 && s.Progress!=null){
             v.ValidateProgress();
+            v.Hero.MaxHearts=v.EarnedHearts;
             v.Hero.ChangeHealth(v.Progress.Health-v.Hero.Hearts);
         }
         v.ValidateRoads();

@@ -56,9 +56,9 @@ public sealed partial class Visit
         if(Chamber!=null && Hero.Fight!=null)Hero.Fight.ShotHearts=ShotCost;
         return true;
     }
-    float ShotCost=>Flame && Chamber.Enemy!="Archer"?.5f:1;
+    float ShotCost=>(Flame && Chamber.Enemy!="Archer"?.5f:1)*(MajorFight?BlowCost(Rank):1);
     /// <summary>Chance in 100 that a fallen foe drops a heart.</summary>
-    internal int HeartOdds=>(Hero.Hearts<=1?75:34)+(Growth?25:0);
+    internal int HeartOdds=>(Hero.Low?75:34)+(Growth?25:0);
     /// <summary>Two foes in five carry one coin. The id decides, so nothing is gained by entering again.</summary>
     internal static bool CarriesCoin(string foe)
     {
@@ -100,7 +100,7 @@ public sealed partial class Visit
         foreach(var (foe,drop) in Progress.Spoils.ToArray()){
             if(drop.Hall!=Progress.Area || Vector2.Distance(Feet,new(drop.X,drop.Y))>27)continue;
             if(drop.Gold){Progress.Purse.Add(foe);GainGold(1);}
-            else if(Hero.Hearts<StreetRun.MaxHearts)GainHeart();
+            else if(Hero.Hearts<Hero.MaxHearts)GainHeart();
             else continue;
             Progress.Spoils.Remove(foe);
         }

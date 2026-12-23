@@ -206,9 +206,20 @@ public partial class Room
     {
         DrawNearer();
         DrawFallen();
-        bool low=visit.Hero.Hearts<=1 && visit.Hero.Hearts>0;
-        for(int i=0;i<StreetRun.MaxHearts;i++){
+        bool low=visit.Hero.Low && visit.Hero.Hearts>0;
+        var gift=visit.Rewards.Find(r=>r.Kind.StartsWith("life-"));
+        for(int i=0;i<visit.Hero.MaxHearts;i++){
             int x=View.Left+12+14*i,y=Head(12)-(low && i==0 && clock%.8f<.16f?1:0);
+            if(gift!=null && i==visit.Hero.MaxHearts-1){
+                // The new heart drops into place in a ring of sparks.
+                float age=gift.Age,far=8+age*5;
+                frame.Glow(x+5,y+5,20,20,Canvas.Ink("ffd98a"),Math.Clamp(1.1f-age*.35f,.15f,.9f));
+                for(int k=0;k<8 && age<1.9f;k++){
+                    float turn=k*MathF.PI/4+age;
+                    Box(x+5+(int)(MathF.Cos(turn)*far),y+5+(int)(MathF.Sin(turn)*far),2,2,k%2==0?"fff6d0":"ffb06a");
+                }
+                y-=age<.5f?3:age<.8f?1:0;
+            }
             Heart(x,y,Math.Clamp(visit.Hero.Hearts-i,0,1));
         }
         if(visit.Revival>0){

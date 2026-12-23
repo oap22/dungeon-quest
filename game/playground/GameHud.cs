@@ -29,7 +29,7 @@ public partial class Street
         status.Visible = help.Visible = !paused && !talking;
         speaker.Visible = speech.Visible = talking;
         if (paused) return;
-        for (int i = 0; i < StreetRun.MaxHearts; i++)
+        for (int i = 0; i < StreetRun.StartHearts; i++)
             for (int y = 0; y < Heart.Length; y++)
                 for (int x = 0; x < Heart[y].Length; x++)
                 {

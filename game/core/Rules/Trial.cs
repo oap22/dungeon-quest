@@ -6,7 +6,8 @@ internal abstract class Trial(Visit visit)
     protected readonly Visit World=visit;
     protected readonly Encounter Battle=visit.Hero.Fight;
     protected readonly string Species=visit.Chamber.Enemy;
-    internal readonly int Rank=visit.MemoryRank>=0?visit.MemoryRank:visit.Progress.Victories.Length;
+    internal readonly int Rank=visit.Rank;
+    readonly float weight=visit.MajorFight?Visit.BlowCost(visit.Rank):1;
     internal virtual string Prompt=>"";
     internal virtual bool Sealed=>false;
     /// <summary>A puzzle, or a foe who still only talks. The traveller may leave.</summary>
@@ -20,8 +21,9 @@ internal abstract class Trial(Visit visit)
     internal abstract void Start(bool cleared);
     internal abstract void Tick(StreetRun hero,Inventory gear,float dt);
     protected static Vector2 Unit(Vector2 delta)=>delta.LengthSquared()<.01f?Vector2.UnitY:Vector2.Normalize(delta);
+    /// <summary>A damage of 1 is a big blow. A major boss makes every blow of the fight heavier.</summary>
     protected void Hit(Vector2 source,float damage=1)=>Battle.ResolveHit(World.Hero,World.Gear,
-        Unit(source-World.Hero.Feet),Encounter.AttackKind.Melee,damage);
+        Unit(source-World.Hero.Feet),Encounter.AttackKind.Melee,damage*weight);
     protected void Shoot(Vector2 source,Vector2 target)
     {
         if(Battle.Shot==null)Battle.Shot=new Bolt{Position=source,Direction=Unit(target-source)};

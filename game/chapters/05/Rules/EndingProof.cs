@@ -271,7 +271,7 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         Route("SWWNNNWNNN");Optional("crystalabyss");Route("SSSESSS");
         Walk(410,260);Walk(502,205);Use("Northern Passage");Route("NN");Optional("armory");
         Route("SSSSS");Walk(639,350);Walk(704,310);Use("Well");
-        Need(P.AdventurerCloak && P.Blessed && P.Victories.Length==7,"seven secrets");
+        Need(P.AdventurerCloak && P.Blessed && P.Victories.Length==7 && V.Hero.MaxHearts==10,"seven secrets");
         V=Visit.Resume(V.Save());
     }
 }

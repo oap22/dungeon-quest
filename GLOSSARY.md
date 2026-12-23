@@ -40,6 +40,8 @@
 
 **Memory** is a replay of a past encounter independent of ongoing progress. An awakened memory presents a guardian at full strength with a distinct attack pattern.
 
+**Life Blessing** is the extra heart that each fallen guardian gives. Seven of them raise full health from three hearts to ten.
+
 **Blessing of the Seven** is the guardians’ permanent gift of revival after Auren falls.
 
 **Pip’s Drawing** is the physical keepsake of the mill, the villagers and the white stag that exposes the illusion.

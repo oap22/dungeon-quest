@@ -10,6 +10,9 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
     internal bool Ylvara=>Species=="Ylvara";
     internal bool Boss=>Nerath||Azhar||Ylvara;
     internal int Tier=>Math.Clamp(Rank-3,0,2);
+    // Each guardian who fell before leaves less time to step away and less time to strike back.
+    float Haste=>1-.07f*Tier;
+    float Mercy=>1-.1f*Tier;
     internal override bool SignatureAllowed(Foe foe)=>Sentinel?ShieldGone:Duel?Open:Azhar && foe!=Battle.Foes[0] || (foe==Arm?Sea==Tide.Exposed:!Boss || Window>0);
     internal override string Prompt
     {

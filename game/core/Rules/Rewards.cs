@@ -9,6 +9,8 @@ public sealed partial class Visit
         internal bool Small=>Title=="" && (Kind is "coin" or "heart");
         /// <summary>A gift with words stays long enough to read.</summary>
         internal float Seconds=>Small?1.7f:2.8f;
+        /// <summary>The traveller holds it up until it starts to fade.</summary>
+        internal bool Raised=>!Small && Age<Seconds*.91f;
     }
     internal readonly List<Reward> Rewards=new();
     internal void Gain(string kind,int amount=1)=>Rewards.Add(new(kind,amount,0));

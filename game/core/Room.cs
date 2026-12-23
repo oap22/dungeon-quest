@@ -166,6 +166,9 @@ public partial class Room : SatchelScreen
     void DrawEquipped(int x,int y)
     {
         var (strip,pose)=outfit.Pose(visit.Hero,visit.Gear,idle,jog,clock);
+        // A traveller who stands still holds the find up in both hands. A step or a swing ends the pose.
+        if(visit.Rewards.Find(gift=>gift.Raised) is {} find && !visit.Hero.Moving && visit.Hero.SwingTime<=0 && !visit.Hero.Braced(visit.Gear))
+            (strip,pose)=(outfit.Raise(idle,pose,Math.Clamp(find.Age*4,0,1)),0);
         DrawRewards(x,y,false);
         Figure(strip,new(pose*Outfit.Width,0,Outfit.Width,54),x,y);
         Slash(x,y);

@@ -46,7 +46,7 @@ public partial class Room
         _Input(new InputEventKey{Pressed=true,Keycode=Key.Enter});
         AdvanceTitle(1.2f);
         if(visit.Progress.Area!="elderhollow" || !visit.Progress.FirstDream || !visit.Progress.Spring ||
-            !visit.Progress.Mudbell || !visit.Armed || visit.Hero.Hearts!=StreetRun.MaxHearts)
+            !visit.Progress.Mudbell || !visit.Armed || visit.Hero.Hearts!=visit.Hero.MaxHearts)
             throw new Exception("Lost campaign progress at restart");
         if(frame.SavePng(System.IO.Path.Combine(directory,"restart.png"))!=Error.Ok)throw new Exception("restart capture");
         GD.Print("PASS fresh process Continue to Elderhollow after Spring and first dream");

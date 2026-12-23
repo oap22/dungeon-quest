@@ -32,7 +32,7 @@ public partial class Room
             Reliquary(x,y,t.Phase==2?"Mirror":t.Phase==3?"Hammer":visit.Chamber.Enemy,
                 i<t.Index?"72ead6":i==t.Index?"fff5a3":"807188");
         }
-        bool eruption=t.King && t.Mark!=default && t.Time is >=1.25f and <1.41f && t.Warning==0 && (t.Phase!=4 || t.Active);
+        bool eruption=t.King && t.Mark!=default && t.Time is >=RoyalTrial.Lead and <RoyalTrial.Lead+.16f && t.Warning==0 && (t.Phase!=4 || t.Active);
         if(t.Warning>0 || eruption){
             for(int x=Arena.Left+4;x<Arena.Right;x+=8)for(int y=Arena.Top+1;y<Arena.Bottom;y+=8)
                 if(t.Threat(new(x,y))){

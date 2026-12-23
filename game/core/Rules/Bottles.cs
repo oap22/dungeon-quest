@@ -8,7 +8,7 @@ public sealed partial class Visit
 
     internal void Drink()
     {
-        if(Locked || !Potion || Hero.Hearts<=0 || Hero.Hearts>=StreetRun.MaxHearts)return;
+        if(Locked || !Potion || Hero.Hearts<=0 || Hero.Hearts>=Hero.MaxHearts)return;
         float before=Hero.Hearts;
         Hero.Heal(Gear,2);
         if(Hero.Hearts==before)return;

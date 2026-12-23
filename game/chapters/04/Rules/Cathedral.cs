@@ -134,10 +134,10 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
             if(f.Attack<=0){
                 if(d.Length()<(heavy?116:66)){
                     Intent[i]=Unit(d);
-                    f.Attack=Shattered?2.05f:2.5f;
+                    f.Attack=Shattered?2.05f:Species=="Caelan"?2.4f:2.5f;
                     if(Species=="Caelan"){
                         Round++;
-                        if(Echo){Mark=hero.Feet;Arc=1.15f;}
+                        if(Echo){Mark=hero.Feet;Arc=1;}
                     }
                 }else f.Enemy=Visit.FloorPoint(f.Enemy+Unit(d)*dt*(First>=0?70:42));
                 continue;

@@ -110,7 +110,7 @@ public sealed partial class Visit
             Progress.Deaths++;
             LoseDrops();
             Progress.BankClears=0;
-            Hero.ChangeHealth(StreetRun.MaxHearts);
+            Hero.ChangeHealth(Hero.MaxHearts);
             Progress.Health=Hero.Hearts;
             Revival=4.5f;
             Transfer(Place.Inn,new(240,312),"n");
