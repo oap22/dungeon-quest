@@ -13,9 +13,9 @@ static class EverrootSchool
     static int Number(string name,int fallback)=>int.TryParse(Environment.GetEnvironmentVariable(name),out int n)?n:fallback;
 
     /// <summary>One opponent fights the tree several times. The tree keeps its memory between fights, as it does in the game.</summary>
-    static Bout[] Meet(int seed,int fights,Action<EverrootMind> prepare,Action<EverrootMind.Move,float> sink=null)
+    static Bout[] Meet(int seed,int fights,Action<EverrootMind> prepare,Action<EverrootMind.Move,float> sink=null,bool stranger=false)
     {
-        var player=new Sparring(seed);
+        var player=new Sparring(seed,stranger:stranger);
         bool late=seed%2==1;
         Grudge memory=null;
         float[] habits=null;
@@ -113,11 +113,13 @@ static class EverrootSchool
         // How big should one lesson be? The same opponents meet the tree eight times.
         if(Number("QUEST_SWEEP",0)==0)return;
         float usual=EverrootMind.Rate;
-        foreach(float rate in new[]{0,.005f,.015f,.04f,.12f}){
+        foreach(bool stranger in new[]{false,true})foreach(float rate in new[]{0,.015f,.04f,.1f}){
             EverrootMind.Rate=rate;
             var all=new Bout[people][];
-            Parallel.For(0,people,k=>all[k]=Meet(910_000_000+k,8,m=>{}));
-            Console.WriteLine($"lesson size {rate,-6}"+string.Join(" ",Enumerable.Range(0,8).Select(n=>$"{all.Sum(b=>(double)b[n].Hits)/all.Sum(b=>(double)b[n].Seconds)*60,6:F2}")));
+            Parallel.For(0,people,k=>all[k]=Meet(910_000_000+k,8,m=>{},null,stranger));
+            var score=all.Select(b=>b.Skip(1).Sum(x=>(double)x.Hits)/b.Skip(1).Sum(x=>(double)x.Seconds)*60).ToArray();
+            double mean=score.Average(),error=Math.Sqrt(score.Average(x=>(x-mean)*(x-mean))/people);
+            Console.WriteLine($"{(stranger?"strangers":"known kind"),-10} lesson {rate,-5}"+string.Join(" ",Enumerable.Range(0,8).Select(n=>$"{all.Sum(b=>(double)b[n].Hits)/all.Sum(b=>(double)b[n].Seconds)*60,6:F2}"))+$"   per opponent {mean:F2} +- {error:F2}");
         }
         EverrootMind.Rate=usual;
     }

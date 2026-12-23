@@ -8,20 +8,28 @@ sealed class Sparring
 {
     internal float React=.25f,Side=1,Habit=.8f,Shield=.5f,Greed=.3f,Slip=.05f,DrinkAt=2;
     readonly Random random;
+    /// <summary>A stranger has habits that the profile has no word for, and that training never shows.</summary>
+    readonly bool stranger;
+    readonly bool fromCentre,fromWall,leaves;
     float lag,sway,greedy,leap,leapSide;
     bool shotSeen,guardNow,graspSeen,jumpSeen;
     int lane=-1;
     float safe;
     Vector2 dodge;
-    internal Sparring(int seed,bool plain=false)
+    internal Sparring(int seed,bool plain=false,bool stranger=false)
     {
+        this.stranger=stranger;
         random=new(seed);
         if(plain)return;
         float R(float a,float b)=>a+(b-a)*(float)random.NextDouble();
         React=R(.12f,.5f);Side=random.Next(2)*2-1;Habit=R(.5f,1);Shield=random.Next(3) switch {0=>0,1=>R(.2f,.8f),_=>1};
         Greed=R(0,.8f);Slip=R(0,.15f);DrinkAt=R(1.4f,3);
+        if(!stranger)return;
+        fromCentre=random.Next(2)==0;fromWall=random.Next(2)==0;leaves=random.Next(2)==0;
     }
     float Pick()=>random.NextDouble()<Habit?Side:-Side;
+    // The side depends on the place: toward the middle of the room, or away from it.
+    float Where(Vector2 feet,bool outward)=>random.NextDouble()<Habit?(feet.X>=240)==outward?1:-1:Pick();
     /// <summary>One frame.</summary>
     internal void Step(Visit v,RiverTrial t)
     {
@@ -42,12 +50,12 @@ sealed class Sparring
             if(!shotSeen){shotSeen=true;sway=React;guardNow=random.NextDouble()<Shield;
                 var way=shot.Direction;
                 dodge=new Vector2(-way.Y,way.X);
-                if(dodge.X*Pick()<0)dodge=-dodge;
+                if(dodge.X*(stranger?Where(feet,fromCentre):Pick())<0)dodge=-dodge;
             }
             sway-=dt;
         }else shotSeen=false;
         if(t.Grab>RiverTrial.GraspRise){
-            if(!graspSeen){graspSeen=true;greedy=React+(random.NextDouble()<Greed?.35f:0);dodgeStep=Pick();}
+            if(!graspSeen){graspSeen=true;greedy=React+(random.NextDouble()<Greed?.35f:0);dodgeStep=stranger?Where(feet,fromWall):Pick();}
             greedy-=dt;
         }else graspSeen=false;
         // A rootling draws back before it jumps in a straight line.
@@ -59,7 +67,8 @@ sealed class Sparring
         if(jump && !jumpSeen){
             leap=React+(random.NextDouble()<Slip+Greed*.3f?.4f:0);
             // Usually the near side of the line, sometimes the favourite side.
-            leapSide=random.NextDouble()<Habit*.5f?(-line.Y*Side>0?1:-1):across<0?-1:1;
+            // Some strangers always leave the line on the wrong side when the rootling comes from the west.
+            leapSide=stranger?(leaves==(root.Enemy.X<240)?-1:1)*(across<0?-1:1):random.NextDouble()<Habit*.5f?(-line.Y*Side>0?1:-1):across<0?-1:1;
         }
         jumpSeen=jump;
         if(jump)leap-=dt;
