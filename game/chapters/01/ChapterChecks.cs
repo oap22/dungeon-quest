@@ -364,7 +364,7 @@ public partial class Room
         Check(!guide && setting==3 && page==Page.Settings,"guide focus");
         PressKey(Key.Enter);Check(guide,"keyboard guide");
         Button(JoyButton.B);Button(JoyButton.DpadDown);
-        Button(JoyButton.A);Check(fullscreen,"fullscreen setting");Button(JoyButton.A);
+        Button(JoyButton.A);Check(!fullscreen,"window setting");Button(JoyButton.A);Check(fullscreen,"fullscreen setting");
         Button(JoyButton.DpadDown);Button(JoyButton.DpadLeft);Check(volume==95,"volume");
         Button(JoyButton.DpadRight);Button(JoyButton.DpadUp);
         Button(JoyButton.DpadDown);Button(JoyButton.DpadDown);Button(JoyButton.DpadRight);
