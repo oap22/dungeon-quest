@@ -154,6 +154,39 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         Check(gear.Equip(Array.IndexOf(gear.Slots,item)),"equip "+item);
         if(!Inventory.TwoHanded(item) && gear.Item(21)=="")Check(gear.Equip(Array.IndexOf(gear.Slots,P.Traded?"shield":"rusty-shield")),"raise shield");
     }
+    /// <summary>One frame against the Everroot by a player who reads every warning.</summary>
+    internal static void FaceEverroot(Visit v,RiverTrial t)
+    {
+        var battle=v.Hero.Fight;
+        var tree=battle.Foes[0];
+        Vector2 feet=v.Feet,goal=new(t.SafeX,104),aim=tree.Enemy-feet;
+        bool strike=false,guard=battle.Shot is {Reflected:false};
+        if(guard)aim=-battle.Shot.Direction;
+        // A rootling draws back before it jumps in a straight line. Step out of the line.
+        var root=battle.Foes[1];
+        var from=feet-root.Enemy;
+        var line=t.Aim(1);
+        float side=line.X*from.Y-line.Y*from.X;
+        bool jump=root.Life>0 && root.Attack>1.15f && from.Length()<115 && Vector2.Dot(from,line)>-10 && Math.Abs(side)<30;
+        bool seized=t.Grab>RiverTrial.GraspRise && Vector2.Distance(feet,t.Grasp)<RiverTrial.GraspReach+4;
+        if(seized || jump)guard=false;
+        if(t.Clock<t.Warning+.03f){}
+        else if(seized)
+            goal=v.Ground(t.Grasp+new Vector2(t.Grasp.X<240?40:-40,8));
+        else if(jump)goal=v.Ground(feet+new Vector2(-line.Y,line.X)*(side<0?-30:30));
+        else{
+            var add=battle.Foes.Skip(1).Where(f=>f.Life>0).OrderBy(f=>Vector2.Distance(f.Enemy,feet)).FirstOrDefault();
+            var foe=t.Opening>0 && (add==null || Vector2.Distance(add.Enemy,feet)>34)?tree:add;
+            if(foe!=null){goal=foe.Enemy;strike=Vector2.Distance(goal,feet)<34;}
+        }
+        // Come out from behind the trunk first.
+        if(!strike && feet.Y<92 && Math.Abs(feet.X-240)<27 && ((goal.X-240)*(feet.X-240)<=0 || goal.Y>feet.Y+8))
+            goal=feet+new Vector2(goal.X<240?-40:40,feet.Y<77?-4:12);
+        var way=goal-feet;
+        if(guard)v.Step(1f/60,default,false,guard:true,aim:aim);
+        else if(strike && v.Hero.SwingTime<=0)v.Step(1f/60,way*.001f,false,attack:true,aim:way);
+        else v.Step(1f/60,way.Length()>(strike?25:3)?Vector2.Normalize(way):default,false,aim:aim);
+    }
     void Win()
     {
         string area=P.Area;
@@ -175,14 +208,6 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
                 if(trial.Clock<trial.Warning+.1f && trial.Clock>.55f){
                     goal=new Vector2(trial.Mark.X<240?trial.Mark.X+65:trial.Mark.X-65,trial.Mark.Y<145?87:210);
                 }
-            }else if(trial.Roots){
-                if(trial.Clock<trial.Warning+.06f){
-                    goal=new(trial.SafeX,100);
-                    hit=false;
-                }else if(trial.Opening>0)goal=battle.Foes[0].Enemy;
-                use=Game.Target=="Ember Lantern";
-                block=battle.Shot is {Reflected:false} || trial.Late && trial.Clock>trial.Warning+.8f && trial.Clock<trial.Warning+1.48f;
-                if(trial.Opening>0)foe=battle.Foes[0];
             }else{
                 use=Game.Target is "Ember Lantern" or "Burn the brambles";
                 block=Game.Gear.Item(21)!="" && foe.Attack is >1.15f and <1.94f || battle.Shot is {Reflected:false};
@@ -199,7 +224,8 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
             var delta=goal-Feet;
             bool reach=hit && delta.Length()<34;
             var move=delta.Length()> (hit?25:4)?Game.Steer(Feet,goal):Vector2.Zero;
-            if(reach && Game.Hero.SwingTime==0 && !block){
+            if(trial.Roots)FaceEverroot(Game,trial);
+            else if(reach && Game.Hero.SwingTime==0 && !block){
                 Tick(guard:true,aim:delta);
                 if(Game.Gear.Item(21)=="")Tick(Vector2.Normalize(delta));
                 Tick(attack:true);
@@ -209,6 +235,8 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
                 if(trial.Opening>0)View("opening");
                 if(i%15==0 && trial.Cycle==0)View("cycle-"+i);
                 if(trial.Cycle==1)View("repeat");
+                if(trial.Grasping)View(trial.Grab>RiverTrial.GraspRise?"grasp-tell":"grasp");
+                if(trial.Phase>0 && trial.Clock>trial.Warning*.7f)View("part-"+(trial.Phase+1)+"-burst-"+(trial.Wave+1));
             }else if(trial.Recharge is >5 and <5.6f)View("lantern");
             else if(foe.Attack>1.65f)View("tell");
             else if(foe.Attack>1.1f)View("strike");
@@ -274,7 +302,9 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         Wall("grove/13",new(240,250));Door('S');Hoard();
         Route("NWSW");
         Door('N');Win();Stones();
+        Equip("briar");
         Door('N');Win();Claim();
+        Equip("rusty-sword");
         // The light where the relic lay leads straight out.
         Walk(Game.Reach.X,Game.Reach.Y);
         View("way-out");

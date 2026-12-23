@@ -27,18 +27,6 @@ public partial class Room
         if(visit.Challenge is RiverTrial {Serpent:false} t && (t.Lantern && t.Alive || visit.BrambleNear!=null || visit.Brambles && visit.AtObject))
             wait=t.Alive?t.Recharge:0;
     }
-    /// <summary>The first turns of the fight with the Everroot say what to do. After that the player knows.</summary>
-    void BossHint(RiverTrial t)
-    {
-        if(!t.Roots || t.Cycle>3)return;
-        string words=t.Opening>0?"His mouth is open. Strike now!":
-            visit.Hero.Fight.Shot is {Reflected:false}?"Raise your shield to send it back.":
-            t.Clock<t.Warning?"Stand where nothing grows.":"";
-        if(words=="")return;
-        int w=Width(words)+16,x=240-w/2,y=View.Bottom-28;
-        Plaque(x,y,w,17,t.Opening>0?"ffd25e":"b98a52");
-        Label(words,x+8,y+5,t.Opening>0?"gold":"type");
-    }
     void SanctumDetails(RiverTrial t)
     {
         if(visit.Temple.Door!="grove")return;

@@ -2,34 +2,9 @@ using System;
 using System.Linq;
 using V=System.Numerics.Vector2;
 
-// Creatures, birds and signs on the roads of the Weald.
+// Creatures and birds on the roads of the Weald.
 public partial class Room
 {
-    static readonly System.Collections.Generic.Dictionary<string,(char Way,string Name)[]> boards=new(){
-        ["mossroad"]=new[]{('w',"Elderhollow"),('e',"Trade Road")},
-        ["elderhollow"]=new[]{('n',"Deepwood"),('e',"Mossroad")},
-        ["deepwood"]=new[]{('n',"Silent Grove"),('s',"Elderhollow")},
-        ["grove"]=new[]{('n',"Elder Sanctum"),('s',"Deepwood")}};
-    /// <summary>A post with one board for each road. Up and down arrows are cut into the board.</summary>
-    void Waymark(int x,int y,(char Way,string Name)[] boards)
-    {
-        int tall=20+boards.Length*18;
-        frame.CastBlock(x-2,y,6,3,18);
-        foreach(int j in new[]{-6,3}){Oval(x+j,y-1,5,3,"2a1f28");Oval(x+j-1,y-2,4,2,"85777a");}
-        Box(x-2,y-tall,7,tall-1,"2f1f24");Box(x-1,y-tall+1,5,tall-2,"8a5a3c");Box(x-1,y-tall+1,2,tall-2,"cf9660");
-        Box(x-3,y-tall-2,9,3,"2f1f24");Box(x-2,y-tall-2,7,1,"d9a268");
-        for(int k=0;k<boards.Length;k++){
-            var (way,name)=boards[k];
-            int b=y-tall+3+k*18;
-            if(way is 'w' or 'e'){ArrowBoard(name,x,b,way=='w'?-1:1);continue;}
-            int w=Width(name)+25,a=x+1-w/2;
-            Box(a-1,b-1,w+2,17,"2f1f24");Box(a,b,w,15,"80503a");Box(a,b,w,1,"d9a268");Box(a,b+12,w,3,"5b382f");
-            for(int i=0;i<5;i++){int v=way=='n'?b+3+i:b+10-i;Box(a+9-i,v,i*2+1,1,"ffd48a");}
-            Box(a+8,way=='n'?b+8:b+2,3,4,"ffd48a");
-            Label(name,a+18,b+4);
-        }
-    }
-
     readonly float[] flown=new float[8];
     string flockArea="";
     static readonly System.Collections.Generic.Dictionary<string,V[]> perches=new(){
@@ -101,10 +76,6 @@ public partial class Room
             int x=(int)(90+i*83+24*MathF.Sin(t)-cx),y=(int)((i%2==0?196:322)+15*MathF.Sin(t*1.7f)-cy);
             if(glow<.25f || x<View.Left || x>View.Right)continue;
             Box(x,y,1,1,"f6ffb0");frame.Glow(x,y,7,6,Canvas.Ink("c8f06a"),.4f*glow);
-        }
-        if(boards.TryGetValue(area,out var names)){
-            var post=Visit.Posts[area];
-            Sorted(post.Y,()=>Waymark((int)post.X-cx,(int)post.Y-cy,names));
         }
         if(visit.Band is WealdBand band)DrawWilds(band.Wilds);
     }

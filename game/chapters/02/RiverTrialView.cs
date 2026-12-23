@@ -52,6 +52,18 @@ public partial class Room
                 frame.BlendRect(Model(t.Roots?"Root Spike":t.Late?"Late Flame":"Flame",new(up<.2f?0:up<.7f?2:1,(lean+5)%3),1).Body,new(0,0,28,40),new(x-14,y-30));
             }
         }
+        if(t.Alive && t.Grasping){
+            // The ring is the exact ground that the roots are about to seize.
+            bool rise=t.Grab<=RiverTrial.GraspRise;
+            int x=(int)t.Grasp.X,y=(int)t.Grasp.Y;
+            Ring(t.Grasp,RiverTrial.GraspReach,rise?"fff2a4":"ffb950");
+            for(int i=0;i<7;i++){
+                float a=i*MathF.Tau/6;
+                int u=i==6?x:x+(int)(15*MathF.Cos(a)),v=i==6?y:y+(int)(15*MathF.Sin(a));
+                if(rise)frame.BlendRect(Model("Root Spike",new(1,i%3),1).Body,new(0,0,28,40),new(u-14,v-30));
+                else {Stroke(u-4,v+1,u,v-2,1,"dcbc65");Stroke(u,v-2,u+4,v,1,"dcbc65");}
+            }
+        }
         if(t.Lit){
             // A flash runs out from the lantern, then the ring stays while the light holds.
             float reach=Math.Min(1,(visit.Chamber.Enemy=="Knight"?2.8f-t.Light:RiverTrial.StaggerSeconds-t.Light)*5);
@@ -111,7 +123,6 @@ public partial class Room
         if(wood)Coverings(standing);
         foreach(var (y,draw) in standing.OrderBy(thing=>thing.Y))Sorted(y,draw);
         if(t.Alive && (t.Roots || t.Serpent)){
-            BossHint(t);
             BossBar(foes[0].Life/(t.Roots?RiverTrial.TreeLife:6),t.Opening>0?"f6ce60":"c34257",foes[0].Flash>0);
         }
     }
