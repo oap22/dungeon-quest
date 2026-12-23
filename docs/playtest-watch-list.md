@@ -176,3 +176,14 @@ Owen chose the heart in a gold setting and the growing boss blows. No playtest y
 | Warnings may be too short | Nerath, Azhar, Ylvara, Caelan, Auren | Code can dodge them. A person may need longer. |
 | Regular enemies and minibosses may feel weak late in the game | Chapters III to V | They still cost half a heart or one heart. |
 | A potion still heals two hearts, which is little of ten | Chapters III to V | Not changed. |
+
+## Playtest by Owen, 2026-12-23: the Weald
+
+| Problem | Where | Status |
+|---|---|---|
+| The Everroot is far too easy. It needs harder mechanics, more health and more damage. | Crown of Roots | Changed 2026-12-23, replay to confirm. Life 11 to 20. A root burst costs 2 hearts, not 1.5. The safe strip is narrower and moves. Each third of his life adds one burst. Below two thirds, roots seize the ground under a traveller who stands still. His mouth stays open 1.9 seconds, not 2.95. |
+| Signs stand everywhere. Remove them all. | All roads | Done 2026-12-23, replay to confirm. All road signs and the exit label in dungeon entrances are gone. The INN boards stay, because they mark a door. |
+| The bar at the bottom gives away the next step. | All roads and the Everroot fight | Done 2026-12-23, replay to confirm. The goal banner and the boss tips are gone. The journal still names the next step. |
+| Nothing builds up to the dungeon. A small quest and a boss in the open world should earn the key. | Elder Sanctum | Design on the shared whiteboard. No code yet. |
+
+A dungeon opens after a small quest from now on. The Elder Sanctum is the first one.

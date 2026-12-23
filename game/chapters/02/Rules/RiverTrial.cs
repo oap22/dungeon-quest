@@ -12,12 +12,12 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
     internal bool Lit=>Light>0;
     internal bool Casting=>Opening<=0;
     internal float Span=>Late?4.8f:5.8f;
-    internal float SafeX=>Cycle%2==0?180:300;
+    internal float SafeX=>130+75*quiet[Cycle%quiet.Length];
     internal bool Roots=>Species=="Sylvaran";
     internal bool Serpent=>Species=="Varkun";
     internal bool Alive=>!Battle.Cleared;
     internal bool Healing=>Species=="Knight" && Clock>5 && !Lit;
-    internal float Warning=>Late?1.35f:1.65f;
+    internal float Warning=>!Roots?Late?1.35f:1.65f:Wave>0?Late?.85f:1:Late?1.25f:1.4f;
     /// <summary>The Ember Lantern holds small foes still, then needs time to gather light.</summary>
     internal const float StaggerSeconds=1.2f,RechargeSeconds=6;
     internal float Recharge {get;private set;}
@@ -30,7 +30,7 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
     internal readonly System.Collections.Generic.List<(Visit.Fitting What,float Age)> Fires=new();
     /// <summary>Where a foe looks: at the hero, or along an attack that is already set.</summary>
     internal Vector2 Aim(int index)=>Pack!=null?Pack.Pack[index].Aim:Battle.Foes[index].Attack>1.15f?directions[index]:Unit(World.Hero.Feet-Battle.Foes[index].Enemy);
-    internal const int KnightLife=7,TreeLife=11;
+    internal const int KnightLife=7,TreeLife=20;
     const float KnightLight=2.8f,ArrowSet=1.95f;
     readonly float[] shaken=new float[4];
     float water;
@@ -216,45 +216,84 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
     internal bool Threat(Vector2 p)
     {
         if(Serpent)return Vector2.Distance(p,Mark)<37 || Late && Math.Abs(p.Y-145)<12;
-        return Math.Abs(p.X-SafeX)>50 && (Math.Abs(p.Y-Mark.Y)<30 ||
-            Vector2.Distance(p,Mark)<54 || Late && Math.Abs(p.X-240)<25 || Cycle%3==2);
+        return Math.Abs(p.X-SafeX)>QuietHalf && (Math.Abs(p.Y-Mark.Y)<30 ||
+            Vector2.Distance(p,Mark)<54 || Late && Math.Abs(p.X-240)<25 || Phase>0 || Cycle%3==2);
+    }
+
+    /// <summary>The fight has three parts. Each third of the tree's life adds one burst of roots before the mouth opens.</summary>
+    internal int Phase=>!Roots?0:Battle.Foes[0].Life>TreeLife*2/3f?0:Battle.Foes[0].Life>TreeLife/3f?1:2;
+    /// <summary>Which burst of this round is on its way, counted from 0.</summary>
+    internal int Wave {get;private set;}
+    int waves=1,round;
+    // Quiet ground moves one lane at a time, but not always the same way.
+    static readonly int[] quiet={1,2,3,2,1,0,1,2,1,0};
+    internal const float QuietHalf=34,RootBlow=4/3f,Round=4.2f;
+    /// <summary>Roots that seize the ground under a traveller who stands still at the open mouth.</summary>
+    internal Vector2 Grasp {get;private set;}
+    internal float Grab {get;private set;}
+    internal bool Grasping=>Grab>0;
+    internal const float GraspReach=24,GraspWarning=.7f,GraspRise=.25f;
+    float rest;
+    void Seize(float dt)
+    {
+        if(Grab>0){
+            float old=Grab;
+            Grab=Math.Max(0,Grab-dt);
+            if(old>GraspRise && Grab<=GraspRise && Vector2.Distance(World.Hero.Feet,Grasp)<GraspReach)Hit(Grasp);
+            return;
+        }
+        rest-=dt;
+        if(Phase==0 || Opening<=0 || rest>0 || Battle.Shot is {Reflected:false})return;
+        Grasp=World.Hero.Feet;
+        Grab=GraspWarning+GraspRise;
+        rest=.2f;
     }
 
     void Everroot(Foe tree,float dt)
     {
         tree.Enemy=new(240,77);
-        if(tree.Life<=0){foreach(var add in Battle.Foes)add.Life=0;return;}
+        if(tree.Life<=0){Grab=0;foreach(var add in Battle.Foes)add.Life=0;return;}
         if(Clock<.55f)Mark=World.Hero.Feet;
         if(Clock>=Warning && !warned){
             warned=true;
-            if(Threat(World.Hero.Feet))Hit(Mark);
+            if(Threat(World.Hero.Feet))Hit(Mark,RootBlow);
             for(int i=1;i<Battle.Foes.Length;i++)
                 if(Threat(Battle.Foes[i].Enemy))Battle.Foes[i].Life=0;
         }
-        if(Clock>=Warning+.4f && !burst){
-            burst=true;
-            Opening=Late?2.25f:2.95f;
-            Shoot(tree.Enemy,World.Hero.Feet);
+        if(Wave<waves-1){
+            // The next burst follows at once, and the quiet ground has moved.
+            if(Clock>=Warning+.35f){Clock=0;Cycle++;Wave++;warned=false;}
+        }else{
+            if(Clock>=Warning+.4f && !burst){
+                burst=true;
+                Opening=Late?1.6f:1.9f;
+                rest=.35f;
+                Shoot(tree.Enemy,World.Hero.Feet);
+                // A rootling crawls out while the mouth is open, on one side and then on the other.
+                if(round%2==1)Battle.Foes[1]=new Foe{Enemy=new(round%4==1?145:335,110),Life=1};
+            }
+            // Nobody can see fire coming at arm's length, so the second one needs some distance.
+            if(Late && Vector2.Distance(World.Hero.Feet,tree.Enemy)>60 && Clock>Warning+1.45f && !second && Battle.Shot==null && !Grasping){
+                second=true;
+                Shoot(tree.Enemy,World.Hero.Feet);
+            }
         }
-        if(Late && Clock>Warning+1.45f && !second && Battle.Shot==null){
-            second=true;
-            Shoot(tree.Enemy,World.Hero.Feet);
-        }
+        // His own fire, sent back, holds the mouth open longer.
         if(tree.Flash>0 && Battle.Shot==null && tree.Recoil!=Vector2.Zero){
-            Opening=Math.Max(Opening,2.5f);
+            Opening=Math.Max(Opening,2.3f);
             tree.Recoil=Vector2.Zero;
         }
         if(Opening>0)Strike(tree,World.Gear.Item(20)=="rusty-sword"?.5f:1);
-        if(tree.Life==0){foreach(var add in Battle.Foes)add.Life=0;return;}
-        if(Clock>=Span){
-            Clock=0;Cycle++;warned=burst=second=false;
-            if(Cycle%2==1){
-                Battle.Foes[1]=new Foe{Enemy=new(145,110),Life=1};
-                if(Late)Battle.Foes[2]=new Foe{Enemy=new(335,110),Life=1};
-            }
+        if(tree.Life==0){Grab=0;foreach(var add in Battle.Foes)add.Life=0;return;}
+        Seize(dt);
+        // Each danger ends before the next round starts, so the way to the quiet ground is always open.
+        if(burst && Clock>=Round && Opening<=0 && !Grasping && Battle.Shot==null){
+            Clock=0;Cycle++;Wave=0;waves=Phase+1;round++;
+            warned=burst=second=false;
+            // The tree pulls the small ones back in, so nothing stands in the way to the quiet ground.
+            for(int i=1;i<Battle.Foes.Length;i++)Battle.Foes[i].Life=0;
         }
         Creature(Battle.Foes[1],1,dt,"Rootling");
-        Creature(Battle.Foes[2],2,dt,"Spitter");
     }
 
     internal int Outlet=>Cycle%4;

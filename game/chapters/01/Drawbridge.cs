@@ -228,12 +228,10 @@ public partial class Room
         Dab(frame,a-1,upper-1,7,1,"2b2028");
         for(int b=upper+2;b<lower+16;b++)frame.Tint(a+7+(b&1),b+6,Canvas.Ink("12142b"),.35f);
     }
-    // The far road leads on: a signpost, a lantern and wheel ruts out of the frame.
+    // The far road leads on: a lantern and wheel ruts out of the frame.
     void FarBank()
     {
         if(cx+View.Right<1040)return;
-        int x=1092-cx,y=309-cy;
-        Signpost(x,y,"Town","Trade Road");
         frame.Contact(1052-cx,388-cy,9,3,.45f);
         Timber(frame,1049-cx,350-cy,5,38);
         Dab(frame,1046-cx,342-cy,11,2,"2f2234");Dab(frame,1047-cx,344-cy,9,9,"2f2234");Dab(frame,1048-cx,345-cy,7,7,"ffc25e");Dab(frame,1050-cx,346-cy,3,4,"fff3b8");

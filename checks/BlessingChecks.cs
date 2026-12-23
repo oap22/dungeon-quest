@@ -10,7 +10,7 @@ static class BlessingChecks
     static void Require(bool ok,string message){if(!ok)throw new Exception("Blessing check: "+message);}
     static Visit Open(JsonNode save)=>Visit.Resume(save.ToJsonString());
     /// <summary>Sylvaran's hall with everything in hand to enter it.</summary>
-    static JsonNode Crown()
+    internal static JsonNode Crown()
     {
         var save=HallChecks.Hall("grove/0");
         var progress=save["Progress"];
@@ -42,7 +42,7 @@ static class BlessingChecks
         var v=Open(Crown());
         Require(v.Hero.MaxHearts==4,"an old save receives its hearts");
         v.Hero.ChangeHealth(9);
-        Require(FirstWound(v)==1.5f,"the second guardian costs a heart and a half");
+        Require(FirstWound(v)==2,"the roots of the second guardian cost two hearts");
         Require(FirstWound(Open(HallChecks.Hall("grove/1")))==.5f,"a wolf bites as before");
 
         v=Open(Crown());

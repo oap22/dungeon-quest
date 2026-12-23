@@ -254,7 +254,6 @@ public partial class Room
             if(visit.AldrenFallen && !visit.Gathering){Before(214);Actor("03",330,214,3);Actor("16",352,216,3);}
             Before(285);Well(704-cx,285-cy);
             if(visit.AldrenFallen){Before(308);HarvestCart(475-cx,308-cy);}
-            Before(314);Signpost(362-cx,314-cy,"Tavern","Drawbridge");
             Before(322);Actor("09",442,322,3);
             if(visit.AldrenFallen)Actor("06",500,322);
             if(visit.AldrenFallen && !visit.Gathering){Before(456);Actor("04",690,456,3);Actor("12",714,458,3);}

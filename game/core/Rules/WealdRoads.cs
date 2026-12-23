@@ -12,8 +12,6 @@ public sealed partial class Visit
     // Feet stop below the lowest stones.
     internal const int SlideFoot=156;
     internal static readonly Vector2 Oak=new(520,320),HollowTree=new(56,290),Stair=new(322,216);
-    /// <summary>Signposts of the Weald. The boards stand clear of the cart ruts.</summary>
-    internal static readonly Dictionary<string,Vector2> Posts=new(){["mossroad"]=new(356,322),["elderhollow"]=new(318,334),["deepwood"]=new(346,330),["grove"]=new(470,316)};
     static readonly Dictionary<(string Area,bool Shut),Block[]> solids=new();
     static readonly Block[] nothing=Array.Empty<Block>();
     District standing;
@@ -34,7 +32,6 @@ public sealed partial class Visit
         if(shut)list.Add(new(0,0,District.Width,SlideFoot));
         if(HasStair(area))list.Add(new(Stair.X-37,Stair.Y-40,Stair.X+37,Stair.Y+15));
         if(area=="deepwood")list.Add(new(Oak.X-19,Oak.Y-12,Oak.X+19,Oak.Y+9));
-        if(Posts.TryGetValue(area,out var post))list.Add(new(post.X-9,post.Y-6,post.X+9,post.Y+3));
         foreach(var one in Wayfarers)if(one.Area==area)
             list.Add(new(one.At.X-14,one.At.Y-10,one.At.X+(one.Name=="Hesper"?34:14),one.At.Y+9));
         return solids[(area,shut)]=list.Count==0?nothing:list.ToArray();

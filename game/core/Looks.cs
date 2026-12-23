@@ -57,7 +57,6 @@ public partial class Room
                 for(int j=0;j<presses;j++)visit.Step(1f/60,V.Zero,true);
             }else if(who!=null)visit.Voice(who);
             mill=null;titleActive=false;clock=7;
-            goalVisit=visit;goalShown=visit.Goal.Note??"";goalSince=seconds>0?7:-1;
             // A find is written door:Its_name, such as grove:Ember_Lantern.
             // A blessing is written with its guardian, such as Life:Sylvaran.
             if(gift?.StartsWith("Life:")==true)visit.ShowBlessing(gift[5..]);

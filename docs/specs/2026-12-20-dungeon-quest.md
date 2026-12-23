@@ -218,3 +218,5 @@ Owen prefers the rebuilt Elder Sanctum and wants its way of working as the defau
 4. Give each room its own shape and one clear task.
 5. Hide rooms. An easy one has a visible sign and a clue inside the dungeon. The best one holds a weapon and is a big secret: a very small sign, and a hint from a townsperson.
 6. Let the player leave straight from the boss room.
+7. Earn the way in. A small quest in the open world, with its own boss, gives the key to the dungeon. (Owen, 2026-12-23)
+8. Give no direction signs and no hint bar. People, the journal and the place itself show the way. (Owen, 2026-12-23)

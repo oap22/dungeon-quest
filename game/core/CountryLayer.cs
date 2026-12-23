@@ -54,7 +54,6 @@ public partial class Room
             Person("Elowen","12",497,225);
             Box(a-31,b-11,62,13,"452532");Box(a-30,b-10,60,6,"bb8251");Box(a-30,b-10,60,1,"e0ac74");Box(a-30,b-3,60,4,"87513c");
         });
-        if(area=="crossroads")Stand(214,()=>Signpost(361-cx,214-cy,"Weald","Peaks",visit.ClosedPass));
         if(area=="ironhaven")Stand(215,()=>Anvil(500-cx,215-cy));
         if(area=="elderhollow")Stand(196,()=>{
             // The post stands behind the barrels, so draw them again in front of it.
@@ -105,7 +104,6 @@ public partial class Room
         Sprinkle(false);
         DrawHealth();
         NamePlate(district.Name);
-        GoalBanner();
     }
 
     readonly List<(int Y,Action Draw)> standing=new();
@@ -120,38 +118,6 @@ public partial class Room
         Label("INN",x+8,y-30,"gold");
         Box(x-1,y-52,4,8,"2f1f24");Oval(x+1,y-49,4,5,"ffac47");Oval(x+1,y-50,2,3,"fff6ae");Box(x-3,y-55,9,2,"2f1f24");
         frame.Glow(x+1,y-45,30,26,Canvas.Ink("ff9a3c"),.26f);
-    }
-    void Signpost(int x,int y,string west,string east,bool? shut=null)
-    {
-        if(shut is bool barred){
-            // The north board points up the road, or is painted red while the slide lies there.
-            string north=barred?"North shut":"Junction";
-            int w=Width(north)+12,a=x+1-w/2,b=y-71;
-            Box(x-2,y-60,7,12,"2f1f24");Box(x-1,y-60,5,12,"8a5a3c");Box(x-1,y-60,2,12,"cf9660");
-            if(!barred)for(int i=0;i<6;i++){Box(x-i-1,b-6+i,2*i+5,1,"2f1f24");if(i>0)Box(x-i+1,b-6+i,2*i+1,1,"d9a268");}
-            Box(a-1,b-1,w+2,17,"2f1f24");Box(a,b,w,15,barred?"a83f35":"80503a");Box(a,b,w,1,barred?"e08064":"d9a268");Box(a,b+12,w,3,barred?"742a2e":"5b382f");
-            Label(north,a+6,b+4);
-        }
-        frame.CastBlock(x-2,y,6,3,18);
-        foreach(int j in new[]{-6,3}){Oval(x+j,y-1,5,3,"2a1f28");Oval(x+j-1,y-2,4,2,"85777a");}
-        Box(x-2,y-50,7,49,"2f1f24");Box(x-1,y-49,5,48,"8a5a3c");Box(x-1,y-49,2,48,"cf9660");Box(x-3,y-52,9,3,"2f1f24");Box(x-2,y-52,7,1,"d9a268");
-        ArrowBoard(west,x,y-47,-1);
-        ArrowBoard(east,x,y-30,1);
-    }
-    /// <summary>A board on a post. Its cut end points west (-1) or east (1).</summary>
-    void ArrowBoard(string name,int x,int b,int side)
-    {
-            int w=Width(name)+12,a=side<0?x-w+3:x;
-            for(int i=0;i<15;i++){
-                // The far end is cut to an arrow head.
-                int tip=7-Math.Abs(i-7),left=side<0?a-tip:a,right=side<0?a+w:a+w+tip;
-                Box(left-1,b+i-1,right-left+2,3,"2f1f24");
-            }
-            for(int i=1;i<14;i++){
-                int tip=7-Math.Abs(i-7),left=side<0?a-tip:a,right=side<0?a+w:a+w+tip;
-                Box(left+1,b+i,right-left-2,1,i==1?"d9a268":i>11?"5b382f":"80503a");
-            }
-            Label(name,a+(side<0?5:6),b+4);
     }
     void Anvil(int x,int y)
     {

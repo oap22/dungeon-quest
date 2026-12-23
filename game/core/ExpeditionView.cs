@@ -72,8 +72,6 @@ public partial class Room
         DrawHealth();
         LanternCharge();
         NamePlate(hall.Name);
-        DoorSign();
-        GoalBanner();
     }
     // A carved board with brass pins names the place.
     // The board hangs in the corner. In the middle it would hide a hero who comes in from the north.
@@ -119,16 +117,6 @@ public partial class Room
         return wait;
     }
     partial void RiverLantern(ref float wait);
-    // The first room says where its door leads.
-    void DoorSign()
-    {
-        if(visit.Beyond is not {Length:>0} place || visit.LockedIn || Math.Abs(visit.Feet.X-240)>90 || visit.Feet.Y<Arena.Bottom-70)return;
-        string words="To "+(place.StartsWith("The ")?"the "+place[4..]:place);
-        int w=Width(words)+30,x=240-w/2,y=Arena.Bottom+8;
-        Plaque(x,y,w,17,"b98a52");
-        for(int i=0;i<5;i++)Box(x+9+i,y+6+i,9-i*2,1,"ffd48a");
-        Label(words,x+22,y+5);
-    }
     // A pool of light where the relic lay. It leads back to the road.
     void WayOut()
     {
