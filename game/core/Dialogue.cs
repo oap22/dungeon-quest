@@ -55,7 +55,7 @@ public partial class Room
         string id=name switch {
             "Garrick"=>"04","Innkeeper"=>"02","Corin"=>"13","Wren"=>"11","Perrin"=>"16","Marta"=>"05","Wil"=>"15","Maud"=>"03","Hesper"=>"14","Tobin"=>"09","Bryn"=>"06","Hollow tree"=>name,
             "Hilda"=>"15","Freya"=>"06","Iris" or "Elowen"=>"12","Zahra"=>"05",
-            "Maren" or "Oren"=>"03","Auren" or "Voice"=>"hood","Eirik" or "Finn" or "Rowan" or "Miner"=>"07",
+            "Maren" or "Oren"=>"03","Auren" or "Voice"=>"hood","Eirik" or "Finn" or "Miner"=>"07","Rowan"=>"17",
             "Oswin"=>"keeper","Mari"=>"03","Stranger"=>"hood","Bram"=>"02","Pip"=>"08","Nella"=>"05","Farmer"=>"15",
             "Letter" or "Inscription" or "Memory" or "Forge" or "Willowbrook" or "Caelan" or "Nerath" or "Azhar" or "Sir Veyron"=>name,_=>"idle-s"};
         if(!art.TryGetValue("face"+id,out var face))face=art["face"+id]=Emblem(name);
@@ -106,9 +106,9 @@ public partial class Room
     }
     void PreparePortraits()
     {
-        // Children of the Weald.
-        foreach(string id in new[]{"10","11"})Load(id,ProjectSettings.GlobalizePath($"res://art/town/{id}.png"));
-        foreach(var id in "keeper 03 hood 02 04 09 14 08 05 06 07 11 12 13 15 16 idle-s".Split()){
+        // Children of the Weald, and Rowan.
+        foreach(string id in new[]{"10","11","17"})Load(id,ProjectSettings.GlobalizePath($"res://art/town/{id}.png"));
+        foreach(var id in "keeper 03 hood 02 04 09 14 08 05 06 07 11 12 13 15 16 17 idle-s".Split()){
             var im=art[id].GetRegion(new(12,id is "08" or "09" or "11"?10:2,24,24));
             im.Resize(48,48,Image.Interpolation.Nearest);
             art["face"+id]=im;

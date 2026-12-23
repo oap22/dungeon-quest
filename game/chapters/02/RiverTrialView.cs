@@ -130,11 +130,10 @@ public partial class Room
 
 static partial class Bestiary
 {
-    const string Dusk="2a1c33 4a2b45 7a4152 b0664f e0a363";
     static partial void Elders()
     {
-        Add("Sylvaran",344,144,58,(c,p)=>Tree(c,p,"33301f 5b4a26 84702f b59a42 e2cd74","ffd470",false));
-        Add("Sylvaran Late",344,144,58,(c,p)=>Tree(c,p,Dusk,"d98eff",false));
+        Add("Sylvaran",344,144,58,(c,p)=>Everroot(c,p,false));
+        Add("Sylvaran Late",344,144,58,(c,p)=>Everroot(c,p,true));
         Add("Sylvaran Free",344,144,58,(c,p)=>Tree(c,p,"1f4a38 347040 5a9c46 9ccb58 e4f08e","98f791",true));
         const string slag="1c1626 34283c 57435a 857083 c3aeb4",cold="1c3a5c 336a94 5fa8c8 a4e0ee f2ffff";
         foreach(var (name,hide,glow,eye) in new[]{("",slag,Ember,"ffd35c"),(" Late",slag,"4a1a5c 8a2f9c c94fd0 f28be8 ffdcff","ffd0ff"),(" Cold",cold,Ice,"ffffff")}){
@@ -142,11 +141,7 @@ static partial class Bestiary
             Add("Coil"+name,64,56,17,(c,p)=>Coil(c,p,hide,glow));
         }
         Add("Vent",64,52,1,Vent);
-        Add("Root Spike",28,40,5,(c,p)=>{
-            float h=p.Frame==0?8:p.Frame==1?13:18;
-            for(int i=0;i<3;i++)c.Spike(Bark,(i-1)*4,0,-1.57f+(i-1)*.35f+(p.Rank-1)*.16f,h-Math.Abs(i-1)*5,5,2+i%2);
-            c.Leaf((p.Rank-1)*4,-h*.4f,-2.4f+p.Rank*.8f,6,Leafy);
-        });
+        Add("Root Spike",28,40,5,Feeler);
         Add("Flame",28,40,5,(c,p)=>Flame(c,p,Ember,"ffe28a fff0b0 fff8cc fffbe0 ffffff"));
         Add("Late Flame",28,40,5,(c,p)=>Flame(c,p,"4a1a5c 8a2f9c c94fd0 f28be8 ffdcff","ffc8f4 ffdcf8 ffeafc fff6ff ffffff"));
     }

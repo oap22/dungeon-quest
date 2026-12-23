@@ -14,6 +14,19 @@ The traveller arrives in the rain as an ordinary person without armor. The first
 
 Owen selected camera study C (approximately 70° down from horizontal). Match the image by eye in 2D. The roof dominates the tavern, but the doorway, glowing steps and traveller’s facing direction remain clear. Preserve the open lane around the well, deep blue wet stones, warm pools of light and grounded silhouettes. This generated concept guides the artwork. Its pixel dimensions do not set the game’s native resolution.
 
+## Cosmic horror pass · first pieces, not yet approved
+
+Owen asked on 2026-12-23 for a more Lovecraftian game with revamped assets and the same story. The rules below are Claude's proposal, tried on the Everroot and Rowan. They stay open until Owen rules on them.
+
+1. **Familiar first, wrong second.** Keep the old silhouette and break one rule of nature in it. The Everroot is still a tree, but roots grow where the crown was, and eyes grow in the bark.
+2. **Gold and amber mean gameplay.** Amber marks ground that is about to hurt. Gold in a mouth means strike now. A corrupted body uses bone, bruise violet and one cold eye colour, and never amber.
+3. **One eye colour for each power.** The Everroot looks out in green, and in violet once the kingdom has fallen further. A person it has touched carries the same green. This hints at a link and does not explain it.
+4. **More wrong with each victory.** A later form opens more eyes. It does not only change colour.
+5. **The true form stays gentle.** The freed Everroot keeps its green crown and closed, smiling eyes, so the short glimpse after the fight still hurts.
+6. **People stay people.** Show the strain in posture, skin and one odd detail. Rowan must still look like someone who would help.
+
+Sources: [EverrootArt.cs](../../game/chapters/02/EverrootArt.cs) and sheet 17 of the [townsfolk](../art/townsfolk/town15/README.md). Cell sizes and foot points did not change.
+
 ## World framing and motion review
 
 Owen chose a **640 × 360 view** on 2026-12-21. It replaces the 480 × 270 stage and the earlier 960 × 540 proposal. Characters look 25% smaller, the window shows 78% more world, and whole-number scaling fits 720p, 1080p, 1440p and 4K. Keep sprite sizes. Compare each boss body against the traveller at the same depth and make it visibly larger, even without effects or weapons. Check UI legibility separately.
