@@ -19,6 +19,8 @@ if(Environment.GetEnvironmentVariable("QUEST_END") is string path){
     Console.WriteLine("PASS memories and seven secrets");
     return;
 }
+if(Environment.GetEnvironmentVariable("QUEST_TRAIN") is {Length:>0} weights){EverrootSchool.Train(weights);return;}
+if(Environment.GetEnvironmentVariable("QUEST_ARENA") is {Length:>0} arena){EverrootSchool.Arena(int.Parse(arena));return;}
 WeaponChecks.Run();
 SceneryChecks.Run();
 CampaignSaveChecks.Run();

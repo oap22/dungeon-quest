@@ -1,0 +1,124 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+
+/// <summary>Trains the Everroot's net against practice opponents, and measures it. See tools/train_everroot.sh.</summary>
+static class EverrootSchool
+{
+    readonly record struct Lesson(float[] Seen,int Output,float Harm);
+    readonly record struct Bout(bool Won,int Hits,float Lost,float Seconds);
+    static int Number(string name,int fallback)=>int.TryParse(Environment.GetEnvironmentVariable(name),out int n)?n:fallback;
+
+    /// <summary>One opponent fights the tree several times. The tree keeps its memory between fights, as it does in the game.</summary>
+    static Bout[] Meet(int seed,int fights,Action<EverrootMind> prepare,Action<EverrootMind.Move,float> sink=null)
+    {
+        var player=new Sparring(seed);
+        bool late=seed%2==1;
+        Grudge memory=null;
+        float[] habits=null;
+        var bouts=new Bout[fights];
+        for(int n=0;n<fights;n++){
+            var v=EverrootChecks.Crown("sword",late);
+            if(memory!=null){v.Progress.Grudges["Everroot"]=memory;v.Progress.Habits=habits;v.Progress.Deaths=n;v.EnterHall();v.Hero.ChangeHealth(9);}
+            var t=(RiverTrial)v.Challenge;
+            prepare(t.Mind);
+            t.Mind.Sink=sink;
+            memory=t.Mind.Grudge;habits=v.Progress.Habits;
+            float lost=0;int i=0,hits=0;
+            for(;i<60*120;i++){
+                float before=v.Hero.Hearts;
+                int deaths=v.Progress.Deaths;
+                player.Step(v,t);
+                if(v.Progress.Deaths>deaths){lost+=before;bouts[n]=new(true,hits+1,lost,i/60f);break;}
+                if(v.Hero.Hearts<before-.01f)hits++;
+                lost+=Math.Max(0,before-v.Hero.Hearts);
+                if(!t.Alive)break;
+            }
+            if(!bouts[n].Won)bouts[n]=new(false,hits,lost,i/60f);
+        }
+        return bouts;
+    }
+
+    internal static void Train(string file)
+    {
+        int rounds=Number("QUEST_ROUNDS",12),people=Number("QUEST_PEOPLE",4000),passes=Number("QUEST_PASSES",3);
+        EverrootMind.Base=new(EverrootMind.States+EverrootMind.Traits,EverrootMind.Hidden,EverrootMind.Choices);
+        var random=new Random(83);
+        var shelf=new List<Lesson>();
+        float best=float.MaxValue;
+        for(int round=0;round<rounds;round++){
+            // Kept in the order of the opponents, so the same command writes the same weights.
+            var books=new List<Lesson>[people];
+            float curiosity=round==0?1:.35f;
+            Parallel.For(0,people,k=>{
+                var notes=new List<Lesson>();
+                Meet(round*people+k,3,m=>{m.Curiosity=curiosity;m.Fixed=true;},(move,harm)=>notes.Add(new(move.Seen,EverrootMind.Output(move),harm)));
+                books[k]=notes;
+            });
+            // Every tenth opponent is only for the exam.
+            shelf.AddRange(books.Where((_,k)=>k%10!=0).SelectMany(x=>x));
+            int keep=Number("QUEST_KEEP",3_000_000);
+            if(shelf.Count>keep)shelf.RemoveRange(0,shelf.Count-keep);
+            var test=books.Where((_,k)=>k%10==0).SelectMany(x=>x).ToArray();
+            float rate=.01f*MathF.Pow(.75f,round);
+            for(int pass=0;pass<passes;pass++)for(int i=0;i<shelf.Count;i++){
+                var one=shelf[random.Next(shelf.Count)];
+                EverrootMind.Base.Train(one.Seen,one.Output,one.Harm,rate);
+            }
+            double error=0,mean=test.Average(l=>l.Harm),spread=test.Average(l=>(l.Harm-mean)*(l.Harm-mean));
+            foreach(var l in test){float e=EverrootMind.Base.Value(EverrootMind.Base.Features(l.Seen),l.Output)-l.Harm;error+=e*e/test.Length;}
+            Console.WriteLine($"round {round+1}/{rounds}: {shelf.Count} choices, exam error {error:F4} (guessing the mean {spread:F4}), mean harm {mean:F3}");
+            // The exam changes with the tree, so compare against its own spread.
+            float score=(float)(error/spread);
+            if(float.IsFinite(score) && (round==rounds-1 || score<best)){best=Math.Min(best,score);Write(file);}
+        }
+        Arena(400);
+    }
+    static void Write(string file)
+    {
+        File.WriteAllText(file,"internal sealed partial class EverrootMind\n{\n    // Written by tools/train_everroot.sh. Do not edit by hand.\n    const string Born=\n"+
+            string.Join("+\n",EverrootMind.Base.Write().Chunk(120).Select(line=>"        \""+new string(line)+"\""))+";\n}\n");
+    }
+
+    /// <summary>How often each attack lands, on opponents of each kind.</summary>
+    internal static void Census(int people)
+    {
+        var all=new ConcurrentBag<(int Kind,EverrootMind.Move Move,float Harm)>();
+        Parallel.For(0,people,k=>Meet(800_000_000+k,2,m=>{m.Asleep=true;m.Curiosity=1;},(m,h)=>all.Add((k%2,m,h))));
+        foreach(var g in all.GroupBy(a=>(a.Kind,Out:EverrootMind.Output(a.Move),a.Move.Head,a.Move.Pick)).OrderBy(g=>g.Key))
+            Console.WriteLine($"late={g.Key.Kind} {g.Key.Head,-6} {g.Key.Pick}: {g.Count(),6} attacks, mean harm {g.Average(a=>a.Harm):F2}");
+    }
+
+    /// <summary>New opponents, four fights each, against three trees.</summary>
+    internal static void Arena(int people)
+    {
+        if(Number("QUEST_CENSUS",0)>0){Census(people);return;}
+        var trained=EverrootMind.Base;
+        var blank=new Mind(trained.Inputs,trained.Hidden,trained.Outputs);
+        foreach(var (name,net,prepare) in new (string,Mind,Action<EverrootMind>)[]{
+            ("random choices",blank,m=>{m.Asleep=true;m.Curiosity=1;}),
+            ("trained, no memory",trained,m=>m.Asleep=true),
+            ("trained, habits only",trained,m=>m.Fixed=true),
+            ("trained, learns",trained,m=>{})}){
+            EverrootMind.Base=net;
+            var all=new Bout[people][];
+            Parallel.For(0,people,k=>all[k]=Meet(900_000_000+k,4,prepare));
+            Console.WriteLine($"{name,-22}"+string.Join("  ",Enumerable.Range(0,4).Select(n=>
+                $"fight {n+1}: {all.Sum(b=>(double)b[n].Hits)/all.Sum(b=>(double)b[n].Seconds)*60,5:F2} hits/min, {all.Average(b=>b[n].Seconds):F0} s, kills {all.Average(b=>b[n].Won?1.0:0):P0}")));
+        }
+        EverrootMind.Base=trained;
+        // How big should one lesson be? The same opponents meet the tree eight times.
+        if(Number("QUEST_SWEEP",0)==0)return;
+        float usual=EverrootMind.Rate;
+        foreach(float rate in new[]{0,.005f,.015f,.04f,.12f}){
+            EverrootMind.Rate=rate;
+            var all=new Bout[people][];
+            Parallel.For(0,people,k=>all[k]=Meet(910_000_000+k,8,m=>{}));
+            Console.WriteLine($"lesson size {rate,-6}"+string.Join(" ",Enumerable.Range(0,8).Select(n=>$"{all.Sum(b=>(double)b[n].Hits)/all.Sum(b=>(double)b[n].Seconds)*60,6:F2}")));
+        }
+        EverrootMind.Rate=usual;
+    }
+}

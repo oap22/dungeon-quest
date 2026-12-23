@@ -1,0 +1,110 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Numerics;
+
+/// <summary>The Everroot's mind. It chooses among fair attacks, and it learns from how each one ends.</summary>
+internal sealed partial class EverrootMind
+{
+    internal enum Head { Lane, Shot, Sprout, Grasp }
+    // Choices of each head, in the order of the outputs.
+    // Lane: quiet ground goes west or east. Shot: straight, ahead of a step west, ahead of a step east, or none.
+    // Sprout: west or east. Grasp: under the feet, a step west, a step east.
+    static readonly int[] first={0,2,6,8,11};
+    internal const int Withhold=3;
+    internal const int States=8,Traits=Habit.Count,Hidden=24,Choices=11;
+    const float Heat=.07f;
+    /// <summary>How big one lesson is. The training tool measures other sizes.</summary>
+    internal static float Rate=.015f;
+    /// <summary>The trained net. Only the training tool replaces it.</summary>
+    internal static Mind Base=Mind.Read(States+Traits,Hidden,Choices,Born);
+
+    internal sealed class Move { internal Head Head;internal int Pick;internal float[] Seen,Hidden;internal Vector2 From; }
+    /// <summary>For the training tool: receives every choice with its result.</summary>
+    internal Action<Move,float> Sink;
+    /// <summary>For the training tool: how often the tree tries a random choice.</summary>
+    internal float Curiosity;
+    /// <summary>For checks and training: remember nothing, or note habits but leave the last layer alone.</summary>
+    internal bool Asleep,Fixed;
+
+    readonly Visit world;
+    readonly RiverTrial trial;
+    readonly int section;
+    readonly Grudge grudge;
+    readonly float[] habits;
+    uint dice;
+    internal Grudge Grudge=>grudge;
+    internal static int Output(Move move)=>first[(int)move.Head]+move.Pick;
+    internal EverrootMind(Visit visit,RiverTrial river)
+    {
+        (world,trial)=(visit,river);
+        section=visit.Current.Chapter;
+        if(!visit.Progress.Grudges.TryGetValue("Everroot",out grudge))
+            visit.Progress.Grudges["Everroot"]=grudge=new(){Drift=new float[Base.LastLayer]};
+        habits=visit.Progress.Habits;
+        dice=2166136261;
+        Stir(visit.Progress.Deaths);
+        foreach(var count in grudge.Lessons.Values)Stir(count);
+    }
+    internal static void Validate(Visit.Journey journey)
+    {
+        if(!Habit.Valid(journey.Habits))throw new InvalidDataException("Invalid habits");
+        if(journey.Grudges==null)throw new InvalidDataException("Invalid memory of a guardian");
+        foreach(var (name,one) in journey.Grudges)
+            if(name!="Everroot" || one==null || !one.Valid(Base.LastLayer))throw new InvalidDataException("Invalid memory of a guardian");
+    }
+    // The dice take the traveller's own steps, so two fights differ and a replay of one fight does not.
+    void Stir(int value){dice=(dice^(uint)value)*16777619;}
+    float Roll(){dice^=dice<<13;dice^=dice>>17;dice^=dice<<5;return dice/4294967296f;}
+
+    float[] Look()
+    {
+        var hero=world.Hero;
+        var feet=hero.Feet;
+        var x=new float[States+Traits];
+        x[0]=(feet.X-240)/120;x[1]=(feet.Y-145)/60;x[2]=(trial.SafeX-242.5f)/112.5f;
+        x[3]=hero.Hearts/hero.MaxHearts*2-1;x[4]=trial.Phase-1;x[5]=trial.Late?1:-1;
+        x[6]=Vector2.Distance(feet,new(240,77))/80-1;x[7]=hero.Moving?MathF.Cos(hero.Facing*MathF.PI/4):0;
+        habits.CopyTo(x,States);
+        return x;
+    }
+    internal Move Choose(Head head,Func<int,bool> allowed=null)
+    {
+        Stir((int)(world.Hero.Feet.X*64));Stir((int)(world.Hero.Feet.Y*64));Stir((int)head);
+        var seen=Look();
+        var hidden=Base.Features(seen);
+        int from=first[(int)head],count=first[(int)head+1]-from;
+        var weight=new float[count];
+        float sum=0,best=float.MinValue;
+        for(int i=0;i<count;i++)if(allowed?.Invoke(i)!=false)best=Math.Max(best,weight[i]=Base.Value(hidden,from+i,grudge.Drift));
+        bool guess=Curiosity>0 && Roll()<Curiosity;
+        for(int i=0;i<count;i++)sum+=weight[i]=allowed?.Invoke(i)==false?0:guess?1:MathF.Exp((weight[i]-best)/Heat);
+        float roll=Roll()*sum;
+        int pick=Array.FindLastIndex(weight,w=>w>0);
+        for(int i=0;i<count;i++)if((roll-=weight[i])<0){pick=i;break;}
+        return new(){Head=head,Pick=pick,Seen=seen,Hidden=hidden,From=world.Hero.Feet};
+    }
+    /// <summary>The attack is over. Harm is 1 for a blow, 0 for a miss, and -2 for a shot sent back, which holds the mouth open.</summary>
+    internal void Result(Move move,float harm,float quick=0,bool guarded=false,bool cut=false)
+    {
+        if(move==null)return;
+        Sink?.Invoke(move,harm);
+        // An attack never made teaches nothing.
+        if(Asleep || move.Head==Head.Shot && move.Pick==Withhold)return;
+        if(!Fixed && grudge.CanLearn(section)){
+            grudge.Lessons[section]=grudge.Lessons.GetValueOrDefault(section)+1;
+            Base.Learn(move.Hidden,Output(move),harm,grudge.Drift,Rate,grudge.Reach);
+        }
+        float side=Math.Clamp((world.Hero.Feet.X-move.From.X)/24,-1,1);
+        Note(Habit.Distance,Vector2.Distance(move.From,new(240,77))/80-1);
+        switch(move.Head){
+            case Head.Lane:Note(Habit.Quick,quick);Note(Habit.Home,Math.Clamp((move.From.X-240)/60,-1,1));break;
+            case Head.Shot:Note(Habit.Guards,guarded?1:-1);if(!guarded)Note(Habit.DodgeSide,side);break;
+            case Head.Sprout:Note(Habit.Cuts,cut?1:-1);break;
+            case Head.Grasp:Note(Habit.StepSide,side);break;
+        }
+    }
+    void Note(int habit,float value)=>Habit.Note(habits,habit,Math.Clamp(value,-1,1));
+    /// <summary>The traveller drank with this share of life left.</summary>
+    internal void Drank(float share){if(!Asleep)Note(Habit.Heals,share*2-1);}
+}

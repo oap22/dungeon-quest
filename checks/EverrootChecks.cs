@@ -7,7 +7,7 @@ using System.Text.Json.Nodes;
 static class EverrootChecks
 {
     static void Require(bool ok,string message){if(!ok)throw new Exception("Everroot check: "+message);}
-    static Visit Crown(string weapon,bool late)
+    internal static Visit Crown(string weapon,bool late)
     {
         var save=BlessingChecks.Crown();
         save["Items"][20]=weapon;
@@ -25,6 +25,8 @@ static class EverrootChecks
         for(int i=0;i<60*240;i++){
             float before=v.Hero.Hearts;
             player(v,t);
+            if(v.Hero.Hearts<before && Environment.GetEnvironmentVariable("QUEST_WHY")!=null)
+                Console.WriteLine($"{i/60f:F1}s -{before-v.Hero.Hearts} at {v.Feet} clock {t.Clock:F2}/{t.Warning} wave {t.Wave} open {t.Opening:F1} safe {t.SafeX} grab {t.Grab:F2} root {v.Hero.Fight.Foes[1].Life} {v.Hero.Fight.Foes[1].Enemy} {v.Hero.Fight.Foes[1].Attack:F2} shot {v.Hero.Fight.Shot?.Position}");
             lost+=Math.Max(0,before-v.Hero.Hearts);
             // Keep the traveller alive, so the whole fight is measured.
             v.Hero.ChangeHealth(9);
@@ -33,10 +35,41 @@ static class EverrootChecks
         }
         return (240,lost,phase);
     }
+    /// <summary>What the tree learns goes into the save, stops at the cap, and cannot be forged.</summary>
+    static void Remembers()
+    {
+        var v=Crown("sword",false);
+        var mind=((RiverTrial)v.Challenge).Mind;
+        var trained=(float[])EverrootMind.Base.Weights.Clone();
+        for(int i=0;i<Grudge.LessonsPerSection*2;i++)mind.Result(mind.Choose(EverrootMind.Head.Grasp),i%2);
+        var grudge=v.Progress.Grudges["Everroot"];
+        Require(grudge.Lessons[v.Current.Chapter]==Grudge.LessonsPerSection,"the cap on lessons");
+        Require(grudge.Drift.Any(d=>d!=0) && Math.Sqrt(grudge.Drift.Sum(d=>d*d))<=Grudge.ReachPerSection+.001f,"the cap on drift");
+        var full=(float[])grudge.Drift.Clone();
+        mind.Result(mind.Choose(EverrootMind.Head.Grasp),0);
+        Require(grudge.Drift.SequenceEqual(full),"a full chapter teaches nothing more");
+        Require(EverrootMind.Base.Weights.SequenceEqual(trained),"play never changes the trained net");
+        string save=v.Save();
+        var again=Visit.Resume(save);
+        Require(again.Progress.Grudges["Everroot"].Drift.SequenceEqual(grudge.Drift) && again.Progress.Habits.SequenceEqual(v.Progress.Habits),"memory survives a save");
+        var old=JsonNode.Parse(save).AsObject();
+        old["Progress"].AsObject().Remove("Grudges");old["Progress"].AsObject().Remove("Habits");
+        Visit.Resume(old.ToJsonString());
+        foreach(string forged in new[]{"Drift","Habits","Lessons"}){
+            var bad=JsonNode.Parse(save);
+            if(forged=="Drift")bad["Progress"]["Grudges"]["Everroot"]["Drift"][0]=9;
+            if(forged=="Habits")bad["Progress"]["Habits"][0]=9;
+            if(forged=="Lessons")bad["Progress"]["Grudges"]["Everroot"]["Lessons"]["2"]=9999;
+            bool refused=false;
+            try{Visit.Resume(bad.ToJsonString());}catch(System.IO.InvalidDataException){refused=true;}
+            Require(refused,"a save with forged "+forged+" is refused");
+        }
+    }
     internal static void Run()
     {
         foreach(bool late in new[]{false,true})foreach(string weapon in new[]{"rusty-sword","sword"}){
             var (seconds,lost,deepest)=Fight(weapon,late,PeerProof.FaceEverroot);
+            if(Environment.GetEnvironmentVariable("QUEST_WHY")!=null)Console.WriteLine($"careful, {weapon}, late {late}: {seconds:F0} s, {lost:F1} hearts, part {deepest+1}");
             Require(lost<(weapon=="sword"?4:6),$"a careful traveller with the {weapon} loses {lost} hearts, late {late}");
             Require(deepest==2 && seconds is >25 and <200,$"{weapon} needs {seconds:F0} seconds and sees part {deepest+1}");
         }
@@ -48,6 +81,7 @@ static class EverrootChecks
             });
             Require(lost>=12,"standing still costs only "+lost);
         }
+        Remembers();
         Console.WriteLine("PASS the Everroot punishes a careless traveller and spares a careful one");
     }
 }

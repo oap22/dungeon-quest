@@ -75,6 +75,7 @@ public sealed partial class Visit
     void ValidateRoads()
     {
         ValidateWeald();
+        EverrootMind.Validate(Progress);
         ValidateHaunts();
         if(Map==Place.Country && Progress.Area!=null && country.ContainsKey(Progress.Area) && Chamber==null)Feet=Clear(Current,Feet);
         if(Progress.Area==null || Progress.Visited==null || Progress.Visited.Count>country.Count ||
