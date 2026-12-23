@@ -47,50 +47,50 @@ public sealed partial class Visit
                 break;
             case "Garrick":
                 if(dawn)Tell("No more rain, and a full cart. What a day!");
-                else if(Progress.SecondDream)Tell("They cleared the rocks! The north road is open. It goes to the old junction.");
+                else if(Progress.SecondDream)Tell("They cleared the rocks! The north road is open. It goes to the old junction. We found no reason why they fell.");
                 else if(GroveFreed && MinesCooled)Tell("Everyone came to help clear these rocks. The road will be open by morning.",
                     "You look tired. Go back to Willowbrook and get some sleep.");
                 else if(GroveFreed)Tell("The Weald is safe again! But Ironhaven still needs help. Go east, over the mountain pass.");
                 else if(MinesCooled)Tell("Ironhaven is safe again! But the Weald still needs help. Go west, through Mossroad.");
-                else Tell("The north road is blocked. Rocks fell on it, so nobody can get through.",
+                else Tell("The north road is blocked. The rocks fell on a still night. No wind, no rain. I heard something breathe out first.",
                     "You can still go west to the Weald, or east to Ironhaven. They both need help. Pick either one.");
                 break;
             case "Hesper":
                 if(dawn)Tell("Look at that sun! We're so happy to be home.");
-                else if(GroveFreed)Tell("The roots are gone. We're going home! We just need a short rest.");
-                else Tell("Giant roots broke our house in the Deepwood. We had to run.",
+                else if(GroveFreed)Tell("The roots are gone. We're going home! I still count the beds at night. Then I can sleep.");
+                else Tell("Giant roots broke our house in the Deepwood. They came up slowly, and they went from bed to bed, as if they were counting us.",
                     "My grandson Tobin went to Elderhollow. Can you check on him? Just follow this road west.");
                 break;
             case "Tobin":
                 if(dawn)Tell("My tree is taller than my knee now!");
                 else if(GroveFreed)Tell("Rowan says my tree has a leaf! I have to tell Gran.");
-                else Tell("I planted a little oak tree in the Deepwood. Then the giant roots came and broke our house.",
+                else Tell("I planted a little oak tree in the Deepwood. Then the giant roots came and broke our house. They knew my name.",
                     "Rowan is taking care of my tree. Go north from here. Can you see if it's still alive?");
                 break;
             case "Bryn":
                 if(dawn)Tell("I put my axe away. The forest is healthy again.");
-                else if(GroveFreed)Tell("The roots are dead! Listen. The birds came back.");
-                else Tell("I'm trying to cut these roots, but they grow back too fast.",
-                    "They come from the Silent Grove. Go north from here and look for two stone pillars. Something in there is making them grow.");
+                else if(GroveFreed)Tell("The roots are dead! Listen. The birds came back. They all sing the same note, but they came back.");
+                else Tell("I cut these roots, and they grow back. Look at the cut. Those rings are not years. I counted them. They go the wrong way.",
+                    "They come from the Silent Grove. Go north from here and look for two stone pillars. Something in there dreams, and they grow.");
                 break;
             case "Corin":
                 if(dawn)Tell("No wolves for weeks. I may take up fishing.");
                 else if(GroveFreed)Tell("The wolves went back to the deep forest. The road is safe.");
                 else if(Progress.SafeRoads.Contains("mossroad"))Tell("You drove the wolves off! They may come back, so stay ready.",
                     "Elderhollow is just ahead. Keep going west.");
-                else Tell("Careful! Two wolves are on the road, just west of here.",
+                else Tell("Careful! Two wolves are on the road, just west of here. They do not howl any more. They listen to the ground.",
                     "They circle you, then they jump. Step aside when one jumps. Hit it while it rests.",
                     "Elderhollow is past them. You can sleep at the inn there.");
                 break;
             case "Wren":
                 if(dawn)Tell("The ducks have babies now! Seven of them!");
-                else if(GroveFreed)Tell("All the ducks came back! I counted them.");
-                else Tell("I'm counting ducks. There used to be more.","My dad says the forest went quiet when the roots came. Even the birds left.");
+                else if(GroveFreed)Tell("All the ducks came back! I counted them. There is one too many.");
+                else Tell("I'm counting ducks. There used to be more. The pond looks deeper when they are gone.","My dad says the forest went quiet when the roots came. Even the birds left.");
                 break;
             case "Perrin":
                 if(dawn)Tell("I can breathe the forest air again. It smells like flowers.");
                 else if(GroveFreed)Tell("The dust is gone, and so is my cough. Thank you!");
-                else Tell("Cough! Sorry. I breathed in sporecap dust, up in the Deepwood.",
+                else Tell("Cough! Sorry. I breathed in sporecap dust, up in the Deepwood. Now I dream of a big green eye, and it dreams of me.",
                     "They look like big mushrooms. When you beat one, dust comes out. Get away from it fast.",
                     "Elowen is making me better. Her shop is across the square.");
                 break;
@@ -100,7 +100,7 @@ public sealed partial class Visit
                     Tell("The first cart came through this morning! We'll have fresh food again.");
                     if(!BladeFound)Tell("Did you see any old marks in that temple? Three of them? My grandfather would laugh at me for asking.");
                 }
-                else Tell("No carts can reach us, so this is all the food we have left.",
+                else Tell("No carts can reach us, so this is all the food we have left. The bread is fine. Do not eat anything that grew this month.",
                     "Going north? Buy a potion from Elowen first. She's by the red bottles.",
                     "My grandfather used to hunt up there. He hid his best blade in the old temple, and he never told us where.",
                     "He only laughed. 'Three marks on the wall,' he said, 'where the wolves sleep.'");
@@ -108,22 +108,22 @@ public sealed partial class Visit
             case "Wil":
                 if(dawn)Tell("Nothing to report. I love saying that.");
                 else if(GroveFreed)Tell("The north road is quiet. People are going home to the Deepwood!");
-                else Tell("This road goes north to the Deepwood. The roots took every house up there.",
+                else Tell("This road goes north to the Deepwood. The roots took every house up there. At night the windows are still lit.",
                     "Rootlings hide under the dirt. If the ground moves, step back. Hit them when they come up.",
-                    "Find Rowan first. Rowan knows where the roots come from.");
+                    "Find Rowan first. Rowan knows where the roots come from. Rowan does not sleep much.");
                 break;
             case "Maud":
                 if(dawn)Tell("New roof, new door, same old stove. I'm home.");
                 else if(GroveFreed)Tell("The root in my kitchen turned to dust! I can build the house again.");
-                else Tell("That was my house. A root came up through the kitchen floor.",
+                else Tell("That was my house. A root came up through the kitchen floor. It was warm, and I felt a pulse in it.",
                     "Every night the roots grow a little more. They all come from the north, from the Silent Grove.");
                 break;
             case "Rowan":
-                if(GroveFreed)Tell("Look! There's a new leaf, right at the top.","Tobin planted this oak. He'll be so happy.");
-                else Tell("This is a young oak tree. My neighbour's boy, Tobin, planted it. Now it's dying.",
-                    "Giant roots are killing everything here. They destroyed Tobin's house too.",
+                if(GroveFreed)Tell("Look! There's a new leaf, right at the top. It turns to the sun, as a leaf should.","Tobin planted this oak. He'll be so happy.");
+                else Tell("This is a young oak tree. My neighbour's boy, Tobin, planted it. Now it's dying. It leans north, away from the sun.",
+                    "Giant roots are killing everything here. They destroyed Tobin's house too. I put my ear to one. Never do that.",
                     "The roots come from the Silent Grove. It's north, straight up this road.",
-                    "There is an old temple there, the Elder Sanctum. Something inside it is awake. Please stop it.");
+                    "There is an old temple there, the Elder Sanctum. Something inside it is awake, and it learns. It never makes the same mistake for long. Please stop it.");
                 break;
             case Eyes:
                 if(dawn)Say("Traveller","Two owls. Only two owls.");
