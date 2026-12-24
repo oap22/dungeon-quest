@@ -55,6 +55,8 @@ internal sealed class Castellan(Visit visit):Bout(visit,"")
         home=places[0];Me.Enemy=home;
         Battle.Foes=new[]{Me}.Concat(Arms.Select(_=>new Foe{Life=Hard,Enemy=home})).ToArray();
         for(int i=0;i<3;i++){Arms[i].Body=Battle.Foes[i+1];Place(i,true);}
+        // An arm in the air cannot be hit, so it gets no lock-on mark.
+        Battle.Markable=f=>f==Me?!f.Below:Array.Exists(Arms,a=>a.Body==f && a.Hold==Hold.Stuck);
         Enter(Do.Stand,1.8f);
     }
     /// <summary>A weapon that sticks in the floor can be broken now.</summary>

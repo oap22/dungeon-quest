@@ -76,6 +76,7 @@ internal sealed class Wilds
         if(Pack.Count(w=>w.Kind=="Briarwolf")>1)Pack.Last(w=>w.Kind=="Briarwolf").Watcher=true;
         // A sleeper and a log have no feet for a quick step. They only choose the moment.
         foreach(var one in Pack)if(one.Kind!="Rootling" && !one.Watcher)one.Poise=new(world,one.Kind,one.Kind is "Briarwolf" or "Archer",step);
+        battle.Unnoticed=foe=>Array.Exists(Pack,w=>w.Body==foe && w.Asleep);
         hearts=world.Hero.Hearts;
     }
     internal static Vector2 Unit(Vector2 v)=>Encounter.Unit(v);

@@ -57,6 +57,8 @@ internal abstract class Fiend
     internal virtual bool Hidden=>false;
     /// <summary>A blade can hurt it now.</summary>
     internal virtual bool Bare=>!Hidden;
+    /// <summary>It never strikes, so lock-on leaves it alone.</summary>
+    internal virtual bool Harmless=>false;
     /// <summary>It walks around things that stand in its way.</summary>
     internal virtual bool Moves=>true;
     /// <summary>It can step away from a blade.</summary>
@@ -169,6 +171,7 @@ internal sealed class Horde
         Func<Vector2,Vector2,bool> sight,int together,params Fiend[] pack)
     {
         (World,Battle,Step,Steer,this.sight,this.together)=(world,battle,step,steer,sight,together);
+        battle.Unnoticed=foe=>Of(foe)?.Harmless==true;
         foreach(var one in pack)Add(one);
     }
     internal void Add(Fiend one)

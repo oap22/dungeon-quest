@@ -207,10 +207,11 @@ public sealed partial class Visit
     internal static int CarryLimit=int.TryParse(Environment.GetEnvironmentVariable("QUEST_BLESSINGS"),out int count) && count>0?count:2;
 
     /// <summary>Every blessing won so far. A memory knows only those of its own time.</summary>
-    internal Blessing[] Earned=>Blessings.Where(b=>b.From=="Auren"?Progress.Blessed && Rank==7:
-        Array.IndexOf(Progress.Victories,b.From) is >=0 and var won && won<Rank).ToArray();
+    internal Blessing[] Earned=>Blessings.Where(b=>Won(b)>=0).ToArray();
+    /// <summary>The place of a blessing in the order of the victories, or -1 if this time does not know it.</summary>
+    int Won(Blessing b)=>b.From=="Auren"?Progress.Blessed && Rank==7?7:-1:Array.IndexOf(Progress.Victories,b.From) is var won && won<Rank?won:-1;
     /// <summary>The ones that work now. The last chosen or won come first in line.</summary>
-    internal Blessing[] Carrying=>Earned.OrderBy(b=>b.From=="Auren"?7:Array.IndexOf(Progress.Victories,b.From))
+    internal Blessing[] Carrying=>Earned.OrderBy(Won)
         .OrderBy(b=>Progress.Carried.IndexOf(b.From)).TakeLast(CarryLimit).ToArray();
     internal bool ChoosesBlessings=>Earned.Length>CarryLimit;
     internal void Carry(string guardian)
@@ -220,10 +221,22 @@ public sealed partial class Visit
     }
     void WearBlessings()
     {
+        if(Practice?.Gifts is {} chosen){Hero.Gifts.Carried=chosen;return;}
+        // This runs in every frame, and the answer changes only when one of these does.
+        var now=(Progress.Victories,Rank,Progress.Blessed,CarryLimit);
+        if(worn==now && chosenThen.Count==Progress.Carried.Count){
+            int same=0;
+            while(same<chosenThen.Count && ReferenceEquals(chosenThen[same],Progress.Carried[same]))same++;
+            if(same==chosenThen.Count){Hero.Gifts.Carried=wornGifts;return;}
+        }
+        worn=now;chosenThen.Clear();chosenThen.AddRange(Progress.Carried);
         var gifts=Gift.None;
         foreach(var blessing in Carrying)gifts|=blessing.Gift;
-        Hero.Gifts.Carried=Practice?.Gifts ?? gifts;
+        Hero.Gifts.Carried=wornGifts=gifts;
     }
+    (string[] Victories,int Rank,bool Blessed,int Limit) worn;
+    readonly List<string> chosenThen=new();
+    Gift wornGifts;
 
     // At an inn, one page for each blessing.
     int blessingPage;

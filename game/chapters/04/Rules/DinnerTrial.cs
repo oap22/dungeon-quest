@@ -97,7 +97,7 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
     {
         var hero=World.Hero;
         var feet=hero.Feet;
-        float angle=hero.Facing*MathF.PI/4;
+        float angle=hero.Walks*MathF.PI/4;
         return new[]{(feet.X-240)/200,(feet.Y-160)/90,hero.Hearts/hero.MaxHearts*2-1,Part-2,Lit.Count(l=>l)/3f-1,Math.Clamp(Vector2.Distance(feet,At)/100-1,-1,1),
             hero.Moving?MathF.Cos(angle):0,hero.Moving?MathF.Sin(angle):0,Math.Clamp(since,0,4)/2-1,last/2f-1,Math.Clamp(still,0,2)-1,
             Math.Clamp(Enumerable.Range(0,6).Where(i=>Lit[i]).Select(i=>Vector2.Distance(feet,SetTables.Candles[i])).DefaultIfEmpty(200).Min()/75-1,-1,1)};

@@ -73,11 +73,11 @@ static class NetSchool
                 continue;
             }
             var voices=design.Voices(g,step.Seen,memory);
+            float first=voices[0].V[step.Output]-step.Harm;
+            error+=first*first;
             for(int k=0;k<voices.Length;k++){
                 if(design.Halves && ((uint)(salt*31+7)*2654435761u>>(8+k)&1)==0)continue;
-                float miss=voices[k].V[step.Output]-step.Harm;
-                marks.Add((voices[k],step.Output,2*miss));
-                if(k==0)error+=miss*miss;
+                marks.Add((voices[k],step.Output,2*(voices[k].V[step.Output]-step.Harm)));
             }
             count++;
         }
@@ -181,6 +181,10 @@ static class NetSchool
         var shelf=new List<List<Step>>();
         Directory.CreateDirectory(folder);
         Console.WriteLine($"{foe.Name}, {plan.File}, seed {seed}: {weights.Length} weights");
+        // The curve of the training. It only watches: the weights are the same with and without it.
+        using var curve=new StreamWriter(Path.Combine(folder,"loss.csv")){AutoFlush=true};
+        curve.WriteLine("step,level,training error,exam error,error of the mean");
+        string Row(FormattableString row)=>FormattableString.Invariant(row);
         for(int round=0,met=0;round<ends.Count;round++){
             var now=(float[])weights.Clone();
             var books=round<3?pool[met..ends[round]]:Gather(pupil,()=>new NetBrain(design,now),seed*1_000_000+500_000+met,people,curious);
@@ -188,6 +192,18 @@ static class NetSchool
             met=ends[round];
             // One pair of opponents in ten is only for the exam: one early fight and one late fight.
             shelf.AddRange(books.Where((_,k)=>(begin+k)%20>1));
+            var exam=(round<3?pool.Where((_,k)=>k%20<=1):books.Where((_,k)=>(begin+k)%20<=1)).ToArray();
+            // Guessing the mean of each choice is the least that a net must beat.
+            var harms=exam.SelectMany(e=>e).Where(s=>s.Facts==null && !float.IsNaN(s.Harm)).ToArray();
+            double plain=harms.GroupBy(s=>s.Output).Sum(g=>{double mean=g.Average(s=>s.Harm);return g.Sum(s=>(s.Harm-mean)*(s.Harm-mean));})/harms.Length;
+            double Exam()
+            {
+                var marks=new (double Error,int Count)[exam.Length];
+                Parallel.For(0,exam.Length,k=>marks[k]=Study(design,weights,null,exam[k],0));
+                return marks.Sum(m=>m.Error)/marks.Sum(m=>m.Count);
+            }
+            double error=Exam();
+            curve.WriteLine(Row($"{beat},{round+1},,{error:F5},{plain:F5}"));
             const int Batch=16;
             // A short shelf is read more often.
             int readings=round<2?passes*5:round==2?passes*2:passes;
@@ -201,15 +217,17 @@ static class NetSchool
                     int size=Math.Min(Batch,order.Length-at);
                     var slopes=new float[size][];
                     var counts=new int[size];
+                    var misses=new double[size];
                     int begun=at,salt=pass*7+round*131;
                     Parallel.For(0,size,i=>{
                         slopes[i]=new float[weights.Length];
                         // The ensemble's halves belong to the opponent, not to the reading, so its nets stay different.
-                        counts[i]=Study(design,weights,slopes[i],shelf[order[begun+i]],order[begun+i]).Count;
+                        (misses[i],counts[i])=Study(design,weights,slopes[i],shelf[order[begun+i]],order[begun+i]);
                     });
                     // Added up in a fixed order, so the same command writes the same weights.
                     float share=1f/Math.Max(1,counts.Sum());
                     beat++;
+                    curve.WriteLine(Row($"{beat},{round+1},{misses.Sum()*share:F5},,"));
                     float a=1-MathF.Pow(.9f,beat),b=1-MathF.Pow(.999f,beat);
                     for(int w=0;w<weights.Length;w++){
                         float slope=0;
@@ -220,13 +238,9 @@ static class NetSchool
                         weights[w]-=calm*(first[w]/a)/(MathF.Sqrt(second[w]/b)+1e-8f);
                     }
                 }
+                error=Exam();
+                curve.WriteLine(Row($"{beat},{round+1},,{error:F5},{plain:F5}"));
             }
-            var exam=(round<3?pool.Where((_,k)=>k%20<=1):books.Where((_,k)=>(begin+k)%20<=1)).ToArray();
-            var marks=new (double Error,int Count)[exam.Length];
-            Parallel.For(0,exam.Length,k=>marks[k]=Study(design,weights,null,exam[k],0));
-            // Guessing the mean of each choice is the least that a net must beat.
-            var harms=exam.SelectMany(e=>e).Where(s=>s.Facts==null && !float.IsNaN(s.Harm)).ToArray();
-            double plain=harms.GroupBy(s=>s.Output).Sum(g=>{double mean=g.Average(s=>s.Harm);return g.Sum(s=>(s.Harm-mean)*(s.Harm-mean));})/harms.Length,error=marks.Sum(m=>m.Error)/marks.Sum(m=>m.Count);
             var kept=(float[])weights.Clone();
             // These opponents pick between trainings. The final table uses others.
             var full=round<ends.Count-1?null:Measure(pupil,new NetBrain(design,kept),judges,880_000_000,Memory.All);
