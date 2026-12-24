@@ -11,24 +11,7 @@ public partial class Room
         }
         ThirdWeather(area);
         int t=(int)(visit.Time*50);
-        if(area=="quarter" && !visit.Progress.Taken.Contains("undertow:Relic of the Tides")){
-            var deep=Canvas.Ink("1d5872");
-            foreach(int top in new[]{96,350}){
-                // The tide runs over the boards. Its edge moves, the slowed rows stay the same.
-                int drift=top==96?-t:t;
-                for(int j=-3;j<72;j++){
-                    int y=top+j-cy;
-                    int left=(int)(3*Math.Sin(j*.21+visit.Time*1.7)+2*Math.Sin(j*.53)),right=(int)(3*Math.Sin(j*.24+2+visit.Time*1.5));
-                    float depth=j is <1 or >67?.38f:.76f;
-                    for(int x=359-left;x<462+right;x++)if(x-cx>=View.Left && x-cx<View.Right && (depth>.5f || (x+j)%2==0))frame.Tint(x-cx,y,deep,depth);
-                    Box(359-left-cx,y,3,1,"78c3bd");Box(460+right-cx,y,2,1,"4e9da3");
-                }
-                for(int i=0;i<47;i++){
-                    int a=363-cx+((i*71+drift)%81+81)%81,b=top-cy+i*17%68;
-                    Box(a,b,i%3==0?13:7,1,i%5==0?"afe6d6":"478a9c");Box(a+5,b+1,6,1,"194b68");
-                }
-            }
-        }
+        CoastLife(area);
         if(area=="watch"){
             for(int i=0;i<Visit.ThinSpots.Length;i++){
                 var p=Visit.ThinSpots[i];

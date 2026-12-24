@@ -1,6 +1,6 @@
 # The practice room
 
-`./Practice.command` opens one menu. Pick a foe, its model, its level, where the fight starts, how many foes there are, your hearts and your gear. Then fight. The result shows how long it took and how often you were hit.
+`./Practice.command` opens one menu. Pick a foe, its model, its level, where the fight starts, how many foes there are, your hearts, your blessings and your gear. Then fight. The result shows how long it took and how often you were hit.
 
 The room has its own memory in `.local/practice`. It never reads or writes a story save. `fights.txt` there has one line for each fight. "Make them all forget me" clears what the foes learned in this room.
 

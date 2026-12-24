@@ -22,13 +22,10 @@ public sealed partial class Visit
             velocity=Vector2.Zero;
             WeakIce=-1;Fracture=0;
             Prints.Clear();lastPrint=Feet;
+            StartBreath();
         }
         if(dt<=0)return;
-        if(surface=="quarter" && !Progress.Taken.Contains("undertow:Relic of the Tides") &&
-           Feet.Y is >96 and <165 or >350 and <419){
-            delta*=.71f;
-            delta.X+=dt*(Feet.Y>260?22:-22);
-        }
+        StepBreath(dt,ref delta);
         if(surface=="watch" && !Gripping){
             velocity=Vector2.Lerp(velocity,delta/dt,1-MathF.Exp(-dt*6));
             if(velocity.LengthSquared()<.25f)velocity=Vector2.Zero;

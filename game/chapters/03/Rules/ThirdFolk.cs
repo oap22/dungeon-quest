@@ -104,7 +104,7 @@ internal sealed class FogSwimmer(float x,float y,float life):Fiend("Eel",x,y,lif
     internal override Timing Blow=>new(1,.42f,1.15f);
     internal override Ground Cover=>new(global::Cover.Line,150,15);
     internal override bool Hidden=>Body.Attack<=0 || Warning;
-    internal override bool Wants(float far)=>far is >44 and <136;
+    internal override bool Wants(float far)=>far<136;
     internal override void Wander(float far,float dt)
     {
         if(far<62)Walk(-Aim,74,dt);
