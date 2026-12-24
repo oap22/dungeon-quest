@@ -7,14 +7,17 @@ public partial class Room
     string reliefKey;
     void DrawRelief()
     {
-        string key=visit.Progress.Area+(visit.Progress.Blessed?"-dawn":"");
+        bool unlit=AllDark;
+        string key=visit.Progress.Area+(visit.Progress.Blessed?"-dawn":unlit?"-dark":"");
         if(key!=reliefKey){
-            relief=Stonework.Hall(visit);
+            relief=Stonework.Hall(visit,unlit);
             reliefKey=key;
         }
         frame.Blend(relief);
+        int lit=Sconce();
         bool cold=visit.Current.Chapter==5 && visit.Chamber.Y<=-4 && !visit.Progress.Blessed;
         foreach(var (x,y) in Stonework.Sconces){
+            if(lit--<=0)break;
             int beat=(int)(clock*9+x+y*3)%4,h=7+beat%3;
             Box(x-2,y-h+2,5,h,cold?"6a5fd8":"e8742e");Box(x-1,y-h+(beat==1?0:1),3,h,cold?"a9b4ff":"ffb347");
             Box(x,y-h/2,1,h/2+1,"fff5c4");
@@ -30,10 +33,10 @@ public partial class Room
 internal partial class Stonework
 {
     internal static readonly (int X,int Y)[] Sconces={(-27,24),(-27,200),(507,24),(507,200)};
-    internal static Canvas Hall(Visit visit)
+    internal static Canvas Hall(Visit visit,bool unlit=false)
     {
         var h=visit.Chamber;
-        var s=new Stonework(new(),132+h.X*7+h.Y*89,visit.Progress.Blessed);
+        var s=new Stonework(new(),132+h.X*7+h.Y*89,visit.Progress.Blessed){dark=unlit};
         s.Interior(visit);
         return s.c;
     }
@@ -83,6 +86,7 @@ internal partial class Stonework
         }
         foreach(var (x,y) in Sconces){
             Rect(x-4,y+3,9,3,Ink);Rect(x-3,y+3,7,2,Brass);Rect(x-1,y+5,3,6,Ink);Rect(x,y+5,1,5,Gold);
+            if(dark)continue;
             int side=x<240?1:-1,fire=crypt && !dawn?0x8f86ff:0xffa044;
             Glow(x,y,30,32,fire,.5);Glow(x+side*16,y+38,74,40,fire,.8);Glow(x+side*10,y+38,120,66,fire,.34);
         }
