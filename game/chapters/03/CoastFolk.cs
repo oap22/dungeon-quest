@@ -1,0 +1,97 @@
+using System;
+
+// The coast, where the tide is a breath.
+static partial class Bestiary
+{
+    static readonly string[] waking={"e8f6f0","fff757"};
+    // It is made of what the sea left. It only moves with the water.
+    static void Tidebound(Clay c,Pose p)
+    {
+        const string flesh="12333c 1f5258 34787a 5aa39a 9ed8c4",weed="1f3a24 35592f 557f3a 86ab4c bfd878",wave="16324a 22566e 347f92 6ab7bf c5f3ec";
+        float lean=-4*p.Wind+7*p.Hit,rise=3*p.Wind-2*p.Hit+p.Breath*1.4f,neck=-31-rise,s=p.Step;
+        c.Ball(0,-2.5f,24+2*p.Lift,5.5f,wave,0,Far);
+        int Ripples(float u,float v)=>(u*4.5f+v*v*.35f+20)%1<.2f?1:0;
+        // The far arm.
+        c.Tube(flesh,Far,lean+8,neck+7,4.4f,lean+16,neck+13,4,lean+17+3*p.Hit,neck+22-s,3.4f);
+        c.Tube(flesh,Ripples,0,-12,12.6f,lean*.4f,-17,13,lean*.8f,neck+7,9.6f);
+        for(int i=0;i<3;i++)c.Ball(lean*.3f+(i==1?6:-5+i),-9-i*7-rise*.3f,2.4f,1.7f,Bone,.3f);
+        c.Ball(lean+1,neck-3,9.4f,9.6f,flesh);
+        // Weed hangs where the ears would be.
+        for(int d=-1;d<=1;d+=2)c.Tube(weed,Bands,lean+1+d*8,neck-7,1.7f,lean+1+d*12,neck-7+s,1.7f,lean+1+d*13,neck+2+s*2,1.1f);
+        for(int i=0;i<2;i++){
+            float x=lean-1+i*7;
+            c.Dot(x-1,neck-5,4,6,"12333c");c.Dot(x,neck-4,2,4,waking[p.Wind>0?1:0]);
+        }
+        c.Dot(lean+2,neck+3,p.Hit>0?5:3,p.Hit>0?3:1,"0d2028");
+        // The near arm lifts like a wave and falls like one.
+        float ax=lean-8,ay=neck+8,ex=ax-7+6*p.Wind+15*p.Hit,ey=ay+7-14*p.Wind-6*p.Hit,hx=ax-8+9*p.Wind+30*p.Hit,hy=ay+18-39*p.Wind-7*p.Hit+s;
+        for(int i=-2;i<=2;i++)c.Tube(flesh,hx,hy,1.5f,hx+MathF.Cos(p.Hit>0?.25f+i*.35f:p.Wind>0?-1.57f+i*.4f:1.57f+i*.3f)*8,hy+MathF.Sin(p.Hit>0?.25f+i*.35f:p.Wind>0?-1.57f+i*.4f:1.57f+i*.3f)*8,1);
+        c.Tube(flesh,Ripples,ax,ay,4.8f,ex,ey,4.2f,hx,hy,3.2f);
+        c.Ball(-13,-2,8,3,wave,.1f);c.Ball(11+3*p.Hit,-1.5f,10+4*p.Hit,3,wave,-.1f);
+        for(int i=0;i<5;i++)c.Dot(-20+i*9+s,-4-i%2*2,4,1,"e4fbff");
+        Horns(c,p,lean+1,neck-11);
+    }
+    // The sea is gone, so it swims in the fog.
+    static void FogEel(Clay c,Pose p)
+    {
+        const string skin="0f1830 1c2c50 2f4676 5478aa a0c4e0",fog="6f8088 95a5a8 b8c5c4 d6dfdb f2f6f2";
+        float s=p.Step*2,lean=-9*p.Wind+13*p.Hit,hx=20+lean,hy=-29-5*p.Wind+9*p.Hit+p.Breath*2,jaw=1.5f+4*p.Wind+6*p.Hit;
+        int Back(float u,float v)=>v<-.45f?2:v>.5f?-1:0;
+        c.Ball(-20,-4,15,6,fog,0,Far);c.Ball(14,-4,16,6,fog,0,Far);
+        c.Tube(skin,Back,-40,-6,2,-33,-14-s,4,-22,-20-s,6,-10,-15,6.6f,-2,-5,6.4f);
+        c.Plate("3a5478 5478aa 7ea4cc a8cbe4 d6ecf6",2,-34,-17-s,-24,-32-s,-17,-25-s,-13,-20);
+        c.Tube(skin,Back,-1,-3,6.4f,5,-9,6.6f,9+lean*.4f,-19-3*p.Wind,6.2f,hx-5,hy+1,5.6f);
+        c.Tube(skin,hx,hy+4,3.2f,hx+13,hy+4+jaw,1.7f);
+        c.Plate(Hollow,1,hx+2,hy+2,hx+16,hy+1,hx+14,hy+3+jaw,hx+2,hy+5);
+        c.Ball(hx,hy,7.6f,6.4f,skin,.05f);
+        c.Tube(skin,Back,hx+2,hy-.5f,5,hx+16,hy+.5f,2.6f);
+        // Thin teeth that do not fit the mouth.
+        for(int i=0;i<4;i++){c.Dot(hx+5+i*3,hy+3,1,3+i%2,"f4f7ea");c.Dot(hx+6+i*3,hy+1+jaw*(.6f+i*.13f),1,3,"d8dfcf");}
+        c.Ball(hx+4,hy-2,2.8f,2.8f,"5a3a1c 9a6a28 d8a040 ffd46a fff2b8");c.Dot(hx+4,hy-4,1,4,"120b14");
+        if(p.Wind>0)c.Dot(hx+3,hy-3,1,1,"fffbe0");
+        for(int i=0;i<3;i++)c.Line(hx-6-i*3,hy-1+i*3,hx-5-i*3,hy+3+i*3,"0f1830");
+        for(int i=0;i<5;i++)c.Ball(-32+i*15+s*(i%2*2-1),-2.5f-i%2,10,4.2f,fog,0,i%2==0?null:Far);
+        Horns(c,p,hx-1,hy-5);
+    }
+    // She sings to the deep, not to you.
+    static void Siren(Clay c,Pose p)
+    {
+        const string hair="0f1f1c 1b3630 2b5444 477a5c 7fae84",scale="123c3c 1c5c56 2f867a 5cb69c b0ead0",skin="5a6c6c 8ba39c b8cdbd dcebd6 f8fff0";
+        float lean=-2*p.Wind+4*p.Hit,sway=p.Step,y=-36+p.Breath;
+        // A kitchen chair on the sea floor.
+        c.Tube(Wood,Grain,-15,-42,1.8f,-12,-1,1.8f);c.Tube(Wood,Far,-6,-44,1.6f,-3,-3,1.6f);
+        for(int i=0;i<4;i++)c.Tube(Wood,-14.6f+i*.4f,-40+i*6,1.4f,-6+i*.4f,-41+i*6,1.4f);
+        c.Tube(Wood,Far,10,-14,1.5f,10,-2,1.5f);
+        c.Plate(Wood,3,-14,-16,10,-17,13,-13,-9,-12);
+        c.Tube(Wood,Grain,7,-13,1.7f,7,0,1.7f);
+        // The tail hangs over the seat.
+        c.Plate(scale,3,20,-5,29,-12+sway,28,-5+sway,32,0,22,0);
+        c.Tube(scale,(u,v)=>(int)MathF.Floor(u*13+Math.Abs(v)*2)%2==0?-1:0,lean*.4f,-24,5.6f,2,-16,6.4f,11,-11,5.4f,21,-3,2.8f);
+        c.Tube(hair,Fell,lean-2,y-1,5.6f,lean-5-sway,-25,4.6f,lean-6-sway*1.5f,-13,2);
+        void Arm(int d)
+        {
+            float sx=lean+d*5,hx=sx+d*3+(d>0?7:-5)*Math.Max(p.Hit,p.Wind*.6f),hy=-15-10*Math.Max(p.Hit,p.Wind);
+            c.Tube(skin,d>0?Far:null,sx,-28,2.1f,(sx+hx)/2+d*2,(-28+hy)/2+2,1.9f,hx,hy,1.7f);
+            for(int i=-1;i<=1;i++)c.Line(hx,hy,hx+2+i,hy+(p.Wind+p.Hit>0?-3:3),"dcebd6");
+        }
+        Arm(1);
+        c.Tube(scale,lean*.4f,-22,5.4f,lean,-28,5.8f);
+        c.Ball(lean+1,-30.5f,3,2.2f,skin);
+        c.Ball(lean+1.8f,y,6.6f,7.6f,skin,0,(u,v)=>u<.6f?1:0);
+        // Closed eyes and an open mouth.
+        for(int i=0;i<2;i++){float x=lean-.6f+i*4.6f;c.Dot(x,y,3,1,"33504a");c.Dot(x-(i==0?1:-3),y+1,1,1,"33504a");}
+        float mouth=p.Wind+p.Hit>0?1:.35f+.2f*p.Lift;
+        c.Ball(lean+2.6f,y+4,1.4f+.8f*mouth,1+2.4f*mouth,"1c0a14 2a101c 431a28 5a2434 5a2434");
+        c.Ball(lean+.6f,y-5.6f,7.6f,4.2f,hair,.1f,Fell,.55f);
+        c.Tube(hair,Fell,lean+8,y-4,1.6f,lean+9.4f,y+5,1.7f,lean+9+sway,y+15,1);
+        c.Tube(hair,Fell,lean-5.4f,y-3,1.9f,lean-6.4f,y+7,2.2f,lean-6-sway,y+18,1.4f);
+        Arm(-1);
+        // The song.
+        int rings=p.Hit>0?3:p.Wind>0?2:p.Frame%8<4?1:0;
+        for(int i=0;i<rings;i++)for(int k=-3-i;k<=3+i;k++){
+            float a=k*.22f,r=9+i*6+(p.Frame%4);
+            c.Dot(lean+4+MathF.Cos(a)*r,y+4+MathF.Sin(a)*r,1,1,p.Wind+p.Hit>0?"fff757":"c5f3ec");
+        }
+        Horns(c,p,lean+1,y-8);
+    }
+}

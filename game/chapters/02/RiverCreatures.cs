@@ -8,10 +8,11 @@ static partial class Bestiary
         Add("Rat",92,64,16,Rat);
         Add("Spider",92,60,16,Spider);
         Add("Snake",92,84,14,(c,p)=>Serpent(c,p,"3d2440 6b3a4c 9a5a4e cf9355 f6d58a",Brass,"d6ff7a",false));
-        Add("Rootling",84,76,14,(c,p)=>Root(c,p,false));
+        Add("Rootling",84,76,11,Visitor);
         Add("Spitter",92,80,15,Stump);
         Add("Sporecap",96,80,26,Sleeper);
         // The hidden courts keep the living plants.
+        Add("Thornling",84,76,14,(c,p)=>Root(c,p,false));
         Add("Bloom",84,76,14,(c,p)=>Root(c,p,true));
         Add("Toadstool",80,76,15,Cap);
         Add("Slime",80,64,19,Slime);
@@ -31,13 +32,19 @@ static partial class Bestiary
         foreach(var (name,aim) in new[]{("",0f),(" Up",-1.57f),(" High",-.79f),(" Low",.79f),(" Down",1.57f)})
             Add("Archer"+name,88,88,12,(c,p)=>Hunter(c,p,aim));
         Add("Miner",92,84,13,(c,p)=>Guard(c,p,new("2d2536 4a3b4b 6f5a60 9c8178 cbb196",Rust,1.08f),(x,y)=>{
-            c.Ball(x,y+1,7,7,Skin);
-            c.Ball(x+1,y+6,6.5f,5,"4a2d2f 74463a a56d49 cf9c63 f2d08c",0,Fell);
+            // The face is worn smooth. Two faint dents are left where the eyes were.
+            c.Ball(x+.5f,y+2,6.8f,7.6f,"6a4238 9a6a54 c99878 e8c4a2 fbe6cc");
+            c.Dot(x,y+3,2,1,"b58467");c.Dot(x+5,y+3,2,1,"b58467");c.Dot(x+2,y+7,3,1,"b58467");
             c.Ball(x,y-3,8.5f,6.5f,Brass,0,null,.45f);
             c.Tube(Brass,x-8,y,1.2f,x+10,y,1.2f);
-            c.Dot(x+1,y+2,3,1,"150d1c");c.Dot(x+5,y+2,2,1,"150d1c");c.Dot(x+2,y+2,1,1,"ffd35c");c.Dot(x+6,y+2,1,1,"ffd35c");
-            c.Ball(x+6,y-4,3.4f,3.4f,Bone);c.Dot(x+5,y-5,3,2,"fffbe0");
-        },null,(x,y,a)=>{
+        },(x,y)=>{
+            // A star shines in the lamp. It flares before the pick lands.
+            c.Tube(Steel,x,y,1,x,y+4,1);
+            c.Plate("0f1024 1c1c3c 2c2c5a 46467e 6a6aa4",2,x-4,y+4,x+4,y+4,x+5,y+15,x-5,y+15);
+            c.Tube(Steel,x-4,y+4,1.2f,x+4,y+4,1.2f);
+            int r=p.Wind>0?2+(int)(3*p.Wind):p.Frame%8<4?2:3;string star=p.Wind>.6f?"ffffff":"ffeb9c";
+            c.Dot(x,y+10-r,1,2*r+1,star);c.Dot(x-r,y+10,2*r+1,1,star);c.Dot(x-1,y+9,3,3,star);
+        },(x,y,a)=>{
             float u=MathF.Cos(a),v=MathF.Sin(a);
             c.Tube(Wood,x-u*6,y-v*6,1.6f,x+u*23,y+v*23,1.6f);
             float tx=x+u*21,ty=y+v*21;
