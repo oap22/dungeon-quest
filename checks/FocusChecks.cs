@@ -77,6 +77,7 @@ static class FocusChecks
         Road();
         Door();
         Sleepers();
+        Hollow();
         Console.WriteLine("PASS lock-on: nearest, circle, flick, press again, two hands, hidden foes and the setting");
     }
     static void Road()
@@ -124,6 +125,29 @@ static class FocusChecks
         Need(Array.TrueForAll(pack,w=>w.Asleep) && visit.Hero.Mark==null,"a sleeper is given away");
         pack[0].Asleep=false;Look();
         Need(visit.Hero.Mark==pack[0].Body,"a sporecap that woke has no mark");
+    }
+    static void Hollow()
+    {
+        // Old Hollow: a stuck stitch, the open trunk or the copy that is out, and never the shut trunk.
+        foreach(int part in new[]{1,2}){
+            var visit=HollowChecks.Crown("sword",false);
+            visit.Hero.LockOn=true;
+            var fight=(HollowTrial)visit.Challenge;
+            fight.Skip(part);
+            int seen=0,stale=0;
+            for(int i=0;i<60*40;i++){
+                visit.Hero.ChangeHealth(9);
+                visit.Step(1f/60,Vector2.Zero,false,0,false,true);
+                if(visit.Hero.Mark is not {} mark){stale=0;continue;}
+                seen++;
+                int which=Array.IndexOf(visit.Hero.Fight.Foes,mark);
+                bool right=which==0?fight.TrunkOpen:which==1?fight.Copy!=null:fight.Stuck!=null;
+                // The mark is chosen before the fight moves on, so it can be one frame behind.
+                stale=right?0:stale+1;
+                Need(stale<2,$"Old Hollow, part {part}: foe {which} is marked at the wrong time");
+            }
+            Need(seen>30,$"Old Hollow, part {part}: no mark in 40 seconds");
+        }
     }
     /// <summary>Two saves for Lockon.command: the mill road with a sword and a shield, and a hall of the mines with the hammer.</summary>
     internal static void WriteStart(string folder)

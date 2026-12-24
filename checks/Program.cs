@@ -19,17 +19,18 @@ if(Environment.GetEnvironmentVariable("QUEST_END") is string path){
     Console.WriteLine("PASS memories and seven secrets");
     return;
 }
-if(Environment.GetEnvironmentVariable("QUEST_TRAIN") is {Length:>0} weights){EverrootSchool.Train(weights);return;}
-if(Environment.GetEnvironmentVariable("QUEST_ARENA") is {Length:>0} arena){EverrootSchool.Arena(int.Parse(arena));return;}
+if(Environment.GetEnvironmentVariable("QUEST_TRAIN") is {Length:>0} weights){BossSchool.Train(weights);return;}
+if(Environment.GetEnvironmentVariable("QUEST_ARENA") is {Length:>0} arena){BossSchool.Arena(BossSchool.Pick(),int.Parse(arena));return;}
 if(Environment.GetEnvironmentVariable("QUEST_BOUTS") is {Length:>0} only){BoutChecks.Run(only=="1"?"":only);return;}
 if(Environment.GetEnvironmentVariable("QUEST_START") is {Length:>0} save){
     switch(Environment.GetEnvironmentVariable("QUEST_BOSS")){
         case "aldren":MillChecks.WriteStart(save);break;
         case "road":FocusChecks.WriteStart(save);break;
-        default:EverrootChecks.WriteStart(save);break;
+        default:HollowChecks.WriteStart(save);break;
     }
     return;
 }
+if(Environment.GetEnvironmentVariable("QUEST_ONLY")=="hollow"){HollowChecks.Run();return;}
 if(Environment.GetEnvironmentVariable("QUEST_FOES") is string foes){
     FoeSchool.Train(foes,Environment.GetEnvironmentVariable("QUEST_OUT") ?? "game/models");
     return;
@@ -51,7 +52,7 @@ ThirdChecks.Run();
 HallChecks.Run();
 BlessingChecks.Run();
 GiftChecks.Run();
-EverrootChecks.Run();
+HollowChecks.Run();
 BrainChecks.Run();
 PracticeChecks.Run();
 VillageChecks.Run();
@@ -59,6 +60,7 @@ BelowChecks.Run();
 CopyChecks.Run();
 PeaksChecks.Run();
 CoastChecks.Run();
+SoundChecks.Run();
 void Check(bool ok) { if (!ok) throw new Exception("Movement check failed"); }
 for (int i = 0; i < 8; i++)
 {

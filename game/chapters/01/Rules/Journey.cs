@@ -25,6 +25,8 @@ public sealed partial class Visit
         public int Deaths {get;set;}
         /// <summary>What guardians have learned about this traveller, by name.</summary>
         public System.Collections.Generic.Dictionary<string,Grudge> Grudges {get;set;}=new();
+        /// <summary>What a net with a memory of its own keeps between fights, by foe.</summary>
+        public System.Collections.Generic.Dictionary<string,float[]> Recalled {get;set;}=new();
         /// <summary>How the traveller fights. All foes share it. See Habit.</summary>
         public float[] Habits {get=>habits;set=>habits=Habit.Grown(value);}
         float[] habits=new float[Habit.Count];

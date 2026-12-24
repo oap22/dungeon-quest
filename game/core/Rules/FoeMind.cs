@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+
+/// <summary>What one kind of foe can choose, and how much it sees when it chooses.</summary>
+/// <param name="Name">The key of its memory in the save.</param>
+/// <param name="Folder">Its models are in game/models/(folder).</param>
+/// <param name="States">How many numbers the fight gives. The shared habits follow them.</param>
+/// <param name="Heads">The questions it answers, each with its number of answers.</param>
+internal sealed record MindPlan(string Name,string Folder,int States,params (string Name,int Answers)[] Heads)
+{
+    /// <summary>Every foe that thinks. Each chapter adds its own.</summary>
+    internal static readonly Dictionary<string,MindPlan> All=new();
+    /// <param name="enemy">The enemy name of its hall. The practice room offers its models there.</param>
+    internal void Register(string enemy)
+    {
+        All.Add(Name,this);
+        PracticeRoom.Learners.Add(enemy,new(Name,Inputs,Outputs,Cells));
+    }
+    internal int Inputs=>States+Habit.Count;
+    internal int Outputs=>Heads.Sum(head=>head.Answers);
+    /// <summary>Lessons are kept apart for a traveller in the west and in the east half of the room.</summary>
+    internal int Cells=>Outputs*2;
+    internal int First(int head)=>Heads.Take(head).Sum(h=>h.Answers);
+    Brain standard;
+    /// <summary>The model that the story uses: the strongest level of standard.json. Without a file every answer looks equally good.</summary>
+    internal Brain Standard
+    {
+        get => standard ??= Load("standard") is {} file?file.Levels[^1].Brain:new Dense(new Mind(Inputs,8,Outputs));
+        set => standard=value;
+    }
+    internal BrainFile Load(string model)
+    {
+        using var stream=typeof(MindPlan).Assembly.GetManifestResourceStream($"models/{Folder}/{model}.json");
+        if(stream==null)return null;
+        var file=BrainFile.Read(new StreamReader(stream).ReadToEnd());
+        return file.Inputs==Inputs && file.Outputs==Outputs?file:throw new InvalidDataException($"The model {Folder}/{model} does not fit its foe");
+    }
+}
+
+/// <summary>A foe that chooses among fair attacks and learns from how each one ends. The fight itself keeps every choice fair.</summary>
+internal sealed class FoeMind
+{
+    const float Heat=.07f;
+    internal sealed class Move { internal int Head,Pick,Output,Cell;internal float[] Seen;internal float Expected;internal Vector2 From; }
+    /// <summary>For the training tool: receives every choice with its result.</summary>
+    internal Action<Move,float> Sink;
+    /// <summary>For the training tool: how often the foe tries a random choice.</summary>
+    internal float Curiosity;
+    /// <summary>For checks and training: remember nothing, or note habits but take no lessons.</summary>
+    internal bool Asleep,Fixed;
+    internal Brain Brain;
+    internal readonly MindPlan Plan;
+    internal readonly Grudge Grudge;
+    readonly Visit world;
+    readonly Func<float[]> look;
+    readonly int section;
+    readonly float[] habits;
+    uint dice=2166136261;
+
+    internal FoeMind(Visit visit,MindPlan plan,Func<float[]> look)
+    {
+        (world,Plan,this.look)=(visit,plan,look);
+        section=visit.Current?.Chapter ?? 1;
+        if(!visit.Progress.Grudges.TryGetValue(plan.Name,out Grudge))
+            visit.Progress.Grudges[plan.Name]=Grudge=Grudge.Fresh(plan.Cells);
+        habits=visit.Progress.Habits;
+        Stir(visit.Progress.Deaths);
+        foreach(int count in Grudge.Lessons.Values)Stir(count);
+        Brain=(visit.Practice?.Brain ?? plan.Standard).Fresh();
+        if(visit.Practice is not {} practice){
+            // Another kind of net may have written this. Then it starts fresh.
+            if(visit.Progress.Recalled.TryGetValue(plan.Name,out var kept) && kept.Length==Brain.Remember().Length)Brain.Recall(kept);
+            return;
+        }
+        Curiosity=practice.Guesses?1:0;
+        Asleep=!practice.Learns;
+    }
+    // The dice take the traveller's own steps, so two fights differ and a replay of one fight does not.
+    void Stir(int value){dice=(dice^(uint)value)*16777619;if(dice==0)dice=1;}
+    internal float Roll(){dice^=dice<<13;dice^=dice>>17;dice^=dice<<5;return dice/4294967296f;}
+    internal float Knows(int habit)=>habits[habit];
+
+    internal Move Choose(int head,Func<int,bool> allowed=null)
+    {
+        var feet=world.Hero.Feet;
+        Stir((int)(feet.X*64));Stir((int)(feet.Y*64));Stir(head);
+        var state=look();
+        if(state.Length!=Plan.States)throw new InvalidOperationException(Plan.Name+" sees another number of things than its plan says");
+        var seen=state.Concat(habits).ToArray();
+        int from=Plan.First(head),count=Plan.Heads[head].Answers;
+        var open=new bool[Plan.Outputs];
+        for(int i=0;i<count;i++)open[from+i]=allowed?.Invoke(i)!=false;
+        var guess=Brain.Guess(seen,open);
+        int Cell(int output)=>output*2+(feet.X<240?0:1);
+        var weight=new float[count];
+        float sum=0,best=float.MinValue;
+        for(int i=0;i<count;i++)if(open[from+i])best=Math.Max(best,weight[i]=guess[from+i]+Grudge.Shift(Cell(from+i)));
+        bool wild=Curiosity>0 && Roll()<Curiosity;
+        for(int i=0;i<count;i++)sum+=weight[i]=!open[from+i]?0:wild?1:MathF.Exp((weight[i]-best)/Heat);
+        float roll=Roll()*sum;
+        int pick=Array.FindLastIndex(weight,w=>w>0);
+        for(int i=0;i<count;i++)if((roll-=weight[i])<0){pick=i;break;}
+        Brain.Chose(from+pick,seen);
+        return new(){Head=head,Pick=pick,Output=from+pick,Seen=seen,Expected=guess[from+pick],Cell=Cell(from+pick),From=feet};
+    }
+    /// <summary>The attack is over. Harm is 1 for a blow, 0 for a miss, and -2 for one that was sent back.</summary>
+    internal void Result(Move move,float harm,float quick=0,bool guarded=false,bool cut=false)
+    {
+        if(move==null)return;
+        Sink?.Invoke(move,harm);
+        Brain.Ended(new(move.Output,move.Seen,harm,quick,guarded,cut,move.From,world.Hero.Feet,false));
+        if(Asleep || Fixed || !Grudge.CanLearn(section))return;
+        Grudge.Learn(section,move.Cell,harm-move.Expected);
+        // The net's own memory has the same limit: in a full chapter the save keeps what it held before.
+        if(world.Practice==null && Brain.Remember() is {Length:>0} kept)world.Progress.Recalled[Plan.Name]=kept;
+    }
+    /// <summary>Add to the profile that all foes share.</summary>
+    internal void Note(int habit,float value){if(!Asleep)Habit.Note(habits,habit,Math.Clamp(value,-1,1));}
+}
+
+public sealed partial class Visit
+{
+    void ValidateMinds()
+    {
+        if(!Habit.Valid(Progress.Habits))throw new InvalidDataException("Invalid habits");
+        if(Progress.Grudges==null)throw new InvalidDataException("Invalid memory of a guardian");
+        // Old Hollow took the place of the Everroot. An older save may still hold what that one learned.
+        Progress.Grudges.Remove("Everroot");
+        Progress.Recalled??=new();
+        foreach(var (name,kept) in Progress.Recalled)
+            if(!MindPlan.All.ContainsKey(name) || kept is not {Length:>0 and <=4096} || !Array.TrueForAll(kept,x=>Math.Abs(x)<=1000))throw new InvalidDataException("Invalid memory of a net");
+        foreach(var (name,one) in Progress.Grudges)
+            if(!MindPlan.All.TryGetValue(name,out var plan) || one==null || !one.Valid(plan.Cells))throw new InvalidDataException("Invalid memory of a guardian");
+    }
+}
