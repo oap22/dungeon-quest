@@ -116,11 +116,12 @@ internal sealed partial class ThirdTrial
             var role=Role(i);
             Vector2 d=feet-f.Enemy;
             bool guard=Shielded(i);
-            if(!guard)Strike(f,1,5);
-            if(f.Life<=0 || Light>0)continue;
+            if(!guard || f.Pierced)Strike(f,1,5);
+            if(f.Life<=0 || Light>0 || f.Frozen>0)continue;
+            float pace=Battle.Pace(f,dt);
             if(role==Retainer.Priest){priest=true;continue;}
-            if(d.Length()>32)f.Enemy=Visit.FloorPoint(f.Enemy+Unit(d)*dt*(guard?21:33));
-            f.Attack=Math.Max(0,f.Attack-dt);
+            if(d.Length()>32)f.Enemy=Visit.FloorPoint(f.Enemy+Unit(d)*pace*(guard?21:33));
+            f.Attack=Math.Max(0,f.Attack-pace);
             if(f.Attack<=0){
                 if(d.Length()<38)Hit(f.Enemy,.5f);
                 f.Attack=2.1f+(i%3)*.35f;

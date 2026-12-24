@@ -75,20 +75,22 @@ internal sealed class RoyalTrial(Visit visit):Trial(visit)
             var f=Battle.Foes[i];
             if(f.Life<=0)continue;
             f.Flash=Math.Max(0,f.Flash-dt);
-            if(SignatureAllowed(f))Strike(f,1,4);
+            if(SignatureAllowed(f) || f.Pierced)Strike(f,1,4);
             if(f.Life==0){
                 if(i==0)World.DropHeart(f.Enemy);
                 continue;
             }
+            if(f.Frozen>0)continue;
+            float pace=Battle.Pace(f,dt);
             var d=hero.Feet-f.Enemy;
             float reach=Copy!=""?CopyReach:i==1?72:i==2?55:41;
             if(f.Attack<=0){
                 if(d.Length()<reach+22 || Species=="Binder"){
                     Aim[i]=Unit(d);f.Attack=2.7f;
-                }else f.Enemy=Visit.FloorPoint(f.Enemy+Unit(d)*dt*46);
+                }else f.Enemy=Visit.FloorPoint(f.Enemy+Unit(d)*pace*46);
             }else{
                 float last=f.Attack;
-                f.Attack=Math.Max(0,f.Attack-dt);
+                f.Attack=Math.Max(0,f.Attack-pace);
                 if(last>1.65f && f.Attack<=1.65f){
                     if(Species=="Binder" || Copy=="starfall")Shoot(f.Enemy,hero.Feet);
                     else{

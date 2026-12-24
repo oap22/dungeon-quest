@@ -99,7 +99,6 @@ public sealed partial class Visit
     {
         var body=Copy.Body;
         body.Flash=Math.Max(0,body.Flash-dt);
-        body.SlowTime=Math.Max(0,body.SlowTime-dt);
         if(body.Life<=0)return;
         hero.Fight.Strike(body,hero,gear,Encounter.Unit(body.Enemy-hero.Feet));
         if(body.Life<=0)return;

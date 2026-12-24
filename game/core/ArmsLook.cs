@@ -79,7 +79,8 @@ public partial class Room
             ("thornlash",.2f,true,1,80,new[]{0,.05f,.12f,.3f}),("axe",.2f,false,1,30,new[]{0,.26f,.32f,.42f}),
             ("hammer",.98f,false,1,70,new[]{0,.12f,.22f,.34f}),("maul",.2f,true,5,34,new[]{0,.1f,.5f,1.6f}),
             ("trident",.2f,false,1,70,new[]{.12f,.22f,.34f,.5f}),("fang",2.04f,false,1,28,new[]{0,.05f,.14f,.2f}),
-            ("crescent",.2f,false,1,34,new[]{.3f,.66f,.78f,.85f}),("sting",.2f,false,6,18,new[]{0,.1f,.7f,1.4f})};
+            ("crescent",.2f,false,1,34,new[]{.3f,.66f,.78f,.85f}),("sting",.2f,false,6,18,new[]{0,.1f,.7f,1.4f}),
+            ("winter",.2f,false,4,28,new[]{0,.02f,.04f,.5f}),("starfall",.2f,true,1,110,new[]{1.04f,1.12f,4f,6.9f})};
         foreach(var scene in scenes){
             visit=Visit.Peek(save,hall,new(210,150),true);
             mill=null;titleActive=paused=false;clock=7;
@@ -102,13 +103,27 @@ public partial class Room
             for(int blow=1;blow<=scene.Blows;blow++){
                 if(blow>1 || scene.Wait<.9f)Place();
                 Run(blow==1?scene.Wait:WeaponCombat.For(scene.Weapon).SwingSeconds+.1f);
-                if(scene.Signature && blow==scene.Blows)visit.Hero.Special(visit.Gear);else if(blow<scene.Blows || scene.Weapon!="sting")attack=true;
+                if(scene.Weapon=="winter" && blow==scene.Blows)Place();
+                if(scene.Signature && blow==scene.Blows){
+                    visit.Hero.SpecialHeld=scene.Weapon=="starfall";
+                    visit.Hero.Special(visit.Gear);
+                }else if(blow<scene.Blows || scene.Weapon!="sting")attack=true;
                 StepPlayer(1f/60,V.Zero,V.Zero);
             }
+            if(scene.Weapon=="starfall")foes[0].Pierced=true;
+            if(scene.Weapon=="starfall")foes[0].Pierced=true;
             var sheet=new Canvas(View.Width*2,View.Height*2);
             float now=0;
             for(int i=0;i<4;i++){
                 Run(scene.At[i]-now);now=scene.At[i];
+                if(now>1f)visit.Hero.SpecialHeld=false;
+                // Winter's Edge: one hit, two hits, the ice, and the blow that breaks it.
+                if(scene.Weapon=="winter" && i<3){foes[0].Frost=i+1;foes[0].Frozen=i==2?2:0;foes[0].SlowTime=2;}
+                // The last two pictures of Starfall: stars that go out, then a creature that falls in.
+                if(scene.Weapon=="starfall" && i>1 && visit.Hero.Fight.Holes is [var hole,..]){
+                    hole.Near=3.4f;
+                    if(i==3){foes[0].Life=0;hole.Broken=true;hole.Splash=.45f;}
+                }
                 Render();
                 sheet.BlitRect(frame,Canvas.Window,new(i%2*View.Width,i/2*View.Height));
             }

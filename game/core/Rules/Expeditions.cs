@@ -189,6 +189,9 @@ public sealed partial class Visit
         battle.SignatureAllowed=Challenge.SignatureAllowed;
         battle.LungeOnly=Challenge.LungeOnly;
         battle.Movable=Challenge.Movable;
+        battle.Floats=Challenge.Floats;
+        battle.Armoured=Challenge.Armoured;
+        battle.Icy=Temple.Door is "glacier" or "crystalabyss";
         battle.KindOf=Challenge.Kind;
         // A trial can bring its own floor. The furniture stands on it all the same.
         if(battle.Boundary is {} floor && floor!=Ground)battle.Boundary=p=>floor(Ground(floor(p)));

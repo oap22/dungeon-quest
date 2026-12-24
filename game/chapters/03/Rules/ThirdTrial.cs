@@ -16,6 +16,7 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
     internal override bool SignatureAllowed(Foe foe)=>Sentinel?ShieldGone:Duel?Open:Azhar && foe!=Battle.Foes[0] || (foe==Arm?Sea==Tide.Exposed:!Boss || Window>0);
     bool Court=>Azhar || Executioner;
     internal override bool LungeOnly(Foe foe)=>Court && Array.IndexOf(Battle.Foes,foe) is >0 and var i && Shielded(i);
+    internal override bool Armoured(Foe foe)=>Court && Array.IndexOf(Battle.Foes,foe) is >0 and var i && Role(i)==Retainer.Soldier;
     internal override bool Movable(Foe foe)=>Court?foe!=Battle.Foes[0]:!Boss && !Duel && !Sentinel;
     internal override string Kind(Foe foe)=>Court && Array.IndexOf(Battle.Foes,foe) is >0 and var i?Role(i).ToString():Species;
     internal override string Prompt
@@ -67,6 +68,8 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
         if(Azhar || Executioner){CourtStep(boss,dt);return;}
         var delta=World.Feet-boss.Enemy;var dir=Unit(delta);
         Strike(boss);
+        if(boss.Frozen>0)return;
+        dt=Battle.Pace(boss,dt);
         if(boss.Attack<=0&&delta.Length()<120)boss.Attack=1.8f;
         if(boss.Attack>0){boss.Attack=Math.Max(0,boss.Attack-dt);if(delta.Length()<48 && boss.Attack is >.65f and <.72f)Hit(boss.Enemy);}
         if(delta.Length()>54)boss.Enemy=Visit.FloorPoint(boss.Enemy+dir*dt*28);

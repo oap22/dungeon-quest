@@ -27,6 +27,15 @@ static class MillRoadChecks
             v.Step(1f/60,Vector2.Zero,false);
             var again=Visit.Resume(v.Save());
             Need(again.Progress.BankClears==v.Progress.BankClears && v.Progress.BankClears!=0 && again.Folk?.Band[0].Kind!=kind | again.Hero.Fight.Cleared,$"{kind} came back after a reload");
+            // Whoever is frozen does nothing.
+            v=At(y);
+            for(int i=0;i<200;i++)v.Step(1f/60,Vector2.Zero,false);
+            var foes=v.Hero.Fight.Foes;
+            foreach(var f in foes)f.Frozen=2;
+            var held=foes.Select(f=>f.Enemy).ToArray();
+            float whole=v.Hero.Hearts;
+            for(int i=0;i<90;i++)v.Step(1f/60,Vector2.Zero,false);
+            Need(v.Hero.Hearts==whole && foes.Zip(held).All(p=>Vector2.Distance(p.First.Enemy,p.Second)<.5f),$"a frozen {kind} moved");
             // One who stands still gets hurt.
             v=At(y);
             for(int i=0;i<1500 && v.Hero.Hearts==v.Hero.MaxHearts;i++)v.Step(1f/60,Vector2.Zero,false);

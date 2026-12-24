@@ -135,7 +135,108 @@ static class WeaponChecks
         (h,g,t)=Still("sting",18);t.Life=60;h.Fight.Movable=_=>false;
         for(int i=0;i<7;i++){t.Enemy=h.Feet+new Vector2(18,0);h.Swing(g);Tick(h,g,20,false);}
         Check(!t.Walked && t.Poison==3,"a guardian only bleeds");
+        Cold();
+        Windows();
         Console.WriteLine("PASS what each weapon does beyond its damage");
+    }
+
+    static void Cut(StreetRun h,Inventory g,Foe t,float far=28){t.Enemy=h.Feet+new Vector2(far,0);h.Swing(g);Tick(h,g,45,false);}
+    static void Cold()
+    {
+        var other=new Foe{Life=30};
+        var(h,g,t)=Still("winter",28,other);t.Life=30;other.Enemy=h.Feet+new Vector2(-80,60);
+        Cut(h,g,t);Check(t.Frost==1 && t.SlowTime>0 && t.Frozen==0,"cold slows");
+        Cut(h,g,t);Cut(h,g,t);Check(t.Frozen>2 && Near(t.Life)==25.95f,"the third hit freezes");
+        // Only one at a time.
+        t.Enemy=h.Feet+new Vector2(150,0);
+        other.Frost=2;other.SlowTime=2;t.Frozen=9;
+        Cut(h,g,other);
+        Check(other.Frozen==0 && other.Frost==2,"one frozen foe at a time");
+        other.Enemy=h.Feet+new Vector2(-80,60);
+        Cut(h,g,t);Check(t.Frozen==0 && Near(t.Life)==23.25f,"the ice breaks for double damage");
+        // Any weapon breaks it, and whoever dies in the ice passes nothing on.
+        t.Frozen=3;t.Life=1.5f;g.Slots[Inventory.WeaponSlot]="sword";
+        Cut(h,g,t);Check(t.Life==0 && t.Dreamless,"a death without a dream");
+        (h,g,t)=Still("sword",28);t.Life=1;Cut(h,g,t);Check(t.Life==0 && !t.Dreamless,"an ordinary death");
+        // Left alone, it thaws and hurries.
+        (h,g,t)=Still("winter",150);t.Frozen=Encounter.FreezeSeconds;
+        Tick(h,g,185,false);Check(t.Frozen==0 && h.Fight.Pace(t,1)==1.5f,"a thaw makes it fast");
+        Tick(h,g,100,false);Check(h.Fight.Pace(t,1)==1,"and then it calms down");
+        // A guardian only slows down.
+        (h,g,t)=Still("winter",28);h.Fight.Movable=_=>false;t.Life=30;
+        var strike=h.Fight.Pattern;float passed=0;h.Fight.Pattern=(a,b,dt)=>{passed+=dt;strike(a,b,dt);};
+        for(int i=0;i<4;i++)Cut(h,g,t);
+        Check(t.Frozen==0 && t.Frost==2,"a guardian never freezes");
+        passed=0;Tick(h,g,60,false);Check(Near(passed)==Encounter.GuardianPace,"a guardian slows down");
+
+        // The wooden copy in the mill loses the thread, and the farm folk stand still too.
+        var body=new Foe{Enemy=new(240,118),Life=4};
+        var copy=new Mimic(body,(_,to)=>to);
+        (h,g,t)=Still("winter",90,body);
+        for(int i=0;i<40;i++){h.Step(Vector2.UnitX,false,1f/60,g);copy.Tick(h.Fight,h,g,1f/60);}
+        body.Frozen=1;var spot=body.Enemy;
+        for(int i=0;i<30;i++){h.Step(-Vector2.UnitX,false,1f/60,g);copy.Tick(h.Fight,h,g,1f/60);}
+        Check(body.Enemy==spot,"a frozen copy copies nothing");
+        body.Frozen=0;copy.Tick(h.Fight,h,g,1f/60);
+        Check(Vector2.Distance(body.Enemy,spot)<3,"a thawed copy doesn't jump");
+        // In every room and on every road, whoever is frozen does nothing at all.
+        int held=0;
+        foreach(var area in Visit.FightRooms().Concat(Visit.Haunts.Keys)){
+            var v=Visit.Trialled(area,"winter");
+            var fight=v.Hero.Fight;
+            if(fight==null || fight.Cleared || v.Band==null && v.Challenge.Peaceful)continue;
+            for(int i=0;i<50;i++)v.Step(1f/60,default,false);
+            if(v.Hero.Fight!=fight)continue;
+            var ice=Array.FindAll(fight.Foes,f=>f.Life>0 && !f.Below && fight.Moves(f));
+            if(ice.Length==0)continue;
+            fight.Shot=null;
+            foreach(var f in ice)f.Frozen=2;
+            var before=ice.Select(f=>(f.Enemy,f.Attack)).ToArray();
+            float hearts=v.Hero.Hearts;
+            for(int i=0;i<90;i++)v.Step(1f/60,default,false);
+            for(int i=0;i<ice.Length;i++)Check(Vector2.Distance(ice[i].Enemy,before[i].Enemy)<.5f && ice[i].Attack==before[i].Attack,"a frozen foe moved in "+area);
+            if(ice.Length==fight.Foes.Length)Check(v.Hero.Hearts==hearts,"a frozen foe struck in "+area);
+            held++;
+        }
+        Check(held>25,"rooms with foes that freeze: "+held);
+    }
+    static void Shoot(StreetRun h,Inventory g,bool full){Check(h.Special(g),"draw");Tick(h,g,full?61:12,true);Tick(h,g,2,false);}
+    static void Windows()
+    {
+        var(h,g,t)=Still("starfall",300);
+        Shoot(h,g,false);Check(h.Fight.Holes.Count==0,"a short pull leaves nothing");
+        Tick(h,g,150,false);Shoot(h,g,true);Check(h.Fight.Holes.Count==1,"a full pull leaves a window");
+        var hole=h.Fight.Holes[0].At;
+        t.Enemy=hole;Tick(h,g,5,false);Check(t.Life==12,"only ice breaks");
+        h.Fight.Icy=true;h.Fight.Floats=_=>true;Tick(h,g,5,false);Check(t.Life==12,"wings never fall in");
+        h.Fight.Floats=null;h.Fight.Movable=_=>false;Tick(h,g,5,false);Check(t.Life==12,"a guardian never falls in");
+        t.Enemy=hole+new Vector2(60,0);h.Fight.Movable=_=>true;Tick(h,g,600,false);Check(h.Fight.Holes.Count==1,"it stays open");
+        t.Enemy=hole;Tick(h,g,2,false);Check(t.Life==0 && h.Fight.Holes.Count==0,"a foe falls in, and the fight is over");
+
+        // Five seconds beside it, and the ice breaks.
+        (h,g,t)=Still("starfall",300);h.Fight.Icy=true;Shoot(h,g,true);hole=h.Fight.Holes[0].At;
+        while(Vector2.Distance(h.Feet,hole)>30)h.Step(Vector2.UnitX,false,1f/60,g);
+        Tick(h,g,280,false);Check(h.Hearts==3 && !h.Fight.Holes[0].Broken,"the stars go out first");
+        Tick(h,g,40,false);Check(h.Hearts==2 && h.Fight.Holes[0].Broken && Vector2.Distance(h.Feet,hole)>32,"the ice breaks under you");
+        for(int i=0;i<90;i++)h.Step(Vector2.UnitX,false,1f/60,g);
+        Check(h.Feet.X<hole.X,"nobody walks into a hole");
+
+        // A hole in a shield.
+        (h,g,t)=Still("starfall",60);h.Fight.SignatureAllowed=_=>false;h.Fight.Armoured=_=>true;
+        h.Fight.Pattern=(_,_,_)=>{};
+        Shoot(h,g,false);Check(!t.Pierced && t.Life==12,"a short pull stops at a shield");
+        Tick(h,g,150,false);Shoot(h,g,true);Check(t.Pierced && t.Life==12,"the arrow opens the shield");
+        Tick(h,g,150,false);Shoot(h,g,false);Check(t.Life==10.5f,"the next one goes through");
+
+        // The troll of Frostpass drops everything to close it.
+        var v=Visit.Trialled("frostpass","starfall");
+        var troll=v.RoadFight.Pack.First(m=>m.Type==Patrol.Kind.Troll);
+        var fight=v.Hero.Fight;
+        fight.Holes.Add(new(){At=v.RoadPoint(troll.Body.Enemy+new Vector2(-60,0))});
+        troll.Warning=.4f;v.Step(1f/60,default,false);
+        Check(troll.Warning==0,"the troll lets you go");
+        for(int i=0;i<600 && fight.Holes.Count>0;i++)v.Step(1f/60,default,false);
+        Check(fight.Holes.Count==0 && troll.Body.Life>0 && v.Hero.Hearts==v.Hero.MaxHearts,"the troll closes it");
     }
 
     /// <summary>Every weapon in every fight of the campaign. Nobody leaves the room, and no guardian is thrown or sent away.</summary>

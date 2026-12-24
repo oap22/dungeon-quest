@@ -91,6 +91,7 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
     internal override bool SignatureAllowed(Foe foe)=>!Kneeling && !Lesson && (!Twins || First>=0);
     bool Heavy(Foe foe)=>foe==Battle.Foes[0] && (Twins || Species=="Sentinel");
     internal override bool LungeOnly(Foe foe)=>Twins && First<0 && Heavy(foe);
+    internal override bool Armoured(Foe foe)=>Heavy(foe);
     internal override bool Movable(Foe foe)=>Species!="Caelan" && !Lesson && !Heavy(foe);
     internal override void Start(bool cleared)
     {
@@ -131,11 +132,13 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
             var d=hero.Feet-f.Enemy;
             bool heavy=i==0 && !Shattered && (Twins || Species=="Sentinel");
             bool guard=heavy && First<0 && f.Attack<=0 && gear.Item(20)!="hammer";
-            if(!guard && Strike(f,1,heavy?0:3) && f.Life==0){
+            if((!guard || f.Pierced) && Strike(f,1,heavy?0:3) && f.Life==0){
                 if(Battle.Cleared && Species!="Caelan")World.DropHeart(f.Enemy);
                 if(Twins && First<0){First=i;Battle.Foes[1-i].Attack=1.1f;}
                 continue;
             }
+            if(f.Frozen>0)continue;
+            float pace=Battle.Pace(f,dt);
             if(f.Attack<=0){
                 if(d.Length()<(heavy?116:66)){
                     Intent[i]=Unit(d);
@@ -144,12 +147,12 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
                         Round++;
                         if(Echo){Mark=hero.Feet;Arc=1;}
                     }
-                }else f.Enemy=Visit.FloorPoint(f.Enemy+Unit(d)*dt*(First>=0?70:42));
+                }else f.Enemy=Visit.FloorPoint(f.Enemy+Unit(d)*pace*(First>=0?70:42));
                 continue;
             }
-            f.Attack=Math.Max(0,f.Attack-dt);
+            f.Attack=Math.Max(0,f.Attack-pace);
             if(f.Attack is <=1.65f and >1.28f){
-                f.Enemy=Visit.FloorPoint(f.Enemy+Intent[i]*dt*(heavy?232:96));
+                f.Enemy=Visit.FloorPoint(f.Enemy+Intent[i]*pace*(heavy?232:96));
                 if(Twins && i==0 && First==-1 && Vector2.Distance(f.Enemy,Battle.Foes[1].Enemy)<25){
                     Battle.Damage(Battle.Foes[1],Intent[i],1,16,true);
                     if(Battle.Foes[1].Life==0)First=1;

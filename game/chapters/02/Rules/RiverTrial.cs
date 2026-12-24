@@ -64,6 +64,7 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
     internal override bool SignatureAllowed(Foe foe)=>!Serpent && (!Roots || Opening>0) && Species!="Knight" && foe.Enemy.X>=0 && Pack?.Reachable(foe)!=false;
     internal override bool LungeOnly(Foe foe)=>Pack?.Reachable(foe)==false;
     internal override bool Movable(Foe foe)=>Pack!=null || !Serpent && Species!="Knight" && (!Roots || foe!=Battle.Foes[0]);
+    internal override bool Armoured(Foe foe)=>Species=="Beetle";
     internal override string Kind(Foe foe)=>Pack!=null?Array.Find(Pack.Pack,w=>w.Body==foe)?.Kind ?? Species:Roots && foe!=Battle.Foes[0]?"Rootling":Species;
     static readonly System.Collections.Generic.Dictionary<string,(string Kind,int X,int Y,float Life)[]> groups=new(){
         ["Watch of Briars"]=new[]{("Briarwolf",170,96,2.5f),("Briarwolf",310,96,2.5f),("Briarwolf",240,62,2.5f)},
@@ -184,9 +185,11 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         bool knight=kind=="Knight",armored=kind=="Beetle";
         bool ranged=kind is "Archer" or "Spitter" or "Miner";
         bool hammer=World.Gear.Item(20)=="hammer";
-        if((!knight || !Healing) && (!armored || hammer || foe.Attack is >0 and <1.2f))
+        if((!knight || !Healing) && (!armored || hammer || foe.Pierced || foe.Attack is >0 and <1.2f))
             Strike(foe,1,knight?0:5);
         if(foe.Life<=0 || knight && (Opening>0 || Healing))return;
+        if(foe.Frozen>0)return;
+        dt=Battle.Pace(foe,dt);
         if(shaken[index]>0){shaken[index]-=dt;return;}
         if(foe.Attack<=0){
             // A stone in the way stops an arrow and a charge. Walk around it first.

@@ -79,7 +79,7 @@ public sealed partial class Encounter
             float gap = Vector2.DistanceSquared(p, crab.Enemy);
             if (crab.Life > 0 && !crab.Below && gap < 20 * 20 && gap <= Vector2.DistanceSquared(from, crab.Enemy)) return false;
         }
-        return true;
+        return !OverHole(p, from);
     }
 
     internal static Vector2 Unit(Vector2 v) => v.LengthSquared() > .001f ? Vector2.Normalize(v) : Vector2.UnitX;
@@ -93,11 +93,13 @@ public sealed partial class Encounter
     {
         Impact = Math.Max(0, Impact - dt);
         TickPoison(dt);
+        StepFrost(dt);
         ResolveSignature(hero, gear);
         FlyThorns(dt);
         WieldArms(hero, gear, dt);
         RunPattern(hero, gear, dt);
         StepWalkers(dt);
+        StepHoles(hero, dt);
         if (Cleared) Shot = null;
         Shot?.Advance(this, hero, gear, dt);
         if (!Original && Pattern==null) Separate(hero.Feet);
@@ -131,7 +133,7 @@ public sealed partial class Encounter
                 {
                     if (spent || foe.Life <= 0 || foe.Below || foe.Walked || Vector2.DistanceSquared(thorn.At, foe.Enemy) > 15 * 15) continue;
                     // A guarded foe stops the thorn without a wound.
-                    if (SignatureAllowed == null || SignatureAllowed(foe)) Damage(foe, thorn.Way, thorn.Damage, 4, false);
+                    if (Exposed(foe)) Damage(foe, thorn.Way, thorn.Damage, 4, false);
                     spent = true;
                 }
             }
@@ -197,14 +199,17 @@ public sealed partial class Encounter
                 grabbed=true;
             }
             if(weapon=="sting"){foe.Flash=.16f;Landed(foe,hero,weapon,direction,false);continue;}
+            if(foe.Frozen>0)damage*=2;
             Damage(foe,direction,damage,weapon=="thornlash"?0:weapon is "crescent" or "maul"?14:5,weapon is "crescent" or "maul");
+            Shatter(foe);
             if (weapon=="winter")foe.SlowTime=Math.Max(foe.SlowTime,2.5f);
         }
         if(grabbed)hero.Tangle();
         if(weapon=="maul")Embers.Add(new(){At=dashFrom});
         if(weapon=="starfall"&&charge>=WeaponCombat.For(weapon).ChargeSeconds)
             for(int i=-1;i<=1;i+=2) foreach(var foe in Foes)
-            {var d=foe.Enemy-dashFrom; if(foe.Life>0&&!foe.Walked&&d.Length()<=145&&InArc(d,(facing+i+8)%8,.94f)&& (SignatureAllowed==null||SignatureAllowed(foe)))Damage(foe,direction,WeaponCombat.Damage(weapon,hero.Upgrade)*.45f,0,false);}
+            {var d=foe.Enemy-dashFrom; if(foe.Life>0&&!foe.Walked&&d.Length()<=145&&InArc(d,(facing+i+8)%8,.94f)&&Exposed(foe))Damage(foe,direction,WeaponCombat.Damage(weapon,hero.Upgrade)*.45f,0,false);}
+        if(weapon=="starfall"&&charge>=WeaponCombat.For(weapon).ChargeSeconds)OpenWindow(dashFrom,facing);
     }
 
     static float DistanceToSegment(Vector2 p,Vector2 a,Vector2 b)
@@ -267,8 +272,7 @@ public sealed partial class Encounter
 
     void UpdateFoe(Foe foe, StreetRun hero, Inventory gear, float dt)
     {
-        foe.SlowTime=Math.Max(0,foe.SlowTime-dt);
-        float speed = (IsBoss(foe) || Foes.Length == 1 ? 49 : 63) * (foe.SlowTime>0?.5f:1f);
+        float speed = IsBoss(foe) || Foes.Length == 1 ? 49 : 63;
         foe.Flash = Math.Max(0, foe.Flash - dt);
         if (foe.Life == 0) return;
         var delta = foe.Enemy - hero.Feet;
@@ -281,6 +285,8 @@ public sealed partial class Encounter
             distance = delta.Length();
         }
 
+        if (foe.Frozen > 0) return;
+        dt = Pace(foe, dt);
         if (Gallery)
         {
             FlyAndFire(foe, hero.Feet, dt);

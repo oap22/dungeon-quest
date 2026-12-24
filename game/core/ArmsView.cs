@@ -61,6 +61,7 @@ public partial class Room
         var hero=visit.Hero;
         if(hero.Fight is not {} fight)return;
         var (x,y)=stage;
+        IceLight(fight);
         string weapon=visit.Gear.Item(Inventory.WeaponSlot);
         foreach(var wave in fight.Surges){
             var (u,v)=Staged(wave.At);

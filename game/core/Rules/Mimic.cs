@@ -10,7 +10,7 @@ internal sealed class Mimic(Foe body,Func<Vector2,Vector2,Vector2> step)
     const float Creep=24,Close=31;
     internal readonly Foe Body=body;
     readonly Queue<(float Due,Vector2 Way)> seen=new();
-    float clock,swing;
+    float clock,swing,speed=1;
     Vector2 last,stood;
     /// <summary>Set once when a copied swing is over: how far the traveller stepped east of the place it aimed at.</summary>
     internal float? Stepped;
@@ -27,6 +27,12 @@ internal sealed class Mimic(Foe body,Func<Vector2,Vector2,Vector2> step)
     /// <param name="side">The side that this traveller steps to: -1 west, 1 east, 0 unknown. A copy that knows it is not late.</param>
     internal void Tick(Encounter battle,StreetRun hero,Inventory gear,float dt,float side=0)
     {
+        if(Body.Frozen>0){
+            // In the ice it sees nothing. It starts again with the next step.
+            seen.Clear();last=hero.Feet;swing=hero.SwingTime;
+            return;
+        }
+        speed=battle.Pace(Body,1);
         var gap=hero.Feet-Body.Enemy;
         if(!awake){
             last=hero.Feet;
@@ -79,6 +85,6 @@ internal sealed class Mimic(Foe body,Func<Vector2,Vector2,Vector2> step)
     }
     void Move(Vector2 way)
     {
-        if(way!=Vector2.Zero)Body.Enemy=step(Body.Enemy,Body.Enemy+way*(Body.SlowTime>0?.5f:1));
+        if(way!=Vector2.Zero)Body.Enemy=step(Body.Enemy,Body.Enemy+way*speed);
     }
 }

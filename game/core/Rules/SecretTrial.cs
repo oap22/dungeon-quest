@@ -60,6 +60,7 @@ internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
     internal const float Windup=2.9f,Settled=2.4f,Impact=1.75f,Rested=1.4f;
     internal bool Boss=>Species==boss;
     internal override bool Movable(Foe foe)=>!Boss;
+    internal override bool Floats(Foe foe)=>Species is "Wisp" or "Shard";
     internal float Reach=>!Boss?30:Battle.Foes.Length>1?34:44;
     Vector2[] marks=Array.Empty<Vector2>();
     float[] dazed=Array.Empty<float>();
@@ -82,8 +83,8 @@ internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
             if(foe.Life<=0)continue;
             if(Slash(foe) && foe.Life<=0){World.DropHeart(foe.Enemy);continue;}
             if(dazed[i]>0){dazed[i]-=dt;foe.Attack=0;continue;}
-            float step=dt*(foe.SlowTime>0?.5f:1);
-            foe.SlowTime=Math.Max(0,foe.SlowTime-dt);
+            if(foe.Frozen>0)continue;
+            float step=Battle.Pace(foe,dt);
             var delta=hero.Feet-foe.Enemy;
             if(foe.Attack<=0){
                 // Another foe in the same room waits for its turn.

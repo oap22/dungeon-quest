@@ -20,6 +20,8 @@ internal abstract class Trial(Visit visit)
     internal virtual bool LungeOnly(Foe foe)=>false;
     /// <summary>Ordinary foes can be thrown, pulled and sent away. Guardians can't.</summary>
     internal virtual bool Movable(Foe foe)=>false;
+    internal virtual bool Floats(Foe foe)=>false;
+    internal virtual bool Armoured(Foe foe)=>LungeOnly(foe);
     internal virtual string Kind(Foe foe)=>Species;
     internal virtual void Collected(){}
     /// <summary>The traveller has fallen. A shot can do that after the last tick of the trial.</summary>

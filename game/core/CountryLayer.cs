@@ -39,6 +39,7 @@ public partial class Room
             landscapeState=state;
         }
         frame.Show(landscape,cx,cy);
+        DrawWindows();
         // Everything that stands in the street is drawn in the order of its feet.
         standing.Clear();
         void Stand(int y,Action draw)=>standing.Add((y,draw));

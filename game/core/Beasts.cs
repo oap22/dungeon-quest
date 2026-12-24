@@ -113,6 +113,8 @@ public partial class Room
     /// <summary>Draw a foe with its flash, knock, dust and life.</summary>
     void Beast(string name,Foe foe,Pose pose,int side,int lift=0,bool bar=true)
     {
+        // Whoever is frozen keeps the pose of that moment.
+        if(foe.Frozen>0 && lastSeen.TryGetValue(foe,out var still) && still.Name==name){pose=still.Pose;side=still.Side;lift=still.Lift;}
         lastSeen[foe]=new(name,pose,side,foe.Enemy,lift,Place,clock,-1);
         // Hold contact on the blade, then catch up with the simulation.
         float knock=Math.Clamp((foe.Flash-.04f)/.12f,0,1);
@@ -121,6 +123,7 @@ public partial class Room
         var feet=foe.Enemy-(foe.Flash>0?recoil*knock*knock:V.Zero);
         int x=(int)MathF.Round(feet.X)-cx,y=(int)MathF.Round(feet.Y)-cy;
         Pedestal(name,pose,side,x,y,lift,foe.Flash>.09f);
+        Rime(foe,Model(name,pose,side).Body,x-Bestiary.All[name].Width/2,y-Bestiary.All[name].Foot-lift);
         int crown=Model(name,pose,side).Crown+lift;
         if(pose.Hit>0 && lift==0)Dust(x-side*8,y,(clock*2.6f)%1,side);
         if(foe.Flash>0){

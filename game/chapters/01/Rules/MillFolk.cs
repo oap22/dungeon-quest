@@ -77,17 +77,16 @@ internal sealed class MillFolk
         foreach(var one in Band){
             var f=one.Body;
             f.Flash=Math.Max(0,f.Flash-dt);
-            f.SlowTime=Math.Max(0,f.SlowTime-dt);
             if(f.Life<=0)continue;
             if(battle.Strike(f,hero,gear,Encounter.Unit(f.Enemy-hero.Feet)) && !begun){begun=true;learn(Habit.Waits,-1);}
-            if(f.Life<=0)continue;
+            if(f.Life<=0 || f.Frozen>0)continue;
             var gap=hero.Feet-f.Enemy;
             if(one.Awake<0){
                 if(gap.Length()>Sight(one.Kind) && f.Flash<=0)continue;
                 // One that wakes wakes the others.
                 foreach(var other in Band)other.Awake=Math.Max(0,other.Awake);
             }
-            float pace=dt*(f.SlowTime>0?.5f:1);
+            float pace=battle.Pace(f,dt);
             one.Awake+=dt;
             one.Rest=Math.Max(0,one.Rest-pace);
             if(one.Kind=="Corn Doll")continue;
@@ -234,11 +233,12 @@ internal sealed class MillFolk
             float angle=turn+i*MathF.Tau/up.Length;
             var place=Ring+new Vector2(MathF.Cos(angle),MathF.Sin(angle)*.86f)*RingSize;
             var way=place-f.Enemy;
-            float speed=(Loose>0?46:92)*(f.SlowTime>0?.5f:1);
+            float speed=(Loose>0?46:92)*battle.Pace(f,1);
             f.Enemy=battle.Constrain(f.Enemy+Encounter.Unit(way)*Math.Min(way.Length(),dt*speed));
             up[i].Aim=Encounter.Unit(hero.Feet-f.Enemy);
         }
-        if(Loose>0 || RingSize>RingTight || up.Min(r=>Vector2.Distance(r.Body.Enemy,hero.Feet))>36)return;
+        // Hands that are frozen can't close the ring.
+        if(Array.Exists(up,r=>r.Body.Frozen>0) || Loose>0 || RingSize>RingTight || up.Min(r=>Vector2.Distance(r.Body.Enemy,hero.Feet))>36)return;
         battle.ResolveHit(hero,gear,up.MinBy(r=>Vector2.Distance(r.Body.Enemy,hero.Feet)).Aim*-1,Encounter.AttackKind.Melee,.5f);
         Loose=1.7f;
     }
@@ -247,7 +247,7 @@ internal sealed class MillFolk
     {
         for(int i=0;i<Band.Length;i++)for(int j=0;j<i;j++){
             var a=Band[i];var b=Band[j];
-            if(a.Body.Life<=0 || b.Body.Life<=0 || a.Striking || b.Striking)continue;
+            if(a.Body.Life<=0 || b.Body.Life<=0 || a.Striking || b.Striking || a.Body.Frozen>0 || b.Body.Frozen>0)continue;
             var gap=a.Body.Enemy-b.Body.Enemy;
             if(gap.Length()>=40)continue;
             var push=Encounter.Unit(gap)*Math.Min(2,40-gap.Length())*.5f;

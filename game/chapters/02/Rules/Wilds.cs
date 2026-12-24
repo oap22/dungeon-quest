@@ -71,7 +71,6 @@ internal sealed class Wilds
             var f=one.Body;
             f.Below=one.Buried || f.Walked;
             f.Flash=Math.Max(0,f.Flash-dt);
-            f.SlowTime=Math.Max(0,f.SlowTime-dt);
             if(f.Life>0 && !one.Buried)blade(f);
             if(f.Life<=0){
                 if(!one.Fell && one.Kind=="Sporecap" && !f.Walked)Clouds.Add(new(f.Enemy,DeathCloud,2));
@@ -80,7 +79,8 @@ internal sealed class Wilds
                 continue;
             }
             if(one.Daze>0){one.Daze-=dt;f.Attack=0;continue;}
-            float pace=dt*(f.SlowTime>0?.5f:1);
+            if(f.Frozen>0)continue;
+            float pace=battle.Pace(f,dt);
             one.Rest=Math.Max(0,one.Rest-pace);
             switch(one.Kind){
                 case "Briarwolf":Prowl(one,hero,gear,pace);break;

@@ -54,6 +54,8 @@ internal sealed class Patrol:RoadBand
             Boundary=visit.RoadPoint,
             Foes=Pack.Select(m=>m.Body).ToArray(),Pattern=Update,
             SignatureAllowed=foe=>Array.Exists(Pack,m=>m.Body==foe && !m.Hidden),
+            Floats=foe=>Array.Exists(Pack,m=>m.Body==foe && (m.Airborne || m.Type is Kind.Wisp or Kind.Troll)),
+            Icy=visit.Progress.Area is "frostroad" or "whitewood" or "watch" or "frostpass" or "caverns" or "glacier",
             LungeOnly=foe=>Array.Exists(Pack,m=>m.Body==foe && m.Hidden),
             Movable=_=>true,
             KindOf=foe=>Array.Find(Pack,m=>m.Body==foe)?.Type.ToString() ?? ""
@@ -90,7 +92,6 @@ internal sealed class Patrol:RoadBand
             var f=m.Body;
             if(f.Life<=0)continue;
             f.Flash=Math.Max(0,f.Flash-dt);
-            f.SlowTime=Math.Max(0,f.SlowTime-dt);
             var delta=hero.Feet-f.Enemy;
             f.Below=m.Hidden;
             if(m.Hidden){
@@ -100,6 +101,15 @@ internal sealed class Patrol:RoadBand
             }
             Battle.Strike(f,hero,gear,Unit(-delta));
             if(f.Life<=0)continue;
+            if(f.Frozen>0)continue;
+            float pace=Battle.Pace(f,dt);
+            // A troll knows what is below. It lets you go, runs to the hole and packs ice into it.
+            if(m.Type==Kind.Troll && Battle.Holes.MinBy(h=>Vector2.Distance(h.At,f.Enemy)) is {} hole){
+                m.Warning=0;
+                if(Vector2.Distance(hole.At,f.Enemy)>26)Travel(m,hole.At,pace*74);
+                else if((hole.Shut+=pace/Encounter.ShutSeconds)>=1)Battle.Holes.Remove(hole);
+                continue;
+            }
             if(m.Type==Kind.Sailor && !m.Dived && f.Life<m.MaxLife){
                 m.Dived=true;m.Submerged=1;m.Warning=0;
                 var behind=hero.Feet+Unit(delta)*35;
@@ -107,15 +117,15 @@ internal sealed class Patrol:RoadBand
                 continue;
             }
             if(m.Warning>0){
-                m.Warning=Math.Max(0,m.Warning-dt);
-                if(m.Plunge && m.Warning<.19f)Travel(m,m.Target,dt*750);
+                m.Warning=Math.Max(0,m.Warning-pace);
+                if(m.Plunge && m.Warning<.19f)Travel(m,m.Target,pace*750);
                 if(m.Warning==0){
                     Impact(m,hero,gear);
                     m.Recovery=m.Type is Kind.Troll or Kind.Drake?1.6f:1;
                 }
                 continue;
             }
-            m.Recovery=Math.Max(0,m.Recovery-dt);
+            m.Recovery=Math.Max(0,m.Recovery-pace);
             if(m.Recovery>0 || delta.Length()>182*hero.Sight(gear))continue;
             if(m.Type==Kind.Eel && !Pool(hero.Feet))continue;
             if(delta.Length()<=m.Range || m.Type==Kind.Eel){
@@ -130,7 +140,7 @@ internal sealed class Patrol:RoadBand
                 target+=Unit(side)*(i%2==0?34:-34);
             }
             float speed=m.Type switch {Kind.Fang=>87,Kind.Troll=>36,Kind.Knight=>66,_=>57};
-            Travel(m,target,dt*(speed+3*(visit.Fallen-3))*(f.SlowTime>0?.5f:1));
+            Travel(m,target,pace*(speed+3*(visit.Fallen-3)));
         }
     }
 }
