@@ -114,6 +114,7 @@ internal sealed partial class RiverPaint
                 Fern(120,212,13);Fern(238,212,14);Mushrooms(184,212);
                 Pond(410,486,44,21);Fallen(372,462,58);Fern(452,470,16);Fern(364,478,14);
                 Fence(560,206,84);
+                DoorTrunk((int)Visit.DoorTree.X,(int)Visit.DoorTree.Y-3);
                 break;
             case "deepwood":
                 // The hollow giant in the west and a cold camp in the east.
@@ -123,7 +124,7 @@ internal sealed partial class RiverPaint
                 break;
             case "grove":
                 // Six stones stand around the last crossing. All of them face the temple.
-                foreach(var (x,y,h) in new[]{(262,222,40),(254,270,46),(262,322,38),(558,222,42),(566,270,44),(558,322,38)})Runes(x,y,19,h);
+                foreach(var (x,y,h) in new[]{(262,222,40),(254,270,46),(558,222,42),(566,270,44)})Runes(x,y,19,h);
                 foreach(int x in new[]{316,504}){Mushrooms(x,196);Fern(x-20,190,16);Fern(x+22,190,16);}
                 Wash(410,120,60,80,0x7ce0b8,.14);
                 break;
@@ -150,7 +151,7 @@ internal sealed partial class RiverPaint
             case "elderhollow":
                 Well(58,258);Garden(20,284,68);Fence(18,330,74);Bench(26,232);
                 Barrel(302,212,0x7d5638,true);Barrel(316,214,0x8a6040);Crate(324,208,18,11,0x8a6040);
-                Timber(706,214);Fence(366,444,86);
+                Fence(366,444,86);LostHouse();
                 break;
             case "mines":
                 Rails(24,262,76);Cart(60,268);Timber(28,238);Crate(40,302,26,14,0x7d5a44);
