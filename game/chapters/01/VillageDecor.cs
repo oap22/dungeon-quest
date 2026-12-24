@@ -94,11 +94,11 @@ public partial class Room
     static bool Watery(Color c)=>c.B>c.R+.1f;
 
     Canvas village;
-    (bool Harvest,bool Lowered) villageState;
+    (bool Harvest,bool Lowered,bool Shut) villageState;
     Canvas Willowbrook()
     {
-        var state=(visit.AldrenFallen,visit.Progress.BridgeDown);
-        if(village!=null && villageState==(state.AldrenFallen,false) && state.BridgeDown){
+        var state=(visit.AldrenFallen,visit.Progress.BridgeDown,visit.DoorsShut);
+        if(village!=null && villageState==(state.AldrenFallen,false,state.DoorsShut) && state.BridgeDown){
             // Lay the leaf on the finished picture. A new picture would stall the landing.
             villageState=state;
             PaintLeaf(village,0,0,0);
@@ -141,8 +141,8 @@ public partial class Room
         Shadow(g,113,298,22,.4f,new Rect2I(0,2,47,20));
         g.Contact(136,299,25,2,.4f);
         bool sold=villageState.Harvest;
-        if(sold)g.BlitRect(art["meadow"],new(113,275,46,22),new(113,275));
-        else{Dab(g,113,279,46,18,"2b1b20");for(int i=0;i<9;i++)Dab(g,114+i*5,280,4,16,i%2==0?"7a4c34":"8a5a3c");Dab(g,114,280,44,1,"c08a55");Dab(g,115,281,42,3,"241820");}
+        // The bread stand always looks full. While the village starves, that bread is painted wood.
+        g.BlitRect(art["meadow"],new(113,275,46,22),new(113,275));
         string[] empty={"","","",""};
         Stall(g,537,440,sold?new[]{"loaf","apple","cabbage","carrot"}:empty);
         Stall(g,697,426,sold?new[]{"cabbage","carrot","apple","loaf"}:empty);
@@ -171,7 +171,12 @@ public partial class Room
         }
         foreach(var tree in Visit.Trees)
             g.Cast(art[Kind(tree)],new(0,0,64,63),new((int)tree.X-32,(int)tree.Y-63),63,.4f,.5f);
-        if(villageState.Harvest)Harvest(g);else HungryFields(g);
+        if(villageState.Harvest){
+            // Full heads on straight stalks.
+            GreenWheat(-6,902,(x,y,s)=>Stalk(g,x,y+s%4,Math.Min(50+s%11,y+30),s%5-2,s));
+            Harvest(g);
+            if(villageState.Shut)ShutShops(g);
+        }else HungryFields(g);
         return g;
     }
     // A market stall: awning, dark shelter and crates tilted towards the customer.
@@ -410,8 +415,10 @@ public partial class Room
             Pool(490,166,26,22,.8f);Pool(600,166,26,22,.8f);
             Pool(108,146,42,34,1);Pool(362,146,42,34,1);
         }else{
-            Pool(193,284,58,22,1.6f);Pool(190,244,74,30,.9f);Pool(154,196,22,16,.9f);
-            Pool(540,240,54,28,.9f);Pool(584,280,46,18,1.2f);Pool(517,190,24,16,.9f);
+            if(!visit.DoorsShut){
+                Pool(193,284,58,22,1.6f);Pool(190,244,74,30,.9f);Pool(154,196,22,16,.9f);
+                Pool(540,240,54,28,.9f);Pool(584,280,46,18,1.2f);Pool(517,190,24,16,.9f);
+            }
             Pool(222,516,58,18,1.5f);Pool(210,474,74,28,1);Pool(187,433,18,14,.8f);Pool(240,433,18,14,.8f);
             foreach(int side in new[]{0,1}){
                 // A lantern hangs from each market awning.
@@ -481,7 +488,9 @@ public partial class Room
         for(int i=0;i<7;i++){
             float t=(clock*.13f+i/7f)%1;
             int r=2+(int)(t*6);
-            int a=x-cx+(int)(t*26+MathF.Sin(clock*.8f+i*2)*3*t),b=y-cy-(int)(t*44);
+            // Smoke from every chimney on the green finds the mill road.
+            float drift=visit.Map==Visit.Place.Green && !visit.Progress.Blessed?Math.Clamp((387-x)*.32f,-60,60):26;
+            int a=x-cx+(int)(t*drift+MathF.Sin(clock*.8f+i*2)*3*t),b=y-cy-(int)(t*44);
             for(int j=-r;j<=r;j++)for(int k=-r;k<=r;k++)
                 if(k*k+j*j*2<=r*r)frame.Tint(a+k,b+j,Canvas.Ink(j<0 && k<1?"b6b3bd":"77748a"),.34f*(1-t));
         }

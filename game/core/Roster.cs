@@ -18,7 +18,7 @@ public partial class Room
             frame.Fill(new Color(i/2%2==0?"4d5a5c":"6b5a55"));
             for(int j=0;j<48;j++)Box(View.Left+j%6*110+(j/6%2)*50,View.Top+j/6*26,70,1,"404a50");
             DrawEquipped(-60,126);
-            int[] frames=name.StartsWith("Aldren")?new[]{0,22,34,Bestiary.Stunned,65}:new[]{0,2,10,11,4};
+            int[] frames={0,2,10,11,4};
             int lift=name.EndsWith("Bat") || name is "Gull" or "Drake" or "Pale Wing"?16:name=="Lantern Wisp"?6:0;
             if(name.StartsWith("Sylvaran"))for(int j=0;j<2;j++)Pedestal(name,new(j*10,name.EndsWith("Free")?0:j),1,120+j*330,126);
             else for(int j=0;j<5;j++)Pedestal(name,new(frames[j]),j==1 && lift==0?-1:1,34+j*116,126,j==3?0:lift,j==4);

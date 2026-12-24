@@ -373,9 +373,21 @@ public partial class Room
                 Disc(g,a+turn,face-1,2,2,"5e3526");Dab(g,a+turn-1,face-2,2,1,"8b5636");
             }
         }
-        foreach(int y in new[]{3180,2750,360})Scarecrow(g,Bend(y)-151,y);
+        foreach(int y in new[]{3180,2750,360})Scarecrow(g,Bend(y)-151,y,riverHungry);
     }
-    static void Scarecrow(Canvas g,int x,int y)
+    // The one beside the road stands in front of the wheat that moves.
+    void RoadScarecrow()
+    {
+        string key=visit.Starving?"straw-away":"straw";
+        if(!art.ContainsKey(key)){
+            var g=new Canvas(100,80,40,66);
+            Scarecrow(g,0,0,visit.Starving);
+            art[key]=g.Image;
+        }
+        Stamp(key,874-40,198-66);
+    }
+    // While the wheat is empty they stand with their backs to the road and look at the mill.
+    static void Scarecrow(Canvas g,int x,int y,bool away)
     {
         Shadow(g,x-28,y+5,64,.42f,new Rect2I(0,20,56,6),new Rect2I(16,26,24,22),new Rect2I(20,5,18,16),new Rect2I(26,40,5,24));
         g.Contact(x+1,y+5,7,2,.45f);
@@ -390,14 +402,17 @@ public partial class Room
         }
         Dab(g,x-1,y-31,1,17,"2a1f36");
         Dab(g,x-8,y-25,6,6,"4d6034");Dab(g,x-8,y-25,6,1,"93a862");
-        for(int i=0;i<3;i++)Dab(g,x+1,y-29+i*5,2,2,"fbd687");
+        if(!away)for(int i=0;i<3;i++)Dab(g,x+1,y-29+i*5,2,2,"fbd687");
         for(int i=0;i<4;i++){
             Dab(g,x-28-i%2*2,y-38+i*2,6,1,i%2==0?"f3cc6a":"b98635");
             Dab(g,x+24+i%2*2,y-38+i*2,6,1,i%2==0?"e6b455":"a5742f");
         }
         Dab(g,x-8,y-52,17,16,"4b2c28");Dab(g,x-7,y-51,15,14,"b57f45");Dab(g,x-7,y-51,10,13,"d9a65b");
-        Dab(g,x-4,y-46,2,3,"33202b");Dab(g,x+3,y-46,2,3,"33202b");
-        for(int i=0;i<4;i++)Dab(g,x-4+i*2,y-41+i%2,2,1,"583228");
+        if(away)for(int i=0;i<5;i++)Dab(g,x-6+i*3,y-49+i%2,1,9,"b57f45");
+        else{
+            Dab(g,x-4,y-46,2,3,"33202b");Dab(g,x+3,y-46,2,3,"33202b");
+            for(int i=0;i<4;i++)Dab(g,x-4+i*2,y-41+i%2,2,1,"583228");
+        }
         Dab(g,x-9,y-38,18,3,"d3a044");
         Dab(g,x-12,y-54,25,4,"3a2329");Dab(g,x-11,y-54,23,2,"9a6440");Dab(g,x-6,y-60,13,7,"6b4231");Dab(g,x-5,y-60,7,3,"b27b4c");
         Dab(g,x-6,y-55,13,1,"3a2329");

@@ -199,7 +199,9 @@ public partial class Room
                 Box((int)p.X,(int)p.Y,2,1,ink);
             }
         }
-        Row(-half,6,4,near?"fff6d0":"ffb754");Row(half,6,4,near?"fff6d0":"ffb754");
+        // Amber means that this ground will hurt. The false line never does, so its edges stay pale.
+        string edge=open?"c9bda4":near?"fff6d0":"ffb754";
+        Row(-half,6,4,edge);Row(half,6,4,edge);
         if(open){
             // Five faint, broken lines: the fingers are not together.
             for(int k=-2;k<=2;k++)Row(k*half*.38f,7,2,"c9bda4");
