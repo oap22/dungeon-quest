@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 public partial class Room
 {
@@ -26,6 +27,12 @@ public partial class Room
         if(trial.Puzzle)MechanismDetails(trial);
         if(visit.Hero.Fight.Cleared){
             if(trial.Boss)RestoredGuardian(trial);
+            return;
+        }
+        if(trial.Horde!=null){
+            var standing=new List<(float Y,Action Draw)>();
+            DrawHorde(trial.Horde,(y,draw)=>standing.Add((y,draw)));
+            foreach(var (y,draw) in standing.OrderBy(thing=>thing.Y))Sorted(y,draw);
             return;
         }
         if(trial.Sentinel){DrawBronze(trial,foes[0]);return;}
