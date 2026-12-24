@@ -55,8 +55,8 @@ internal sealed class SilasBlackwake(Visit visit):Bout(visit,"blackwake")
                 Face(Target);
                 var gap=Target-At;
                 // He drifts to the distance that he likes, and he takes his time.
-                var way=gap.Length()>112?World.Steer(At,Target):gap.Length()<70?-Unit(gap):new Vector2(-gap.Y,gap.X)/Math.Max(1,gap.Length())*.6f;
-                Me.Enemy=Low(At+way*dt*40);
+                var way=gap.Length()>112?Route(Target):gap.Length()<70?-Unit(gap):new Vector2(-gap.Y,gap.X)/Math.Max(1,gap.Length())*.6f;
+                Me.Enemy=Low(Beside(At+way*dt*40));
                 Travel+=dt*40;
                 if(over && Quiet && Sees)Decide();
                 break;

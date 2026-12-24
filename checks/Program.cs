@@ -19,6 +19,7 @@ if(Environment.GetEnvironmentVariable("QUEST_END") is string path){
     Console.WriteLine("PASS memories and seven secrets");
     return;
 }
+if(Environment.GetEnvironmentVariable("QUEST_PATHS")!=null){PathChecks.Measure();return;}
 if(float.TryParse(Environment.GetEnvironmentVariable("QUEST_HEAT"),out float heat))FoeMind.Heat=heat/100;
 // The nets of the practice room take the place of the fixed rules, so that every check asks its questions of them too.
 if(Environment.GetEnvironmentVariable("QUEST_NETS") is {Length:>0} nets){
@@ -90,6 +91,7 @@ AurenChecks.Run();
 BrainChecks.Run();
 DesignChecks.Run();
 PracticeChecks.Run();
+PathChecks.Run();
 VillageChecks.Run();
 BelowChecks.Run();
 CopyChecks.Run();
