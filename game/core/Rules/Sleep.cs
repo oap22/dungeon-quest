@@ -89,10 +89,12 @@ public sealed partial class Visit
         Speaker="Innkeeper";
         Line="Come in, out of the rain! I have a bed for you. Do you want to sleep until morning?";
         Options=new[]{new Reply("Yes, please.",""),new Reply("Not now.","")};
+        if(ChoosesBlessings)Options=new[]{Options[0],Options[1],new Reply("Let me think about my blessings.","")};
     }
     void AnswerInn(int index)
     {
         Advance();
+        if(index==2){ChooseBlessings();return;}
         if(index==0)RestTillMorning();
         else{Feet=InnGate(Progress.Area)+new Vector2(0,9);Facing="s";}
     }

@@ -6,6 +6,13 @@ using System;
 static class HeldArt
 {
     public const string Ink = "171320";
+    /// <summary>Deaths, cut into the rusty sword.</summary>
+    public static int Notches;
+    /// <summary>The tide breathes out, so the trident's points glow.</summary>
+    public static bool Tide;
+    /// <summary>Heat in the maul, from 0 to 5.</summary>
+    public static float Heat;
+
     /// <summary>The ends of the weapon, measured from the right fist.</summary>
     public static (float Butt, float Tip) Span(string id) => id switch
     {
@@ -27,9 +34,11 @@ static class HeldArt
                 return AxeHead.Pixel(Mathf.RoundToInt(a - 3), Mathf.RoundToInt(c)) ?? Shaft(a, c, 18);
             case "hammer":
                 return ItemIcons.Hammer(Mathf.RoundToInt(a - 3), Mathf.RoundToInt(c)) ?? Shaft(a, c, 14);
-            case "maul": return ItemIcons.Weapon(id, a - 3, c, -15);
+            case "maul": return Hot(ItemIcons.Weapon(id, a - 3, c, -15), a);
             case "crescent": return ItemIcons.Weapon(id, a - 3, c, -15);
-            case "trident": return ItemIcons.Weapon(id, a - 5.5f, c, -15.5f);
+            case "trident":
+                string point = ItemIcons.Weapon(id, a - 5.5f, c, -15.5f);
+                return point != null && Tide && a > 18 ? a > 22 ? "ffffff" : "a8fbff" : point;
             case "winter": return a < 4 ? ItemIcons.Weapon(id, a, c, -9) : ItemIcons.Weapon(id, 4 + (a - 4) * .82f, c);
             case "rapier": return ItemIcons.Weapon(id, a < 4 ? a : 4 + (a - 4) * .86f, c);
             case "sting": return ItemIcons.Weapon(id, a < 3 ? a : 3 + (a - 3) * 1.4f, c * 1.2f);
@@ -45,10 +54,19 @@ static class HeldArt
         if (a is > -3 and < 3 or > -11 and < -6) return Mathf.PosMod(a, 2) < 1 ? "4a2928" : "7a4632";
         return c < 0 ? "c98046" : "8a4c30";
     }
+    // Each blow brings the metal closer to white.
+    static string Hot(string ink, float a)
+    {
+        if (ink == null || a < 12 || Heat < 1) return ink;
+        var warm = Canvas.Ink(ink).Lerp(Canvas.Ink(Heat >= 5 ? "ffe98a" : "ff8a3c"), Mathf.Min(.65f, Heat * .13f));
+        return warm.ToHtml(false);
+    }
     static string Rusted(float a, float c)
     {
         // RustyGear paints any point, so the outline is cut here. Its marks run from 2 to 18.
         int along = Mathf.RoundToInt(2 + (a - 2) * .78f), cross = Mathf.RoundToInt(c);
+        // One notch for each death. The blade has room for five.
+        if (cross == (along >= 12 ? 1 : 2) && along >= 7 && along < 7 + Mathf.Min(Notches, 5) * 2 && along % 2 == 1) return Ink;
         int half = along <= 5 ? 5 : along >= 18 ? 0 : along >= 16 ? 1 : along >= 12 ? 2 : 3;
         return along is >= 2 and <= 18 && Math.Abs(cross) <= half ? RustyGear.Blade(along, cross, -1) : null;
     }

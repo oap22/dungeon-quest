@@ -87,12 +87,29 @@ internal static class MillProof
         return (go,d.Length()<44 && hero.SwingTime==0,aim);
     }
 
+    /// <summary>Whether a blow that is on its way could land on this spot.</summary>
+    static bool Threatened(Visit visit,Vector2 spot)
+    {
+        if(visit.Folk?.Threatens(spot)==true)return true;
+        if(visit.Map==Visit.Place.Mill && visit.Mill.Room==4 && visit.Copy is {} copy && copy.Body.Life>0)return copy.Threatens(spot);
+        return false;
+    }
+    static Vector2 Escape(Visit visit,Vector2 aim)
+    {
+        var from=visit.Hero.Feet;
+        for(int far=12;far<=72;far+=12)for(int i=0;i<16;i++){
+            float a=MathF.Atan2(-aim.Y,-aim.X)+(i%2==0?1:-1)*((i+1)/2)*MathF.PI/8;
+            var way=new Vector2(MathF.Cos(a),MathF.Sin(a));
+            var to=from+way*far;
+            if(!Threatened(visit,to) && visit.Hero.CanStand(to) && visit.Hero.Fight.Clear(from+way*4,from))return way;
+        }
+        return -aim;
+    }
+
     internal static void Fight(Visit visit)
     {
         int room=visit.Mill.Room;
         var hero=visit.Hero;
-        Vector2 dodge=default;
-        int escape=0;
         for(int i=0;i<7200;i++){
             if(visit.Transitioning || visit.Mill.Room!=room)break;
             var battle=hero.Fight;
@@ -100,20 +117,12 @@ internal static class MillProof
             var target=battle.Foes.Where(f=>f.Life>0).MinBy(f=>Vector2.DistanceSquared(hero.Feet,f.Enemy));
             var delta=target.Enemy-hero.Feet;
             var aim=delta.LengthSquared()>0?Vector2.Normalize(delta):Vector2.UnitX;
-            if(room==4 && visit.Map==Visit.Place.Mill){
-                var threat=battle.Foes.FirstOrDefault(f=>f.Life>0 && f.Attack is >2.04f and <2.45f && Vector2.Distance(f.Enemy,hero.Feet)<105);
-                if(threat!=null && escape<=0){
-                    var line=Vector2.Normalize(threat.Enemy-hero.Feet);
-                    dodge=new Vector2(-line.Y,line.X);
-                    if(Vector2.Dot(dodge,new Vector2(240,153)-hero.Feet)<0)dodge=-dodge;
-                    escape=39;
-                }
-                if(escape-->0){
-                    visit.Step(1f/60,dodge,false);
-                    continue;
-                }
+            bool road=visit.Folk!=null || room==4 && visit.Map==Visit.Place.Mill;
+            if(road && Threatened(visit,hero.Feet)){
+                visit.Step(1f/60,Escape(visit,aim),false);
+                continue;
             }
-            bool danger=room!=4 && !battle.Gallery && battle.Foes.Any(f=>f.Life>0 && f.Attack>Encounter.Recovery &&
+            bool danger=!road && !battle.Gallery && battle.Foes.Any(f=>f.Life>0 && f.Attack>Encounter.Recovery &&
                 f.Attack<Encounter.Recovery+.29f && Vector2.Distance(f.Enemy,hero.Feet)<50);
             bool block=battle.Shot is {Reflected:false} b && Vector2.Distance(b.Position,hero.Feet)<42;
             if(block)aim=-battle.Shot.Direction;

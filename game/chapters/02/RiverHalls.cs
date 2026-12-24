@@ -9,6 +9,7 @@ public partial class Room
     // The fittings are part of the baked hall. Only water and sparks move.
     void RiverMotion(bool wood)
     {
+        BodyMotion();
         var hall=visit.Chamber;
         if(hall.Object=="Water release" && visit.Has(hall.Object)){
             for(int i=0;i<24;i++){
@@ -101,7 +102,7 @@ internal sealed partial class RiverPaint
         var hall=visit.Chamber;
         string room=hall.Name;
         bool wood=visit.Temple.Door=="grove",active=visit.Has(hall.Object),still=visit.Hero.Fight.Cleared;
-        var s=HallStone.For(visit.Temple.Door);
+        var s=HallStone.For(visit);
         if(room is "Mine Lift" or "Survey Office" or "Archive" or "Silent Threshold")Deck(wood?0x4f463b:0x54433f);
         if(room is "Atrium" or "Hall of Offerings" or "Western Shrine" or "Crown of Roots"){
             for(int i=0;i<720;i++){
@@ -207,15 +208,10 @@ internal sealed partial class RiverPaint
                 break;
             case "Obsidian Bridge":
                 foreach(int x in new[]{43,125,355,437}){Dusk(x-14,T-30,38,32,.25);Wheel(x,T-18,15,0x8d5b42);for(int j=0;j<6;j++)Beam(x+15,Crown+2+j*6,5,6,0x7a6f76);}
-                foreach(int x in new[]{L+1,R-24}){
-                    // Iron grating carries the walkway over the melt.
-                    foreach(var (a,b) in new[]{(T+18,104),(186,B-6)}){
-                        Rect(x-1,a-1,25,b-a+2,Ink);
-                        for(int y=a;y<b;y++){double w=Math.Sin(y*.21+x)*5;Rect(x,y,23,1,0x8a2c22);Rect(x+4+(int)w,y,12,1,0xd9552a);Rect(x+8+(int)w,y,4,1,0xffb04c);}
-                        for(int y=a;y<b;y+=7){Rect(x,y,23,3,0x2b2632);Rect(x,y,23,1,0x6d6470);}
-                        for(int i=0;i<23;i+=11){Rect(x+i,a,2,b-a,0x332d3a);Rect(x+i,a,1,b-a,0x776d78);}
-                        Wash(x+11,(a+b)/2,40,(b-a)/2+14,0xff6a2a,.3);
-                    }
+                // Iron girders reach out over the sky and stop.
+                foreach(int x in new[]{L+1,R-24})foreach(int y in new[]{T+26,B-24}){
+                    Dusk(x+3,y+9,26,5,.4);Beam(x-1,y,25,9,0x4a4458);for(int i=3;i<22;i+=6)Rect(x+i,y+3,2,2,0x9a92a8);
+                    int tip=x<240?x+24:x-6;Rect(tip,y+1,5,3,0x2a2535);Rect(tip,y+5,3,3,0x2a2535);
                 }
                 break;
             case "Caldera":StarForge(still);break;

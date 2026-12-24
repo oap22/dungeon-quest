@@ -23,7 +23,7 @@ public sealed partial class Visit
     }
     internal const int HoardGold=3,MostFoes=10;
     static readonly Dictionary<string,Vector2> hoards=new(){["grove/3"]=new(372,108),["mines/2"]=new(372,108),
-        ["grove/9"]=new(420,120),["grove/13"]=new(240,112)};
+        ["grove/9"]=new(420,120),["grove/13"]=new(240,112),["mines/7"]=new(420,206)};
     internal Vector2? HoardAt=>Chamber!=null && hoards.TryGetValue(Progress.Area,out var at)?at:null;
     internal bool HoardOpen=>Progress.Hoards.Contains(Progress.Area);
     internal bool AtHoard=>HoardAt is Vector2 at && !HoardOpen && Hero.Fight.Cleared && Vector2.Distance(Feet,at)<38;
@@ -92,7 +92,7 @@ public sealed partial class Visit
         // Some fights leave a sure heart of their own.
         if(!regular || heart!=null)return;
         for(int i=0;i<Math.Min(foes.Length,MostFoes);i++)
-            if(standing[i] && foes[i].Life<=0 && foes[i].Enemy.X>=Arena.Left)DropSpoils(i,foes[i].Enemy);
+            if(standing[i] && foes[i].Life<=0 && !foes[i].Walked && foes[i].Enemy.X>=Arena.Left)DropSpoils(i,foes[i].Enemy);
     }
     void GatherSpoils()
     {

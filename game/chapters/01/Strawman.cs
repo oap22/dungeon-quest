@@ -59,15 +59,3 @@ static partial class Bestiary
         c.Ball(nx,ny,3.4f,2.4f,Straw,way+1.57f);
     }
 }
-
-public partial class Room
-{
-    /// <summary>A strawman of the mill road. It keeps the timing of the small foes in <see cref="Encounter"/>.</summary>
-    void MillRoadFoe(Foe foe)
-    {
-        float ready=foe.Attack>Encounter.Recovery?1.01f-(foe.Attack-Encounter.Recovery)/Encounter.Windup:0;
-        float hit=ready<=0?Math.Max(0,(foe.Attack-Encounter.Recovery*.35f)/(Encounter.Recovery*.65f)):0;
-        int turn=foe.Facing%8,side=turn is 2 or 6?foe.Enemy.X<=visit.Feet.X?1:-1:turn is 0 or 1 or 7?1:-1;
-        Beast("Strawman",foe,Pose.At(clock*.8f+foe.Enemy.X*.01f,Math.Max(0,ready),hit),side);
-    }
-}

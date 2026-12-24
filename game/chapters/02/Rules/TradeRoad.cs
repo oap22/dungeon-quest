@@ -1,7 +1,13 @@
+using System;
+using System.Linq;
+
 public sealed partial class Visit
 {
     static partial void RegisterSecond()
     {
+        PracticeRoom.Learners.Add("Sylvaran",new("Everroot",EverrootMind.States+EverrootMind.Traits,EverrootMind.Choices,EverrootMind.Cells));
+        // The wooden copies share one shape of net. They keep no Grudge, only the habits of the traveller.
+        foreach(string copy in new[]{"Briarwolf","Rootling","Archer","Sporecap","Spitter"})PracticeRoom.Learners.Add(copy,new(copy,Wit.Inputs,Wit.Outputs,1));
         country.Add("crossroads",new(2,"Trade Road","mossroad","pass",South:"home"));
         country.Add("mossroad",new(2,"Mossroad","elderhollow","crossroads",Blind:"N"));
         country.Add("elderhollow",new(2,"Elderhollow",East:"mossroad",North:"deepwood",Settlement:true));
@@ -55,6 +61,11 @@ public sealed partial class Visit
             new(-1,-2,"Lower Smelter","Water release","Bat","Stonebreaker"),
             new(1,-2,"Copper Press","Heavy switch","Beetle","Stonebreaker"),
             new(0,-3,"Obsidian Bridge","Chain","Stonebound","Water release|Heavy switch"),
-            new(0,-4,"Caldera","Relic of Flame","Varkun","Chain",Guardian:"Varkun"));
+            new(0,-4,"Caldera","Relic of Flame","Varkun","Chain",Guardian:"Varkun"),
+            // The bridge to this room has fallen. Something that falls up can raise it.
+            new(1,-3,"Thirteen Beds",Walls:"S",Secret:true));
+        Layouts["mines/7"]=Array.ConvertAll(new[]{84,136,188,292,344,396},x=>Slab("cot",x,52,16,20)).Concat(
+            Array.ConvertAll(new[]{84,136,188,292,344,396},x=>Slab("cot",x,104,16,20))).Append(Slab("cot",240,186,16,20)).ToArray();
+        PeaksSights();
     }
 }

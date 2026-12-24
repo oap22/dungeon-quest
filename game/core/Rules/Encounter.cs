@@ -3,7 +3,7 @@ using System.Numerics;
 
 // Fixed-room combat. Times are seconds, positions are ground pixels.
 // All mutable fields belong to the save so a loaded attack cannot hit twice.
-public sealed class Encounter
+public sealed partial class Encounter
 {
     public static readonly Vector2 Entrance = new(124, 153);
     public static Vector2 Inside(Vector2 p) => Vector2.Clamp(p, new(32, 83), new(448, 223));
@@ -82,6 +82,7 @@ public sealed class Encounter
         return true;
     }
 
+    internal static Vector2 Unit(Vector2 v) => v.LengthSquared() > .001f ? Vector2.Normalize(v) : Vector2.UnitX;
     internal static bool InArc(Vector2 delta, int facing, float cosine)
     {
         float angle = facing * MathF.PI / 4;
@@ -91,13 +92,16 @@ public sealed class Encounter
     internal void Step(StreetRun hero, Inventory gear, float dt)
     {
         Impact = Math.Max(0, Impact - dt);
+        // Held Breath stops the enemies, not the traveller.
+        float theirs = StepGifts(hero, gear, dt);
         TickPoison(dt);
         ResolveSignature(hero, gear);
         FlyThorns(dt);
-        if(Pattern!=null)Pattern(hero,gear,dt);
-        else foreach (var foe in Foes) UpdateFoe(foe, hero, gear, dt);
+        WieldArms(hero, gear, dt);
+        RunPattern(hero, gear, theirs);
+        StepWalkers(dt);
         if (Cleared) Shot = null;
-        Shot?.Advance(this, hero, gear, dt);
+        Shot?.Advance(this, hero, gear, Shot.Reflected ? dt : theirs);
         if (!Original && Pattern==null) Separate(hero.Feet);
     }
 
@@ -127,7 +131,7 @@ public sealed class Encounter
                 spent = thorn.Flown > ThornReach || Constrain(thorn.At) != thorn.At;
                 foreach (var foe in Foes)
                 {
-                    if (spent || foe.Life <= 0 || foe.Below || Vector2.DistanceSquared(thorn.At, foe.Enemy) > 15 * 15) continue;
+                    if (spent || foe.Life <= 0 || foe.Below || foe.Walked || Vector2.DistanceSquared(thorn.At, foe.Enemy) > 15 * 15) continue;
                     // A guarded foe stops the thorn without a wound.
                     if (SignatureAllowed == null || SignatureAllowed(foe)) Damage(foe, thorn.Way, thorn.Damage, 4, false);
                     spent = true;
@@ -141,9 +145,9 @@ public sealed class Encounter
     {
         foreach(var foe in Foes)
         {
-            if(foe.Life<=0 || foe.Poison<=0)continue;
+            if(foe.Life<=0 || foe.Walked || foe.Poison<=0)continue;
             foe.PoisonTime+=dt;
-            if(foe.PoisonTime>=1){foe.PoisonTime-=1;foe.Life=Math.Max(LifeFloor?.Invoke(foe)??0,foe.Life-foe.Poison);foe.Flash=.16f;}
+            if(foe.PoisonTime>=1){foe.PoisonTime-=1;foe.Life=Math.Max(LifeFloor?.Invoke(foe)??0,foe.Life-foe.Poison);foe.Flash=.16f;if(foe.Life<=0)Fell();}
         }
     }
 
@@ -155,17 +159,24 @@ public sealed class Encounter
         if (!hero.ConsumeSpecial(out string weapon, out int facing)) return;
         float angle = facing * MathF.PI / 4;
         var direction = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
-        float radius = weapon switch { "crescent" => 62, "thornlash" => 72, "winter" => 57, "maul"=>56, _ => 45 };
+        float radius = weapon switch { "crescent" => 62, "thornlash" => 90, "winter" => 57, "maul"=>56, _ => 45 };
         float cosine = weapon switch { "rapier" => .92f, "trident" => .98f, "sting" => .65f, "winter"=>.24f, _ => .12f };
         float charge=hero.SpecialCharge;
+        var profile=WeaponCombat.For(weapon);
         int heat=weapon=="maul"?Math.Max(1,(int)MathF.Ceiling(hero.ConsumeWeaponHeat())):0;
         int radiance=weapon=="dawnbringer"?Math.Max(1,hero.ConsumeRadiance()):0;
+        bool full=profile.Charged?charge>=profile.ChargeSeconds:heat==5||radiance==3;
         Vector2 dashStart=hero.Feet,dashFrom=hero.Feet;
         if(weapon is "fang" or "saber")dashFrom=dashStart+hero.Dash(direction,weapon=="fang"?52:32);
+        float answer=weapon=="saber"?hero.ConsumeAnswer():1;
+        bool grabbed=false;
         if(weapon=="rapier"){hero.OpenRiposte(WeaponCombat.For(weapon).SpecialSeconds);return;}
         foreach (var foe in Foes)
         {
-            if (foe.Life <= 0 || SignatureAllowed != null && !SignatureAllowed(foe)) continue;
+            if (foe.Life <= 0 || foe.Walked) continue;
+            bool open = Exposed(foe);
+            // Fire reaches a foe behind its guard. It does no harm there, but the burn stays.
+            if (weapon=="maul" && Vector2.Distance(foe.Enemy,dashFrom)<=radius) foe.Burnt = true;
             var delta = foe.Enemy - dashFrom;
             float distance = delta.Length();
             bool hit;
@@ -176,19 +187,31 @@ public sealed class Encounter
             else if(weapon=="dawnbringer")hit=distance<=48+radiance*18&&InArc(delta,facing,.96f);
             else hit=distance<=radius&&InArc(delta,facing,cosine);
             if (!hit) continue;
+            // A guard keeps out the wound, not the Cut Name.
+            if (full) CutName(hero, foe);
+            if (!open && !(weapon=="saber" && Lunged(foe))) continue;
             float damage=WeaponCombat.Damage(weapon,hero.Upgrade);
             if(weapon=="crescent")damage*=1+charge;
             if(weapon=="maul")damage*=heat;
             if(weapon=="starfall"&&charge>=WeaponCombat.For(weapon).ChargeSeconds)damage*=1.75f;
             if(weapon=="dawnbringer")damage*=radiance;
-            if(weapon=="thornlash"&&foe.Life<=4&&Vector2.Distance(foe.Enemy,dashFrom)>40)foe.Enemy=dashFrom+direction*26;
-            if(weapon=="sting"){foe.Poison=Math.Min(3,foe.Poison+1);foe.Flash=.16f;continue;}
-            Damage(foe,direction,damage,weapon is "crescent" or "maul"?14:5,weapon is "crescent" or "maul");
+            if(weapon=="saber")damage*=answer;
+            if(weapon=="thornlash")
+            {
+                // The whip holds on. A small foe comes to you, and you go to a big one.
+                if(foe.Life<=4&&Moves(foe)){if(distance>30)foe.Enemy=Constrain(dashFrom+direction*26);}
+                else if(distance>34&&!grabbed)hero.PullTo(foe.Enemy,distance-28);
+                grabbed=true;
+            }
+            if(weapon=="sting"){foe.Flash=.16f;Landed(foe,hero,weapon,direction,false);continue;}
+            Damage(foe,direction,damage,weapon=="thornlash"?0:weapon is "crescent" or "maul"?14:5,weapon is "crescent" or "maul");
             if (weapon=="winter")foe.SlowTime=Math.Max(foe.SlowTime,2.5f);
         }
+        if(grabbed)hero.Tangle();
+        if(weapon=="maul")Embers.Add(new(){At=dashFrom});
         if(weapon=="starfall"&&charge>=WeaponCombat.For(weapon).ChargeSeconds)
             for(int i=-1;i<=1;i+=2) foreach(var foe in Foes)
-            {var d=foe.Enemy-dashFrom; if(foe.Life>0&&d.Length()<=145&&InArc(d,(facing+i+8)%8,.94f)&& (SignatureAllowed==null||SignatureAllowed(foe)))Damage(foe,direction,WeaponCombat.Damage(weapon,hero.Upgrade)*.45f,0,false);}
+            {var d=foe.Enemy-dashFrom; if(foe.Life>0&&!foe.Walked&&d.Length()<=145&&InArc(d,(facing+i+8)%8,.94f)&& (SignatureAllowed==null||SignatureAllowed(foe)))Damage(foe,direction,WeaponCombat.Damage(weapon,hero.Upgrade)*.45f,0,false);}
     }
 
     static float DistanceToSegment(Vector2 p,Vector2 a,Vector2 b)
@@ -200,11 +223,11 @@ public sealed class Encounter
         for (int i = 0; i < Foes.Length; i++)
         {
             var crab = Foes[i];
-            if (crab.Life == 0) continue;
+            if (crab.Life == 0 || crab.Walked) continue;
             for (int j = 0; j < i; j++)
             {
                 var other = Foes[j];
-                if (other.Life == 0) continue;
+                if (other.Life == 0 || other.Walked) continue;
                 var gap = crab.Enemy - other.Enemy;
                 float spacing = IsBoss(other) ? 31 : 24;
                 if (gap.LengthSquared() >= spacing * spacing) continue;
@@ -223,8 +246,10 @@ public sealed class Encounter
     }
 
     internal Func<Foe,float> LifeFloor {get;set;}
-    internal void Damage(Foe foe, Vector2 direction, float damage, float push, bool heavy)
+    internal void Damage(Foe foe, Vector2 direction, float damage, float push, bool heavy, bool mine = true)
     {
+        float life = foe.Life;
+        if (mine) damage = Bless(foe, damage);
         foe.Life = Math.Max(LifeFloor?.Invoke(foe)??0, foe.Life - damage);
         foe.Flash = .16f;
         foe.HeavyHit = heavy;
@@ -232,6 +257,7 @@ public sealed class Encounter
         var before = foe.Enemy;
         foe.Enemy = Constrain(before + direction * (push * Stats(foe).Knockback));
         foe.Recoil = foe.Enemy - before;
+        if (mine) Wounded(foe, life);
     }
 
     internal bool Strike(Foe foe, StreetRun hero, Inventory gear, Vector2 direction)
@@ -242,9 +268,8 @@ public sealed class Encounter
         if (!foe.HitThisSwing && hero.Hits(delta, gear))
         {
             foe.HitThisSwing = true;
-            Damage(foe, direction, WeaponCombat.Damage(weapon,hero.Upgrade), axe ? 16 : 6, axe);
-            hero.RegisterWeaponHit(weapon);
-            if(weapon=="sting")foe.Poison=Math.Min(3,foe.Poison+1);
+            Damage(foe, direction, Blow(hero,weapon,foe), weapon == "axe" ? 0 : axe ? 16 : 6, axe);
+            Landed(foe, hero, weapon, direction, true);
             return true;
         }
         return false;
@@ -275,9 +300,10 @@ public sealed class Encounter
         // Commit to the direction at windup. A sidestep can evade the claw.
         if (foe.Attack <= 0)
         {
+            if (Unseen) return;
             foe.Facing = ((int)MathF.Round(MathF.Atan2(-direction.Y, -direction.X) * 4 / MathF.PI) + 8) % 8;
             if (distance > Engage) foe.Enemy = Constrain(foe.Enemy - direction * Math.Min(distance - Engage, speed * dt));
-            else foe.Attack = Windup + Recovery;
+            else if (Starts(foe)) foe.Attack = Windup + Recovery;
             return;
         }
         bool beforeContact = foe.Attack > Recovery;
@@ -312,7 +338,7 @@ public sealed class Encounter
         }
 
         foe.Attack = Math.Max(0, foe.Attack - dt);
-        if (foe.Attack > 0) return;
+        if (foe.Attack > 0 || !Starts(foe)) return;
         Shot = new Bolt { Position = foe.Enemy, Direction = aim.LengthSquared() > .001f ? Vector2.Normalize(aim) : Vector2.UnitX };
         // Save the next seed so replaying a save makes the same choices.
         var random = new Random(FlightSeed);
@@ -330,10 +356,12 @@ public sealed class Encounter
     // towardSource points from the hero to the attacker or incoming shot.
     internal bool ResolveHit(StreetRun hero, Inventory gear, Vector2 towardSource, AttackKind kind, float hearts)
     {
+        // An enemy that stands frozen cannot hurt, and Growth gives a moment to get away.
+        if (hero.Gifts.Stopped > 0 || hero.Gifts.Grace > 0) return false;
         if(kind==AttackKind.Melee&&hero.ConsumeRiposte())
         {
             Foe target=null;float nearest=float.MaxValue;
-            foreach(var foe in Foes){float d=Vector2.DistanceSquared(foe.Enemy,hero.Feet);if(foe.Life>0&&(SignatureAllowed==null||SignatureAllowed(foe))&&d<nearest&&InArc(foe.Enemy-hero.Feet,hero.SpecialFacing,.5f)){target=foe;nearest=d;}}
+            foreach(var foe in Foes){float d=Vector2.DistanceSquared(foe.Enemy,hero.Feet);if(foe.Life>0&&!foe.Walked&&(SignatureAllowed==null||SignatureAllowed(foe))&&d<nearest&&InArc(foe.Enemy-hero.Feet,hero.SpecialFacing,.5f)){target=foe;nearest=d;}}
             if(target!=null)Damage(target,Vector2.Normalize(target.Enemy-hero.Feet),WeaponCombat.Damage("rapier",hero.Upgrade)*2,8,false);
             return true;
         }
@@ -345,9 +373,21 @@ public sealed class Encounter
         Impact = ProtectionSeconds;
         GuardFacing = hero.Facing;
         if (Blocked) HitStop = .045f;
+        if (!Blocked && hero.Gifts.BreakIce())
+        {
+            Blocked = true;
+            HitStop = .045f;
+            return false;
+        }
+        if (Blocked && shield == "greatshield") hero.OpenAnswer();
         // One impact window prevents overlapping claws from taking three hearts at once.
         float push = !Blocked ? UnshieldedPush : shield is "shield" or "greatshield" ? OakPush : BucklerPush;
-        hero.ReceiveBlow(-Vector2.Normalize(towardSource) * push, Blocked, hearts * fraction);
+        if (Blocked && hero.Gifts.Has(Gift.HeldDoor))
+        {
+            push = 0;
+            fraction *= Gifts.GuardShare;
+        }
+        hero.ReceiveBlow(-Vector2.Normalize(towardSource) * push, Blocked, hero.Gifts.Absorb(hearts * fraction));
         return Blocked;
     }
 }
