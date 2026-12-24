@@ -14,9 +14,11 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
     }
     void Tick(Vector2 move=default,bool use=false,bool attack=false,bool guard=false,Vector2 aim=default)
         =>V.Step(1f/60,move,use,attack:attack,guard:guard,aim:aim);
+    bool fell;
     void Finish()
     {
         for(int i=0;i<2000 && V.Locked;i++){
+            if(V.Line==Visit.FallLine && !fell){fell=true;capture(V,"fall");}
             if(V.WalkingDream){
                 Tick(V.DreamFeet.Y>75?-Vector2.UnitY:Vector2.Zero,V.DreamFeet.Y<=75);
             }else Tick(use:V.Line!="");
@@ -134,6 +136,8 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         var battle=V.Hero.Fight;
         if(V.Chamber.Enemy=="Caelan"){Equip("saber");Equip("greatshield");}
         else if(V.Challenge is RoyalTrial){Equip("saber");Equip("greatshield");}
+        // The greatshield is their reward.
+        else if(V.Challenge is TwinWardens)Equip("hammer");
         else if(V.Challenge is SecretTrial){Equip("rusty-sword");Equip("greatshield");}
         else Equip("hammer");
         int deaths=P.Deaths;
@@ -154,9 +158,7 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
                 continue;
             }
             var f=battle.Foes.Where(f=>f.Life>0).MinBy(f=>Vector2.Distance(f.Enemy,Feet));
-            if(V.Chamber.Enemy=="Castellan" && battle.Foes.Skip(1).Any(a=>a.Life>0))
-                f=battle.Foes.Skip(1).Where(a=>a.Life>0).MinBy(a=>Vector2.Distance(a.Enemy,Feet));
-            if(V.Chamber.Enemy is "Caelan" or "Auren" or "Castellan"){
+            if(V.Chamber.Enemy is "Caelan" or "Auren"){
                 bool warning=V.Challenge is RoyalTrial {Warning:>0} || f.Attack>1.65f;
                 if(!winding && warning){capture(V,V.Chamber.Enemy+"-windup");winding=true;}
                 if(winding && !warning && !impact){capture(V,V.Chamber.Enemy+"-impact");impact=true;}

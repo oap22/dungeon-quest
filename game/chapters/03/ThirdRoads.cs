@@ -3,6 +3,8 @@ using System;
 
 internal sealed partial class ThirdLandscape
 {
+    /// <summary>Every pixel of open ice, or null on dry land.</summary>
+    internal bool[] Ice;
     void Road()
     {
         var path=new bool[W*H];
@@ -48,6 +50,7 @@ internal sealed partial class ThirdLandscape
             else if(!path[i] && path[i-1])B(x,y,2,1,crest);
         }
         if(ice){
+            Ice=path;
             for(int n=0;n<230;n++){
                 int x=rng.Next(W),y=rng.Next(H),w=rng.Next(6,25);
                 if(Edge(x,y)>0 || Edge(x+w,y-w/2)>0)continue;

@@ -78,6 +78,7 @@ static class FocusChecks
         Door();
         Sleepers();
         Hollow();
+        Flying();
         Console.WriteLine("PASS lock-on: nearest, circle, flick, press again, two hands, hidden foes and the setting");
     }
     static void Road()
@@ -148,6 +149,25 @@ static class FocusChecks
             }
             Need(seen>30,$"Old Hollow, part {part}: no mark in 40 seconds");
         }
+    }
+    static void Flying()
+    {
+        // The Castellan: he is marked, and an arm only while it sticks in the floor.
+        var visit=Visit.Trialled("keep/6","sword");
+        visit.Hero.LockOn=true;
+        var fight=(Castellan)visit.Challenge;
+        int him=0,arms=0,stale=0;
+        for(int i=0;i<60*40;i++){
+            visit.Hero.ChangeHealth(9);
+            // Flick to the next foe again and again.
+            visit.Step(1f/60,Vector2.Zero,false,0,false,true,i%20<4?(i/20%2==0?Vector2.UnitX:-Vector2.UnitX):default);
+            if(visit.Hero.Mark is not {} mark){stale=0;continue;}
+            if(mark==visit.Hero.Fight.Foes[0]){him++;stale=0;continue;}
+            arms++;
+            stale=Array.Exists(fight.Arms,a=>a.Body==mark && a.Hold==Castellan.Hold.Stuck)?0:stale+1;
+            Need(stale<2,"an arm in the air is marked");
+        }
+        Need(him+arms>30,"the Castellan has no mark");
     }
     /// <summary>Two saves for Lockon.command: the mill road with a sword and a shield, and a hall of the mines with the hammer.</summary>
     internal static void WriteStart(string folder)

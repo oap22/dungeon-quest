@@ -37,9 +37,14 @@ public partial class Room
     {
         visit=Afresh(memory);
         ring=visit.Progress.Area;
-        // The harder fight. A save with these victories would need whole dungeons, so it is never written.
-        if(OS.GetEnvironment("QUEST_LATE")=="1")
-            visit.Progress.Victories=new[]{"Aldren","Sylvaran","Varkun"}.Where(name=>name!=visit.Chamber?.Guardian).Take(2).ToArray();
+        // As many guardians have fallen as at this point of the story. A save with these victories would need whole dungeons, so it is never written.
+        if(visit.Chamber?.Guardian is {Length:>0} guardian){
+            int place=Array.IndexOf(Visit.StoryOrder,guardian);
+            bool late=OS.GetEnvironment("QUEST_LATE")=="1";
+            int fallen=place<3?late?2:1:place<6?late?5:3:6;
+            visit.Progress.Victories=Visit.StoryOrder.Where(name=>name!=guardian).Take(fallen).ToArray();
+            visit.Hero.MaxHearts=visit.EarnedHearts;
+        }
         // Aldren waits in the mill. The other guardians stand in halls.
         if(visit.Shrine==null)visit.EnterHall();
         if(OS.GetEnvironment("QUEST_PART") is "2" or "3"){
