@@ -21,7 +21,7 @@ public partial class Room
             int x=218+(i*23+tick/3)%40,y=127+i%6;
             Box(x,y,3,1,clear?"7bccc3":"3b5561");
         }
-        foreach(var p in Sanctuary.Pillars)Pillar(p,clear,tick);
+        for(int i=0;i<4;i++)if(!shrine.Fallen[i])Pillar(Sanctuary.Pillars[i],clear,tick);
     }
     void Pillar(System.Numerics.Vector2 p,bool clear,int tick)
     {

@@ -391,6 +391,21 @@ static class HallChecks
         Console.WriteLine("PASS one relic at a time, Spring heals, saves keep the choice");
     }
 
+    /// <summary>A hall, or one of the side rooms behind it.</summary>
+    internal static JsonNode Side(string area)
+    {
+        var room=Hall(area);
+        if(int.Parse(area.Split('/')[1])>8){
+            room["Items"][0]=null;
+            var progress=room["Progress"].AsObject();
+            progress["Visited"].AsArray().Add(area);
+            progress["Opened"]=new JsonArray("grove/11","grove/13");
+            progress["Taken"]=new JsonArray(new[]{"Map","Fountain","Ember Lantern","Thorns","West brazier","Inscription","East brazier"}.Select(id=>(JsonNode)("grove:"+id)).ToArray());
+            foreach(string more in new[]{"grove/2","grove/4","grove/5","grove/6","grove/7"})if(!progress["Visited"].AsArray().Any(n=>(string)n==more))progress["Visited"].AsArray().Add(more);
+        }
+        return room;
+    }
+
     static void Shapes()
     {
         // The labyrinth: nobody passes the brambles without the fire, and every hedge holds.
@@ -413,15 +428,7 @@ static class HallChecks
 
         // Every shape leaves the doors, the object and the drops free.
         foreach(string area in Visit.Layouts.Keys){
-            var room=Hall(area);
-            if(int.Parse(area.Split('/')[1])>8){
-                room["Items"][0]=null;
-                var progress=room["Progress"].AsObject();
-                progress["Visited"].AsArray().Add(area);
-                progress["Opened"]=new JsonArray("grove/11","grove/13");
-                progress["Taken"]=new JsonArray(new[]{"Map","Fountain","Ember Lantern","Thorns","West brazier","Inscription","East brazier"}.Select(id=>(JsonNode)("grove:"+id)).ToArray());
-                foreach(string more in new[]{"grove/2","grove/4","grove/5","grove/6","grove/7"})if(!progress["Visited"].AsArray().Any(n=>(string)n==more))progress["Visited"].AsArray().Add(more);
-            }
+            var room=Side(area);
             room["Progress"]["Clears"]=new JsonArray(area);
             var v=Open(room);
             if(v.Challenge is RiverTrial)ClearMaze(v);

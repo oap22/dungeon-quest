@@ -41,7 +41,7 @@ public sealed partial class Visit
     internal MillFolk Folk=>Map==Place.Riverside && riverBank>=0?bands[riverBank]:null;
     internal bool AtFalls=>Feet.X>RiverCenter(1190)+127 && Feet.Y is >=1174 and <=1205;
     internal float Spray {get;private set;}
-    void EnterRiver()
+    internal void EnterRiver()
     {
         riverBank=-1;
         Array.Clear(bands);
@@ -96,7 +96,7 @@ public sealed partial class Visit
             5=>new[]{("Plough Horse",At(-20,24),4f)},
             _=>new[]{("Mower",At(-46,10),4f)}
         };
-        return new(encounter,HabitOf,Learn,band);
+        return new(this,encounter,band);
     }
     void RiverStep(float dt,Vector2 input,bool attack,bool guard,Vector2 aim,bool use)
     {

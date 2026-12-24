@@ -50,6 +50,9 @@ internal sealed class Wit
     float Roll(){dice^=dice<<13;dice^=dice>>17;dice^=dice<<5;return dice/4294967296f;}
     void Stir(float value){dice=(dice^(uint)(int)(value*64))*16777619;if(dice==0)dice=1;}
 
+    /// <summary>Another start for the dice. The trainer gives each fight its own.</summary>
+    internal void Shake(int seed)=>Stir(seed);
+
     float[] Look(Foe foe,float share)
     {
         var hero=world.Hero;
@@ -114,6 +117,8 @@ internal sealed class Wit
 
 public sealed partial class Visit
 {
+    /// <summary>Seconds in which the map stays blank. A breath of a sporecap's dust does this.</summary>
+    internal float Forgetting;
     /// <summary>What the enemies know about one habit of this traveller, from -1 to 1. Every foe reads the same profile.</summary>
     internal float HabitOf(int habit)=>Progress.Habits[habit];
     internal void Learn(int habit,float value)

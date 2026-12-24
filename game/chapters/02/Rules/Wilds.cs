@@ -105,7 +105,6 @@ internal sealed class Wilds
     internal void Tick(StreetRun hero,Inventory gear,float dt)
     {
         Watch(hero);
-        world.Forgetting=Math.Max(0,world.Forgetting-dt);
         // A drink is easy to hear. It wakes the sleepers.
         bool drank=hero.Hearts>hearts+.4f;
         hearts=hero.Hearts;
@@ -355,12 +354,6 @@ internal sealed class Wilds
             b.Body.Enemy=step(b.Body.Enemy,b.Body.Enemy-push);
         }
     }
-}
-
-public sealed partial class Visit
-{
-    /// <summary>Seconds in which the map stays blank after a breath of dust.</summary>
-    internal float Forgetting;
 }
 
 /// <summary>The creatures on Mossroad and in the Deepwood.</summary>
