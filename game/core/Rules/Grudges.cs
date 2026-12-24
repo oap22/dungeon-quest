@@ -25,10 +25,9 @@ public sealed partial class Visit
     const string AskBlade="Do you still have the rusty sword?";
     void ReturnBlade()
     {
-        // Without room in the bag, it goes to the chest at the inn.
         if(!KeepsBlade)return;
         Progress.BladeBack=true;
-        if(!Pack("rusty-sword"))Progress.Chest.Add("rusty-sword");
+        Pack("rusty-sword");
         Gain("rusty-sword");
     }
     void ValidateGrudges()

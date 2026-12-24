@@ -183,7 +183,7 @@ public partial class Room
     {
         if(visit.Scene==Visit.Beat.Last && visit.Time>Visit.DarkAt+.8f && !stepped){
             stepped=true;
-            if(step==null){step=new AudioStreamPlayer{Stream=Footstep()};AddChild(step);}
+            if(step==null){step=new AudioStreamPlayer{Bus="Effects",Stream=Footstep()};AddChild(step);}
             step.Play();
         }
         if(visit.Scene!=Visit.Beat.Last && !visit.Ended)stepped=false;

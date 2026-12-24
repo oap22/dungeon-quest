@@ -246,8 +246,8 @@ public partial class Room
     void DarkHints(FirstFight v)
     {
         (string Button,string Text)[] rows={
-            (keys?"WASD":"Left stick","Move"),(keys?"Space":"B","Strike"),
-            (keys?"Hold Shift":"Hold LT","Block"),("","Step out of the shadow")};
+            (WalkName,"Move"),(ButtonFor(Deed.Sword),"Strike"),
+            ((guardPress?"":"Hold ")+ButtonFor(Deed.Guard),"Block"),("","Step out of the shadow")};
         int total=0;
         for(int i=0;i<4;i++)if(hints[i]>.5f)total+=Size(i)+14;
         int x=DarkX-(total-14)/2,y=Foot(250);
