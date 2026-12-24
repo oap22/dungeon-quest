@@ -151,6 +151,7 @@ public sealed partial class Visit
         bool attack=false,bool guard=false,Vector2 aim=default)
     {
         AgeRewards(dt);
+        Forgetting=Math.Max(0,Forgetting-dt);
         WearBlessings();
         if(Vision!=null){StepDark(dt,input,attack,guard,aim);if(talk)Vision?.Skip();return;}
         if(Under){StepDepths(dt,input,attack,guard,aim);return;}

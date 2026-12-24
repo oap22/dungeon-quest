@@ -28,6 +28,7 @@ public partial class Room
         Copy(View.Left,Arena.Bottom,213,south);Copy(267,Arena.Bottom,View.Right,south);
         if(here.South=="")Copy(213,Arena.Bottom,267,south);
         Copy(View.Left,south,View.Right,View.Bottom);
+        if(sea)Swell();
         // Flames, sea lamps or cold candles stand beside the north door.
         foreach(int x in new[]{193,287})for(int k=-2;k<=2;k++){
             int h=8+(int)(Math.Sin(clock*7+k*1.9+x)*3)-Math.Abs(k)*2;
@@ -44,7 +45,7 @@ public partial class Room
 }
 
 /// <summary>One guardian hall, baked for the whole window. Walls stand on the edges of the walkable floor.</summary>
-internal sealed class ThirdHall:ThirdForm
+internal sealed partial class ThirdHall:ThirdForm
 {
     readonly bool sea,sand;
     readonly Visit.Hall room;
@@ -77,6 +78,7 @@ internal sealed class ThirdHall:ThirdForm
         Side(true);Side(false);
         South();
         Edges();
+        if(sea)Pews();
         Light();
         Frames(doors);
         return sheet;

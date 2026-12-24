@@ -90,26 +90,8 @@ internal static class MillProof
     /// <summary>Whether a blow that is on its way could land on this spot.</summary>
     static bool Threatened(Visit visit,Vector2 spot)
     {
-        if(visit.Folk is {} folk)foreach(var one in folk.Band){
-            if(one.Body.Life<=0)continue;
-            if(one.Kind=="Corn Doll"){
-                if(folk.Joined && folk.RingSize<48 && Vector2.Distance(spot,folk.Ring)<34)return true;
-                continue;
-            }
-            if(!one.Warning && !one.Striking || one.Warning && one.Ready<.45f)continue;
-            var gap=spot-one.Body.Enemy;
-            float far=gap.Length(),along=Vector2.Dot(gap,one.Aim),off=Math.Abs(gap.X*one.Aim.Y-gap.Y*one.Aim.X);
-            if(one.Kind switch{
-                "Strawman"=>far<MillFolk.ArmReach+5 && along>far*.45f,
-                "Neighbour"=>along>-14 && along<MillFolk.LongArm+8 && off<MillFolk.ArmWidth+7,
-                "Plough Horse"=>along>-20 && off<34,
-                _=>far>MillFolk.ScytheNear-3 && far<MillFolk.ScytheFar+7
-            })return true;
-        }
-        if(visit.Map==Visit.Place.Mill && visit.Mill.Room==4 && visit.Copy is {} copy && copy.Body.Life>0 && (copy.Warning || copy.Striking)){
-            var gap=spot-copy.Body.Enemy;
-            return gap.Length()<Mimic.Reach+5 && Vector2.Dot(gap,copy.Aim)>gap.Length()*.45f;
-        }
+        if(visit.Folk?.Threatens(spot)==true)return true;
+        if(visit.Map==Visit.Place.Mill && visit.Mill.Room==4 && visit.Copy is {} copy && copy.Body.Life>0)return copy.Threatens(spot);
         return false;
     }
     static Vector2 Escape(Visit visit,Vector2 aim)
