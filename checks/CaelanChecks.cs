@@ -9,7 +9,10 @@ static class CaelanChecks
     /// <summary>A save before the door of the Chamber of the Oath.</summary>
     internal static JsonNode Oath()=>NerathChecks.Below("gardens",9,new[]{0,1,2,3,4,5,6,7,8,9},new[]{"Map","Force","Wisdom","Resolve","Wardens' arms","Vigil","Rest"},"saber","greatshield");
     internal static Visit Door(string weapon,bool late)=>BossFair.Open(Oath(),weapon,late?new[]{"Aldren","Sylvaran","Varkun","Nerath","Azhar","Ylvara"}:new[]{"Aldren","Sylvaran","Varkun"});
-    internal static readonly BossFair Fair=new("Caelan",Door,new[]{"Charge","Long Swing","One Candle","Waiting Sword","Hush","Hard Swing","Hard Cut"},1.1f){Tell=t=>((DinnerTrial)t).Now.ToString()};
+    internal static readonly BossFair Fair=new("Caelan",Door,new[]{"Charge","Long Swing","One Candle","Waiting Sword","Turned Blade","Hush","Hard Swing","Hard Cut"},1.1f){Tell=t=>((DinnerTrial)t).Now.ToString()};
+    static readonly int again=DinnerTrial.Plan.First(DinnerTrial.HeadAgain);
+    /// <summary>His turn with the near cut and with the far cut, each with the same questions. See BossSuite.</summary>
+    internal static readonly BossSuite Near=new(Fair,"caelan",t=>((DinnerTrial)t).Stroke is {} one?new(one,one.Turned,one.Down):null){Go=again+1,Stop=again,Parts=new[]{1,2}},Far=Near with{Go=again+2};
     static void Require(bool ok,string message){if(!ok)throw new Exception("Caelan check: "+message);}
     /// <summary>Plays with these hands until the test is over or the time is up.</summary>
     static bool Until(Visit v,DinnerTrial t,float seconds,Func<bool> done,Func<Pad,Pad> hands=null)
@@ -105,6 +108,56 @@ static class CaelanChecks
         Require(t.Gift>=0 && t.Lit[t.Gift] && lights==2,"he lights a candle for the traveller");
         Require(v.Line!="" && v.Hero.Fight.Cleared,"his last words");
     }
+    /// <summary>Always gives these answers, and finds all others equally good.</summary>
+    internal sealed class Bent(params int[] outputs):Brain
+    {
+        internal override float[] Guess(float[] seen,bool[] allowed){var guess=new float[allowed.Length];foreach(int one in outputs)guess[one]=9;return guess;}
+    }
+    /// <summary>The shortest straight walk out of marked ground, in pixels.</summary>
+    static float Need(Visit v,DinnerTrial.Mark one)
+    {
+        float least=999;
+        for(int i=0;i<64;i++)for(float far=0;far<least;far+=2){
+            var p=v.Feet+new Vector2(MathF.Cos(i*MathF.Tau/64),MathF.Sin(i*MathF.Tau/64))*far;
+            if(Vector2.Distance(v.Hero.Fight.Constrain(p),p)>.5f)break;
+            if(!one.Covers(p)){least=far;break;}
+        }
+        return least;
+    }
+    /// <summary>The suite asks what is the same for every follow-up. This is his own: which cut it is, how far the way out is, and that he stops in the last part.</summary>
+    static void Turns()
+    {
+        int first=DinnerTrial.Plan.First(DinnerTrial.HeadAgain);
+        float worst=0;
+        for(int part=1;part<=3;part++)for(int answer=0;answer<3;answer++)foreach(bool careful in new[]{true,false}){
+            var v=Door("sword",answer==1);
+            var t=(DinnerTrial)v.Challenge;
+            t.Skip(part);
+            t.Mind.Brain=new Bent(first+answer);
+            var random=new Random(part*3+answer);
+            Vector2 way=default;
+            DinnerTrial.Mark last=null;
+            int turns=0;
+            string where=$"part {part}, answer {answer}";
+            for(int i=0;i<60*80 && t.Alive;i++){
+                var pad=Footwork.Careful(v,t);
+                if(!careful){if(i%25==0){float a=random.Next(8)*MathF.PI/4;way=random.Next(4)==0?default:new(MathF.Cos(a),MathF.Sin(a));}pad=new(way);}
+                v.Step(1f/60,pad.Move,false,aim:pad.Aim);v.Hero.ChangeHealth(9);
+                if(t.Stroke is not {Turned:true} now)continue;
+                if(now!=last){
+                    turns++;last=now;
+                    Require(now.Inner>0==(answer==2) || answer==1,"another cut than he chose: "+where);
+                }
+                // The ground has just stopped moving. From here a slow diagonal walk must be enough.
+                if(now.Time>now.Set || now.Time<=now.Set-1f/59)continue;
+                float need=Need(v,now);
+                worst=Math.Max(worst,need);
+                Require(need<=StreetRun.Speed*.85f*.8f*.95f,$"{need} px to walk out of a turn at {v.Feet}: "+where);
+            }
+            Require(answer==0 || part==3?turns==0:turns>2,$"{turns} turns: "+where);
+        }
+        Console.WriteLine($"PASS Caelan turns on his heel, and the longest way out is {worst:F0} px");
+    }
     internal static void Run()
     {
         Kneels();
@@ -112,6 +165,7 @@ static class CaelanChecks
         Walls();
         Noise();
         Falls();
+        Turns();
         Fair.Run();
     }
 }
