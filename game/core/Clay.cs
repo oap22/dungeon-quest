@@ -10,7 +10,9 @@ using System.Collections.Generic;
 /// </remarks>
 sealed class Clay
 {
-    readonly int width,height,left,top,side;
+    readonly int width,height,side;
+    int left,top;
+
     readonly Color[] paint;
     readonly float[] depth;
     readonly sbyte[] tone;
@@ -29,6 +31,8 @@ sealed class Clay
         paint=new Color[width*height];depth=new float[width*height];tone=new sbyte[width*height];
         Clear();
     }
+    /// <summary>Move the origin. A weapon that is modelled around its grip goes into a hand this way.</summary>
+    public void Shift(float x,float y){left+=(int)MathF.Round(x*Scale*side);top+=(int)MathF.Round(y*Scale);}
     void Clear()
     {
         Array.Fill(depth,-1);
@@ -178,6 +182,20 @@ sealed class Clay
     {
         Dot(x-1,y-2,size+2,4,"150d1c");
         Dot(x,y-1,size,2,hex);Dot(x+size-1,y-1,1,1,"fffbe0");
+    }
+    /// <summary>Light the outer edge of everything drawn so far. Colours run from the lit side to the shaded side, then inward.</summary>
+    /// <param name="keep">Leaves the edge alone where it returns false, so a neck can run on into a body.</param>
+    public void Rime(string lit,string shade,string inner,Func<float,float,bool> keep=null)
+    {
+        var solid=Array.ConvertAll(paint,c=>c.A>0);
+        bool In(int x,int y)=>(uint)x<(uint)width && (uint)y<(uint)height && solid[y*width+x];
+        Color high=new(lit),low=new(shade),soft=new(inner);
+        for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+            if(!solid[y*width+x] || keep!=null && !keep((x-left)*side/Scale,(y-top)/Scale))continue;
+            bool above=!In(x-1,y)||!In(x,y-1),below=!In(x+1,y)||!In(x,y+1);
+            if(above||below)paint[y*width+x]=above?high:low;
+            else if(!In(x-1,y-1)||!In(x-2,y)||!In(x,y-2)||!In(x+1,y+1)||!In(x+2,y)||!In(x,y+2))paint[y*width+x]=soft;
+        }
     }
     public Image Bake()
     {

@@ -129,7 +129,7 @@ public partial class Room
                 visit.Hero.ChangeHealth(9);
                 if(film==null && !after)bout.Body.Life=Math.Max(bout.Body.Life,2);
                 var (move,aim,attack)=player.Play(visit,1f/60);
-                visit.Step(1f/60,idle?default:move,false,attack:attack && !idle,aim:aim);
+                visit.Step(1f/60,idle?default:move,player.Use && !idle,attack:attack && !idle,aim:aim);
                 clock+=1f/60;
                 if(film!=null){
                     float now=i/60f,rate=float.Parse(film[3]);

@@ -24,7 +24,7 @@ public partial class Room
     }
     partial void RiverLantern(ref float wait)
     {
-        if(visit.Challenge is RiverTrial {Serpent:false} t && (t.Lantern && t.Alive || visit.BrambleNear!=null || visit.Brambles && visit.AtObject))
+        if(visit.Challenge is RiverTrial t && (t.Lantern && t.Alive || visit.BrambleNear!=null || visit.Brambles && visit.AtObject))
             wait=t.Alive?t.Recharge:0;
     }
     void SanctumDetails(RiverTrial t)

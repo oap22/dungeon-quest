@@ -6,6 +6,7 @@ public sealed partial class Visit
     static partial void RegisterSecond()
     {
         HollowTrial.Plan.Register("Sylvaran");
+        HeartTrial.Plan.Register("Varkun");
         PracticeRoom.Teach("Briarwolf","Rootling","Archer","Sporecap","Spitter");
         PracticeRoom.Teach("Miner","Slime","Hollow Star","Star Eye");
         country.Add("crossroads",new(2,"Trade Road","mossroad","pass",South:"home"));
@@ -54,7 +55,7 @@ public sealed partial class Visit
         Layouts["grove/12"]=new[]{Slab("shelf",120,96,64,8),Slab("fallen",350,96,52,13),Slab("shelf",80,206,50,8),Slab("shelf",372,206,70,8)};
         Layouts["grove/13"]=new[]{Slab("drawers",84,70,38,8),Slab("drawers",396,70,38,8),Slab("planter",110,150,36,10),Slab("planter",370,150,36,10)};
         Layouts["grove/14"]=new[]{Pillar(130,84),Pillar(350,84),Pillar(80,170),Pillar(400,170),Pillar(160,226),Pillar(320,226)};
-        RegisterSite(2,"Sunken Foundry","mines",v=>new RiverTrial(v),
+        RegisterSite(2,"Sunken Foundry","mines",v=>v.Chamber.Guardian!=""?new HeartTrial(v):new RiverTrial(v),
             new(0,0,"Mine Lift"),
             new(0,-1,"Survey Office","Map","Slime"),
             new(0,-2,"The Anvil","Stonebreaker","Miner","Map","hammer"),
