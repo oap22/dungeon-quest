@@ -67,6 +67,9 @@ static class EverrootChecks
         var old=JsonNode.Parse(save).AsObject();
         old["Progress"].AsObject().Remove("Grudges");old["Progress"].AsObject().Remove("Habits");
         Visit.Resume(old.ToJsonString());
+        old=JsonNode.Parse(save).AsObject();
+        old["Progress"]["Habits"]=new JsonArray(v.Progress.Habits.Take(8).Select(h=>(JsonNode)h).ToArray());
+        Require(Visit.Resume(old.ToJsonString()).Progress.Habits is {Length:Habit.Count} grown && grown.Take(8).SequenceEqual(v.Progress.Habits.Take(8)) && grown.Skip(8).All(h=>h==0),"an older save keeps its habits");
         foreach(string forged in new[]{"Surprise","Counts","Habits","Lessons"}){
             var bad=JsonNode.Parse(save);
             if(forged=="Surprise")bad["Progress"]["Grudges"]["Everroot"]["Surprise"][0]=999;
