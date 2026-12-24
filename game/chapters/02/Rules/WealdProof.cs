@@ -160,7 +160,7 @@ public sealed partial class Visit
             need(v.Band!=null,"pack returns after a death in "+area);
             v.Progress.Victories=new[]{"Aldren","Sylvaran"};
             v.EnterPatrol();
-            need(v.Band==null,"pack outlives the Everroot in "+area);
+            need(v.Band==null,"pack outlives Old Hollow in "+area);
         }
         need(!Haunts.ContainsKey("elderhollow") && !Haunts.ContainsKey("grove"),"village and grove stay safe");
         foreach(var (area,p) in new[]{("mossroad",new Vector2(410,120)),("grove",new Vector2(200,260)),("grove",new Vector2(620,260))})

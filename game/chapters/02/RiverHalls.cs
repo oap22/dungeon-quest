@@ -3,7 +3,7 @@ using System;
 
 public partial class Room
 {
-    partial void PaintHall(RiverPaint paint){if(visit.Challenge is RiverTrial)paint.Interior(visit);}
+    partial void PaintHall(RiverPaint paint){if(visit.Challenge is RiverTrial or HollowTrial)paint.Interior(visit);}
     // The fittings are part of the baked hall. Only water and sparks move.
     void RiverMotion(bool wood)
     {
@@ -171,7 +171,7 @@ internal sealed partial class RiverPaint
                 foreach(int x in new[]{10,470})foreach(int y in new[]{T+22,B-8})Planter(x,y);
                 Fern(88,T+11,13);Fern(394,T+11,13);
                 break;
-            case "Crown of Roots":CrownHall(visit.Challenge is RiverTrial {Late:true},still);break;
+            case "Crown of Roots":CarvedVillage(still);break;
             case "Mine Lift":
                 foreach(int x in Bays){Dusk(x-16,T-32,44,34,.25);Wheel(x,T-18,17,0x96603f);Rect(x-1,Crown,2,9,0xb7a184);}
                 Cart(8,T+27);Cart(471,B-7);Crate(448,T+19,33,15,0x7a573f);Crate(454,T-2,18,9,0x6b4d3c);Barrel(89,T+13,0x75513a);

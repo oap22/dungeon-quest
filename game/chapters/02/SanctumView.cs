@@ -35,7 +35,6 @@ public partial class Room
             if(visit.Has("West brazier"))Flames(178,8,8,17);
             if(visit.Has("East brazier"))Flames(302,8,8,17);
         }
-        HallWatches(t);
         if(t.Stair)HeartStones(t);
         if(visit.BrambleNear is {} near){
             int x=(int)near.Body.At.X,y=(int)Math.Clamp(visit.Feet.Y,near.Body.At.Y-near.Body.Deep+8,near.Body.At.Y+near.Body.Deep-4);

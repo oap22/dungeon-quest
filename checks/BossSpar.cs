@@ -1,0 +1,53 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+
+/// <summary>A practice opponent with habits, delays and mistakes. It reads any fight through IBossFight and moves with the same inputs as a player.</summary>
+sealed class BossSpar
+{
+    internal float React=.25f,Side=1,Habit=.8f,Shield=.5f,Greed=.3f,Slip=.05f,DrinkAt=2,Far=0,West=0,Late=0;
+    readonly Random random;
+    readonly Dictionary<object,(float Seen,bool Guard,bool Blind,float Side)> read=new();
+    float clock,swingAt;
+    internal BossSpar(int seed)
+    {
+        random=new(seed);
+        float R(float a,float b)=>a+(b-a)*(float)random.NextDouble();
+        React=R(.14f,.5f);Side=random.Next(2)*2-1;Habit=R(.5f,1);Shield=random.Next(3) switch {0=>0,1=>R(.2f,.8f),_=>1};
+        Greed=R(0,.7f);Slip=R(0,.16f);DrinkAt=R(1.4f,3);
+        // Some wait close and some far, some in the west and some in the east. Some strike late.
+        Far=R(-30,45);West=R(-90,90);Late=random.Next(2)==0?0:R(0,.5f);
+    }
+    /// <summary>One frame.</summary>
+    internal void Step(Visit v,IBossFight fight)
+    {
+        const float dt=1f/60;
+        clock+=dt;
+        // It always has a potion left, so a practice fight shows many attacks.
+        if(v.Hero.Hearts<=DrinkAt)v.Hero.ChangeHealth(9);
+        var feet=v.Feet;
+        var battle=v.Hero.Fight;
+        var seen=new List<(Threat Threat,bool Guard,float Side)>();
+        foreach(var threat in fight.Threats()){
+            if(!read.TryGetValue(threat.Key,out var note))
+                read[threat.Key]=note=(clock+React+(random.NextDouble()<Greed*.4f && fight.Target!=null?.45f:0),random.NextDouble()<Shield,random.NextDouble()<Slip,random.NextDouble()<Habit?Side:-Side);
+            if(clock>=note.Seen && !note.Blind)seen.Add((threat,note.Guard,note.Side));
+        }
+        var close=seen.Where(s=>s.Threat.Covers(feet)).OrderBy(s=>s.Threat.In).ToArray();
+        // It lifts the shield only for what falls soon.
+        if(close.Length>0 && close[0].Threat.Shield && close[0].Guard && v.Gear.Item(Inventory.ShieldSlot)!=""){
+            v.Step(dt,default,false,guard:close[0].Threat.In<.5f,aim:Vector2.UnitY);
+            return;
+        }
+        Vector2 Ground(Vector2 p)=>battle.Clear(p,feet)?battle.Constrain(p):p+Vector2.One*9;
+        float reach=Math.Max(24,WeaponCombat.For(v.Gear.Item(Inventory.WeaponSlot)).Range-6);
+        var target=fight.Target;
+        if(target==null)swingAt=clock+Late*(float)random.NextDouble();
+        var goal=target ?? battle.Constrain(fight.Post+new Vector2(West,Far));
+        var move=Footwork.Way(feet,goal,target==null?8:Math.Min(26,reach),p=>seen.Exists(s=>s.Threat.Covers(p)),Ground,close.Length>0?close[0].Side:0);
+        var aim=goal-feet;
+        if(target!=null && aim.Length()<reach && v.Hero.SwingTime<=0 && clock>=swingAt && close.Length==0)v.Step(dt,aim*.001f,false,attack:true,aim:aim);
+        else v.Step(dt,move,false,aim:aim);
+    }
+}

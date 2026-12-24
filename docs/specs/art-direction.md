@@ -16,6 +16,8 @@ Owen selected camera study C (approximately 70° down from horizontal). Match th
 
 ## Cosmic horror pass · Everroot and Rowan approved, rules still open
 
+Old Hollow has since taken the place of the Everroot in the game. The lines below keep the old name where they tell what was approved then.
+
 Owen asked on 2026-12-23 for a more Lovecraftian game with revamped assets and the same story. The rules below are Claude's proposal, tried on the Everroot and Rowan. Owen approved those two pieces on 2026-12-24. The rules stay open until Owen rules on them, and the hall below still needs Owen's review.
 
 1. **Familiar first, wrong second.** Keep the old silhouette and break one rule of nature in it. The Everroot is still a tree, but roots grow where the crown was, and eyes grow in the bark.
@@ -25,9 +27,9 @@ Owen asked on 2026-12-23 for a more Lovecraftian game with revamped assets and t
 5. **The true form stays gentle.** The freed Everroot keeps its green crown and closed, smiling eyes, so the short glimpse after the fight still hurts.
 6. **People stay people.** Show the strain in posture, skin and one odd detail. Rowan must still look like someone who would help.
 
-Sources: [EverrootArt.cs](../../game/chapters/02/EverrootArt.cs) and sheet 17 of the [townsfolk](../art/townsfolk/town15/README.md). Cell sizes and foot points did not change.
+Sources: [OldHollowArt.cs](../../game/chapters/02/OldHollowArt.cs) and sheet 17 of the [townsfolk](../art/townsfolk/town15/README.md). Cell sizes and foot points did not change.
 
-The Everroot's hall follows the same rules in [CrownHall.cs](../../game/chapters/02/CrownHall.cs). Eyes in the windows and walls follow the player, and they shut while his mouth is open. Veins stay close to the floor tone so amber lines stay clear. Once he is free the hall is a garden again. Walls, doors and warnings did not change.
+Old Hollow's hall is a village carved in wood, in [CarvedVillage.cs](../../game/chapters/02/CarvedVillage.cs). Its floor stays calm so that amber lines stay clear.
 
 ### Settled enemies · 2026-12-24
 

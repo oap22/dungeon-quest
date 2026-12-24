@@ -2,6 +2,7 @@ public sealed partial class Visit
 {
     static partial void RegisterSecond()
     {
+        MindPlan.All.Add(HollowTrial.Plan.Name,HollowTrial.Plan);
         country.Add("crossroads",new(2,"Trade Road","mossroad","pass",South:"home"));
         country.Add("mossroad",new(2,"Mossroad","elderhollow","crossroads",Blind:"N"));
         country.Add("elderhollow",new(2,"Elderhollow",East:"mossroad",North:"deepwood",Settlement:true));
@@ -14,7 +15,7 @@ public sealed partial class Visit
         country.Add("mines",new(2,"Old Mines",South:"ironhaven"));
         // Saves refer to rooms by their place in this list, so new rooms go to the end.
         // West holds the thorns and the knight, east the books and the gardens. No side mirrors the other.
-        RegisterSite(2,"Elder Sanctum","grove",v=>new RiverTrial(v),
+        RegisterSite(2,"Elder Sanctum","grove",v=>v.Chamber.Guardian!=""?new HollowTrial(v):new RiverTrial(v),
             new(0,0,"Silent Threshold"),
             new(0,-1,"Watch of Briars","Map","Briarwolf"),
             new(0,-2,"Hall of Offerings","Fountain",Requires:"Map"),

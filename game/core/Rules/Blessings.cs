@@ -35,7 +35,7 @@ public sealed partial class Visit
         blessing="";
     }
     internal void ShowBlessing(string guardian)=>
-        Rewards.Add(new(BlessingIcon(guardian),1,0,"Life Blessing",guardian+" gives you one more heart."));
+        Rewards.Add(new(BlessingIcon(guardian),1,0,"Life Blessing",(guardian=="Sylvaran"?"Old Hollow":guardian)+" gives you one more heart."));
     /// <summary>The stone in the heart has the color of the guardian's relic.</summary>
     internal static string BlessingIcon(string guardian)=>"life-"+guardian switch{
         "Aldren"=>"spring","Sylvaran"=>"growth","Varkun"=>"flame","Nerath"=>"tides",

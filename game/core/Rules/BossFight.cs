@@ -1,0 +1,80 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+
+/// <summary>Ground that is about to hurt, as it is drawn on the floor.</summary>
+/// <param name="Key">The same object for as long as it is the same attack.</param>
+/// <param name="In">Seconds until it hurts.</param>
+/// <param name="Shield">A raised shield stops it from any side.</param>
+internal readonly record struct Threat(object Key,Func<Vector2,bool> Covers,float In,bool Shield=false);
+
+/// <summary>A fight that a simulated player can read. It hands over only what a person can see.</summary>
+internal interface IBossFight
+{
+    FoeMind Mind {get;}
+    bool Alive {get;}
+    int Part {get;}
+    IEnumerable<Threat> Threats();
+    /// <summary>What a blade can wound now.</summary>
+    Vector2? Target {get;}
+    /// <summary>A good place to wait.</summary>
+    Vector2 Post {get;}
+    /// <summary>Start later in the fight, for checks and playtests.</summary>
+    void Skip(int part);
+}
+
+/// <summary>What a player does in one frame.</summary>
+internal readonly record struct Pad(Vector2 Move,bool Attack=false,bool Guard=false,Vector2 Aim=default);
+
+/// <summary>Walks a simulated player through dangerous ground.</summary>
+internal static class Footwork
+{
+    /// <summary>The way out of danger, or toward the goal if the ground on the way is safe.</summary>
+    /// <param name="side">Above 0 it likes to leave to the east, below 0 to the west.</param>
+    internal static Vector2 Way(Vector2 feet,Vector2 goal,float near,Func<Vector2,bool> danger,Func<Vector2,Vector2> ground,float side=0)
+    {
+        bool Bad(Vector2 p)=>danger(p) || danger(p+new Vector2(5,0)) || danger(p-new Vector2(5,0)) || danger(p+new Vector2(0,5)) || danger(p-new Vector2(0,5));
+        bool Blocked(Vector2 from,Vector2 way,float far)
+        {
+            for(float d=2;d<=far;d+=3)if(Vector2.Distance(ground(from+way*d),from+way*d)>.5f)return true;
+            return false;
+        }
+        if(Bad(feet)){
+            Vector2 best=default;float least=float.MaxValue;
+            for(float far=8;far<=150 && far<least+30;far+=8)for(int i=0;i<16;i++){
+                float a=i*MathF.Tau/16;
+                var way=new Vector2(MathF.Cos(a),MathF.Sin(a));
+                var p=feet+way*far;
+                if(Bad(p) || Blocked(feet,way,far))continue;
+                float cost=far-way.X*side*far*.6f+Vector2.Distance(p,goal)*.05f;
+                if(cost<least){least=cost;best=way;}
+            }
+            return best;
+        }
+        var to=goal-feet;
+        if(to.Length()<=near)return default;
+        to=Vector2.Normalize(to);
+        if(!Bad(feet+to*9))return to;
+        // Walk round the danger if one of the two sides is free.
+        foreach(int d in new[]{1,-1}){var round=new Vector2(-to.Y,to.X)*d;if(!Bad(feet+round*9+to*4) && ground(feet+round*9)==feet+round*9)return Vector2.Normalize(round+to*.3f);}
+        return default;
+    }
+    /// <summary>One frame of a careful player who reads every warning.</summary>
+    internal static Pad Careful(Visit v,IBossFight fight)
+    {
+        var feet=v.Feet;
+        var threats=fight.Threats().ToArray();
+        var battle=v.Hero.Fight;
+        // Steps that a body in the way would stop are no way out.
+        Vector2 Ground(Vector2 p)=>battle.Clear(p,feet)?battle.Constrain(p):p+Vector2.One*9;
+        bool Danger(Vector2 p)=>Array.Exists(threats,t=>t.Covers(p));
+        float reach=Math.Max(24,WeaponCombat.For(v.Gear.Item(Inventory.WeaponSlot)).Range-6);
+        var goal=fight.Target ?? fight.Post;
+        var move=Way(feet,goal,fight.Target==null?6:Math.Min(26,reach),Danger,Ground);
+        var aim=goal-feet;
+        bool safe=!Array.Exists(threats,t=>t.In<.25f && t.Covers(feet));
+        bool strike=fight.Target!=null && aim.Length()<reach && v.Hero.SwingTime<=0 && safe;
+        return strike?new(aim*.001f,true,false,aim):new(move,false,false,aim);
+    }
+}

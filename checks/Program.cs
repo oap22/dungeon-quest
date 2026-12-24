@@ -19,12 +19,13 @@ if(Environment.GetEnvironmentVariable("QUEST_END") is string path){
     Console.WriteLine("PASS memories and seven secrets");
     return;
 }
-if(Environment.GetEnvironmentVariable("QUEST_TRAIN") is {Length:>0} weights){EverrootSchool.Train(weights);return;}
-if(Environment.GetEnvironmentVariable("QUEST_ARENA") is {Length:>0} arena){EverrootSchool.Arena(int.Parse(arena));return;}
+if(Environment.GetEnvironmentVariable("QUEST_TRAIN") is {Length:>0} weights){BossSchool.Train(weights);return;}
+if(Environment.GetEnvironmentVariable("QUEST_ARENA") is {Length:>0} arena){BossSchool.Arena(BossSchool.Pick(),int.Parse(arena));return;}
 if(Environment.GetEnvironmentVariable("QUEST_START") is {Length:>0} save){
-    if(Environment.GetEnvironmentVariable("QUEST_BOSS")=="aldren")MillChecks.WriteStart(save);else EverrootChecks.WriteStart(save);
+    if(Environment.GetEnvironmentVariable("QUEST_BOSS")=="aldren")MillChecks.WriteStart(save);else HollowChecks.WriteStart(save);
     return;
 }
+if(Environment.GetEnvironmentVariable("QUEST_ONLY")=="hollow"){HollowChecks.Run();return;}
 WeaponChecks.Run();
 SceneryChecks.Run();
 CampaignSaveChecks.Run();
@@ -36,7 +37,8 @@ AldrenChecks.Run();
 ThirdChecks.Run();
 HallChecks.Run();
 BlessingChecks.Run();
-EverrootChecks.Run();
+HollowChecks.Run();
+BrainChecks.Run();
 VillageChecks.Run();
 void Check(bool ok) { if (!ok) throw new Exception("Movement check failed"); }
 for (int i = 0; i < 8; i++)

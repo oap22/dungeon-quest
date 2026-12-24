@@ -72,7 +72,6 @@ public sealed partial class Visit
         }
     }
 
-    partial void ValidateMinds();
     void ValidateRoads()
     {
         ValidateWeald();
