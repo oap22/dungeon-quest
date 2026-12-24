@@ -10,7 +10,7 @@ Owen owns design decisions and playtests. Read [the decision record](docs/specs/
 - Keep ownership disjoint. Preserve local edits. Report checkout path, base, changed files, checks and commit SHAs. Keep the worktree available until its work is integrated. Get Owen’s explicit yes after describing any deletion or scheduled task. Do not push or publish without authorization.
 - After a permission denial stop that action and ask Owen. Run read-only checks separately from writes.
 - Claude may merge a pull request without asking again when Owen approved the idea before the work was built and it passes review. Name the message or card with that approval. Any other pull request needs Owen’s yes first, and so does any change to these rules.
-- An approved idea does not replace Owen’s look or playtest. Before a merge Owen must see screenshots of any artwork and play any change to fights or enemy models. A scheduled review checks open pull requests every day.
+- An approved idea does not replace Owen’s look or playtest. Before a merge Owen must see screenshots of any artwork and play any change to fights or enemy models. A scheduled review checks open pull requests.
 
 ## Development
 
