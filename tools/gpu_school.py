@@ -75,6 +75,9 @@ def recurrent(t, d, s, at):
     return t.layer(y, d["outputs"], at + size(states + m, hidden))
 
 
+COUNCIL_OWN = False
+
+
 def attention(t, d, s, at, book=None):
     states, length, width, hidden = s["States"], s["Length"], s["Width"], s["Hidden"]
     ends = d["ends"]
@@ -130,7 +133,8 @@ def voices(kind, w, d, s):
         a = layers(t, d, [s["Dense"]], at); at += size(n, s["Dense"]) + size(s["Dense"], out)
         b = recurrent(t, d, s, at); at += 3 * size(E + m, m) + size(s["States"] + m, h) + size(h, out)
         # Council.Observe in Designs.cs starts attention at weight 0, not at its own place. The shipped models learned that way.
-        c = attention(t, d, s, at, 0)
+        # A build where that is corrected needs --council-own. --test fails if the two do not match.
+        c = attention(t, d, s, at, at if COUNCIL_OWN else 0)
         return [share[..., 0:1] * a + share[..., 1:2] * b + share[..., 2:3] * c, a, b, c]
     raise ValueError(kind)
 
@@ -326,8 +330,10 @@ def main():
     p.add_argument("--designs", default="linear,dense-8,dense-24,dense-96,deep,split,experts,recurrent,attention,ensemble,council")
     p.add_argument("--seeds", type=numbers, default=[0, 1, 2, 3, 4]); p.add_argument("--rates", type=numbers, default=[30])
     for name, value in dict(passes=4, batch=16, rounds=2, people=1000, curiosity=35, judges=600).items(): p.add_argument("--" + name, type=int, default=value)
-    p.add_argument("--test", action="store_true")
+    p.add_argument("--test", action="store_true"); p.add_argument("--council-own", action="store_true")
     args = p.parse_args()
+    global COUNCIL_OWN
+    COUNCIL_OWN = args.council_own
     args.work, args.checks = os.path.abspath(args.work), os.path.abspath(args.checks)
     os.makedirs(args.work + "/pools", exist_ok=True)
     clock = {"learning": 0., "fights": 0., "reading": 0.}

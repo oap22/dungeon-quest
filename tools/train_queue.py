@@ -9,6 +9,7 @@
   train_queue.py serve               the one process that starts runs. Keep it in tmux
 
 OWNER is a short name for one line of work. Owners take turns, so a long list from one does not hold up another.
+--first puts a run before the other runs of the same owner. It does not go before other owners.
 --cores is a promise: the run is pinned to that many cores. --mem is in GB. --gpu is a share from 0 to 100.
 A run starts when its cores, memory, GPU share and disk space are free. Work that is not from the queue counts as busy.
 QUEST_QUEUE names the folder of the queue. Default: ~/.local/state/quest-queue
@@ -141,7 +142,7 @@ def serve():
     db = base()
     lock = open(HOME + "/lock", "w")
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    children, turn, others, last = {}, {}, 0.0, None
+    children, turn, front, others, last = {}, {}, {}, 0.0, None
     tick = os.sysconf("SC_CLK_TCK")
     while True:
         for p in list(children.values()):
@@ -171,7 +172,7 @@ def serve():
         memory = free_memory() - MEMORY - sum(r["mem"] for r in live if time.time() - r["started"] < 60)
         if shutil.disk_usage(HOME).free / 1e9 > DISK:
             waiting = db.execute("select * from runs where state='waiting' order by first desc, id").fetchall()
-            waiting.sort(key=lambda r: (-r["first"], sum(l["cores"] for l in live if l["owner"] == r["owner"]), turn.get(r["owner"], 0), r["id"]))
+            waiting.sort(key=lambda r: (sum(l["cores"] for l in live if l["owner"] == r["owner"]), turn.get(r["owner"], 0), r["owner"], -r["first"], r["id"]))
             for r in waiting:
                 if r["cores"] <= cores and r["mem"] <= memory and r["gpu"] <= gpu:
                     taken = {c for l in live for c in json.loads(l["pins"])}
@@ -184,6 +185,11 @@ def serve():
                         print("could not start", r["id"], e, flush=True)
                     turn[r["owner"]] = time.time()
                     break
+                # A large run would never start while small ones take every core that comes free. After two minutes at the front they wait for it.
+                if r["gpu"] <= gpu:
+                    front.setdefault(r["id"], time.time())
+                    if time.time() - front[r["id"]] > 120:
+                        break
         else:
             print(time.strftime("%T"), "the disk is too full to start a run", flush=True)
         time.sleep(3)
