@@ -103,6 +103,8 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
     internal float FollowProgress=>Ripe(Time,Warning,FollowSet);
     /// <summary>How far along the steps his head has come, from 0 to 1. He draws back the same way.</summary>
     internal float Along=>Now!=Turn.Follow || Time>.2f?0:Time>0?1-Time/.2f:Math.Clamp(1-(-Time-Lie)/BackSeconds,0,1);
+    /// <summary>The same object from the first warm print until he has drawn back.</summary>
+    internal FoeMind.Move Trail {get;private set;}
     float Lie=>Late?LateLieSeconds:LieSeconds;
     readonly WarmSteps walked=new();
 
@@ -184,7 +186,7 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
         foreach(var fall in Falls)if(!fall.Down)yield return new(fall,fall.Covers,fall.Time);
         if(Now==Turn.Dive && Time>0)yield return new(lane,p=>HeartRing.Lane(p,From,To),Time);
         if(Now==Turn.Squeeze && Time>0)yield return new(side,p=>HeartRing.Takes(Side,p),Time);
-        if(Now==Turn.Follow && Time>0){var line=Steps;yield return new(again,p=>WarmSteps.Covers(line,p),Time);}
+        if(Now==Turn.Follow && Time>0){var line=Steps;yield return new(Trail,p=>WarmSteps.Covers(line,p),Time);}
         if(Sparks)yield return new(turn,Gulps,Time);
         if(Now==Turn.Freeze && !struck){var mouth=Mouth;var aim=Aim;yield return new(lead,p=>HeartRing.Cold(p,mouth,aim),Math.Max(0,Time));}
     }
@@ -429,6 +431,8 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
                 break;
         }
     }
+    /// <summary>The same object for one attack, with all that belongs to it.</summary>
+    internal FoeMind.Move Attack=>turn;
     FoeMind.Move corner;
     int east=1;
     void Open()
@@ -470,6 +474,7 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
         if(Battle.Unseen || Battle.Banned(Following)){again=null;EndTurn();return;}
         Battle.Used(Following);
         struck=false;
+        Trail=again;
         lead=Mind.Choose(HeadLead);
         Steps=walked.Line(Eye,Bend,Floor);
         Begin(Turn.Follow,Warning);

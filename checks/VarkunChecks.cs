@@ -18,6 +18,17 @@ static class VarkunChecks
     }
     internal static Visit Door(string weapon,bool late)=>late?BossFair.Open(Caldera(),weapon,"Aldren","Sylvaran"):BossFair.Open(Caldera(),weapon);
     internal static readonly BossFair Fair=new("Varkun",Door,new[]{"Dive","Tail","Squeeze","Bite","Breath","Cold",HeartTrial.Following}){Tell=t=>((HeartTrial)t).Now.ToString()};
+    /// <summary>The follow-up and the strength of this boss. See BossSuite. A star that is struck leaves him, and then he lets go at once.</summary>
+    internal static readonly BossSuite Suite=new(Fair,"varkun",Read){Go=HeartTrial.Plan.First(HeartTrial.HeadAgain)+1,Stop=HeartTrial.Plan.First(HeartTrial.HeadAgain),Still=.8f,Life=t=>((HeartTrial)t).Life};
+    static Combo? Read(IBossFight fight)
+    {
+        var t=(HeartTrial)fight;
+        return t.Now switch{
+            HeartTrial.Turn.Follow=>new(t.Trail,true,t.Time<=0),
+            HeartTrial.Turn.Dive or HeartTrial.Turn.Freeze=>new(t.Attack,false,t.Time<=0),
+            HeartTrial.Turn.Bite when t.Falls.Count>0=>new(t.Falls[^1],false,t.Falls[^1].Down),
+            _=>null};
+    }
     static void Require(bool ok,string message){if(!ok)throw new Exception("Varkun check: "+message);}
     /// <summary>Always wants one answer to each of these questions, and finds all others equally good.</summary>
     sealed class Bent(params int[] outputs):Brain
