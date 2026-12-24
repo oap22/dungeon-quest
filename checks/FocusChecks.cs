@@ -76,6 +76,7 @@ static class FocusChecks
         Step(room,true,default,-Vector2.UnitX,3);Need(room.Hero.Facing==4,"off, aim by hand");
         Road();
         Door();
+        Sleepers();
         Console.WriteLine("PASS lock-on: nearest, circle, flick, press again, two hands, hidden foes and the setting");
     }
     static void Road()
@@ -109,6 +110,20 @@ static class FocusChecks
             Need(Array.IndexOf(visit.Hero.Fight.Foes,hand)==visit.Shrine.Fighter,"the wrong hand");
         }
         Need(seen>200,"no hand marked");
+    }
+    static void Sleepers()
+    {
+        // A sporecap looks like a plant until it wakes.
+        var visit=Visit.Resume(HallChecks.Hall("grove/7").ToJsonString());
+        visit.Hero.LockOn=true;
+        var pack=((RiverTrial)visit.Challenge).Pack.Pack;
+        void Look(){for(int i=0;i<20;i++)visit.Step(1f/60,Vector2.Zero,false,0,false,true);}
+        // Close enough for a mark, and too far to wake it.
+        pack[0].Body.Enemy=visit.Feet+new Vector2(0,-90);
+        Look();
+        Need(Array.TrueForAll(pack,w=>w.Asleep) && visit.Hero.Mark==null,"a sleeper is given away");
+        pack[0].Asleep=false;Look();
+        Need(visit.Hero.Mark==pack[0].Body,"a sporecap that woke has no mark");
     }
     /// <summary>Two saves for Lockon.command: the mill road with a sword and a shield, and a hall of the mines with the hammer.</summary>
     internal static void WriteStart(string folder)
