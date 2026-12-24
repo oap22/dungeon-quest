@@ -23,6 +23,8 @@ static class HallChecks
          "Items":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,"rusty-sword","rusty-shield","cloak"],
          "Progress":{"Victories":["Aldren"],"Spring":true,"RegionMap":true,"FirstDream":true}}
         """);
+    /// <summary>The same traveller before Aldren, with the borrowed sword and shield.</summary>
+    internal static JsonNode Fresh(){var save=Start();save["Progress"]=new JsonObject();return save;}
     static readonly Dictionary<string,string> needs=new(){
         ["grove/2"]="Map",["grove/4"]="Ember Lantern",["grove/5"]="Thorns",["grove/6"]="Ember Lantern",["grove/7"]="Inscription",["grove/8"]="West brazier",
         ["mines/2"]="Map",["mines/3"]="Stonebreaker",["mines/4"]="Stonebreaker",["mines/5"]="Heavy switch",["mines/6"]="Chain"};

@@ -644,17 +644,18 @@ public partial class Room
         var casualty=Visit.Resume(visit.Save());
         for(int i=0;i<1800 && casualty.Mill.Room==4;i++){
             var toward=casualty.Hero.Fight.Foes[0].Enemy-casualty.Hero.Feet;
-            casualty.Step(1f/60,toward.Length()>5?V.Normalize(toward):V.Zero,false);
+            // The copy only swings back, so this one swings without a step aside.
+            casualty.Step(1f/60,toward.Length()>28?V.Normalize(toward):V.Zero,false,0,i%40==0,false,V.Normalize(toward));
         }
         for(int i=0;i<360 && casualty.Locked;i++)casualty.Step(1f/60,V.Zero,false);
-        Check(casualty.Mill.Room==0,"rootlings return player to entrance");
+        Check(casualty.Mill.Room==0,"the late copy returns a careless player to the entrance");
         var afterDeath=Visit.Resume(casualty.Save()).Progress;
         Check(afterDeath.Mudbell && afterDeath.GalleryClear && afterDeath.VaultClear &&
             !afterDeath.RootsClear && afterDeath.Prizes.Count==0,"miniboss victories survive death and reload, drops do not");
         MillProof.Fight(visit);
         Center();
         Until(n,()=>m.Room==5);
-        MillProof.Stag(visit,Shot);
+        MillProof.Aldren(visit,Shot);
         Check(visit.AldrenFallen && !visit.Progress.Spring,"defeat before reward");
         visit=Visit.Resume(visit.Save());m=visit.Mill;mill=null;
         Check(visit.AldrenFallen && !visit.Progress.Spring && visit.Shrine.Phase==Sanctuary.Move.Quiet,"reward pending");
