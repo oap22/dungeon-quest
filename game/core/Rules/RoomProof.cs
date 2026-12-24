@@ -89,6 +89,8 @@ public sealed partial class Visit
 
     /// <summary>Every room of the hidden dungeons.</summary>
     internal static string[] SecretRooms()=>chambers.Where(pair=>SecretDoors.Contains(pair.Value.Site.Door)).Select(pair=>pair.Key).ToArray();
+    /// <summary>Every room with a fight, on all roads and in all dungeons.</summary>
+    internal static string[] FightRooms()=>chambers.Where(pair=>pair.Value.Hall.Enemy!="").Select(pair=>pair.Key).ToArray();
     /// <summary>A traveller in the middle of one room, with its fight just begun.</summary>
     internal static Visit Trialled(string area,string weapon)
     {

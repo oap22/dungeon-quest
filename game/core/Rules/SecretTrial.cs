@@ -59,6 +59,7 @@ internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
     // One attack counts down. It aims, it holds its mark, it strikes the mark, then it rests in the open.
     internal const float Windup=2.9f,Settled=2.4f,Impact=1.75f,Rested=1.4f;
     internal bool Boss=>Species==boss;
+    internal override bool Movable(Foe foe)=>!Boss;
     internal float Reach=>!Boss?30:Battle.Foes.Length>1?34:44;
     Vector2[] marks=Array.Empty<Vector2>();
     float[] dazed=Array.Empty<float>();
@@ -77,7 +78,7 @@ internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
             var foe=Battle.Foes[i];
             foe.Flash=Math.Max(0,foe.Flash-dt);
             // In a brood, only the one that attacks is solid. The others never block the way out of a ring.
-            foe.Below=Battle.Foes.Length>1 && foe.Attack<=Rested;
+            foe.Below=foe.Walked || Battle.Foes.Length>1 && foe.Attack<=Rested;
             if(foe.Life<=0)continue;
             if(Slash(foe) && foe.Life<=0){World.DropHeart(foe.Enemy);continue;}
             if(dazed[i]>0){dazed[i]-=dt;foe.Attack=0;continue;}
@@ -105,5 +106,5 @@ internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
                 Hit(foe.Enemy,Boss?1:.5f);
         }
     }
-    bool Slash(Foe foe)=>Strike(foe,WeaponCombat.For(World.Gear.Item(20)).Damage,3);
+    bool Slash(Foe foe)=>Strike(foe,1,3);
 }

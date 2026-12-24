@@ -67,14 +67,14 @@ internal sealed partial class ThirdTrial
             hero.PullTo(goal,760*dt);
         }
         if(Sea==Tide.Head){
-            Strike(head,WeaponCombat.For(World.Gear.Item(20)).Damage);
+            Strike(head);
             if(!HighWater && head.Life<=(8+Tier)*.5f){
                 HighWater=true;anchored=false;Battle.Shot=null;
                 TidePhase(Tide.Rising,3.7f);
             }
         }
         if(Sea==Tide.Exposed){
-            if(Arm.Life<=0 || Strike(Arm,1)){
+            if(Arm.Life<=0 || Strike(Arm)){
                 TidePhase(Tide.Hook,3);return;
             }
         }

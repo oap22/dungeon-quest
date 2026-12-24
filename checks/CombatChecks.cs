@@ -119,8 +119,8 @@ static class CombatChecks
             Tick(axe ? 14 : 6);
             Check(hero.Fight.Foes[0].Life == 3, "windup");
             Tick(1);
-            Check(hero.Fight.Foes[0].Life == 2 && hero.Fight.Foes[0].HeavyHit == axe, "first active frame");
-            Check(hero.Fight.Foes[0].Enemy.X - hero.Feet.X == (axe ? 46 : 36), "push distance");
+            Check(hero.Fight.Foes[0].Life == (axe ? 1.25f : 2) && hero.Fight.Foes[0].HeavyHit == axe, "first active frame");
+            Check(hero.Fight.Foes[0].Enemy.X - hero.Feet.X == (axe ? 30 + Encounter.ThrowReach : 36), "push distance");
             float remaining = hero.SwingTime;
             Tick(axe ? 5 : 2);
             Check(hero.SwingTime == remaining && hero.Fight.HitStop == 0, "contact hold");
@@ -141,7 +141,7 @@ static class CombatChecks
             group[2].Enemy = hero.Feet - new Vector2(30, 0);
             hero.Swing(gear);
             Tick(25);
-            Check(group[0].Life == 11 && group[1].Life == 2 && group[2].Life == 3, "one hit per target in arc");
+            Check(group[0].Life == (axe ? 10.25f : 11) && group[1].Life == (axe ? 1.25f : 2) && group[2].Life == 3, "one hit per target in arc");
             group[0].Life = 0;
             Check(!hero.Fight.Cleared, "minions must also fall");
         }
