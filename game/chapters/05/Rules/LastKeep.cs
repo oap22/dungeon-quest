@@ -7,6 +7,7 @@ public sealed partial class Visit
     static partial void RegisterFifth()
     {
         PracticeRoom.Teach("King's Guard","Binder","Unwritten","Horror");
+        MemoryTrial.Plan.Register("Auren");
         CastleSights();
         country["royal"]=country["royal"] with {East="keep"};
         country.Add("keep",new(5,"The Seven Statues",West:"royal"));
@@ -30,7 +31,7 @@ public sealed partial class Visit
     }
 
     static Trial FifthHall(Visit v)=>v.Chamber.Enemy switch{
-        "Perfect Knight"=>new PerfectKnight(v),"Castellan"=>new Castellan(v),_=>new RoyalTrial(v)};
+        "Perfect Knight"=>new PerfectKnight(v),"Castellan"=>new Castellan(v),"Auren"=>new MemoryTrial(v),_=>new RoyalTrial(v)};
 
     internal void Reveal()
     {

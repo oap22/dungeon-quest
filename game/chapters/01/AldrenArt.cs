@@ -37,8 +37,9 @@ static partial class Bestiary
 public partial class Room
 {
     static readonly V boneLight=new(-.52f,-.66f);
-    // Pale flesh, broken, struck, bark, bare wood, dead bark.
-    static readonly string[] boneRamps={Bestiary.Pallor,Bestiary.Bruised,"8a6a5a e8d0b0 fff3d8 ffffff ffffff","331d27 63392d 9a643f c8935a ebca8a","7a5a48 b89a78 e2cca0 f8ecc8 fffdf0","24171a 452c26 6b4836 8f6848 b58c62"};
+    // Pale flesh, broken, struck, bark, bare wood, dead bark, purple cloth, red cloth, white skin.
+    static readonly string[] boneRamps={Bestiary.Pallor,Bestiary.Bruised,"8a6a5a e8d0b0 fff3d8 ffffff ffffff","331d27 63392d 9a643f c8935a ebca8a","7a5a48 b89a78 e2cca0 f8ecc8 fffdf0","24171a 452c26 6b4836 8f6848 b58c62",
+        "160a22 321a48 54306e 7c5296 b48ec4","2a0a14 581824 8c2c34 c05048 f0967a","6a5a68 a898a0 dccfcc f6eee4 ffffff"};
     readonly Color[][] boneInks=new Color[boneRamps.Length][];
     Color[] Bones(int kind)=>boneInks[kind]??=Array.ConvertAll(boneRamps[kind].Split(' '),Canvas.Ink);
     /// <summary>A round limb along a curve through the joints. X, Y and Z are the place on the screen and the radius.</summary>

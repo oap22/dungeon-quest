@@ -13,6 +13,7 @@ public partial class Room
         // BoutView draws the boss on top of the hall.
         if(visit.Challenge is PerfectKnight)DrawRelief();
         if(visit.Challenge is not RoyalTrial t)return;
+        if(staged!=null){staged();return;}
         bool depths=visit.Chamber.Y<=-7;
         if(t.Phase==2 && !t.Broken){
             Stamp("meadow",-180,-175);

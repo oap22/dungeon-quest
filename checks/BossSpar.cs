@@ -31,6 +31,7 @@ sealed class BossSpar
     internal void Step(Visit v,IBossFight fight)
     {
         const float dt=1f/60;
+        if(v.Line!=""){v.Step(dt,default,true);return;}
         clock+=dt;
         // It always has a potion left, so a practice fight shows many attacks.
         if(v.Hero.Hearts<=DrinkAt)v.Hero.ChangeHealth(9);
