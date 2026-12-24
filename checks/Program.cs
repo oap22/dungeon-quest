@@ -33,6 +33,7 @@ if(Environment.GetEnvironmentVariable("QUEST_FOES") is string foes){
 if(Environment.GetEnvironmentVariable("QUEST_GATHER") is {Length:>0} pool){NetSchool.Pool(pool);return;}
 if(Environment.GetEnvironmentVariable("QUEST_PUBLISH") is {Length:>0} runs){NetSchool.Publish(runs);return;}
 if(Environment.GetEnvironmentVariable("QUEST_DESIGN") is {Length:>0} design){NetSchool.Train(design);return;}
+if(Environment.GetEnvironmentVariable("QUEST_TRIAL") is {Length:>0} trials){foreach(string one in trials.Split(':'))Trials.Run(one);return;}
 if(Environment.GetEnvironmentVariable("QUEST_ONLY")=="designs"){DesignChecks.Run();return;}
 if(Environment.GetEnvironmentVariable("QUEST_TRAIN") is {Length:>0} weights){BossSchool.Train(weights);return;}
 if(Environment.GetEnvironmentVariable("QUEST_ARENA") is {Length:>0} arena){BossSchool.Arena(BossSchool.Pick(),int.Parse(arena));return;}

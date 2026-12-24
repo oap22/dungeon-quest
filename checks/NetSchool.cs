@@ -33,7 +33,7 @@ static class NetSchool
     internal sealed class Step { internal float[] Seen,Facts;internal int Output;internal float Harm=float.NaN; }
 
     /// <summary>Thinks with another brain and writes down everything.</summary>
-    sealed class Scribe(Brain brain,List<Step> notes,int outputs):Brain
+    internal sealed class Scribe(Brain brain,List<Step> notes,int outputs):Brain
     {
         internal override float[] Guess(float[] seen,bool[] allowed)=>brain.Guess(seen,allowed);
         internal override void Chose(int output,float[] seen){brain.Chose(output,seen);notes.Add(new(){Seen=seen,Output=output});}
