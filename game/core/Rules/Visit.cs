@@ -29,7 +29,7 @@ public sealed partial class Visit
         get {
             if(Locked)return "";
             if(AtForge)return "Forge";
-            if(Chamber!=null)return RoomPrompt is {Length:>0} room?room:LurePrompt;
+            if(Chamber!=null)return RoomPrompt is {Length:>0} room?room:LurePrompt is {Length:>0} bait?bait:SightNear();
             if(Under)return "";
             if(LastTarget() is {Length:>0} end)return end;
             string night=NightTarget();

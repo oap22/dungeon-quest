@@ -6,10 +6,15 @@ using System;
 /// <param name="Edge">What gathers along the walls.</param>
 internal sealed record HallStone(int Wall,int Floor,int Trim,int Light,string Face,string Ground,string Edge)
 {
+    // Below the first rooms the Foundry stops being a building.
+    internal static HallStone For(Visit visit)=>visit.Temple.Door!="mines"?For(visit.Temple.Door):For(visit.Progress.Area switch{
+        "mines/2" or "mines/3" or "mines/4"=>"flesh","mines/5" or "mines/6" or "mines/7"=>"night",_=>"mines"});
     internal static HallStone For(string door)=>door switch{
         "grove"=>new(0x5c4a38,0x3c4d43,0x7a7850,0x97d68a,"log","flag","root"),
         "thorncourt"=>new(0x47503f,0x45414d,0x85505f,0xb7d98a,"block","slab","thorn"),
         "mines"=>new(0x5e444a,0x493d45,0x8f6044,0xf58950,"brick","slab","rubble"),
+        "flesh"=>new(0x6e2f38,0x3a222b,0x8f6044,0xff7a58,"brick","slab",""),
+        "night"=>new(0x2a2140,0x2a2438,0x7a6078,0xa88cff,"brick","slab",""),
         "crucible"=>new(0x6b4038,0x453a41,0xa5603e,0xff8a48,"brick","plate","ember"),
         "undertow"=>new(0x365860,0x2c474e,0x6f9088,0x6cd1cc,"block","flag","weed"),
         "blackwake"=>new(0x57453d,0x55443b,0x8d8262,0x6cd1cc,"plank","plank","weed"),
@@ -31,7 +36,7 @@ internal sealed partial class RiverPaint
 
     internal RiverPaint Shell(Visit visit)
     {
-        var s=HallStone.For(visit.Temple.Door);
+        var s=HallStone.For(visit);
         var d=visit.Current;
         int dark=Shade(s.Wall,-62),cap=Shade(s.Wall,-44);
         Rect(View.Left,View.Top,View.Width,View.Height,dark);
@@ -61,6 +66,7 @@ internal sealed partial class RiverPaint
         // Near wall: only its lit lip and top are in view.
         Rect(L-22,B+1,R-L+44,1,Shade(s.Wall,-66));
         Rect(L-22,B+2,R-L+44,3,Shade(s.Trim,-22));Rect(L-22,B+2,R-L+44,1,Shade(s.Trim,24));
+        PaintBody(s,visit);
         // Shadow of the upper and left walls. A broken far edge keeps it soft.
         for(int x=L;x<=R;x++){
             int reach=13+(x/9*5+x/23*3)%4;
@@ -74,6 +80,8 @@ internal sealed partial class RiverPaint
         Door(s,visit,d.North,0);Door(s,visit,d.South,1);Door(s,visit,d.West,2);Door(s,visit,d.East,3);
         return this;
     }
+
+    partial void PaintBody(HallStone s,Visit visit);
 
     // Coping stones. A long wall is split across its length.
     void Cap(int x,int y,int w,int h,int c,bool upright)
@@ -359,7 +367,7 @@ internal sealed partial class RiverPaint
     void Door(HallStone s,Visit visit,string id,int side)
     {
         if(id=="")return;
-        if(visit.Hidden(id)){if(visit.Marked(id))OldMarks(side);else DryRoots(side);return;}
+        if(visit.Hidden(id)){if(visit.Temple.Door=="mines")return;if(visit.Marked(id))OldMarks(side);else DryRoots(side);return;}
         bool open=visit.PassageOpen(id),outside=id==visit.Temple.Door;
         int sill=Shade(s.Floor,20),frame=Shade(s.Trim,2),night=0x0d0d1a;
         int sun=outside?visit.Progress.Blessed?0xffe9b0:0x9fb6c4:s.Light;

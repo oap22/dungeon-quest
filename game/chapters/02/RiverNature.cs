@@ -123,7 +123,7 @@ internal sealed partial class RiverPaint
     }
 
     // Each column climbs in steps. A face turned left is lit, a face turned right is not.
-    void Cliffs(bool[] mask)
+    void Cliffs(bool[] mask,string area)
     {
         bool inside(int x,int y)=>x>=0 && y>=0 && x<width && y<height && mask[y*width+x];
         int c=dawn?0x857a80:blight?0x62566a:0x6c6170;
@@ -148,7 +148,8 @@ internal sealed partial class RiverPaint
                         tone=face-(rise<4?34:rise<9?16:0)+(rise>tall-ledge-3?-20:0)+(strata==0?-22:strata==1?9:0);
                         if(Lattice(x/3,tier*7+rise/9)>.93f)tone+=16;
                     }
-                    pixels[y*width+x]=Shade(c,tone+far);
+                    bool snow=tone>=20 && area=="pass";
+                    pixels[y*width+x]=snow?Shade(0xbccada,(tone>40?30:tone>22?6:-12)+far-(blight?22:0)):Shade(Cliff(area,x,y,c),tone+far);
                     solid[y*width+x]=true;
                 }
                 if(++rise>=tall){rise=0;tier++;}
@@ -157,7 +158,7 @@ internal sealed partial class RiverPaint
         // Pines hold on in small groups.
         for(int i=0;i<34;i++){
             int x=20+Next(width-40),y=40+Next(height);
-            if(!inside(x,y) || !inside(x,y-20) || !inside(x-14,y) || !inside(x+14,y) || Edge(x,y-46)>-18 || Noise(x,y,60)<-.1f)continue;
+            if(area=="mines" && y<250 || !inside(x,y) || !inside(x,y-20) || !inside(x-14,y) || !inside(x+14,y) || Edge(x,y-46)>-18 || Noise(x,y,60)<-.1f)continue;
             for(int j=0;j<3;j++){int a=x+j*13-13,b=y+j%2*7,h=30+Next(26);Stand(b,()=>Fir(a,b,h,-8));}
         }
         // Ore, dead scrub and loose blocks sit on the ledges.
