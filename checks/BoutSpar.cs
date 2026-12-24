@@ -9,7 +9,8 @@ sealed class BoutSpar
     const float Frame=1f/60,Seconds=60;
     readonly Random random;
     readonly BoutPlayer player;
-    readonly float reflex,habit,leap,slip;
+    readonly float reflex,habit,leap,slip,freeze;
+    readonly bool idle;
     readonly int side;
     readonly HashSet<Danger> met=new();
     float leapt,clock,blind;
@@ -22,13 +23,17 @@ sealed class BoutSpar
         habit=R(.5f,1);side=random.Next(2)*2-1;leap=R(.1f,.35f);slip=R(0,.15f);
         // Half of them make a short dash to their usual side before they look.
         reflex=random.Next(2)==0?0:R(.4f,1);
+        // Some stand still through a warning, and some never move. Without them a net learns to aim beside everybody.
+        idle=random.Next(8)==0;freeze=random.Next(4)==0?R(.3f,1):0;
     }
     (Vector2 Move,Vector2 Aim,bool Attack) Play(Visit v)
     {
+        if(idle)return default;
         clock+=Frame;
         var bout=(Bout)v.Challenge;
         foreach(var blow in bout.Blows)if(!blow.Landed && blow.Holds(v.Feet,20) && met.Add(blow)){
-            if(random.NextDouble()<slip)blind=clock+.6f;
+            if(random.NextDouble()<freeze)blind=clock+Math.Max(.6f,blow.Left+.1f);
+            else if(random.NextDouble()<slip)blind=clock+.6f;
             else if(random.NextDouble()<reflex){way=new(random.NextDouble()<habit?side:-side,0);leapt=clock+leap;}
         }
         if(clock<leapt)return (way,way,false);

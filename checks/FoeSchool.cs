@@ -11,10 +11,11 @@ using System.Threading.Tasks;
 sealed class FoeSparring
 {
     readonly Random random;
-    readonly float react,habit,shield,rush,slip,reach;
+    readonly float react,habit,shield,rush,slip,reach,freeze;
+    readonly bool idle;
     readonly int side;
     float lag,step;
-    bool seen,guards;
+    bool seen,guards,frozen;
     Vector2 way;
     internal FoeSparring(int seed)
     {
@@ -23,10 +24,13 @@ sealed class FoeSparring
         react=R(.1f,.42f);habit=R(.5f,1);side=random.Next(2)*2-1;
         shield=random.Next(3) switch{0=>0,1=>R(.2f,.8f),_=>1};
         rush=R(0,1);slip=R(0,.15f);reach=R(24,33);
+        // Some stand still through a warning, and some never move. Without them a net learns to aim beside everybody.
+        idle=random.Next(8)==0;freeze=random.Next(4)==0?R(.3f,1):0;
     }
     internal void Step(Visit v,Func<Vector2,bool> threat)
     {
         const float dt=1f/60;
+        if(idle){v.Step(dt,default,false);return;}
         var battle=v.Hero.Fight;
         var feet=v.Hero.Feet;
         var foe=battle.Foes.Where(f=>f.Life>0).OrderBy(f=>f.Below).ThenBy(f=>Vector2.Distance(f.Enemy,feet)).FirstOrDefault();
@@ -38,11 +42,13 @@ sealed class FoeSparring
             // It takes a moment to read a warning, and sometimes it is misread.
             lag=react+(random.NextDouble()<slip?.5f:0);
             guards=shot && random.NextDouble()<shield;
+            frozen=random.NextDouble()<freeze;
             var line=shot?battle.Shot.Direction:Encounter.Unit(gap);
             way=Wit.Across(line)*(random.NextDouble()<habit?side:-side);
             step=.34f;
         }
         seen=danger;
+        if(danger && frozen){v.Step(dt,default,false,aim:gap);return;}
         lag-=dt;
         if((danger || step>0 && step<.34f) && lag<=0){
             if(shot && guards){v.Step(dt,default,false,guard:true,aim:-battle.Shot.Direction);return;}
