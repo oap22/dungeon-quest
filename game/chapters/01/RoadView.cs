@@ -4,25 +4,7 @@ using System;
 // The famine: gold wheat with nothing in it, shut doors and an empty bowl on every step.
 public partial class Room
 {
-    // One stalk taller than the traveller. It bends towards the mill, and no wind moves it.
-    static void Stalk(Canvas g,int x,int y,int tall,float lean,int seed,float shade=0)
-    {
-        void Dot(int a,int b,string hex){g.SetPixel(a,b,Canvas.Ink(hex).Lerp(Canvas.Ink("2a2030"),shade));}
-        int At(int k)=>x+(int)MathF.Round(lean*MathF.Pow(k/(float)tall,1.8f));
-        for(int k=0;k<tall;k++)
-            Dot(At(k),y-k,k<tall/4?"5b4128":k<tall/2?"80602f":seed%3==0?"b98d3f":"a67c36");
-        if(seed%4==0)for(int k=0;k<9;k++)Dot(At(tall/2)-k/2-1,y-tall/2-k,"93713a");
-        int head=10+seed%4;
-        for(int k=0;k<head;k++){
-            int a=At(tall-head+k+2)+(lean>0?1:-1)*k/5,b=y-tall-k/2+head/2-(k-head/2);
-            int half=k==0 || k==head-1?0:1;
-            for(int i=-half;i<=half;i++)Dot(a+i,b,i<0?"ffe697":i==0?k%2==0?"eebb50":"d79d3b":"9d6b2b");
-            if(k%3==1){Dot(a+(lean>0?2:-2),b-1,"f3cd6c");}
-        }
-        int tip=At(tall)+(lean>0?2:-2);
-        for(int k=0;k<4;k++)Dot(tip+(lean>0?k/2:-k/2),y-tall-head/2-k,"f8dc8c");
-    }
-    void Bowl(Canvas g,int x,int y)
+    static void Bowl(Canvas g,int x,int y)
     {
         g.Contact(x+1,y+1,6,2,.45f);
         Dab(g,x-5,y-4,11,1,"2b1b20");Dab(g,x-5,y-3,11,2,"a9774a");Dab(g,x-4,y-1,9,1,"7a4f33");Dab(g,x-3,y,7,1,"4c2f25");
@@ -31,7 +13,7 @@ public partial class Room
     const int HouseTop=342,HouseFoot=507,HouseLeft=131,HouseWide=158;
     // The general store without its sign and lamp, for people who sell nothing.
     static bool LitGlass(Color c)=>c.R>.72f && c.G>.58f && c.B<.72f && c.R>c.B+.18f;
-    void Cottage(Canvas g,int x,int foot,bool blue)
+    void Cottage(Canvas g,int x,int foot,bool blue,bool lit)
     {
         var plate=new Canvas(art["meadow"]);
         g.CastBlock(x,foot,HouseWide,58,42,.4f);
@@ -42,7 +24,7 @@ public partial class Room
             if(j>=eave && u>=226)u=420-u;
             var c=plate.GetPixel(u,j);
             bool door=u is >=197 and <=224 && j is >=469 and <=499;
-            if(LitGlass(c))c=j>eave && u<180 && !blue?Canvas.Ink("7a6048"):Canvas.Ink("343a52");
+            if(LitGlass(c)){if(!lit)c=j>eave && u<180 && !blue?Canvas.Ink("7a6048"):Canvas.Ink("343a52");}
             else if(door && blue && c.R>c.B*1.12f)c=new Color(c.B*.75f,c.G*1.15f,Math.Min(1,c.R*1.55f));
             else if(!blue && j<eave){float grey=(c.R+c.G+c.B)/3;c=c.Lerp(new Color(grey*.92f,grey,grey*1.12f),.75f);}
             g.SetPixel(x+i,y,c);
@@ -52,8 +34,9 @@ public partial class Room
             if(i>=x && i<x+HouseWide)for(int j=0;j<5;j++)g.Tint(i,foot-HouseFoot+421+j,Canvas.Ink("14152c"),.5f-j*.09f);
         }
         Footing(g,x,foot,HouseWide,x+79);
-        Bowl(g,x+79+16,foot+3);
+        if(!lit)Bowl(g,x+79+16,foot+3);
     }
+    (bool Hungry,bool Garden,bool Whole) roadState;
     Canvas road,roadFront;
     const int Woods=430,Village1=1104;
     void PaintRoad()
@@ -83,18 +66,19 @@ public partial class Room
             if(i%17==0)Rock(g,x+5,y+2,3+i%3,2);
         }
         Puddle(g,612,244,24,6);Puddle(g,930,226,18,5);Puddle(g,1310,240,25,6);Puddle(g,266,250,16,4);
-        // The back field. Every row bends the same way: up the river.
+        // The back field. While it is empty, every row bends the same way: up the river.
+        int Lean(int s)=>roadState.Hungry?17+s%8:s%5-2;
         for(int y=52;y<=196;y+=6)for(int x=Woods+6+Hash(y,5)%9;x<w;x+=3+Hash(x,y)%2){
             if(x<Woods+60 && Hash(x,y+3)%60>x-Woods)continue;
             if(y>184 && (x is >722 and <756 || x>Village1-24))continue;
             if(y>150 && x>Village1-10)continue;
             int s=Hash(x*3,y);
-            Stalk(g,x,y+s%4,54+s%13,17+s%8,s,Math.Clamp((150-y)/420f,0,.25f));
+            Stalk(g,x,y+s%4,54+s%13,Lean(s),s,Math.Clamp((150-y)/420f,0,.25f));
         }
         for(int x=Woods+30;x<Village1-20;x+=2)if(x is <720 or >758)for(int j=0;j<5;j++)g.Tint(x+j%2,197+j,Canvas.Ink("2a1c20"),.45f-j*.08f);
         for(int y=334;y<424;y+=7)for(int x=Woods+40+Hash(y,6)%7;x<Village1-34;x+=3+Hash(x,y)%2){
             int s=Hash(x*3,y);
-            Stalk(roadFront,x,y+s%4,50+s%13,17+s%8,s,.1f);
+            Stalk(roadFront,x,y+s%4,50+s%13,Lean(s),s,.1f);
         }
         // Forest on both sides of the road.
         void Plant(Canvas target,int x,int y,float shade)
@@ -112,8 +96,9 @@ public partial class Room
         }
         for(int y=348;y<430;y+=22)for(int x=Hash(y,9)%30;x<Woods+34;x+=33+Hash(x,y)%14)
             Plant(roadFront,x,y+Hash(x,y)%8,.6f-.22f*Math.Clamp(x/(float)Woods,0,1));
-        Cottage(g,(int)Visit.NextDoor.X-79,203,false);
-        Cottage(g,(int)Visit.BlueDoor.X-79,203,true);
+        Cottage(g,(int)Visit.NextDoor.X-79,203,false,!roadState.Hungry);
+        if(roadState.Garden)Garden(g,(int)Visit.BlueDoor.X-79,203);
+        else Cottage(g,(int)Visit.BlueDoor.X-79,203,true,roadState.Whole);
         Washing(g);
         // The board at the edge of the village.
         int sx=1074,sy=196,wide=Width("WILLOWBROOK")+14;
@@ -143,7 +128,8 @@ public partial class Room
     }
     void DrawRoad()
     {
-        if(road==null)PaintRoad();
+        var state=(visit.Starving,visit.HouseLost,visit.Restored);
+        if(road==null || roadState!=state){roadState=state;PaintRoad();}
         frame.BlitRect(road,new(cx+View.Left,cy+View.Top,View.Width,View.Height),Canvas.Window.Position);
         // Water runs off the washing. Nobody takes it in.
         for(int i=0;i<9;i++){
@@ -151,12 +137,15 @@ public partial class Room
             int x=1295+i*6+(i>2?3:0);
             if(t<.7f)Box(x-cx,LineAt(x)+27+(int)(t*t*78)-cy,1,2,"b7d7dc");
         }
+        LeaningWheat();
+        RoadScarecrow();
         Doorway();
         bool behind=visit.Starving && visit.Feet.Y<Visit.FieldEdge.Y;
         if(behind)Hero();
         if(visit.Starving)RubbingFarmer((int)Visit.FieldEdge.X,(int)Visit.FieldEdge.Y);
         if(!behind)Hero();
         frame.BlendRect(roadFront,new(cx+View.Left,cy+View.Top,View.Width,View.Height),Canvas.Window.Position);
+        LeaningWheat(front:true);
         Evening();Corners();
         if(visit.Feet.X<Woods+90)frame.Vignette(.5f*Math.Clamp((Woods+90-visit.Feet.X)/220f,0,1));
         Sprinkle(false);
@@ -255,6 +244,7 @@ public partial class Room
         string way=visit.Speaker!="Stranger" && turned?"back":!close || Math.Abs(d.X)<Math.Abs(d.Y)?d.Y<0 && close?"back":"front":d.X<0?"west":"east";
         Hooded(x,y,way,close);
         before(381);GatePost(true);
+        before((int)Visit.Carving.Y);StagCarving((int)Visit.Carving.X,(int)Visit.Carving.Y);
         Outfall(530-cx,535-cy);
     }
     // The cloak from the inn, seen from four sides.
@@ -285,7 +275,7 @@ public partial class Room
         frame.Contact(x-cx,y-cy,13,4,.5f);
         Stamp(key,left,top,cell);
     }
-    /// <summary>The post from the title picture, with Corben's sign, the lantern, and what somebody left in the mud.</summary>
+    /// <summary>The post from the title picture, with the miller's sign, the lantern, and what somebody left in the mud.</summary>
     void LeaningPost(int x,int y)
     {
         x-=cx;y-=cy;
@@ -305,7 +295,9 @@ public partial class Room
         string first="CORBEN'S",second="MILL";
         int wide=Width(first)+10,sx=x-wide+1,sy=y-36;
         Box(sx,sy,wide,27,"24171a");Box(sx+1,sy+1,wide-2,25,"8d6244");Box(sx+1,sy+1,wide-2,1,"cf9a63");Box(sx+1,sy+13,wide-2,1,"6b4430");Box(sx+1,sy+24,wide-2,2,"5b3b2a");
-        Label(first,sx+5,sy+3);Label(second,sx+(wide-Width(second))/2,sy+15);
+        // After Aldren the paint is gone, and so is the name.
+        if(visit.NameLost)for(int k=0;k<7;k++)Box(sx+5+Hash(k,2)%(wide-18),sy+4+k*3,6+Hash(k,7)%9,1,k%2==0?"9c7050":"7a5239");
+        else{Label(first,sx+5,sy+3);Label(second,sx+(wide-Width(second))/2,sy+15);}
         if(!visit.SwordInMud)return;
         bool chosen=visit.Target=="Rusty sword";
         if(chosen){Stroke(x+17,y+3,x+13,y-21,7,"ffdd78");Oval(x+30,y-4,9,11,"ffdd78");}
@@ -322,28 +314,9 @@ public partial class Room
     void HungryFields(Canvas g)
     {
         // Lit glass and full shelves would tell the wrong story.
-        void Dark(int left,int top,int right,int bottom)
-        {
-            for(int y=top;y<bottom;y++)for(int x=left;x<right;x++)if(g.GetPixel(x,y) is {R:>.74f,G:>.5f,B:<.72f})g.SetPixel(x,y,Canvas.Ink("343a52"));
-        }
-        Dark(114,184,266,204);Dark(163,226,220,244);Dark(498,177,560,216);Dark(558,235,574,256);
-        // The bakery door is shut. In better times it stands open.
-        Dab(g,174,230,34,33,"1c1420");
-        for(int i=0;i<5;i++){Dab(g,175+i*7-(i>2?1:0),231,i==2?5:6,32,i%2==0?"6b4530":"77503a");Dab(g,175+i*7-(i>2?1:0),231,1,32,"94664a");}
-        foreach(int y in new[]{237,254}){Dab(g,174,y,34,3,"2c2433");Dab(g,174,y,34,1,"4a4256");}
-        Dab(g,202,247,2,2,"d8a24c");Dab(g,178,271,26,1,"6b6878");
-        foreach(var (x,wide) in new[]{(125,42),(221,34)}){
-            Dab(g,x,232,wide,20,"17121c");Dab(g,x,240,wide,1,"4a3430");Dab(g,x,251,wide,1,"5b3b30");
-            for(int i=0;i<wide;i+=7)Dab(g,x+i,232,1,20,"241b28");
-        }
+        ShutShops(g);
         // Every head bends to the gap where the mill road goes north.
-        for(int y=10;y<=140;y+=6)for(int x=-6+Hash(y,5)%5;x<902;x+=3+Hash(x,y)%2){
-            bool left=x<356,mine=left?x>286?y<136:y<54:x is >430 and <814 && y<134;
-            if(!mine || RiverDepth(x,y)>-12 || y>104 && x is >486 and <628)continue;
-            int s=Hash(x*3,y);
-            float lean=(left?1:-1)*(15+s%8);
-            Stalk(g,x,y+s%4,Math.Min(50+s%11,y+30),lean,s,.04f);
-        }
+        GreenWheat(-6,902,(x,y,s)=>Stalk(g,x,y+s%4,Math.Min(50+s%11,y+30),(x<356?1:-1)*(15+s%8),s,.04f));
         foreach(var (door,foot) in new[]{(193,276),(588,272),(210,511)})Bowl(g,door+17,foot+4);
     }
 }

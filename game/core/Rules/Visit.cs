@@ -44,7 +44,7 @@ public sealed partial class Visit
             if(InShop){
                 if(Feet.Y>=211 && Math.Abs(Feet.X-240)<27)return "Door";
                 if(Map==Place.Store && Near(240,StoreFront,25))return "Oswin";
-                if(Map==Place.Bakery && Near(202,BakeryFront,24))return "Nella";
+                if(Map==Place.Bakery && Near(202,BakeryFront,24))return BakerLost?"Bread":"Nella";
                 if(Map==Place.Apothecary && Near(214,MariFront,26))return "Mari";
             }
             if(Map==Place.Bridge){
@@ -56,7 +56,7 @@ public sealed partial class Visit
                 if(Near(585,273,36))return "Apothecary";
                 if(Near(190,272,26))return "Bakery";
                 if(Near(387,34,44))return "Mill road";
-                if(Near(340,110,29))return Starving?"Wheat":"Corn";
+                if(Near(340,110,29))return "Wheat";
                 if(AldrenFallen && Near(385,104))return "Farmer";
                 if(Near(431,122,31))return "Wheat";
                 if(!Progress.BridgeDown && Near(876,345,40))return "Drawbridge";
@@ -424,6 +424,7 @@ public sealed partial class Visit
             if(p.X>=240 && p.X<=282 && p.Y>=550)return;
             if(Starving && Contact(p,Offering))return;
             if(Math.Abs(p.X-Post.X)<9 && Math.Abs(p.Y-Post.Y)<7)return;
+            if(Math.Abs(p.X-Carving.X)<17 && Math.Abs(p.Y-Carving.Y)<8)return;
             // Nobody stands outside until the village can eat.
             if(AldrenFallen)foreach(var resident in residents)if(Contact(p,resident))return;
         }

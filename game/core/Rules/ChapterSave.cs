@@ -72,6 +72,9 @@ public sealed partial class Visit
         // Move legacy saves off the newly solid river chest.
         if(s?.Place==Place.Riverside && Math.Abs(s.X-RiverChest.X)<15 && Math.Abs(s.Y-RiverChest.Y)<12)
             s=s with {X=RiverBounds(new(s.X,s.Y)).X};
+        // The old carving on the green is solid too.
+        if(s?.Place==Place.Green && Math.Abs(s.X-Carving.X)<17 && Math.Abs(s.Y-Carving.Y)<8)
+            s=s with {Y=Carving.Y+8};
         // The drawbridge used to run north. Its deck and the water east of it are river now.
         if(s?.Place==Place.Green && s.X>820 && !Walkable(s.Place,new(s.X,s.Y)))
             s=s with {X=TownBank.X,Y=TownBank.Y};
