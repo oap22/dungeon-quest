@@ -53,6 +53,8 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
     internal double Used {get;init;}=.03;
     internal double MostSkilled {get;init;}=.4;
     internal double MostOrdinary {get;init;}=.85;
+    /// <summary>So much more of the fights against ordinary players gives a warning, not a failure.</summary>
+    const double MuchHarder=.1;
     /// <summary>The players of Prove. No training and no search may use them.</summary>
     internal const int People=1_100_000_000;
 
@@ -283,6 +285,13 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
                         var gain=Gain(some,other.Only(stops));
                         Console.WriteLine($"      over {rival}: {gain.Wins*100:+0.0;-0.0} +- {gain.WinsError*100:F1} points of wins, {gain.Hits:+0.00;-0.00} +- {gain.HitsError:F2} hits/min, {gain.Whole:+0.00;-0.00} +- {gain.WholeError:F2} hits a fight");
                         if(stops)continue;
+                        if(!skilled && rival!="random choices"){
+                            // The new move is for the skilled. For ordinary players the boss may stay as hard as it was, but not get easier.
+                            if(gain.Whole<-2*gain.WholeError)troubles.Add($"{name} hits less often in a whole fight than {rival}, {who} players who keep moving");
+                            if(gain.Wins<-2*gain.WinsError)troubles.Add($"{name} wins less often than {rival}, {who} players who keep moving");
+                            if(gain.Wins>MuchHarder)Console.WriteLine($"WARNING {name} wins {gain.Wins*100:F1} points more often than {rival} against ordinary players. That may be too hard for them: Owen decides");
+                            continue;
+                        }
                         // Wins are rare against a skilled player who moves, so the hits decide, and the wins may not fall.
                         if(gain.Hits<2*gain.HitsError)troubles.Add($"{name} does not hit more often than {rival}, {who} players who keep moving");
                         // An opening more makes the fight shorter, and then the pace goes up without one more hit.
@@ -305,6 +314,6 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
             foreach(var (name,rate) in forced)if(rate>(skilled?MostSkilled:MostOrdinary))troubles.Add($"{name} for ever wins {rate:P0}, {who}");
         }
         Require(troubles.Count==0,string.Join("; ",troubles));
-        Console.WriteLine($"PASS {Fair.Name} beats random choices and the boss before, uses every answer, and no answer wins by itself");
+        Console.WriteLine($"PASS {Fair.Name} beats random choices and the boss before, uses every answer"+(Environment.GetEnvironmentVariable("QUEST_FORCED")=="no"?". The forced answers were not asked":", and no answer wins by itself"));
     }
 }
