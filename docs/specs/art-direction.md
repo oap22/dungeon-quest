@@ -14,9 +14,9 @@ The traveller arrives in the rain as an ordinary person without armor. The first
 
 Owen selected camera study C (approximately 70° down from horizontal). Match the image by eye in 2D. The roof dominates the tavern, but the doorway, glowing steps and traveller’s facing direction remain clear. Preserve the open lane around the well, deep blue wet stones, warm pools of light and grounded silhouettes. This generated concept guides the artwork. Its pixel dimensions do not set the game’s native resolution.
 
-## Cosmic horror pass · first pieces, not yet approved
+## Cosmic horror pass · Everroot and Rowan approved, rules still open
 
-Owen asked on 2026-12-23 for a more Lovecraftian game with revamped assets and the same story. The rules below are Claude's proposal, tried on the Everroot and Rowan. They stay open until Owen rules on them.
+Owen asked on 2026-12-23 for a more Lovecraftian game with revamped assets and the same story. The rules below are Claude's proposal, tried on the Everroot and Rowan. Owen approved those two pieces on 2026-12-24. The rules stay open until Owen rules on them, and the hall below still needs Owen's review.
 
 1. **Familiar first, wrong second.** Keep the old silhouette and break one rule of nature in it. The Everroot is still a tree, but roots grow where the crown was, and eyes grow in the bark.
 2. **Gold and amber mean gameplay.** Amber marks ground that is about to hurt. Gold in a mouth means strike now. A corrupted body uses bone, bruise violet and one cold eye colour, and never amber.
@@ -26,6 +26,8 @@ Owen asked on 2026-12-23 for a more Lovecraftian game with revamped assets and t
 6. **People stay people.** Show the strain in posture, skin and one odd detail. Rowan must still look like someone who would help.
 
 Sources: [EverrootArt.cs](../../game/chapters/02/EverrootArt.cs) and sheet 17 of the [townsfolk](../art/townsfolk/town15/README.md). Cell sizes and foot points did not change.
+
+The Everroot's hall follows the same rules in [CrownHall.cs](../../game/chapters/02/CrownHall.cs). Eyes in the windows and walls follow the player, and they shut while his mouth is open. Veins stay close to the floor tone so amber lines stay clear. Once he is free the hall is a garden again. Walls, doors and warnings did not change.
 
 ## World framing and motion review
 
