@@ -80,7 +80,8 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
     /// <summary>A forbidden attack never begins, and the fight goes on without it.</summary>
     void Forbidden()
     {
-        foreach(string name in Attacks)foreach(int part in new[]{1,2,3}){
+        Together(Attacks.Length*3,n=>{
+            string name=Attacks[n/3];int part=n%3+1;
             var v=Door("sword",true);
             var t=(IBossFight)v.Challenge;
             t.Skip(part);
@@ -95,7 +96,8 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
                 if(first.LastAttack!="")used.Add(first.LastAttack);
             }
             Require(!used.Contains(name) && used.Count>0,$"{name} is forbidden in part {part}, but it does "+string.Join(", ",used));
-        }
+            return true;
+        });
     }
     /// <summary>What it learns goes into the save and stops at the cap.</summary>
     void Remembers()
@@ -111,16 +113,23 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
         v.Progress.Victories=v.Progress.Victories.Take(1).ToArray();
         Require(Visit.Resume(v.Save()).Progress.Grudges[mind.Plan.Name].Surprise.SequenceEqual(grudge.Surprise),"memory survives a save");
     }
+    /// <summary>Plays several fights at the same time, one on each core. Each fight has a visit of its own.</summary>
+    static T[] Together<T>(int count,Func<int,T> fight)
+    {
+        try{return Enumerable.Range(0,count).AsParallel().AsOrdered().WithMergeOptions(ParallelMergeOptions.FullyBuffered).Select(fight).ToArray();}
+        catch(AggregateException e){throw e.InnerExceptions[0];}
+    }
     internal void Run()
     {
         Forbidden();
         foreach(bool late in new[]{false,true})foreach(string weapon in Weapons){
             float total=0,longest=0,shortest=999,worst=0;
             const int fights=8;
-            for(int n=0;n<fights;n++){
+            foreach(var (seconds,lost,part) in Together(fights,n=>{
                 var v=Door(weapon,late);
                 v.Progress.Deaths=n;v.EnterHall();v.Hero.ChangeHealth(9);
-                var (seconds,lost,part)=Fight(v,Footwork.Careful);
+                return Fight(v,Footwork.Careful);
+            })){
                 Require(part==3 && seconds<240,$"a careful traveller with {weapon} does not finish: part {part} after {seconds:F0} s, late {late}");
                 total+=lost;longest=Math.Max(longest,seconds);shortest=Math.Min(shortest,seconds);worst=Math.Max(worst,lost);
             }
@@ -129,8 +138,8 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
             Require(shortest>Shortest,$"{weapon} wins after only {shortest:F0} s");
         }
         // Someone who walks and swings at random is hurt often, but only on marked ground.
-        float wounds=0;
-        foreach(bool late in new[]{false,true})for(int seed=0;seed<12;seed++){
+        float wounds=Together(24,n=>{
+            bool late=n>=12;int seed=n%12;
             var random=new Random(seed);
             var way=Vector2.Zero;int wait=0;
             var v=Door("sword",late);
@@ -139,8 +148,8 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
                 if(--wait<0){wait=random.Next(10,50);float a=random.Next(8)*MathF.PI/4;way=random.Next(4)==0?default:new(MathF.Cos(a),MathF.Sin(a));}
                 return new(way,random.Next(20)==0,false,way);
             },1+seed%3,60).Lost;
-            wounds+=lost/24;
-        }
+            return lost/24;
+        }).Sum();
         if(talk)Console.WriteLine($"wandering for a minute: {wounds:F1} hearts");
         Require(wounds>=Wander,"wandering costs only "+wounds);
         // Standing still is the worst idea of all.
