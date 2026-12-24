@@ -147,7 +147,7 @@ public partial class Room
         bossTrail=Math.Max(bossTrail,bossLife);
         float age=clock-bossAt,rise=1-MathF.Pow(1-Math.Clamp(age/.5f,0,1),3),fill=Math.Clamp((age-.35f)/.6f,0,1);
         int x=240-BossWidth/2,y=Foot(249)+(int)MathF.Round((1-rise)*21),wide=Width(name);
-        for(int b=0;b<12;b++)for(int a=0;a<wide+12;a++)
+        if(wide>0)for(int b=0;b<12;b++)for(int a=0;a<wide+12;a++)
             if(y-15+b<View.Bottom)frame.Tint(240-wide/2-6+a,y-15+b,Canvas.Ink("0d0a14"),.72f);
         Label(name,240-wide/2,y-13,"gold");
         Box(x-3,y,BossWidth+6,9,"130d1c");Box(x-2,y+1,BossWidth+4,7,"8a5a35");Box(x-2,y+1,BossWidth+4,1,"dca25c");
