@@ -14,6 +14,7 @@ public sealed partial class Visit
         float before=Hero.Hearts;
         Hero.Heal(Gear,2);
         if(Hero.Hearts==before)return;
+        if(Folk!=null)Learn(Habit.Heals,before/Hero.MaxHearts*2-1);
         Progress.Health=Hero.Hearts;
         if(Progress.ExtraFills>0)Progress.ExtraFills--;
         else Potion=false;
