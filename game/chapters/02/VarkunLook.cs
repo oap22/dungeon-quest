@@ -20,7 +20,7 @@ public partial class Room
         mill=null;titleActive=false;paused=false;
         int part=int.Parse(words[0]),every=60/int.Parse(words[1]);
         var foe=Array.Find(PracticeRoom.Foes,f=>f.Name=="Varkun");
-        var brain=new Follows(HeartTrial.Plan.First(HeartTrial.HeadTurn)+(part==1?0:part*2-1));
+        var brain=new Follows(HeartTrial.Plan.First(HeartTrial.HeadTurn)+(part-1)*2);
         visit=Visit.PracticeAt(new PracticeSetup{Weapon="sword",Shield="",Beaten=foe.Usual,Part=part-1},foe,new PracticeFight(brain,false,false){Kind=foe.Net.Name},null);
         visit.Progress.Deaths=words.Length>2?int.Parse(words[2]):0;
         clock=7;
@@ -39,7 +39,7 @@ public partial class Room
             clock+=dt;
             if(trial.Now==HeartTrial.Turn.Follow)longest=WarmSteps.Length(trial.Steps);
             var now=trial.Now;
-            if(now!=before && now is HeartTrial.Turn.Dive or HeartTrial.Turn.Bite or HeartTrial.Turn.Freeze){
+            if(now!=before && now is HeartTrial.Turn.Dive or HeartTrial.Turn.Squeeze or HeartTrial.Turn.Breathe){
                 // Only the attack that leads to it is of use.
                 while(kept.TryDequeue(out int old))File.Delete(Path.Combine(folder,$"film-{old:00000}.png"));
                 hurt=false;

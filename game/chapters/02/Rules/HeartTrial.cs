@@ -20,6 +20,8 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
     const float SparkSeconds=1.15f,PullSeconds=1.9f,GapeSeconds=2.6f,LateGapeSeconds=2.1f,FreezeSeconds=.6f;
     /// <summary>After he has followed the steps he lies there for this long, with a warm star in him. Then he draws back.</summary>
     internal const float LieSeconds=2,LateLieSeconds=1.8f,BackSeconds=.45f;
+    /// <summary>He lets go of a squeeze, or shuts his jaws, this soon when he is about to follow. Then nothing in him can be struck yet.</summary>
+    const float LetGoSeconds=.35f;
     const float PullSpeed=72,LatePullSpeed=80;
     /// <summary>How long it is dark when he drinks a star.</summary>
     const float DarkSeconds=.7f;
@@ -120,7 +122,7 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
     internal const int HeadTurn=0,HeadLane=1,HeadLead=2,HeadSide=3,HeadPause=4,HeadCorner=5,HeadAgain=6;
     /// <summary>Turn: two for each part. Lane: the way of a dive. Lead: at the feet, a step one way, or a step the other way.
     /// Side: which side of the ring closes. Pause: how long he waits, and so where in your rhythm he begins. Corner: where he hangs his head.
-    /// Again: after a dive, a bite or a cold breath that missed he lets go, or he follows the warm steps of the traveller.</summary>
+    /// Again: after a dive, a squeeze or a breath in that missed he shows a star at once, or he first follows the warm steps of the traveller.</summary>
     internal static readonly MindPlan Plan=new("Varkun","varkun",12,("Turn",6),("Lane",4),("Lead",3),("Side",3),("Pause",3),("Corner",2),("Again",2));
     static readonly string[] turns={"Dive","Tail","Squeeze","Bite","Breath","Cold"};
     /// <summary>The name of the follow-up, for the Cut Name.</summary>
@@ -342,7 +344,7 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
                 break;
             case Turn.Dive:Dive(hero,dt);break;
             case Turn.Tail or Turn.Bite:
-                if(falling<=0 && Falls.Count==0){if(Now==Turn.Bite && !harmed && Goes())Follow();else EndTurn();}
+                if(falling<=0 && Falls.Count==0)EndTurn();
                 break;
             case Turn.Squeeze:Squeeze(hero,dt);break;
             case Turn.Breathe:Breathe(hero,dt);break;
@@ -458,7 +460,8 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
     }
 
     // ---- In every part: the warm steps
-    /// <summary>He missed. Does he let go, or does he follow? He never follows twice, because this is asked only after his own attack.</summary>
+    /// <summary>One of the three attacks that end with an open star has missed. Does he lie open now, or does he follow first? So there is never an opening more or less.
+    /// He never follows twice, because this is asked only after his own attack.</summary>
     bool Goes()
     {
         if(Battle.Unseen || Battle.Banned(Following) || !walked.Enough || Next==null)return false;
@@ -625,11 +628,12 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
             if(hit){Hit(hero.Feet+Vector2.Normalize(hero.Feet-new Vector2(240,172))*20);harmed=true;}
             Mind.Note(Habit.Walls,MathF.Abs(hero.Feet.X-240)>130 || hero.Feet.Y>215?1:-1);
             Mind.Result(side,hit?1:0);
+            goes=!hit && Goes();
         }
         float gone=-Time;
-        bool tight=gone<Tight;
+        bool tight=gone<(goes?LetGoSeconds:Tight);
         Shut=Math.Clamp(Shut+(tight?dt/.14f:-dt/LooseSeconds),0,1);
-        if(tight && Shut==1 && star!=null){
+        if(tight && Shut==1 && star!=null && !goes){
             Span<float> shut=stackalloc float[4];
             shut[Side]=1;
             var at=HeartRing.At(star.Turn,shut);
@@ -637,7 +641,7 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
             star.At=star.Body.Enemy=at;
             if(!tapped && gone>1 && Late && row==1 && !Battle.Banned("Bite")){tapped=true;Battle.Used("Bite");Drop(true);}
         }else Cool();
-        if(!tight && Shut==0 && Falls.Count==0)EndTurn();
+        if(!tight && Shut==0 && Falls.Count==0){if(goes)Follow();else EndTurn();}
     }
 
     // ---- Part 3: the breath
@@ -654,9 +658,11 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
             Mind.Note(Habit.Distance,Vector2.Distance(hero.Feet,mouth)/80-1);
             Mind.Note(Habit.Walls,HeartRing.Shade(hero.Feet,mouth)?1:-1);
             Mind.Result(corner,hit?1:0);corner=null;
-            if(Next is {} one)Show(one,mouth);
+            goes=!hit && Goes();
+            if(!goes && Next is {} one)Show(one,mouth);
         }
-        if(-Time>=Gape)EndTurn();
+        if(goes){if(-Time>=LetGoSeconds)Follow();}
+        else if(-Time>=Gape)EndTurn();
     }
     void Freeze(StreetRun hero)
     {
@@ -666,7 +672,7 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
         Mind.Note(Habit.Walls,HeartRing.Shade(hero.Feet,Mouth)?1:-1);
         Mind.Result(lead,harmed?1:0);Mind.Result(corner,harmed?1:0);
         lead=corner=null;
-        if(!harmed && Goes())Follow();else EndTurn();
+        EndTurn();
     }
 
     void Finish()

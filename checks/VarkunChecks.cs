@@ -25,8 +25,7 @@ static class VarkunChecks
         var t=(HeartTrial)fight;
         return t.Now switch{
             HeartTrial.Turn.Follow=>new(t.Trail,true,t.Time<=0),
-            HeartTrial.Turn.Dive or HeartTrial.Turn.Freeze=>new(t.Attack,false,t.Time<=0),
-            HeartTrial.Turn.Bite when t.Falls.Count>0=>new(t.Falls[^1],false,t.Falls[^1].Down),
+            HeartTrial.Turn.Dive or HeartTrial.Turn.Squeeze or HeartTrial.Turn.Breathe=>new(t.Attack,false,t.Time<=0),
             _=>null};
     }
     static void Require(bool ok,string message){if(!ok)throw new Exception("Varkun check: "+message);}
@@ -47,7 +46,7 @@ static class VarkunChecks
             t.Skip(job.Part);t.Mind.Brain=new Bent(again+job.Answer,lead+job.Bend);
             int follows=0,open=0,struck=0;
             float began=0,set=0;
-            bool hurt=false;
+            bool hurt=false,opened=false;
             for(int i=0;i<60*150 && t.Alive;i++){
                 float before=v.Hero.Hearts,time=t.Time,life=t.Life;
                 var was=t.Now;var line=t.Steps;
@@ -58,10 +57,13 @@ static class VarkunChecks
                 v.Hero.ChangeHealth(9);
                 bool harmed=hurt||hit;
                 hurt=t.Now==was && harmed;
+                // The opening comes after the steps and not twice.
+                if(t.Now!=HeartTrial.Turn.Follow)opened=(t.Now==was && opened)||t.Target!=null;
                 if(t.Now!=HeartTrial.Turn.Follow){Require(was!=HeartTrial.Turn.Follow || t.Now is HeartTrial.Turn.Rest or HeartTrial.Turn.Dark or HeartTrial.Turn.Look,"after the steps he rests, and does not "+t.Now);continue;}
                 if(was!=HeartTrial.Turn.Follow){
                     follows++;began=i;set=0;
-                    Require(was is HeartTrial.Turn.Dive or HeartTrial.Turn.Bite or HeartTrial.Turn.Freeze && !harmed,"he follows only after an attack of his own that missed, not after "+was);
+                    Require(!opened,"a star was open already in "+was+", so the steps would give him a second opening");opened=false;
+                    Require(was is HeartTrial.Turn.Dive or HeartTrial.Turn.Squeeze or HeartTrial.Turn.Breathe && !harmed,"he follows only after an attack of his own that missed, not after "+was);
                     continue;
                 }
                 if(t.Time>0){

@@ -91,9 +91,10 @@ Rules: `HollowTrial.cs` and `WoodenCopy.cs` in `game/chapters/02/Rules`. He choo
 
 Rules: `HeartTrial.cs` in `game/chapters/02/Rules`; the ground is in `HeartRing.cs`. He chooses seven things: his next turn, which lane he dives through, how far ahead of the player he aims, which side of the ring closes, how long he waits in the dark, and which corner his head comes from. A hit scores +1, a miss 0.
 
-After a dive, the last bite or a cold breath that missed, he answers a seventh question: let go, or follow the warm steps (`Again`). Then the player's own footprints burn, and he strikes along them. `WarmSteps.cs` holds the line. Letting go scores 0, following scores its own hit. `Lead` says how his jaws end: straight on, or bent to the left or right of the walk.
+After a dive, a squeeze or a breath in that missed, he answers a seventh question: lie open at once, or first follow the warm steps (`Again`). Then the player's own footprints burn, and he strikes along them. `WarmSteps.cs` holds the line. Lying open at once scores 0, following scores its own hit. `Lead` says how his jaws end: straight on, or bent to the left or right of the walk.
 
 - The warning is as long as for his other attacks. The ground stands still for the last 0.85 s, and a straight walk of at most 46 pixels leads off it.
+- Each of these three attacks ends with an open star. If he follows, that star opens after the steps and not before, so there are as many openings as without the move. A first version followed bites and cold breaths, which gave the player extra openings: he hit more often in a minute, but won no more fights against ordinary players.
 - He never follows twice, and never after a hit. Afterwards he lies on the steps with a warm star in his neck for 2 s (1.8 s late in the story).
 - The question comes only when ten steps of 6 pixels are on the floor. Whoever walks back on their own steps makes the way shorter.
 - `QUEST_LOOK="outdir varkun PART RATE"` draws it.
