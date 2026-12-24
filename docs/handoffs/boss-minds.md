@@ -125,8 +125,11 @@ A boss may answer a miss with one follow-up. Azhar was the first: after a cut th
 
 1. Put the new question at the end of its `MindPlan`, so that older saves keep their lessons (`Grudge.Grow`).
 2. Before you change anything, copy the last level of its best net to `checks/before/<boss>.json`. That is "the boss before".
-3. Make a `BossSuite` in the boss's own checks and add it to `BossSuite.All`. It needs the boss's `BossFair`, a function that reads the running combination, and the outputs for "go on" and "stop". `AzharChecks.Suite` is the example.
+3. Make a static field `Suite` of type `BossSuite` in the boss's own checks. The suite finds it by that name. It needs the boss's `BossFair`, a function that reads the running combination, and the outputs for "go on" and "stop". `AzharChecks.Suite` is the example.
+   If one blow of the traveller ends the opening, also give `Life`. Varkun is the example.
 4. Break each rule once on purpose and see that the suite fails: a third blow, a short warning, ground that moves late, a follow-up after a hit, no opening.
+
+A move that does not follow a miss brings its own fairness checks (`Fairly`) for the same things: the full warning, still ground, an end and an opening. A boss whose net has no "stop" answer brings a `Switch` that turns the new move off for "the boss before". Aldren is the example. No other boss may use them.
 
 | Command | What it asks | Time |
 | --- | --- | --- |

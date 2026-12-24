@@ -15,7 +15,7 @@ static class YlvaraChecks
         var lake=(LakeTrial)t;
         if(lake.Slide is {Shown:true} slide)return new(slide,true,slide.Down);
         return lake.Blows.Count>0 && lake.Blows[^1] is {Shown:true} blow?new(blow,false,blow.Down):null;
-    }){Go=LakeTrial.Plan.First(LakeTrial.HeadAfter)+1,Stop=LakeTrial.Plan.First(LakeTrial.HeadAfter),Parts=new[]{1,3},Spent=t=>((LakeTrial)t).Driven};
+    }){Go=LakeTrial.Plan.First(LakeTrial.HeadAfter)+1,Stop=LakeTrial.Plan.First(LakeTrial.HeadAfter),Parts=new[]{1,3},Life=t=>((LakeTrial)t).LifeLeft};
     static void Require(bool ok,string message){if(!ok)throw new Exception("Ylvara check: "+message);}
     /// <summary>Plays the second part until the snow hangs still, then puts the traveller on this ground and waits for the wind.</summary>
     static float Wind(Vector2 feet,bool fire)
@@ -84,9 +84,16 @@ static class YlvaraChecks
             var spar=new BossSpar(player*31+part);
             var slid=new System.Collections.Generic.HashSet<object>();
             LakeTrial.Slip last=null;
+            float open=-1;
             for(int i=0;i<60*45 && t.Alive && t.Part==part;i++){
                 spar.Step(v,t);
                 v.Hero.ChangeHealth(9);
+                // One blow does not end the opening. Only the harm of a whole opening does.
+                if(open>=0){
+                    if(t.Target!=null)open+=1/60f;
+                    else{Require(open>=1.5f || t.Driven,$"only {open:F2} s to strike after a slide in part {part}");open=-1;}
+                }
+                if(t.Slide is {Down:true} && last is {} done && done==t.Slide && open<0 && t.Target!=null)open=0;
                 if(t.Slide is not {} one || !t.Alive)continue;
                 if(one!=last){
                     Require(!one.From.Hit && slid.Add(one.From),"a hand that slid does not slide again");

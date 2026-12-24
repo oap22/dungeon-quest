@@ -19,14 +19,17 @@ static class YlvaraClimb
         public override string ToString()=>FormattableString.Invariant($"wins {Wins*100,5:F1} +- {Error*100:F1}  {Pace,5:F2} hits/min  {Turns,5:F1} turns/min  {Harm:F2} harm a turn  {Seconds,4:F0} s");
     }
     /// <summary>Four fights with each player. The error is the spread between players, not between fights, because the fights of one player are alike.</summary>
-    internal static Row Measure(Brain brain,int first,int people,float skill,bool random=false,bool lessons=true)
+    /// <param name="moving">Only players who never stop for long, or only those who do. One in six stops, and she wins most of those fights, whatever she chooses.</param>
+    internal static Row Measure(Brain brain,int first,int people,float skill,bool random=false,bool lessons=true,bool moving=true)
     {
+        var who=Enumerable.Range(first,people*(moving?2:12)).Where(k=>new BossSpar(k,false,skill).Halt==float.MaxValue==moving).Take(people).ToArray();
+        people=who.Length;
         var pupil=BossSchool.Pupils["ylvara"];
         var bouts=new BossSchool.Bout[people][];
         var turns=new (int Count,float Harm)[people];
         Parallel.For(0,people,k=>{
             // A sink makes the school start some fights late, so parts is off.
-            bouts[k]=BossSchool.Meet(pupil,brain,first+k,4,m=>{m.Asleep=!lessons;m.Curiosity=random?1:0;},(move,harm)=>{
+            bouts[k]=BossSchool.Meet(pupil,brain,who[k],4,m=>{m.Asleep=!lessons;m.Curiosity=random?1:0;},(move,harm)=>{
                 if(move.Head==LakeTrial.HeadTurn){turns[k].Count++;turns[k].Harm+=harm;}
             },parts:false,skill:skill,real:true);
         });
@@ -84,9 +87,11 @@ static class YlvaraClimb
         int first=Environment.GetEnvironmentVariable("QUEST_FINAL")!=null?990_000_000:910_000_000;
         var plan=LakeTrial.Plan;
         if(words[0]=="where"){foreach(int skill in new[]{0,1})Where(first,people,skill);return;}
+        bool stops=Environment.GetEnvironmentVariable("QUEST_STOPS")!=null;
         void Show(string name,Brain brain,bool random=false,bool lessons=true)
         {
             foreach(int skill in new[]{0,1})Console.WriteLine($"{name,-22} {(skill==0?"ordinary":"skilled ")} {Measure(brain,first,people,skill,random,lessons)}");
+            if(stops)foreach(int skill in new[]{0,1})Console.WriteLine($"{name,-22} {(skill==0?"ordinary":"skilled ")} who stop {Measure(brain,first,people/4,skill,random,lessons,false)}");
         }
         var blank=new Dense(new Mind(plan.Inputs,8,plan.Outputs));
         Show("random",blank,true,false);
