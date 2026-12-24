@@ -7,6 +7,7 @@ static partial class Bestiary
     internal const int Gallop=20,Rear=30,Stunned=40,Scrape=50,Bow=60;
     static void Grove()
     {
+        Add("Strawman",100,92,13,Strawman);
         Add("Aldren",164,136,30,(c,p)=>Deer(c,p,false));
         Add("Aldren Free",164,136,30,(c,p)=>Deer(c,p,true));
     }

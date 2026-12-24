@@ -33,6 +33,10 @@ public partial class Room
                 continue;
             }
             bool wing=fight.Gallery, boss=fight.IsBoss(foe);
+            if(visit.Map==Visit.Place.Riverside && !wing){
+                (cx,cy)=(ox,oy);MillRoadFoe(foe);cx=cy=0;
+                continue;
+            }
             bool small=wing && visit.Map==Visit.Place.Riverside;
             string id=small?"riverwing":wing?"gloamwing":boss?"mudbell":"crab";
             int size=small?48:wing||boss?80:52;

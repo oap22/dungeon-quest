@@ -374,15 +374,15 @@ public partial class Room
         g.Contact(x+1,y+5,7,2,.45f);
         Dab(g,x-2,y-48,5,53,"4a2c25");Dab(g,x-1,y-48,1,53,"8a5a3c");
         Dab(g,x-24,y-37,49,4,"553125");Dab(g,x-24,y-37,49,1,"9a6842");
-        // A patched coat with a lit shoulder and ragged hem.
-        Dab(g,x-17,y-37,34,9,"3d1f2c");Dab(g,x-16,y-36,32,6,"823a35");Dab(g,x-16,y-36,18,2,"b4583f");
+        // The coat that the strawmen wear, with a lit shoulder and ragged hem.
+        Dab(g,x-17,y-37,34,9,"2a1f36");Dab(g,x-16,y-36,32,6,"5f4a6e");Dab(g,x-16,y-36,18,2,"a48bb0");
         for(int i=-11;i<=11;i++){
             int hem=16+Hash(i,91)%7;
-            Dab(g,x+i,y-32,1,hem,i is -11 or 11?"3d1f2c":i<-4?"a34a38":i<5?"8a3d35":"682c30");
+            Dab(g,x+i,y-32,1,hem,i is -11 or 11?"2a1f36":i<-4?"7b628c":i<5?"5f4a6e":"43334f");
             if(i%4==0)Dab(g,x+i,y-32+hem,1,4,"eab458");
         }
-        Dab(g,x-1,y-31,1,17,"4d2432");
-        Dab(g,x-8,y-25,6,6,"4f6a68");Dab(g,x-8,y-25,6,1,"7b9890");
+        Dab(g,x-1,y-31,1,17,"2a1f36");
+        Dab(g,x-8,y-25,6,6,"4d6034");Dab(g,x-8,y-25,6,1,"93a862");
         for(int i=0;i<3;i++)Dab(g,x+1,y-29+i*5,2,2,"fbd687");
         for(int i=0;i<4;i++){
             Dab(g,x-28-i%2*2,y-38+i*2,6,1,i%2==0?"f3cc6a":"b98635");
@@ -391,9 +391,9 @@ public partial class Room
         Dab(g,x-8,y-52,17,16,"4b2c28");Dab(g,x-7,y-51,15,14,"b57f45");Dab(g,x-7,y-51,10,13,"d9a65b");
         Dab(g,x-4,y-46,2,3,"33202b");Dab(g,x+3,y-46,2,3,"33202b");
         for(int i=0;i<4;i++)Dab(g,x-4+i*2,y-41+i%2,2,1,"583228");
-        Dab(g,x-9,y-38,18,3,"bc5938");
+        Dab(g,x-9,y-38,18,3,"d3a044");
         Dab(g,x-12,y-54,25,4,"3a2329");Dab(g,x-11,y-54,23,2,"9a6440");Dab(g,x-6,y-60,13,7,"6b4231");Dab(g,x-5,y-60,7,3,"b27b4c");
-        Dab(g,x-6,y-55,13,1,"a63f38");
+        Dab(g,x-6,y-55,13,1,"3a2329");
     }
 
     void DrawRiver()
