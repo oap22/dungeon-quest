@@ -10,7 +10,8 @@ using System.Numerics;
 /// <param name="Brain">The net to fight. Null keeps the one that the game uses.</param>
 /// <param name="Guesses">The foe picks at random, as before any training.</param>
 /// <param name="Learns">The foe notes habits and takes lessons, as in the story.</param>
-internal sealed record PracticeFight(Brain Brain,bool Guesses,bool Learns)
+/// <param name="Gifts">The blessings to carry. Null carries the last ones won, as in the story.</param>
+internal sealed record PracticeFight(Brain Brain,bool Guesses,bool Learns,Gift? Gifts=null)
 {
     /// <summary>The traveller has fallen. The practice room takes over from the story here.</summary>
     internal bool Fell;
@@ -44,6 +45,9 @@ internal sealed record PracticeSetup
     public int Beaten {get;init;}=1;
     /// <summary>0 is everyone.</summary>
     public int Crowd {get;init;}
+    /// <summary>StoryGifts, "" for none, or the name of a blessing. The second one needs a first.</summary>
+    public string Blessing {get;init;}=PracticeRoom.StoryGifts;
+    public string Second {get;init;}="";
     public string Weapon {get;init;}="sword";
     public string Shield {get;init;}="shield";
     public int Potions {get;init;}=1;
@@ -63,6 +67,9 @@ internal static class PracticeRoom
 {
     /// <summary>The model that the story uses, and the level that picks at random.</summary>
     internal const string GameNet="In the game now",Untrained="Untrained";
+    internal const string StoryGifts="The last two won";
+    internal static readonly string[] Blessings=Visit.Blessings.Select(b=>b.Name).ToArray();
+    static Gift Named(string name)=>Array.Find(Visit.Blessings,b=>b.Name==name)?.Gift ?? Gift.None;
     internal const string Guardians="Guardians",Champions="Champions",Small="Small foes",Roads="Roads";
     internal static readonly string[] Groups={Guardians,Champions,Small,Roads};
     internal static readonly string[] Shields={"","rusty-shield","buckler","shield","greatshield","sunmirror"};
@@ -84,7 +91,9 @@ internal static class PracticeRoom
         var foe=Find(s.Foe);
         bool blade=Array.IndexOf(Inventory.Weapons,s.Weapon)>=0;
         string weapon=blade?s.Weapon:foe.Weapon;
-        return s with {Foe=foe.Id,Model=s.Model ?? GameNet,Level=s.Level ?? "Full",Part=Math.Clamp(s.Part,0,foe.Parts.Length-1),Beaten=Math.Clamp(s.Beaten,0,foe.Most),
+        string first=s.Blessing==StoryGifts || Array.IndexOf(Blessings,s.Blessing)>=0?s.Blessing:s.Blessing==""?"":StoryGifts;
+        return s with {Blessing=first,Second=Named(first)==Gift.None || s.Second==first || Array.IndexOf(Blessings,s.Second)<0?"":s.Second,
+            Foe=foe.Id,Model=s.Model ?? GameNet,Level=s.Level ?? "Full",Part=Math.Clamp(s.Part,0,foe.Parts.Length-1),Beaten=Math.Clamp(s.Beaten,0,foe.Most),
             Crowd=foe.Crowd<2 || s.Crowd<1 || s.Crowd>=foe.Crowd?0:s.Crowd,Weapon=weapon,
             Shield=Inventory.TwoHanded(weapon) || Array.IndexOf(Shields,s.Shield)<0?"":s.Shield,Potions=Math.Clamp(s.Potions,0,MostPotions)};
     }
@@ -103,7 +112,8 @@ internal static class PracticeRoom
         setup=Fit(setup);
         var foe=Find(setup.Foe);
         brain=brain?.Fresh();
-        var fight=new PracticeFight(brain,setup.Level==Untrained,setup.Learns);
+        var fight=new PracticeFight(brain,setup.Level==Untrained,setup.Learns,
+            setup.Blessing==StoryGifts?null:Named(setup.Blessing)|Named(setup.Second));
         return Visit.PracticeAt(setup,foe,fight,p=>{
             if(memory==null)return;
             p.Deaths=memory.Fights;

@@ -58,6 +58,11 @@ static class PracticeChecks
             var v=PracticeRoom.Start(new(){Weapon=weapon,Shield=shield,Potions=PracticeRoom.MostPotions});
             Require(v.Gear.Valid() && v.Gear.Item(Inventory.WeaponSlot)==weapon && v.Filled==PracticeRoom.MostPotions,weapon+" with "+shield);
         }
+        // Any one or two blessings, none, or the last two won.
+        Gift Carries(PracticeSetup setup){var v=PracticeRoom.Start(setup);v.Step(1f/60,default,false);return v.Hero.Gifts.Carried;}
+        foreach(var one in Visit.Blessings)foreach(var two in Visit.Blessings)
+            Require(Carries(new(){Blessing=one.Name,Second=two.Name})==(one.Gift|two.Gift),one.Name+" with "+two.Name);
+        Require(Carries(new(){Blessing="",Beaten=6})==Gift.None && Carries(new(){Beaten=1})==Gift.HeldDoor,"no blessings, or those of the story");
         for(int part=0;part<3;part++)Require(((RiverTrial)PracticeRoom.Start(new(){Part=part}).Challenge).Phase==part,"the Everroot starts at part "+(part+1));
         Remembers();
         Console.WriteLine($"PASS practice room: {foes.Length} fights start, hurt and end");
