@@ -182,7 +182,8 @@ public sealed partial class Visit
             int usual=Array.IndexOf(StoryOrder,hall.Guardian) is >=0 and var place?place:chapter switch{<=2=>1,3=>3,4=>6,_=>7};
             string name=PracticeRoom.Names.GetValueOrDefault(hall.Enemy,hall.Enemy);
             list.Add(draft with {Group=guardian?PracticeRoom.Guardians:leader?PracticeRoom.Champions:PracticeRoom.Small,
-                Name=leader?name:$"{name} ({hall.Name})",Net=PracticeRoom.Learners.GetValueOrDefault(hall.Enemy) ?? PracticeRoom.In(v.Hero.Fight),
+                Name=leader?name:$"{name} ({hall.Name})",// The creatures of the hidden dungeons borrow old names, but they have no net.
+                Net=v.Challenge is SecretTrial?null:PracticeRoom.Learners.GetValueOrDefault(hall.Enemy) ?? PracticeRoom.In(v.Hero.Fight),
                 Crowd=v.Challenge.Crowd?v.Hero.Fight.Foes.Length:1,
                 Parts=leader?v.Challenge.Parts:PracticeRoom.Thirds[..1],Usual=usual,Most=hall.Guardian!=""?6:7,Weapon=v.Challenge.Needs});
         }
