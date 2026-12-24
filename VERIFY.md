@@ -104,11 +104,11 @@ The repo is public. Commit your work, then run this before each push:
 
 ```sh
 git fetch origin main
-git diff origin/main...HEAD | grep -nEi '^\+.*(/Users/[a-z]|/home/[a-z]|BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[a-z0-9]{20}|github_pat_|sk-[a-z0-9-]{20}|AKIA[0-9A-Z]{16}|(password|secret|token|api_?key) *[=:]|[a-z0-9._-]+@[a-z0-9-]+\.[a-z]|192\.168\.|\b10\.[0-9]+\.[0-9]+\.[0-9]+)'
+git diff origin/main...HEAD | command grep -nEi '^\+.*(/Users/[a-z]|/home/[a-z]|BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[a-z0-9]{20}|github_pat_|sk-[a-z0-9-]{20}|AKIA[0-9A-Z]{16}|(password|secret|token|api_?key) *[=:]|[a-z0-9._-]+@[a-z0-9-]+\.[a-z]|192\.168\.|\b10\.[0-9]+\.[0-9]+\.[0-9]+)'
 git diff --stat origin/main...HEAD
 ```
 
-Pass: the scan prints nothing, or you read each line it prints and it is harmless. This scan's own line will match when this file changes. Read the file list too. No saves, recordings, logs or stray pictures should be in it.
+Pass: the scan prints nothing, or you read each line it prints and it is harmless. An error is not a pass. `command grep` skips shell functions that replace `grep` in some cloud sessions. This scan's own line will match when this file changes. Read the file list too. No saves, recordings, logs or stray pictures should be in it.
 
 The scan can miss things. Read your own diff for machine names, private links and story twists.
 
