@@ -230,7 +230,7 @@ internal partial class Stonework
             }
             if(tall<8)continue;
             Rect(a-10,b-tall-1,20,tall+2,Ink);
-            bool open=dawn || (a+floor*7)%5==0;
+            bool open=dawn || !dark && (a+floor*7)%5==0;
             if(open){
                 Rect(a-8,b-tall+1,16,tall-2,0xf0b05c);Rect(a-8,b-tall+1,16,3,0x9d5a3c);Rect(a-8,b-3,16,2,0xffdf97);
                 Rect(a-1,b-tall,2,tall,Joint);Rect(a-8,b-tall/2,16,1,Joint);
