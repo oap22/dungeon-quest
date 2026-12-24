@@ -7,7 +7,7 @@ internal partial class Stonework
 {
     internal static readonly int[] Portraits={20,90,160,390,460};
     /// <summary>The pictures on the back wall. Eyes and the newest painting are drawn live.</summary>
-    void Pictures(bool gallery)
+    partial void Pictures(bool gallery)
     {
         int[] coats={0x8c2a48,0x7a2c44,0x5d3a6a,0x41578a,0x6d4e42};
         for(int i=0;i<Portraits.Length;i++)Picture(Portraits[i],gallery?i:i+2,coats[(gallery?i:i+2)%5]);
@@ -41,7 +41,7 @@ internal partial class Stonework
         }
     }
     /// <summary>There is no floor in the middle of the Observatory. There is a sky.</summary>
-    void SkyBelow()
+    partial void SkyBelow()
     {
         for(int y=T+18;y<B-12;y++)for(int x=L+90;x<Rt-90;x++){
             double u=(x-240)/160d,v=(y-146)/108d,far=u*u+v*v;
@@ -59,7 +59,7 @@ internal partial class Stonework
         Ellipse(240,146,161,109,Tone(Brass,-30),2);Ellipse(240,146,158,106,Ink,2);
     }
     /// <summary>Under his throne there is nothing at all.</summary>
-    void NoFloor()
+    partial void NoFloor()
     {
         Disc(240,30,55,16,Tone(0x3f3a5c,34));Disc(240,31,53,15,Ink);Disc(240,32,50,13,0x07060f);
         for(int i=0;i<13;i++){double a=i*Math.Tau/13+.2;int x=240+(int)(53*Math.Sin(a)),y=30+(int)(15*Math.Cos(a));Line(x,y,x+(int)(12*Math.Sin(a))+R(5)-2,y+(int)(6*Math.Cos(a)),Ink,2);}

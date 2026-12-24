@@ -32,6 +32,10 @@ public partial class Room
 
 internal partial class Stonework
 {
+    // The castle of chapter 5 draws these. Without it, the hall stays plain.
+    partial void Pictures(bool gallery);
+    partial void SkyBelow();
+    partial void NoFloor();
     internal static readonly (int X,int Y)[] Sconces={(-27,24),(-27,200),(507,24),(507,200)};
     internal static Canvas Hall(Visit visit,bool unlit=false)
     {
