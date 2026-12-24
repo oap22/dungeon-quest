@@ -11,6 +11,8 @@ using V=System.Numerics.Vector2;
 // (FirstDream SecondDream Six Seven), Lowering, Night, Rest, Letter, Drawing or Credits. Add ! to start the hall's fight.
 // A gift is coin, heart or an item id, shown as the player receives it.
 // "hudfilm PLACE" draws the HUD in motion: the boss appears, takes a hit, then the player is hurt and heals.
+// "bout HALL Move:part ..." lets a practice player fight there and draws the first moment of each move, such as Roll:0.5.
+// "bout HALL film:from:to:rate" draws every frame of that time.
 // QUEST_LOOK_SAVE names the save that supplies story progress.
 public partial class Room
 {
@@ -21,6 +23,7 @@ public partial class Room
         if(words[1]=="roster"){visit=Visit.Resume(save);Roster(words[0]);GetTree().Quit();return;}
         if(words[1]=="wardrobe"){Wardrobe(words[0]);GetTree().Quit();return;}
         if(words[1] is "arms" or "armsfilm"){ArmsLook(words[0],words[1]=="armsfilm",words[2..]);GetTree().Quit();return;}
+        if(words[1]=="bout"){BoutLook(words[0],save,words[2],words[3..]);GetTree().Quit();return;}
         if(words[1]=="hudfilm"){HudFilm(words[0],save,words[2]);GetTree().Quit();return;}
         var sheet=new Canvas(View.Width*2,View.Height*((words.Length)/2));
         for(int i=1;i<words.Length;i++){
@@ -85,6 +88,44 @@ public partial class Room
         }
         sheet.SavePng(Path.Combine(words[0],"sheet.png"));
         GetTree().Quit();
+    }
+    void BoutLook(string folder,string save,string hall,string[] wanted)
+    {
+        mill=null;titleActive=false;
+        var film=Array.Find(wanted,w=>w.StartsWith("film:"))?.Split(':');
+        var sheet=new Canvas(View.Width*2,View.Height*((wanted.Length+1)/2));
+        for(int k=0;k<(film!=null?1:wanted.Length);k++){
+            visit=Visit.Peek(save,hall,new(240,215),true);
+            visit.Gear.Slots[Inventory.WeaponSlot]="sword";
+            if(film==null && wanted[k].StartsWith("empty")){visit=Visit.Peek(save,hall,new(240,215),false);clock=7;Shot(k);continue;}
+            var player=new BoutPlayer();
+            string name=wanted[k].Split(':')[0];
+            float part=film==null && wanted[k].Contains(':')?float.Parse(wanted[k].Split(':')[1]):0;
+            var bout=(Bout)visit.Challenge;
+            // "After:3" is three seconds after the end.
+            bool after=name=="After";
+            clock=7;
+            for(int i=0;i<60*150;i++){
+                visit.Hero.ChangeHealth(9);
+                var (move,aim,attack)=player.Play(visit,1f/60);
+                visit.Step(1f/60,move,false,attack:attack,aim:aim);
+                clock+=1f/60;
+                if(film!=null){
+                    float now=i/60f,rate=float.Parse(film[3]);
+                    if(now>=float.Parse(film[2]))break;
+                    if(now>=float.Parse(film[1]) && i%(int)(60/rate)==0){Render();frame.SavePng(Path.Combine(folder,$"film-{i:00000}.png"));}
+                    continue;
+                }
+                if(after?bout.Beaten && bout.After>=part:!bout.Beaten && bout.Scene.Name==name && bout.Scene.Part>=part){Shot(k);break;}
+            }
+        }
+        if(film==null)sheet.SavePng(Path.Combine(folder,"sheet.png"));
+        void Shot(int k)
+        {
+            Render();
+            frame.SavePng(Path.Combine(folder,wanted[k].Replace(':','-')+".png"));
+            sheet.BlitRect(frame,Canvas.Window,new(k%2*View.Width,k/2*View.Height));
+        }
     }
 }
 

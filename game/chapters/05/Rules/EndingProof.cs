@@ -118,9 +118,16 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         if(V.Target is "Caelan" or "Stranger")Use(V.Target);
         bool winding=false,impact=false;
         int phase=-1;
+        var pupil=new BoutPlayer();
         for(int i=0;i<12000 && !battle.Cleared;i++){
             Need(P.Deaths==deaths && V.Hero.Fight==battle,"defeat or exit");
             if(V.Hero.Hearts<=1)V.Drink();
+            if(V.Challenge is Bout){
+                var (step,look,strike)=pupil.Play(V,1f/60);
+                Tick(step,attack:strike,aim:look);
+                if(V.Locked)Finish();
+                continue;
+            }
             var f=battle.Foes.Where(f=>f.Life>0).MinBy(f=>Vector2.Distance(f.Enemy,Feet));
             if(V.Chamber.Enemy=="Castellan" && battle.Foes.Skip(1).Any(a=>a.Life>0))
                 f=battle.Foes.Skip(1).Where(a=>a.Life>0).MinBy(a=>Vector2.Distance(a.Enemy,Feet));
@@ -163,7 +170,7 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
                 }
                 block=f.Attack is >1.22f and <2.05f || oath.Arc>0 && oath.Arc<.3f;
             }
-            if(V.Challenge is SecretTrial secret){
+            if(V.Challenge is SecretTrial secret and not Bout){
                 // Step off the ring, then strike while the foe rests.
                 int k=Array.IndexOf(battle.Foes,f);
                 if(f.Attack>SecretTrial.Rested && f.Attack<=SecretTrial.Settled+.1f && Vector2.Distance(Feet,secret.Mark(k))<secret.Reach+8){

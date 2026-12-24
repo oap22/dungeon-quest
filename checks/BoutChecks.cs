@@ -1,0 +1,72 @@
+using System;
+using System.Linq;
+using System.Numerics;
+
+/// <summary>The bosses of the hidden dungeons that have a fight of their own.</summary>
+static class BoutChecks
+{
+    const float Frame=1f/60;
+    static void Require(bool ok,string what){if(!ok)throw new Exception("Boss check: "+what);}
+    internal static readonly (string Area,string Name)[] Rooms={("burrow/6","Rat King"),("armory/7","Sir Veyron")};
+    static string Tally(string name,System.Collections.Generic.IEnumerable<(bool Won,float Time,int Hits)> all)
+    {
+        var list=all.ToArray();
+        return $"{name}: {list.Count(r=>r.Won)}/{list.Length} won, {list.Average(r=>r.Time):F0} s, {list.Average(r=>r.Hits):F1} hits taken";
+    }
+    /// <summary>One fight. Without health limits it counts the blows that land.</summary>
+    static (bool Won,float Time,int Hits) Play(string area,BoutPlayer player,float seconds,bool strikes,int seed,Visit v=null)
+    {
+        v??=Visit.Trialled(area,"sword");
+        for(int i=0;i<seed*7;i++)v.Step(Frame,new Vector2(seed%2==0?1:-1,seed%3-1),false);
+        var bout=(Bout)v.Challenge;
+        int hits=0;
+        for(int i=0;i<seconds*60;i++){
+            var (move,aim,attack)=player.Play(v,Frame);
+            v.Hero.ChangeHealth(9);
+            float before=v.Hero.Hearts;
+            v.Step(Frame,move,false,attack:attack && strikes,aim:aim);
+            if(v.Hero.Hearts<before)hits++;
+            Require(Visit.FloorPoint(bout.At)==bout.At,"boss outside the room in "+area);
+            if(bout.Beaten)return (true,i*Frame,hits);
+        }
+        return (false,seconds,hits);
+    }
+    internal static void Run()
+    {
+        foreach(var (area,name) in Rooms){
+            // A player with quick eyes who only steps away is never hit: each blow can be avoided.
+            var calm=Enumerable.Range(0,6).AsParallel().Select(i=>Play(area,new(.1f),40,false,i)).ToArray();
+            Require(calm.All(r=>r.Hits==0),$"a dodged blow hurts: {name}, {string.Join(' ',calm.Select(r=>r.Hits))}");
+            var good=Enumerable.Range(0,8).AsParallel().Select(i=>Play(area,new(.26f),240,true,i)).ToArray();
+            Require(good.All(r=>r.Won),"no way to win: "+Tally(name,good));
+            var idle=Enumerable.Range(0,4).AsParallel().Select(i=>Play(area,new(9),60,false,i)).ToArray();
+            Require(idle.All(r=>r.Hits>=4),"standing still is safe: "+Tally(name,idle));
+            // What it learns belongs to the save and loads again.
+            var v=Visit.Trialled(area,"sword");
+            Play(area,new(.26f),30,false,1,v);
+            Require(v.Progress.Rivals.TryGetValue(name,out var lessons) && lessons.Lessons.Values.Sum()>3,"no lessons for "+name);
+            Cunning.Validate(v.Progress);
+            Console.WriteLine($"PASS {Tally(name,good)}; standing still takes {idle.Average(r=>r.Hits):F0} hits a minute");
+        }
+        // Sir Veyron keeps what he knows to himself.
+        var own=Visit.Trialled("armory/7","sword");
+        Play("armory/7",new(.1f),40,false,1,own);
+        Require(own.Progress.Habits.All(h=>h==0) && own.Progress.VeyronKnows.Any(h=>h!=0),"Sir Veyron tells the others");
+        // The king acts on what he shouts.
+        int west=0,east=0;
+        for(int i=0;i<30;i++){
+            var v=Visit.Trialled("burrow/6","sword");
+            v.Progress.Habits[Habit.StepSide]=-.9f;
+            var king=(RatKing)v.Challenge;
+            for(int k=0;k<i*5;k++)v.Step(Frame,Vector2.UnitY*(k%20<10?1:-1),false);
+            int moves=king.Moves;
+            for(int k=0;k<60*20;k++){
+                v.Hero.ChangeHealth(9);v.Step(Frame,default,false);
+                if(king.Moves==moves)continue;
+                moves=king.Moves;if(king.Lead<0)west++;else if(king.Lead>0)east++;
+            }
+        }
+        Require(west>east*3,$"the king does not use a habit: {west} west, {east} east");
+        Console.WriteLine($"PASS the Rat King uses a habit ({west} west, {east} east), and Sir Veyron tells nobody");
+    }
+}
