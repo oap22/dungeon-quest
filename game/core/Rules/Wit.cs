@@ -40,6 +40,7 @@ internal sealed class Wit
     internal Wit(Visit world,string kind,params int[] outputs)
     {
         (this.world,this.kind)=(world,kind);
+        world.Thinkers.Add(kind);
         open=new bool[Outputs];
         foreach(int output in outputs.Length==0?new[]{At,West,East,Late}:outputs)open[output]=true;
         // A picked net belongs to one kind. Without a name it is for everyone, as in the school.
@@ -126,6 +127,8 @@ internal sealed class Wit
 
 public sealed partial class Visit
 {
+    /// <summary>The kinds of regular enemies that have chosen with a Wit since the start.</summary>
+    internal readonly HashSet<string> Thinkers=new();
     /// <summary>Seconds in which the map stays blank. A breath of a sporecap's dust does this.</summary>
     internal float Forgetting;
     /// <summary>What the enemies know about one habit of this traveller, from -1 to 1. Every foe reads the same profile.</summary>

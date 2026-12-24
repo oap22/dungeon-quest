@@ -88,8 +88,10 @@ internal static class PracticeRoom
         foreach(string kind in kinds)Learners.Add(kind,new(kind,Wit.Inputs,Wit.Outputs,1,"This foe has no trained net yet. Your habits decide."));
     }
     static PracticeRoom()=>Teach("Strawman","Neighbour","Plough Horse","Mower");
-    /// <summary>The net of the first foe in this fight that has one.</summary>
-    internal static Learner In(Encounter fight)=>fight.Foes.Select(f=>Learners.GetValueOrDefault(fight.Kind(f))).FirstOrDefault(net=>net!=null);
+    /// <summary>The net that decides in this fight: that of its leader, or of the first foe that has one.
+    /// An old fight can hold a foe with the name of a new one and no net.</summary>
+    internal static Learner In(Visit v,string leader="")=>v.Hero.Fight.Foes.Select(v.Hero.Fight.Kind).Prepend(leader)
+        .Select(kind=>Learners.GetValueOrDefault(kind)).FirstOrDefault(net=>net!=null && (net.Inputs!=Wit.Inputs || v.Thinkers.Contains(net.Name)));
     /// <summary>Names to show. The Everroot is a test bench: when a new fight takes its hall, drop its line here and in Learners.</summary>
     internal static readonly Dictionary<string,string> Names=new(){["Sylvaran"]="Everroot (old fight)"};
     internal static readonly string[] Thirds={"The start","Two thirds of its life left","One third of its life left"};
@@ -180,7 +182,7 @@ public sealed partial class Visit
             new("River:5",PracticeRoom.Small,"Plough horse",null,1,PracticeRoom.Thirds[..1],0,7,"sword",true),
             new("River:6",PracticeRoom.Small,"Mower",null,1,PracticeRoom.Thirds[..1],0,7,"sword",true)};
         if(HasDepths)list.Add(new("Below",PracticeRoom.Guardians,"The thing below",null,1,new[]{"The walk in","Your reflection","The seven hearts"},7,7,"sword",true));
-        list=list.ConvertAll(foe=>foe with {Net=PracticeAt(new PracticeSetup(),foe,new(null,false,false),null).Hero.Fight is {} fight?PracticeRoom.In(fight):null});
+        list=list.ConvertAll(foe=>foe with {Net=PracticeAt(new PracticeSetup(),foe,new(null,false,false),null) is {Hero.Fight:{}} v?PracticeRoom.In(v):null});
         foreach(var (id,(site,hall)) in chambers){
             if(hall.Enemy=="")continue;
             var draft=new PracticeFoe(id,"",hall.Enemy,null,1,PracticeRoom.Thirds[..1],1,7,"sword");
@@ -192,14 +194,14 @@ public sealed partial class Visit
             int usual=Array.IndexOf(StoryOrder,hall.Guardian) is >=0 and var place?place:chapter switch{<=2=>1,3=>3,4=>6,_=>7};
             string name=PracticeRoom.Names.GetValueOrDefault(hall.Enemy,hall.Enemy);
             list.Add(draft with {Group=guardian?PracticeRoom.Guardians:leader?PracticeRoom.Champions:PracticeRoom.Small,
-                Name=leader?name:$"{name} ({hall.Name})",Net=PracticeRoom.Learners.GetValueOrDefault(hall.Enemy) ?? PracticeRoom.In(v.Hero.Fight),
+                Name=leader?name:$"{name} ({hall.Name})",Net=PracticeRoom.In(v,hall.Enemy),
                 Crowd=v.Challenge.Crowd?v.Hero.Fight.Foes.Length:1,
                 Parts=leader?v.Challenge.Parts:PracticeRoom.Thirds[..1],Usual=usual,Most=hall.Guardian!=""?6:7,Weapon=v.Challenge.Needs});
         }
         foreach(var (area,haunt) in Haunts){
             var draft=new PracticeFoe(area,PracticeRoom.Roads,country[area].Name,null,1,PracticeRoom.Thirds[..1],country[area].Chapter<3?1:3,6,"sword");
             var v=PracticeAt(new PracticeSetup{Foe=area},draft,new(null,false,false),null);
-            if(v.Hero.Fight!=null)list.Add(draft with {Crowd=v.Hero.Fight.Foes.Length,Net=PracticeRoom.In(v.Hero.Fight)});
+            if(v.Hero.Fight!=null)list.Add(draft with {Crowd=v.Hero.Fight.Foes.Length,Net=PracticeRoom.In(v)});
         }
         return list.OrderBy(f=>Array.IndexOf(PracticeRoom.Groups,f.Group)).ThenBy(f=>f.Usual).ToArray();
     }
