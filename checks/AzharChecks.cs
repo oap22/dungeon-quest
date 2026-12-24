@@ -10,6 +10,9 @@ static class AzharChecks
     internal static JsonNode Tomb()=>NerathChecks.Below("tomb",5,new[]{0,1,2,3,4,5},new[]{"Map","Sunmirror","Open Cistern","Glyph of Seven"},"sunmirror","crescent");
     internal static Visit Door(string weapon,bool late)=>BossFair.Open(Tomb(),weapon,late?new[]{"Aldren","Sylvaran","Varkun","Nerath","Ylvara"}:new[]{"Aldren","Sylvaran","Varkun"});
     internal static readonly BossFair Fair=new("Azhar",Door,new[]{"Name","Long Swing","Two Doors","Door Step","All Doors"},1.1f){Tell=t=>((TombTrial)t).Now.ToString()};
+    /// <summary>The follow-up and the strength of this boss. See BossSuite.</summary>
+    internal static readonly BossSuite Suite=new(Fair,"azhar",t=>((TombTrial)t).Cut is {} cut?new(cut,cut.Second,cut.Down):null){
+        Go=TombTrial.Plan.First(TombTrial.HeadAgain)+1,Stop=TombTrial.Plan.First(TombTrial.HeadAgain),Parts=new[]{2,3}};
     static void Require(bool ok,string message){if(!ok)throw new Exception("Azhar check: "+message);}
     /// <summary>Stands still until he reads a name aloud.</summary>
     static (Visit,TombTrial) Named()
