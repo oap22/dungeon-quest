@@ -48,7 +48,7 @@ public sealed partial class Visit
 
     void ValidateProgress()
     {
-        if(Progress.Deaths<0 || Progress.BankClears is <0 or >7 || Progress.MillVisits is <0 or >127 ||
+        if(Progress.Deaths<0 || Progress.BankClears is <0 or >=1<<MillBands || Progress.MillVisits is <0 or >127 ||
            Progress.Sluices is <0 or >7 || Progress.Cache && Progress.Sluices!=7 ||
            (Progress.Sluices!=0 || Mill.Room==6) && !Mill.Map ||
            Progress.Victories==null || Progress.Victories.Length>7 || Progress.Health<=0 || Progress.Health>EarnedHearts ||
@@ -65,13 +65,10 @@ public sealed partial class Visit
         if(Mill.Room>=0)Progress.MillVisits|=Mill.Room==6?64:(1<<(Mill.Room+1))-1;
         Shrine=null;
         Lowering=0;
-        lunges.Clear();
         Encounter battle=Mill.Room switch {
             2=>Encounter.Vault(),
             3=>Encounter.ShootingGallery(),
-            4=>new Encounter{Foes=new[]{
-                new Foe{Life=3,Enemy=new(199,133)},new Foe{Life=3,Enemy=new(315,116)}
-            }},
+            4=>new Encounter{Foes=new[]{new Foe{Life=4,Enemy=new(240,118)}}},
             5=>new Encounter(),
             6=>new Encounter{Foes=Array.Empty<Foe>(),Boundary=CacheFloor},
             _=>null
@@ -79,7 +76,11 @@ public sealed partial class Visit
         if(Mill.Room==5)Shrine=new Sanctuary(battle,AldrenFallen && !Memory);
         else if(battle!=null){
             if(Mill.Room==3)battle.FlightSeed=471;
-            if(Mill.Room==4)battle.Pattern=Rootlings;
+            Copy=null;
+            if(Mill.Room==4){
+                Copy=new(battle.Foes[0],(_,to)=>Encounter.Inside(to));
+                battle.Pattern=CopyFight;
+            }
             if(Mill.Room==2?Progress.Mudbell:Mill.Room==3?Progress.GalleryClear:Progress.RootsClear)
                 foreach(var foe in battle.Foes)foe.Life=0;
         }
@@ -89,38 +90,18 @@ public sealed partial class Visit
         Hero.EnterEncounter(battle,start,Mill.Y<150?2:6);
     }
 
-    internal const float LungeReach=86;
-    internal Vector2 Lunge(Foe foe)=>lunges.GetValueOrDefault(foe);
-    readonly System.Collections.Generic.Dictionary<Foe,Vector2> lunges=new();
-    void Rootlings(StreetRun hero,Inventory gear,float dt)
+    /// <summary>The one Rootling in the mill. It came before its forest.</summary>
+    internal Mimic Copy {get;private set;}
+    void CopyFight(StreetRun hero,Inventory gear,float dt)
     {
-        var room=hero.Fight;
-        foreach(var root in room.Foes){
-            if(root.Life<=0)continue;
-            root.Flash=Math.Max(0,root.Flash-dt);
-            var d=hero.Feet-root.Enemy;
-            var direction=d.LengthSquared()>.01f?Vector2.Normalize(d):Vector2.UnitX;
-            if(!root.HitThisSwing && hero.Hits(-d,gear)){
-                root.HitThisSwing=true;
-                room.Damage(root,-direction,.5f,6,false);
-                if(root.Life<=0)continue;
-            }
-            if(root.Attack==0){
-                if(d.Length()<88 && !Array.Exists(room.Foes,f=>f.Life>0 && f.Attack>1.7f)){root.Attack=2.55f;lunges[root]=direction;}
-                // Idle roots close in, so the pair fights together.
-                else if(d.Length()>62 && !Array.Exists(room.Foes,f=>f!=root && f.Life>0 && Vector2.Distance(f.Enemy,root.Enemy+direction*8)<44))
-                    root.Enemy=Encounter.Inside(root.Enemy+direction*dt*24);
-                continue;
-            }
-            root.Attack=Math.Max(0,root.Attack-dt);
-            if(root.Attack is >1.42f and <1.86f){
-                root.Enemy=Encounter.Inside(root.Enemy+lunges[root]*dt*196);
-                if(d.Length()<23){
-                    room.ResolveHit(hero,gear,-direction,Encounter.AttackKind.Melee,1);
-                    root.Attack=1.42f;
-                }
-            }
-        }
+        var body=Copy.Body;
+        body.Flash=Math.Max(0,body.Flash-dt);
+        body.SlowTime=Math.Max(0,body.SlowTime-dt);
+        if(body.Life<=0)return;
+        hero.Fight.Strike(body,hero,gear,Encounter.Unit(body.Enemy-hero.Feet));
+        if(body.Life<=0)return;
+        Copy.Tick(hero.Fight,hero,gear,dt,HabitOf(Habit.StepSide));
+        if(Copy.Stepped is float east){Learn(Habit.StepSide,east/24);Copy.Stepped=null;}
     }
 
     void FightInMill(float dt,Vector2 input,bool attack,bool guard,Vector2 aim,bool use)
@@ -156,7 +137,7 @@ public sealed partial class Visit
         if(Hero.Hearts==0){
             Progress.Deaths++;
             LoseDrops();
-            // The vault stays empty once Mudbell is beaten. The Rootlings come back.
+            // The vault stays empty once Mudbell is beaten. The Rootling comes back.
             Progress.VaultClear=Progress.Mudbell;
             Progress.RootsClear=false;
             Hero.ChangeHealth(Hero.MaxHearts);

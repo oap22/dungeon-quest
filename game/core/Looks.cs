@@ -8,7 +8,7 @@ using V=System.Numerics.Vector2;
 // QUEST_LOOK="outdir place[@x,y][+seconds][^gift][~Speaker[?]|~talkN][=label] ..."
 // Places: Bridge Green Inn Store Apothecary Bakery Riverside Mill:3, a district
 // such as deepwood, a hall such as mines/3, a menu page such as Journal, Title, a dream
-// (FirstDream SecondDream Six Seven), Lowering, Night, Rest, Letter, Drawing or Credits. Add ! to start the hall's fight.
+// (FirstDream SecondDream Six Seven), Lowering, Night, Rest, Letter, Drawing or Credits. Add ! to start the hall's fight, or to bring back the bands of the mill road.
 // A gift is coin, heart or an item id, shown as the player receives it.
 // QUEST_LOOK_SAVE names the save that supplies story progress.
 public partial class Room
@@ -130,6 +130,7 @@ public sealed partial class Visit
             // Some rooms have water in the middle: step sideways to the nearest floor.
             for(int i=1;at==null && i<200 && !MillRoute.OnFloor(room,x,y,true);i++)x=240+(i%2==0?i/2:-i/2-1);
             v.Mill.Restore(new(room,x,y,111,72,true));
+            if(fight && room==4)v.Progress.RootsClear=false;
             v.EnterMillRoom();
             v.Follow(1);
             return v;
@@ -140,7 +141,7 @@ public sealed partial class Visit
                 Place.Bridge=>new(544,240),Place.Green=>new(385,330),Place.Inn=>new(240,250),
                 Place.Riverside=>new(RiverCenter(900)+70,900),_=>new(240,200)};
             v.Follow(1);
-            if(place==Place.Riverside)v.EnterRiver();
+            if(place==Place.Riverside){if(fight)v.Progress.BankClears=0;v.EnterRiver();}
             return v;
         }
         v.Map=Place.Country;

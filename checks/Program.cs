@@ -28,6 +28,7 @@ CampaignSaveChecks.Run();
 SecretChecks.Run();
 WealdChecks.Run();
 MillChecks.Run();
+MillRoadChecks.Run();
 StagChecks.Run();
 ThirdChecks.Run();
 HallChecks.Run();

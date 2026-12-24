@@ -124,7 +124,7 @@ public sealed partial class Visit
                 Say("Pip","He said you'd come.");
                 Say("Pip","The hooded man said so. He said there's only one relic left.");
                 Say("Pip","Can we go home now?");
-                pages.Enqueue(()=>{Progress.Escort=true;riverBank=-1;Hero.Fight.Foes=Array.Empty<Foe>();Hero.Fight.Shot=null;Advance();});
+                pages.Enqueue(()=>{Progress.Escort=true;riverBank=-1;Hero.Fight.Foes=Array.Empty<Foe>();Hero.Fight.Pattern=null;Hero.Fight.Shot=null;Advance();});
                 break;
             case "Pip" when Map==Place.Inn && Progress.SevenDream && !Progress.Drawing:
                 Say("Pip","You came back! I drew you. Look, that's your sword.");

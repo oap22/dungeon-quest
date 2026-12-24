@@ -26,6 +26,7 @@ public partial class Room
         if(visit.Map==Visit.Place.Mill && visit.Mill.Room is 3 or 4 && fight.Cleared)
             Box(224,35,33,32,"141225");
         if(visit.Map==Visit.Place.Mill)MillDetails();
+        if(visit.Folk!=null){(cx,cy)=(ox,oy);MillRoadGround(visit.Folk);cx=cy=0;}
         foreach(var foe in fight.Foes.Where(f=>f.Life>0).OrderBy(f=>f.Enemy.Y)){
             if(!drawn && foe.Enemy.Y-oy>y){DrawEquipped(x,y);drawn=true;}
             if(visit.Map==Visit.Place.Mill && visit.Mill.Room>=4){

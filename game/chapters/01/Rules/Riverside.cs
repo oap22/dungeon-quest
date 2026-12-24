@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Numerics;
 
 public sealed partial class Visit
@@ -26,19 +27,25 @@ public sealed partial class Visit
         return point;
     }
 
-    static readonly int[] banks={2680,1660,695};
+    /// <summary>Where each band waits. The first three keep the places and the numbers of older saves.</summary>
+    static readonly int[] banks={2680,1660,695,2290,1975,1345,1010};
+    internal const int MillBands=7,MothBank=2;
     int riverBank=-1;
     internal Vector2? heart;
     internal static readonly Vector2 RiverChest=RiverPoint(2150)+new Vector2(-86,0);
     internal bool BesideChest=>!Progress.RiverChest && Vector2.Distance(Feet,RiverChest)<28;
 
-    readonly Foe[][] roaming=new Foe[3][];
+    readonly MillFolk[] bands=new MillFolk[MillBands];
+    Foe[] moth;
+    /// <summary>The band on this stretch of the mill road, or null.</summary>
+    internal MillFolk Folk=>Map==Place.Riverside && riverBank>=0?bands[riverBank]:null;
     internal bool AtFalls=>Feet.X>RiverCenter(1190)+127 && Feet.Y is >=1174 and <=1205;
     internal float Spray {get;private set;}
     void EnterRiver()
     {
         riverBank=-1;
-        Array.Clear(roaming);
+        Array.Clear(bands);
+        moth=null;
         Hero.EnterEncounter(new Encounter{Foes=Array.Empty<Foe>(),Boundary=RiverBounds},Feet,
             Array.IndexOf(Directions,Facing));
         SetBank();
@@ -46,38 +53,54 @@ public sealed partial class Visit
 
     void SetBank()
     {
-        int near=SafeWalk?-1:Array.FindIndex(banks,y=>Math.Abs(y-Feet.Y)<240);
+        int near=SafeWalk?-1:Array.FindIndex(banks,y=>Math.Abs(y-Feet.Y)<158);
         if(near==riverBank)return;
-        if(!SafeWalk && riverBank>=0 && !Hero.Fight.Cleared){
-            if(near<0 && Array.Exists(Hero.Fight.Foes,f=>f.Life>0 && Vector2.Distance(f.Enemy,Feet)<270))return;
-            roaming[riverBank]=Hero.Fight.Foes;
-        }
+        // A band follows for a while. It gives up when the traveller is far enough away.
+        if(!SafeWalk && riverBank>=0 && !Hero.Fight.Cleared &&
+            Array.Exists(Hero.Fight.Foes,f=>f.Life>0 && Vector2.Distance(f.Enemy,Feet)<200))return;
         riverBank=near;
         var encounter=Hero.Fight;
         encounter.Foes=Array.Empty<Foe>();
         encounter.Shot=null;
         encounter.Gallery=false;
+        encounter.Pattern=null;
         if(riverBank<0 || (Progress.BankClears & 1<<riverBank)!=0)return;
         int y=banks[riverBank];
-        if(riverBank==2){
-            var wing=Encounter.ShootingGallery();
+        if(riverBank==MothBank){
             encounter.Gallery=true;
-            encounter.Foes=wing.Foes;
-            encounter.Foes[0].Enemy=RiverPoint(y);
-            encounter.Foes[0].Life=3;
+            if(moth==null){
+                moth=Encounter.ShootingGallery().Foes;
+                moth[0].Enemy=RiverPoint(y);
+                moth[0].Life=3;
+            }
+            encounter.Foes=moth;
             encounter.FlightOffset=RiverPoint(y)-new Vector2(310,153);
             encounter.FlightSeed=31;
             encounter.FlightTarget=0;
             encounter.PauseToAim=true;
             encounter.Glide=Vector2.Zero;
-        }else{
-            encounter.Foes=new Foe[riverBank+1];
-            for(int i=0;i<=riverBank;i++)encounter.Foes[i]=new Foe{
-                Life=Encounter.SmallLife,Enemy=RiverPoint(y-i*34)+new Vector2(i*44-18,0)
-            };
+            return;
         }
-        if(roaming[riverBank]!=null)encounter.Foes=roaming[riverBank];
+        var folk=bands[riverBank]??=Gather(encounter,riverBank,y);
+        encounter.Foes=folk.Foes;
+        encounter.Pattern=folk.Tick;
     }
+    MillFolk Gather(Encounter encounter,int bank,int y)
+    {
+        Vector2 At(float x,float up)=>RiverPoint(y-up)+new Vector2(x,0);
+        (string,Vector2,float)[] band=bank switch{
+            0=>new[]{("Strawman",At(-62,0),3f)},
+            1=>new[]{("Strawman",At(-66,0),3f),("Strawman",At(58,26),3f)},
+            3=>new[]{("Neighbour",At(30,20),3f)},
+            4=>Enumerable.Range(0,5).Select(i=>("Corn Doll",At(-48+24*i,i%2*16),1f)).ToArray(),
+            5=>new[]{("Plough Horse",At(-20,24),4f)},
+            _=>new[]{("Mower",At(-46,10),4f)}
+        };
+        return new(encounter,HabitOf,Learn,band);
+    }
+    /// <summary>What the enemies know about one habit of this traveller, from -1 to 1. Every foe reads the same profile.</summary>
+    internal float HabitOf(int habit)=>habit<0?0:Progress.Habits[habit];
+    internal void Learn(int habit,float value){if(habit>=0)Habit.Note(Progress.Habits,habit,Math.Clamp(value,-1,1));}
 
     void RiverStep(float dt,Vector2 input,bool attack,bool guard,Vector2 aim,bool use)
     {
@@ -90,7 +113,7 @@ public sealed partial class Visit
         Hero.GuardHeld=guard;
         Hero.AimGuard(aim,Gear);
         if(attack)Hero.Swing(Gear);
-        FightWithLoot(input,dt,riverBank*4);
+        FightWithLoot(input,dt,riverBank>MothBank?RoadLoot+riverBank:riverBank*4);
         Feet=Hero.Feet;
         Distance=Hero.Travel;
         Moving=Hero.Moving;
@@ -109,7 +132,7 @@ public sealed partial class Visit
         if(Hero.Hearts<=0){
             Progress.Deaths++;
             LoseDrops();
-            Progress.BankClears=0;
+            // A beaten band stays beaten. Only the one that won still waits.
             Hero.ChangeHealth(Hero.MaxHearts);
             Progress.Health=Hero.Hearts;
             Revival=4.5f;
