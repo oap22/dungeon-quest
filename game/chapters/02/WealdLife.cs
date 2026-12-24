@@ -77,6 +77,8 @@ public partial class Room
             if(glow<.25f || x<View.Left || x>View.Right)continue;
             Box(x,y,1,1,"f6ffb0");frame.Glow(x,y,7,6,Canvas.Ink("c8f06a"),.4f*glow);
         }
+        PeaksLife(area);
+        StoneAnswers(gone);
         HearKnocks();
         LaidThings();
         if(visit.Band is WealdBand band)DrawWilds(band.Wilds);

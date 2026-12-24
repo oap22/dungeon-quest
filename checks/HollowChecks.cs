@@ -150,9 +150,30 @@ static class HollowChecks
         internal override float[] Remember()=>new[]{count};
         internal override void Recall(float[] memory)=>count=memory[0];
     }
+    /// <summary>A forbidden attack never begins, and the fight goes on without it.</summary>
+    static void Forbidden()
+    {
+        foreach(string name in new[]{"Loops","Sweep","Splinters","Copy"})foreach(int part in new[]{1,2,3}){
+            var v=Crown("sword",false);
+            var t=(HollowTrial)v.Challenge;
+            t.Skip(part);
+            var tree=v.Hero.Fight.Foes[0];
+            var used=new HashSet<string>();
+            for(int i=0;i<60*50 && t.Alive;i++){
+                (tree.Cut,tree.CutTime)=(name,9);
+                tree.LastAttack=null;
+                var pad=Footwork.Careful(v,t);
+                v.Step(1f/60,pad.Move,false,guard:pad.Guard,aim:pad.Aim);
+                v.Hero.ChangeHealth(9);
+                if(tree.LastAttack!=null)used.Add(tree.LastAttack);
+            }
+            Require(!used.Contains(name) && used.Count>0,$"{name} is forbidden in part {part}, but it does "+string.Join(", ",used));
+        }
+    }
     internal static void Run()
     {
         Copies();
+        Forbidden();
         foreach(bool late in new[]{false,true})foreach(string weapon in new[]{"rusty-sword","sword","axe","thornlash","sting"}){
             float total=0,longest=0,shortest=999,worst=0;
             const int fights=8;

@@ -38,11 +38,14 @@ AldrenChecks.Run();
 ThirdChecks.Run();
 HallChecks.Run();
 BlessingChecks.Run();
+GiftChecks.Run();
 HollowChecks.Run();
 BrainChecks.Run();
+PracticeChecks.Run();
 VillageChecks.Run();
 BelowChecks.Run();
 CopyChecks.Run();
+PeaksChecks.Run();
 void Check(bool ok) { if (!ok) throw new Exception("Movement check failed"); }
 for (int i = 0; i < 8; i++)
 {

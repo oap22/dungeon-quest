@@ -13,6 +13,12 @@ internal sealed record MindPlan(string Name,string Folder,int States,params (str
 {
     /// <summary>Every foe that thinks. Each chapter adds its own.</summary>
     internal static readonly Dictionary<string,MindPlan> All=new();
+    /// <param name="enemy">The enemy name of its hall. The practice room offers its models there.</param>
+    internal void Register(string enemy)
+    {
+        All.Add(Name,this);
+        PracticeRoom.Learners.Add(enemy,new(Name,Inputs,Outputs,Cells));
+    }
     internal int Inputs=>States+Habit.Count;
     internal int Outputs=>Heads.Sum(head=>head.Answers);
     /// <summary>Lessons are kept apart for a traveller in the west and in the east half of the room.</summary>

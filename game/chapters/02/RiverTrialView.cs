@@ -11,6 +11,7 @@ public partial class Room
         if(visit.Challenge is not RiverTrial t)return;
         bool wood=visit.Temple.Door=="grove";
         RiverMotion(wood);
+        StoneAnswers(Math.Clamp(clock-lastLife,0,.05f));lastLife=clock;
         SanctumDetails(t);
         LaidThings();
         if(t.Serpent){

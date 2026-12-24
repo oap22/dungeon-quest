@@ -415,6 +415,7 @@ static class HallChecks
                 progress["Taken"]=new JsonArray(new[]{"Map","Fountain","Ember Lantern","Thorns","West brazier","Inscription","East brazier"}.Select(id=>(JsonNode)("grove:"+id)).ToArray());
                 foreach(string more in new[]{"grove/2","grove/4","grove/5","grove/6","grove/7"})if(!progress["Visited"].AsArray().Any(n=>(string)n==more))progress["Visited"].AsArray().Add(more);
             }
+            if(area=="mines/7"){room["Progress"]["Visited"].AsArray().Add(area);room["Progress"]["Opened"]=new JsonArray(area);}
             room["Progress"]["Clears"]=new JsonArray(area);
             var v=Open(room);
             if(v.Challenge is RiverTrial)ClearMaze(v);

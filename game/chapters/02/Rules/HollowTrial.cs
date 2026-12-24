@@ -130,6 +130,9 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
         Begin(Turn.Wake,1.1f);
     }
     /// <summary>For checks and playtests: start later in the fight.</summary>
+    internal override string[] Parts=>parts;
+    static readonly string[] parts={"Part 1: he sews","Part 2: the trunk opens","Part 3: the last copy"};
+    internal override void SkipTo(int part)=>Skip(part+1);
     public void Skip(int part)
     {
         if(part<2)return;
@@ -141,6 +144,8 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     internal bool TrunkOpen=>!final && Open>.6f && Now is Turn.Duel or Turn.Chips && !Spent;
     bool Spent=>tree.Life<=Math.Max(LastCopyLife,openedAt-PerOpening);
 
+    /// <summary>Where it thinks the traveller is.</summary>
+    Vector2 Eye=>Battle.Seen(World.Hero.Feet);
     void Begin(Turn what,float seconds){Now=what;Time=seconds;}
 
     internal override void Tick(StreetRun hero,Inventory gear,float dt)
@@ -153,6 +158,7 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
             End();
             return;
         }
+        if(dt<=0){Blades(hero,gear);return;}
         Time-=dt;
         foreach(var one in seam)one.Flash=Math.Max(0,one.Flash-dt);
         tree.Flash=Math.Max(0,tree.Flash-dt);
@@ -167,7 +173,7 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
         }
         Blades(hero,gear);
         deeds.Watch(hero,gear,Battle.Foes,dt);
-        Copy?.Step(hero.Feet,dt,Blow,Now is Turn.Duel?null:Perch);
+        Copy?.Step(Eye,dt,Blow,Now is Turn.Duel?null:Perch);
         if(final){
             Life=tree.Life=wood.Life;
             if(Life<=0){Finish();return;}
@@ -241,21 +247,29 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     }
 
     // ---- What comes next
+    static readonly string[] turns={"Loops","Sweep","Splinters"};
     void Choose()
     {
+        // Nobody is there to attack.
+        if(Battle.Unseen)return;
         struck=harmed=false;
-        if(Part==2 && sews>=2 || Part==3 && !final){Carve();return;}
+        bool copies=!Battle.Banned("Copy");
+        if(copies && (Part==2 && sews>=2 || Part==3 && !final)){Carve();return;}
         // In the last part the copy and the tree take turns.
-        if(final && !dueled){dueled=true;Duel();return;}
+        if(copies && final && !dueled){dueled=true;Duel();return;}
         dueled=false;
         // Sewing comes twice in a row at most, and the other two never do.
-        turn=Mind.Choose(HeadTurn,pick=>pick==0?last!=0 || row<2:pick==last?false:pick==1 || final);
+        bool Free(int pick)=>(pick<2 || final) && !Battle.Banned(turns[pick]);
+        bool Fresh(int pick)=>Free(pick) && (pick!=last || pick==0 && row<2);
+        // With one of them forbidden, it may have to repeat itself.
+        turn=Mind.Choose(HeadTurn,Enumerable.Range(0,3).Any(Fresh)?Fresh:Free);
+        Battle.Used(turns[turn.Pick]);
         row=turn.Pick==last?row+1:1;
         last=turn.Pick;
         if(turn.Pick==0){sews++;left=Part==1?2:3;if(Late)left++;next=0;Begin(Turn.Sew,0);}
         else if(turn.Pick==1){
             strip=Mind.Choose(HeadSweep);
-            Band=new(StripAt(World.Hero.Feet.Y),BandHalf,0);
+            Band=new(StripAt(Eye.Y),BandHalf,0);
             Begin(Turn.Sweep,Warning);
         }else Rain();
     }
@@ -271,22 +285,22 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     void StepSeam(StreetRun hero,float dt)
     {
         next-=dt;
-        if(Now==Turn.Sew && left>0 && next<=0){
+        if(Now==Turn.Sew && left>0 && next<=0 && !Battle.Unseen){
             left--;next=Follow;
             Knot one;
             if(left>0)stray.Add(one=new(){Move=Mind.Choose(HeadLoop)});
             else{
                 // The last loop goes through the seam, near the traveller, and gets stuck there.
-                one=seam[Enumerable.Range(0,Slots).MinBy(i=>MathF.Abs(Slot(i).X-hero.Feet.X))];
+                one=seam[Enumerable.Range(0,Slots).MinBy(i=>MathF.Abs(Slot(i).X-Eye.X))];
                 one.Move=null;
             }
             one.State=Stitch.Dust;one.Time=one.Length=Warning;
-            if(one.Move!=null)one.At=LoopAt(one.Move,hero.Feet);
+            if(one.Move!=null)one.At=LoopAt(one.Move,Eye);
         }
         foreach(var one in seam.Concat(stray).ToArray()){
             if(one.State is Stitch.Sewn or Stitch.Cut)continue;
             one.Time-=dt;
-            if(one.State==Stitch.Dust && one.Move!=null && one.Time>LoopSet)one.At=LoopAt(one.Move,hero.Feet);
+            if(one.State==Stitch.Dust && one.Move!=null && one.Time>LoopSet)one.At=LoopAt(one.Move,Eye);
             if(one.Time>0)continue;
             switch(one.State){
                 case Stitch.Dust:
@@ -320,7 +334,7 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     void Sweep(StreetRun hero,float dt)
     {
         var band=Band.Value;
-        if(Time>0){Band=new(Time>StripSet?StripAt(hero.Feet.Y):band.Y,BandHalf,Ripe(Time,Warning,StripSet));return;}
+        if(Time>0){Band=new(Time>StripSet?StripAt(Eye.Y):band.Y,BandHalf,Ripe(Time,Warning,StripSet));return;}
         float x=-10+500*Math.Clamp(-Time/SweepSeconds,0,1);
         Branch=new(x,band.Y);
         if(!struck && MathF.Abs(hero.Feet.X-x)<14){
@@ -348,6 +362,8 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     }
     void Duel()
     {
+        if(Battle.Banned("Copy")){if(final)Begin(Turn.Rest,.25f);else Shut(false);return;}
+        Battle.Used("Copy");
         Copy.Begin(deeds.Last(World.Gear));
         harmed=false;
         Aim();
@@ -382,7 +398,8 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
         if(Copy.Bare>0)return;
         if(final)Begin(Turn.Rest,.25f);
         else if(++rounds>=Rounds)Shut(false);
-        else Rain();
+        else if(Battle.Banned("Splinters"))Duel();
+        else{Battle.Used("Splinters");Rain();}
     }
     /// <summary>The trunk closes and the copy falls apart.</summary>
     void Shut(bool hurt)
@@ -400,15 +417,15 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     void Rain(){falling=2;next=0;Begin(Turn.Chips,0);}
     void StepChips(StreetRun hero,float dt)
     {
-        if(Now==Turn.Chips && falling>0 && next<=0){
+        if(Now==Turn.Chips && falling>0 && next<=0 && !Battle.Unseen){
             var move=Mind.Choose(HeadChip);
-            Chips.Add(new(){At=ChipAt(move,hero.Feet),Time=Warning,Length=Warning,Move=move});
+            Chips.Add(new(){At=ChipAt(move,Eye),Time=Warning,Length=Warning,Move=move});
             falling--;next=.6f;
         }
         foreach(var chip in Chips){
             bool before=chip.Down;
             chip.Time-=dt;
-            if(chip.Time>ChipSet)chip.At=ChipAt(chip.Move,hero.Feet);
+            if(chip.Time>ChipSet)chip.At=ChipAt(chip.Move,Eye);
             if(before || !chip.Down)continue;
             bool hit=chip.Covers(hero.Feet),turned=hit && hero.Guarding(World.Gear);
             // A raised shield throws the splinters at the copy.

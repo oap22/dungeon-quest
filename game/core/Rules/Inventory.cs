@@ -74,18 +74,18 @@ public sealed class Inventory
     }
 
     // Stable order regardless of where the player moved an item in the bag.
-    static readonly string[] WeaponOrder = { "sword", "briar", "axe", "rusty-sword", "hammer", "trident", "crescent", "winter",
+    internal static readonly string[] Weapons = { "sword", "briar", "axe", "rusty-sword", "hammer", "trident", "crescent", "winter",
         "saber", "rapier", "thornlash", "maul", "fang", "sting", "starfall", "dawnbringer" };
 
     public bool CycleWeapon(int direction)
     {
         if (direction is not (-1 or 1)) return false;
-        int current = System.Array.IndexOf(WeaponOrder, Item(WeaponSlot));
+        int current = System.Array.IndexOf(Weapons, Item(WeaponSlot));
         if (current < 0 && direction < 0) current = 0;
-        for (int step = 1; step <= WeaponOrder.Length; step++)
+        for (int step = 1; step <= Weapons.Length; step++)
         {
-            int index = (current + direction * step + WeaponOrder.Length) % WeaponOrder.Length;
-            string weapon = WeaponOrder[index];
+            int index = (current + direction * step + Weapons.Length) % Weapons.Length;
+            string weapon = Weapons[index];
             if (weapon == Item(WeaponSlot)) continue;
             for (int slot = 0; slot < BagSize; slot++)
                 if (Item(slot) == weapon && Equip(slot)) return true;
