@@ -15,6 +15,7 @@ public partial class Room
         deadZone=Math.Clamp(config.GetValue("play","deadZone",20).AsInt32(),20,60);
         // Older files hold "fullscreen=false" from the old default, not from a choice, so this key is new.
         fullscreen=!config.GetValue("play","windowed",false).AsBool();
+        seenFight=config.GetValue("play","seenFight",false).AsBool();
         ApplySettings();
     }
     bool fitted;
@@ -49,10 +50,15 @@ public partial class Room
             default:return;
         }
         ApplySettings();
+        SaveSettings();
+    }
+    void SaveSettings()
+    {
         var config=new ConfigFile();
         config.SetValue("play","volume",volume);
         config.SetValue("play","windowed",!fullscreen);
         config.SetValue("play","deadZone",deadZone);
+        config.SetValue("play","seenFight",seenFight);
         notice=config.Save(SettingsFile)==Error.Ok?"":"Could not save settings";
     }
     static Rect2I SettingRect(int index)=>new(82,66+index*33,316,27);

@@ -6,7 +6,7 @@ The Everroot chooses its attacks with a small neural net. It reads a habit profi
 
 - `game/core/Rules/Mind.cs`: the net, the shared `Habit` profile and the `Grudge` that one foe keeps in the save. Nothing in it knows the Everroot, so another boss can use all three.
 - `game/chapters/02/Rules/EverrootMind.cs`: inputs, choices and results. `RiverTrial.cs` keeps every choice fair.
-- `game/chapters/02/Rules/EverrootWeights.cs`: the trained weights, from the default run on Cthulhu (SHA-256 of the file `85b94470…`).
+- `game/chapters/02/Rules/EverrootWeights.cs`: the trained weights, from the default run on the training machine (SHA-256 of the file `85b94470…`).
 - `checks/EverrootSpar.cs`: practice opponents. `checks/EverrootSchool.cs`: training and the arena.
 - `tools/train_everroot.sh`: trains, writes the weights and prints the arena table.
 - `Playtest.command` and `game/core/Playtest.cs`: the fight again and again, with the memory kept in `.local/playtest`.
@@ -36,7 +36,7 @@ Same 1200 new opponents with and without lessons, hits per minute in fights 2 to
 
 ## Training runs
 
-Five more runs on Cthulhu (more rounds, opponents, samples or passes) did not beat the default size. Runs near that size already differ
+Five more runs on the training machine (more rounds, opponents, samples or passes) did not beat the default size. Runs near that size already differ
 by 0.5 hits per minute, and every bigger run fell inside that range. Compare several values of `QUEST_SEED` before calling a run better.
 The weights in the game come from commit 99c26cf. The trainer has a new exam split since then, so it now writes another file.
 

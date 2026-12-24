@@ -9,7 +9,7 @@ public partial class Room
     static readonly Page[] innTabs=chapterTabs.Append(Page.Chest).ToArray();
     protected override Page[] Tabs=>visit.AtInn?innTabs:chapterTabs;
     protected override Inventory Items=>visit.Gear;
-    protected override string Location=>visit.Current?.Name ?? (visit.Map==Visit.Place.Mill?"Old Mill":visit.Map==Visit.Place.Riverside?"Mill road":"Willowbrook");
+    protected override string Location=>visit.Current?.Name ?? (visit.Map==Visit.Place.Dark?"":visit.Map==Visit.Place.Road?"Forest road":visit.Map==Visit.Place.Mill?"Old Mill":visit.Map==Visit.Place.Riverside?"Mill road":"Willowbrook");
     protected override string Detail=>$"Chapter {visit.StoryChapter}";
     // Keep manual saves separate from the three automatic checkpoints and autosave.
     protected override string SlotFile(int index)=>ChapterFile(index+4);

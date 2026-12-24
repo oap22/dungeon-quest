@@ -40,7 +40,7 @@ public sealed partial class Visit
     {
         get {
             if(Progress.Blessed || !Quest)return default;
-            if(!Armed)return new("I need a weapon before I go to the old mill. Oswin keeps the general store.");
+            if(!Armed)return new("There is a mill up the river. The road starts north of the green.");
             if(!AldrenFallen)return new("The old mill stands upstream, up the north road from the market.");
             if(!Progress.Spring)return new("Something still glows under the mill.");
             if(!Progress.RegionMap)return new("The stranger is back at the inn, by the window.");

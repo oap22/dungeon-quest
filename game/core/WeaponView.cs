@@ -15,8 +15,8 @@ public partial class Room
         float angle=hero.SpecialFacing*MathF.PI/4,ax=MathF.Cos(angle),ay=MathF.Sin(angle);
         var (edge,light)=HeldArt.Trail(hero.SpecialKind);
         if(hero.SpecialCharging){
-            // Light gathers while a charge builds. A ring on the ground flickers when it is ready.
-            if(p>=1){if((int)(clock*16)%2==0)Wave(17,MathF.PI,light,1);return;}
+            // Light gathers while a charge builds. A ring on the ground pulses when it is ready.
+            if(p>=1){Wave(20,MathF.PI,light,2,.7f+.25f*MathF.Sin(clock*12));return;}
             for(int i=0;i<8;i++){
                 float a=i*MathF.PI/4+p*3,far=30-22*((p*3+i*.37f)%1);
                 Box(x+(int)(MathF.Cos(a)*far),y-19+(int)(MathF.Sin(a)*far*.7f),2,2,light);
@@ -34,13 +34,14 @@ public partial class Room
             Stroke(x+(int)(c*from),y-21+(int)(s*from*slope),x+(int)(c*to),y-21+(int)(s*to*slope),width+2,light);
             Stroke(x+(int)(c*from),y-21+(int)(s*from*slope),x+(int)(c*to),y-21+(int)(s*to*slope),width,edge);
         }
-        // A broken line of light that rolls outward over the ground.
-        void Wave(float radius,float half,string color,int width)
+        // A broken line of light on the ground. It fades as the move ends unless given a strength.
+        void Wave(float radius,float half,string color,int width,float? strength=null)
         {
+            float glow=strength??Math.Clamp((1-p)*1.8f,0,.95f);
             for(float a=-half;a<=half;a+=.7f/radius)for(int j=0;j<width;j++){
                 if(((int)(a*14+40)&3)==0)continue;
                 frame.Tint(x+(int)(MathF.Cos(angle+a)*(radius-j)),y+(int)(MathF.Sin(angle+a)*(radius-j)*WeaponRig.Flat),
-                    Canvas.Ink(color),Math.Clamp((1-p)*1.8f,0,.95f));
+                    Canvas.Ink(color),glow);
             }
         }
         switch(hero.SpecialKind)
