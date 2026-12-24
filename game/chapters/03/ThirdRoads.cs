@@ -190,8 +190,9 @@ internal sealed partial class ThirdLandscape
         var end=new int[H/10+1];
         for(int j=0;j<end.Length;j++)end[j]=rng.Next(3,10);
         for(int y=0,i=0;y<H;y++)for(int x=0;x<W;x++,i++)
-            path[i]=Apron(x,y) || edge[i]<=end[y/10] && Edge(x,y/10*10+5)<=end[y/10];
+            path[i]=Apron(x,y) || !(dry && area=="quarter" && Visit.InStreet(new(x,y))) && edge[i]<=end[y/10] && Edge(x,y/10*10+5)<=end[y/10];
         Lift(path,17,true);
+        if(dry && area=="quarter"){Street();decking=(bool[])path.Clone();}
         for(int y=0;y<H;y+=10)for(int x=-rng.Next(60);x<W;){
             int w=rng.Next(51,97);
             int i=Math.Clamp(y+5,0,H-1)*W+Math.Clamp(x+w/2,0,W-1);
