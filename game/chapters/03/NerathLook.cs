@@ -36,7 +36,7 @@ public partial class Room
             bool now=trial.Now==DeepTrial.Turn.Held;
             if(now && !held){films=true;after=0;}
             held=now;
-            if(films && trial.Grip is {Down:true} && (after+=dt)>1.8f){films=false;times--;}
+            if(films && trial.Now==DeepTrial.Turn.Out && (after+=dt)>1.5f){films=false;times--;}
             if(!films || i%every!=0)continue;
             Render();frame.SavePng(Path.Combine(folder,$"film-{i:00000}.png"));
         }
