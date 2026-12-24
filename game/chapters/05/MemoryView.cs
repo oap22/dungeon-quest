@@ -9,6 +9,8 @@ public partial class Room
 {
     AudioStreamPlayer redVoice,brightVoice;
     readonly HashSet<MemoryTrial.Mark> heard=new();
+    // Everything that stands on the floor. What is farther away is drawn first.
+    readonly List<(float Y,Action Draw)> company=new();
 
     void MemoryScene(MemoryTrial t)
     {
@@ -27,15 +29,20 @@ public partial class Room
             if(t.Floor==0){DrawSpoils();HostThings();}
         }
         float lean=turning?1-ease*1.4f:tips?1.05f*ease:.05f*MathF.Sin(clock*.9f)-(t.Floor==1?.12f:0);
-        if(t.Floor==2 && !turning)Sorted(170,()=>MemoryLamp(MathF.PI-.1f+lean*.4f,new(240,170)));
+        if(t.Floor==2 && !turning)company.Add((170,()=>MemoryLamp(MathF.PI-.62f+lean*.5f,new(240,170))));
         else MemoryLamp(lean,new(196,View.Top-6));
-        if(t.Floor!=0 && !turning)Sorted(136,()=>Figure("Old Throne",new(256,136),1,new(0)));
+        if(t.Floor!=0 && !turning)company.Add((136,()=>Figure("Old Throne",new(256,136),1,new(0))));
         MemoryMarks(t);
         foreach(var a in t.Ages)DrawAge(t,a);
-        if(t.ChildStep>=1)Sorted(MemoryTrial.ChildAt.Y,()=>Figure("Auren Child",MemoryTrial.ChildAt,-1,new((int)(clock*2)&1,t.Ended?2:t.Now==MemoryTrial.Turn.Rest && t.Time>0 || visit.Line!=""?1:0)));
-        if(t.Now==MemoryTrial.Turn.Stranger){Actor("hood",(int)t.At.X,(int)t.At.Y);return;}
+        if(t.ChildStep>=1)company.Add((MemoryTrial.ChildAt.Y,()=>Figure("Auren Child",MemoryTrial.ChildAt,-1,new((int)(clock*2)&1,t.Ended?2:visit.Line!=""?1:0))));
+        bool waits=t.Now==MemoryTrial.Turn.Stranger;
+        if(waits)Actor("hood",(int)t.At.X,(int)t.At.Y);
         // After his last words he sits on the throne, and the throne tips.
-        if(t.Alive || t.Ended && fallClock<0)Sorted(t.At.Y,()=>DrawAuren(t));
+        else if(t.Alive || t.Ended && fallClock<0)company.Add((t.At.Y,()=>DrawAuren(t)));
+        company.Sort((a,b)=>a.Y.CompareTo(b.Y));
+        foreach(var (y,draw) in company)Sorted(y,draw);
+        company.Clear();
+        if(waits)return;
         if(t.Open)nearer.Add(()=>Ring(t.At-new V(0,48),42+1.5f*MathF.Sin(clock*6),t.Hurt?"ffffff":"ffd25e"));
         if(t.Alive)BossBar(t.LifeLeft,t.Open?"f6ce60":"e3a048",t.Hurt);
     }
@@ -70,7 +77,7 @@ public partial class Room
                     if(one.Down)nearer.Add(()=>HandOfLight(one.At,one.Way,after));else HandOfLight(one.At,one.Way,one.Progress);
                     break;
                 case MemoryTrial.What.Chair:
-                    Sorted(one.At.Y,()=>FallingChair(one.At,one.Down?after:one.Progress));
+                    company.Add((one.At.Y,()=>FallingChair(one.At,one.Down?after:one.Progress)));
                     break;
                 case MemoryTrial.What.Crash:
                     if(!one.Down)TurnWarning(1,one.Progress);
@@ -137,7 +144,7 @@ public partial class Room
     void DrawAge(MemoryTrial t,MemoryTrial.Age a)
     {
         if(a.Step<1)return;
-        if(!a.Alive){if(a.Fallen<1.4f && t.Alive)Sorted(a.At.Y,()=>BackToPaint(a));return;}
+        if(!a.Alive){if(a.Fallen<1.4f && t.Alive)company.Add((a.At.Y,()=>BackToPaint(a)));return;}
         var one=t.Marks.Find(m=>m.By>=0 && t.Ages[m.By]==a && m.Shown);
         var at=a.At;
         float lift=0;
@@ -151,7 +158,7 @@ public partial class Room
                 lift=46*4*u*(1-u);
             }
         }
-        Sorted(at.Y,()=>Figure(a.Name,at-new V(0,lift),a.Side,pose,a.Body.Flash>0));
+        company.Add((at.Y,()=>Figure(a.Name,at-new V(0,lift),a.Side,pose,a.Body.Flash>0)));
     }
     /// <summary>He was only paint. It runs down and dries on the boards.</summary>
     void BackToPaint(MemoryTrial.Age a)
