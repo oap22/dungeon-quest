@@ -171,14 +171,7 @@ internal sealed partial class RiverPaint
                 foreach(int x in new[]{10,470})foreach(int y in new[]{T+22,B-8})Planter(x,y);
                 Fern(88,T+11,13);Fern(394,T+11,13);
                 break;
-            case "Crown of Roots":
-                foreach(int d in new[]{-1,1}){
-                    for(int i=0;i<7;i++)Root(d<0?L:R,T+6+i*17+(i>3?66:0),-d,52-i*4+Next(12),0x6b4c38);
-                    Fern(240+d*236,T+34,19);Fern(240+d*234,B-6,20);Fern(240+d*210,B-3,12);
-                }
-                foreach(int x in new[]{43,437})Light(x);
-                Wash(240,60,170,64,0xb9e08a,.14);
-                break;
+            case "Crown of Roots":CrownHall(visit.Challenge is RiverTrial {Late:true},still);break;
             case "Mine Lift":
                 foreach(int x in Bays){Dusk(x-16,T-32,44,34,.25);Wheel(x,T-18,17,0x96603f);Rect(x-1,Crown,2,9,0xb7a184);}
                 Cart(8,T+27);Cart(471,B-7);Crate(448,T+19,33,15,0x7a573f);Crate(454,T-2,18,9,0x6b4d3c);Barrel(89,T+13,0x75513a);

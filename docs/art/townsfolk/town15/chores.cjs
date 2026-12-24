@@ -61,4 +61,22 @@ module.exports=function chores(pixels,id,d,t,belt){
   box(end-3,y+5,7,1,0xaba593);box(end-2,y+8,5,1,edge)
   line(side?0:x,y-4,x,y,0x3a5054);box(x-1,y-1,2,2,0xb87341)
  }
+ if(id===16){
+  // A crook cut from a dead branch, hung with a sprig of rowan berries.
+  const x=side?side*(walk?11:8):back?-10:10,y=belt-1+bob,dark=0x2a2028,wood=0x6b5648,pale=0xa8927a
+  line(x-1,8+bob,x-1,46,dark);line(x+1,8+bob,x+1,46,dark)
+  line(x,8+bob,x,46,wood);for(let j=10;j<46;j+=5)dot(x,j+bob%2,pale)
+  const w=side||(back?-1:1)
+  for(const [u,v] of [[0,7],[0,6],[1,5],[2,4],[3,4],[4,5],[5,6],[5,7],[4,8]]){
+   dot(x+w*u,v+bob,wood);dot(x+w*u,v-1+bob,u<4?pale:dark)
+  }
+  const swing=t%12<6?0:1
+  line(x+w*4,9+bob,x+w*4,11+bob,0x4a5a3c)
+  for(const [u,v] of [[3,12],[4,13],[5,12],[4,11]])dot(x+w*(u-swing*(v>12?1:0)),v+bob,v===11?0xf07a5a:0xc22f34)
+  // The arm reaches out to the staff. A rootlet winds up the sleeve.
+  const s=side||(back?-1:1),from=side?x-s*6:x-s*4
+  if(!back)for(let j=0;j<4;j++)line(from,y-5+j,x-s,y-1+Math.min(j,2),j===0?0x6a7a74:j===3?0x1b2226:0x43524e)
+  box(x-1,y-1,3,3,0xcfa68f);dot(x-1,y-1,0xe6c4aa);dot(x+1,y+1,0x8d6658)
+  if(!back)for(let j=0;j<5;j++)dot(x-s*(1+j),y-1-j+(j%2),j%2?0xa8927a:0x6b5648)
+ }
 }

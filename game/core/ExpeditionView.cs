@@ -7,6 +7,7 @@ public partial class Room
     partial void PaintHall(RiverPaint paint);
     partial void RiverDetails();
     partial void ThirdDetails();
+    partial void WealdShot(Bolt shot,ref bool drawn);
     partial void FourthDetails();
     partial void FifthDetails();
     partial void SecretDetails();
@@ -67,7 +68,9 @@ public partial class Room
         }
         Hero();
         if(visit.Hero.Fight.Shot is Bolt bolt){
-            if(hall.Enemy=="Archer")DrawArrow(bolt);else DrawShot(bolt);
+            bool drawn=false;
+            WealdShot(bolt,ref drawn);
+            if(drawn){}else if(hall.Enemy=="Archer")DrawArrow(bolt);else DrawShot(bolt);
         }
         DrawHealth();
         LanternCharge();

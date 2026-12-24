@@ -1,5 +1,6 @@
 // Use the original Shopkeeper's four cardinal animation sheets and V5 grid.
 const {read,write}=require('./png.cjs')
+const fs=require('node:fs')
 const assert=require('node:assert/strict')
 process.chdir(__dirname)
 const {round,min,max,floor}=Math
@@ -33,7 +34,8 @@ const cast=[
  ['b47831','37546b','305a5d','b8863e',.76,'brim','bag'],
  ['b7a29b','664763','586259','b28574',1,'bun','dress'],
  ['32716b','394967','a45e26','47988b',1,'cap','bag'],
- ['49566d','355562','6b7583','50a298',.88,'plume','guard']
+ ['49566d','355562','6b7583','50a298',.88,'plume','guard'],
+ ['2f3b38','3b4a48','4a4a50','a5303a',.9,'hood','witness']
 ]
 function tint(rgb,light){
  const q=shift=>min(255,round(((rgb>>shift)&255)*light))
@@ -75,7 +77,7 @@ function pose(base,id,d,t){
    if((i/(r+.3))**2+(j/(h+.3))**2<=1)
     mark(x+i,y+j,tint(c,max(.3,1-.32*i/r-.46*j/h)))
  }
- if(!['cap','brim','helm','plume','bonnet'].includes(cut)){
+ if(!['cap','hood','brim','helm','plume','bonnet'].includes(cut)){
   for(let j=-6;j<=-1;j++)for(let i=-7;i<=7;i++)
    if(Math.abs(i)>3||j< -4)mark(i,j,0)
   patch(-dir,-3,3,1,hair)
@@ -92,6 +94,22 @@ function pose(base,id,d,t){
   if(cut==='plume')patch(-3,-5,2,1,trim)
  }
  if(cut==='brim')for(let i=-5;i<=5;i++)mark(i,-1,tint(hair,1.2-i*.09))
+ if(cut==='hood'){
+  // A deep cowl with a peak that leans back. It frames the face from every side.
+  for(let y=-5;y<=5;y++)for(let x=-6;x<=6;x++){
+   const wide=y<-3?3:y<-1?5:6
+   if(Math.abs(x)>wide)continue
+   mark(x,y,Math.abs(x)===wide||y===5?0x1b2226:tint(hair,max(.6,1.5-x*.1-(y+5)*.09)))
+  }
+  // A tired human face, drained by bad sleep. One eye is the green of the Everroot.
+  if(!back){
+   const rows=side?['.dddd','dkksk','dkESs','dkssS','dkkmk','.dkk.']:['.ddddd.','dkkkkkd','dkEkGkd','dkkSkkd','dkkmmkd','.dkkkd.']
+   const inks={d:0x141519,k:0xcfa68f,s:0xe6c4aa,S:0xb08572,m:0x9a6054,E:0x21131d,G:0x9ff27a}
+   for(const [j,row] of rows.entries())for(const [i,ch] of [...row].entries())
+    if(ch!=='.')mark(side?dir*(i+1):i-3,j-2,ch==='E'&&dir===1?inks.G:inks[ch])
+  }
+  for(let i=0;i<4;i++)mark(-dir*(3+i)+(side?0:i-2),-6+floor(i/2),tint(hair,1.2-i*.15))
+ }
  if(['braid','tails','bob','curls','bun','knot'].includes(cut)){
   for(const s of side?[-dir]:[-1,1]){
    patch(s*3,1,1,cut==='bob'?3:2,hair)
@@ -101,7 +119,7 @@ function pose(base,id,d,t){
    }
   }
  }
- if(!back){
+ if(!back&&cut!=='hood'){
   if(!side){
    for(let i=-2;i<=1;i++){
     mark(i,-1,tint(0xd87b46,skin*(1-i*.1)))
@@ -199,7 +217,15 @@ function dress(art,id,d,t){
   }
  }
  chores(pixels,id,d,t,belt)
+ if(id===16)haunt(pixels)
  return pixels
+}
+// Drain the warmth from Rowan's painted hands, so they match the face.
+function haunt(pixels){
+ for(let i=48*19;i<48*34;i++){
+  const c=pixels[i],r=c>>16,g=c>>8&255,b=c&255
+  if(r>95&&r>1.35*g&&g>1.05*b)pixels[i]=tint(0xcfa68f,min(1.12,(r*2+g*3+b)/6/165))
+ }
 }
 const width=48*12,height=54*12
 const sheets=cast.map(()=>Buffer.alloc(width*height*4))
@@ -221,7 +247,11 @@ for(let d=0;d<4;d++){
   }
  }
 }
-sheets.forEach((out,i)=>write(String(i+1).padStart(2,'0')+'.png',width,height,[out]))
+// Leave a sheet alone when its pixels did not change.
+sheets.forEach((out,i)=>{
+ const file=String(i+1).padStart(2,'0')+'.png'
+ if(!fs.existsSync(file)||!read(file).out.equals(out))write(file,width,height,[out])
+})
 // Check the actual exports, including every directional walk loop.
 for(const [id,out] of sheets.entries()){
  const png=read(String(id+1).padStart(2,'0')+'.png')
@@ -240,4 +270,4 @@ for(const [id,out] of sheets.entries()){
   assert(steps.size>=12)
  }
 }
-console.log('Verified 16 residents, 64 directional walks and 2304 cells.')
+console.log('Verified 17 residents, 68 directional walks and 2448 cells.')
