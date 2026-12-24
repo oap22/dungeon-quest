@@ -71,6 +71,8 @@ internal abstract class Fiend
     internal virtual string Art=>Kind;
     internal virtual int Rank=>0;
     internal virtual int Lift=>0;
+    /// <summary>It never falls into a hole in the ice.</summary>
+    internal virtual bool Floats=>Lift>0;
     /// <summary>It holds one frame, because it does not move at all.</summary>
     internal virtual bool Still=>Awake<0;
 
@@ -101,6 +103,10 @@ internal abstract class Fiend
     internal virtual void Over(){}
     /// <summary>Every moment, also while it strikes.</summary>
     internal virtual void Tick(float dt){}
+    /// <summary>A clean hit of the needle.</summary>
+    internal virtual void Bared(){}
+    /// <summary>Every moment after its fight.</summary>
+    internal virtual void Lie(StreetRun hero,Inventory gear,float dt){}
     /// <summary>It has just been beaten.</summary>
     internal virtual void Beaten(){}
     /// <summary>The spot that a new blow aims at.</summary>
@@ -155,6 +161,8 @@ internal sealed class Horde
     readonly int together;
     /// <summary>Seconds since the fight began. Everything with a rhythm follows it.</summary>
     internal float Clock {get;private set;}
+    /// <summary>The distance that a creature takes for true while something solid hides the traveller.</summary>
+    const float Behind=400;
     bool begun;
     float swing,lull,facing;
     int chain;
@@ -167,6 +175,9 @@ internal sealed class Horde
         (World,Battle,Step,Steer,this.sight,this.together)=(world,battle,step,steer,sight,together);
         battle.Unnoticed=foe=>Of(foe)?.Harmless==true;
         foreach(var one in pack)Add(one);
+        // The cold takes them all, also one that nothing can push.
+        battle.Mortal=foe=>Of(foe)!=null;
+        battle.Bared=foe=>Of(foe)?.Bared();
     }
     internal void Add(Fiend one)
     {
@@ -180,6 +191,7 @@ internal sealed class Horde
     /// <summary>A lunge reaches one that a blade cannot.</summary>
     internal bool Lunged(Foe foe)=>Of(foe)?.Bare==false;
     internal bool Movable(Foe foe)=>Of(foe)?.Light==true;
+    internal bool Floats(Foe foe)=>Of(foe)?.Floats==true;
     internal string KindOf(Foe foe)=>Of(foe)?.Kind ?? "";
     internal Vector2 Eyes=>Battle.Seen(World.Hero.Feet);
     internal bool Threatens(Vector2 spot)=>Pack.Exists(f=>f.Body.Life>0 && f.Threatens(spot)) || Traces.Exists(t=>t.Age<t.Seconds && t.Holds(spot,7));
@@ -198,43 +210,47 @@ internal sealed class Horde
     {
         Clock+=dt;
         Watch(hero,dt);
+        bool wary=Wary(hero,gear);
         for(int i=0;i<Pack.Count;i++){
             var one=Pack[i];
             var f=one.Body;
             f.Below=one.Hidden || f.Walked;
             f.Flash=Math.Max(0,f.Flash-dt);
-            f.SlowTime=Math.Max(0,f.SlowTime-dt);
-            if(f.Life>0 && one.Bare && Battle.Strike(f,hero,gear,Encounter.Unit(f.Enemy-hero.Feet)) && !begun){begun=true;World.Learn(Habit.Waits,-1);}
+            if(f.Life>0 && (one.Bare || f.Pierced && !one.Hidden || f.Shown>0) && Battle.Strike(f,hero,gear,Encounter.Unit(f.Enemy-hero.Feet)) && !begun){begun=true;World.Learn(Habit.Waits,-1);}
             if(f.Life<=0){
                 if(f.Walked)one.Aim=f.Away;
+                one.Lie(hero,gear,dt);
                 if(one.Fell)continue;
                 one.Fell=true;
-                one.Wit?.Result(one.Pick,0);
+                // A death in the ice teaches nothing.
+                if(!f.Dreamless && f.Frozen<=0)one.Wit?.Result(one.Pick,0);
                 // One that walks away leaves nothing behind.
-                if(!f.Walked)one.Beaten();
+                if(!f.Walked && !f.Sat)one.Beaten();
                 continue;
             }
-            // Held Breath stops them all where they are.
-            if(dt<=0)continue;
+            // Held Breath stops them all where they are. Ice stops one.
+            if(dt<=0 || f.Frozen>0)continue;
             var feet=Eyes;
             float far=Vector2.Distance(feet,f.Enemy);
             if(one.Awake<0){
                 if((Battle.Unseen || far>one.Sight*hero.Sight(gear)) && f.Flash<=0)continue;
                 one.Awake=0;
             }
-            float pace=dt*(f.SlowTime>0?.5f:1);
+            float pace=Battle.Pace(f,dt);
             one.Awake+=dt;
             one.Rest=Math.Max(0,one.Rest-pace);
             // They wait for one they cannot see.
             if(Battle.Unseen && f.Attack<=0)continue;
             one.Tick(pace);
             if(f.Attack>0)Act(one,hero,gear,pace);
-            else if(one.Rest<=0 && one.Wants(far) && !Taken(one) && (one.Through || sight(f.Enemy,feet)) && Battle.Starts(f))Begin(one,hero);
+            else if(one.Rest<=0 && one.Wants(far) && !Taken(one) && (one.Through || sight(f.Enemy,feet)) && Battle.Starts(f))Begin(one,hero,gear);
             else{
                 one.Aim=Encounter.Unit(feet-f.Enemy);
+                // They have seen the third swing too often, so they are already gone.
+                if(wary && one.Moves && !one.Hidden && far<62){f.Enemy=Step(f.Enemy,f.Enemy-one.Aim*95*pace);continue;}
                 // Something solid in between stops every blow. Walk around it first.
-                if(one.Moves && far>24 && far<one.Sight && !sight(f.Enemy,feet))f.Enemy=Step(f.Enemy,f.Enemy+Steer(f.Enemy,feet)*40*pace);
-                else one.Wander(far,pace);
+                // It walks as it does towards someone far away, so each kind keeps its own pace.
+                one.Wander(one.Moves && far>12 && !sight(f.Enemy,feet)?Math.Max(far,Behind):far,pace);
             }
         }
         if(dt<=0)return;
@@ -246,11 +262,16 @@ internal sealed class Horde
         Traces.RemoveAll(t=>t.Age>t.Seconds+.4f);
         Spread();
     }
-    void Begin(Fiend one,StreetRun hero)
+    int begins;
+    /// <summary>With the warrior sword, one who always ends with the thrust teaches them to step back from it.</summary>
+    internal bool Wary(StreetRun hero,Inventory gear)=>gear.Item(Inventory.WeaponSlot)=="sword" && hero.ThrustComes && World.HabitOf(Habit.Swings)>.15f;
+    void Begin(Fiend one,StreetRun hero,Inventory gear)
     {
         one.Struck=one.Noted=false;
         one.Pick=one.Wit?.Choose(one.Body,one.Body.Life/one.MaxLife);
         one.Hold=one.Pick?.Late==true?one.LateBy:0;
+        // One who always waits with the rapier up gets every second blow late.
+        if(gear.Item(Inventory.WeaponSlot)=="rapier" && World.HabitOf(Habit.Waits)>.3f && begins++%2==0)one.Hold=Math.Max(one.Hold,one.LateBy);
         one.From=one.Body.Enemy;
         one.Target=one.Seek();
         one.Aim=Encounter.Unit(one.Target-one.Body.Enemy);
@@ -311,7 +332,7 @@ internal sealed class Horde
     {
         for(int i=0;i<Pack.Count;i++)for(int j=0;j<i;j++){
             var a=Pack[i];var b=Pack[j];
-            if(a.Body.Life<=0 || b.Body.Life<=0 || a.Hidden || b.Hidden || a.Body.Attack>0 && b.Body.Attack>0)continue;
+            if(a.Body.Life<=0 || b.Body.Life<=0 || a.Hidden || b.Hidden || a.Body.Attack>0 && b.Body.Attack>0 || a.Body.Frozen>0 || b.Body.Frozen>0)continue;
             var gap=a.Body.Enemy-b.Body.Enemy;
             if(gap.Length()>=36)continue;
             var push=Encounter.Unit(gap)*Math.Min(2,36-gap.Length())*.5f;
@@ -325,10 +346,8 @@ internal sealed class Horde
     internal static Horde InHall(Visit world,int together,params Fiend[] pack)
     {
         foreach(var one in pack)one.Body.Enemy=world.Clear(one.Body.Enemy);
-        return new(world,world.Hero.Fight,(_,to)=>world.Ground(to),world.Steer,world.ClearWay,together,pack);
+        return new(world,world.Hero.Fight,(_,to)=>world.Ground(to),world.Chase,world.ClearWay,together,pack);
     }
-    internal static Vector2 OnRoad(Visit visit,Vector2 from,Vector2 to)=>visit.Current.Open(to)?to:visit.Current.Open(new(to.X,from.Y))?new(to.X,from.Y):
-        visit.Current.Open(new(from.X,to.Y))?new(from.X,to.Y):from;
 }
 
 /// <summary>A horde that holds one road.</summary>
@@ -339,11 +358,14 @@ internal sealed class RoadHorde:RoadBand
     {
         Battle=new Encounter{Boundary=visit.RoadPoint,Foes=Array.Empty<Foe>()};
         foreach(var one in pack)one.Body.Enemy=visit.RoadPoint(one.Body.Enemy);
-        Horde=new(visit,Battle,(from,to)=>Horde.OnRoad(visit,from,to),(from,goal)=>Encounter.Unit(goal-from),(_,_)=>true,together,pack);
+        Horde=new(visit,Battle,visit.RoadStep,visit.RoadSteer,visit.RoadSight,together,pack);
         Battle.Pattern=Horde.Tick;
         Battle.SignatureAllowed=Horde.Reachable;
         Battle.LungeOnly=Horde.Lunged;
         Battle.Movable=Horde.Movable;
         Battle.KindOf=Horde.KindOf;
+        Battle.Floats=Horde.Floats;
+        Battle.Armoured=Horde.Lunged;
+        Battle.Icy=visit.Progress.Area is "frostroad" or "whitewood" or "watch" or "frostpass" or "caverns" or "glacier";
     }
 }

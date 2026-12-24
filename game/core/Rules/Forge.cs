@@ -10,6 +10,10 @@ public sealed partial class Visit
     {
         public Dictionary<string,int> Temper {get;set;}=new();
         public bool Axe {get;set;}
+        /// <summary>The needle is out of the ballroom wall.</summary>
+        public bool Needle {get;set;}
+        /// <summary>Somebody hit a rat that bowed. They all remember it.</summary>
+        public bool RatsStruck {get;set;}
     }
     internal int Iron=>Fallen+SecretClears()-Progress.Temper.Values.Sum();
     internal bool AtForge=>Progress.Area=="ironhaven" && Vector2.Distance(Feet,new(500,215))<36 ||
@@ -19,7 +23,8 @@ public sealed partial class Visit
         if(Progress.Temper==null || Progress.Temper.Count>14 ||
             Progress.Temper.Any(p=>p.Value is <1 or >3 || !WeaponCombat.IsKnown(p.Key) ||
                 !Gear.Slots.Contains(p.Key)) || Iron<0 ||
-            Progress.Axe && !Progress.Visited.Contains("ironhaven"))throw new InvalidDataException("Invalid forge record");
+            Progress.Axe && !Progress.Visited.Contains("ironhaven") ||
+            Progress.Needle && !Progress.Visited.Contains("keep/5"))throw new InvalidDataException("Invalid forge record");
     }
     void Forge()
     {

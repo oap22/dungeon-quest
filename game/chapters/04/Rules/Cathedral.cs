@@ -86,6 +86,8 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
     internal override bool SignatureAllowed(Foe foe)=>Horde!=null?Horde.Reachable(foe):!Lesson;
     bool Heavy(Foe foe)=>foe==Battle.Foes[0] && Species=="Sentinel";
     internal override bool LungeOnly(Foe foe)=>Horde!=null && Horde.Lunged(foe);
+    internal override bool Armoured(Foe foe)=>Horde!=null?Horde.Lunged(foe):Heavy(foe);
+    internal override bool Floats(Foe foe)=>Horde?.Floats(foe)==true;
     internal override bool Movable(Foe foe)=>Horde!=null?Horde.Movable(foe):!Lesson && !Heavy(foe);
     internal override void Start(bool cleared)
     {
@@ -120,21 +122,23 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
             var d=hero.Feet-f.Enemy;
             bool heavy=i==0 && Species=="Sentinel";
             bool guard=heavy && f.Attack<=0 && gear.Item(20)!="hammer";
-            if(!guard && Strike(f,1,heavy?0:3) && f.Life==0){
+            if((!guard || f.Pierced) && Strike(f,1,heavy?0:3) && f.Life==0){
                 if(Battle.Cleared)World.DropHeart(f.Enemy);
                 continue;
             }
+            if(f.Frozen>0)continue;
+            float pace=Battle.Pace(f,dt);
             if(f.Attack<=0){
                 if(Battle.Unseen)continue;
                 if(d.Length()<(heavy?116:66) && Battle.Starts(f,"charge")){
                     Intent[i]=Unit(d);
                     f.Attack=2.5f;
-                }else if(d.Length()>30)f.Enemy=Visit.FloorPoint(f.Enemy+Unit(d)*dt*42);
+                }else if(d.Length()>30)f.Enemy=Visit.FloorPoint(f.Enemy+Unit(d)*pace*42);
                 continue;
             }
-            f.Attack=Math.Max(0,f.Attack-dt);
+            f.Attack=Math.Max(0,f.Attack-pace);
             if(f.Attack is <=1.65f and >1.28f){
-                f.Enemy=Visit.FloorPoint(f.Enemy+Intent[i]*dt*(heavy?232:96));
+                f.Enemy=Visit.FloorPoint(f.Enemy+Intent[i]*pace*(heavy?232:96));
                 if(d.Length()<(heavy?30:40)){
                     Hit(f.Enemy);f.Attack=1.25f;
                 }

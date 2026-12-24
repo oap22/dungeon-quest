@@ -80,7 +80,7 @@ public sealed partial class Visit
                     new("The stranger is waiting by the drawbridge.","That hooded fellow is out by the drawbridge. He asked for you.");
             }
             if(!Progress.SevenDream)return default;
-            if(!Progress.Drawing)return new("A white stag waits in the Royal Gardens. Pip and Bram are back in Willowbrook.");
+            if(!Progress.Drawing)return new("A door stands open in the Royal Gardens. Pip and Bram are back in Willowbrook.");
             if(!Progress.Still)return new("Bram has offered me a bed for the night.");
             if(!Progress.CastleOpen)return new("Someone is waiting by the drawbridge.");
             return new("The way to the castle is open. It lies east of the Royal District.");

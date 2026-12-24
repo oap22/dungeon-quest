@@ -42,6 +42,7 @@ public partial class Room
             landscapeState=state;
         }
         frame.Show(landscape,cx,cy);
+        DrawWindows();
         // Everything that stands in the street is drawn in the order of its feet.
         standing.Clear();
         void Stand(int y,Action draw)=>standing.Add((y,draw));
@@ -58,6 +59,7 @@ public partial class Room
             Person("Elowen","12",497,225);
             Box(a-31,b-11,62,13,"452532");Box(a-30,b-10,60,6,"bb8251");Box(a-30,b-10,60,1,"e0ac74");Box(a-30,b-3,60,4,"87513c");
         });
+        if(area=="gardens" && progress.SevenDream)Stand(190,()=>LongDoor(320-cx,198-cy,true));
         if(area=="ironhaven")Stand(215,()=>Anvil(500-cx,215-cy));
         if(area=="elderhollow")Stand(196,()=>{
             // The post stands behind the barrels, so draw them again in front of it.

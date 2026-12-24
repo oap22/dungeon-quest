@@ -14,7 +14,7 @@ public sealed partial class Encounter
     internal string Kind(Foe foe)=>KindOf?.Invoke(foe) ?? (Gallery?"Gloamwing":IsBoss(foe)?"Mudbell":
         Pattern==null?"Crab":SignatureAllowed==null?"Root":"Aldren");
     internal bool Moves(Foe foe)=>!foe.Walked && (Movable?.Invoke(foe) ?? SignatureAllowed==null);
-    bool Exposed(Foe foe)=>foe.Life>0 && !foe.Walked && !foe.Below && (SignatureAllowed==null || SignatureAllowed(foe));
+    bool Exposed(Foe foe)=>foe.Life>0 && !foe.Walked && (!foe.Below || foe.Shown>0) && (foe.Pierced || foe.Shown>0 || SignatureAllowed==null || SignatureAllowed(foe));
     bool Lunged(Foe foe)=>foe.Life>0 && !foe.Walked && LungeOnly?.Invoke(foe)==true;
     /// <summary>Someone is near who cannot be seen.</summary>
     internal bool Lurks(Vector2 feet)=>Array.Exists(Foes,f=>f.Below && Lunged(f) && Vector2.Distance(f.Enemy,feet)<130);
@@ -25,12 +25,14 @@ public sealed partial class Encounter
     internal float Blow(StreetRun hero,string weapon,Foe foe)
     {
         float far=Vector2.Distance(foe.Enemy,hero.Feet);
-        return WeaponCombat.Damage(weapon,hero.Upgrade)*weapon switch {
+        return WeaponCombat.Damage(weapon,hero.Upgrade)*(foe.Frozen>0?2:1)*weapon switch {
             // A kind that killed you once.
             "rusty-sword"=>hero.Grudges?.Contains(Kind(foe))==true?2.5f:1,
             "fang"=>hero.Patience,
             "thornlash"=>far>=WhipTip?1.6f:far<=WhipClose?.5f:1,
-            "axe"=>Kind(foe)=="Rootling"?1.5f:1,
+            "axe"=>Kind(foe) is "Rootling" or "Briarwolf" or "Sporecap" or "Archer" or "Spitter"?1.5f:1,
+            "sword"=>hero.Thrusts(weapon)?1.5f:1,
+            "needle"=>Clean(hero,weapon,foe)?2.5f:1,
             _=>1
         };
     }
@@ -40,10 +42,13 @@ public sealed partial class Encounter
     internal void Landed(Foe foe,StreetRun hero,string weapon,Vector2 direction,bool thrown)
     {
         hero.RegisterWeaponHit(weapon);
+        if(foe.Frozen>0)Shatter(foe);
+        else if(weapon=="winter")Chill(foe);
         if(weapon=="sting" && Exposed(foe)){
             foe.Poison=Math.Min(3,foe.Poison+1);
             if(++foe.Letters>=Word && Moves(foe))WalkOff(foe,direction);
         }
+        if(Clean(hero,weapon,foe)){foe.Pricked=PrickSeconds;Bared?.Invoke(foe);}
         if(weapon=="axe" && thrown && Moves(foe))Fling(foe,direction,ThrowReach*Stats(foe).Knockback,.5f*Tempered(hero));
     }
 
@@ -113,7 +118,8 @@ public sealed partial class Encounter
         var gone=Array.FindAll(Foes,f=>f.Walked && f.Life>0);
         var life=Array.ConvertAll(gone,f=>f.Life);
         foreach(var foe in gone)foe.Life=0;
-        if(Pattern!=null)Pattern(hero,gear,dt);
+        // Cold slows the whole mind of a guardian a little.
+        if(Pattern!=null)Pattern(hero,gear,Array.Exists(Foes,f=>f.Life>0 && f.SlowTime>0 && !Freezes(f))?dt*GuardianPace:dt);
         else foreach(var foe in Foes)UpdateFoe(foe,hero,gear,dt);
         for(int i=0;i<gone.Length;i++)gone[i].Life=life[i];
     }
@@ -139,6 +145,7 @@ public sealed partial class Encounter
         string weapon=gear.Item(Inventory.WeaponSlot);
         float angle=hero.SwingFacing*MathF.PI/4;
         var way=new Vector2(MathF.Cos(angle),MathF.Sin(angle));
+        Finish(hero,weapon,dt);
         bool lands=hero.Lands(weapon);
         if(weapon=="hammer" && hero.OnBeat && hero.SwingTime>0 && !hero.HasLanded)Gather(hero,way,dt);
         if(lands && weapon=="hammer" && hero.OnBeat){

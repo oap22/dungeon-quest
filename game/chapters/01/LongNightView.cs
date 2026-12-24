@@ -21,8 +21,6 @@ public partial class Room
             }
             for(int i=0;i<6;i++)Diamond(x-20+i*8,y-14,p.Passage?"ffda7b":"514e62");
         }
-        if(away && p.Area=="gardens" && p.SevenDream)WhiteStag(320-cx,210-cy);
-        if(visit.Map==Visit.Place.Mill && visit.Mill.Room==5 && p.SevenDream)WhiteStag(240,130);
         if(visit.BridgeGuest && visit.Map==Visit.Place.Green)Person("Stranger","hood",(int)Visit.Crossing.X,(int)Visit.Crossing.Y);
         if(visit.Map==Visit.Place.Riverside && p.Searching && visit.Missing){
             for(int i=0;i<10;i++){
@@ -161,30 +159,85 @@ public partial class Room
         frame.Blit(dreamHall);
     }
 
-    Canvas stag;
-    static readonly string[] Pale={"5b6472","a9b5b4","ccd6cb","e8eedd","fbfbee","ffffff"};
-    void WhiteStag(int x,int y)
+    // What the open door shows: the mill at dusk from the gardens, and the gardens in the storm from the mill.
+    readonly Canvas[] beyond=new Canvas[2];
+    Canvas Beyond(bool home)
     {
-        if(stag==null){
-            stag=new Canvas(76,80,34,70);
-            void Leg(int a,int b,int u,int v,bool far)=>Carve(stag,a,b,u,v,2,1,far?new[]{"5b6472","7f8d92","96a3a4","a9b5b4"}:Pale);
-            Leg(-9,-20,-12,-2,true);Leg(12,-20,14,-2,true);
-            foreach(var (grow,tone) in new[]{(2,"6d5236"),(0,"ffe7a0")})for(int d=-1;d<=1;d+=2){
-                int far=d<0?-1:1;
-                Limb(stag,20,-42,20+d*9,-51,2+grow,tone);Limb(stag,20+d*9,-51,20+d*8+far,-62,1+grow,tone);
-                Limb(stag,20+d*6,-48,20+d*14,-57,1+grow,tone);Limb(stag,20+d*4,-47,20+d*2,-58,1+grow,tone);
-            }
-            Carve(stag,-17,-26,-21,-22,3,2,Pale);
-            Carve(stag,-11,-22,11,-23,8,9,Pale);
-            Carve(stag,11,-25,18,-38,6,4,Pale);
-            Leg(-13,-18,-14,-9,false);Leg(-14,-9,-13,-1,false);Leg(8,-17,8,-9,false);Leg(8,-9,9,-1,false);
-            Carve(stag,19,-39,27,-35,5,3,Pale);
-            Carve(stag,14,-42,10,-44,2,1,Pale);
-            stag.FillRect(new(21,-40,2,2),Canvas.Ink("51371f"));stag.FillRect(new(29,-36,2,2),Canvas.Ink("6b5560"));
+        const int wide=DoorRight-DoorLeft,high=DoorFoot-10-DoorTop;
+        ref var made=ref beyond[home?1:0];
+        if(made!=null)return made;
+        var g=made=new Canvas(wide,high,0,0);
+        string[] sky=(home?"5a2f3a 8a4638 bd6a3a e39a4c f7c76e ffe6a4":"0f1322 151b2e 1c253b 263149 334059 42516a").Split(' ');
+        for(int y=0;y<high;y++)for(int x=0;x<wide;x++){
+            float t=y/(float)high*5.2f+((x+y*2)%4)*.18f;
+            g.FillRect(new(x,y,1,1),Canvas.Ink(sky[Math.Clamp((int)t,0,5)]));
         }
-        frame.Glow(x,y-20,54,40,Canvas.Ink("fff0c0"),.4f);
-        frame.Contact(x,y,20,5,.45f);
-        frame.BlendRect(stag,new(-34,-70,76,80),new(x-34,y-70));
+        void Fill(int x,int y,int w,int h,string ink)=>g.FillRect(new Rect2I(x,y,w,h),Canvas.Ink(ink));
+        if(home){
+            // The mill on its hill, with a light in the window, and wheat in front.
+            for(int i=0;i<16;i++)Fill(58-i,34+i,i*2+1,1,"3a1f28");
+            Fill(46,50,25,30,"4a2830");Fill(46,50,2,30,"7a4238");Fill(55,58,7,8,"2a161e");Fill(56,59,5,6,"ffe9a0");
+            for(int i=0;i<48;i++){
+                float a=i*MathF.Tau/48;
+                Fill(42+(int)(11*MathF.Cos(a)),66+(int)(11*MathF.Sin(a)),2,2,"2f1a22");
+                if(i%8==0)for(int j=0;j<11;j++)Fill(42+(int)(j*MathF.Cos(a)),66+(int)(j*MathF.Sin(a)),1,1,"2f1a22");
+            }
+            for(int i=0;i<wide;i++){
+                int tall=14+(i*7)%9;
+                Fill(i,high-tall,1,tall,i%3==0?"8a4f2a":i%3==1?"c98238":"e8ab52");
+                if(i%4==1)Fill(i-1,high-tall-3,2,4,"f8d27c");
+            }
+        }else{
+            // Cut hedges and one far window.
+            foreach(var (x,r,tall) in new[]{(12,17,30),(104,16,34),(46,12,20),(78,11,18)}){
+                for(int j=0;j<tall;j++){
+                    float round=j<r?MathF.Sqrt(1-(1-j/(float)r)*(1-j/(float)r)):1;
+                    int half=(int)(r*round);
+                    Fill(x-half,high-tall+j,half*2,1,"0f1a22");Fill(x-half,high-tall+j,Math.Max(1,half/2),1,"1d3038");
+                }
+                for(int j=0;j<14;j++)Fill(x-r+3+j*7%(r*2-6),high-tall+6+j*5%(tall-8),2,1,"2c4648");
+            }
+            Fill(84,38,3,5,"d9b765");
+            for(int i=0;i<wide;i+=3)Fill(i,high-6+(i%2),3,6,"181f2c");
+        }
+        return made;
+    }
+    /// <summary>Aldren's door stands wide open, and his long hands hold it so. Nobody sees the rest of him.</summary>
+    /// <param name="y">The line where the frame meets the floor.</param>
+    /// <param name="home">True where the way leads to the mill.</param>
+    void LongDoor(int x,int y,bool home)
+    {
+        BuildDoorway();
+        int dx=x-240,dy=y-DoorFoot;
+        const int wide=DoorRight-DoorLeft,high=DoorFoot-10-DoorTop,leaf=22;
+        string light=home?"ffc978":"8fa4e0";
+        // The upper arms come from behind the frame. With their elbows out they look like a crown of antlers.
+        (float Ex,float Ey,float Fx,float Fy,float Hx,float Hy)[] bend={(46,-66,80,-48,70,-20),(84,-32,104,-2,71,14),(92,14,96,46,70,46)};
+        float breath=MathF.Sin(clock*1.3f)*1.4f;
+        for(int pair=2;pair>=0;pair--)for(int d=-1;d<=1;d+=2){
+            var b=bend[pair];float sway=breath+MathF.Sin(clock*.9f+pair*2+d);
+            AldrenLimb(0,pair*2+(d>0?1:0),2,new(x+d*(18+pair*8),dy-24+pair*8,5.8f),new(x+d*b.Ex,dy+b.Ey+sway,5.2f),new(x+d*b.Fx,dy+b.Fy+sway,4.4f));
+        }
+        frame.BlendRect(doorway,new Rect2I(0,0,180,130),new(150+dx,-40+dy));
+        frame.BlitRect(Beyond(home),new Rect2I(0,0,wide,high),new(DoorLeft+dx,DoorTop+dy));
+        if(!home)for(int i=0;i<16;i++){
+            int rx=(i*37+(int)(clock*30))%wide,ry=(i*53+(int)(clock*230))%(high-9);
+            for(int j=0;j<8;j++)frame.Tint(DoorLeft+dx+Math.Max(0,rx-j/3),DoorTop+dy+ry+j,Canvas.Ink("a9bbdc"),.35f);
+        }
+        // Each leaf swings away from the traveller, so its far edge is lower at the top and higher at the foot.
+        for(int d=-1;d<=1;d+=2)for(int i=0;i<leaf;i++){
+            int px=d<0?DoorLeft+dx+i:DoorRight+dx-1-i,up=DoorTop+dy+i/2,down=DoorFoot-10+dy-i*2/3;
+            string ink=i==leaf-1?light:i%6==5?"15131f":(i/6)%2==0?"332e3d":"2a2634";
+            Box(px,up,1,down-up,ink);
+            foreach(int band in new[]{-24,14,48}){int by=band+dy+(band<14?i/4:band>14?-i/3:0);Box(px,by,1,4,"3d4456");Box(px,by,1,1,"68738a");}
+        }
+        frame.Glow(x,dy+20,64,62,Canvas.Ink(light),home?.4f:.24f);
+        frame.Glow(x,y+16,74,24,Canvas.Ink(light),home?.42f:.24f);
+        for(int pair=2;pair>=0;pair--)for(int d=-1;d<=1;d+=2){
+            var b=bend[pair];float sway=breath+MathF.Sin(clock*.9f+pair*2+d);
+            AldrenLimb(0,pair*2+(d>0?1:0),0,new(x+d*b.Fx,dy+b.Fy+sway,4.4f),new(x+d*((b.Fx+b.Hx)/2+3),dy+(b.Fy+b.Hy)/2+sway*.5f,3.9f),new(x+d*(b.Hx+4),dy+b.Hy,3.2f));
+            AldrenFingers(new(pair*2+(d>0?1:0),default,0,Grip.Hold),new(x+d*b.Hx,dy+b.Hy),new(-d,.1f),0);
+        }
     }
 
     Canvas pinned;
@@ -203,14 +256,15 @@ public partial class Room
             int x=207+(int)(24*Math.Cos(j*.524)),y=115+o+(int)(24*Math.Sin(j*.524));
             Stroke(207,115+o,x,y,1,"6a3c2c");Box(x-4,y-4,9,8,"8b5638");
         }
-        // The white stag, in the same hand.
-        const string chalk="fffaf0",gold="b9762c";
-        for(int k=0;k<2;k++){
-            string tone=k==0?"8d6a4c":chalk;int g=k==0?4:0;
-            Stroke(243,120+o,262,119+o,9+g,tone);Stroke(262,117+o,268,105+o,5+g,tone);Stroke(267,104+o,274,105+o,4+g,tone);
-            foreach(int leg in new[]{242,248,259,264})Stroke(leg,122+o,leg,136+o,2+g/2,tone);
+        // A door, with all the hands that Pip could count.
+        const string chalk="fffaf0",shade="8d6a4c";
+        Stroke(252,134+o,252,104+o,3,"6a3c2c");Stroke(270,134+o,270,104+o,3,"6a3c2c");Stroke(252,104+o,270,104+o,3,"6a3c2c");
+        Box(255,107+o,13,28,"ffd97a");
+        for(int k=0;k<2;k++)for(int d=-1;d<=1;d+=2)for(int i=0;i<3;i++){
+            string tone=k==0?shade:chalk;int g=k==0?2:0,m=261+d*6,ex=261+d*(14+i*3),ey=92+o+i*11,hx=261+d*10,hy=108+o+i*9;
+            Stroke(m,102+o,ex,ey,2+g,tone);Stroke(ex,ey,hx,hy,2+g,tone);
+            for(int f=-1;f<=1;f++)Stroke(hx,hy,hx-d*4,hy+f*3,1+g/2,tone);
         }
-        Stroke(268,101+o,261,90+o,2,gold);Stroke(268,101+o,277,90+o,2,gold);Stroke(264,95+o,258,95+o,1,gold);Stroke(273,95+o,281,96+o,1,gold);
         for(int j=0;j<3;j++){
             int x=296+j*19,y=o+8;
             for(int k=-7;k<=7;k++){int w=(int)Math.Sqrt(56-k*k);Box(x-w,102+y+k,2*w+1,1,"b9683c");}Box(x-3,101+y,2,2,"4a2d32");Box(x+2,101+y,2,2,"4a2d32");

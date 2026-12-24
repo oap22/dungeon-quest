@@ -223,7 +223,8 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
             var foe=battle.Foes.Where(f=>f.Life>0).MinBy(f=>Vector2.Distance(f.Enemy,Feet));
             Vector2 goal=foe.Enemy;
             bool use=false,hit=true,block=false;
-            use=Game.Target is "Ember Lantern" or "Burn the brambles";
+            // The brambles at the west door have the same words. They wait until the hall is won.
+            use=Game.Target=="Ember Lantern" || Game.BrambleNear!=null;
             block=Game.Gear.Item(21)!="" && foe.Attack is >1.15f and <1.94f || battle.Shot is {Reflected:false};
             if(trial.Horde is {} horde){
                 block=battle.Shot is {Reflected:false};

@@ -15,6 +15,7 @@ public partial class Room
         if(visit.Challenge is MemoryTrial memory){MemoryScene(memory);return;}
         if(visit.Challenge is not RoyalTrial t)return;
         DrawRelief();
+        DrawWindows();
         HostThings();
         if(visit.Chamber.Y<=-7){
             for(int i=0;i<28;i++){

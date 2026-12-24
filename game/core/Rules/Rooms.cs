@@ -13,7 +13,7 @@ public sealed partial class Visit
     bool Led=>Miniboss(Temple,Chamber) && Chamber.Enemy!="Twins" && !SecretBosses.ContainsValue(Chamber.Enemy);
 
     /// <summary>No door opens while a foe in the room can still fight.</summary>
-    internal bool LockedIn=>Chamber!=null && Hero.Fight?.Cleared==false && !Challenge.Peaceful;
+    internal bool LockedIn=>Chamber!=null && Hero.Fight?.Cleared==false && !Challenge.Peaceful && !Challenge.Yields;
 
     /// <summary>Hearts and coins on the ground are lost with the traveller. A foe that returns can drop its coin again.</summary>
     void LoseDrops()

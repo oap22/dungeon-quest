@@ -22,6 +22,7 @@ public partial class Room
         var her=PoseHer(t);
         float there=t.Now==LakeTrial.Turn.Look?Math.Clamp(t.Time/1.1f,0,1):1;
         WinterBelow(her,there);
+        DrawWindows();
         foreach(var hole in t.Holes)BrokenIce(hole.At,LakeTrial.HoleWide,hole.Mend);
         if(t.Gale is >0)WhiteWind(t.Source,p=>!t.Blown(p),t.GaleProgress);
         foreach(var one in t.Lines){
