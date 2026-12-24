@@ -134,8 +134,8 @@ public partial class Room
     {
         if(titleActive)return;
         if(redVoice==null){
-            redVoice=new AudioStreamPlayer{Bus="Effects",VolumeDb=-6,Stream=OneShot(.6f,s=>{Ring(s,.0f,1560,.1f,9);Ring(s,.11f,2080,.08f,10);})};
-            brightVoice=new AudioStreamPlayer{Bus="Effects",VolumeDb=-4,Stream=OneShot(.7f,s=>{Thump(s,0,.6f);Ring(s,.02f,220,.12f,7);})};
+            redVoice=new AudioStreamPlayer{Bus="Effects",VolumeDb=-6,Stream=OneShot(.6f,s=>{Ring(s,.0f,784,.2f,9);Ring(s,.11f,1047,.15f,10);})};
+            brightVoice=new AudioStreamPlayer{Bus="Effects",VolumeDb=-4,Stream=OneShot(.7f,s=>{Thump(s,0,.6f);Ring(s,.02f,220,.22f,7);})};
             AddChild(redVoice);AddChild(brightVoice);
         }
         (who==MemoryTrial.Red?redVoice:brightVoice).Play();
