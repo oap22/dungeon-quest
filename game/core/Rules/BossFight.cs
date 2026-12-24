@@ -20,6 +20,8 @@ internal interface IBossFight
     Vector2? Target {get;}
     /// <summary>A good place to wait.</summary>
     Vector2 Post {get;}
+    /// <summary>The next place to walk to, where something large stands in the way.</summary>
+    Vector2 Path(Vector2 from,Vector2 to)=>to;
     /// <summary>Start later in the fight, for checks and playtests.</summary>
     void Skip(int part);
 }
@@ -86,7 +88,8 @@ internal static class Footwork
         bool Lands(Vector2 p,float time)=>Array.Exists(threats,t=>MathF.Abs(t.In-time)<.12f && t.Covers(p));
         float reach=Math.Max(24,WeaponCombat.For(v.Gear.Item(Inventory.WeaponSlot)).Range-6);
         var goal=fight.Target ?? fight.Post;
-        var move=Way(feet,goal,fight.Target==null?6:Math.Min(26,reach),Danger,Ground,pace:Pace(v),lands:Lands);
+        var step=fight.Path(feet,goal);
+        var move=Way(feet,step,step!=goal?1:fight.Target==null?6:Math.Min(26,reach),Danger,Ground,pace:Pace(v),lands:Lands);
         var aim=goal-feet;
         // A long weapon reaches from far away, so leaving in time comes before another swing.
         bool safe=!Array.Exists(threats,t=>t.In<.7f && t.Covers(feet));

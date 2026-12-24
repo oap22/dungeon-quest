@@ -15,7 +15,8 @@ static class BossSchool
         ["varkun"]=new(HeartTrial.Plan,late=>VarkunChecks.Door("sword",late)),
         ["nerath"]=new(DeepTrial.Plan,late=>NerathChecks.Door("sword",late)),
         ["azhar"]=new(TombTrial.Plan,late=>AzharChecks.Door("sword",late)),
-        ["ylvara"]=new(LakeTrial.Plan,late=>YlvaraChecks.Door("sword",late))
+        ["ylvara"]=new(LakeTrial.Plan,late=>YlvaraChecks.Door("sword",late)),
+        ["caelan"]=new(DinnerTrial.Plan,late=>CaelanChecks.Door("sword",late))
     };
     readonly record struct Lesson(float[] Seen,int Output,float Harm);
     internal readonly record struct Bout(bool Won,int Hits,float Lost,float Seconds);

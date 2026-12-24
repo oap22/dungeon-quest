@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
@@ -13,7 +14,12 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         if(!ok)throw new Exception($"{label}: {P.Area} {V.Map} {Feet} {V.Target} {V.Line} {V.Hero.Hearts} hp {V.Gear.Item(20)} {V.Scene}");
     }
     void Tick(Vector2 move=default,bool use=false,bool attack=false,bool guard=false,Vector2 aim=default)
-        =>V.Step(1f/60,move,use,attack:attack,guard:guard,aim:aim);
+    {
+        ticks++;
+        V.Step(1f/60,move,use,attack:attack,guard:guard,aim:aim);
+    }
+    int ticks;
+    internal float Elapsed=>ticks/60f;
     bool fell;
     void Finish()
     {
@@ -131,10 +137,40 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         Meet(road.Horde,road.Battle,area);
         Need(P.SafeRoads.Contains(area),"safe street "+area);
     }
+    /// <summary>Sir Caelan shows his ground. The traveller reads the floor and nothing else.</summary>
+    void Dine(DinnerTrial t)
+    {
+        var battle=V.Hero.Fight;
+        var seen=new HashSet<string>();
+        void View(string what){if(seen.Add(what))capture(V,"Caelan-"+what);}
+        for(int i=0;i<60*300 && !battle.Cleared;i++){
+            Need(V.Hero.Fight==battle,"lost fight with Caelan");
+            if(V.Hero.Hearts<=1)V.Drink();
+            // The parts are as long as in play, but the traveller of this check may not fall.
+            if(V.Hero.Hearts<=1)V.Hero.ChangeHealth(3);
+            var pad=Footwork.Careful(V,t);
+            Tick(pad.Move,attack:pad.Attack,guard:pad.Guard,aim:pad.Aim);
+            if(t.Stroke is {} one){
+                string kind=(t.Hushing?"hush":one.Long>0?"strip":"arc")+"-"+t.Part+(t.Unseen?"-dark":"");
+                if(!one.Down && one.Progress>.6f)View(kind);
+                if(one.Down)View(kind+"-lands");
+            }
+            if(t.Noise is {Age:>.5f} && t.Hushing)View("noise");
+            if(t.Open && t.Time<1.2f)View("open-"+t.Now+"-"+t.Part);
+            if(t.Now==DinnerTrial.Turn.Hide && t.Time<.2f)View("smoke");
+            if(t.Now==DinnerTrial.Turn.Change && t.Time<1.3f)View("change-"+t.Part);
+            if(t.Now==DinnerTrial.Turn.Kindle && t.Kindled>.5f)View("kindles");
+        }
+        Need(battle.Cleared,"timeout with Caelan");
+        View("falls");
+        for(int i=0;i<2000 && V.Locked;i++)Tick(use:V.Line!="");
+        View("silence");
+        Finish();
+    }
     void Fight(int loseAt=0)
     {
         var battle=V.Hero.Fight;
-        if(V.Chamber.Enemy=="Caelan"){Equip("saber");Equip("greatshield");}
+        if(V.Challenge is DinnerTrial){Equip("saber");Equip("greatshield");}
         else if(V.Challenge is RoyalTrial){Equip("saber");Equip("greatshield");}
         // The greatshield is their reward.
         else if(V.Challenge is TwinWardens)Equip("hammer");
@@ -145,6 +181,7 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         if((V.Challenge as RoyalTrial)?.Horde is {} royal){Meet(royal,battle,V.Chamber.Enemy);Finish();return;}
         if((V.Challenge as OathTrial)?.Horde is {} city){Meet(city,battle,V.Chamber.Enemy);Finish();return;}
         if(V.Target is "Caelan" or "Stranger")Use(V.Target);
+        if(V.Challenge is DinnerTrial dinner){Dine(dinner);return;}
         bool winding=false,impact=false;
         int phase=-1;
         var pupil=new BoutPlayer();
@@ -158,7 +195,7 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
                 continue;
             }
             var f=battle.Foes.Where(f=>f.Life>0).MinBy(f=>Vector2.Distance(f.Enemy,Feet));
-            if(V.Chamber.Enemy is "Caelan" or "Auren"){
+            if(V.Chamber.Enemy=="Auren"){
                 bool warning=V.Challenge is RoyalTrial {Warning:>0} || f.Attack>1.65f;
                 if(!winding && warning){capture(V,V.Chamber.Enemy+"-windup");winding=true;}
                 if(winding && !warning && !impact){capture(V,V.Chamber.Enemy+"-impact");impact=true;}
@@ -195,7 +232,7 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
                     attack=false;
                     if(V.Target!="" && Vector2.Distance(goal,Feet)<32){Use(V.Target);continue;}
                 }
-                block=f.Attack is >1.22f and <2.05f || oath.Arc>0 && oath.Arc<.3f;
+                block=f.Attack is >1.22f and <2.05f;
             }
             if(V.Challenge is SecretTrial secret and not Bout){
                 // Step off the ring, then strike while the foe rests.

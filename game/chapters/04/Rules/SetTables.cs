@@ -17,6 +17,47 @@ static class SetTables
         foreach(var t in Tables)if(p.X>t.X && p.X<t.X+t.Wide && p.Y>t.Y && p.Y<t.Y+t.High)return true;
         return false;
     }
+    /// <summary>Ground that nobody walks on: a table with its cloth, and the narrow places behind it.</summary>
+    public static bool Blocks(Vector2 p)
+    {
+        for(int i=0;i<Tables.Length;i++){
+            var (west,north,east,south)=Ground(i);
+            if(p.X>west && p.X<east && p.Y>north && p.Y<south)return true;
+        }
+        return false;
+    }
+    static (float West,float North,float East,float South) Ground(int table)
+    {
+        var t=Tables[table];
+        return (t.X<240?Arena.Left-9:t.X-5,t.Y-1,t.X<240?t.X+t.Wide+5:Arena.Right+9,t.Y>150?Arena.Bottom+9:t.Y+t.High+12);
+    }
+    /// <summary>The nearest ground beside a table, for someone who was pushed or who jumped onto it.</summary>
+    public static Vector2 Beside(Vector2 p)
+    {
+        for(int i=0;i<Tables.Length;i++){
+            var (west,north,east,south)=Ground(i);
+            if(p.X<=west || p.X>=east || p.Y<=north || p.Y>=south)continue;
+            float inner=west<0?east:west,side=MathF.Abs(inner-p.X),up=p.Y-north,down=south>Arena.Bottom?999:south-p.Y;
+            return side<up && side<down?new(inner,p.Y):new(p.X,up<down?north:south);
+        }
+        return p;
+    }
+    /// <summary>A table stands between two places.</summary>
+    public static bool Between(Vector2 a,Vector2 b)
+    {
+        float far=Vector2.Distance(a,b);
+        for(float d=0;d<far;d+=4)if(Blocks(Vector2.Lerp(a,b,d/far)))return true;
+        return Blocks(b);
+    }
+    /// <summary>The next place to walk to on the way round the tables. The middle of the room is always free.</summary>
+    public static Vector2 Path(Vector2 from,Vector2 to)
+    {
+        if(!Between(from,to))return to;
+        const float west=188,east=292;
+        if(from.X<west-1)return new(west,from.Y);
+        if(from.X>east+1)return new(east,from.Y);
+        return MathF.Abs(from.Y-to.Y)>2?new(from.X,to.Y):to;
+    }
     /// <summary>How far the light of one candle reaches. Its height is .72 of its width.</summary>
     public const float Light=104;
 }
