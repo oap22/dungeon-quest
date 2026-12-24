@@ -150,7 +150,7 @@ internal static class PracticeRoom
 public sealed partial class Visit
 {
     internal PracticeFight Practice {get;set;}
-    static readonly string[] StoryOrder={"Aldren","Sylvaran","Varkun","Nerath","Azhar","Ylvara","Caelan"};
+    internal static readonly string[] StoryOrder={"Aldren","Sylvaran","Varkun","Nerath","Azhar","Ylvara","Caelan"};
 
     /// <summary>True when every foe of the practice fight is beaten.</summary>
     internal bool PracticeWon=>Practice is {Fell:false} && !Under && (Map==Place.Riverside?Progress.BankClears==(1<<MillBands)-1:

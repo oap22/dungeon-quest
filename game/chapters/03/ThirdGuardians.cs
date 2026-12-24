@@ -318,35 +318,6 @@ internal static class ThirdGuardians
         }
     }
 
-    internal static void Kraken(ThirdForm g,bool hurt,int thorns,bool calm)
-    {
-        string skin=calm?"145060 21918e 3fc3b4 8cf0cf e6fff0":Or(hurt,Tide),pale=calm?"21918e 45d8bf 84efd1 c8ffe4 ffffff":Or(hurt,"113544 26808b 3fa79f 73d0b4 c9f5d8");
-        string brow=calm?"8a6a34 e0b04c ffe378 fff3b0 ffffff":Bronze;
-        foreach(int s in new[]{1,-1})for(int i=0;i<4;i++){
-            g.Limb(s*36,-28-i*9,s*(66-i*4),-40-i*12,4,1,skin);
-            if(i<3)g.Sail(s*32,-24-i*9,s*(64-i*4),-39-i*12,s*(61-i*4),-51-i*12,skin);
-        }
-        g.Orb(0,-52,40,34,skin);
-        for(int j=0;j<4;j++)foreach(int s in new[]{1,-1})g.Limb(0,-78+j*9,s*(26+j*3),-72+j*10,2.6f,1.2f,pale);
-        g.Limb(0,-86,0,-54,4,3,pale);
-        for(int j=0;j<9;j++)g.Orb(-27+j*37%55,-70+j*13%24,2,2,pale);
-        g.Orb(0,-24,46,22,skin);
-        foreach(int s in new[]{1,-1})for(int i=0;i<3;i++)g.Limb(s*(30+i*4),-16+i*4,s*(38+i*3),-23+i*4,1.8f,1,pale);
-        g.Oval(0,-11,17,9,"0a1626");g.Oval(0,-9,12,5,calm?"21918e":"5e2347");
-        if(!calm)for(int i=-3;i<=3;i++){
-            int h=8-Math.Abs(i);
-            for(int k=0;k<h;k++){int w=(h-k)/3;g.Box(i*5-w,-19+k,2*w+1,1,k<2?"a9cbb0":"eefbe0");}
-        }
-        foreach(int s in new[]{1,-1}){
-            g.Oval(s*21,-30,14,11,"0a1b2a");
-            g.Orb(s*21,-30,11,8,calm?"21918e ffcf70 ffeda5 fff8d0 ffffff":"5e3a2c d79a3c fbd96a fff3a4 ffffff");
-            g.Box(s*21-1,-36,3,13,"1a1428");g.Box(s*21-5,-35,3,3,"ffffff");
-            g.Limb(s*7,calm?-40:-35,s*34,calm?-41:-46,3.6f,2,brow);
-            for(int i=0;i<thorns;i++)g.Limb(s*(9+i*10),-60+i*3,s*(15+i*13),-88+i*9,4,1,"241033 5a2459 8a3c7c bd6aa4 f0b0d4");
-        }
-        g.Gem(0,-50,calm?"ffe378":"bd7ed8");
-    }
-
     internal static void Brazier(ThirdForm g)
     {
         g.Limb(-6,0,-3,-14,2.4f,2,Bronze);g.Limb(7,0,3,-14,2.4f,2,Bronze);g.Limb(0,2,0,-14,2.4f,2,Bronze);

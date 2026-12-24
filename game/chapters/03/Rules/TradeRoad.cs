@@ -32,6 +32,7 @@ public sealed partial class Visit
     static partial void RegisterThird()
     {
         PracticeRoom.Teach("Mad Sailor","Tidebound","Eel","Siren","Mummy","Sand Wraith","Tall One","Scarab","Great Scarab","Burrower","Troll","Wisp");
+        DeepTrial.Plan.Register("Nerath");
         RegisterPatrols();
         CoastSights();
         country["crossroads"]=country["crossroads"] with {North="junction"};
@@ -54,7 +55,7 @@ public sealed partial class Visit
         country.Add("tower",new(3,"Abandoned Watchtower",West:"frostpass"));
         country.Add("caverns",new(3,"Glacial Caverns",South:"frostpass",North:"glacier"));
         country.Add("glacier",new(3,"Dragon's Ascent",South:"caverns"));
-        RegisterSite(3,"Sunken Cathedral","undertow",v=>new ThirdTrial(v),
+        RegisterSite(3,"Sunken Cathedral","undertow",v=>v.Chamber.Guardian!=""?new DeepTrial(v):new ThirdTrial(v),
             new(0,0,"Tide Gate"),new(0,-1,"Pilgrim's Hall","Map","Tidebound"),
             new(-2,-2,"Anchor Court","Tidehook","Abyssal Lancer","Map",Gear:"trident"),new(2,-2,"Starwell","Star Chart","Eel","Map"),
             new(0,-3,"Beneath the Altar","Flood Valve","Tidebound","Tidehook|Star Chart"),
