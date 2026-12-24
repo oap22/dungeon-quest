@@ -159,6 +159,34 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
         v.Progress.Victories=v.Progress.Victories.Take(1).ToArray();
         Require(Visit.Resume(v.Save()).Progress.Grudges[mind.Plan.Name].Surprise.SequenceEqual(grudge.Surprise),"memory survives a save");
     }
+    /// <summary>A boss full of lessons that say "aim beside this one" still finds a traveller who stands still. One who walks gets the lessons.</summary>
+    void Finds()
+    {
+        for(int part=1;part<=2;part++){
+            int Beside(bool walks,out int all)
+            {
+                var v=Door("sword",false);
+                var mind=((IBossFight)v.Challenge).Mind;
+                int lead=Array.FindIndex(mind.Plan.Heads,h=>h.Name=="Lead");
+                all=0;
+                if(lead<0)return 0;
+                mind.Grudge.Lessons[v.Current.Chapter]=Grudge.LessonsPerSection;
+                for(int i=1;i<mind.Plan.Heads[lead].Answers;i++)for(int half=0;half<2;half++){
+                    int cell=(mind.Plan.First(lead)+i)*2+half;
+                    (mind.Grudge.Counts[cell],mind.Grudge.Surprise[cell])=(20,20);
+                }
+                int aimed=0,beside=0;
+                // The first few were chosen before anyone could know that the traveller stands still.
+                mind.Sink=(move,_)=>{if(move.Head==lead && ++aimed>6 && move.Pick>0)beside++;};
+                Fight(v,walks?Footwork.Careful:(_,_)=>default,part,60);
+                all=aimed;
+                return beside;
+            }
+            int missed=Beside(false,out int still);
+            Require(missed==0,$"part {part}: {missed} of {still} attacks go beside a traveller who stands still");
+            Require(Beside(true,out int walked)>0 || walked<=6,$"part {part}: the lessons do nothing against a traveller who walks");
+        }
+    }
     /// <summary>Plays several fights at the same time, one on each core. Each fight has a visit of its own.</summary>
     static T[] Together<T>(int count,Func<int,T> fight)
     {
@@ -205,6 +233,7 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
             Require(still>=5,$"standing still in part {part} costs only {still:F1}");
         }
         Remembers();
+        Finds();
         Console.WriteLine($"PASS {Name} punishes a careless traveller and spares a careful one");
     }
 }

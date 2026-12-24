@@ -67,6 +67,8 @@ Some opponents must stand still, and some of those must strike back. Without the
 - One chapter allows 120 lessons for each foe, and they move a score by at most .4. A net's own memory stops at the same limit.
 - A foe may not learn in the practice room with `Learns` off.
 
+Someone who does not walk at all during an aimed attack gets the next one at their feet. `FoeMind.Choose` does this for each question that is called `Lead`, whose first answer must be the feet. It changes no input, answer or score. After one walk the net chooses again. Without it, a boss with all 120 lessons of a chapter used could aim beside a player who just stands there, for ever.
+
 ## Aldren
 
 Rules: `Sanctuary.cs` in `game/chapters/01/Rules`; the lines are in `LongReach.cs`. He is the first boss, so his net is small. It works only in the second part, while the door is open a crack. He chooses three things: his next turn (never one of the last two), whether the second line of a false reach goes to the feet or a step to the player's usual side, and whether a sweep goes to that side or the other one. A hit scores +1, a miss 0.
