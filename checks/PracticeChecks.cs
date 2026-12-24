@@ -25,7 +25,7 @@ static class PracticeChecks
     {
         var foes=PracticeRoom.Foes;
         Require(foes.Select(f=>f.Id).Distinct().Count()==foes.Length && foes.All(f=>PracticeRoom.Groups.Contains(f.Group)),"each foe once");
-        foreach(string name in new[]{"Aldren","Everroot (old fight)","Varkun","Nerath","Azhar","Ylvara","Caelan","Auren","The thing below"})Require(foes.Any(f=>f.Name==name && f.Group==PracticeRoom.Guardians),name+" is there");
+        foreach(string name in new[]{"Aldren","Old Hollow","Varkun","Nerath","Azhar","Ylvara","Caelan","Auren","The thing below"})Require(foes.Any(f=>f.Name==name && f.Group==PracticeRoom.Guardians),name+" is there");
         foreach(var foe in foes){
             var setup=PracticeRoom.Against(new(),foe);
             for(int part=0;part<foe.Parts.Length;part++)foreach(int beaten in new[]{0,foe.Usual,foe.Most}.Distinct()){
@@ -63,7 +63,7 @@ static class PracticeChecks
         foreach(var one in Visit.Blessings)foreach(var two in Visit.Blessings)
             Require(Carries(new(){Blessing=one.Name,Second=two.Name})==(one.Gift|two.Gift),one.Name+" with "+two.Name);
         Require(Carries(new(){Blessing="",Beaten=6})==Gift.None && Carries(new(){Beaten=1})==Gift.HeldDoor,"no blessings, or those of the story");
-        for(int part=0;part<3;part++)Require(((RiverTrial)PracticeRoom.Start(new(){Part=part}).Challenge).Phase==part,"the Everroot starts at part "+(part+1));
+        for(int part=0;part<3;part++)Require(((HollowTrial)PracticeRoom.Start(new(){Part=part}).Challenge).Part==part+1,"Old Hollow starts at part "+(part+1));
         Remembers();
         Console.WriteLine($"PASS practice room: {foes.Length} fights start, hurt and end");
     }
@@ -76,7 +76,7 @@ static class PracticeChecks
         void Play(PracticeSetup setup,Brain brain)
         {
             var v=PracticeRoom.Start(setup,brain,memory);
-            Require(((RiverTrial)v.Challenge).Mind.Brain==(brain ?? ((RiverTrial)v.Challenge).Mind.Brain),"the picked net fights");
+            Require(((HollowTrial)v.Challenge).Mind.Brain==(brain ?? ((HollowTrial)v.Challenge).Mind.Brain),"the picked net fights");
             Brawl(v,60);
             Require(v.Practice.Fell || v.PracticeWon,"the fight ends");
             PracticeRoom.Finish(v,setup,memory);
@@ -84,16 +84,16 @@ static class PracticeChecks
         Play(strong with {Learns=false},file.Levels[1].Brain);
         Require(memory.Fights==1 && memory.Grudges.Count==0 && memory.Habits.All(h=>h==0),"no lessons when learning is off");
         Play(strong,file.Levels[1].Brain);
-        var grudge=memory.Grudges["Everroot|Sample|Strong"];
+        var grudge=memory.Grudges["Old Hollow|Sample|Strong"];
         int taken=grudge.Counts.Sum();
         Require(taken>0 && memory.Habits.Any(h=>h!=0),"lessons and habits stay");
         Play(new(){Level=PracticeRoom.Untrained},null);
         Require(memory.Grudges.Count==2 && grudge.Counts.Sum()==taken,"each model keeps its own lessons");
         Play(strong,file.Levels[1].Brain);
-        Require(memory.Grudges["Everroot|Sample|Strong"].Counts.Sum()>taken,"lessons go on in the next fight");
+        Require(memory.Grudges["Old Hollow|Sample|Strong"].Counts.Sum()>taken,"lessons go on in the next fight");
         // The room writes the memory to a file.
         var again=System.Text.Json.JsonSerializer.Deserialize<PracticeMemory>(System.Text.Json.JsonSerializer.Serialize(memory));
-        Require(again.Habits.SequenceEqual(memory.Habits) && again.Grudges["Everroot|Sample|Strong"].Valid(EverrootMind.Cells),"memory survives a file");
+        Require(again.Habits.SequenceEqual(memory.Habits) && again.Grudges["Old Hollow|Sample|Strong"].Valid(HollowTrial.Plan.Cells),"memory survives a file");
         // Damage in a file never stops the room.
         var odd=PracticeRoom.Fit(new(){Foe="nowhere",Weapon="spoon",Shield="door",Part=9,Beaten=99,Crowd=-4,Potions=80,Model=null});
         Require(PracticeRoom.Start(odd).Hero.Fight!=null,"a strange setup still starts");

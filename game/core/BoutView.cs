@@ -87,7 +87,7 @@ public partial class Room
 
     static string Edge(Danger blow)=>blow.Progress>.76f && (int)(blow.Left*24)%2==0?"fff6d0":"ffb754";
     /// <summary>Colour the exact ground of a blow. The fill grows until it lands.</summary>
-    void MarkGround(Danger blow,string ink="ffa53c")
+    void MarkGround(Danger blow,string ink="ffa53c",int roof=Arena.Top-2)
     {
         if(blow.Landed)return;
         var hue=Canvas.Ink(ink);
@@ -97,7 +97,7 @@ public partial class Room
         float top=Math.Min(blow.At.Y,blow.Shape==Danger.Form.Lane?blow.To.Y:blow.At.Y)-blow.Size-2,foot=Math.Max(blow.At.Y,blow.Shape==Danger.Form.Lane?blow.To.Y:blow.At.Y)+blow.Size+2;
         var way=blow.To-blow.At;
         float length=Math.Max(1,way.Length());
-        for(int y=(int)Math.Max(top,Arena.Top-2);y<=foot && y<=Arena.Bottom+3;y++)for(int x=(int)Math.Max(left,Arena.Left-4);x<=right && x<=Arena.Right+4;x++){
+        for(int y=(int)Math.Max(top,roof);y<=foot && y<=Arena.Bottom+3;y++)for(int x=(int)Math.Max(left,Arena.Left-4);x<=right && x<=Arena.Right+4;x++){
             var at=new V(x,y);
             if(!blow.Holds(at))continue;
             bool rim=!blow.Holds(new(x-1,y))||!blow.Holds(new(x+1,y))||!blow.Holds(new(x,y-1))||!blow.Holds(new(x,y+1));
