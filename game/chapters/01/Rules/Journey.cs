@@ -76,7 +76,7 @@ public sealed partial class Visit
             6=>new Encounter{Foes=Array.Empty<Foe>(),Boundary=CacheFloor},
             _=>null
         };
-        if(Mill.Room==5)Shrine=new Sanctuary(battle,AldrenFallen && !Memory,Progress.Habits,Progress.Deaths);
+        if(Mill.Room==5)Shrine=new Sanctuary(battle,AldrenFallen && !Memory,Progress.Habits,Progress.Deaths,this);
         else if(battle!=null){
             if(Mill.Room==3)battle.FlightSeed=471;
             Copy=null;Toad=null;

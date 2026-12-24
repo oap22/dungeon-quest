@@ -8,7 +8,7 @@ static class MillChecks
          "Coins":3,"Mill":{"Room":2,"X":240,"Y":208,"Weight":111,"Drain":72,"Map":true}}
         """;
     /// <summary>A save at the door of Aldren's room, with what a traveller carries by then.</summary>
-    internal static Visit AtDoor()
+    internal static Visit Door()
     {
         var state=System.Text.Json.Nodes.JsonNode.Parse(Visit.Resume(Vault).Save());
         state["Mill"]["Room"]=5;state["Mill"]["Y"]=211;
@@ -16,7 +16,7 @@ static class MillChecks
         if(visit.Shrine==null || visit.Gear.Item(Inventory.WeaponSlot)=="")throw new Exception("The start is not in front of Aldren with a weapon");
         return visit;
     }
-    internal static void WriteStart(string file)=>System.IO.File.WriteAllText(file,AtDoor().Save());
+    internal static void WriteStart(string file)=>System.IO.File.WriteAllText(file,Door().Save());
     public static void Run()
     {
         var visit=Visit.Resume(Vault);

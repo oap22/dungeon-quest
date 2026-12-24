@@ -79,6 +79,7 @@ static class FocusChecks
         Sleepers();
         Hollow();
         Flying();
+        Small();
         Ways();
         Console.WriteLine("PASS lock-on: nearest, circle, flick, press again, two hands, hidden foes and the setting");
     }
@@ -102,7 +103,7 @@ static class FocusChecks
     static void Door()
     {
         // Aldren: the hand that fights is marked, and never one that holds the door.
-        var visit=MillChecks.AtDoor();
+        var visit=MillChecks.Door();
         visit.Hero.LockOn=true;
         int seen=0;
         for(int i=0;i<900 && visit.Hero.Hearts>0;i++){
@@ -170,10 +171,25 @@ static class FocusChecks
         }
         Need(him+arms>30,"the Castellan has no mark");
     }
+    static void Small()
+    {
+        // The smallest Unwritten stays close and never strikes. It must not take the mark from the others.
+        var visit=Visit.Trialled("keep/5","sword");
+        visit.Hero.LockOn=true;
+        int seen=0;
+        for(int i=0;i<60*30;i++){
+            visit.Hero.ChangeHealth(9);
+            visit.Step(1f/60,Vector2.Zero,false,0,false,true,i%20<4?(i/20%2==0?Vector2.UnitX:-Vector2.UnitX):default);
+            if(visit.Hero.Mark is not {} mark)continue;
+            seen++;
+            Need(((RoyalTrial)visit.Challenge).Horde.Of(mark) is not HalfForgotten {Small:true},"the smallest Unwritten is marked");
+        }
+        Need(seen>300,"no Unwritten marked");
+    }
     static void Ways()
     {
         // While a foe is marked, the body faces the foe. A boss that asks where the traveller goes must read Walks.
-        foreach(string file in System.IO.Directory.EnumerateFiles("game","*Trial.cs",System.IO.SearchOption.AllDirectories)){
+        foreach(string file in System.IO.Directory.EnumerateFiles("game","*.cs",System.IO.SearchOption.AllDirectories)){
             string text=System.IO.File.ReadAllText(file);
             Need(!text.Contains("MindPlan") || !text.Contains("ero.Facing"),file+" reads Facing where it needs Walks");
         }

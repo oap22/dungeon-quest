@@ -282,7 +282,7 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
                 break;
             case Turn.Child:
                 ChildStep=Math.Min(1,ChildStep+dt/StepSeconds);
-                if(Time<=0){World.SpeakAtSeal("Smallest page","Has my mother come?");Begin(Turn.Rest,.8f);}
+                if(Time<=0){ChildStep=1;World.SpeakAtSeal("Smallest page","Has my mother come?");Begin(Turn.Rest,.8f);}
                 break;
         }
         if(Now==Turn.Forget)foreach(var a in Ages)if(a.Alive){Walk(a,dt);}
