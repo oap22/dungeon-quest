@@ -43,7 +43,7 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
 {
     internal static Bout For(Visit v,string door)=>v.Chamber.Enemy switch{
         "Rat King"=>new RatKing(v),"Sir Veyron"=>new SirVeyron(v),
-        "Rosethorn"=>new Rosethorn(v),"Iron Colossus"=>new IronColossus(v),"Silas Blackwake"=>new SilasBlackwake(v),_=>null};
+        "Rosethorn"=>new Rosethorn(v),"Iron Colossus"=>new IronColossus(v),"Silas Blackwake"=>new SilasBlackwake(v),"Astraea"=>new Astraea(v),_=>null};
 
     protected Foe Me=>Battle.Foes[0];
     /// <summary>The body, for the drawing.</summary>
@@ -109,6 +109,8 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     private protected bool Quiet=>Blows.All(b=>b.Landed && b.Age>=b.Live);
 
     internal override bool SignatureAllowed(Foe foe)=>foe.Life>0 && Hurtable;
+    /// <summary>Something else to strike now, such as a thread or a claw. The practice players go there.</summary>
+    internal virtual Vector2? Errand(Vector2 from)=>null;
     /// <summary>False while a weapon would only glance off.</summary>
     internal virtual bool Hurtable=>true;
     /// <summary>The ground that a great body covers, as an ellipse. The traveller walks around it.</summary>
