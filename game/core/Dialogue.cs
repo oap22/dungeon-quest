@@ -213,7 +213,7 @@ public partial class Room
         }
         if(choices.Count>count)Label($"{selected+1}/{options.Length}",left-45,top+h-23,"gold");
         if(count==0 || moreChoice){
-            Label(ActKey,right-22,top+h-22,moreChoice?"dark":"gold");
+            Label(ActKey,right-15-Width(ActKey),top+h-22,moreChoice?"dark":"gold");
             int arrow=top+h-20+(int)MathF.Round(2*MathF.Sin(clock*MathF.Tau));
             for(int j=0;j<5;j++)Box(right-10+j,arrow+j,9-2*j,1,moreChoice?"763d29":"ffcf76");
         }

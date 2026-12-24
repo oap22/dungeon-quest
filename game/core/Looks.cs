@@ -7,7 +7,7 @@ using V=System.Numerics.Vector2;
 // Fast art review. Draws named places without playing through the story.
 // QUEST_LOOK="outdir place[@x,y][+seconds][^gift][~Speaker[?]|~talkN][=label] ..."
 // Places: Bridge Green Inn Store Apothecary Bakery Riverside Mill:3, a district
-// such as deepwood, a hall such as mines/3, a menu page such as Journal, Title, a dream
+// such as deepwood, a hall such as mines/3, a menu page such as Gear or Journal, Title, a dream
 // (FirstDream SecondDream Six Seven), Lowering, Night, Rest, Letter, Drawing or Credits. Add ! to start the hall's fight, or to bring back the bands of the mill road.
 // A gift is coin, heart or an item id, shown as the player receives it.
 // armsfight HALL draws what each weapon does in a real fight, such as armsfight grove/1.
@@ -57,10 +57,14 @@ public partial class Room
                 Picture(PaintTitle);
                 continue;
             }
-            // Map:deepwood opens a page while standing in that place. Inventory@24,0 sets the cursor.
+            // Map:deepwood opens a page while standing in that place. Gear@3,0 sets the cursor, and
+            // System@5,1 opens the sixth row of that page. A second number of 2 waits for a button.
             string[] opened=word.Split(':');
             paused=Enum.TryParse<Page>(opened[0],out var menu);
-            if(paused){cursor=(int)(at?.X??0);openness=1;boardY=0;page=Page.Inventory;SelectPage(menu);word=opened.Length>1?opened[1]:"Green";}
+            if(paused){BackExtra();systemRow=(int)(at?.X??0)%systemRows.Length;relic=(int)(at?.X??0)%RelicPlaces;openness=1;boardY=0;page=Page.Saves;SelectPage(menu);
+                if(menu==Page.Gear){cursor=(int)(at?.X??0);placing=at?.Y==1;}
+                else if(at?.Y>0){EnterSystem();if(at?.Y==2)waiting=WaitSeconds;}
+                at=null;word=opened.Length>1?opened[1]:"Green";}
             visit=Visit.Peek(save,word.TrimEnd('!'),at,word.EndsWith('!'));
             // ~talk presses the action button once, ~talk3 three times.
             if(who!=null && who.StartsWith("talk")){
@@ -107,6 +111,8 @@ public partial class Room
             visit.Gear.Slots[Inventory.WeaponSlot]="sword";
             if(film==null && wanted[k].StartsWith("empty")){visit=Visit.Peek(save,hall,new(240,215),false);clock=7;Shot(k);continue;}
             var player=new BoutPlayer();
+            // "Word:0.8!" shows a traveller who only stands there.
+            bool idle=film==null && wanted[k].EndsWith('!');wanted[k]=wanted[k].TrimEnd('!');
             string name=wanted[k].Split(':')[0];
             float part=film==null && wanted[k].Contains(':')?float.Parse(wanted[k].Split(':')[1]):0;
             var bout=(Bout)visit.Challenge;
@@ -117,7 +123,7 @@ public partial class Room
                 visit.Hero.ChangeHealth(9);
                 if(film==null && !after)bout.Body.Life=Math.Max(bout.Body.Life,2);
                 var (move,aim,attack)=player.Play(visit,1f/60);
-                visit.Step(1f/60,move,false,attack:attack,aim:aim);
+                visit.Step(1f/60,idle?default:move,false,attack:attack && !idle,aim:aim);
                 clock+=1f/60;
                 if(film!=null){
                     float now=i/60f,rate=float.Parse(film[3]);
