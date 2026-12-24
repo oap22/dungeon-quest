@@ -11,13 +11,15 @@ using System.Numerics;
 /// <param name="Heads">The questions it answers, each with its number of answers.</param>
 internal sealed record MindPlan(string Name,string Folder,int States,params (string Name,int Answers)[] Heads)
 {
+    /// <summary>The only habits that this foe sees, or null for all of them.</summary>
+    internal int[] Knows {get;init;}
     /// <summary>Every foe that thinks. Each chapter adds its own.</summary>
     internal static readonly Dictionary<string,MindPlan> All=new();
     /// <param name="enemy">The enemy name of its hall. The practice room offers its models there.</param>
     internal void Register(string enemy)
     {
         All.Add(Name,this);
-        PracticeRoom.Learners.Add(enemy,new(Name,Inputs,Outputs,Cells));
+        PracticeRoom.Learners.Add(enemy,new(Name,Inputs,Outputs,Cells,Load("standard")?.About ?? Learner.Blank));
     }
     internal int Inputs=>States+Habit.Count;
     internal int Outputs=>Heads.Sum(head=>head.Answers);
@@ -43,7 +45,8 @@ internal sealed record MindPlan(string Name,string Folder,int States,params (str
 /// <summary>A foe that chooses among fair attacks and learns from how each one ends. The fight itself keeps every choice fair.</summary>
 internal sealed class FoeMind
 {
-    const float Heat=.07f;
+    /// <summary>How often it takes a choice that looks a little worse. The training tool measures other values.</summary>
+    internal static float Heat=.07f;
     internal sealed class Move { internal int Head,Pick,Output,Cell;internal float[] Seen;internal float Expected;internal Vector2 From; }
     /// <summary>For the training tool: receives every choice with its result.</summary>
     internal Action<Move,float> Sink;
@@ -71,8 +74,8 @@ internal sealed class FoeMind
         foreach(int count in Grudge.Lessons.Values)Stir(count);
         Brain=(visit.Practice?.Brain ?? plan.Standard).Fresh();
         if(visit.Practice is not {} practice){
-            // Another kind of net may have written this. Then it starts fresh.
-            if(visit.Progress.Recalled.TryGetValue(plan.Name,out var kept) && kept.Length==Brain.Remember().Length)Brain.Recall(kept);
+            // Another kind of net may have written this. Then it starts fresh. The length says nothing: some memories grow.
+            if(visit.Progress.Recalled.TryGetValue(plan.Name,out var kept))Brain.Recall(kept);
             return;
         }
         Curiosity=practice.Guesses?1:0;
@@ -89,7 +92,7 @@ internal sealed class FoeMind
         Stir((int)(feet.X*64));Stir((int)(feet.Y*64));Stir(head);
         var state=look();
         if(state.Length!=Plan.States)throw new InvalidOperationException(Plan.Name+" sees another number of things than its plan says");
-        var seen=state.Concat(habits).ToArray();
+        var seen=state.Concat(habits.Select((h,i)=>Plan.Knows==null || Array.IndexOf(Plan.Knows,i)>=0?h:0)).ToArray();
         int from=Plan.First(head),count=Plan.Heads[head].Answers;
         var open=new bool[Plan.Outputs];
         for(int i=0;i<count;i++)open[from+i]=allowed?.Invoke(i)!=false;

@@ -27,6 +27,16 @@ public partial class Room
             Box(224,35,33,32,"141225");
         if(visit.Map==Visit.Place.Mill)MillDetails();
         if(visit.Folk!=null){(cx,cy)=(ox,oy);MillRoadGround(visit.Folk);cx=cy=0;}
+        if(visit.Map==Visit.Place.Mill && visit.Mill.Room==2 && visit.Toad is {} toad){
+            DrawToad(toad);
+            DrawFirstLoot(ox,oy);
+            DrawEquipped(x,y);
+            DrawNearer();
+            if(fight.Shot is Bolt flying)DrawShot(flying,ox,oy);
+            if(fight.Impact>0)Clash(x,y,fight);
+            cx=ox;cy=oy;
+            return;
+        }
         foreach(var foe in fight.Foes.Where(f=>f.Life>0).OrderBy(f=>f.Enemy.Y)){
             if(!drawn && foe.Enemy.Y-oy>y){DrawEquipped(x,y);drawn=true;}
             if(visit.Map==Visit.Place.Mill && visit.Mill.Room>=4){

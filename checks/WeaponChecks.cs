@@ -200,7 +200,7 @@ static class WeaponChecks
             if(fight==null || fight.Cleared || v.Band==null && v.Challenge.Peaceful)continue;
             for(int i=0;i<50;i++)v.Step(1f/60,default,false);
             if(v.Hero.Fight!=fight)continue;
-            var ice=Array.FindAll(fight.Foes,f=>f.Life>0 && !f.Below && fight.Moves(f));
+            var ice=Array.FindAll(fight.Foes,f=>f.Life>0 && !f.Below && fight.Freezes(f));
             if(ice.Length==0)continue;
             fight.Shot=null;
             foreach(var f in ice)f.Frozen=2;
@@ -212,6 +212,37 @@ static class WeaponChecks
             held++;
         }
         Check(held>25,"rooms with foes that freeze: "+held);
+        // A guard that holds still because somebody looks at it can freeze as well.
+        var (yard,guards)=HordeChecks.Yard(null,new Statue(240,95,3));
+        yard.Step(1f/60,-Vector2.UnitY,false);
+        Check(!guards.Pack[0].Light && yard.Hero.Fight.Freezes(guards.Pack[0].Body),"a watched guard can freeze");
+        // The guards of the Executioner drop a stab when they freeze.
+        var room=Visit.FightRooms().Select(a=>Visit.Trialled(a,"winter")).First(v=>v.Challenge is GoldenExecutioner);
+        var giant=(GoldenExecutioner)room.Challenge;
+        giant.Body.Life=giant.FullLife/2;
+        void Wait(Func<bool> done){for(int i=0;i<60*60 && !done();i++){
+            // His own cuts would take them first.
+            room.Hero.ChangeHealth(9);giant.Body.Life=giant.FullLife/2;
+            if(giant.Called)foreach(var one in giant.Guards){one.Life=2;one.Below=false;}
+            room.Step(1f/60,default,false);
+        }}
+        Wait(()=>giant.Stab(0)!=null || giant.Stab(1)!=null);
+        int at=giant.Stab(0)!=null?0:1;var stabber=giant.Guards[at];var mark=giant.Stab(at);
+        Check(mark!=null,"a guard stabs");
+        stabber.Frozen=2;spot=stabber.Enemy;
+        for(int i=0;i<60;i++){room.Hero.ChangeHealth(9);room.Step(1f/60,default,false);Check(stabber.Life<=0 || stabber.Enemy==spot && !giant.Blows.Contains(mark) && giant.Stab(at)==null,"a frozen guard stabs");}
+        // The small ones beside Mudbell repeat nothing in the ice.
+        var vault=PracticeRoom.Start(PracticeRoom.Against(new(),PracticeRoom.Find("Mill:2")));
+        vault.Practice=null;
+        int echoes=0;
+        for(int i=0;i<60*20;i++){
+            vault.Hero.ChangeHealth(9);
+            foreach(var small in vault.Toad.Small)small.Frozen=i<600?2:0;
+            vault.Step(1f/60,default,false);
+            bool any=vault.Toad.Blows.Any(b=>!b.Landed && b.Kind.StartsWith("echo"));
+            if(i<600)Check(!any,"a frozen toad rings");else if(any)echoes++;
+        }
+        Check(echoes>0,"a thawed toad rings again");
     }
     static void Shoot(StreetRun h,Inventory g,bool full){Check(h.Special(g),"draw");Tick(h,g,full?61:12,true);Tick(h,g,2,false);}
     static void Windows()
@@ -250,11 +281,11 @@ static class WeaponChecks
 
         // The troll of Frostpass drops everything to close it.
         var v=Visit.Trialled("frostpass","starfall");
-        var troll=v.RoadFight.Pack.First(m=>m.Type==Patrol.Kind.Troll);
+        var troll=v.RoadFight.Horde.Pack.First(m=>m is Mender);
         var fight=v.Hero.Fight;
         fight.Holes.Add(new(){At=v.RoadPoint(troll.Body.Enemy+new Vector2(-60,0))});
-        troll.Warning=.4f;v.Step(1f/60,default,false);
-        Check(troll.Warning==0,"the troll lets you go");
+        troll.Awake=0;troll.Body.Attack=troll.Blow.Length;v.Step(1f/60,default,false);
+        Check(troll.Body.Attack==0,"the troll lets you go");
         for(int i=0;i<600 && fight.Holes.Count>0;i++)v.Step(1f/60,default,false);
         Check(fight.Holes.Count==0 && troll.Body.Life>0 && v.Hero.Hearts==v.Hero.MaxHearts,"the troll closes it");
     }

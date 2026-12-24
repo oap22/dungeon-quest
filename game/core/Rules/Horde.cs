@@ -69,6 +69,8 @@ internal abstract class Fiend
     internal virtual string Art=>Kind;
     internal virtual int Rank=>0;
     internal virtual int Lift=>0;
+    /// <summary>It never falls into a hole in the ice.</summary>
+    internal virtual bool Floats=>Lift>0;
     /// <summary>It holds one frame, because it does not move at all.</summary>
     internal virtual bool Still=>Awake<0;
 
@@ -164,6 +166,8 @@ internal sealed class Horde
     {
         (World,Battle,Step,Steer,this.sight,this.together)=(world,battle,step,steer,sight,together);
         foreach(var one in pack)Add(one);
+        // The cold takes them all, also one that nothing can push.
+        battle.Mortal=foe=>Of(foe)!=null;
     }
     internal void Add(Fiend one)
     {
@@ -177,8 +181,7 @@ internal sealed class Horde
     /// <summary>A lunge reaches one that a blade cannot.</summary>
     internal bool Lunged(Foe foe)=>Of(foe)?.Bare==false;
     internal bool Movable(Foe foe)=>Of(foe)?.Light==true;
-    /// <summary>What hangs in the air never falls into a hole in the ice.</summary>
-    internal bool Floats(Foe foe)=>Of(foe)?.Lift>0;
+    internal bool Floats(Foe foe)=>Of(foe)?.Floats==true;
     internal string KindOf(Foe foe)=>Of(foe)?.Kind ?? "";
     internal Vector2 Eyes=>Battle.Seen(World.Hero.Feet);
     internal bool Threatens(Vector2 spot)=>Pack.Exists(f=>f.Body.Life>0 && f.Threatens(spot)) || Traces.Exists(t=>t.Age<t.Seconds && t.Holds(spot,7));
@@ -310,12 +313,13 @@ internal sealed class Horde
     {
         for(int i=0;i<Pack.Count;i++)for(int j=0;j<i;j++){
             var a=Pack[i];var b=Pack[j];
-            if(a.Body.Life<=0 || b.Body.Life<=0 || a.Hidden || b.Hidden || a.Body.Attack>0 || b.Body.Attack>0 || a.Body.Frozen>0 || b.Body.Frozen>0)continue;
+            if(a.Body.Life<=0 || b.Body.Life<=0 || a.Hidden || b.Hidden || a.Body.Attack>0 && b.Body.Attack>0 || a.Body.Frozen>0 || b.Body.Frozen>0)continue;
             var gap=a.Body.Enemy-b.Body.Enemy;
             if(gap.Length()>=36)continue;
             var push=Encounter.Unit(gap)*Math.Min(2,36-gap.Length())*.5f;
-            a.Body.Enemy=Step(a.Body.Enemy,a.Body.Enemy+push);
-            b.Body.Enemy=Step(b.Body.Enemy,b.Body.Enemy-push);
+            // One that strikes stands still, and the other makes room, so nobody hides a warning.
+            if(a.Body.Attack<=0)a.Body.Enemy=Step(a.Body.Enemy,a.Body.Enemy+push);
+            if(b.Body.Attack<=0)b.Body.Enemy=Step(b.Body.Enemy,b.Body.Enemy-push);
         }
     }
 
@@ -345,5 +349,6 @@ internal sealed class RoadHorde:RoadBand
         Battle.KindOf=Horde.KindOf;
         Battle.Floats=Horde.Floats;
         Battle.Armoured=Horde.Lunged;
+        Battle.Icy=visit.Progress.Area is "frostroad" or "whitewood" or "watch" or "frostpass" or "caverns" or "glacier";
     }
 }

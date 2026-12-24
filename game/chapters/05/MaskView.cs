@@ -1,0 +1,73 @@
+using System;
+using V=System.Numerics.Vector2;
+
+public partial class Room
+{
+    partial void FifthGround(Fiend one,Horde horde)
+    {
+        if(one is MaskSewer sewer){
+            if(sewer.Patient!=null && sewer.Sewn>0){
+                var at=sewer.Patient.Body.Enemy-new V(0,30);
+                // The thread goes from the needle to the mask, stitch by stitch.
+                for(int i=0;i<24*sewer.Sewn;i++){float a=i*.7f;Ink(at+new V(MathF.Cos(a)*10,MathF.Sin(a)*11),Canvas.Ink("e8d088"),1);}
+            }
+            if(sewer.Striking || sewer.Warning)for(float i=10;i<sewer.Cover.Far*(sewer.Striking?1:sewer.Ready);i++)
+                Ink(sewer.Body.Enemy-new V(0,14)+sewer.Aim*i+new V(0,MathF.Sin(i*.12f+clock*9)*2+14*i/sewer.Cover.Far),Canvas.Ink("e8d088"),.9f);
+        }
+        if(one is BehindPaper wall && (wall.Striking || wall.Open)){
+            // One long arm, with more joints than an arm should have.
+            var hand=wall.Body.Enemy;
+            var side=new V(-wall.Aim.Y,wall.Aim.X);
+            float far=V.Distance(wall.Home,hand);
+            for(float i=0;i<far;i+=.5f){
+                var p=wall.Home+wall.Aim*i+side*MathF.Sin(i*.09f)*5;
+                bool joint=(int)i%26<4;
+                int r=joint?4:3;
+                for(int k=-r;k<=r;k++)Ink(p+side*k-new V(0,4),Canvas.Ink(Math.Abs(k)==r?"3a2a40":k<0?"ece0f0":k>1?"9c88a8":"cbb8d4"),1);
+            }
+        }
+    }
+    partial void FifthBody(Fiend one,Horde horde,ref bool drawn)
+    {
+        if(one is not BehindPaper wall)return;
+        drawn=true;
+        int side=wall.Aim.X>=0?1:-1;
+        // The paper stretches where it pushes.
+        Pedestal("Horror",HordePose(wall),side,(int)wall.Home.X-cx,(int)wall.Home.Y-cy+6);
+        if(!wall.Bare)return;
+        int x=(int)wall.Body.Enemy.X-cx,y=(int)wall.Body.Enemy.Y-cy-4;
+        string skin=wall.Body.Flash>.09f?"ffffff":"ece0f0";
+        frame.Contact(x,y+5,9,3,.5f);
+        for(int i=-2;i<=2;i++){
+            float a=MathF.Atan2(wall.Aim.Y,wall.Aim.X)+i*.42f;
+            int u=x+(int)(13*MathF.Cos(a)),v=y+(int)(13*MathF.Sin(a));
+            Stroke(x,y,u,v,4,"3a2a40");Stroke(x,y,u,v,2,skin);
+        }
+        Oval(x,y,7,6,"3a2a40");Oval(x,y,6,5,skin);Oval(x+1,y+1,3,2,"9c88a8");
+        if(wall.Body.Life<wall.MaxLife){Box(x-13,y-20,26,4,"201420");Box(x-12,y-19,(int)(24*wall.Body.Life/wall.MaxLife),2,"d85a5a");}
+    }
+    /// <summary>A guard without its mask sits down and waits. Nobody is in there.</summary>
+    partial void FifthRest(Fiend one)
+    {
+        if(one is not MaskedGuard)return;
+        var kind=Bestiary.All["King's Guard"];
+        int x=(int)one.Body.Enemy.X-cx,y=(int)one.Body.Enemy.Y-cy,sunk=15;
+        frame.Contact(x,y,15,5,.5f);
+        frame.BlendRect(Model("King's Guard",new(0,1),one.Aim.X>=0?1:-1).Body,new(0,0,kind.Width,kind.Foot-sunk),new(x-kind.Width/2,y-kind.Foot+sunk));
+        // The mask lies in front of it.
+        Oval(x+14,y+5,5,3,"7a6a70");Oval(x+14,y+4,5,3,"f6f0e0");Box(x+11,y+3,2,1,"120b1c");Box(x+16,y+3,2,1,"120b1c");
+    }
+    /// <summary>With a mask on, you see through two holes.</summary>
+    partial void FifthVeil(Fiend one)
+    {
+        if(one is not MaskSewer {Mask:>0} sewer)return;
+        float strength=.93f*Math.Min(1,Math.Min(sewer.Mask*2,(MaskSewer.Wears-sewer.Mask)*4));
+        int x=(int)visit.Feet.X-cx,y=(int)visit.Feet.Y-cy-22;
+        var dark=Canvas.Ink("0b0710");
+        for(int j=View.Top;j<View.Bottom;j++)for(int i=View.Left;i<View.Right;i++){
+            float a=(i-x+58)/62f,b=(i-x-58)/62f,v=(j-y)/70f;
+            float open=Math.Min(a*a+v*v,b*b+v*v);
+            if(open>1)frame.Tint(i,j,dark,strength*Math.Min(1,(open-1)*4));
+        }
+    }
+}

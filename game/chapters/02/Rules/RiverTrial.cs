@@ -4,20 +4,13 @@ using System.Numerics;
 
 internal sealed class RiverTrial(Visit visit):Trial(visit)
 {
-    internal static readonly Vector2[] Outlets={new(132,99),new(348,99),new(348,197),new(132,197)};
     internal bool Late=>Rank>=2;
     internal float Clock,Opening,Light;
-    internal int Cycle,Valve=-1;
-    internal Vector2 Mark;
     internal bool Lit=>Light>0;
-    internal bool Casting=>Opening<=0;
-    internal float Span=>Late?4.8f:5.8f;
-    internal bool Serpent=>Species=="Varkun";
     internal bool Alive=>!Battle.Cleared;
     /// <summary>How often the knight has grown back. Only the drawing uses it.</summary>
     internal int Regrown;
     internal bool Healing=>Species=="Knight" && Clock>5 && !Lit;
-    internal float Warning=>Late?1.35f:1.65f;
     /// <summary>The Ember Lantern holds small foes still, then needs time to gather light.</summary>
     internal const float StaggerSeconds=1.2f,RechargeSeconds=6;
     internal float Recharge {get;private set;}
@@ -35,8 +28,6 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
     internal const int KnightLife=7;
     const float KnightLight=2.8f,ArrowSet=1.95f;
     readonly float[] shaken=new float[4];
-    float water;
-    bool warned;
     readonly Vector2[] directions=new Vector2[4];
 
     /// <summary>The four floor stones of the Heart Stair, in the order that wakes them: the way a tree grows.</summary>
@@ -63,10 +54,10 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         World.Rewards.Add(new("seal",1,0,"The heart wakes","Seed, root, leaf and flower. The roots let go of the last door."));
     }
 
-    internal override bool SignatureAllowed(Foe foe)=>Horde!=null?Horde.Reachable(foe):!Serpent && Species!="Knight" && foe.Enemy.X>=0 && Pack?.Reachable(foe)!=false;
+    internal override bool SignatureAllowed(Foe foe)=>Horde!=null?Horde.Reachable(foe):Species!="Knight" && foe.Enemy.X>=0 && Pack?.Reachable(foe)!=false;
     internal override bool LungeOnly(Foe foe)=>Horde!=null?Horde.Lunged(foe):Pack?.Reachable(foe)==false;
-    internal override bool Movable(Foe foe)=>Horde!=null?Horde.Movable(foe):Pack!=null || !Serpent && Species!="Knight";
     internal override bool Floats(Foe foe)=>Horde?.Floats(foe)==true;
+    internal override bool Movable(Foe foe)=>Horde!=null?Horde.Movable(foe):Pack!=null || Species!="Knight";
     internal override string Kind(Foe foe)=>Horde!=null?Horde.KindOf(foe):Pack!=null?Array.Find(Pack.Pack,w=>w.Body==foe)?.Kind ?? Species:Species;
     /// <summary>Who waits in each hall of the Foundry.</summary>
     static Fiend[] Foundry(string hall)=>hall switch{
@@ -100,12 +91,11 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
             Horde=Horde.InHall(World,1,folk);
             return;
         }
-        int life=Serpent?6:Species=="Knight"?KnightLife:2;
-        var boss=new Foe{Enemy=Serpent?Outlets[0]:new(240,122),Life=life};
+        int life=Species=="Knight"?KnightLife:2;
+        var boss=new Foe{Enemy=new(240,122),Life=life};
         // Start beside the furniture, not inside it or hidden behind it.
         if(World.Furnished)boss.Enemy=new(322,104);
         Battle.Foes=new[]{boss};
-        Mark=World.Feet;
     }
     /// <summary>Where to stand to burn the next bramble of the labyrinth, or null when the way is open.</summary>
     internal Vector2? Maze(Vector2 from)
@@ -119,10 +109,8 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         Strike(foe,1,5);
     }
 
-    int Nearby=>Array.FindIndex(Outlets,p=>Vector2.Distance(World.Feet,p)<38);
     internal override bool SortsFurniture=>true;
-    internal override string Prompt=>World.BrambleNear!=null?"Burn the brambles":World.DryWall is {} dry?World.Marked(dry.Id)?"Three old marks":"Burn the dry roots":WestDoor?"":!Alive?"":Serpent && Nearby>=0?"Sluice":
-        Lantern && Recharge<=0?"Ember Lantern":"";
+    internal override string Prompt=>World.BrambleNear!=null?"Burn the brambles":World.DryWall is {} dry?World.Marked(dry.Id)?"Three old marks":"Burn the dry roots":WestDoor?"":!Alive?"":Lantern && Recharge<=0?"Ember Lantern":"";
 
     // The brambles at the west door burn before the lantern turns on a foe.
     bool WestDoor=>World.Brambles && World.AtObject;
@@ -141,7 +129,6 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         }
         if(WestDoor)return false;
         if(!Alive)return false;
-        if(Serpent && Nearby>=0){Valve=Nearby;water=2;return true;}
         if(Prompt=="Ember Lantern"){
             // The knight's duel keeps its own rhythm.
             bool knight=Species=="Knight";
@@ -181,17 +168,14 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         if(Pack!=null){Pack.Tick(hero,gear,dt);return;}
         foreach(var f in Battle.Foes)f.Flash=Math.Max(0,f.Flash-dt);
         var boss=Battle.Foes[0];
-        if(Serpent)Wyrm(boss,dt);
-        else{
-            for(int i=0;i<Battle.Foes.Length;i++)Creature(Battle.Foes[i],i,dt,Species);
-            // The knight pulls new vines up every seven seconds, unless light falls on them.
-            if(Clock>(Species=="Knight"?7:5)){
-                if(Healing && boss.Life>0 && !boss.Burnt){
-                    if(boss.Life<KnightLife)Regrown++;
-                    boss.Life=Math.Min(KnightLife,boss.Life+1);
-                }
-                Clock=0;
+        for(int i=0;i<Battle.Foes.Length;i++)Creature(Battle.Foes[i],i,dt,Species);
+        // The knight pulls new vines up every seven seconds, unless light falls on them.
+        if(Clock>(Species=="Knight"?7:5)){
+            if(Healing && boss.Life>0 && !boss.Burnt){
+                if(boss.Life<KnightLife)Regrown++;
+                boss.Life=Math.Min(KnightLife,boss.Life+1);
             }
+            Clock=0;
         }
     }
 
@@ -237,33 +221,5 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         }
     }
 
-    internal bool Threat(Vector2 p)
-    {
-        return Vector2.Distance(p,Mark)<37 || Late && Math.Abs(p.Y-145)<12;
-    }
     internal override bool Crowd=>Pack!=null;
-    internal override string Needs=>Serpent?"hammer":"sword";
-
-    internal int Outlet=>Cycle%4;
-    void Wyrm(Foe wyrm,float dt)
-    {
-        water-=dt;
-        if(water<=0)Valve=-1;
-        if(Opening>0){
-            if(World.Gear.Item(20)=="hammer" && Strike(wyrm)){
-                Opening=0;Valve=-1;Clock=Span;
-            }else return;
-        }
-        if(Clock>=Span){Cycle++;Clock=0;warned=false;}
-        if(Clock<.55f)Mark=World.Hero.Feet;
-        if(Clock>=Warning && !warned){
-            warned=true;
-            if(Threat(World.Hero.Feet))Hit(Mark);
-        }
-        wyrm.Enemy=Vector2.Lerp(Outlets[(Outlet+3)%4],Outlets[Outlet],Math.Clamp(Clock/(Span*.62f),0,1));
-        if(Valve==Outlet && Vector2.Distance(wyrm.Enemy,Outlets[Outlet])<30){
-            Opening=Late?2.1f:3.1f;
-            water=0;
-        }
-    }
 }

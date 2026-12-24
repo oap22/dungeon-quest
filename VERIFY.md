@@ -52,7 +52,7 @@ Pass: `Build succeeded` with 0 errors. Explain any new warning. About 10 seconds
 dotnet run --project checks
 ```
 
-Pass: `PASS` lines, no exception and exit code 0. About 6 seconds. Add a check for each new rule, and one that would have caught each bug you fix.
+Pass: `PASS` lines, no exception and exit code 0. About 40 seconds, or 25 with `-c Release`. Add a check for each new rule, and one that would have caught each bug you fix.
 
 Package checks:
 

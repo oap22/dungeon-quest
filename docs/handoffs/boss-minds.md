@@ -14,13 +14,39 @@ Every boss that learns uses the same parts. A new boss needs a rules file, a pla
 ## Train
 
 ```sh
+tools/train_boss.sh aldren
 tools/train_boss.sh old-hollow          # writes game/models/old-hollow/standard.json
 tools/train_boss.sh old-hollow bigger   # writes another model beside it
+tools/train_boss.sh varkun
+tools/train_boss.sh nerath
+tools/train_boss.sh azhar
+tools/train_boss.sh ylvara
+tools/train_boss.sh caelan
+tools/train_boss.sh auren
 ```
 
 The story uses `standard.json`. Without it the boss has a blank net: all its choices look equal, and only its lessons about the player change them.
 
 `QUEST_ROUNDS`, `QUEST_PEOPLE`, `QUEST_PASSES`, `QUEST_HIDDEN`, `QUEST_KEEP` and `QUEST_SEED` change the size of a run. `QUEST_BOSS=old-hollow QUEST_CENSUS=1 QUEST_ARENA=300 dotnet run -c Release --project checks` shows how often each choice is made and how much it hurts.
+
+## Compare designs
+
+`tools/train_designs.sh old-hollow WORKDIR` trains 11 models of nine designs, five seeds each, and writes the best run of each to `WORKDIR/models`. Copy the good ones to `game/models/<boss>/`.
+
+| Part | File | What it does |
+| --- | --- | --- |
+| `Design` | `game/core/Rules/Designs.cs` | The shapes: linear, dense, deep, split, experts, recurrent, attention, ensemble, council |
+| `Graph` | `game/core/Rules/Graph.cs` | The arithmetic. Training runs the same code backwards, so play and training cannot drift apart |
+| `NetBrain` | `game/core/Rules/NetBrain.cs` | A `Brain` around a design, with its memory of the player |
+| `NetSchool` | `checks/NetSchool.cs` | Records practice fights with random choices, trains, and measures each level |
+
+Recurrent, attention and council remember how each attack ended. Recurrent and attention never see the habit profile. The council has a dense net too, and a gate that gives each of its three nets a probability.
+
+`QUEST_HEAT=3` measures with a heat of .03 in place of the .07 in `FoeMind`.
+
+## Practice opponents
+
+Before a long run, compare random choices, the net without memory, and the net with memory. If memory adds nothing, look at the opponents first. An opponent who always reads the ground before it moves has no personal weakness. Half of the opponents in `BossSpar` therefore have a reflex: a short dash to their usual side, before they look. Then they need a new look. This is a guess about people. Only a playtest can confirm it.
 
 ## Rules
 
@@ -29,6 +55,44 @@ The story uses `standard.json`. Without it the boss has a blank net: all its cho
 - One chapter allows 120 lessons for each foe, and they move a score by at most .4. A net's own memory stops at the same limit.
 - A foe may not learn in the practice room with `Learns` off.
 
+## Aldren
+
+Rules: `Sanctuary.cs` in `game/chapters/01/Rules`; the lines are in `LongReach.cs`. He is the first boss, so his net is small. It works only in the second part, while the door is open a crack. He chooses three things: his next turn (never one of the last two), whether the second line of a false reach goes to the feet or a step to the player's usual side, and whether a sweep goes to that side or the other one. A hit scores +1, a miss 0.
+
+He sees eight things about the room and one habit: the side the player steps to. `Knows` in his `MindPlan` hides all other habits, and any boss can use it. He notes that side from the first part on. In the first part and while he holds the door he uses no net.
+
+A cut name works on all his hands at once. If the plain reach is cut in the first part, he pulls down a pillar early.
+
 ## Old Hollow
 
 Rules: `HollowTrial.cs` and `WoodenCopy.cs` in `game/chapters/02/Rules`. He chooses five things: his next turn, where each loop comes up, where the branch sweeps, where the splinters fall, and which side the copy aims at. A hit scores +1, a miss 0. Splinters turned with a shield score -2.
+
+## Varkun
+
+Rules: `HeartTrial.cs` in `game/chapters/02/Rules`; the ground is in `HeartRing.cs`. He chooses six things: his next turn, which lane he dives through, how far ahead of the player he aims, which side of the ring closes, how long he waits in the dark, and which corner his head comes from. A hit scores +1, a miss 0.
+
+## Nerath
+
+Rules: `DeepTrial.cs` in `game/chapters/03/Rules`; the ground is in `DeepArms.cs`. He chooses five things: his next turn, how far beside the player he aims, which side the arm comes from, how long the breath is held, and how long he waits between turns. A hit scores +1, a miss 0. A held breath scores +1 when the player moves before it ends, so the net learns how long this player can stand still.
+
+## Azhar
+
+Rules: `TombTrial.cs` in `game/chapters/03/Rules`; the doors and the stones are in `TombDoors.cs`. He chooses six things: his next turn, which door he uses (the nearest to the player, another close one or a far one), how far beside the player he aims, whether his arm goes in near the player or farther off, how long he waits, and how long a blow hangs over marked ground before it falls. That last one can learn who steps back too soon. A hit scores +1, a miss 0. Reading a name scores +1 if the dead one who comes out hits the player before it lies down. When he knows how the player drinks, he does not wait after a drink. The warnings stay as long.
+
+## Ylvara
+
+Rules: `LakeTrial.cs` in `game/chapters/03/Rules`; the ground is in `LakeIce.cs`. She chooses six things: her next turn, where she aims (at the feet, a step to one side, or a step ahead), how soon the next blow begins, where on the lake she stands (near the player or far away), how long she waits, and how long a blow hangs over ground that is already marked. A hit scores +1, a miss 0. She learns which way a player leaves when the ice shows a strike, and where they look for shelter from the wind. There is always time to reach one shelter.
+
+## Sir Caelan
+
+Rules: `DinnerTrial.cs` in `game/chapters/04/Rules`; the tables, plates and candles are in `SetTables.cs`. He chooses six things: his next turn, where he aims (at the feet, or a step to one side), which candle he puts out (the nearest, the second or the farthest), on which side he waits in the dark, how long he waits, and how long a blow hangs over ground that is already marked. A hit scores +1, a miss 0. In the third part he stops fighting like the player, so he uses no net and learns nothing there: two hard swings take turns. A blade that goes through a plate always brings him. That is a rule, not a choice of the net, and it teaches him nothing.
+
+## Auren
+
+Rules: `MemoryTrial.cs` in `game/chapters/05/Rules`; the pictures and the blows are in `MemoryRoom.cs`. He chooses six things: his next turn, where he aims (at the feet, or a step to one side), where the chairs fall (round the player, between the two of them, or where the player is going), which younger king strikes first, how long he waits, and how long a blow hangs over ground that is already marked. A hit scores +1, a miss 0. Two of his twelve inputs say whether the player is nearly beaten, and which way that player ran the last times. The younger kings always strike one after the other, at least a second apart. That is a rule, not a choice of the net.
+
+A great blow or a turn of the room costs a picture. When both pictures of a move have burned, he looks at an empty frame and does nothing. He pays for one last blow with the picture of his mother.
+
+## Check a boss
+
+`checks/BossFair.cs` asks the same questions of every boss that can be read through `IBossFight`: does each blow land only on marked ground, was the mark there for the whole warning, can a careful traveller win with every weapon, and does a careless one get hurt? A new boss needs one line with its door and the names of its attacks. `QUEST_ONLY=varkun dotnet run -c Release --project checks` runs one boss. `QUEST_WHY=1` prints every hit.

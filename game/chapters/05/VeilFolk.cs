@@ -6,6 +6,7 @@ static partial class Bestiary
     const string Velvet="1c1236 33225c 533a86 7a5cb0 ab92d8",Bonewhite="7a6a70 b0a29c dcd2c2 f6f0e0 ffffff";
     static partial void Keep()
     {
+        Remembered();
         Add("King's Guard",96,92,14,VeilGuard);
         Add("Binder",104,92,14,Binder);
         for(int i=0;i<3;i++){
@@ -25,7 +26,9 @@ static partial class Bestiary
     }
     static void VeilGuard(Clay c,Pose p)=>Guard(c,p,new("150e28 251a42 3a2a60 584484 8370b0",Velvet,1.05f,2),(x,y)=>{
         c.Ball(x-1,y,8,8.6f,"150e28 251a42 3a2a60 584484 8370b0",0,Fell);
-        Mask(c,x+1.6f,y+.5f,.84f,p.Wind>0?"ff6a4a":"");
+        // Rank 1 has lost the mask. There is nothing under it.
+        if(p.Rank==1)c.Ball(x+1.6f,y+.5f,5.4f,6.6f,Bonewhite);
+        else Mask(c,x+1.6f,y+.5f,.84f,p.Wind>0?"ff6a4a":"");
         for(int i=0;i<4;i++)c.Dot(x+.5f,y+11+i*5,1,3,"e0b04a");
     },null,(x,y,a)=>Sword(c,x,y,a,30,Steel,4));
     // It sews the masks on.
@@ -128,16 +131,5 @@ static partial class Bestiary
             float a=(p.Hit>0?.2f:p.Wind>0?-1.2f:1.3f)+i*.36f;
             c.Tube(arm,hx,hy,1.2f,hx+MathF.Cos(a)*5,hy+MathF.Sin(a)*5,1,hx+MathF.Cos(a-.25f)*10,hy+MathF.Sin(a-.25f)*10,.7f);
         }
-    }
-}
-
-public partial class Room
-{
-    void VeilCreature(Foe foe,int index,RoyalTrial t)
-    {
-        string name=visit.Chamber.Enemy+(visit.Chamber.Enemy=="Unwritten" && index>0?" "+(index+1):"");
-        float wind=foe.Attack>1.65f?Math.Clamp((2.7f-foe.Attack)/1.05f+.01f,0,1):0,hit=foe.Attack is >1.22f and <=1.65f?(foe.Attack-1.22f)/.43f:0;
-        int side=(foe.Attack>1.22f?t.Aim[index].X>=0:foe.Enemy.X<=visit.Feet.X)?1:-1;
-        Beast(name,foe,Pose.At(clock+index*.3f,wind,hit),side);
     }
 }

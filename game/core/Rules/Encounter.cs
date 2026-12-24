@@ -71,9 +71,12 @@ public sealed partial class Encounter
         HitStop is >= 0 and <= .08f && GuardFacing is >= 0 and < 8 &&
         PushTime is >= 0 and <= PushSeconds && Push.LengthSquared() <= UnshieldedPush * UnshieldedPush + .01f && Impact is >= 0 and <= ProtectionSeconds;
 
+    /// <summary>The ground under a great body. Nobody walks into it.</summary>
+    internal Func<Vector2,bool> Solid;
     /// <summary>Whether the hero may step to p. A step away from a foe is always free, so nobody gets pinned.</summary>
     internal bool Clear(Vector2 p, Vector2 from)
     {
+        if (Solid?.Invoke(p) == true && !Solid(from)) return false;
         foreach (var crab in Foes)
         {
             float gap = Vector2.DistanceSquared(p, crab.Enemy);

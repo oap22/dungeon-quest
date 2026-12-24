@@ -76,10 +76,11 @@ public sealed partial class Visit
             6=>new Encounter{Foes=Array.Empty<Foe>(),Boundary=CacheFloor},
             _=>null
         };
-        if(Mill.Room==5)Shrine=new Sanctuary(battle,AldrenFallen && !Memory,Progress.Habits,Progress.Deaths);
+        if(Mill.Room==5)Shrine=new Sanctuary(battle,AldrenFallen && !Memory,Progress.Habits,Progress.Deaths,this);
         else if(battle!=null){
             if(Mill.Room==3)battle.FlightSeed=471;
-            Copy=null;
+            Copy=null;Toad=null;
+            if(Mill.Room==2){Toad=new(this,battle);battle.Pattern=Toad.Tick;battle.SignatureAllowed=Toad.Reachable;battle.Solid=Toad.Covers;}
             if(Mill.Room==4){
                 Copy=new(battle.Foes[0],(_,to)=>Encounter.Inside(to));
                 copyWit=new(this,"Rootling",Wit.At,Wit.West,Wit.East);
@@ -96,6 +97,8 @@ public sealed partial class Visit
         Hero.EnterEncounter(battle,start,Mill.Y<150?2:6);
     }
 
+    /// <summary>Mudbell and the two that repeat it.</summary>
+    internal BellToad Toad {get;private set;}
     /// <summary>The one Rootling in the mill. It came before its forest.</summary>
     internal Mimic Copy {get;private set;}
     Wit copyWit;

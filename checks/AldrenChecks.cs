@@ -38,6 +38,7 @@ internal static class AldrenChecks
         Learns();
         Waits();
         Blades();
+        Thinks();
         Console.WriteLine("PASS Aldren: fair warnings in all parts, four moves, one habit, a door that stays held and a careful win");
     }
     /// <summary>A careful player wins with either sword and loses no heart.</summary>
@@ -174,6 +175,52 @@ internal static class AldrenChecks
                 var (move,swing,aim)=MillProof.Answer(b.Shrine,b.Hero);
                 b.Step(move,swing,aim);b.Hero.ChangeHealth(9);
             }
+        }
+    }
+    /// <summary>His net chooses only while the door is open. It sees one habit, it learns a little, and a cut name stays quiet.</summary>
+    static void Thinks()
+    {
+        var harm=new List<(int Head,float Harm)>();
+        var used=new HashSet<string>();
+        float longest=0;
+        for(int n=0;n<12;n++){
+            var v=MillChecks.Door();
+            v.Progress.Deaths=n;v.MeetAgain();
+            var shrine=v.Shrine;
+            Array.Fill(v.Progress.Habits,.8f);
+            shrine.Mind.Sink=(move,hit)=>{
+                Require(shrine.Part==2,"the net chooses in part "+shrine.Part);
+                Require(move.Seen[(Sanctuary.Plan.States+1)..].All(h=>h==0) && move.Seen[Sanctuary.Plan.States]!=0,"he sees more than one habit");
+                harm.Add((move.Head,hit));
+            };
+            shrine.Seen=m=>{if(shrine.Part==2)used.Add(m);};
+            float lost=0;int i=0;
+            for(;i<60*240 && shrine.Alive;i++){
+                float before=v.Hero.Hearts;
+                var pad=Footwork.Careful(v,shrine);
+                v.Step(Dt,pad.Move,false,attack:pad.Attack,aim:pad.Aim);
+                if(v.Hero.Hearts<before){lost+=before-v.Hero.Hearts;if(Environment.GetEnvironmentVariable("QUEST_WHY")!=null)Console.WriteLine($"  net {n} {i/60f:F1}s part {shrine.Part} {shrine.Phase} at {v.Hero.Feet}");}
+                v.Hero.ChangeHealth(9);
+            }
+            longest=Math.Max(longest,i/60f);
+            Require(!shrine.Alive,$"a careful player does not win against the net: {shrine.Phase} part {shrine.Part} at {v.Hero.Feet}");
+            Require(lost==0,$"a careful player lost {lost} hearts against the net, fight {n}");
+            Require(v.Progress.Grudges["Aldren"].Lessons[1]>0,"he keeps no lessons");
+            for(int k=0;k<60*30 && v.Locked;k++)v.Step(Dt,default,k%20==0);
+            Require(Visit.Resume(v.Save()).Progress.Grudges["Aldren"].Counts.SequenceEqual(v.Progress.Grudges["Aldren"].Counts),"his lessons survive a save");
+        }
+        if(Environment.GetEnvironmentVariable("QUEST_WHY")!=null)Console.WriteLine($"net: longest careful fight {longest:F0} s, choices per head {string.Join(" ",harm.GroupBy(h=>h.Head).OrderBy(g=>g.Key).Select(g=>g.Count()))}");
+        Require(used.Count==4,"all four moves come up: "+string.Join(", ",used));
+        // A careful player stands where only one sweep is fair. Others walk about, so they meet every answer.
+        var picks=new HashSet<int>();
+        for(int k=0;k<12;k++)BossSchool.Meet(BossSchool.Pupils["aldren"],Sanctuary.Plan.Standard,700_000_000+k,2,m=>m.Curiosity=1,(move,_)=>picks.Add(move.Output));
+        Require(picks.Count==Sanctuary.Plan.Outputs,"the net never gives some answers: "+string.Join(" ",picks.Order()));
+        foreach(var (name,move) in new[]{("Reach","reach"),("False Reach","false reach"),("Sweep","sweep"),("Pillar Pull","pillar pull")})foreach(int part in new[]{1,2}){
+            var b=new Bout(4,new(240,190),"sword",null,part);
+            int others=0;
+            b.Shrine.Seen=m=>{Require(m!=move,name+" comes back after it was cut");others++;};
+            for(int i=0;i<60*40;i++){foreach(var arm in b.Room.Foes)(arm.Cut,arm.CutTime)=(name,9);b.Step(default);b.Hero.ChangeHealth(9);}
+            Require(others>3,"he does nothing without his "+name);
         }
     }
 }

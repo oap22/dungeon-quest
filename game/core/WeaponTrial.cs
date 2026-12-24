@@ -7,7 +7,7 @@ using System.Linq;
 public partial class Room
 {
     static readonly (string Name,string Area)[] TrialFights={
-        ("wolves","whitewood"),("troll","frostpass"),("hall","glacier/1"),("ylvara","glacier/5")};
+        ("wolves","mossroad"),("troll","frostpass"),("hall","glacier/1"),("ylvara","glacier/5")};
     string trialWeapon;
     int trialFight;
     float trialRest;

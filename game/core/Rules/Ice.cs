@@ -8,7 +8,9 @@ public sealed partial class Encounter
     internal const float FreezeSeconds=3,ChillSeconds=2.5f,RushSeconds=1.5f,GuardianPace=.75f;
     internal const int FreezeHits=3;
     /// <summary>Everybody except a guardian can freeze. A guardian only slows down.</summary>
-    bool Freezes(Foe foe)=>Moves(foe) && !IsBoss(foe);
+    internal bool Freezes(Foe foe)=>!foe.Walked && !IsBoss(foe) && (Moves(foe) || Mortal?.Invoke(foe)==true);
+    /// <summary>Regular enemies. They freeze even while no blow can push them.</summary>
+    internal Func<Foe,bool> Mortal;
     /// <summary>Seconds that pass for this foe: fewer in the cold, more just after a thaw.</summary>
     internal float Pace(Foe foe,float dt)=>foe.Frozen>0?0:!Freezes(foe)?dt*(Pattern==null && foe.SlowTime>0?GuardianPace:1):foe.SlowTime>0?dt*.5f:foe.Rush>0?dt*1.5f:dt;
 

@@ -6,14 +6,17 @@ public sealed partial class Visit
 {
     static partial void RegisterFifth()
     {
+        PracticeRoom.Teach("King's Guard","Binder","Unwritten","Horror");
+        MemoryTrial.Plan.Register("Auren");
+        CastleSights();
         country["royal"]=country["royal"] with {East="keep"};
         country.Add("keep",new(5,"The Seven Statues",West:"royal"));
-        RegisterSite(5,"Castle of the Veil","keep",v=>new RoyalTrial(v),
+        RegisterSite(5,"Castle of the Veil","keep",FifthHall,
             new(0,0,"Gilded Vestibule"),
             new(0,-1,"Gallery of Eyes","Map","King's Guard"),
             new(-1,-1,"Armory","West key","Binder","Map"),
-            new(1,-1,"Fountain Garden","East key","Thornbound","Map"),
-            new(2,-1,"Treasury","Rest","Molten Sentinel","East key"),
+            new(1,-1,"Fountain Garden","East key","Unwritten","Map"),
+            new(2,-1,"Treasury","Rest","Horror","East key"),
             new(0,-2,"Ballroom","Dance","Unwritten","West key|East key"),
             new(0,-3,"Empty Throne","Seal","Castellan","Dance"),
             new(0,-4,"Forbidden Archives","",Requires:"Seal"),
@@ -26,6 +29,9 @@ public sealed partial class Visit
             new(0,-9,"Final Descent","Rest at the seal",Requires:"Seven lights"),
             new(0,-10,"The Dream Chamber","Return the relics","Auren","Rest at the seal"));
     }
+
+    static Trial FifthHall(Visit v)=>v.Chamber.Enemy switch{
+        "Perfect Knight"=>new PerfectKnight(v),"Castellan"=>new Castellan(v),"Auren"=>new MemoryTrial(v),_=>new RoyalTrial(v)};
 
     internal void Reveal()
     {
@@ -50,7 +56,7 @@ public sealed partial class Visit
             Advance();
         }
     }
-    internal void SpeakAtSeal(string who,string words){Say(who,words);Advance();}
+    internal void SpeakAtSeal(string who,params string[] words){foreach(string line in words)Say(who,line);Advance();}
     internal void LastChoice()
     {
         pages.Enqueue(()=>{
@@ -62,7 +68,11 @@ public sealed partial class Visit
             Say("Traveller","Every time I fell, you called me back. Why?");
             Say("Auren","I never called you back. I thought that was you.");
         }
+        // The last thing that he could pay with was the reason he began.
+        Say("Auren","I had one more. I was keeping it for the end. ...What was it for?");
         Say("Auren","I'm sorry. Have we met?");
+        Say("Traveller",FallLine);
+        Say("Traveller","I listen for him to land.");
         // The traded sword carries the same maker's mark.
         Progress.OriginalBlade=Gear.Item(20) is "rusty-sword" or "sword";
         foreach(string spirit in Progress.Victories)Say(spirit,spirit switch{

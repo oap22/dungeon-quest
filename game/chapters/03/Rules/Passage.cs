@@ -23,9 +23,11 @@ public sealed partial class Visit
             WeakIce=-1;Fracture=0;
             Prints.Clear();lastPrint=Feet;
             StartBreath();
+            StartShape();
         }
         if(dt<=0)return;
         StepBreath(dt,ref delta);
+        StepShape(dt);
         if(surface=="watch" && !Gripping){
             velocity=Vector2.Lerp(velocity,delta/dt,1-MathF.Exp(-dt*6));
             if(velocity.LengthSquared()<.25f)velocity=Vector2.Zero;

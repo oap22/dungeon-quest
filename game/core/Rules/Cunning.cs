@@ -23,7 +23,7 @@ internal sealed class Cunning
 {
     internal const int States=6,Inputs=States+Habit.Count,Hidden=16;
     /// <summary>Moves of each boss. The number is part of the save, so a new move goes at the end.</summary>
-    internal static readonly Dictionary<string,int> Choices=new(){["Rat King"]=10,["Sir Veyron"]=15,["Rosethorn"]=9,["Iron Colossus"]=9,["Silas Blackwake"]=15,["Astraea"]=9,["Khepra"]=9};
+    internal static readonly Dictionary<string,int> Choices=new(){["Rat King"]=10,["Sir Veyron"]=15,["Rosethorn"]=9,["Iron Colossus"]=9,["Silas Blackwake"]=15,["Astraea"]=9,["Khepra"]=9,["Abyssal Lancer"]=9,["Commander Eirik"]=9,["Golden Executioner"]=9,["Twins"]=9,["Perfect Knight"]=9,["Castellan"]=9};
     /// <summary>One net for each boss. The training tool replaces them.</summary>
     internal static readonly ConcurrentDictionary<string,Mind> Nets=new();
     const float Heat=.11f;
@@ -31,7 +31,10 @@ internal sealed class Cunning
     readonly Visit world;
     readonly int section,choices;
     readonly Grudge grudge;
-    readonly Mind net;
+    /// <summary>The boss's own net, or the one that was picked in the practice room.</summary>
+    internal Brain Brain {get;}
+    // The practice room can ask for a boss that picks at random, or for one that learns nothing.
+    readonly bool wild,asleep;
     uint dice=2166136261;
     int pick=-1,cell;
     float expected;
@@ -40,11 +43,13 @@ internal sealed class Cunning
     /// <summary>For the training tool: every choice with what the boss saw and the harm that it did.</summary>
     internal Action<int,float[],float> Sink;
     float[] seen;
+    Vector2 from;
 
     internal Cunning(Visit visit,string name)
     {
         world=visit;section=visit.Current.Chapter;choices=Choices[name];
-        net=Nets.GetOrAdd(name,_=>new(Inputs,Hidden,choices));
+        Brain=visit.Practice?.Brain ?? new Dense(Nets.GetOrAdd(name,_=>new(Inputs,Hidden,choices)));
+        wild=visit.Practice?.Guesses==true;asleep=visit.Practice?.Learns==false;
         if(!visit.Progress.Rivals.TryGetValue(name,out grudge))visit.Progress.Rivals[name]=grudge=Grudge.Fresh(choices*2);
         Habits=name=="Sir Veyron"?visit.Progress.VeyronKnows:visit.Progress.Habits;
         Stir(visit.Progress.Deaths);
@@ -75,16 +80,17 @@ internal sealed class Cunning
     {
         Stir((int)(world.Hero.Feet.X*64));Stir((int)(world.Hero.Feet.Y*64));
         seen=Look(self,life);
-        var hidden=net.Features(seen);
+        var guess=Brain.Guess(seen,Array.ConvertAll(wish,w=>w>-9));
         int half=world.Hero.Feet.X<240?0:1;
         var weight=new float[choices];
         float best=float.MinValue,sum=0;
-        for(int i=0;i<choices;i++)if(wish[i]>-9)best=Math.Max(best,weight[i]=net.Value(hidden,i)+grudge.Shift(i*2+half)+wish[i]);
+        for(int i=0;i<choices;i++)if(wish[i]>-9)best=Math.Max(best,weight[i]=wild?0:guess[i]+grudge.Shift(i*2+half)+wish[i]);
         for(int i=0;i<choices;i++)sum+=weight[i]=wish[i]>-9?MathF.Exp((weight[i]-best)/Heat):0;
         float roll=Roll()*sum;
         pick=Array.FindLastIndex(weight,w=>w>0);
         for(int i=0;i<choices;i++)if((roll-=weight[i])<0){pick=i;break;}
-        cell=pick*2+half;expected=net.Value(hidden,pick);
+        cell=pick*2+half;expected=guess[pick];from=world.Hero.Feet;
+        Brain.Chose(pick,seen);
         return pick;
     }
     /// <summary>The move is over. Harm is 1 for a blow that landed and 0 for a miss.</summary>
@@ -92,8 +98,9 @@ internal sealed class Cunning
     {
         if(pick<0)return;
         Sink?.Invoke(pick,seen,harm);
-        grudge.Learn(section,cell,harm-expected);
+        Brain.Ended(new(pick,seen,harm,0,false,false,from,world.Hero.Feet,false));
+        if(!asleep)grudge.Learn(section,cell,harm-expected);
         pick=-1;
     }
-    internal void Note(int habit,float value)=>Habit.Note(Habits,habit,Math.Clamp(value,-1,1));
+    internal void Note(int habit,float value){if(!asleep)Habit.Note(Habits,habit,Math.Clamp(value,-1,1));}
 }
