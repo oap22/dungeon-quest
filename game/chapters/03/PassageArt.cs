@@ -12,6 +12,7 @@ public partial class Room
         ThirdWeather(area);
         int t=(int)(visit.Time*50);
         CoastLife(area);
+        ExpanseLife(area);
         if(area=="watch"){
             for(int i=0;i<Visit.ThinSpots.Length;i++){
                 var p=Visit.ThinSpots[i];

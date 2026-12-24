@@ -34,7 +34,7 @@ public sealed partial class Visit
         if(area=="deepwood")list.Add(new(Oak.X-19,Oak.Y-12,Oak.X+19,Oak.Y+9));
         foreach(var one in Wayfarers)if(one.Area==area)
             list.Add(new(one.At.X-14,one.At.Y-10,one.At.X+(one.Name=="Hesper"?34:14),one.At.Y+9));
-        foreach(var one in Sights)if(one.Area==area && one.Art!="")list.Add(new(one.At.X-14,one.At.Y-10,one.At.X+14,one.At.Y+9));
+        foreach(var one in Sights)if(one.Area==area && one.Art!="" && one.Here==null)list.Add(new(one.At.X-14,one.At.Y-10,one.At.X+14,one.At.Y+9));
         return solids[(area,shut)]=list.Count==0?nothing:list.ToArray();
     }
     // A save may stand where something solid stands now. Step to the nearest free ground.
