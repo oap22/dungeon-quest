@@ -6,8 +6,8 @@ public sealed partial class Visit
     static partial void RegisterSecond()
     {
         PracticeRoom.Learners.Add("Sylvaran",new("Everroot",EverrootMind.States+EverrootMind.Traits,EverrootMind.Choices,EverrootMind.Cells));
-        // The wooden copies share one shape of net. They keep no Grudge, only the habits of the traveller.
-        foreach(string copy in new[]{"Briarwolf","Rootling","Archer","Sporecap","Spitter"})PracticeRoom.Learners.Add(copy,new(copy,Wit.Inputs,Wit.Outputs,1));
+        PracticeRoom.Teach("Briarwolf","Rootling","Archer","Sporecap","Spitter");
+        PracticeRoom.Teach("Miner","Slime","Hollow Star","Star Eye");
         country.Add("crossroads",new(2,"Trade Road","mossroad","pass",South:"home"));
         country.Add("mossroad",new(2,"Mossroad","elderhollow","crossroads",Blind:"N"));
         country.Add("elderhollow",new(2,"Elderhollow",East:"mossroad",North:"deepwood",Settlement:true));
@@ -58,8 +58,8 @@ public sealed partial class Visit
             new(0,0,"Mine Lift"),
             new(0,-1,"Survey Office","Map","Slime"),
             new(0,-2,"The Anvil","Stonebreaker","Miner","Map","hammer"),
-            new(-1,-2,"Lower Smelter","Water release","Bat","Stonebreaker"),
-            new(1,-2,"Copper Press","Heavy switch","Beetle","Stonebreaker"),
+            new(-1,-2,"Lower Smelter","Water release","Star Eye","Stonebreaker"),
+            new(1,-2,"Copper Press","Heavy switch","Hollow Star","Stonebreaker"),
             new(0,-3,"Obsidian Bridge","Chain","Stonebound","Water release|Heavy switch"),
             new(0,-4,"Caldera","Relic of Flame","Varkun","Chain",Guardian:"Varkun"),
             // The bridge to this room has fallen. Something that falls up can raise it.
