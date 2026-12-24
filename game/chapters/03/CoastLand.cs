@@ -201,6 +201,7 @@ public partial class Room
     partial void FarStands(string area,Action<int,Action> stand)
     {
         if(visit.Current.Chapter!=3)return;
+        ExpanseStands(area,stand);
         ReachStands(area,stand);
         if(area=="quarter")SeaInStreet();
         if(area=="shoals"){
@@ -264,6 +265,7 @@ public partial class Room
     }
     partial void FarOddity(string name,int x,int y)
     {
+        if(ExpanseOddity(name,x,y))return;
         if(ReachOddity(name,x,y))return;
         if(name==Visit.TideBell){
             frame.Contact(x,y,7,3,.5f);

@@ -9,7 +9,7 @@ public partial class Room
     void SanctuaryStone(bool sea,bool sand)
     {
         var room=visit.Chamber;
-        bool open=!sea && !sand && visit.LakeClear;
+        bool open=sea?false:sand?visit.DoorOpen:visit.LakeClear;
         string state=room.Name+open;
         if(thirdHall!=state){
             thirdHall=state;
@@ -31,6 +31,7 @@ public partial class Room
         if(here.South=="")Copy(213,Arena.Bottom,267,south);
         Copy(View.Left,south,View.Right,View.Bottom);
         if(sea)Swell();
+        if(sand)ExpanseHall();
         // Flames, sea lamps or cold candles stand beside the north door.
         foreach(int x in new[]{193,287})for(int k=-2;k<=2;k++){
             int h=8+(int)(Math.Sin(clock*7+k*1.9+x)*3)-Math.Abs(k)*2;
@@ -49,7 +50,7 @@ public partial class Room
 /// <summary>One guardian hall, baked for the whole window. Walls stand on the edges of the walkable floor.</summary>
 internal sealed partial class ThirdHall:ThirdForm
 {
-    readonly bool sea,sand,open;
+    readonly bool sea,sand;
     readonly Visit.Hall room;
     readonly Random random;
     readonly string[] stone,wall;
@@ -81,6 +82,7 @@ internal sealed partial class ThirdHall:ThirdForm
         South();
         Edges();
         if(sea)Pews();
+        if(sand)Names();
         if(!sea && !sand)FloorWindow();
         Light();
         Frames(doors);

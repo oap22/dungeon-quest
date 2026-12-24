@@ -11,7 +11,7 @@ public partial class FracturedLands : BeyondTheRiver
     internal bool[] Ice;
     internal override Image Terrain(Visit visit,Image tree,Image meadow)
     {
-        var land=new ThirdLandscape(visit.Progress.Area,visit.Current,!visit.SeaStill);
+        var land=new ThirdLandscape(visit.Progress.Area,visit.Current,!visit.SeaStill,visit.DoorOpen);
         var image=land.Paint();
         Glints=land.Glints.ToArray();
         Ice=land.Ice;
@@ -28,7 +28,7 @@ internal sealed partial class ThirdLandscape
     readonly Random rng;
     readonly string area;
     readonly Visit.District land;
-    readonly bool sea,dry,sand,cross,quay,ice,paved;
+    readonly bool sea,dry,open,sand,cross,quay,ice,paved;
     readonly string[] soil,rock;
     readonly float[] broad,mid,fine,edge=new float[W*H];
     readonly byte[] level=new byte[W*H];
@@ -40,13 +40,13 @@ internal sealed partial class ThirdLandscape
     // The ground above a secret hall belongs to the region around it.
     internal static string Region(string area)=>area switch{
         "blackwake"=>"graveyard","khepra"=>"glassdunes","crystalabyss"=>"caverns",_=>area};
-    internal ThirdLandscape(string area,Visit.District land,bool away)
+    internal ThirdLandscape(string area,Visit.District land,bool away,bool open)
     {
         int seed=17;
         foreach(char c in area)seed=unchecked(seed*31+c);
         this.area=area=Region(area);this.land=land;
         sea=area is "saltroad" or "shoals" or "quarter" or "graveyard" or "salthaven" or "undertow";
-        dry=sea && away;
+        dry=sea && away;this.open=open;
         sand=area is "caravan" or "glassdunes" or "sunhaven" or "tomb";
         cross=area=="junction";
         quay=area is "salthaven" or "quarter" or "graveyard";
@@ -157,6 +157,8 @@ internal sealed partial class ThirdLandscape
         if(dry)Seabed();
         Scatter();
         Landmarks();
+        if(sand)Older();
+        if(area=="sunhaven")Bricked();
         if(area=="greyhold")NoDoor();
         if(area=="frostroad")Put(300,206,30,60,Signpost,9);
         if(area=="whitewood")Put(560,206,30,46,Fox,24);

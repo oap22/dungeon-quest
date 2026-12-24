@@ -45,7 +45,7 @@ public sealed partial class Visit
                 }else Say(Local,"They put this lamp out, and took the ladder away. Nobody in town will say why. But boats are lost out there! With a hook I could climb, and with a flame I could light it. The cathedral is north of here.");
                 break;
             case "Finn":
-                Say(Local,Progress.Lighthouse?"Three crews saw your light and came home. I was one of them. Thank you.":Progress.Taken.Contains("undertow:Relic of the Tides")?"The water is gone! We can walk to the bakery again.":"Hear the bell? Get on a roof! The sea comes in all at once, up to the upstairs windows. It comes from the old cathedral. Wait until it goes out, then go north.");
+                Say(Local,Progress.Lighthouse?"Three crews saw your light and came home. I was one of them. Thank you.":Progress.Taken.Contains("undertow:Relic of the Tides")?"The water stays where it is now! We can walk to the bakery again, any time we like.":"Hear the bell? Get on a roof! The sea comes in all at once, up to the upstairs windows. It comes from the old cathedral. Wait until it goes out, then go north.");
                 break;
             case "Maren":
                 if(Holds("name plates"))Say(Local,"My name, on a chair? No. I have never been down there. ...I do dream about it. I sit very still, and look out.");
@@ -57,7 +57,8 @@ public sealed partial class Visit
                     Say("Traveller","King Azhar.");
                     Say(Local,"Is that his name?");
                 }
-                else{Say(Local,"That's King Azhar. He gave a child his last water. Now his tomb is open, and our wells are dry. It's north, across the Glass Dunes.");Progress.Historian=true;}
+                else{Say(Local,"That's King Azhar. He gave a child his last water. Now his tomb is open, and our wells are dry. It's north, across the Glass Dunes.");
+                    Say(Local,"He cut my name into the gate when I was born. All of our names. He said a name that is cut in stone can't be eaten. Odd word, isn't it? Eaten.");Progress.Historian=true;}
                 break;
             case "Freya":Say(Local,Progress.Blessed?"The storm is over. The herd came back!":"The storm comes from the dragon in the Frozen Citadel. Go west to Mirror Lake, then north up the mountain.");break;
             case "Miner":Say(Local,Progress.Taken.Contains("mines:Relic of Flame")?"The fire is out. We're going back to work in the mines!":"Something in the Old Mines is on fire, and it's getting worse. Ironhaven is east of here. The mines are just north of it.");break;
