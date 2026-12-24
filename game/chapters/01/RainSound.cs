@@ -72,13 +72,13 @@ public partial class Room
         else if(visit.Starving && visit.Map is (Visit.Place.Bridge or Visit.Place.Green))rain=.24f;
         rainLevel=Toward(rainLevel,rain,dt*.8f);
         breathLevel=Toward(breathLevel,breath,dt*1.2f);
-        Play(ref rainVoice,rainLevel,RainLoop);
-        Play(ref breathVoice,breathLevel,BreathLoop);
+        Play(ref rainVoice,rainLevel,RainLoop,"Rain");
+        Play(ref breathVoice,breathLevel,BreathLoop,"Effects");
     }
-    void Play(ref AudioStreamPlayer voice,float level,Func<AudioStreamWav> make)
+    void Play(ref AudioStreamPlayer voice,float level,Func<AudioStreamWav> make,string bus)
     {
         if(level<=.001f){if(voice?.Playing==true)voice.Stop();return;}
-        if(voice==null){voice=new AudioStreamPlayer{Stream=make()};AddChild(voice);}
+        if(voice==null){voice=new AudioStreamPlayer{Stream=make(),Bus=bus};AddChild(voice);}
         voice.VolumeDb=Mathf.LinearToDb(level);
         if(!voice.Playing)voice.Play();
     }

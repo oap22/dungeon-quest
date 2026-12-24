@@ -108,7 +108,7 @@ public partial class Room
         // In a fight the lantern slot already shows the key. A second sign would hide the floor.
         if(target=="Ember Lantern" && LanternWait()>=0 && visit.Hero.Fight is {Cleared:false} && !saveError)return;
         if(target=="" && !push && !saveError)return;
-        string hint=saveError?"Unable to save progress":push?"Left stick    Push":(target switch {
+        string hint=saveError?"Unable to save progress":push?WalkName+"    Push":(target switch {
             "Mill road"=>"Path", "Stranger"=>"???", "Door"=>"Door", _=>target
         });
         Prompt(hint,Foot(249),!saveError && !push);
@@ -116,7 +116,10 @@ public partial class Room
     // A dark leather tag with a brass rim. Key adds the round action button.
     void Prompt(string text,int y,bool key=true)
     {
-        int width=Width(text)+(key?32:18),x=240-width/2;
+        string name=ActKey;
+        // A long name, such as Space, makes the round button wider.
+        int more=Math.Max(0,Width(name)-7);
+        int width=Width(text)+(key?32+more:18),x=240-width/2;
         // The boss bar holds the middle of the bottom wall. Hang the tag beside it, off the floor.
         if(BossShown && y>=Foot(214))x=View.Right-12-width;
         frame.Contact(x+width/2+1,y+18,width/2,4,.5f);
@@ -125,9 +128,11 @@ public partial class Room
         Box(x+2,y+1,width-4,16,"2a1f30");Box(x+2,y+1,width-4,1,"150f1e");Box(x+2,y+15,width-4,2,"352739");
         foreach(int stud in new[]{x+1,x+width-3}){Box(stud,y+8,2,2,"ffd48a");Box(stud,y+10,2,1,"55342a");}
         if(key){
-            Oval(x+14,y+10,7,7,"0e0b18");Oval(x+14,y+9,7,7,"a96a34");Oval(x+14,y+8,6,6,"f0bd6c");
-            Label(ActKey,x+12,y+5,"dark");
+            for(int a=0;a<=more;a+=Math.Max(1,Math.Min(4,more-a)))Oval(x+14+a,y+10,7,7,"0e0b18");
+            for(int a=0;a<=more;a+=Math.Max(1,Math.Min(4,more-a)))Oval(x+14+a,y+9,7,7,"a96a34");
+            for(int a=0;a<=more;a+=Math.Max(1,Math.Min(4,more-a)))Oval(x+14+a,y+8,6,6,"f0bd6c");
+            Label(name,x+12,y+5,"dark");
         }
-        Label(text,x+(key?25:9),y+5,"gold");
+        Label(text,x+(key?25+more:9),y+5,"gold");
     }
 }

@@ -134,7 +134,7 @@ public sealed partial class Visit
     internal void Award(string gear)
     {
         Gain(gear);
-        if(!Pack(gear))Progress.Chest.Add(gear);
+        Pack(gear);
     }
 
     IEnumerable<string> EarnedGear()=>chambers.Values.Where(pair=>pair.Hall.Gear!="" &&

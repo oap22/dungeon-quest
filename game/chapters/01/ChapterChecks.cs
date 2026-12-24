@@ -77,7 +77,7 @@ public partial class Room
                     throw new Exception($"Postgame capture {tab}");
                 _Input(new InputEventJoypadButton{Pressed=true,ButtonIndex=JoyButton.RightShoulder});
             }
-            if(page!=Page.Inventory)throw new Exception("Postgame tabs did not wrap");
+            if(page!=Page.Gear)throw new Exception("Postgame tabs did not wrap");
             GD.Print("PASS postgame menu cycle");
         }
         GetTree().Quit();
@@ -147,6 +147,55 @@ public partial class Room
         void CombatFrames(int count,V move=default,V aim=default){
             for(int i=0;i<count;i++){clock+=1f/60;StepPlayer(1f/60,move,aim);}
         }
+        // Every row of the System page, by controller, keyboard and mouse.
+        void SystemPageChecks(){
+            Button(JoyButton.LeftShoulder);Shot("settings");
+            Check(page==Page.System && systemRow==SaveRow && !inside,"system page");
+            Button(JoyButton.A);Button(JoyButton.A);Shot("saves");
+            Check(System.IO.File.Exists(SlotFile(0)),"manual save");
+            Mouse(200,75);Check(confirm==Operation.Save,"overwrite confirmation");
+            PressKey(Key.Backspace);Check(inside && confirm==Operation.None,"cancel overwrite");
+            Button(JoyButton.B);Button(JoyButton.DpadDown);Button(JoyButton.A);Button(JoyButton.A);
+            Check(systemRow==LoadRow && confirm==Operation.Load,"load confirmation");
+            Button(JoyButton.B);Check(page==Page.System && inside && confirm==Operation.None,"cancel load");
+            Button(JoyButton.B);Button(JoyButton.DpadDown);Button(JoyButton.A);Button(JoyButton.DpadLeft);
+            Check(volume==95,"volume");
+            Button(JoyButton.DpadRight);Button(JoyButton.DpadDown);
+            for(int i=0;i<20;i++)Button(JoyButton.DpadLeft);
+            Check(volume==100 && musicVolume==0 && AudioServer.IsBusMute(AudioServer.GetBusIndex("Music")) && !AudioServer.IsBusMute(0) && !AudioServer.IsBusMute(AudioServer.GetBusIndex("Rain")),"music alone");
+            Shot("sound");
+            musicVolume=100;ApplySettings();
+            Button(JoyButton.B);Button(JoyButton.DpadDown);Button(JoyButton.A);
+            Button(JoyButton.A);Check(!fullscreen,"window setting");Button(JoyButton.A);Check(fullscreen,"fullscreen setting");
+            Button(JoyButton.B);Button(JoyButton.DpadDown);PressKey(Key.Enter);
+            Check(inside && systemRow==ControlsRow && column==2,"keyboard opens controls at the keys");Shot("guide");
+            // A new button takes the place of the old one, and the prompts follow.
+            Button(JoyButton.DpadLeft);Button(JoyButton.DpadLeft);Button(JoyButton.A);
+            Check(waiting>0,"waits for a button");Shot("guide-wait");
+            PressKey(Key.K);Check(waiting>0,"a key is not a controller button");
+            Button(JoyButton.Y);
+            Check(waiting<=0 && ActKey=="Y" && SpecialName=="A" && page==Page.System,"buttons change places");
+            for(int i=0;i<4;i++)Button(JoyButton.DpadDown);
+            Button(JoyButton.DpadRight);Button(JoyButton.A);Trigger(JoyAxis.TriggerRight,1);Trigger(JoyAxis.TriggerRight,0);
+            Check(buttons.Has(Deed.Guard,Pull(JoyAxis.TriggerRight)) && !buttons.Has(Deed.Sword,Pull(JoyAxis.TriggerRight)) && buttons.Has(Deed.Sword,Pad(JoyButton.B)),"spare trigger moves");
+            Button(JoyButton.A);PressKey(Key.Escape);Check(waiting<=0 && inside && paused,"Escape cancels");
+            Button(JoyButton.A);_Process(6);Check(waiting<=0 && inside,"waiting ends by itself");
+            string own=buttons.Write(Deed.Guard);
+            buttons.Reset();ReadSettings();Check(buttons.Write(Deed.Guard)==own && ActKey=="Y","own buttons persist");
+            Mouse(300,84);PressKey(Key.K);
+            Check(ButtonFor(Deed.Act)=="K" && buttons.Has(Deed.Act,On(Key.Enter)),"mouse picks a key place");
+            Button(JoyButton.X);Check(ActKey=="Y","reset asks first");Button(JoyButton.X);Check(ActKey=="A","reset all buttons");
+            for(int i=0;i<Buttons.Deeds.Length;i++)Button(JoyButton.DpadDown);
+            Check(line==0,"rows wrap");
+            Button(JoyButton.DpadUp);Shot("guide-walk");Check(column>=Buttons.PadPlaces,"walking has no pad button");
+            Button(JoyButton.B);Button(JoyButton.DpadDown);Button(JoyButton.A);Shot("comfort");
+            Button(JoyButton.A);Check(guardPress,"guard by one press");Button(JoyButton.A);Check(!guardPress,"guard by holding");
+            Button(JoyButton.DpadUp);Button(JoyButton.DpadRight);Check(deadZone==25,"dead zone");
+            deadZone=20;ReadSettings();Check(deadZone==25,"persist settings");
+            Button(JoyButton.B);Button(JoyButton.DpadDown);Button(JoyButton.A);Shot("quit");
+            Check(systemRow==QuitRow && inside && !titleActive,"quit asks first");
+            Button(JoyButton.B);Button(JoyButton.DpadDown);Check(systemRow==SaveRow && !inside,"system rows wrap");
+        }
         void Combat(string area){
             var hero=visit.Hero;
             Trigger(JoyAxis.TriggerLeft,1);
@@ -177,11 +226,11 @@ public partial class Room
         void Dark(Func<bool> done,Func<V> move=null,Func<bool> block=null,Action each=null){
             for(int i=0;i<60*100 && !done();i++){
                 clock+=1f/60;
-                guardDown=block?.Invoke()==true;
+                if(block?.Invoke()==true)pulled.Add((int)JoyAxis.TriggerLeft);else pulled.Remove((int)JoyAxis.TriggerLeft);
                 StepPlayer(1f/60,move?.Invoke()??V.Zero,V.Zero);
                 each?.Invoke();
             }
-            guardDown=false;
+            pulled.Clear();
             Check(done(),"first fight runs");
         }
         var fight=visit.Vision;
@@ -245,7 +294,7 @@ public partial class Room
         Shot("pack");
         Button(JoyButton.RightShoulder);Button(JoyButton.RightShoulder);Shot("road-map");
         Button(JoyButton.B);
-        Button(JoyButton.B);
+        Check(!paused,"B closes the pack from any page");
         Tick(40);Shot("road-forest");
         Finish();
         Check(visit.Map==Visit.Place.Road && visit.CanSave,"control before the bridge");
@@ -349,7 +398,8 @@ public partial class Room
         _Input(new InputEventKey{Pressed=true,Keycode=Key.J});
         Button(JoyButton.Y);
         Check(!paused,"no separate journal shortcut");
-        Button(JoyButton.Start);Button(JoyButton.RightShoulder);Button(JoyButton.DpadDown);
+        Button(JoyButton.Start);for(int i=0;i<3;i++)Button(JoyButton.RightShoulder);
+        Button(JoyButton.DpadDown);
         Check(paused && page==Page.Journal && journalRow==1,"speaker selection");
         Shot("unknown");
         Button(JoyButton.A);Shot("reader");
@@ -358,7 +408,7 @@ public partial class Room
         Check(!reading && journalRow==1 && page==Page.Journal,"reader focus");
         Mouse(100,90);
         Check(reading && journalRow==0,"click notes");
-        Mouse(421,36);
+        Mouse(60,230);
         Check(!reading && page==Page.Journal,"click back");
         Button(JoyButton.Start);
         // The mill road does not open without something to fight with.
@@ -436,48 +486,30 @@ public partial class Room
         Button(JoyButton.Start);Shot("equipped");
         Trigger(JoyAxis.TriggerRight,1);Trigger(JoyAxis.TriggerRight,0);
         Check(!attack,"no attack in inventory");
-        Check(Items.Item(0)=="bread" && Items.Item(1)=="","bread icon");
-        Button(JoyButton.A);Button(JoyButton.DpadDown);Button(JoyButton.A);
-        Check(Items.Item(5)=="bread","move bread");
+        Check(Items.Item(0)=="bread" && Items.Count("bread")==1,"bread icon");
         var legacyGear=System.Text.Json.Nodes.JsonNode.Parse(visit.Save()).AsObject();
         legacyGear["Version"]=1;legacyGear["Coins"]=2;
         legacyGear.Remove("Items");
         var upgraded=Visit.Resume(legacyGear.ToJsonString());
         Check(upgraded.Armed && upgraded.Gear.Item(0)=="bread","legacy gear");
-        Button(JoyButton.DpadLeft);Button(JoyButton.DpadLeft);Button(JoyButton.DpadLeft);
-        Button(JoyButton.X);
-        Check(visit.Armed && Items.Item(20)=="" && Items.Item(0)=="rusty-sword","loan survives unequip");
-        Button(JoyButton.LeftShoulder);Shot("settings");
-        Mouse(360,177);Shot("guide");
-        Check(guide && setting==3,"click controls");
-        PressKey(Key.Backspace);
-        Check(!guide && setting==3 && page==Page.Settings,"guide focus");
-        PressKey(Key.Enter);Check(guide,"keyboard guide");
-        Button(JoyButton.B);Button(JoyButton.DpadDown);
-        Button(JoyButton.A);Check(!fullscreen,"window setting");Button(JoyButton.A);Check(fullscreen,"fullscreen setting");
-        Button(JoyButton.DpadDown);Button(JoyButton.DpadLeft);Check(volume==95,"volume");
-        Button(JoyButton.DpadRight);Button(JoyButton.DpadUp);
-        Button(JoyButton.DpadDown);Button(JoyButton.DpadDown);Button(JoyButton.DpadRight);
-        Check(deadZone==25,"dead zone");
-        deadZone=20;ReadSettings();Check(deadZone==25,"persist settings");
-        Button(JoyButton.LeftShoulder);Button(JoyButton.A);Shot("saves");
-        Check(System.IO.File.Exists(SlotFile(0)),"manual save");
-        Mouse(320,190);Check(confirm==Operation.Save,"overwrite confirmation");
-        PressKey(Key.Backspace);Check(page==Page.Saves && confirm==Operation.None,"cancel overwrite");
-        Mouse(390,190);Check(confirm==Operation.Load,"load confirmation");
-        Button(JoyButton.B);Check(page==Page.Saves && confirm==Operation.None,"cancel load");
-        Button(JoyButton.LeftShoulder);Shot("area");
-        Button(JoyButton.LeftShoulder);Button(JoyButton.LeftShoulder);
-        for(int i=0;i<5;i++)Button(JoyButton.DpadLeft);
-        Button(JoyButton.X);
-        Check(Items.Item(20)=="rusty-sword","equip");
-        Button(JoyButton.Y);Check(System.IO.File.Exists(SlotFile(3)),"quicksave");
-        Button(JoyButton.DpadDown);Button(JoyButton.X);Button(JoyButton.X);
-        Check(Items.Item(0)=="rusty-sword" && Items.Item(5)=="bread" && visit.Armed,"restore positions");
-        Button(JoyButton.Start);
+        Check(Chosen=="rusty-sword","the page opens on the first weapon");
+        Button(JoyButton.A);
+        Check(visit.Armed && Items.Item(20)=="" && Items.Has("rusty-sword"),"loan survives unequip");
+        SystemPageChecks();
+        Button(JoyButton.RightShoulder);
+        Check(page==Page.Gear,"pages wrap");
+        Button(JoyButton.A);
+        Check(Items.Item(20)=="rusty-sword","one press equips");
+        Button(JoyButton.Y);Button(JoyButton.A);
+        Check(page==Page.System && System.IO.File.Exists(SlotFile(3)),"quicksave");
+        Button(JoyButton.B);Button(JoyButton.RightShoulder);Button(JoyButton.A);
+        Check(Items.Item(20)=="","put away again");
+        Button(JoyButton.LeftShoulder);Button(JoyButton.DpadDown);Button(JoyButton.A);Button(JoyButton.A);Button(JoyButton.A);
+        Check(Items.Item(20)=="rusty-sword" && Items.Has("bread") && visit.Armed && !paused,"load closes the pack");
+        Button(JoyButton.Start);Button(JoyButton.A);Button(JoyButton.Start);
         Button(JoyButton.B);
         Check(visit.Hero.SwingTime==0,"no swing while stowed");
-        Check(Items.Equip(0),"re-equip loan");
+        Check(Items.Equip(Items.Find("rusty-sword")),"re-equip loan");
         var oldSave=Visit.Resume(visit.Save());
         Check(oldSave.Gear.Item(20)=="rusty-sword" && oldSave.Gear.Item(21)=="rusty-shield","loan restored");
         Trigger(JoyAxis.TriggerLeft,1);
@@ -632,8 +664,8 @@ public partial class Room
         Check(cleared.Progress.Prizes.Count==visit.Progress.Prizes.Count,"persistent loot");
         Center();Combat("gallery");
         Check(m.Room==3,"Gallery before sanctuary");
-        Button(JoyButton.Start);Button(JoyButton.RightShoulder);Shot("journal");
-        Button(JoyButton.RightShoulder);Shot("chart");
+        Button(JoyButton.Back);Shot("chart");
+        Button(JoyButton.RightShoulder);Shot("journal");
         Check(visit.Mill.Map && !Items.Slots.Contains("map"),"chart separate from bag");
         Button(JoyButton.Start);
         Checkpoint(2);
@@ -825,49 +857,53 @@ public partial class Room
             Walk(8,260);
             Check(visit.Progress.Area=="elderhollow" && visit.Progress.LastInn=="elderhollow","second settlement");
             Walk(410,260);Shot("elderhollow");
+            foreach(var tab in Tabs)Check(Width(tab.ToString())<=TabRect(tab).Size.X-6,"tab "+tab);
+            var (originalBag,originalQuick)=((string[])Items.Slots.Clone(),(string[])Items.QuickWeapons().Clone());
+            string shieldId=Items.Item(21);
+            foreach(string id in new[]{"saber","hammer","fang","crescent","potion","potion","potion","bread"})Items.Add(id);
+            Items.Quick=null;
+            Vector2I At(string id)=>Cell(Array.IndexOf(GearPlaces,id)).GetCenter();
             Button(JoyButton.Start);
-            Button(JoyButton.LeftShoulder);
-            Check(page==Page.Chest,"settlement chest");
-            foreach(var tab in Tabs)Check(Width(tab.ToString())<=TabRect(tab).Size.X-6,"inn tab "+tab);
-            Check(40+Width("LB/RB")+4<=TabRect(Page.Inventory).Position.X,"shoulder hint gap");
-            Mouse(100,36);Check(page==Page.Inventory,"inn tab hit");
-            Button(JoyButton.LeftShoulder);
-            Button(JoyButton.A);
-            Check(visit.Progress.Chest.Count==1,"deposit");
-            Button(JoyButton.DpadRight);Shot("inn-chest");
-            Mouse(273,92);
-            Check(visit.Progress.Chest.Count==0,"withdraw");
-            var originalBag=(string[])Items.Slots.Clone();
-            for(int i=0;i<6;i++)Items.Slots[i]="crescent";
+            Mouse(At("saber").X,At("saber").Y);
+            Check(Items.Item(20)=="saber" && Items.Item(21)==shieldId && shieldId!="","click to equip");
+            Mouse(At("hammer").X,At("hammer").Y);
+            Check(Items.Item(20)=="hammer" && Items.Item(21)=="" && Items.Stowed==shieldId,"two hands put the shield away");Shot("ui-two-hands");
+            Mouse(At("saber").X,At("saber").Y);
+            Check(Items.Item(21)==shieldId && Items.Stowed==null,"the shield comes back");
+            Button(JoyButton.X);Check(placing,"quick weapon waits for a side");Shot("ui-cross");
             Button(JoyButton.DpadLeft);
-            for(int i=0;i<5;i++)Mouse(125,135,MouseButton.WheelDown);
-            Check(luggageRow==5,"chest scroll");
-            Shot("ui-chest-full");
-            // Three potions share one cell here and one row in the chest. The slots stay as they are.
-            Array.Fill(Items.Slots,null,0,Inventory.BagSize);
-            Items.Slots[0]="axe";Items.Slots[1]=Items.Slots[4]=Items.Slots[7]="potion";Items.Slots[2]=Items.Slots[3]="bread";
-            Check(Packed().SequenceEqual(new[]{0,1,2}),"stacked chest rows");
-            Button(JoyButton.DpadUp);Shot("ui-chest-stacks");
-            SelectPage(Page.Inventory);
-            Check(Shown(1)=="potion" && Shown(4)=="" && Shown(7)=="" && Shown(2)=="bread" && Shown(3)=="","one cell for each stack");
-            void Drag(int from,int to){foreach(int i in new[]{from,to}){var p=Cell(i).GetCenter();Mouse(p.X,p.Y);}}
-            Drag(1,12);
-            Check(Shown(12)=="potion" && Shown(1)=="" && Items.Count("potion")==3,"move a stack");
-            // The axe lands on a cell that hides a potion. The stack does not jump.
-            Drag(0,4);
-            Check(Shown(4)=="axe" && Shown(12)=="potion" && Shown(0)=="" && Items.Count("potion")==3,"drop onto a hidden potion");
-            Drag(12,2);
-            Check(Shown(2)=="potion" && Shown(12)=="bread" && Shown(3)=="","swap two stacks");
-            cursor=2;Shot("ui-stacks");
-            cursor=20;Button(JoyButton.DpadDown);
-            Check(cursor==FirstTool && Keepsakes[0].Name=="Relic of Spring","tools and boons");
-            Button(JoyButton.X);Button(JoyButton.A);
-            Check(heldSlot<0 && Items.Slots.Count(id=>id=="potion")==3,"tools stay out of the bag");
-            Shot("ui-tools");
-            Button(JoyButton.DpadUp);Check(cursor==20,"leave tools");
-            cursor=0;
-            Items.Slots=originalBag;
+            Check(!placing && Items.QuickWeapons()[3]=="saber" && Chosen=="saber","quick weapon on the left");
+            PressKey(Key.Key1);Check(Items.QuickWeapons()[0]=="saber","number keys set a quick weapon");
+            cursor=Array.IndexOf(GearPlaces,"rapier");
+            Button(JoyButton.A);Button(JoyButton.X);Check(!placing && Items.Item(20)=="saber","an empty place does nothing");Shot("ui-unknown");
+            for(int from=0;from<GearPlaces.Length;from++)foreach(var way in new[]{JoyButton.DpadUp,JoyButton.DpadRight,JoyButton.DpadDown,JoyButton.DpadLeft}){
+                cursor=from;Button(way);
+                Check(cursor>=0 && cursor!=from,"no dead end at "+GearPlaces[from]);
+            }
+            cursor=Array.IndexOf(GearPlaces,"potion");Shot("ui-stacks");
+            visit.Hero.ChangeHealth(visit.Hero.MaxHearts);
+            Button(JoyButton.A);Check(Items.Count("potion")>=3 && notice!="","full hearts keep the potion");
+            Button(JoyButton.RightShoulder);
+            Check(page==Page.Relics && Kept(0)?.Title=="Relic of Spring","relics have places");Shot("ui-tools");
+            Button(JoyButton.DpadDown);Check(relic==relicPlaces.Length,"down to the tools");
+            Button(JoyButton.DpadUp);Button(JoyButton.A);Check(visit.Boon=="Relic of Spring","use a relic");
             Button(JoyButton.Start);
+            // The same four weapons without the pack.
+            Check(!paused,"pack closed");
+            Items.SetQuick(1,"hammer");
+            Button(JoyButton.DpadRight);
+            Check(Items.Item(20)=="hammer" && quickAt==clock,"quick weapon on the D-pad");Shot("ui-quick");
+            PressKey(Key.Key1);Check(Items.Item(20)=="saber" && Items.Item(21)==shieldId,"quick weapon on key 1");
+            Button(JoyButton.RightShoulder);Check(Items.Item(20)=="hammer","next quick weapon");
+            Button(JoyButton.LeftShoulder);Check(Items.Item(20)=="saber","weapon before");
+            Mouse(300,200);CombatFrames(2);Check(visit.Hero.SwingTime>0,"left click swings");CombatFrames(60);
+            guardPress=true;Trigger(JoyAxis.TriggerLeft,1);Trigger(JoyAxis.TriggerLeft,0);
+            CombatFrames(6);Check(visit.Hero.Guarding(Items),"one press raises the shield");
+            Trigger(JoyAxis.TriggerLeft,1);Trigger(JoyAxis.TriggerLeft,0);
+            CombatFrames(6);Check(!visit.Hero.Guarding(Items),"the next press lowers it");guardPress=false;
+            Button(JoyButton.Back);Check(paused && page==Page.Map,"map button");
+            Button(JoyButton.Back);Check(!paused,"map button closes the map");
+            Items.Slots=originalBag;Items.Quick=originalQuick;Items.Stowed=null;
             Checkpoint(2);
             System.IO.File.Copy(ChapterFile(3),System.IO.Path.Combine(directory,"chapter-two.json"),true);
             CheckPeers(directory);
@@ -881,7 +917,8 @@ public partial class Room
                 int nights=guest.Progress.Day;
                 for(int i=0;i<600 && (i==0 || guest.Locked);i++)guest.Step(1f/60,V.Zero,i==0 || guest.Line!="");
                 Check(guest.Map==Visit.Place.Bridge && guest.Progress.Day==nights+1 && nights>4,"a night after the credits");
-                Button(JoyButton.Start);Button(JoyButton.RightShoulder);Shot("ui-list");
+                Button(JoyButton.Start);for(int i=0;i<3;i++)Button(JoyButton.RightShoulder);
+                Shot("ui-list");
                 PressKey(Key.Enter);Shot("ui-notes");
                 Check(reading && noteLimit>0,"long journal");
                 Mouse(190,110,MouseButton.WheelDown);
@@ -893,14 +930,20 @@ public partial class Room
                 visit=previous;
             }
             foreach(string item in WeaponCombat.All.Select(w=>w.Id).Concat(new[]{"rusty-shield","shield","buckler","sunmirror","greatshield","potion","bread","lantern","armor","adventurer","cloak","tunic"})){
-                Check(Width(Inventory.Name(item))<=150 && Width("Moving "+Inventory.Name(item))<=189,"item name "+item);
-                Check(Wrap(Description(item),189).Count<=2,"description "+item);
+                Check(Lines(Inventory.Name(item),90).Length<=2 && Width(Inventory.Name(item))<=150,"item name "+item);
+                Check(Lines(Description(item),150).Length<=(WeaponCombat.IsKnown(item)?2:5),"description "+item);
+                Check(Width(Inventory.Description(item))+52<=View.Width,"gift line "+item);
             }
             foreach(var find in Visit.Finds()){
                 Check(Width(find.Title)<=180 && Wrap(find.Effect,189).Count<=2,"find text "+find.Title);
                 Check(Width(find.Effect)+52<=View.Width,"gift line "+find.Title);
             }
-            Check(Width("Both hands must be free first")<=189,"conflict notice");
+            foreach(var weapon in WeaponCombat.All)Check(CapWidth("Space")+4+Width(weapon.Signature)<=150,"special "+weapon.Id);
+            foreach(Deed deed in Buttons.Deeds){
+                Check(50+Width(DeedName(deed))<=buttonColumns[0]-6,"deed name "+deed);
+                for(int i=0;i<Buttons.Places;i++)
+                    Check(buttonColumns[i]+CapWidth(Named(buttons[deed,i]))<=(i<3?buttonColumns[i+1]-4:430),"button name "+Named(buttons[deed,i]));
+            }
             string token=new string('W',600);
             var split=Wrap(token,234);
             Check(split.All(line=>line.Length>0 && Width(line)<=234) && string.Concat(split)==token,"unbroken word");
@@ -920,7 +963,9 @@ public partial class Room
             Check(visit.Map==Visit.Place.Inn,"prefix remains playable");
             GD.Print("PASS Chapter One endpoint and backtracking");
         }
-        OpenTitle();TitleRows(true);
+        QuitToTitle();
+        Check(titleActive && !paused,"quit to title");
+        TitleRows(true);
         Check(rows.Exists(r=>r.Index==4) && rows.Exists(r=>r.Index==7),"manual saves on title");
         PaintTitle();Shot("slots");
         GD.Print("PASS first fight, forest road, shut doors, the loop, the offer, last bread and the sword in the mud");

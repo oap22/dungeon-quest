@@ -18,7 +18,7 @@ public sealed partial class Visit
     {
         if(Progress.Temper==null || Progress.Temper.Count>14 ||
             Progress.Temper.Any(p=>p.Value is <1 or >3 || !WeaponCombat.IsKnown(p.Key) ||
-                !Gear.Slots.Contains(p.Key) && !Progress.Chest.Contains(p.Key)) || Iron<0 ||
+                !Gear.Slots.Contains(p.Key)) || Iron<0 ||
             Progress.Axe && !Progress.Visited.Contains("ironhaven"))throw new InvalidDataException("Invalid forge record");
     }
     void Forge()

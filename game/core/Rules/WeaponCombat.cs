@@ -30,6 +30,13 @@ public static class WeaponCombat
         foreach (var profile in Profiles) if (profile.Id == id) return profile;
         return Profiles[0];
     }
+    /// <summary>One to five bars for damage, speed and reach on the Gear page. A bow reaches across the room.</summary>
+    public static (int Damage, int Speed, int Reach) Rating(string id)
+    {
+        var p = For(id);
+        return (Bars(p.Damage, .6f, .95f, 1.2f, 1.9f), 6 - Bars(p.SwingSeconds, .25f, .31f, .45f, .6f), p.Range == 0 ? 5 : Bars(p.Range, 30, 38, 44, 60));
+    }
+    static int Bars(float value, params float[] steps) => 1 + Array.FindAll(steps, step => value > step).Length;
     public static bool IsKnown(string id) => Array.Exists(Profiles, p => p.Id == id);
     public static IReadOnlyList<Profile> All => Profiles;
     public static float Damage(string id, int upgrade) => For(id).Damage * (1 + Math.Clamp(upgrade,0,3) * .15f);

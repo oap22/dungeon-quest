@@ -49,7 +49,7 @@ Owen chose a **640 × 360 view** on 2026-12-21. It replaces the 480 × 270 stage
 
 - Rooms, boss patterns and saves keep the old stage coordinates. The stage centre is (240, 145). [View](../../game/core/Rules/View.cs) shows stage x from -80 to 560 and y from -45 to 315. Grow a scene outward. Never scale it.
 - `Arena` in the same file is the walkable floor of a dungeon chamber. Walls and doors sit on its edges.
-- The game opens in fullscreen and grows until it meets two edges of the screen, also by a fraction. Settings can switch to a window, which opens at the largest whole multiple of 640 × 360 that the screen can hold.
+- The game opens in fullscreen and grows until it meets two edges of the screen, also by a fraction. The System page can switch to a window, which opens at the largest whole multiple of 640 × 360 that the screen can hold.
 - Area names hang in the top right corner, away from every road.
 - `Head(y)` and `Foot(y)` move an interface row from the old stage edge to the window edge.
 

@@ -14,10 +14,10 @@ public partial class Room : SatchelScreen
     int cx,cy;
     float clock,morningClock;
     readonly Image[] idle=new Image[8], jog=new Image[8];
-    bool talk, stickHeld, attackDown, guardDown, attack;
+    bool talk, stickHeld, attack;
     public override void _Notification(int what)
     {
-        if(what==NotificationApplicationFocusOut)attackDown=guardDown=attack=false;
+        if(what==NotificationApplicationFocusOut){pulled.Clear();attack=guardRaised=false;}
     }
     bool Horizontal=>visit.InShop && visit.Map!=Visit.Place.Store && visit.Options.Length==2;
     int select;
@@ -69,69 +69,66 @@ public partial class Room : SatchelScreen
         im.Convert(Image.Format.Rgba8);
         art[key]=im;
     }
-    // Prompts name the button of the device the player touched last. A plugged-in pad starts first.
-    bool keys=Input.GetConnectedJoypads().Count==0;
-    string ActKey=>keys?"E":"A";
     public override void _Input(InputEvent e)
     {
-        if(e is InputEventKey or InputEventMouseButton)keys=true;
-        else if(e is InputEventJoypadButton or InputEventJoypadMotion {AxisValue:>.5f or <-.5f})keys=false;
-        if(e is InputEventJoypadMotion trigger){
-            if(trigger.Axis==JoyAxis.TriggerLeft){
-                guardDown=TriggerDown(trigger.AxisValue,guardDown);
-                return;
-            }
-            if(trigger.Axis==JoyAxis.TriggerRight){
-                bool down=TriggerDown(trigger.AxisValue,attackDown);
-                if(down && !attackDown && !titleActive && !paused && !visit.Locked)attack=true;
-                attackDown=down;
-                return;
-            }
-        }
+        WatchDevice(e);
+        var hit=Fresh(e);
+        if(hit.Empty && e is InputEventJoypadMotion{Axis:JoyAxis.TriggerLeft or JoyAxis.TriggerRight})return;
         if(titleActive){TitleInput(e);return;}
-        if(paused && e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.Escape} && BackExtra())return;
-        if(Button(e,JoyButton.Start,Key.Escape) || e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.I}){
+        if(waiting>0){Listen(e,hit);return;}
+        bool Hit(Deed deed)=>buttons.Has(deed,hit);
+        // Escape always works, so nobody can lose the way out.
+        bool escape=hit==On(Key.Escape);
+        if(paused && escape && BackExtra())return;
+        if(escape || Hit(Deed.Pack)){
             if(!visit.Transitioning)Pause(!paused || closing);
+            return;
+        }
+        if(Hit(Deed.Map) && !visit.Memory && !visit.Transitioning && !closing){
+            if(paused && page==Page.Map){Pause(false);return;}
+            if(!paused)Pause(true);
+            SelectPage(Page.Map);
             return;
         }
         if(paused){if(!closing)MenuInput(e);return;}
         if(visit.Line!="" && e is InputEventMouseButton{Pressed:true} mouse){DialogueMouse(mouse);return;}
-        if(visit.ChartReveal>0 && Button(e,JoyButton.A,Key.E)){
+        if(visit.ChartReveal>0 && Hit(Deed.Act)){
             Pause(true);SelectPage(Page.Map);return;
         }
-        if(!visit.Locked && visit.Hero.Fight!=null && Button(e,JoyButton.Y,Key.R)){
+        if(!visit.Locked && visit.Hero.Fight!=null && Hit(Deed.Special)){
             visit.Hero.Special(visit.Gear);return;
         }
-        if(visit.Memory && Button(e,JoyButton.Back,Key.M)){visit=visit.Waking;mill=null;return;}
-        if(Button(e,JoyButton.X,Key.H)){visit.Drink();return;}
-        if(!visit.Locked && visit.Hero.SwingTime<=0){
-            if(Button(e,JoyButton.LeftShoulder,Key.Q))visit.Gear.CycleWeapon(-1);
-            if(Button(e,JoyButton.RightShoulder,Key.F))visit.Gear.CycleWeapon(1);
+        if(visit.Memory && Hit(Deed.Map)){visit=visit.Waking;mill=null;return;}
+        if(visit.Locked){
+            // In a talk, the directions choose an answer. Enter, Space and A always go on.
+            bool Way(Deed walk,JoyButton pad,Key arrow)=>Hit(walk) || Button(e,pad,arrow);
+            if(Horizontal?Way(Deed.WalkLeft,JoyButton.DpadLeft,Key.Left):Way(Deed.WalkUp,JoyButton.DpadUp,Key.Up))select=-1;
+            else if(Horizontal?Way(Deed.WalkRight,JoyButton.DpadRight,Key.Right):Way(Deed.WalkDown,JoyButton.DpadDown,Key.Down))select=1;
+            else if(Hit(Deed.Act) || Button(e,JoyButton.A,Key.Enter) || hit==On(Key.Space))talk=true;
+            return;
         }
-        if(!visit.Locked && Button(e,JoyButton.B,Key.Space)){attack=true;return;}
-        if (e is InputEventKey {Pressed:true,Echo:false} k)
-        {
-            if(Horizontal?k.Keycode is Key.Left or Key.A:k.Keycode is Key.Up or Key.W)select=-1;
-            if(Horizontal?k.Keycode is Key.Right or Key.D:k.Keycode is Key.Down or Key.S)select=1;
-            if(k.Keycode==Key.E || k.Keycode==Key.Enter || k.Keycode==Key.Space) talk=true;
+        if(Hit(Deed.Heal)){visit.Drink();return;}
+        if(Hit(Deed.Guard))guardRaised=!guardRaised;
+        if(visit.Hero.SwingTime<=0){
+            if(Hit(Deed.LastWeapon))Drawn(visit.Gear.CycleWeapon(-1));
+            if(Hit(Deed.NextWeapon))Drawn(visit.Gear.CycleWeapon(1));
+            for(int i=0;i<Inventory.QuickCount;i++)if(Hit(Deed.QuickUp+i))Drawn(visit.Gear.DrawQuick(i));
         }
-        if(e is InputEventJoypadButton {Pressed:true} button){
-            if(button.ButtonIndex==JoyButton.A)talk=true;
-            if(button.ButtonIndex==(Horizontal?JoyButton.DpadLeft:JoyButton.DpadUp))select=-1;
-            if(button.ButtonIndex==(Horizontal?JoyButton.DpadRight:JoyButton.DpadDown))select=1;
-        }
+        if(Hit(Deed.Sword))attack=true;
+        else if(Hit(Deed.Act))talk=true;
     }
     public override void _Process(double delta)
     {
         if(titleActive){AdvanceTitle((float)delta);Weather((float)delta);return;}
         if(paused){
             AnimateMenu((float)delta);
+            waiting=Math.Max(0,waiting-(float)delta);
             Render();
             screen.Update(frame.Image);
             return;
         }
-        int Down(Key a,Key b)=>Input.IsKeyPressed(a)||Input.IsKeyPressed(b)?1:0;
-        V move=new(Down(Key.D,Key.Right)-Down(Key.A,Key.Left),Down(Key.S,Key.Down)-Down(Key.W,Key.Up));
+        int Walk(Deed deed)=>Held(deed)?1:0;
+        V move=new(Walk(Deed.WalkRight)-Walk(Deed.WalkLeft),Walk(Deed.WalkDown)-Walk(Deed.WalkUp));
         var pads=Input.GetConnectedJoypads();
         if(move==V.Zero && pads.Count>0) move=new(Input.GetJoyAxis(pads[0],JoyAxis.LeftX),Input.GetJoyAxis(pads[0],JoyAxis.LeftY));
         if(move.Length()<deadZone/100f)move=V.Zero;
@@ -142,7 +139,7 @@ public partial class Room : SatchelScreen
             if(Math.Abs(axis)<.35f)stickHeld=false;
         }
         V aim=pads.Count==0?V.Zero:new(Input.GetJoyAxis(pads[0],JoyAxis.RightX),Input.GetJoyAxis(pads[0],JoyAxis.RightY));
-        visit.Hero.SpecialHeld=Input.IsKeyPressed(Key.R) || pads.Count>0 && Input.IsJoyButtonPressed(pads[0],JoyButton.Y);
+        visit.Hero.SpecialHeld=Held(Deed.Special);
         PageDialogue();
         float hearts=visit.Hero.Hearts;
         StepPlayer(dt,move,aim);
@@ -159,10 +156,10 @@ public partial class Room : SatchelScreen
         float before=visit.Hero.Hearts;
         // The first time, the fight has to be lived through.
         if(visit.Vision is {Phase:<FirstFight.Move.Title} && !seenFight)talk=false;
-        visit.Step(dt,move,talk,select,attack,guardDown || Input.IsKeyPressed(Key.Shift),aim);
+        visit.Step(dt,move,talk,select,attack,WantsGuard,aim);
         if(visit.Map is Visit.Place.Riverside or Visit.Place.Mill or Visit.Place.Dark && visit.Hero.Hearts<before){
             var pads=Input.GetConnectedJoypads();
-            if(pads.Count>0)Input.StartJoyVibration(pads[0],.22f,.35f,.11f);
+            if(vibration && pads.Count>0)Input.StartJoyVibration(pads[0],.22f,.35f,.11f);
         }
         var next=visit.FollowMemory(dt);
         if(next!=visit){visit=next;mill=null;}
@@ -248,9 +245,10 @@ public partial class Room : SatchelScreen
         DrawNight();
         if(visit.Memory){
             if(visit.EchoWarning)Ring(visit.EchoMark,42,"ff795c");
-            Box(View.Left+10,Foot(244),Width("Back / M   Leave memory")+16,17,"8a5a35");
-            Box(View.Left+11,Foot(245),Width("Back / M   Leave memory")+14,15,"2a1f30");
-            Label("Back / M   Leave memory",View.Left+18,Foot(249),"gold");
+            string leave=ButtonFor(Deed.Map)+"   Leave memory";
+            Box(View.Left+10,Foot(244),Width(leave)+16,17,"8a5a35");
+            Box(View.Left+11,Foot(245),Width(leave)+14,15,"2a1f30");
+            Label(leave,View.Left+18,Foot(249),"gold");
         }
         if(visit.Credits)DrawCredits();
         if(visit.Upstairs)DrawBedroom();
@@ -258,7 +256,7 @@ public partial class Room : SatchelScreen
         if(visit.WalkingDream)DrawWalk();
         if(visit.Unfolded)DrawParchment();
         if(paused)DrawMenu();
-        else {InteractionPrompt();Dialogue();}
+        else {QuickCross();InteractionPrompt();Dialogue();}
         if(visit.Darkness>0){
             frame.Wash(Colors.Black,visit.Darkness);
         }
