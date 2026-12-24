@@ -69,13 +69,14 @@ internal sealed class Wilds
     {
         foreach(var one in Pack){
             var f=one.Body;
-            f.Below=one.Buried;
+            f.Below=one.Buried || f.Walked;
             f.Flash=Math.Max(0,f.Flash-dt);
             f.SlowTime=Math.Max(0,f.SlowTime-dt);
             if(f.Life>0 && !one.Buried)blade(f);
             if(f.Life<=0){
-                if(!one.Fell && one.Kind=="Sporecap")Clouds.Add(new(f.Enemy,DeathCloud,2));
+                if(!one.Fell && one.Kind=="Sporecap" && !f.Walked)Clouds.Add(new(f.Enemy,DeathCloud,2));
                 one.Fell=true;
+                if(f.Walked)one.Aim=f.Away;
                 continue;
             }
             if(one.Daze>0){one.Daze-=dt;f.Attack=0;continue;}
@@ -116,7 +117,7 @@ internal sealed class Wilds
         var gap=hero.Feet-f.Enemy;
         float far=gap.Length();
         if(f.Attack<=0){
-            if(far>190)return;
+            if(far>190*hero.Sight(gear))return;
             one.Aim=Unit(gap);
             if(one.Rest<=0 && far<104 && !Taken(one) && sight(f.Enemy,hero.Feet) && battle.Starts(f)){f.Attack=Windup;return;}
             int turn=Array.IndexOf(Pack,one)%2==0?1:-1;
@@ -154,7 +155,7 @@ internal sealed class Wilds
             return;
         }
         if(one.Buried){
-            if(far>150)return;
+            if(far>150*hero.Sight(gear))return;
             if(far<18 && one.Rest<=0 && !Taken(one) && battle.Starts(f)){one.Target=f.Enemy;f.Attack=one.Lead;}
             else if(far>=14){
                 // Under a hall it digs straight on, below hedges and walls.
@@ -234,5 +235,8 @@ internal sealed class WealdBand:RoadBand
             foe=>Battle.Strike(foe,visit.Hero,visit.Gear,Wilds.Unit(foe.Enemy-visit.Hero.Feet)));
         Battle.Pattern=Wilds.Tick;
         Battle.SignatureAllowed=Wilds.Reachable;
+        Battle.LungeOnly=foe=>!Wilds.Reachable(foe);
+        Battle.Movable=_=>true;
+        Battle.KindOf=foe=>Array.Find(wild,w=>w.Body==foe)?.Kind ?? "";
     }
 }

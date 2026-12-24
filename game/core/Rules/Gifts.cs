@@ -100,12 +100,12 @@ internal sealed class Gifts(StreetRun hero)
     internal float Strengthen(float damage)
     {
         if(Unseen>0){damage*=HushShare;Reveal();}
-        if(Has(Gift.SecondBeat) && ++Beats==Beat){Beats=0;damage*=2;Echo=true;}
-        else Echo=false;
+        if(Has(Gift.SecondBeat) && ++Beats==Beat){Beats=0;damage*=2;Second=true;}
+        else Second=false;
         return damage;
     }
     /// <summary>The last hit landed twice.</summary>
-    internal bool Echo {get;private set;}
+    internal bool Second {get;private set;}
     internal void Answer()
     {
         if(Wound<=0)return;
@@ -120,7 +120,7 @@ internal sealed class Gifts(StreetRun hero)
         switch(gift){
             case Gift.HeldDoor:Planted=fight.Blocked=true;fight.Impact=.25f;fight.GuardFacing=hero.Facing;break;
             case Gift.Growth:Grace=GraceSeconds;break;
-            case Gift.SecondBeat:foreach(var foe in fight.Foes)foe.Echo=.15f;break;
+            case Gift.SecondBeat:foreach(var foe in fight.Foes)foe.BeatTime=.15f;break;
             case Gift.HeldBreath:Stopped=StopSeconds;break;
             case Gift.CutName:foreach(var foe in fight.Foes)foe.CutTime=CutSeconds*.7f;break;
             case Gift.StillHeart:Ice=true;break;
@@ -159,7 +159,7 @@ public sealed partial class Encounter
         gifts=hero.Gifts;
         foreach(var foe in Foes){
             foe.CutTime=Math.Max(0,foe.CutTime-dt);
-            foe.Echo=Math.Max(0,foe.Echo-dt);
+            foe.BeatTime=Math.Max(0,foe.BeatTime-dt);
             if(Stopped)foe.Flash=Math.Max(0,foe.Flash-dt);
         }
         return gifts.Step(this,gear,dt);
@@ -173,14 +173,14 @@ public sealed partial class Encounter
     /// <summary>A hit that cannot hurt this foe now spends no blessing.</summary>
     float Bless(Foe foe,float damage)=>
         gifts==null || foe.Life<=(LifeFloor?.Invoke(foe)??0)?damage:gifts.Strengthen(damage);
-    void Landed(Foe foe,float before)
+    void Wounded(Foe foe,float before)
     {
         if(gifts==null || foe.Life>=before)return;
-        if(gifts.Echo)foe.Echo=EchoSeconds;
+        if(gifts.Second)foe.BeatTime=BeatSeconds;
         gifts.Answer();
         if(foe.Life<=0)Fell();
     }
-    internal const float EchoSeconds=.4f;
+    internal const float BeatSeconds=.4f;
     void Fell(){if(!Cleared)gifts?.Stop();}
 }
 

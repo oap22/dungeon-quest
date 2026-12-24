@@ -42,7 +42,11 @@ internal sealed class RoyalTrial(Visit visit):Trial(visit)
 
     internal override bool Peaceful=>Circuit || King && Phase==0;
     internal override bool Allows(Visit.Hall next)=>!King || Phase==0 || Battle.Cleared;
-    internal override bool SignatureAllowed(Foe foe)=>!King && !Circuit && (Species!="Castellan" || foe!=Battle.Foes[0] || Battle.Foes.Skip(1).All(f=>f.Life<=0));
+    internal override bool SignatureAllowed(Foe foe)=>King?Phase>0 && !Active && (Phase!=2 || Broken):!Circuit && (Species!="Castellan" || foe!=Battle.Foes[0] || Battle.Foes.Skip(1).All(f=>f.Life<=0));
+    internal override bool LungeOnly(Foe foe)=>Species=="Castellan" && foe==Battle.Foes[0];
+    internal override bool Movable(Foe foe)=>!King && !Circuit && Copy=="" && (Species!="Castellan" || foe!=Battle.Foes[0]);
+    /// <summary>A copy borrows the reach of the weapon, but it can't use the whole length of a whip.</summary>
+    internal float CopyReach=>Math.Clamp(WeaponCombat.For(Copy).Range,36,64);
     internal override void Collected()
     {
         if(King)World.Release();
@@ -55,6 +59,7 @@ internal sealed class RoyalTrial(Visit visit):Trial(visit)
     {
         if(cleared || Species=="")return;
         if(Circuit){Battle.Foes=new[]{new Foe{Life=1,Enemy=new(-200,-200)}};return;}
+        if(King)Battle.LifeFloor=_=>Swinging?0:.1f;
         if(Species=="Perfect Knight")Copy=World.Gear.Item(20);
         int n=Species switch{"Castellan"=>4,"Unwritten"=>3,"King's Guard"=>2,_=>1};
         Battle.Foes=Enumerable.Range(0,n).Select(i=>new Foe{Enemy=i switch{
@@ -70,13 +75,13 @@ internal sealed class RoyalTrial(Visit visit):Trial(visit)
             var f=Battle.Foes[i];
             if(f.Life<=0)continue;
             f.Flash=Math.Max(0,f.Flash-dt);
-            if(SignatureAllowed(f))Strike(f,WeaponCombat.Damage(gear.Item(20),0),4);
+            if(SignatureAllowed(f))Strike(f,1,4);
             if(f.Life==0){
                 if(i==0)World.DropHeart(f.Enemy);
                 continue;
             }
             var d=hero.Feet-f.Enemy;
-            float reach=Copy!=""?Math.Max(36,WeaponCombat.For(Copy).Range):i==1?72:i==2?55:41;
+            float reach=Copy!=""?CopyReach:i==1?72:i==2?55:41;
             if(f.Attack<=0){
                 if(Battle.Unseen)continue;
                 if((d.Length()<reach+22 || Species=="Binder") && Battle.Starts(f)){
@@ -100,7 +105,7 @@ internal sealed class RoyalTrial(Visit visit):Trial(visit)
         var king=Battle.Foes[0];
         king.Flash=Math.Max(0,king.Flash-dt);
         if(Phase==2 && !Broken)return;
-        if(!Active && Strike(king,WeaponCombat.For(gear.Item(20)).Damage)){
+        if(!Active && Strike(king)){
             float threshold=Phase switch{1=>15,2=>10,3=>4,_=>0};
             if(king.Life<=threshold){
                 king.Life=threshold;

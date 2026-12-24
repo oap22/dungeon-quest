@@ -88,12 +88,17 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
         return false;
     }
     internal override bool Peaceful=>Kneeling || Lesson;
-    internal override bool SignatureAllowed(Foe foe)=>!Kneeling && !Lesson && Species!="Caelan" && (!Twins || First>=0);
+    internal override bool SignatureAllowed(Foe foe)=>!Kneeling && !Lesson && (!Twins || First>=0);
+    bool Heavy(Foe foe)=>foe==Battle.Foes[0] && (Twins || Species=="Sentinel");
+    internal override bool LungeOnly(Foe foe)=>Twins && First<0 && Heavy(foe);
+    internal override bool Movable(Foe foe)=>Species!="Caelan" && !Lesson && !Heavy(foe);
     internal override void Start(bool cleared)
     {
         if(cleared || Species=="")return;
         if(Lesson){Battle.Foes=new[]{new Foe{Enemy=new(-200,-200),Life=1}};return;}
         Kneeling=Species=="Caelan";
+        // His oath ends with a swing, never with a flame or a wave.
+        if(Kneeling)Battle.LifeFloor=_=>Swinging?0:.1f;
         int count=Kneeling?1:Species=="Sentinel"?3:2;
         Battle.Foes=new Foe[count];
         for(int i=0;i<count;i++)Battle.Foes[i]=new Foe{
@@ -126,7 +131,7 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
             var d=hero.Feet-f.Enemy;
             bool heavy=i==0 && !Shattered && (Twins || Species=="Sentinel");
             bool guard=heavy && First<0 && f.Attack<=0 && gear.Item(20)!="hammer";
-            if(!guard && Strike(f,WeaponCombat.For(gear.Item(20)).Damage,heavy?0:3) && f.Life==0){
+            if(!guard && Strike(f,1,heavy?0:3) && f.Life==0){
                 if(Battle.Cleared && Species!="Caelan")World.DropHeart(f.Enemy);
                 if(Twins && First<0){First=i;Battle.Foes[1-i].Attack=1.1f;}
                 continue;

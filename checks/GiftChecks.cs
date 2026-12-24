@@ -132,6 +132,14 @@ static class GiftChecks
             f.Tick(.5f);
             Require(f.Theirs>.3f && f.Blow()==1,"then they go on");
         }
+        var late=new Floor(Gift.HeldBreath,2,9);
+        late.Gear.Slots[Inventory.WeaponSlot]="crescent";
+        late.Hero.Swing(late.Gear);
+        for(int i=0;i<90 && !late.Fight.Stopped;i++){
+            late.Fight.Strike(late.Fight.Foes[0],late.Hero,late.Gear,Vector2.UnitX);
+            late.Tick(Frame);
+        }
+        Require(late.Fight.Foes[0].Life==0 && late.Fight.Stopped,"the late cut of a weapon counts too");
         var last=new Floor(Gift.HeldBreath,1);
         last.Hit();
         Require(!last.Fight.Stopped,"nobody is left to stop");
@@ -183,6 +191,13 @@ static class GiftChecks
         Require(!f.Hero.Gifts.Ice,"a wound starts the count again");
         f.Tick(1);
         Require(f.Hero.Gifts.Ice && f.Blow(3)==0 && !f.Hero.Gifts.Ice && f.Blow()==1,"the ice takes one hit and breaks");
+        f.Tick(Gifts.IceSeconds+.1f);
+        f.Gear.Slots[Inventory.WeaponSlot]="crescent";
+        f.Fight.Foes[0].Enemy=new(400,100);
+        float hearts=f.Hero.Hearts;
+        f.Hero.Swing(f.Gear);
+        f.Tick(1.2f);
+        Require(f.Hero.Hearts==hearts && !f.Hero.Gifts.Ice,"the ice also takes your own late cut");
         f.Fight.Foes[0].Life=0;
         f.Tick(Gifts.IceSeconds+1);
         Require(!f.Hero.Gifts.Ice,"no ice in an empty room");

@@ -7,23 +7,24 @@ using System.Text.Json.Nodes;
 
 public sealed partial class Visit
 {
+    /// <summary>A traveller who has beaten Aldren and stands somewhere in the Weald.</summary>
+    internal static Visit At(string area,Vector2 feet,params string[] taken)
+    {
+        var v=new Visit();
+        v.Mill.Restore(new(-1,297,227,111,MillRoute.LiftTicks,true));
+        v.Quest=true;v.EquipLoan();
+        v.Scene=Beat.Free;v.Map=Place.Country;v.Feet=feet;
+        v.Progress.Victories=new[]{"Aldren"};
+        v.Progress.Spring=v.Progress.RegionMap=v.Progress.FirstDream=true;
+        v.Progress.Area=area;
+        v.Progress.Visited.Add(area);
+        foreach(string item in taken)v.Progress.Taken.Add(item);
+        return v;
+    }
     /// <summary>Checks the shut road, the people, the hollow tree, the sealed stairs, old saves and the chart.</summary>
     internal static void CheckWeald()
     {
         void Need(bool ok,string what){if(!ok)throw new InvalidDataException("Weald: "+what);}
-        Visit At(string area,Vector2 feet,params string[] taken)
-        {
-            var v=new Visit();
-            v.Mill.Restore(new(-1,297,227,111,MillRoute.LiftTicks,true));
-            v.Quest=true;v.EquipLoan();
-            v.Scene=Beat.Free;v.Map=Place.Country;v.Feet=feet;
-            v.Progress.Victories=new[]{"Aldren"};
-            v.Progress.Spring=v.Progress.RegionMap=v.Progress.FirstDream=true;
-            v.Progress.Area=area;
-            v.Progress.Visited.Add(area);
-            foreach(string item in taken)v.Progress.Taken.Add(item);
-            return v;
-        }
         void Walk(Visit v,Vector2 way,int frames){for(int i=0;i<frames && !v.Transitioning;i++)v.Step(1f/60,way,false);}
         List<string> Talk(Visit v)
         {

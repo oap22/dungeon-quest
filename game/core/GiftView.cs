@@ -80,9 +80,9 @@ public partial class Room
                     Box(x+u,top+v,w,h,"e8c987");
                 Box(x-12,top,wide,2,"d8485a");
             }
-            if(foe.Echo>0){
+            if(foe.BeatTime>0){
                 // The second beat opens just after the first.
-                float t=1-foe.Echo/Encounter.EchoSeconds;
+                float t=1-foe.BeatTime/Encounter.BeatSeconds;
                 if(t<.3f)continue;
                 t=(t-.3f)/.7f;
                 for(int i=0;i<40;i++){

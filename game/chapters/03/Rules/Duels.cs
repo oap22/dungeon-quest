@@ -60,7 +60,7 @@ internal sealed partial class ThirdTrial
             return;
         }
         if(Open){
-            Strike(f,WeaponCombat.For(World.Gear.Item(20)).Damage*(Pose==Stance.Frenzy?1.6f:1));
+            Strike(f,Pose==Stance.Frenzy?1.6f:1);
             if(f.Life<=0)return;
             if(Pose==Stance.Frenzy){
                 float d=Vector2.Distance(feet,f.Enemy);
