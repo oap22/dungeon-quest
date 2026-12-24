@@ -132,6 +132,8 @@ A boss may answer a miss with one follow-up. Azhar was the first: after a cut th
 3. Make a `BossSuite` in the boss's own checks and add it to `BossSuite.All`. It needs the boss's `BossFair`, a function that reads the running combination, and the outputs for "go on" and "stop". `AzharChecks.Suite` is the example.
 4. Break each rule once on purpose and see that the suite fails: a third blow, a short warning, ground that moves late, a follow-up after a hit, no opening.
 
+A move that does not follow a miss brings its own fairness checks (`Fairly`), and a boss whose net has no "stop" answer brings a `Switch` that turns the new move off for "the boss before". Aldren is the example: his covering hand answers a strike. His checks fail when the warning is short, the shadow moves, the hand comes for someone far away or before the blow, it comes twice in a row or in part 1, it hurts outside its shadow or not at all, nobody can leave in time, or no opening follows.
+
 | Command | What it asks | Time |
 | --- | --- | --- |
 | `QUEST_ONLY=suites dotnet run -c Release --project checks` | Is it fair? A full warning, still ground, only after a miss, never a third blow, then an opening. A careful traveller answers each stubborn choice. Nobody gets stuck on an obstacle. It is part of the rule checks | seconds |

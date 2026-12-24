@@ -18,7 +18,7 @@ readonly record struct Combo(object Key,bool Follows,bool Landed);
 /// <param name="Read">The combination that runs now, or null.</param>
 sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
 {
-    internal static readonly BossSuite[] All={AzharChecks.Suite};
+    internal static readonly BossSuite[] All={AzharChecks.Suite,AldrenChecks.Suite};
     internal static BossSuite Get(string key)=>Array.Find(All,s=>s.Key==key) ?? throw new ArgumentException("No suite for "+key+". Known: "+string.Join(", ",All.Select(s=>s.Key)));
     internal static void RunAll(){foreach(var suite in All)suite.Run();}
 
@@ -27,6 +27,10 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
     internal required int Stop {get;init;}
     /// <summary>The parts of the fight that have the combination.</summary>
     internal int[] Parts {get;init;}=new[]{1,2,3};
+    /// <summary>For a boss whose move does not follow a miss: its own checks, in the place of Watch and Stubborn. They must ask for the same things: the full warning, still ground, an end and an opening.</summary>
+    internal Action Fairly {get;init;}
+    /// <summary>For a boss whose net has no answer that says "stop": switches the new move on and off.</summary>
+    internal Action<bool> Switch {get;init;}
     /// <summary>The follow-up may not move any more for this long before it lands.</summary>
     internal float Still {get;init;}=.6f;
     /// <summary>After the follow-up the boss can be wounded within Wait seconds, and for Open seconds in all.</summary>
@@ -150,6 +154,7 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
     }
     internal void Run()
     {
+        if(Fairly!=null){Fairly();return;}
         // Player 0 is the careful one. The others have habits, delays and mistakes.
         var rows=BossFair.Together(Parts.Length*2*8,n=>Watch(Parts[n/16],n/8%2==1,true,n%8));
         for(int k=0;k<Parts.Length;k++)Require(rows[(k*16)..(k*16+16)].Sum(r=>r.Follows)>=10,$"part {Parts[k]} has almost no follow-ups");
@@ -206,7 +211,10 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
         Brain main=null;
         foreach(bool skilled in new[]{true,false}){
             string who=skilled?"skilled":"ordinary";
-            Page chance=Meet(blank,People,people,skilled,true),was=Meet(before,People,people,skilled);
+            Page chance=Meet(blank,People,people,skilled,true);
+            Switch?.Invoke(false);
+            Page was;
+            try{was=Meet(before,People,people,skilled);}finally{Switch?.Invoke(true);}
             Console.WriteLine($"{who}: random choices win {chance.Rate:P1}, {chance.Hits:F2} hits/min. {Fair.Name} before wins {was.Rate:P1}, {was.Hits:F2} hits/min");
             var rates=new List<double>();
             foreach(string file in files){

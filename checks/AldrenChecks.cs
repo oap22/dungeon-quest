@@ -40,6 +40,118 @@ internal static class AldrenChecks
             Console.WriteLine($"{name}, {(skill==0?"ordinary":"skilled"),-8}: he wins {g.Kills*100:F1} in 100, {g.Hits:F2} +- {g.Error:F2} hits a minute, {g.Seconds:F0} s a fight");
         }
     }
+    /// <summary>His move answers a strike and not a miss, and he stands in the mill and not in a hall. So he brings his own fairness checks.</summary>
+    internal static readonly BossSuite Suite=new(new("Aldren",(_,_)=>MillChecks.Door(),new[]{"Reach","False Reach","Sweep","Pillar Pull","Covering Hand"},1.12f),"aldren",_=>null){
+        Go=Sanctuary.Plan.First(Sanctuary.HeadWard),Stop=Sanctuary.Plan.First(Sanctuary.HeadWard),Parts=new[]{2},Fairly=Fairly,Switch=on=>Sanctuary.Covering=on};
+    static void Fairly()
+    {
+        Covers();
+        Sparring();
+        Lingers();
+        Stubborn();
+        Console.WriteLine("PASS Aldren: the covering hand is fair to every kind of player, and no stubborn choice beats a careful one. He and his door stay in their place, so nothing walks around obstacles");
+    }
+    /// <summary>Players with habits, delays and mistakes. The hand comes only in part 2, only for a strike, never in two openings that follow each other, and hurts only on its shadow.</summary>
+    static void Sparring()
+    {
+        var rows=BossFair.Together(48,n=>{
+            var v=MillChecks.Door();
+            v.Progress.Deaths=n;v.MeetAgain();
+            var shrine=v.Shrine;
+            var spar=new BossSpar(n+1,skill:n%3/2f);
+            Sanctuary.Shade? old=null;
+            var phase=shrine.Phase;
+            float shown=0;
+            int openings=0,last=-9,wards=0,hits=0;
+            for(int i=0;i<60*150 && shrine.Alive;i++){
+                float before=v.Hero.Hearts;
+                var feet=v.Hero.Feet;
+                spar.Step(v,shrine);
+                bool hurt=v.Hero.Hearts<before-.01f;
+                v.Hero.ChangeHealth(9);
+                if(shrine.Vulnerable && phase!=shrine.Phase)openings++;
+                phase=shrine.Phase;
+                if(shrine.Ward is {} now){
+                    Require(shrine.Part==2,"the hand leaves the door in part "+shrine.Part);
+                    Require(!hurt,"the hand hurts before it lands");
+                    if(old==null){
+                        Require(openings-last>1,"two covered openings follow each other");
+                        Require(Vector2.Distance(shrine.Hands[shrine.Fighter].At,v.Hero.Feet)<56,"the hand comes for someone who is far away");
+                        last=openings;shown=0;wards++;
+                    }else Require(now.Center==old.Value.Center && now.Radius==old.Value.Radius,"the shadow of the hand moves");
+                    shown+=Dt;
+                }else if(old is {} gone && shrine.Vulnerable){
+                    Require(shown>=1.12f-Dt*3,$"the hand lands after only {shown:F2} s");
+                    Require(!hurt || gone.Covers(feet) || gone.Covers(v.Hero.Feet),"the hand hurts outside its shadow");
+                    if(hurt)hits++;
+                }
+                old=shrine.Ward;
+            }
+            return (Wards:wards,Hits:hits);
+        });
+        int wards=rows.Sum(r=>r.Wards),hits=rows.Sum(r=>r.Hits);
+        Require(wards>=48,"simulated players hardly meet the hand: "+wards);
+        Require(hits>0 && hits<wards*.6f,$"the hand hits {hits} of {wards} times");
+        // Without the move there is nothing to see. The strength test needs that to be the boss of before.
+        Sanctuary.Covering=false;
+        try{
+            Require(BossFair.Together(6,n=>{
+                var v=MillChecks.Door();
+                var spar=new BossSpar(n+1);
+                v.Shrine.Skip(2);
+                for(int i=0;i<60*60 && v.Shrine.Alive;i++){spar.Step(v,v.Shrine);v.Hero.ChangeHealth(9);}
+                return v.Shrine.Wards;
+            }).Sum()==0,"the switch does not stop the hand");
+        }finally{Sanctuary.Covering=true;}
+        Console.WriteLine($"PASS {wards} covering hands against simulated players, {hits} of them hit");
+    }
+    /// <summary>Someone who comes near and never strikes again sees the whole opening after the hand has landed.</summary>
+    static void Lingers()
+    {
+        int seen=0;
+        for(int n=0;n<12;n++){
+            var v=MillChecks.Door();
+            v.Progress.Deaths=n;v.MeetAgain();
+            var shrine=v.Shrine;
+            shrine.Skip(2);shrine.Mind.Brain=new Bent(Sanctuary.Plan.First(Sanctuary.HeadWard));
+            int wards=0;float open=-1;bool covered=false;
+            for(int i=0;i<60*60 && shrine.Part==2;i++){
+                var pad=Footwork.Careful(v,shrine);
+                v.Step(Dt,pad.Move,false,aim:pad.Aim);
+                v.Hero.ChangeHealth(9);
+                if(covered && shrine.Ward==null)open=0;
+                covered=shrine.Ward!=null;
+                if(open<0)continue;
+                if(shrine.Target!=null){open+=Dt;continue;}
+                Require(open>=1.5f,$"only {open:F2} s to strike after the hand has landed");
+                open=-1;wards++;
+            }
+            seen+=wards;
+        }
+        Require(seen>12,"hardly any covering hands: "+seen);
+    }
+    /// <summary>A careful traveller can answer him when he has fallen in love with any one answer.</summary>
+    static void Stubborn()
+    {
+        int answers=Sanctuary.Plan.Outputs;
+        var lost=BossFair.Together(answers*4,n=>{
+            var v=MillChecks.Door();
+            v.Progress.Deaths=n%4;v.MeetAgain();
+            Array.Fill(v.Progress.Habits,n%2==0?.8f:-.8f);
+            v.Shrine.Mind.Brain=new Bent(n/4);
+            float all=0;
+            for(int i=0;i<60*240 && v.Shrine.Alive;i++){
+                float before=v.Hero.Hearts;
+                var pad=Footwork.Careful(v,v.Shrine);
+                v.Step(Dt,pad.Move,false,attack:pad.Attack,aim:pad.Aim);
+                all+=Math.Max(0,before-v.Hero.Hearts);
+                v.Hero.ChangeHealth(9);
+            }
+            Require(!v.Shrine.Alive,$"a careful traveller does not win when he always gives answer {n/4}");
+            return all;
+        });
+        for(int k=0;k<answers;k++)Require(lost[(k*4)..(k*4+4)].Sum()==0,$"a careful traveller loses hearts when he always gives answer {k}");
+    }
     internal static void Run()
     {
         Careful();
@@ -47,7 +159,6 @@ internal static class AldrenChecks
         Standing();
         Learns();
         Waits();
-        Covers();
         Blades();
         Thinks();
         Console.WriteLine("PASS Aldren: fair warnings in all parts, five moves, one habit, a door that stays held and a careful win");

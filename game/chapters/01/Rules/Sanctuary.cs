@@ -431,10 +431,12 @@ internal sealed class Sanctuary:IBossFight
         warden=-1;
         bool covered=bare;
         bare=false;
-        if(Part!=2 || covered || arms.Any(a=>room.Banned(a,names[Cover])))return;
+        if(!Covering || Part!=2 || covered || arms.Any(a=>room.Banned(a,names[Cover])))return;
         // A last blow breaks the hand, and then there is nothing left to cover. So he does not wait for that blow.
         warden=Ask(HeadWard,i=>i==0 || arms[Fighter].Life>1 && (i==1 || MathF.Abs(Habitual)>.1f),out ward);
     }
+    /// <summary>For checks: off, and he fights as he did before he had this move.</summary>
+    internal static bool Covering=true;
     const float WardNear=52,WardRadius=36;
     /// <summary>The covering hand. It answers the traveller: it comes only for someone who comes to strike.
     /// When it misses them it drives the stuck hand deeper, and that hand stays open for one more full opening.</summary>
