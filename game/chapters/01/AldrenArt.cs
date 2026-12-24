@@ -6,32 +6,6 @@ using V=System.Numerics.Vector2;
 static partial class Bestiary
 {
     internal const string Pallor="1c2238 46557a 8b9db6 c8d6dc f6f8ee",Bruised="121526 2a3350 4a5878 71819c a3b2c0";
-    // Seen from behind. He never turns around.
-    static void Doorkeeper(Clay c,Pose p)
-    {
-        float s=p.Step,rise=p.Breath*1.4f,y=-60-rise;
-        // A long robe in deep folds, with a hem of torn ends.
-        for(int i=0;i<9;i++){
-            float x=-28+i*7;
-            c.Spike(Pallor,x+s*(i%2==0?.6f:-.4f),-6,1.57f+(i-4)*.03f,9+i%3*3,5,i%2);
-        }
-        c.Plate(Pallor,2,(u,v)=>{
-                float open=Math.Clamp((v+62)/58,0,1),a=u/(13+19*open);
-                float fold=MathF.Cos(a*10.5f+MathF.Sin(v*.08f)*.3f);
-                return (fold>.55f?0:fold<-.6f?-2:-1)+(a<-.45f?1:a>.6f?-1:0)+(v<-40?1:0)-(v>-12?1:0);
-            },
-            -13,y+12,13,y+12,20,-38,27,-16,32,-3,22,-1,11,-3,0,-1,-11,-3,-22,-1,-32,-3,-27,-16,-20,-38);
-        // Narrow shoulders under a heavy hump.
-        c.Ball(0,y+5,19,12.5f,Pallor,0,(u,v)=>v>.5f?-1:0);
-        for(int i=-2;i<=2;i++)if(i!=0)c.Line(i*5,y-3+Math.Abs(i)*2,i*6.5f,y+12,"8b9db6");
-        // The spine shows through.
-        for(int i=0;i<8;i++)c.Ball(0,y-4+i*6.4f,2.5f-i*.08f,2.1f,"5a5a68 9a9890 d8d2bc f2ecd4 fffdf0");
-        // The back of a bare head, and two thin horns that people remember as antlers.
-        float hy=y-15+s*.5f;
-        for(int d=-1;d<=1;d+=2)c.Tube("4a4440 847a68 bcae8c e6dab4 fff8dc",d*5,hy-3,1.7f,d*11,hy-7,1.5f,d*14,hy-14,1.2f,d*10,hy-20,.7f);
-        c.Ball(0,hy,8.4f,9,Pallor);
-        c.Line(-2,hy+5,-2,hy+8,"8b9db6");c.Line(2,hy+5,2,hy+8,"8b9db6");
-    }
 }
 
 public partial class Room
@@ -101,14 +75,13 @@ public partial class Room
             // Under the last strain the elbows sink to where a sword can reach them.
             if(pair==0){ex-=8*hand.Strain;ey+=36*hand.Strain;fx+=6*hand.Strain;fy+=12*hand.Strain;}
             hx=body.X+d*(hx+strain);
-            Bone(kind,false,new(sx,sy,5.6f),new(body.X+d*ex,ey+breath,5),new(body.X+d*fx,fy+breath*.5f,4.2f),new(hx+d*8,hy,3.4f));
-            Knuckle(kind,body.X+d*ex,ey+breath,5.6f,5.2f);Knuckle(kind,body.X+d*fx,fy+breath*.5f,5,4.6f);
+            AldrenLimb(kind,hand.Arm,2,new(sx,sy,5.6f),new(body.X+d*ex,ey+breath,5),new(body.X+d*fx,fy+breath*.5f,4.2f),new(hx+d*8,hy,3.4f));
             AldrenFingers(hand,new(hx,hy),new(-d,-.12f+pair*.1f),kind);
             return;
         }
         if(hand.Grip==Grip.Broken){
             float ex=body.X+d*(24+pair*13),ey=body.Y-42+pair*3,hx=body.X+d*(31+pair*21),hy=body.Y+5+pair*3;
-            Bone(1,false,new(sx,sy+4,5),new(ex,ey,4.4f),new((ex+hx)/2+d*2,(ey+hy)/2+4,3.8f),new(hx,hy,2.8f));
+            AldrenLimb(1,hand.Arm,1,new(sx,sy+4,5),new(ex,ey,4.4f),new((ex+hx)/2+d*2,(ey+hy)/2+4,3.8f),new(hx,hy,2.8f));
             AldrenFingers(hand,new(hx,hy),new(d,.35f),1);
             return;
         }
@@ -116,9 +89,7 @@ public partial class Room
         // The upper arm lifts, and the long forearm falls onto the palm.
         var up=new V(sx+reach*.42f+d*6,Math.Min(sy,palmY)-arch*.55f+breath);
         var low=new V(sx+reach*.86f+d*8,sy+drop*.42f-arch*.3f+breath);
-        Bone(kind,false,new(sx,sy,5.8f),new(up.X,up.Y,5.2f),new(low.X,low.Y,4.6f));
-        Bone(kind,true,new(low.X,low.Y,4.6f),new((low.X+palmX)/2+d*2,(low.Y+palmY)/2,4),new(palmX,palmY-5,3.2f));
-        Knuckle(kind,up.X,up.Y,5.8f,5.4f);Knuckle(kind,low.X,low.Y,5.4f,5);
+        AldrenLimb(kind,hand.Arm,2,new(sx,sy,5.8f),new(up.X,up.Y,5.2f),new(low.X,low.Y,4.6f),new((low.X+palmX)/2+d*2,(low.Y+palmY)/2,4),new(palmX,palmY-5,3.2f));
         var way=new V(palmX-low.X,(palmY-low.Y)*1.2f);
         way=way.LengthSquared()<1?V.UnitY:V.Normalize(way);
         if(way.Y<.35f)way=V.Normalize(new V(way.X,.35f));
@@ -134,30 +105,30 @@ public partial class Room
             var a=palm+side*from;
             V Turn(float k)=>way*(c*k)+side*(s*k);
             var b=a+Turn(length*.55f)+new V(0,-curl);var e=a+Turn(length);
-            Bone(kind,false,new(a.X,a.Y,wide),new(b.X,b.Y,wide*.9f),new(e.X,e.Y,wide*.4f));
+            AldrenDigit(kind,new(a.X,a.Y,wide),new(b.X,b.Y,wide*.9f),new(e.X,e.Y,wide*.4f));
         }
         switch(hand.Grip){
             case Grip.Hold:
                 for(int i=-2;i<=2;i++)Finger(i*.52f,13-Math.Abs(i),1.4f,1);
-                Knuckle(kind,palm.X-way.X*3,palm.Y,4.6f,4.4f);
+                AldrenPalm(kind,palm+new V(-way.X*3,0),4.6f,4.4f,way);
                 break;
             case Grip.Closed:
                 // Four fingers press together into one point.
                 foreach(float f in new[]{-4.2f,4.2f,-1.4f,1.4f}){
                     var a=palm+side*f;var e=palm+way*(26-Math.Abs(f)*.8f);
-                    Bone(kind,false,new(a.X,a.Y,2.5f),new((a.X+e.X)/2,(a.Y+e.Y)/2,2),new(e.X,e.Y,.5f));
+                    AldrenDigit(kind,new(a.X,a.Y,2.5f),new((a.X+e.X)/2,(a.Y+e.Y)/2,2),new(e.X,e.Y,.5f));
                 }
-                Knuckle(kind,palm.X,palm.Y-2,7,5.4f);
+                AldrenPalm(kind,palm+new V(0,-2),7,5.4f,way);
                 break;
             case Grip.Open:
                 for(int i=-2;i<=2;i++)Finger(i*.66f,25-Math.Abs(i)*1.5f,1.9f,5,i*2);
-                Knuckle(kind,palm.X,palm.Y-2,8,5.4f);
+                AldrenPalm(kind,palm+new V(0,-2),8,5.4f,way);
                 break;
             case Grip.Flat:
                 // The side of the hand lies on the floor, and all fingers point the same way.
                 int d=hand.Way>=0?1:-1;
-                for(int i=0;i<4;i++)Bone(kind,false,new(palm.X+d*3,palm.Y-5+i*3.4f,2.1f),new(palm.X+d*15,palm.Y-6+i*3.8f,2),new(palm.X+d*(26-i%3*2),palm.Y-5+i*3.7f,1.1f));
-                Knuckle(kind,palm.X,palm.Y-.5f,7.4f,7);
+                for(int i=0;i<4;i++)AldrenDigit(kind,new(palm.X+d*3,palm.Y-5+i*3.4f,2.1f),new(palm.X+d*15,palm.Y-6+i*3.8f,2),new(palm.X+d*(26-i%3*2),palm.Y-5+i*3.7f,1.1f));
+                AldrenPalm(kind,palm+new V(0,-.5f),7.4f,7,way);
                 break;
             case Grip.Stuck:
                 Oval((int)palm.X,(int)palm.Y+5,13,5,"0c0a12");
@@ -170,15 +141,15 @@ public partial class Room
                     int u=(int)palm.X-13+i*4,v=(int)palm.Y+7+(i*5%7-3);
                     Box(u,v,4,3,"221d2a");Box(u,v,3,2,i%2==0?"786456":"5c5058");Box(u,v,2,1,"aa9a80");
                 }
-                Knuckle(kind,palm.X,palm.Y-4,6.2f,4.8f);
+                AldrenPalm(kind,palm+new V(0,-4),6.2f,4.8f,way);
                 break;
             case Grip.Pull:
                 // Fingers close around the stone.
-                for(int i=0;i<4;i++)Bone(kind,false,new(palm.X-12,palm.Y-6+i*4,1.6f),new(palm.X,palm.Y-4+i*4,1.9f),new(palm.X+12,palm.Y-7+i*4,1));
+                for(int i=0;i<4;i++)AldrenDigit(kind,new(palm.X-12,palm.Y-6+i*4,1.6f),new(palm.X,palm.Y-4+i*4,1.9f),new(palm.X+12,palm.Y-7+i*4,1));
                 break;
             default:
-                for(int i=-1;i<=2;i++)Bone(1,false,new(palm.X,palm.Y,1.6f),new(palm.X+way.X*5+i*2,palm.Y+3+i%2,1.2f),new(palm.X+way.X*7+i*3,palm.Y+6,.6f));
-                Knuckle(1,palm.X,palm.Y,4.4f,3);
+                for(int i=-1;i<=2;i++)AldrenDigit(1,new(palm.X,palm.Y,1.6f),new(palm.X+way.X*5+i*2,palm.Y+3+i%2,1.2f),new(palm.X+way.X*7+i*3,palm.Y+6,.6f));
+                AldrenPalm(1,palm+new V(0,0),4.4f,3,way);
                 break;
         }
     }
@@ -287,6 +258,20 @@ public partial class Room
                 Fill(x,top,1,foot-top-12,"453e50");
                 for(int j=0;j<4;j++)Fill(x+2+(i+j)%3,top+9+(i*13+j*27)%88,1,9+(i+j)%5,"221e2c");
             }
+            // Antlers are carved into both leaves, from the step up to the lintel. Long hands have worn the middle smooth.
+            void Cut(float x0,float y0,float x1,float y1,int wide)
+            {
+                int steps=(int)MathF.Ceiling(Math.Max(Math.Abs(x1-x0),Math.Abs(y1-y0)))+1;
+                for(int d=-1;d<=1;d+=2)for(int i=0;i<=steps;i++){
+                    int x=(int)MathF.Round(240+d*(x0+(x1-x0)*i/steps)),y=(int)MathF.Round(y0+(y1-y0)*i/steps);
+                    if(x<left+1||x>=right-1||y<top+1||y>foot-13)continue;
+                    Fill(x+1,y+1,wide,1,"100e18");Fill(x,y,wide,1,"5d5468");Fill(x,y-1,1,1,"857a90");
+                }
+            }
+            Cut(6,60,12,34,3);Cut(12,34,30,12,3);Cut(30,12,42,-12,3);Cut(42,-12,40,-34,2);
+            Cut(14,30,38,34,2);Cut(38,34,52,24,2);Cut(24,19,20,-6,2);Cut(20,-6,26,-26,2);Cut(20,-6,9,-20,2);Cut(37,-2,54,-8,2);Cut(54,-8,56,-24,1);Cut(47,27,54,8,1);Cut(41,-22,30,-34,1);
+            for(int d=-1;d<=1;d+=2)foreach(var (hx,hy) in new[]{(20,1),(36,20),(27,41)})for(int k=0;k<5;k++)for(int t=0;t<9+k%3*4;t++)if((t*7+k*3+hx)%11>1)
+                Fill(240+d*(hx-9+k*3)+(t/6)*d,hy-4+t+k%2*2,1,1,t<2?"b0a4a4":"756a74");
             foreach(int y in new[]{-24,14,48}){
                 Fill(left,y,right-left,7,"0f0e18");
                 Fill(left,y+1,right-left,4,"3d4456");Fill(left,y+1,right-left,1,"68738a");
@@ -326,6 +311,8 @@ public partial class Room
         bool Near(AldrenHand h)=>h.Grip is not (Grip.Hold or Grip.Broken);
         for(int pair=2;pair>=0;pair--)foreach(var hand in hands)if(hand.Arm/2==pair && !Near(hand))AldrenArm(body,hand,Kind(hand));
         Pedestal("Doorkeeper",new((int)(clock*4)%8),1,(int)body.X,(int)body.Y);
+        float flicker=.9f+.1f*MathF.Sin(clock*11)+.06f*MathF.Sin(clock*17);
+        foreach(int d in new[]{-1,1})frame.Glow((int)body.X+d*14,(int)body.Y-66,26,20,Canvas.Ink("ffb060"),.42f*flicker);
         foreach(var hand in hands)if(Near(hand)){
             int x=(int)hand.At.X,y=(int)hand.At.Y;
             float near=1-Math.Clamp(hand.Height/70,0,.75f);
