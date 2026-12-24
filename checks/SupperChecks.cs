@@ -32,6 +32,18 @@ static class SupperChecks
             PeaksChecks.Talk(v);
             Require(Kept(v,"Found",thing.Name),thing.Name+" is not kept");
         }
+        // The watchmen, hounds and butlers stand on the road. They never stand between the traveller and a table for good.
+        foreach(string area in CityFolk.Streets.Keys)foreach(bool quiet in new[]{false,true}){
+            var v=City(area,both,Visit.Suppers.Where(s=>s.Area==area).Select(s=>s.Clue).ToArray());
+            v.Progress.Visited.Add(area);
+            if(quiet)v.Progress.SafeRoads.Add(area);
+            v.EnterPatrol();
+            Require(v.Band==null==quiet,"no fight in "+area);
+            foreach(var table in Visit.Suppers.Where(s=>s.Area==area))Require(PeaksChecks.Stand(v,table.At,46,table.Card)!=null,table.Card+" is blocked, quiet "+quiet);
+            if(area is not ("sewers" or "library"))Require(PeaksChecks.Stand(v,new(410,260),30,"Ring the hand bell")!=null,"the bell is blocked in "+area);
+            v.Progress.Found.Clear();
+            foreach(var thing in Visit.Oddments.Where(o=>o.Area==area))Require(PeaksChecks.Stand(v,thing.At,30,"Take the "+thing.Name)!=null,thing.Name+" is blocked, quiet "+quiet);
+        }
         // A card needs its clue first, and it calms that one table only.
         foreach(var table in Visit.Suppers){
             Require(PeaksChecks.Stand(City(table.Area,both),table.At,46,table.Card)==null,table.Card+" before its clue");
