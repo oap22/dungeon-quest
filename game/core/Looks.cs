@@ -17,6 +17,7 @@ public partial class Room
     partial void HollowLook(string folder,string save);
     partial void VarkunLook(string folder,string save);
     partial void NerathLook(string folder,string save);
+    partial void AzharLook(string folder,string save);
     void Look(string request)
     {
         var words=request.Split(' ',StringSplitOptions.RemoveEmptyEntries);
@@ -25,6 +26,7 @@ public partial class Room
         if(words[1]=="hollow"){HollowLook(words[0],save);GetTree().Quit();return;}
         if(words[1]=="varkun"){VarkunLook(words[0],save);GetTree().Quit();return;}
         if(words[1]=="nerath"){NerathLook(words[0],save);GetTree().Quit();return;}
+        if(words[1]=="azhar"){AzharLook(words[0],save);GetTree().Quit();return;}
         if(words[1]=="wardrobe"){Wardrobe(words[0]);GetTree().Quit();return;}
         if(words[1] is "arms" or "armsfilm"){ArmsLook(words[0],words[1]=="armsfilm",words[2..]);GetTree().Quit();return;}
         if(words[1]=="hudfilm"){HudFilm(words[0],save,words[2]);GetTree().Quit();return;}
