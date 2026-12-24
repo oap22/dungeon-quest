@@ -76,20 +76,22 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
 
     // ---- The drawn thread
     /// <summary>After a run of loops that all missed, the tree may pull its thread tight. The root lies under the floor from the hole of the last loop, below the
-    /// traveller who stepped away from it, to the wall. It snaps up along that whole line. The last stitch goes tight with it, and then it can be cut.</summary>
+    /// traveller who stepped away from it, to the wall. A second line crosses the first one
+    /// under the feet, so the two make a cross-stitch. Both snap up at once, and the four corners between them are safe. The last stitch goes tight with them, and then it can be cut.</summary>
     internal sealed class Thread
     {
-        internal Vector2 From,To;internal float Time,Length;internal FoeMind.Move Draw,Cross;
+        internal Vector2 From,To,West,East;internal float Time,Length;internal FoeMind.Move Draw,Cross;
         internal bool Up=>Time<=0;
         internal float Progress=>Ripe(Time,Length,ThreadSet);
-        internal bool Covers(Vector2 p)
+        internal bool Covers(Vector2 p)=>Near(p,From,To) || Near(p,West,East);
+        static bool Near(Vector2 p,Vector2 a,Vector2 b)
         {
-            var way=To-From;
-            float along=Math.Clamp(Vector2.Dot(p-From,way)/Math.Max(1,way.LengthSquared()),0,1);
-            return Vector2.Distance(p,From+way*along)<ThreadHalf;
+            var way=b-a;
+            float along=Math.Clamp(Vector2.Dot(p-a,way)/Math.Max(1,way.LengthSquared()),0,1);
+            return Vector2.Distance(p,a+way*along)<ThreadHalf;
         }
     }
-    /// <summary>Half as wide as the marked ground, and how far beside the feet it can lie. It always covers the feet, but one way out is shorter.</summary>
+    /// <summary>Half as wide as each line, and how far beside the feet the first one can lie. The feet are always covered, but one way out is shorter.</summary>
     internal const float ThreadHalf=14,ThreadLead=9;
     internal const float ThreadSet=.6f,ThreadUp=.4f;
     /// <summary>A thread that catches nobody hangs slack for a moment, and the last stitch can be cut for this much longer.</summary>
@@ -105,7 +107,7 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     // ---- The mind
     internal const int HeadTurn=0,HeadLoop=1,HeadSweep=2,HeadChip=3,HeadCopy=4,HeadDraw=5,HeadCross=6;
     /// <summary>Turn: sew, sweep or drop splinters. The next four aim at the feet, a step one way, or a step the other way.
-    /// Draw: after a run of loops that missed, let the stitch go or pull the thread tight. Cross: the line lies under the middle of the feet, or more to the north or the south.</summary>
+    /// Draw: after a run of loops that missed, let the stitch go or pull the thread tight. Cross: the first line lies under the middle of the feet, or more to the north or the south.</summary>
     internal static readonly MindPlan Plan=new("Old Hollow","old-hollow",12,("Turn",3),("Loop",3),("Sweep",3),("Splinters",3),("Copy",3),("Draw",2),("Cross",3));
     public FoeMind Mind {get;private set;}
     float[] Look()
@@ -377,10 +379,10 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
         if(draw.Pick==0){Mind.Result(draw,0);return;}
         Battle.Used("Thread");
         Drawn=new(){From=from,Time=Warning,Length=Warning,Draw=draw,Cross=Mind.Choose(HeadCross)};
-        Drawn.To=ThreadTo(Drawn,Eye);
+        Lay(Drawn,Eye);
     }
-    /// <summary>From the hole through the feet, or close beside them, as far as the floor goes.</summary>
-    static Vector2 ThreadTo(Thread one,Vector2 feet)
+    /// <summary>One line from the hole through the feet, or close beside them, and one across it. Both go as far as the floor.</summary>
+    static void Lay(Thread one,Vector2 feet)
     {
         var way=feet-one.From;
         // Whoever stands on the hole has no side. Then the line keeps the way it had.
@@ -391,16 +393,22 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
         if(beside.Y<0 || beside.Y==0 && beside.X<0)beside=-beside;
         var aim=feet+beside*(one.Cross.Pick==0?0:one.Cross.Pick==1?-ThreadLead:ThreadLead);
         if(Vector2.Distance(aim,one.From)>12)way=Vector2.Normalize(aim-one.From);
-        float far=Vector2.Distance(aim,one.From);
-        for(;far<460;far+=4){var p=one.From+way*far;if(Vector2.DistanceSquared(Floor(p),p)>1)break;}
-        return one.From+way*far;
+        beside=new(-way.Y,way.X);
+        // East is the end on the right hand of the picture.
+        if(beside.X<0 || beside.X==0 && beside.Y<0)beside=-beside;
+        (one.To,one.East,one.West)=(End(aim,way),End(aim,beside),End(aim,-beside));
+        static Vector2 End(Vector2 at,Vector2 way)
+        {
+            for(float far=0;far<460;far+=4){var p=at+way*far;if(Vector2.DistanceSquared(Floor(p),p)>1)return p;}
+            return at+way*460;
+        }
     }
     void StepThread(StreetRun hero,float dt)
     {
         if(Drawn is not {} one)return;
         bool up=one.Up;
         one.Time-=dt;
-        if(one.Time>ThreadSet)one.To=ThreadTo(one,Eye);
+        if(one.Time>ThreadSet)Lay(one,Eye);
         if(up || !one.Up)return;
         bool hit=one.Covers(hero.Feet);
         if(hit){Hit(one.From);harmed=true;}

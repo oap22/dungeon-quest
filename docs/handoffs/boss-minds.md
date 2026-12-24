@@ -87,9 +87,9 @@ A cut name works on all his hands at once. If the plain reach is cut in the firs
 
 Rules: `HollowTrial.cs` and `WoodenCopy.cs` in `game/chapters/02/Rules`. He chooses seven things: his next turn, where each loop comes up, where the branch sweeps, where the splinters fall, which side the copy aims at, whether he draws his thread, and how the thread lies. A hit scores +1, a miss 0. Splinters turned with a shield score -2.
 
-The thread: when every loop of a run has missed, he may pull it tight. The root then comes up along a line from the hole of the last loop, under the player who stepped away from it, to the wall. The line follows the player at first and stands still for the last .6 s. The warning is as long as for a loop. The line always covers the feet, but it can lie more to one side, so one way out is shorter. Letting it go scores 0. A thread that misses keeps the last stitch open for .7 s longer. There is one thread for each run, and none after a hit. The Cut Name can take it away as "Thread".
+The thread: when every loop of a run has missed, he may pull it tight. The root then comes up along a line from the hole of the last loop, under the player who stepped away from it, to the wall, and along a second line that crosses the first one under the feet: a cross-stitch. The four corners between the lines are safe. The cross follows the player at first and stands still for the last .6 s. The warning is as long as for a loop. The cross always covers the feet, but its first line can lie more to one side, so one way out is shorter. Letting it go scores 0. A thread that misses keeps the last stitch open for .7 s longer. There is one thread for each run, and none after a hit. The Cut Name can take it away as "Thread".
 
-`QUEST_BOSS=old-hollow QUEST_CLIMB="random;FILE" QUEST_CENSUS=1 dotnet run -c Release --project checks` plays real fights with one potion. It shows how many of them a net wins against ordinary and against skilled players, and how often each answer hurts. It works for every boss.
+`QUEST_BOSS=old-hollow QUEST_CLIMB="random;FILE" QUEST_CENSUS=1 dotnet run -c Release --project checks` plays real fights with one potion. It shows hits a minute and wins against ordinary and against skilled players, apart for those who keep moving and those who stop at some moment, and how often each answer hurts. `FILE@16` always gives answer 16 where it is allowed. It works for every boss.
 
 ## Varkun
 
@@ -138,6 +138,8 @@ A move that does not follow a miss brings its own fairness checks (`Fairly`) for
 | Command | What it asks | Time |
 | --- | --- | --- |
 | `QUEST_ONLY=suites dotnet run -c Release --project checks` | Is it fair? A full warning, still ground, only after a miss, never a third blow, then an opening. A careful traveller answers each stubborn choice. Nobody gets stuck on an obstacle. It is part of the rule checks | seconds |
-| `QUEST_PROVE=azhar dotnet run -c Release --project checks` | Is it good? On 2,000 skilled and 2,000 ordinary simulated players, with one potion: the net beats random choices and the boss before, uses every answer, and no forced answer wins by itself | minutes |
+| `QUEST_PROVE=azhar dotnet run -c Release --project checks` | Is it good? On 2,000 skilled and 2,000 ordinary simulated players, with one potion: the net hits players who keep moving more often than random choices and the boss before, uses every answer where it is allowed, and no forced answer wins by itself | minutes |
 
-`QUEST_PEOPLE` changes the number of players. `QUEST_MODELS=a.json:b.json` measures the nets of several training seeds, and each one must pass. The players of `QUEST_PROVE` start at 1,100 million. Never train, search or tune with them.
+One simulated player in six stops at some moment and stands still for a while (`BossSpar.Stops`). A boss beats most of those, so they give most of its wins. That is why the score of `QUEST_PROVE` counts players who keep moving: a net must hit them more often than random choices and than the boss before, and may not win fewer of their fights. Players who stop have a line of their own, and nothing passes or fails because of them.
+
+`QUEST_PEOPLE` changes the number of players. `QUEST_FORCED=no` leaves out the forced answers. `QUEST_MODELS=a.json:b.json` measures the nets of several training seeds, and each one must pass. The players of `QUEST_PROVE` start at 1,100 million. Never train, search or tune with them.

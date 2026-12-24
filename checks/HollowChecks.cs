@@ -41,9 +41,7 @@ static class HollowChecks
     /// The copy strikes again after a second, so the shortest warning is short. Pulls asks for the longer one of the thread.</summary>
     internal static readonly BossSuite Suite=new(new("Old Hollow",Crown,attacks,.8f){Tell=t=>((HollowTrial)t).Now.ToString()},"old-hollow",
         t=>t is HollowTrial {Drawn:{} line}?new(line,true,line.Up):t is HollowTrial {Risen:{} loop}?new(loop,false,true):null){
-        Go=HollowTrial.Plan.First(HollowTrial.HeadDraw)+1,Stop=HollowTrial.Plan.First(HollowTrial.HeadDraw),Life=t=>-((HollowTrial)t).Cuts,
-        // He drops splinters as a turn of its own only in the last part, once the copy without mistakes is out. That is 2 % of all turns even with random choices.
-        Used=.01};
+        Go=HollowTrial.Plan.First(HollowTrial.HeadDraw)+1,Stop=HollowTrial.Plan.First(HollowTrial.HeadDraw),Life=t=>-((HollowTrial)t).Cuts};
     static (float Seconds,float Lost,int Part) Fight(Visit v,Func<Visit,HollowTrial,Pad> player,int part=1,float limit=240)
     {
         var t=(HollowTrial)v.Challenge;
@@ -266,9 +264,9 @@ static class HollowChecks
                     age+=1/60f;
                     Require(t.Stuck==null && t.Copy?.Threat==null && t.Chips.Count==0 && t.Band==null,"nothing else happens while the thread is drawn");
                     if(now.Time is >0 and <=HollowTrial.ThreadSet-1/60f){
-                        if(still!=default)Require(now.To==still,"the marked ground stands still before the root comes up");
-                        else Require(now.Covers(v.Feet) || Vector2.Distance(v.Feet,now.From)<HollowTrial.ThreadHalf*2,"the thread lies under the feet when it stops, however it is aimed");
-                        still=now.To;
+                        if(still!=default)Require(now.To+now.East==still,"the marked ground stands still before the root comes up");
+                        else Require(now.Covers(v.Feet),"the thread lies under the feet when it stops, however it is aimed");
+                        still=now.To+now.East;
                     }
                     if(now.Up && !up){up=true;Require(age>=now.Length-.05f,"the root waits for the whole warning");slack=!struck;if(slack)missed++;}
                 }else still=default;
