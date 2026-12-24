@@ -3,106 +3,13 @@ using V=System.Numerics.Vector2;
 
 static partial class Bestiary
 {
-    // Aldren's own moments follow the shared idle frames.
-    internal const int Gallop=20,Rear=30,Stunned=40,Scrape=50,Bow=60;
     static void Grove()
     {
-        Add("Aldren",164,136,30,(c,p)=>Deer(c,p,false));
-        Add("Aldren Free",164,136,30,(c,p)=>Deer(c,p,true));
-    }
-    static void Deer(Clay c,Pose p,bool free)
-    {
-        string hide=free?"6b5a55 9b8670 c7b48e e9dcb4 fffbe0":"33202b 5a2f34 85452f b06a3e e2a45e",
-            horn=free?"6d4a35 9a6d3c cb9a4e f0ca75 fff2b4":"3f1e2b 6b322f 9c5230 cf8542 f7c572",
-            mane=free?"5c6f4e 7d9560 a7bd78 d3e09a f8fbd0":Bark,leaf=free?"3c6b45 5c9a4c 8cc557 c1e376 f2fbb0":"4a2030 7c3230 af4f2c dc8438 f9c45f";
-        int f=p.Frame;
-        float run=f is >=Gallop and <Rear?(f-Gallop)*MathF.Tau/6:-1,rear=f is >=Rear and <Stunned?(f-Rear)/4f:0;
-        float bow=f>=Bow?(f-Bow)/5f:0,paw=f is >=Scrape and <Bow?(f-Scrape)/3f:0;
-        bool daze=f==Stunned;
-        float bob=p.Breath+(run>=0?-3*MathF.Abs(MathF.Sin(run)):0)+(daze?5:0),tilt=-.62f*rear+.22f*bow+(run>=0?.07f*MathF.Cos(run):0);
-        float cos=MathF.Cos(tilt),sin=MathF.Sin(tilt);
-        // Swing the fore body about the hips, then nod the neck about the withers.
-        V Body(float x,float y){x+=19;y+=34;return new(-19+x*cos-y*sin,-34+x*sin+y*cos+bob);}
-        float nod=.95f*bow+(daze?.85f:0)+(run>=0?.45f:0)+.35f*paw+rear*.25f,nc=MathF.Cos(nod),ns=MathF.Sin(nod);
-        V Neck(float x,float y){x-=13;y+=45;return Body(13+x*nc-y*ns,-45+x*ns+y*nc);}
-        void Leg(bool hind,bool far)
-        {
-            Func<float,float,int> mark=far?Far:Grain;
-            float swing=run<0?0:MathF.Sin(run+(hind?2.2f:0)+(far?.7f:0)),up=run<0?0:Math.Max(0,MathF.Cos(run+(hind?2.2f:0)+(far?.7f:0)))*9;
-            var hip=Body(hind?-20:14,hind?-33:-34);
-            float foot=(hind?-23:15)+(far?6:0)+swing*17,floor=-3-up,kx,ky;
-            if(hind){kx=(hip.X+foot)/2-4;ky=-17-up*.5f;}
-            else{
-                kx=(hip.X+foot)/2+2;ky=-17-up*.6f;
-                if(rear>0){foot=hip.X+(far?14:9)+4*rear;floor=hip.Y+16-(far?4:0);kx=hip.X+12;ky=hip.Y+3;if(rear<.4f){foot=(foot+15)/2;floor=(floor-3)/2;}}
-                if(paw>0 && !far){foot+=8*MathF.Sin(paw*3);floor-=9*paw;kx+=5;ky-=5*paw;}
-                if(bow>0 && !far){kx+=3+5*bow;ky=Math.Min(-4,-17+15*bow);foot-=9*bow;}
-                if(bow>0 && far)foot+=7*bow;
-            }
-            c.Soft=!far;
-            c.Tube(hide,mark,hip.X,hip.Y,hind?9:7,(hip.X*2+kx)/3,(hip.Y*2+ky)/3,hind?6.5f:5,kx,ky,3.5f,(kx+foot)/2,(ky+floor)/2,2.3f,foot,floor-1,2.7f);
-            c.Soft=false;
-            c.Plate("201725 3a2a33 5a4344 846659 b79a7a",2,foot-3,floor-3,foot+2.5f,floor-3,foot+4.5f,floor+3,foot-3.5f,floor+3);
-        }
-        Leg(true,true);Leg(false,true);
-        // A leafy tail, a deep barrel and a heavy shoulder.
-        var tail=Body(-31,-38);
-        for(int i=0;i<4;i++)c.Leaf(tail.X,tail.Y+i,2.5f-i*.35f+p.Step*.08f,13-i,leaf);
-        var a=Body(-20,-36);var b=Body(-2,-36);var d=Body(14,-39);
-        c.Tube(hide,Fell,a.X,a.Y,11.5f,b.X,b.Y,11,d.X,d.Y,13.5f);
-        for(int i=0;i<5;i++){
-            var r=Body(-15+i*5,-45);var q=Body(-17+i*5.5f,-31);
-            c.Line(r.X,r.Y,q.X,q.Y,hide.Split(' ')[1]);
-        }
-        Leg(true,false);Leg(false,false);
-        // The far antler stays behind the neck.
-        void Antler(float shift,bool far)
-        {
-            Func<float,float,int> mark=far?Far:null;
-            void Beam(float r,float t,params float[] at)
-            {
-                var full=new float[at.Length/2*3];
-                for(int i=0;i<at.Length/2;i++){
-                    var v=Neck(at[i*2]+shift,at[i*2+1]);
-                    full[i*3]=v.X;full[i*3+1]=v.Y;full[i*3+2]=r+(t-r)*i/(at.Length/2-1);
-                }
-                c.Tube(horn,mark,full);
-            }
-            Beam(1.9f,.8f,27,-74,37,-81,43,-91);
-            Beam(1.9f,.8f,20,-84,29,-91,31,-101);
-            Beam(1.8f,.8f,13,-90,18,-98,15,-107);
-            Beam(3,1,25,-70,22,-80,12,-90,2,-96,-6,-106);
-            Beam(1.6f,.7f,3,-96,-5,-94,-12,-98);
-            if(far)return;
-            (float,float)[] buds={(43,-91),(31,-100),(15,-105),(-6,-105),(-12,-97),(8,-93),(22,-82)};
-            for(int i=0;i<buds.Length;i++){
-                var v=Neck(buds[i].Item1,buds[i].Item2);
-                c.Leaf(v.X,v.Y,-2.2f+i*.8f,9,leaf);c.Leaf(v.X,v.Y,-.6f+i*.7f,8,leaf);
-            }
-        }
-        Antler(7,true);
-        var e=Neck(14,-46);var g=Neck(20,-58);var h=Neck(25,-66);
-        c.Tube(hide,Fell,e.X,e.Y,10,g.X,g.Y,7.5f,h.X,h.Y,6);
-        // Shaggy locks hang in uneven rows.
-        for(int row=3;row>=0;row--)for(int i=0;i<4;i++){
-            var v=Neck(17-row*2.6f+i*4.6f+row%2*2,-62+row*6+i*1.2f);
-            float fall=2.05f-i*.26f+nod*.6f+(i*7+row*5)%5*.09f-.18f,longer=15+(i*5+row*3)%4*2.2f;
-            c.Spike(mane,v.X,v.Y,fall,longer,7,1+(i*3+row*5)%3);
-        }
-        var ear=Neck(20,-69);var tip=Neck(7,-73);var lobe=Neck(20,-64);
-        c.Plate(hide,2,ear.X,ear.Y,tip.X,tip.Y,lobe.X,lobe.Y);
-        var m=Neck(33,-63);var n=Neck(42,-58);
-        c.Tube(hide,h.X,h.Y,6.8f,m.X,m.Y,4.8f,n.X,n.Y,3.4f);
-        var s=Neck(28,-70);var t=Neck(43,-60);
-        c.Line(s.X,s.Y+1,t.X-2,t.Y,hide.Split(' ')[4]);
-        c.Dot(n.X+1,n.Y-2,3,2,"1c1220");
-        c.Line(n.X-3,n.Y+2,n.X+2,n.Y+2,"2a1720");
-        var eye=Neck(29,-66);
-        if(daze||bow>.7f)c.Line(eye.X-1,eye.Y,eye.X+3,eye.Y+1,"1c1220");
-        else c.Eye(eye.X,eye.Y+1,free?"7dd6a4":"ff8a34");
-        Antler(0,false);
-        var gem=Neck(24,-72);
-        c.Ball(gem.X,gem.Y,2.8f,3.2f,free?"1d5a4c 2f8a69 5fcb91 a6f2bd f2fff0":Ember);
+        Add("Doorkeeper",112,116,30,Doorkeeper);
+        Add("Rootling",84,76,11,Visitor);
+        Add("Gloamwing",92,92,12,HuskWing);
+        Add("Riverwing",92,92,8,(c,p)=>{c.Scale=.62f;HuskWing(c,p);});
+        Add("Strawman",100,92,13,Strawman);
     }
 }
 
@@ -168,12 +75,12 @@ public partial class Room
     void AldrenPortrait(int x,int y)
     {
         Oval(x,y,23,23,"241a28");Oval(x,y,22,22,"c0995c");Oval(x-1,y-1,21,21,"f0cf86");Oval(x,y,20,20,"20393b");
-        // The head and one antler of the freed stag fill the medallion.
-        var kind=Bestiary.All["Aldren Free"];
-        var stag=new Canvas(Model("Aldren Free",new(0),1).Body);
+        // Seen from behind, as he always was.
+        var kind=Bestiary.All["Doorkeeper"];
+        var figure=new Canvas(Model("Doorkeeper",new(0),1).Body);
         for(int v=-19;v<=19;v++)for(int u=-19;u<=19;u++){
             if(u*u+v*v>390)continue;
-            var ink=stag.GetPixel(kind.Width/2+30+u,kind.Foot-69+v);
+            var ink=figure.GetPixel(kind.Width/2+u,kind.Foot-68+v);
             if(ink.A>0)frame.SetPixel(x+u,y+v,ink);
         }
     }

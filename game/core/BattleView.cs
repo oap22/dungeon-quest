@@ -33,7 +33,13 @@ public partial class Room
                 continue;
             }
             bool wing=fight.Gallery, boss=fight.IsBoss(foe);
-            bool small=wing && visit.Map==Visit.Place.Riverside;
+            bool small=visit.Map==Visit.Place.Riverside;
+            if(wing || small){
+                (cx,cy)=(ox,oy);
+                if(wing)WindowMoth(foe,fight,small);else MillRoadFoe(foe);
+                cx=cy=0;
+                continue;
+            }
             string id=small?"riverwing":wing?"gloamwing":boss?"mudbell":"crab";
             int size=small?48:wing||boss?80:52;
             if(!art.ContainsKey(id)){

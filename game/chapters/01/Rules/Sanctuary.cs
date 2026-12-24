@@ -47,7 +47,7 @@ internal sealed class Sanctuary
     internal int Part=>Broken>=4?3:Broken>=2?2:1;
     int Broken=>Enumerable.Range(2,4).Count(i=>arms[i].Life<=0);
     internal bool Vulnerable=>Phase is Move.Stuck or Move.Caught or Move.Buried or Move.Hold;
-    /// <summary>0 is shut, 1 is open by a finger.</summary>
+    /// <summary>0 is shut, 1 is open by a crack, 2 is open by one finger.</summary>
     internal float Door {get;private set;}
     /// <summary>1 when something knocks, then it fades to 0.</summary>
     internal float Knock {get;private set;}
@@ -82,14 +82,14 @@ internal sealed class Sanctuary
     {
         var arm=arms[i];
         if(arm.Life<=0)return new(i,Body+new Vector2(Side(i)*(i<4?62:80),26),0,Grip.Broken,0,arm.Flash);
-        if(i<2 || !Fights(i))return new(i,Body,0,Grip.Hold,0,arm.Flash);
+        if(i<2 || !Fights(i))return new(i,Body,0,Grip.Hold,Phase==Move.Hold?1:0,arm.Flash);
         if(i!=Fighter)return new(i,Poise(i),Raised,Grip.Closed,0,arm.Flash);
         var grip=Phase switch{
             Move.Reach=>reach.Open?Grip.Open:Grip.Closed,
             Move.Stuck or Move.Caught or Move.Buried=>Grip.Stuck,
             Move.Sweep=>Grip.Flat,Move.Pull=>Grip.Pull,_=>Grip.Closed};
         float strain=Phase switch{Move.Reach=>reach.Progress,Move.Sweep=>Dust?.Progress??1,Move.Pull=>Shadow?.Progress??1,_=>0};
-        return new(i,palm,height,grip,strain,arm.Flash);
+        return new(i,palm,height,grip,strain,arm.Flash,way<0?-1:1);
     }
     bool Fights(int arm)=>Part==1?arm==Fighter && Phase!=Move.Wait:Part==2 && arm is 2 or 3 && Part==2;
 
@@ -136,7 +136,7 @@ internal sealed class Sanctuary
         room.Boundary=Ground;
         room.Pattern=Step;
         palm=Poise(Fighter);height=Raised;
-        Door=defeated?1:0;
+        Door=defeated?2:0;
         Begin(defeated?Move.Quiet:Move.Wait,1.6f);
     }
     /// <summary>For checks and art review: start later in the fight.</summary>
@@ -166,6 +166,20 @@ internal sealed class Sanctuary
         foreach(int m in bag)if(m==last && m==2?false:Try(m,hero)){last=m;return;}
         Try(0,hero);last=0;
     }
+    /// <summary>Where a line begins: by the body, or further out when a pillar hides the traveller. So no corner is safe for ever.</summary>
+    Vector2 Start(Vector2 feet)
+    {
+        int side=Side(Fighter);
+        var near=Poise(Fighter);
+        foreach(var from in new[]{near,new(240+side*20,160),new(240+side*150,150),new(240-side*150,150),new(240,205)}){
+            float far=Vector2.Distance(from,feet);
+            if(far<44 && from!=near)continue;
+            bool clear=true;
+            for(float d=0;d<far && clear;d+=4)clear=HandPasses(from+(feet-from)*(d/far));
+            if(clear)return from;
+        }
+        return near;
+    }
     float Habitual=>Part==1?0:habits[Habit.DodgeSide];
     bool Try(int move,StreetRun hero)
     {
@@ -174,7 +188,7 @@ internal sealed class Sanctuary
             case 0 or 1:
                 // He goes to the side the traveller likes, more often when the habit is strong.
                 Lean=move==1 && dice.NextDouble()<Math.Abs(Habitual)?Math.Sign(Habitual)*34:0;
-                reach=new(Poise(Fighter),feet,HandPasses,Warning,move==1,Lean);
+                reach=new(Start(feet),feet,HandPasses,Warning,move==1,Lean);
                 Begin(Move.Reach,0);
                 Seen?.Invoke(move==1?"false reach":"reach");
                 return true;
@@ -237,8 +251,7 @@ internal sealed class Sanctuary
             else Begin(Move.Break,1.5f);
             return;
         }
-        // One full wound in one opening. Then the hand tears itself free.
-        if(Vulnerable && Phase!=Move.Hold && arms[Fighter].Life<=torn-1)Time=Math.Min(Time,.25f);
+        if(Wounded)Time=Math.Min(Time,.25f);
         void Hurt(Vector2 from)
         {
             var toward=from-hero.Feet;
@@ -257,7 +270,9 @@ internal sealed class Sanctuary
                 break;
             case Move.Reach:
                 bool hit=reach.Step(hero.Feet,dt);
-                palm=reach.Palm;height=reach.Open?6:0;
+                bool warning=reach.Now is LongReach.Stage.Lie or LongReach.Stage.Line;
+                palm=warning?Glide(palm,reach.From,dt*320):reach.Palm;
+                height=warning?Math.Max(reach.Open?6:0,height-dt*50):0;
                 if(hit)Hurt(reach.From);
                 if(reach.Now!=LongReach.Stage.Landed)break;
                 // He learns from the first part on, but uses it only when the door is open.
@@ -278,6 +293,8 @@ internal sealed class Sanctuary
                 Begin(Move.Buried,Opening);
                 break;
             case Move.Stuck or Move.Caught or Move.Buried:
+                // The gate in front would hide a hand that is stuck behind it.
+                if(Phase==Move.Stuck && Math.Abs(palm.X-240)<34 && palm.Y>194)palm=Glide(palm,new(palm.X,194),dt*200);
                 if(Time==0){
                     // In part 2 the two hands take turns.
                     if(Part==2 && arms[Fighter^1].Life>0)Take(Fighter^1);
@@ -290,6 +307,8 @@ internal sealed class Sanctuary
         }
         Place();
     }
+    /// <summary>One full wound in one opening. Then the hand tears itself free.</summary>
+    bool Wounded=>Phase is Move.Stuck or Move.Caught or Move.Buried && arms[Fighter].Life<=torn-1;
     void Clear(){Dust=null;Shadow=null;reach=null;}
     void Sweep(StreetRun hero,float dt,Action<Vector2> hurt)
     {
@@ -316,7 +335,7 @@ internal sealed class Sanctuary
     void Place()
     {
         for(int i=0;i<6;i++){
-            bool open=Phase==Move.Hold?i<2:Vulnerable && i==Fighter;
+            bool open=Phase==Move.Hold?i<2:Vulnerable && i==Fighter && !Wounded;
             arms[i].Below=!open || arms[i].Life<=0;
             arms[i].Recoil=default;
             arms[i].Enemy=i<2?Forearms[i]:i==Fighter?palm:Poise(i);
@@ -347,7 +366,7 @@ internal sealed class Sanctuary
     }
     void StepDoor(float dt)
     {
-        float wide=Phase switch{Move.Crack=>1,Move.Settle or Move.Hold or Move.Bow or Move.Farewell=>.3f,Move.Release or Move.Quiet=>1,_=>Part==2?1:0};
+        float wide=Phase switch{Move.Crack=>1,Move.Settle or Move.Hold or Move.Bow or Move.Farewell=>.3f,Move.Release or Move.Quiet=>2,_=>Part==2?1:0};
         Door+=Math.Clamp(wide-Door,-dt*.8f,dt*2.5f);
         Knock=Math.Max(0,Knock-dt*4);
         if(Ending || Phase is Move.Quiet or Move.Settle or Move.Hold)return;

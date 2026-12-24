@@ -20,16 +20,18 @@ readonly record struct Pose(int Frame,int Rank=0)
 /// <summary>Every sculpted species and the size of its cell.</summary>
 static partial class Bestiary
 {
-    public record Kind(int Width,int Height,int Foot,int Girth,Action<Clay,Pose> Build);
+    public record Kind(int Width,int Height,int Foot,int Girth,Action<Clay,Pose> Build,int Crown=0);
     public static readonly Dictionary<string,Kind> All=new();
-    static Bestiary(){Grove();River();Third();Road();Elders();Secrets();}
+    static Bestiary(){Grove();River();Third();Road();Keep();Elders();Secrets();}
     // Each chapter adds its own species. A build without the chapter skips them.
     static partial void River();
     static partial void Third();
     static partial void Road();
+    static partial void Keep();
     static partial void Elders();
-    static void Add(string name,int width,int height,int girth,Action<Clay,Pose> build)=>
-        All[name]=new(width,height,height-10,girth,build);
+    /// <param name="crown">Height of the head, for a creature that hangs from something.</param>
+    static void Add(string name,int width,int height,int girth,Action<Clay,Pose> build,int crown=0)=>
+        All[name]=new(width,height,height-10,girth,build,crown);
 
     internal const string Bark="3d2029 64332b 8f4e2f bd763d eab061",Leafy="1d3a35 2c5a3d 4a8042 7fa847 c4da6e",
         Fur="341c2a 572f38 7f4640 ad6c4d dca06c",Steel="232b43 384a63 5a748b 8da9b6 d6e6e2",
@@ -88,7 +90,7 @@ public partial class Room
         var kind=Bestiary.All[name];
         var clay=new Clay(kind.Width,kind.Height,kind.Foot,side);
         kind.Build(clay,pose);
-        return beasts[(name,pose,side)]=(clay.Bake(),clay.Crown);
+        return beasts[(name,pose,side)]=(clay.Bake(),kind.Crown>0?kind.Crown:clay.Crown);
     }
     Image Flash(Image body)=>hurts.TryGetValue(body,out var white)?white:hurts[body]=Struck(body);
     /// <summary>Stand a sculpted frame on the ground.</summary>

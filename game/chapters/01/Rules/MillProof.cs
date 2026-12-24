@@ -48,8 +48,8 @@ internal static class MillProof
             var side=new Vector2(-along.Y,along.X);
             float off=Vector2.Dot(feet-line.From,side);
             if(line.Progress<.7f || Math.Abs(off)>line.HalfWidth+8)return default;
-            float way=Math.Abs(off)>3?Math.Sign(off):Vector2.Dot(side,new Vector2(240,170)-feet)<0?-1:1;
-            if(Sanctuary.Floor(feet+side*way*24)!=feet+side*way*24)way=-way;
+            float way=Math.Abs(off)>.5f?Math.Sign(off):Vector2.Dot(side,new Vector2(240,170)-feet)<0?-1:1;
+            if(Math.Abs(off)<=.5f && Sanctuary.Floor(feet+side*way*24)!=feet+side*way*24)way=-way;
             return (side*way,false,default);
         }
         if(shrine.Dust is {} dust){
@@ -72,7 +72,10 @@ internal static class MillProof
         if(target==null)return default;
         var d=target.Enemy-feet;
         var aim=d.Length()>0?Vector2.Normalize(d):Vector2.UnitY;
-        var go=d.Length()>32?aim:Vector2.Zero;
+        // Without a shield the hero faces the way of the last step.
+        var go=d.Length()>32 || !Encounter.InArc(d,hero.Facing,.8f)?aim:Vector2.Zero;
+        // The other forearm is on the far side of the body: walk round the front.
+        if(shrine.Phase==Sanctuary.Move.Hold && Math.Abs(d.X)>24)go=feet.Y<124?Vector2.UnitY:new(Math.Sign(d.X),0);
         // Walk round a pillar that stands between.
         for(int i=0;i<4;i++)if(!shrine.Fallen[i] && go!=Vector2.Zero){
             var post=Sanctuary.Pillars[i]-feet;

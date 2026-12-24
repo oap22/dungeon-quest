@@ -5,10 +5,12 @@ static partial class Bestiary
     static int Wrap(float u,float v)=>(int)MathF.Floor((v*1.3f+MathF.Sin(u*3)*.25f)*3+30)%2==0?-1:0;
     static partial void Third()
     {
-        Add("Eel",92,84,15,(c,p)=>Serpent(c,p,"132b40 1c4c5c 2a7a7c 55b09a b9ecc0","8f5a3a c98a4a eebc62 ffe39a fffbe0","fff59e",true));
-        Add("Sand Wraith",92,84,12,Wraith);
-        Add("Mummy",92,80,12,(c,p)=>Bound(c,p,false));
-        Add("Tidebound",92,80,13,(c,p)=>Bound(c,p,true));
+        Add("Eel",120,84,20,FogEel);
+        Add("Sand Wraith",100,92,14,Mason);
+        // The ghost ship keeps its hooded ghosts.
+        Add("Shade",92,84,12,Wraith);
+        Add("Mummy",100,84,12,Named);
+        Add("Tidebound",100,84,20,Tidebound);
         Add("Frostling",84,72,14,Frostling);
         Add("Winter Knight",96,92,15,(c,p)=>Guard(c,p,new(Night,"24355c 3b5a86 6189ad 9cc3d6 e6fbff",1.15f,2),(x,y)=>{
             c.Plate("3a1530 6c2342 a03850 d0625c f2a27c",2,x-6,y-7,x-18,y-8-p.Step*2,x-17,y-2-p.Step,x-7,y);
@@ -55,54 +57,6 @@ static partial class Bestiary
         Horns(c,p,lean+1,y-7);
         Arm(-1);
         if(p.Hit>0)for(int i=0;i<16;i++)c.Dot(lean+8+i*13%30,y+i*7%26,3,1,i%2==0?"f0c878":"b98548");
-    }
-    // Bandaged kings reach with both hands. The drowned wear a diving cage and drag a chain.
-    static void Bound(Clay c,Pose p,bool drowned)
-    {
-        string cloth=drowned?Teal:Linen,flesh=drowned?Skin:"2f2233 4a3440 6e4c4a 946b56 b98f6c";
-        float lean=-3*p.Wind+7*p.Hit,sink=2*p.Wind+p.Breath,chest=-22+sink,neck=-34+sink;
-        void Leg(int d)
-        {
-            float foot=d*5+d*-p.Step*3+(d>0?6:-4)*p.Hit,up=Math.Max(0,-p.Lift*d);
-            c.Tube(cloth,d>0?Far:Wrap,d*3,-13,3.8f,(d*3+foot)/2+1,-8-up,3.4f,foot,-3-up,3);
-            c.Ball(foot+1.5f,-2-up,4.2f,2.5f,drowned?Rust:cloth,0,d>0?Far:Wrap);
-        }
-        void Arm(int d)
-        {
-            float sx=lean+d*7,sy=chest-5,hx=sx+7+(d>0?4:1)-9*p.Wind+(d>0?5:12)*p.Hit,hy=sy+6-14*p.Wind+p.Step*d-2*p.Hit;
-            c.Tube(cloth,d>0?Far:Wrap,sx,sy,3.4f,(sx+hx)/2-1,(sy+hy)/2+3,3,hx,hy,2.6f);
-            c.Ball(hx+1,hy,2.8f,2.5f,flesh);
-            for(int i=0;i<3;i++)c.Line(hx+3,hy-1+i*1.5f,hx+5,hy+i*2,flesh.Split(' ')[3]);
-            c.Plate(cloth,2,hx-4,hy+2,hx,hy+2,hx-2-p.Step,hy+11,hx-4-p.Step,hy+9);
-        }
-        Leg(1);Arm(1);Leg(-1);
-        c.Ball(lean*.5f,chest,8.5f,10.5f,cloth,.12f,Wrap);
-        if(drowned){
-            c.Tube(Rust,(u,v)=>(int)MathF.Floor(u*12)%2==0?-1:1,lean-8,chest-6,1.8f,lean+1,chest+3,2,lean+8,chest+5,1.8f);
-            for(int i=0;i<5;i++)c.Ball(-9-i*2.5f,chest+6+i*3.4f+(i>3?0:p.Step*.4f),2.2f,1.8f,Steel);
-            c.Ball(-20,-4,4.5f,4,Rust);
-            c.Ball(lean+1,neck,7,7.5f,Skin);
-            c.Ball(lean-1,neck+5,7,3,"16322e 23524a 38755a 66a06a b4d088",0,Fell);
-        }else{
-            c.Ball(lean+.5f,chest-6,8,4,Brass,.1f,(u,v)=>(int)MathF.Floor(u*5+20)%2==0?-1:0);
-            c.Ball(lean+2,chest-5,2,2,"1d3f5c 2c6d8c 4aa6b8 92dcd8 eaffff");
-            c.Plate(Brass,2,lean-2,chest+6,lean+5,chest+6,lean+4,chest+16,lean-1,chest+15);
-            c.Ball(lean+1,neck,7.5f,8,cloth,0,Wrap);
-            c.Plate(cloth,2,lean-6,neck-1,lean-14-p.Step*2,neck+4+p.Step,lean-13-p.Step*2,neck+7,lean-6,neck+3);
-        }
-        c.Dot(lean-1,neck-2,9,4,"170e1b");
-        c.Dot(lean+1,neck-1,2,2,p.Rank==0?"ffe27a":"ff7a90");c.Dot(lean+6,neck-1,2,2,p.Rank==0?"ffe27a":"ff7a90");
-        if(drowned){
-            // Bars stand in front of the face, so the eyes stay between them.
-            c.Tube(Brass,lean-8,neck+7,1.6f,lean+1,neck+9,1.8f,lean+10,neck+7,1.6f);
-            foreach(int i in new[]{-6,4,10})c.Tube(Brass,lean+1,neck-10,1.1f,lean+i,neck-3,1,lean+i,neck+7,1);
-            c.Ball(lean+1,neck-10,3,2.2f,Brass);
-        }else{
-            c.Tube(Brass,lean-7,neck-5,1.5f,lean+1,neck-7,1.7f,lean+9,neck-5,1.5f);
-            c.Spike(Brass,lean+4,neck-6,-1.3f,7,3);
-        }
-        Horns(c,p,lean+1,neck-7);
-        Arm(-1);
     }
     static void Frostling(Clay c,Pose p)
     {

@@ -39,7 +39,9 @@ public partial class Room
         ring=visit.Progress.Area;
         // The harder fight. A save with this victory would need the whole of the mines, so it is never written.
         if(OS.GetEnvironment("QUEST_LATE")=="1")visit.Progress.Victories=visit.Progress.Victories.Append("Varkun").ToArray();
-        visit.EnterHall();
+        // Aldren waits in the mill. The other guardians stand in halls.
+        if(visit.Shrine==null)visit.EnterHall();
+        else if(OS.GetEnvironment("QUEST_PART") is "2" or "3")visit.Shrine.Skip(int.Parse(OS.GetEnvironment("QUEST_PART")));
         visit.Hero.ChangeHealth(visit.Hero.MaxHearts);
         mill=null;lastArea=-1;
         bout++;
@@ -51,7 +53,7 @@ public partial class Room
         if(playtest==null)return;
         if(!counted){
             if(!visit.Locked)seconds+=dt;
-            bool won=visit.Progress.Clears.Contains(ring),fell=!won && visit.Revival>0;
+            bool won=visit.Shrine!=null?visit.AldrenFallen:visit.Progress.Clears.Contains(ring),fell=!won && visit.Revival>0;
             float after=fell?0:visit.Hero.Hearts;
             if(after<before-.01f){blows++;lost+=before-after;}
             if(!won && !fell)return;

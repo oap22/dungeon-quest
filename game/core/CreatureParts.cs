@@ -12,7 +12,7 @@ static partial class Bestiary
     /// <summary>Colours and size of an upright fighter.</summary>
     readonly record struct Suit(string Cloth,string Plate,float Bulk=1,float Rise=0,Func<float,float,int> Weave=null);
     // The near hand carries the weapon from a high guard, back, then across the body.
-    static void Guard(Clay c,Pose p,Suit s,Action<float,float> head,Action<float,float> far,Action<float,float,float> near,float? aim=null)
+    static void Guard(Clay c,Pose p,Suit s,Action<float,float> head,Action<float,float> far,Action<float,float,float> near)
     {
         float b=s.Bulk,lean=-3*p.Wind+6*p.Hit,sink=3*p.Wind+2*p.Hit+p.Breath,step=p.Step*3;
         float hip=-15-s.Rise*.55f+sink*.6f,chest=-25-s.Rise+sink,neck=-36-s.Rise-(b-1)*7+sink;
@@ -24,11 +24,7 @@ static partial class Bestiary
         }
         Leg(3*b,4*b-step+6*p.Hit+2*p.Wind,Math.Max(0,-p.Lift)*2,true);
         float fx=lean+13*b+3*p.Breath-5*p.Wind-9*p.Hit,fy=chest+5+2*p.Hit;
-        if(aim is float up){
-            // Both hands work along the line of the shot.
-            fx=lean+3+MathF.Cos(up)*12;fy=chest-3+MathF.Sin(up)*12;
-            c.Tube(s.Cloth,Far,lean+3*b,chest-3,3.2f*b,(lean+3*b+fx)/2,(chest-3+fy)/2+1,3*b,fx,fy,2.6f*b);
-        }else c.Tube(s.Cloth,Far,lean+5*b,chest-3,3.2f*b,lean+10*b,chest+2,3*b,fx,fy,2.6f*b);
+        c.Tube(s.Cloth,Far,lean+5*b,chest-3,3.2f*b,lean+10*b,chest+2,3*b,fx,fy,2.6f*b);
         Leg(-3*b,-4*b+step-3*p.Hit-3*p.Wind,Math.Max(0,p.Lift)*2,false);
         c.Ball(lean+6*b,chest-4,3.6f*b,3*b,s.Plate,.4f,Far);
         // Coat tails, a narrow waist and a breastplate that widens to the shoulders.
@@ -45,10 +41,6 @@ static partial class Bestiary
         else{
             hx=sx-3*b-2*p.Wind;hy=chest+8-17*p.Wind;
             angle=-1.35f-1.3f*p.Wind+p.Breath*.06f;
-        }
-        if(aim is float pull){
-            float back=p.Hit>0?-3:3+8*p.Wind;
-            hx=fx-MathF.Cos(pull)*back;hy=fy-MathF.Sin(pull)*back;
         }
         near(hx,hy,angle);
         c.Tube(s.Cloth,s.Weave,sx,sy,3.3f*b,(sx+hx)/2-1.5f*(1-p.Hit),(sy+hy)/2+1.5f,3*b,hx,hy,2.6f*b);
