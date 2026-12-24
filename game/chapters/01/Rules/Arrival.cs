@@ -40,7 +40,7 @@ public sealed partial class Visit
     internal float Gloom=>Map==Place.Road && leaving?Ease((340-Feet.X)/270):0;
     /// <summary>The neighbour's door: 0 stands ajar, 1 is shut. It shuts as the traveller passes.</summary>
     internal float NextDoorShut {get;private set;}
-    bool greeted,leaving;
+    bool greeted,leaving,metFarmer;
 
     /// <summary>Bram's place between the inn door and the puddle while he fetches Pip.</summary>
     internal Vector2 BramFeet
@@ -80,13 +80,15 @@ public sealed partial class Visit
         if(PipWaits && Near(PipSeat,35))return "Pip";
         if(StrangerWaits && Near(Offering,38))return "Stranger";
         if(Map==Place.Green && SwordInMud && Near(Post+new Vector2(6,8),32))return "Rusty sword";
-        return "";
+        return VillageTarget();
     }
     /// <summary>What a shut or empty village says. False leaves the words to the later story.</summary>
     bool ArrivalTalk(string target)
     {
+        if(VillageTalk(target))return true;
         if(target is "Blue door" or "Neighbour"){
             if(Starving)Say("Voice inside","We have nothing left. Please.");
+            else if(Restored)Say("Voice inside","You again? We have plenty now. Thank you.");
             else Say("Traveller","Nobody is home. They must be out in the fields.");
             Advance();
             return true;
@@ -95,12 +97,16 @@ public sealed partial class Visit
         switch(target){
             case "Tavern":Say("Bram","I'd feed you if I could. There's plenty of wheat out there. There's nothing in it.");break;
             case "Bakery" or "Apothecary":Say("Voice inside","We have nothing left. Please.");break;
+            case "Farmer" when metFarmer:
+                Say("Farmer","I set the scarecrows to face the road. Every morning I set them again.");
+                break;
             case "Farmer":
+                metFarmer=true;
                 Say("Farmer","Best year I ever grew.");
                 pages.Enqueue(()=>Next(Beat.Husk));
                 Say("Farmer","Best year I ever grew.");
                 break;
-            case "Wheat" or "Corn":Say("Traveller","It looks ripe. There is nothing inside it.");break;
+            case "Wheat":Say("Traveller","It looks ripe. There is nothing inside it.");break;
             case "Pip":Say("Pip","You came back.");break;
             case "Stranger":
                 Look(Offering);
@@ -222,6 +228,7 @@ public sealed partial class Visit
     void AgeArrival(float dt)
     {
         StepSeconds=dt;
+        AgeWheat(dt);
         nellaHome=Math.Max(0,nellaHome-dt);
         if(Map!=Place.Road)return;
         leaving|=Feet.X>ForestEdge;
@@ -241,7 +248,7 @@ public sealed partial class Visit
             return true;
         }
         if(Map!=Place.Bridge || Feet.X>27 || input.X>=0)return false;
-        if(Progress.Blessed || Gathering){
+        if(Progress.Blessed && !Restored || Gathering){
             Feet=new(40,Feet.Y);
             Say("Traveller","This is the road I came in on. The drawbridge is the other way, east of the market.");
             Advance();

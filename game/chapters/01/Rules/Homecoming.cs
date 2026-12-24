@@ -21,7 +21,7 @@ public sealed partial class Visit
                 Say("Farmer","Look at all this grain! Every head is full.");
                 Say("Farmer","I sent three carts to Nella this morning. Thank you.");
                 break;
-            case "Wheat":case "Corn":
+            case "Wheat":
                 Say("Traveller","The heads are heavy. They are full of grain.");
                 break;
             case "Nella" when Map==Place.Green:

@@ -655,7 +655,7 @@ public partial class Room
         MillProof.Fight(visit);
         Center();
         Until(n,()=>m.Room==5);
-        MillProof.Stag(visit,Shot);
+        MillProof.Aldren(visit,Shot);
         Check(visit.AldrenFallen && !visit.Progress.Spring,"defeat before reward");
         visit=Visit.Resume(visit.Save());m=visit.Mill;mill=null;
         Check(visit.AldrenFallen && !visit.Progress.Spring && visit.Shrine.Phase==Sanctuary.Move.Quiet,"reward pending");
