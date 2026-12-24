@@ -1,12 +1,12 @@
 using System;
 using System.Linq;
-using K=Patrol.Kind;
 using V=System.Numerics.Vector2;
 
 static partial class Bestiary
 {
     static partial void Road()
     {
+        Doors();
         Add("Brineclaw",84,60,17,Crab);
         Add("Sailor",96,84,13,(c,p)=>MadSailor(c,p,0));
         Add("Sailor Harpoon",104,96,13,(c,p)=>MadSailor(c,p,1));
@@ -129,55 +129,6 @@ static partial class Bestiary
 
 public partial class Room
 {
-    void DrawPatrol(Patrol patrol)
-    {
-        foreach(var m in patrol.Pack){
-            if(m.Body.Life<=0 || m.Warning<=0)continue;
-            var target=m.Target-new V(cx,cy);
-            string glow=m.Warning<.22f?"fffca0":"ff744e";
-            if(m.Type==K.Eel){
-                foreach(int y in new[]{96,350}){
-                    for(int i=0;i<10;i++){
-                        int a=363-cx,b=y-cy+i*7;
-                        for(int j=0;j<9;j++){
-                            int v=b+(int)(3*Math.Sin(clock*33+i+j*2));
-                            Stroke(a+j*10,b,a+j*10+5,v,1,glow);
-                            Stroke(a+j*10+5,v,a+j*10+10,b,1,glow);
-                        }
-                    }
-                }
-                continue;
-            }
-            Ring(target,m.Radius+1,"481833");Ring(target,m.Radius,glow);
-            Ring(target,m.Radius*Math.Min(1,m.Warning*1.5f),glow);
-            if(m.Plunge || m.Magic){
-                for(int i=1;i<12;i++){
-                    V p=V.Lerp(m.Origin,m.Target,i/12f);
-                    Box((int)p.X-cx,(int)p.Y-cy,2,2,glow);
-                }
-            }
-        }
-        foreach(var m in patrol.Pack.OrderBy(m=>m.Body.Enemy.Y)){
-            if(m.Body.Life<=0)continue;
-            int x=(int)m.Body.Enemy.X-cx,y=(int)m.Body.Enemy.Y-cy;
-            if(x<View.Left-55 || x>View.Right+55 || y<View.Top-5 || y>View.Bottom+85)continue;
-            if(m.Hidden || m.Type==K.Burrower && m.Warning>.18f){
-                Ripple(x,y,m.Hidden && m.Type==K.Sailor);
-                continue;
-            }
-            int side=m.Body.Enemy.X<=visit.Feet.X?1:-1;
-            float full=(m.Plunge?.86f:m.Type==K.Troll?1.1f:.68f)-.03f*(visit.Fallen-3);
-            float wind=m.Warning>0?Math.Clamp(1.05f-m.Warning/full,.05f,1):0,hit=0;
-            // The strike pose runs through the plunge and the first moment after impact.
-            float rest=m.Type is K.Troll or K.Drake?1.6f:1;
-            if(m.Plunge && m.Warning is >0 and <.19f){wind=0;hit=1;}
-            else if(m.Recovery>rest-.26f)hit=(m.Recovery-rest+.26f)/.26f;
-            int lift=!m.Airborne?0:hit>0?m.Warning>0?8:1:m.Recovery>rest-.6f?8:m.Type==K.Drake?18:20;
-            string name=m.Type switch{K.Bat=>"Ice Bat",K.Knight=>"Frost Guard",K.Sailor=>(Array.IndexOf(patrol.Pack,m)%3) switch{1=>"Sailor Harpoon",2=>"Sailor Net",_=>"Sailor"},_=>m.Type.ToString()};
-            var pose=Pose.At(clock+m.Body.Enemy.X*.01f,wind,hit);
-            Sorted(m.Body.Enemy.Y,()=>Beast(name,m.Body,pose,side,lift));
-        }
-    }
     void Ripple(int x,int y,bool brine)
     {
         for(int j=0;j<3;j++){

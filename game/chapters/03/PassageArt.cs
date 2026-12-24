@@ -5,7 +5,10 @@ public partial class Room
     partial void DrawPassage()
     {
         var area=visit.Progress.Area;
-        if(visit.Current.Chapter!=3)return;
+        if(visit.Current.Chapter!=3){
+            if(visit.RoadFight is {} street)DrawHorde(street.Horde,Sorted);
+            return;
+        }
         ThirdWeather(area);
         int t=(int)(visit.Time*50);
         CoastLife(area);
@@ -47,6 +50,6 @@ public partial class Room
                 side=-side;
             }
         }
-        if(visit.RoadFight is Patrol patrol)DrawPatrol(patrol);
+        if(visit.RoadFight is {} road)DrawHorde(road.Horde,Sorted);
     }
 }
