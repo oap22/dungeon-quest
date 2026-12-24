@@ -138,7 +138,7 @@ public partial class Room
     {
         var hero=visit.Hero;
         bool still=v.Phase>=FirstFight.Move.Still;
-        var (strip,pose)=outfit.Pose(hero,visit.Gear,idle,jog,clock);
+        var strip=outfit.Pose(hero,visit.Gear,idle,jog,clock);int pose=0;
         int x=px,y=py;
         float slide=v.Ahead;
         if(still){
@@ -147,7 +147,7 @@ public partial class Room
             bool down=v.Phase>FirstFight.Move.Still || v.Time>.8f;
             if(v.Phase==FirstFight.Move.Still && v.Time<.05f)lastFacing=hero.Facing;
             int d=down?2:lastFacing;
-            strip=outfit.Strip(idle[d],visit.Gear,d,false);pose=0;
+            strip=outfit.Strip(idle[d],visit.Gear,d,false);
         }else if(slide>0){
             var way=v.Across*v.Side;
             x+=(int)MathF.Round(way.X*30*slide);y+=(int)MathF.Round(way.Y*20*slide);
@@ -157,9 +157,9 @@ public partial class Room
             }
         }
         float strength=still?.78f:.5f;
-        for(int j=0;j<47;j++){
-            int row=46-j,sway=still?0:(int)MathF.Round(1.1f*MathF.Sin(j*.55f+darkRain*6)*j/22f);
-            float fade=strength*(1-j/64f)*lanternGlow;
+        for(int j=0;j<Outfit.Foot;j++){
+            int row=Outfit.Foot-1-j,sway=still?0:(int)MathF.Round(1.1f*MathF.Sin(j*.55f+darkRain*6)*j/22f);
+            float fade=strength*Math.Max(0,1-j/64f)*lanternGlow;
             for(int i=0;i<Outfit.Width;i++){
                 var c=strip.GetPixel(pose*Outfit.Width+i,row);
                 if(c.A<.4f)continue;

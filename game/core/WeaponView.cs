@@ -3,49 +3,65 @@ using System;
 
 public partial class Room
 {
-    // Call after the traveller and room are drawn. The signature is a readable
-    // short-lived ground effect; authored wielded sprites remain Outfit's job.
+    // Call after the traveller and room are drawn. Outfit moves the weapon and its trail.
+    // This adds the light that leaves the weapon and crosses the ground.
     void DrawSignature()
     {
         var hero=visit.Hero;
         if(hero.SpecialTime<=0)return;
         int x=(int)Math.Round(visit.Feet.X-visit.Camera.X)+cx;
-        int y=(int)Math.Round(visit.Feet.Y-visit.Camera.Y)+cy-27;
+        int y=(int)Math.Round(visit.Feet.Y-visit.Camera.Y)+cy;
         float p=Math.Clamp(hero.SpecialProgress,0,1);
-        float fade=Math.Clamp(hero.SpecialTime*2.6f,.15f,1);
-        float angle=hero.SpecialFacing*MathF.PI/4;
-        int dx=(int)Math.Round(Math.Cos(angle)*18),dy=(int)Math.Round(Math.Sin(angle)*18);
-        string light=hero.SpecialKind switch{"winter"=>"a7eaff","thornlash"=>"7edd83","sting"=>"b8df62",
-            "starfall"=>"c6aaff","dawnbringer"=>"ffe37e","fang"=>"a9f4ec",_=>"e9f4ff"};
-        void Ray(float a,int length,string color,int width=2)
+        float angle=hero.SpecialFacing*MathF.PI/4,ax=MathF.Cos(angle),ay=MathF.Sin(angle);
+        var (edge,light)=HeldArt.Trail(hero.SpecialKind);
+        if(hero.SpecialCharging){
+            // Light gathers while a charge builds. A ring on the ground flickers when it is ready.
+            if(p>=1){if((int)(clock*16)%2==0)Wave(17,MathF.PI,light,1);return;}
+            for(int i=0;i<8;i++){
+                float a=i*MathF.PI/4+p*3,far=30-22*((p*3+i*.37f)%1);
+                Box(x+(int)(MathF.Cos(a)*far),y-19+(int)(MathF.Sin(a)*far*.7f),2,2,light);
+            }
+            return;
+        }
+        // A flash that leaves the tip and runs out to the given distance.
+        void Bolt(float turn,int length,int width)
         {
-            int ex=x+(int)Math.Round(Math.Cos(a)*length),ey=y+(int)Math.Round(Math.Sin(a)*length);
-            Stroke(x,y,ex,ey,width,color);
+            float a=angle+turn,c=MathF.Cos(a),s=MathF.Sin(a),flight=Math.Clamp(p*2.6f,0,1);
+            if(flight>=1)return;
+            float from=22+(length-22)*flight*flight,to=22+(length-22)*Math.Min(1,flight*2.2f+.15f);
+            // Match the slope of the weapon but keep the full distance up and down the screen.
+            float slope=WeaponRig.Flat+(1-WeaponRig.Flat)*Math.Abs(ay)*Math.Abs(ay);
+            Stroke(x+(int)(c*from),y-21+(int)(s*from*slope),x+(int)(c*to),y-21+(int)(s*to*slope),width+2,light);
+            Stroke(x+(int)(c*from),y-21+(int)(s*from*slope),x+(int)(c*to),y-21+(int)(s*to*slope),width,edge);
+        }
+        // A broken line of light that rolls outward over the ground.
+        void Wave(float radius,float half,string color,int width)
+        {
+            for(float a=-half;a<=half;a+=.7f/radius)for(int j=0;j<width;j++){
+                if(((int)(a*14+40)&3)==0)continue;
+                frame.Tint(x+(int)(MathF.Cos(angle+a)*(radius-j)),y+(int)(MathF.Sin(angle+a)*(radius-j)*WeaponRig.Flat),
+                    Canvas.Ink(color),Math.Clamp((1-p)*1.8f,0,.95f));
+            }
         }
         switch(hero.SpecialKind)
         {
-            case "crescent":
-                for(int i=0;i<7;i++){float a=angle-MathF.PI/2+i*MathF.PI/6;Box(x+(int)(Math.Cos(a)*24),y+(int)(Math.Sin(a)*24),3,3,"ffbd7d");}
-                Ring(new(x+dx,y+dy),14+16*p,"ffc27d"); break;
-            case "trident":
-                Ray(angle,42,"55dff4",3); Ray(angle-.22f,38,"baf8ff");Ray(angle+.22f,38,"baf8ff");break;
-            case "winter": Ray(angle,48,light,3);for(int i=-1;i<=1;i++)Stroke(x+dx*i,y+dy*i,x+dx*i+dy/2,y+dy*i-dx/2,2,"eaffff");break;
-            case "saber": case "fang":
-                Ring(new(x,y),14+18*p,light);Ray(angle,24,"fff4c4",2);break;
-            case "rapier":
-                Ring(new(x,y),16,"fff1bd");Ray(angle,35,"ffffff",2);break;
-            case "thornlash":
-                Stroke(x-dx,y-dy,x+dx*3,y+dy*3,3,light);for(int i=1;i<5;i++)Box(x+dx*i/2-dy/5,y+dy*i/2+dx/5,3,3,"c3ee86");break;
-            case "maul":
-                Ring(new(x,y),10+18*p,"ff9951");Ring(new(x,y),5+10*p,"ffdc7b");break;
+            case "crescent": Wave(22+42*p,MathF.PI,light,2);break;
+            case "trident": Bolt(0,58,2);Bolt(-.16f,48,1);Bolt(.16f,48,1);break;
+            case "winter": Wave(20+40*p,1.25f,light,4);Wave(14+34*p,1.1f,edge,2);break;
+            case "saber": case "fang": Wave(8+18*p,MathF.PI,light,1);break;
+            case "rapier": if(p<.8f)Wave(16,MathF.PI,edge,1);break;
+            case "maul": Wave(16+42*p,MathF.PI,light,3);Wave(10+30*p,MathF.PI,edge,1);break;
             case "sting":
-                Ray(angle,22,light,2);for(int i=0;i<5;i++)Box(x+dx+i*2,y+dy-i*3,2,2,"e4ff8a");break;
+                for(int i=0;i<5 && p<.6f;i++){
+                    float far=30+i*3+p*14;
+                    Box(x+(int)(ax*far)+(i%2*4-2),y-22+(int)(ay*far*WeaponRig.Flat)-(int)(12*p)+i,2,2,i%2==0?edge:light);
+                }
+                break;
             case "starfall":
-                Ray(angle,45,light,2);for(int i=0;i<5;i++) {float a=angle+(i-2)*.16f;Ring(new(x+(int)(Math.Cos(a)*32),y+(int)(Math.Sin(a)*32)),3,"fff0bd");}break;
-            case "dawnbringer":
-                Ring(new(x+dx,y+dy),11+18*p,"ffe27b");Ray(angle,40,"fff5be",3);break;
-            default: Ring(new(x,y),12+16*p,light);break;
+                Bolt(0,120,1);
+                if(hero.SpecialCharge>=WeaponCombat.For("starfall").ChargeSeconds){Bolt(-.3f,105,1);Bolt(.3f,105,1);}
+                break;
+            case "dawnbringer": Bolt(0,66,4);Wave(14+20*p,.9f,light,2);break;
         }
-        _=fade; // all marks are intentionally high-contrast against rain and floor.
     }
 }
