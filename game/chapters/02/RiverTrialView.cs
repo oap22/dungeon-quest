@@ -11,6 +11,7 @@ public partial class Room
         bool wood=visit.Temple.Door=="grove";
         RiverMotion(wood);
         SanctumDetails(t);
+        LaidThings();
         if(t.Serpent){
             for(int i=0;i<4;i++){
                 var p=RiverTrial.Outlets[i];

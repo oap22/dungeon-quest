@@ -40,6 +40,7 @@ EverrootChecks.Run();
 BrainChecks.Run();
 PracticeChecks.Run();
 VillageChecks.Run();
+CopyChecks.Run();
 void Check(bool ok) { if (!ok) throw new Exception("Movement check failed"); }
 for (int i = 0; i < 8; i++)
 {
