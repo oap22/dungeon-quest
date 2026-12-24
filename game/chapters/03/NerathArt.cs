@@ -75,7 +75,8 @@ public partial class Room
         if(look==ArmLook.Spent)Ring(tip+new V(-d*4,-3),22+1.5f*MathF.Sin(clock*6),"ffd25e");
     }
     /// <summary>The circle that an arm is about to press. Progress runs from 0 to 1.</summary>
-    void PressWarning(V at,float progress)
+    /// <param name="others">Places of the same attack. All of them share one outline.</param>
+    void PressWarning(V at,float progress,V[] others=null)
     {
         const float r=DeepArms.Press;
         for(int y=-(int)r;y<=r;y++)for(int x=-(int)r;x<=r;x++){
@@ -85,6 +86,7 @@ public partial class Room
         for(int i=0;i<150;i++){
             float a=i*MathF.Tau/150;
             if(i%10>6 && !Late(progress))continue;
+            if(others!=null && Array.Exists(others,o=>o!=at && V.Distance(o,at+r*new V(MathF.Cos(a),MathF.Sin(a)))<r-1))continue;
             Box((int)MathF.Round(at.X+r*MathF.Cos(a)),(int)MathF.Round(at.Y+r*MathF.Sin(a)),2,2,Warning(progress));
         }
     }
