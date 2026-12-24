@@ -29,16 +29,28 @@ static class BossSchool
         return Pupils.TryGetValue(name,out var pupil)?pupil:throw new ArgumentException("Unknown boss "+name+". Known: "+string.Join(", ",Pupils.Keys));
     }
 
-    /// <summary>One opponent fights the boss several times. The boss keeps its memory between fights, as it does in the game.</summary>
-    internal static Bout[] Meet(Pupil pupil,Brain brain,int seed,int fights,Action<FoeMind> prepare,Action<FoeMind.Move,float> sink=null,bool plain=false,bool parts=true)
+    /// <summary>How good an opponent is: QUEST_SKILL is a range in percent, such as 0-100. Each one gets its own place in it. Without it all have skill 0, as before.</summary>
+    internal static float Skill(int seed)
     {
-        var player=new BossSpar(seed,plain);
+        string text=Environment.GetEnvironmentVariable("QUEST_SKILL");
+        if(string.IsNullOrEmpty(text))return 0;
+        var ends=text.Split('-').Select(t=>int.Parse(t)/100f).ToArray();
+        if(ends.Length!=2 || ends[0]<0 || ends[1]>1 || ends[0]>ends[1])throw new ArgumentException("QUEST_SKILL is a range such as 0-100");
+        return ends[0]+(ends[1]-ends[0])*(float)new Random(seed^0x51ce).NextDouble();
+    }
+    /// <summary>One opponent fights the boss several times. The boss keeps its memory between fights, as it does in the game.</summary>
+    internal static Bout[] Meet(Pupil pupil,Brain brain,int seed,int fights,Action<FoeMind> prepare,Action<FoeMind.Move,float> sink=null,bool plain=false,bool parts=true,float skill=0,bool real=false)
+    {
+        var player=new BossSpar(seed,plain,skill);
         bool late=seed%2==1;
         Grudge memory=null;
         float[] habits=null;
         Dictionary<string,float[]> recalled=null;
         var bouts=new Bout[fights];
+        // A real fight has one potion and lasts until somebody falls, or four minutes. Practice has no end of potions.
+        int length=real?60*240:60*120;
         for(int n=0;n<fights;n++){
+            player.Potions=real?1:int.MaxValue;
             var v=pupil.Door(late);
             if(memory!=null){v.Progress.Grudges[pupil.Plan.Name]=memory;v.Progress.Habits=habits;v.Progress.Recalled=recalled;v.Progress.Deaths=n;v.MeetAgain();v.Hero.ChangeHealth(9);}
             var fight=v.Boss;
@@ -53,11 +65,12 @@ static class BossSchool
             mind.Sink=sink;
             memory=mind.Grudge;habits=v.Progress.Habits;recalled=v.Progress.Recalled;
             float lost=0;int i=0,hits=0;
-            for(;i<60*120;i++){
+            for(;i<length;i++){
                 float before=v.Hero.Hearts;
                 int deaths=v.Progress.Deaths;
                 player.Step(v,fight);
-                if(v.Progress.Deaths>deaths){lost+=before;bouts[n]=new(true,hits+1,lost,i/60f);break;}
+                // In the last keep a fall is not counted as a death: the place lets go of the traveller, and the fight is gone.
+                if(v.Progress.Deaths>deaths || fight.Alive && !ReferenceEquals(v.Boss,fight)){lost+=before;bouts[n]=new(true,hits+1,lost,i/60f);break;}
                 if(v.Hero.Hearts<before-.01f)hits++;
                 lost+=Math.Max(0,before-v.Hero.Hearts);
                 if(!fight.Alive)break;

@@ -31,7 +31,7 @@ The story uses `standard.json`. Without it the boss has a blank net: all its cho
 
 ## Compare designs
 
-`tools/train_designs.sh old-hollow WORKDIR` trains 11 models of nine designs, five seeds each, and writes the best run of each to `WORKDIR/models`. Copy the good ones to `game/models/<boss>/`.
+`tools/train_designs.sh old-hollow WORKDIR` trains 11 models of nine designs, five seeds each, and writes the best run of each to `WORKDIR/models`. Copy the good ones to `game/models/<boss>/`. Each run also writes `loss.csv`: the training error of every step, and after every reading the error on fights the net did not train on. `hits.csv` has the hits a minute after every level, against ordinary and against skilled opponents. `QUEST_SKILL=0-100` trains against opponents from ordinary to skilled, and `QUEST_ROUNDS` and `QUEST_PEOPLE` make the training longer.
 
 | Part | File | What it does |
 | --- | --- | --- |
