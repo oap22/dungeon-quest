@@ -19,7 +19,7 @@ public partial class Room
             for(int j=0;j<36;j++)Box(View.Left+j%6*110+(j/6%2)*50,View.Top+j/6*26,70,1,"404a50");
             DrawEquipped(-60,86);
             int[] frames=name.StartsWith("Aldren")?new[]{0,22,34,Bestiary.Stunned,65}:new[]{0,2,10,11,4};
-            int lift=name.EndsWith("Bat") || name is "Gull" or "Drake" or "Pale Wing"?16:name=="Wisp"?6:0;
+            int lift=name.EndsWith("Bat") || name is "Gull" or "Drake" or "Pale Wing"?16:name=="Lantern Wisp"?6:0;
             if(name.StartsWith("Sylvaran"))for(int j=0;j<2;j++)Pedestal(name,new(j*10,name.EndsWith("Free")?0:j),1,120+j*330,86);
             else for(int j=0;j<5;j++)Pedestal(name,new(frames[j]),j==1 && lift==0?-1:1,34+j*116,86,j==3?0:lift,j==4);
             page.BlitRect(frame,new(View.Left,View.Top,Math.Min(View.Width,wide),tall),new(i%2*wide,i/2*tall));

@@ -23,6 +23,10 @@ public sealed partial class Visit
         public bool Cache {get;set;}
         public int MillVisits {get;set;}
         public int Deaths {get;set;}
+        /// <summary>What guardians have learned about this traveller, by name.</summary>
+        public System.Collections.Generic.Dictionary<string,Grudge> Grudges {get;set;}=new();
+        /// <summary>How the traveller fights. All foes share it. See Habit.</summary>
+        public float[] Habits {get;set;}=new float[Habit.Count];
         public bool RootsClear {get;set;}
         public string[] Victories {get;set;}=Array.Empty<string>();
         public bool RegionMap {get;set;}
