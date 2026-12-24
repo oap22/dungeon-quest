@@ -77,7 +77,7 @@ public sealed partial class Visit
             6=>new Encounter{Foes=Array.Empty<Foe>(),Boundary=CacheFloor},
             _=>null
         };
-        if(Mill.Room==5)Shrine=new Sanctuary(battle,AldrenFallen && !Memory);
+        if(Mill.Room==5)Shrine=new Sanctuary(battle,AldrenFallen && !Memory,Progress.Habits,Progress.Deaths);
         else if(battle!=null){
             if(Mill.Room==3)battle.FlightSeed=471;
             if(Mill.Room==4)battle.Pattern=Rootlings;
@@ -128,7 +128,6 @@ public sealed partial class Visit
     void FightInMill(float dt,Vector2 input,bool attack,bool guard,Vector2 aim,bool use)
     {
         var battle=Hero.Fight;
-        if(Shrine!=null)Shrine.Dust=Math.Max(0,Shrine.Dust-dt);
         if(Mill.Room==6){
             Lowering=Math.Max(0,Lowering-dt);
             if(use)OperateSluice();
