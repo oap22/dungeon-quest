@@ -7,6 +7,7 @@ public sealed partial class Visit
     static partial void RegisterFifth()
     {
         PracticeRoom.Teach("King's Guard","Binder","Unwritten","Horror");
+        CastleSights();
         country["royal"]=country["royal"] with {East="keep"};
         country.Add("keep",new(5,"The Seven Statues",West:"royal"));
         RegisterSite(5,"Castle of the Veil","keep",v=>new RoyalTrial(v),
@@ -51,7 +52,7 @@ public sealed partial class Visit
             Advance();
         }
     }
-    internal void SpeakAtSeal(string who,string words){Say(who,words);Advance();}
+    internal void SpeakAtSeal(string who,params string[] words){foreach(string line in words)Say(who,line);Advance();}
     internal void LastChoice()
     {
         pages.Enqueue(()=>{
@@ -63,7 +64,11 @@ public sealed partial class Visit
             Say("Traveller","Every time I fell, you called me back. Why?");
             Say("Auren","I never called you back. I thought that was you.");
         }
+        // The last thing that he could pay with was the reason he began.
+        Say("Auren","I had one more. I was keeping it for the end. ...What was it for?");
         Say("Auren","I'm sorry. Have we met?");
+        Say("Traveller",FallLine);
+        Say("Traveller","I listen for him to land.");
         // The traded sword carries the same maker's mark.
         Progress.OriginalBlade=Gear.Item(20) is "rusty-sword" or "sword";
         foreach(string spirit in Progress.Victories)Say(spirit,spirit switch{
