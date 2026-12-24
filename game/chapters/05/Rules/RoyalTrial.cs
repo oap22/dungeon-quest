@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using System.Numerics;
 
-internal sealed class RoyalTrial(Visit visit):Trial(visit)
+internal sealed partial class RoyalTrial(Visit visit):Trial(visit)
 {
     /// <summary>The regular enemies of this hall.</summary>
     internal Horde Horde {get;private set;}
@@ -44,6 +44,7 @@ internal sealed class RoyalTrial(Visit visit):Trial(visit)
     }
     internal override void Tick(StreetRun hero,Inventory gear,float dt)
     {
+        Quiet=Math.Max(0,Quiet-dt);
         if(Horde==null || Battle.Cleared)return;
         Horde.Tick(hero,gear,dt);
         if(Battle.Cleared)World.DropHeart(Battle.Foes[0].Enemy);

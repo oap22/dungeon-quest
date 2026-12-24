@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 
 public sealed partial class Visit
@@ -77,6 +78,7 @@ public sealed partial class Visit
             _=>null
         };
         if(Mill.Room==5)Shrine=new Sanctuary(battle,AldrenFallen && !Memory,Progress.Habits,Progress.Deaths,this);
+        if(Shrine is {} shrine)battle.Poised=_=>!shrine.Threats().Any();
         else if(battle!=null){
             if(Mill.Room==3)battle.FlightSeed=471;
             Copy=null;Toad=null;
@@ -107,7 +109,6 @@ public sealed partial class Visit
     {
         var body=Copy.Body;
         body.Flash=Math.Max(0,body.Flash-dt);
-        body.SlowTime=Math.Max(0,body.SlowTime-dt);
         if(body.Life<=0)return;
         hero.Fight.Strike(body,hero,gear,Encounter.Unit(body.Enemy-hero.Feet));
         if(body.Life<=0)return;

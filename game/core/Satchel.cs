@@ -24,14 +24,15 @@ public abstract partial class SatchelScreen
     protected readonly Inventory[] savedGear = new Inventory[4];
     protected readonly string[] slotDates = new string[4];
     protected static readonly string[] Slots = { "Slot I", "Slot II", "Slot III", "Quicksave" };
-    // The Gear page is a grid of eight columns. Each item keeps its place, found or not.
+    // The Gear page is a grid of eight columns, and nine narrower ones for the weapons. Each item keeps its place, found or not.
     protected static readonly string[] GearPlaces = Inventory.Weapons.Concat(Inventory.Shields).Concat(Inventory.Clothes).Concat(Inventory.Food).ToArray();
     static readonly int FirstShield = Inventory.Weapons.Length, FirstClothes = FirstShield + Inventory.Shields.Length,
         FirstFood = FirstClothes + Inventory.Clothes.Length;
-    static (int Column, int Row) Spot(int i) => i < FirstShield ? (i % 8, i / 8) : i < FirstClothes ? (i - FirstShield, 2) :
+    static (int Column, int Row) Spot(int i) => i < FirstShield ? (i % Broad, i / Broad) : i < FirstClothes ? (i - FirstShield, 2) :
         i < FirstFood ? (i - FirstClothes, 3) : (i - FirstFood + 5, 3);
+    const int Broad = 9;
     static readonly int[] RowTops = { 67, 95, 138, 181 };
-    protected static Rect2I Cell(int i) => new(40 + Spot(i).Column * 28, RowTops[Spot(i).Row], 26, 26);
+    protected static Rect2I Cell(int i) => new(40 + Spot(i).Column * (i < FirstShield ? 25 : 28), RowTops[Spot(i).Row], 26, 26);
     protected string Chosen => GearPlaces[Math.Clamp(cursor, 0, GearPlaces.Length - 1)];
     protected bool OnWeapon => cursor < FirstShield;
     /// <summary>Eat or drink from the pack.</summary>
@@ -130,12 +131,12 @@ public abstract partial class SatchelScreen
         if (page == Page.Saves) { slot = (slot + dy + 4) % 4; return; }
         if (page != Page.Gear) { BrowseExtra(dx, dy); return; }
         var (column, row) = Spot(cursor);
-        if (dx != 0) do column = (column + dx + 8) % 8; while (At(column, row) < 0);
+        if (dx != 0) do column = (column + dx + Broad) % Broad; while (At(column, row) < 0);
         if (dy != 0)
         {
             row = (row + dy + RowTops.Length) % RowTops.Length;
             // Step to the nearest place when this row is shorter.
-            for (int far = 0; far < 8; far++)
+            for (int far = 0; far < Broad; far++)
                 if (At(column - far, row) >= 0) { column -= far; break; }
                 else if (At(column + far, row) >= 0) { column += far; break; }
         }

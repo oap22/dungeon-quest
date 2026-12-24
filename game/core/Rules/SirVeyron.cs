@@ -41,7 +41,7 @@ internal sealed class SirVeyron(Visit visit):Bout(visit,"armory")
     protected override void Arrive()
     {
         Enter(Do.Greet,2.4f);used[0]=true;
-        Say(World.Gear.Item(Inventory.ClothingSlot)=="armor"?"I remember when that armor was far too large for him.":
+        Say(World.Gear.Item(Inventory.WeaponSlot)=="rapier"?"She always let me go first.":World.Gear.Item(Inventory.ClothingSlot)=="armor"?"I remember when that armor was far too large for him.":
             World.Progress.Rivals.TryGetValue("Sir Veyron",out var old) && old.Lessons.Count>0?"Again.":"Good. You came to practice.",2.4f);
     }
     protected override void Wounded()
@@ -162,5 +162,11 @@ internal sealed class SirVeyron(Visit visit):Bout(visit,"armory")
         Wit.Note(Habit.Distance,Vector2.Distance(before,At)/90-1);
     }
     protected override void Fell(){Enter(Do.Kneel,3);Say("The boy was right about you.",3.4f);}
-    protected override void Aftermath(float dt)=>T+=dt;
+    // He laughs, and he does not look at the wall behind him.
+    protected override void Aftermath(float dt)
+    {
+        T+=dt;
+        if(After>3.8f && After-dt<=3.8f)Say("Ha! Take it. Light it when you feel alone.",3);
+        if(After>7 && After-dt<=7)Say("You won't like it.",2.6f);
+    }
 }

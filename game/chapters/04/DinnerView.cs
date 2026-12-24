@@ -12,6 +12,17 @@ public partial class Room
     // Cells of two pixels, enough for the whole room: a long run goes from one wall to the other.
     const int MarkWide=(Arena.Right-Arena.Left)/2+2,MarkHigh=(Arena.Bottom-Arena.Top)/2+2;
     readonly bool[] markCells=new bool[MarkWide*MarkHigh];
+    /// <summary>The light finds everybody at his four tables. After his last words they stand around the traveller.</summary>
+    void DinnerGuests()
+    {
+        if(visit.Hero.Dawn<=0)return;
+        if(visit.CandlesOut){Closer(5);return;}
+        for(int i=0;i<SetTables.Plates.Length;i++){
+            var at=SetTables.Plates[i];
+            // The plate at the end of the last table has nobody.
+            if(i<SetTables.Plates.Length-1 && visit.Hero.Shows(at))LitGuest((int)at.X,(int)at.Y-12,28+i*5%8,DawnLeft,true,i);
+        }
+    }
     void DinnerScene(DinnerTrial t)
     {
         float dt=clock-dinnerClock;
@@ -35,7 +46,7 @@ public partial class Room
         var pose=DinnerPose(t);
         var one=t.Stroke;
         if(one is {Down:false})MarkGround(one,.16f);
-        if(here && !t.Unseen)Sorted((int)t.At.Y,()=>DrawCaelan(t.At,t.Side,pose,t.Hurt));
+        if(here && (!t.Unseen || visit.Hero.Shows(t.At)))Sorted((int)t.At.Y,()=>DrawCaelan(t.At,t.Side,pose,t.Hurt));
         float lights=dinnerFlames.Sum();
         float dark=!t.Alive?left>0?.9f:.62f:t.Kneeling?.4f:t.Part switch{1=>.45f,2=>.9f-.05f*lights,_=>.93f};
         dinnerDark=fresh?dark:Mathf.MoveToward(dinnerDark,dark,Math.Max(0,dt)*.5f);
@@ -45,6 +56,7 @@ public partial class Room
                 for(int i=0;i<6;i++)if(dinnerFlames[i]>.05f)pools.Add((SetTables.Candles[i]+new V(0,8),SetTables.Light,dinnerFlames[i]));
                 CandleDark(dinnerDark,pools.ToArray());
             }
+            DinnerGuests();
             if(one is {Down:false})MarkGround(one,.2f,true);
             if(one is {Down:true})Swept(one);
             if(t.Smoke is {} smoke)CandleSmoke(smoke.Candle,smoke.Lean,smoke.Age/3);

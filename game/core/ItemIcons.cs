@@ -197,6 +197,7 @@ public static class ItemIcons
         ["winter"] = ["f4ffff", "a6e4ff", "5b9fd8", "36609c"],
         ["saber"] = ["f2ffff", "9deee6", "4fa9b5", "2d6684"],
         ["rapier"] = ["fffff2", "e6dcc0", "a79b94", "655f72"],
+        ["needle"] = ["ffffff", "dbe6ee", "8fa3b8", "566880"],
         ["briar"] = ["f0ffd8", "a8dc8c", "4c9a68", "2a5a4a"],
         ["thornlash"] = ["d3f58f", "7fc961", "3f8a4c", "245540"],
         ["maul"] = ["dbe6ea", "93a5b4", "566477", "333a50"],
@@ -217,7 +218,7 @@ public static class ItemIcons
         var metal = Heads[id];
         float side = System.Math.Abs(c);
         bool onehand = id is "saber" or "fang" or "sting";
-        float haft = id switch { "trident" => 10, "crescent" => 12, "maul" => 11, "starfall" => -9, "winter" => 5, _ => 3.6f };
+        float haft = id switch { "trident" => 10, "crescent" => 12, "maul" => 11, "starfall" or "needle" => -9, "winter" => 5, _ => 3.6f };
         string ink = null;
         if (a > butt && a < haft && side < 1.5f) ink = (int)(a - butt + 3.4f) % 3 == 0 && a < 4 ? wood[3] : Tone(wood, c, 1.5f);
         if (a > butt - 1 && a < butt + 1.4f && side < 1.7f && haft > 0) ink = Tone(gold, c, 1.7f);
@@ -249,6 +250,12 @@ public static class ItemIcons
                     if (a is >= 5 and < 22 && side < 1.05f) return Tone(metal, c, 1.05f);
                     float cup = new Vector2(a - 2.4f, c).Length();
                     return cup is < 4.8f and > 3 ? Tone(gold, c - a + 2, 5) : null;
+                case "needle":
+                    // The gold thread goes through the eye and hangs from it.
+                    if (a is > -6.4f and < -1 && System.Math.Abs(c - 2.6f - 1.5f * System.MathF.Sin(a * 1.4f)) < .8f || a is > -5 and < -3.4f && side < 3) return gold[a < -3 ? 1 : 0];
+                    if (a is > -5.6f and < -1.4f && side < .7f) return "1a1830";
+                    float thin = a < 0 ? 1.9f : a > 15 ? (22.6f - a) * .16f : 1.2f;
+                    return a is > -7 and < 22 && side < thin ? Tone(metal, c, thin) : null;
                 case "thornlash":
                     bend = 3.4f * System.MathF.Sin((a - 3) * .62f);
                     if (a is >= 3 and < 21.5f && System.Math.Abs(c - bend) < 1.5f - System.Math.Max(0, a - 17) * .22f) return Tone(metal, c - bend, 1.5f);

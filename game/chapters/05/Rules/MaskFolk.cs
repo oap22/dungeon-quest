@@ -25,9 +25,30 @@ internal sealed class MaskedGuard(float x,float y,float life):Fiend("King's Guar
     internal override Timing Blow=>new(.85f,.16f,.85f);
     internal override Ground Cover=>new(global::Cover.Arc,50,.95f);
     internal override float Pause=>Second?.75f:.2f;
-    internal override bool Wants(float far)=>far<44;
-    internal override void Wander(float far,float dt){if(far>32)Approach(60,dt);}
+    internal override bool Wants(float far)=>far<44 && Turning<=0;
+    internal override void Wander(float far,float dt){if(far>32 && Turning<=0)Approach(60,dt);}
     internal override void Over()=>Second=!Second;
+    /// <summary>It heard the needle come out of the wall, and it turns round.</summary>
+    internal float Turning;
+    internal const float TurnSeconds=2.2f,TouchSeconds=1.3f;
+    /// <summary>Seconds since it sat down.</summary>
+    internal float Sits {get;private set;}
+    /// <summary>The mask on the floor is in pieces. Nobody can sew it on again.</summary>
+    internal bool Broken {get;private set;}
+    internal Vector2 Mask=>Body.Enemy+new Vector2(14,5);
+    bool ready;
+    // The blank face has nothing to fight for.
+    internal override void Bared(){Body.Life=0;Body.Sat=true;}
+    internal override void Tick(float dt)=>Turning=Math.Max(0,Turning-dt);
+    internal override void Lie(StreetRun hero,Inventory gear,float dt)
+    {
+        if(!Fell){Sits=0;ready=Broken=false;return;}
+        Sits+=dt;
+        // The swing that beat it does not break the mask as well.
+        ready|=hero.SwingTime<=0;
+        if(Broken || !ready || !hero.Hits(Mask-hero.Feet,gear))return;
+        Broken=hero.Touched=true;
+    }
 }
 
 /// <summary>It sews a new mask on each guard that sits. It has one for you too.</summary>
@@ -47,13 +68,14 @@ internal sealed class MaskSewer(float x,float y,float life):Fiend("Binder",x,y,l
     {
         Mask=Math.Max(0,Mask-dt);
         if(Body.Attack>0 || Awake<0)return;
-        Patient??=Horde.Pack.Where(f=>f is MaskedGuard && f.Fell && !f.Body.Walked).MinBy(f=>Vector2.Distance(f.Body.Enemy,Body.Enemy));
+        Patient??=Horde.Pack.Where(f=>f is MaskedGuard {Broken:false} && f.Fell && !f.Body.Walked).MinBy(f=>Vector2.Distance(f.Body.Enemy,Body.Enemy));
         // A blow stops the needle, and it has to begin again.
         if(Body.Flash>0)Sewn=0;
+        if(Patient is MaskedGuard {Broken:true}){Patient=null;Sewn=0;}
         if(Patient==null || Vector2.Distance(Patient.Body.Enemy,Body.Enemy)>30)return;
         Sewn+=dt/Sews;
         if(Sewn<1)return;
-        Patient.Body.Life=1.5f;Patient.Fell=false;Patient.Body.Attack=0;Patient.Rest=.9f;
+        Patient.Body.Life=1.5f;Patient.Fell=false;Patient.Body.Attack=0;Patient.Body.Dreamless=Patient.Body.Sat=false;Patient.Rest=.9f;
         Patient=null;Sewn=0;
         Rest=1.5f;
     }

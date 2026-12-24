@@ -14,7 +14,7 @@ public sealed class Inventory
 
     // Every item has one fixed place on the Gear page, in this order.
     public static readonly string[] Weapons = { "rusty-sword", "sword", "briar", "saber", "thornlash", "axe", "hammer", "maul",
-        "trident", "fang", "crescent", "sting", "winter", "starfall", "dawnbringer", "rapier" };
+        "trident", "fang", "crescent", "sting", "winter", "starfall", "dawnbringer", "rapier", "needle" };
     public static readonly string[] Shields = { "rusty-shield", "buckler", "shield", "sunmirror", "greatshield" };
     public static readonly string[] Clothes = { "cloak", "tunic", "adventurer", "armor" };
     public static readonly string[] Food = { "potion", "bread", "apple" };
@@ -227,15 +227,16 @@ public sealed class Inventory
         ["hammer"] = Blade("hammer", "Stonebreaker Hammer", "Breaks stone. Strike on the beat."),
         ["trident"] = Blade("trident", "Abyssal Trident", "Glow: sends a wave. Special: charge.", "A glowing thrust sends a wave. Hold to charge."),
         ["crescent"] = Blade("crescent", "Executioner's Crescent", "Cuts twice. Step away. Special: spin.", "Hold to charge. A plain cut comes back."),
-        ["winter"] = Blade("winter", "Winter's Edge", "Special: a wave that slows foes.", "Hold to charge. The wave slows foes."),
+        ["winter"] = Blade("winter", "Winter's Edge", "Cold. Special: a wave that slows foes.", "Hold to charge. The wave slows foes."),
         ["saber"] = Blade("saber", "Lyra's Saber", "Fast. Special: lunge past shields.", "A fast thrust that goes past shields."),
-        ["rapier"] = Blade("rapier", "Rat King's Rapier", "Special: answer a blow for double.", "Answer a blow for double damage."),
+        ["rapier"] = Blade("rapier", "Rat King's Rapier", "Special: answer a blow.", "Wait for a blow. The answer is as big."),
+        ["needle"] = Blade("needle", "King's Needle", "Strike before they start."),
         ["thornlash"] = Blade("thornlash", "Thornlash", "Strong at the tip. Special: grab.", "Grabs a foe. Its tip hits harder."),
         ["maul"] = Blade("maul", "Furnace Maul", "Hits store heat. Special: let it out.", "Hits store heat. This lets it out."),
         ["fang"] = Blade("fang", "Corsair's Fang", "Stand still, then strike. Special: dash.", "A dash. Stand still first to hit harder."),
         ["sting"] = Blade("sting", "Sting of Khepra", "It writes. Five letters make a word.", "It writes. Five letters make a word."),
-        ["starfall"] = Blade("starfall", "Starfall", "Bow. Hold for a stronger shot.", "Hold for a stronger shot."),
-        ["dawnbringer"] = Blade("dawnbringer", "Dawnbringer", "Hits store light. Special: a beam.", "Hits store light. This lets it out."),
+        ["starfall"] = Blade("starfall", "Starfall", "Bow. Hold for a shot that stays.", "Hold for a shot that stays."),
+        ["dawnbringer"] = Blade("dawnbringer", "Dawnbringer", "Hits store light. Special: let it out.", "Hits store light. This lets it out."),
         ["sunmirror"] = Guard("Sunmirror", "3/4", Bolt.BucklerDamage, " Turns light."),
         ["greatshield"] = Guard("Warden's Greatshield", "15/16", Bolt.BucklerDamage),
         ["armor"] = new("Caelan's armor", "Plate of the last sentinel. Changes your look only.", ClothingSlot),

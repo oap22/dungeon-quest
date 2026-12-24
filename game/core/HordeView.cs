@@ -57,6 +57,7 @@ public partial class Room
         bool drawn=false;
         PeakBody(one,horde,ref drawn);ThirdBody(one,horde,ref drawn);FourthBody(one,horde,ref drawn);FifthBody(one,horde,ref drawn);
         if(!drawn)Beast(one.Art,one.Body,HordePose(one),one.Aim.X>=0?1:-1,one.Lift+Hop(one.Poise));
+        if(one.Body.Shown>0)ShownBody(one);
     }
 
     /// <summary>The exact ground of a blow. It fills while the warning runs, and turns bright when the aim is fixed.</summary>
