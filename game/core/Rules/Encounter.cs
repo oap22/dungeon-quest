@@ -82,6 +82,7 @@ public sealed partial class Encounter
         return true;
     }
 
+    internal static Vector2 Unit(Vector2 v) => v.LengthSquared() > .001f ? Vector2.Normalize(v) : Vector2.UnitX;
     internal static bool InArc(Vector2 delta, int facing, float cosine)
     {
         float angle = facing * MathF.PI / 4;

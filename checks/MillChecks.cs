@@ -43,6 +43,7 @@ static class MillChecks
             if(visit.Mill.Room!=room+1)throw new Exception("No north exit");
         }
         North();
+        if(visit.Hero.Fight.Kind(visit.Copy.Body)!="Rootling")throw new Exception("The axe doesn't know the wooden copy");
         MillProof.Fight(visit);
         North();
         MillProof.Aldren(visit);
