@@ -18,7 +18,7 @@ readonly record struct Combo(object Key,bool Follows,bool Landed);
 /// <param name="Read">The combination that runs now, or null.</param>
 sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
 {
-    internal static readonly BossSuite[] All={AzharChecks.Suite};
+    internal static readonly BossSuite[] All={AzharChecks.Suite,YlvaraChecks.Suite};
     internal static BossSuite Get(string key)=>Array.Find(All,s=>s.Key==key) ?? throw new ArgumentException("No suite for "+key+". Known: "+string.Join(", ",All.Select(s=>s.Key)));
     internal static void RunAll(){foreach(var suite in All)suite.Run();}
 
@@ -32,6 +32,8 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
     /// <summary>After the follow-up the boss can be wounded within Wait seconds, and for Open seconds in all.</summary>
     internal float Wait {get;init;}=1;
     internal float Open {get;init;}=1.5f;
+    /// <summary>The player has already done all the harm that one opening allows, so it ended early. Null if a boss has no such limit.</summary>
+    internal Func<IBossFight,bool> Spent {get;init;}
     /// <summary>The model in game/models that Prove measures.</summary>
     internal string Model {get;init;}="dense-24";
     /// <summary>The least share of its question that each answer gets, and the most fights that one forced answer may win against skilled and ordinary players.</summary>
@@ -121,7 +123,8 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
             if(followed){
                 if(t.Target!=null)open+=1/60f;
                 Require(open>0 || now-ended<Wait,$"no opening within {Wait} s after a follow-up in part {part}");
-                if(open>=Open || now-ended>Wait+Open*2){
+                if(open>0 && t.Target==null && Spent?.Invoke(t)==true)followed=false;
+                else if(open>=Open || now-ended>Wait+Open*2){
                     Require(open>=Open,$"only {open:F2} s to strike after a follow-up in part {part}");
                     followed=false;
                 }

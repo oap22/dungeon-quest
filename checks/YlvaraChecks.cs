@@ -10,6 +10,12 @@ static class YlvaraChecks
     internal static JsonNode Lake()=>NerathChecks.Below("glacier",5,new[]{0,1,2,3,4,5},new[]{"Map","Frostwalker Greaves","Ember Brazier","Four Braziers"},"winter");
     internal static Visit Door(string weapon,bool late)=>BossFair.Open(Lake(),weapon,late?new[]{"Aldren","Sylvaran","Varkun","Nerath","Azhar"}:new[]{"Aldren","Sylvaran","Varkun"});
     internal static readonly BossFair Fair=new("Ylvara",Door,new[]{"Reach","Ice Spikes","White Wind","Two Hands","Own Steps"},.9f){Tell=t=>((LakeTrial)t).Now.ToString()};
+    /// <summary>The follow-up and the strength of this boss. See BossSuite. Over the broken ice a slide is rare, because holes shelter the traveller.</summary>
+    internal static readonly BossSuite Suite=new(Fair,"ylvara",t=>{
+        var lake=(LakeTrial)t;
+        if(lake.Slide is {Shown:true} slide)return new(slide,true,slide.Down);
+        return lake.Blows.Count>0 && lake.Blows[^1] is {Shown:true} blow?new(blow,false,blow.Down):null;
+    }){Go=LakeTrial.Plan.First(LakeTrial.HeadAfter)+1,Stop=LakeTrial.Plan.First(LakeTrial.HeadAfter),Parts=new[]{1,3},Spent=t=>((LakeTrial)t).Driven};
     static void Require(bool ok,string message){if(!ok)throw new Exception("Ylvara check: "+message);}
     /// <summary>Plays the second part until the snow hangs still, then puts the traveller on this ground and waits for the wind.</summary>
     static float Wind(Vector2 feet,bool fire)

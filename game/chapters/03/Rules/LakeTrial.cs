@@ -123,6 +123,8 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
     internal float Snow {get;private set;}=1;
     internal float Bend {get;private set;}
     internal bool Open=>!flesh.Below;
+    /// <summary>The traveller has done all the harm that one opening allows, so she pulled away early.</summary>
+    internal bool Driven {get;private set;}
     internal Vector2 Flesh=>flesh.Enemy;
     internal bool Hurt=>flesh.Flash>0;
     /// <summary>The traveller has found out where to strike in the last part.</summary>
@@ -169,13 +171,18 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
         if(Gale is >0 and var gale)yield return new(Lit,Blown,gale);
     }
     internal static bool Spiked(Line one,Vector2 p)=>Near(one.Path,p,LineWide);
-    static bool Near(Vector2[] path,Vector2 p,float wide)
+    static bool Near(Vector2[] path,Vector2 p,float wide)=>Beside(path,p)<wide;
+    /// <summary>How far this place is from a way.</summary>
+    internal static float Beside(Vector2[] path,Vector2 p)
     {
+        float least=float.MaxValue;
         for(int i=1;i<path.Length;i++){
             var a=path[i-1];var line=path[i]-a;
-            if(Vector2.Distance(p,a+line*Math.Clamp(Vector2.Dot(p-a,line)/line.LengthSquared(),0,1))<wide)return true;
+            // At the edge of the lake two places of a way can be the same.
+            float far=line.LengthSquared();
+            least=Math.Min(least,Vector2.Distance(p,far<.01f?a:a+line*Math.Clamp(Vector2.Dot(p-a,line)/far,0,1)));
         }
-        return false;
+        return least;
     }
     /// <summary>The ground of a sliding hand. Broken ice shows nothing, so the hand can't come up there.</summary>
     internal bool Raked(Slip one,Vector2 p)=>p.Y>LakeIce.Shore && Near(one.Path,p,SlideWide) && !Holes.Exists(h=>Broken(h,p));
@@ -296,7 +303,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
     Vector2 Bent=>Stand+new Vector2(-32,-6);
     /// <summary>The empty air above the reflection.</summary>
     Vector2 Heart=>Stand;
-    void Bare(Vector2 at){if(flesh.Below)limit=flesh.Life-MostWounds;flesh.Below=false;flesh.Enemy=Battle.Constrain(at);flesh.Recoil=default;}
+    void Bare(Vector2 at){if(flesh.Below){limit=flesh.Life-MostWounds;Driven=false;}flesh.Below=false;flesh.Enemy=Battle.Constrain(at);flesh.Recoil=default;}
     void Shut(){flesh.Below=true;flesh.Poison=0;}
 
     // ---- The traveller's blade
@@ -306,7 +313,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
             float before=flesh.Life;
             Strike(flesh);
             if(flesh.Life<before && Part==3)Felt=true;
-            if(flesh.Life<=limit && flesh.Life>0){Shut();Time=Math.Min(Time,.35f);}
+            if(flesh.Life<=limit && flesh.Life>0){Driven=true;Shut();Time=Math.Min(Time,.35f);}
         }
         if(Part==3){
             if(flesh.Life<=0)Finish();
@@ -610,6 +617,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
     void Finish()
     {
         Shut();
+        Driven=true;
         Blows.Clear();Slide=null;Lines.Clear();Trail.Clear();Gale=null;left=0;
         flesh.Life=.1f;
         turn=pause=place=null;
