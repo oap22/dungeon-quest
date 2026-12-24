@@ -92,7 +92,7 @@ public sealed partial class Visit
         // Some fights leave a sure heart of their own.
         if(!regular || heart!=null)return;
         for(int i=0;i<Math.Min(foes.Length,MostFoes);i++)
-            if(standing[i] && foes[i].Life<=0 && foes[i].Enemy.X>=Arena.Left)DropSpoils(i,foes[i].Enemy);
+            if(standing[i] && foes[i].Life<=0 && !foes[i].Walked && foes[i].Enemy.X>=Arena.Left)DropSpoils(i,foes[i].Enemy);
     }
     void GatherSpoils()
     {

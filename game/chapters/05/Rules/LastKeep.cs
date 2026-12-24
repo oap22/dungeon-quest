@@ -40,13 +40,12 @@ public sealed partial class Visit
                     new Reply("What did you do to Bram?","I put a stranger in his memories. I could never make him love you."),
                     new Reply("And the relics?","A key. And now you carry every piece.")};
             });
-            Say("Auren","An outsider. No past here. I made a place for you in their memories. I kept you alive.");
-            Say("Auren",Progress.Deaths==0?"I prepared so many ways to keep you alive. Remarkably, you never needed a single one.":"Every time you fell, whose voice called you back?");
+            Say("Auren","An outsider. No past here. I made a place for you in their memories.");
             Say("Auren","Sons inherit their fathers' wars. Give them a choice and they begin again. I can take that choice away.");
             Say("Auren","For centuries, I thought humanity needed a better king. I was wrong. It needs a god.");
             Say("Auren","The seal is broken. All that remains is the death of a great warrior.");
             Say("Auren","A rusty sword. A silent mill. And look at you now. You have become magnificent.");
-            Say("Auren","My protection ends here.");
+            Say("Auren","That ends here.");
             pages.Enqueue(()=>{Progress.RitualSeen=true;Advance();});
             Advance();
         }
@@ -58,6 +57,12 @@ public sealed partial class Visit
             Speaker="Auren";Line="Do you have any idea what they'll do with their freedom?";
             Options=new[]{new Reply("That's for them to decide.","..."),new Reply("They'll make mistakes. Just like you did.","..."),new Reply("They'll remember.","...")};
         });
+        // He believes that the whole plan was his.
+        if(Progress.Deaths>0){
+            Say("Traveller","Every time I fell, you called me back. Why?");
+            Say("Auren","I never called you back. I thought that was you.");
+        }
+        Say("Auren","I'm sorry. Have we met?");
         // The traded sword carries the same maker's mark.
         Progress.OriginalBlade=Gear.Item(20) is "rusty-sword" or "sword";
         foreach(string spirit in Progress.Victories)Say(spirit,spirit switch{
@@ -67,7 +72,7 @@ public sealed partial class Visit
             "Nerath"=>"A sea of stars rises to steady the chamber.",
             "Azhar"=>"You remembered.",
             "Ylvara"=>"One snowflake lands in your palm. She nods to Aldren.",
-            _=>"My friends. We could build the prison again. And someday someone else would stand here."});
+            _=>"He says nothing. He looks at the floor."});
         Advance();
     }
     internal void Release()
@@ -78,8 +83,6 @@ public sealed partial class Visit
         Say("Zahra","Azhar. Our king.");
         Say("Freya","The herd has come back.");
         Say("Azhar","I wanted so much to know what came next.");
-        Say("Caelan","Live.");
-        Say("Caelan","You came here looking for an adventure, didn't you? ... I hope it was a good one.");
         pages.Enqueue(()=>{RestAtInn();Transfer(Place.Bridge,new(406,235),"e");Advance();});
         Advance();
     }
