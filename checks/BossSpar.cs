@@ -9,6 +9,12 @@ sealed class BossSpar
     internal float React=.25f,Side=1,Habit=.8f,Shield=.5f,Greed=.3f,Slip=.05f,DrinkAt=2,Far=0,West=0,Late=0;
     /// <summary>Some people jump the same way when a blow is near, before they look where it lies: how often, how long before the blow, for how many seconds, and to the south or the north when no side is free.</summary>
     internal float Reflex=0,Early=.5f,Leap=.2f,Down=1;
+    /// <summary>How many seconds it can stand still while everything around it is marked.</summary>
+    internal float Patience=9;
+    /// <summary>How long after it stepped out of marked ground it trusts that ground again, even if the blow has not come yet.</summary>
+    internal float Back=9;
+    readonly Dictionary<object,float> held=new(),left=new();
+    readonly HashSet<object> trusted=new();
     readonly Random random;
     readonly Dictionary<object,(float Seen,bool Guard,bool Blind,float Side)> read=new();
     readonly HashSet<object> met=new();
@@ -25,7 +31,9 @@ sealed class BossSpar
         Far=R(-30,45);West=R(-90,90);Late=random.Next(2)==0?0:R(0,.5f);
         // These come last, so the other traits stay as they were for each seed.
         Reflex=random.Next(2)==0?0:R(.4f,1);Early=R(.35f,.7f);Leap=R(.1f,.35f);Down=random.Next(2)*2-1;
-        if(plain)Reflex=0;
+        Patience=random.Next(3)==0?9:R(.7f,3.2f);
+        Back=random.Next(2)==0?9:R(.6f,1.5f);
+        if(plain)(Reflex,Patience,Back)=(0,9,9);
     }
     /// <summary>One frame.</summary>
     internal void Step(Visit v,IBossFight fight)
@@ -41,10 +49,20 @@ sealed class BossSpar
         foreach(var threat in fight.Threats()){
             if(!read.TryGetValue(threat.Key,out var note))
                 read[threat.Key]=note=(clock+React+(random.NextDouble()<Greed*.4f && fight.Target!=null?.45f:0),random.NextDouble()<Shield,random.NextDouble()<Slip,random.NextDouble()<Habit?Side:-Side);
-            if(clock>=note.Seen && !note.Blind)seen.Add((threat,note.Guard,note.Side));
+            if(threat.Covers(feet))left[threat.Key]=clock;
+            else if(left.TryGetValue(threat.Key,out float since) && clock-since>Back && !Around(threat,feet))trusted.Add(threat.Key);
+            if(clock>=note.Seen && !note.Blind && !trusted.Contains(threat.Key))seen.Add((threat,note.Guard,note.Side));
+        }
+        // Only the spot under its feet is safe. It waits as long as it can bear, never quite the same time, and then it walks on.
+        foreach(var threat in fight.Threats())if(threat.In<=0 && !threat.Covers(feet) && Around(threat,feet)){
+            if(!held.TryGetValue(threat.Key,out float until))held[threat.Key]=until=clock+Patience*(.85f+.3f*(float)random.NextDouble());
+            if(clock<until){v.Step(dt,default,false,aim:Vector2.UnitY);return;}
+            var on=(fight.Target ?? fight.Post)-feet;
+            v.Step(dt,on.Length()>1?Vector2.Normalize(on):Vector2.UnitX,false,aim:on);
+            return;
         }
         // A reflex: one short dash the usual way, whatever the ground says.
-        if(Reflex>0)foreach(var threat in fight.Threats())if(threat.In<Early && !met.Contains(threat.Key) && Near(threat,feet)){
+        if(Reflex>0)foreach(var threat in fight.Threats())if(threat.In<Early && !Around(threat,feet) && !met.Contains(threat.Key) && Near(threat,feet)){
             met.Add(threat.Key);
             if(random.NextDouble()>=Reflex)continue;
             bool wide=threat.Covers(feet+new Vector2(70,0)) || threat.Covers(feet-new Vector2(70,0));
@@ -72,6 +90,7 @@ sealed class BossSpar
         if(target!=null && aim.Length()<reach && v.Hero.SwingTime<=0 && clock>=swingAt && close.Length==0)v.Step(dt,aim*.001f,false,attack:true,aim:aim);
         else v.Step(dt,move,false,aim:aim);
     }
+    static bool Around(Threat threat,Vector2 p)=>threat.Covers(p+new Vector2(12,0)) && threat.Covers(p-new Vector2(12,0)) && threat.Covers(p+new Vector2(0,12)) && threat.Covers(p-new Vector2(0,12));
     /// <summary>The marked ground touches the traveller or lies one step away.</summary>
     static bool Near(Threat threat,Vector2 p)=>threat.Covers(p) || threat.Covers(p+new Vector2(24,0)) || threat.Covers(p-new Vector2(24,0)) || threat.Covers(p+new Vector2(0,24)) || threat.Covers(p-new Vector2(0,24));
 }

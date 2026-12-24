@@ -84,6 +84,10 @@ static class HollowChecks
             }
             Require(total/fights<1.5f,$"a careful traveller loses {total/fights:F1} hearts to {name}, late {late}");
         }
+        var idle=Crown("sword",false);
+        ((HollowTrial)idle.Challenge).Mind.Brain=brain.Fresh();
+        float still=Fight(idle,(_,_)=>default,1,60).Lost;
+        Require(still>=5,$"standing still costs only {still:F1} against {name}");
     }
     /// <summary>What the tree learns goes into the save, stops at the cap, and cannot be forged.</summary>
     static void Remembers()
