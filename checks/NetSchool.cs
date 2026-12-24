@@ -88,6 +88,23 @@ static class NetSchool
         return (error,count);
     }
 
+    /// <summary>Where the time of a run goes. Processor seconds count all threads, so another job on the machine changes them little.</summary>
+    sealed class Ledger
+    {
+        readonly Dictionary<string,(double Clock,double Work)> spent=new();
+        readonly System.Diagnostics.Process self=System.Diagnostics.Process.GetCurrentProcess();
+        double Work(){self.Refresh();return self.TotalProcessorTime.TotalSeconds;}
+        internal T Time<T>(string kind,Func<T> job)
+        {
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            double before=Work();
+            T result=job();
+            var old=spent.GetValueOrDefault(kind);
+            spent[kind]=(old.Clock+clock.Elapsed.TotalSeconds,old.Work+Work()-before);
+            return result;
+        }
+        public override string ToString()=>string.Join(", ",spent.Select(s=>FormattableString.Invariant($"{s.Key} {s.Value.Clock:F1} s ({s.Value.Work:F0} processor s)")));
+    }
     static int Number(string name,int fallback)=>int.TryParse(Environment.GetEnvironmentVariable(name),out int n)?n:fallback;
     /// <summary>What a foe may use against one opponent, over four fights.</summary>
     internal enum Memory { Random, None, Habits, All }
@@ -112,7 +129,7 @@ static class NetSchool
         return new(hits,error,Enumerable.Range(0,4).Select(n=>Rate(n,n+1)).ToArray(),all.Average(b=>b.Average(x=>x.Seconds)),all.Average(b=>b.Average(x=>x.Won?1.0:0)));
     }
     /// <summary>Three fights with each of these opponents, written down.</summary>
-    static List<Step>[] Gather(BossSchool.Pupil pupil,Func<Brain> make,int first,int people,float curiosity)
+    internal static List<Step>[] Gather(BossSchool.Pupil pupil,Func<Brain> make,int first,int people,float curiosity)
     {
         var books=new List<Step>[people];
         Parallel.For(0,people,k=>{
@@ -130,6 +147,11 @@ static class NetSchool
         int seed=Number("QUEST_SEED",0),people=Number("QUEST_PEOPLE",6000);
         var blank=new Dense(new Mind(pupil.Plan.Inputs,8,pupil.Plan.Outputs));
         var books=Gather(pupil,()=>blank,seed*1_000_000,people,1);
+        Write(books,file);
+        Console.WriteLine($"pool of seed {seed}: {people*3} fights, {books.Sum(b=>b.Count(s=>s.Facts!=null))} scored choices");
+    }
+    internal static void Write(List<Step>[] books,string file)
+    {
         using var to=new BinaryWriter(File.Create(file));
         to.Write(books.Length);
         foreach(var book in books){
@@ -140,9 +162,8 @@ static class NetSchool
                 foreach(float x in row)to.Write(x);
             }
         }
-        Console.WriteLine($"pool of seed {seed}: {people*3} fights, {books.Sum(b=>b.Count(s=>s.Facts!=null))} scored choices");
     }
-    static List<Step>[] Open(string file)
+    internal static List<Step>[] Open(string file)
     {
         using var from=new BinaryReader(new BufferedStream(File.OpenRead(file),1<<20));
         var books=new List<Step>[from.ReadInt32()];
@@ -170,7 +191,9 @@ static class NetSchool
         int seed=Number("QUEST_SEED",0),people=Number("QUEST_PEOPLE",1000),passes=Number("QUEST_PASSES",4),judges=Number("QUEST_JUDGES",600),own=Number("QUEST_ROUNDS",2);
         float curious=Number("QUEST_CURIOSITY",35)/100f,pace=Number("QUEST_RATE",30)/10000f;
         if(seed is <0 or >799)throw new ArgumentException("QUEST_SEED goes from 0 to 799");
-        var pool=Open(Environment.GetEnvironmentVariable("QUEST_POOL") ?? throw new ArgumentException("QUEST_POOL names the file of random fights"));
+        string source=Environment.GetEnvironmentVariable("QUEST_POOL") ?? throw new ArgumentException("QUEST_POOL names the file of random fights");
+        var ledger=new Ledger();
+        var pool=ledger.Time("reading",()=>Open(source));
         var ends=new List<int>{Math.Min(40,pool.Length),Math.Min(400,pool.Length),pool.Length};
         for(int i=0;i<own;i++)ends.Add(ends[^1]+people);
         var design=Design.Make(plan.Kind,foe.Inputs,foe.Outputs,plan.Shape);
@@ -191,7 +214,7 @@ static class NetSchool
         string Row(FormattableString row)=>FormattableString.Invariant(row);
         for(int round=0,met=0;round<ends.Count;round++){
             var now=(float[])weights.Clone();
-            var books=round<3?pool[met..ends[round]]:Gather(pupil,()=>new NetBrain(design,now),seed*1_000_000+500_000+met,people,curious);
+            var books=round<3?pool[met..ends[round]]:ledger.Time("fights",()=>Gather(pupil,()=>new NetBrain(design,now),seed*1_000_000+500_000+met,people,curious));
             int begin=met;
             met=ends[round];
             // One pair of opponents in ten is only for the exam: one early fight and one late fight.
@@ -206,7 +229,7 @@ static class NetSchool
                 Parallel.For(0,exam.Length,k=>marks[k]=Study(design,weights,null,exam[k],0));
                 return marks.Sum(m=>m.Error)/marks.Sum(m=>m.Count);
             }
-            double error=Exam();
+            double error=ledger.Time("exams",Exam);
             curve.WriteLine(Row($"{beat},{round+1},,{error:F5},{plain:F5}"));
             const int Batch=16;
             // A short shelf is read more often.
@@ -218,6 +241,7 @@ static class NetSchool
                 // The pace falls to a tenth within a round, so the round ends on calm steps.
                 float calm=rate*(1-.9f*pass/readings);
                 random.Shuffle(order);
+                ledger.Time("learning",()=>{
                 for(int at=0;at<order.Length;at+=Batch){
                     int size=Math.Min(Batch,order.Length-at);
                     var slopes=new float[size][];
@@ -243,21 +267,23 @@ static class NetSchool
                         weights[w]-=calm*(first[w]/a)/(MathF.Sqrt(second[w]/b)+1e-8f);
                     }
                 }
-                error=Exam();
+                return 0;});
+                error=ledger.Time("exams",Exam);
                 curve.WriteLine(Row($"{beat},{round+1},,{error:F5},{plain:F5}"));
             }
             var kept=(float[])weights.Clone();
             // These opponents pick between trainings. The final table uses others.
             foreach(int skill in watch>0?new[]{0,1}:Array.Empty<int>()){
-                var grade=Measure(pupil,new NetBrain(design,kept),watch,870_000_000,Memory.All,false,skill);
+                var grade=ledger.Time("measuring",()=>Measure(pupil,new NetBrain(design,kept),watch,870_000_000,Memory.All,false,skill));
                 hits.WriteLine(Row($"{met*3},{skill},{grade.Hits:F3},{grade.Error:F3}"));
             }
-            var full=round<ends.Count-1?null:Measure(pupil,new NetBrain(design,kept),judges,880_000_000,Memory.All);
+            var full=round<ends.Count-1?null:ledger.Time("measuring",()=>Measure(pupil,new NetBrain(design,kept),judges,880_000_000,Memory.All));
             Console.WriteLine($"level {round+1}: {met*3} fights, exam error {error:F4} (the mean of each choice {plain:F4}), {full}");
             var bytes=new byte[kept.Length*4];
             Buffer.BlockCopy(kept,0,bytes,0,bytes.Length);
             File.WriteAllText(Path.Combine(folder,$"round{round+1}.json"),new JsonObject{["Fights"]=met*3,["Hits"]=full?.Hits,["Weights"]=Convert.ToBase64String(bytes)}.ToJsonString());
         }
+        Console.WriteLine($"time: {ledger}");
     }
     /// <summary>Measures every level of every run on new opponents, says what each memory is worth, and writes the best run of each design as a model file.
     /// Runs lie in (from)/(design)/seed*/round*.json.</summary>
