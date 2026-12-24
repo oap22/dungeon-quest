@@ -70,47 +70,13 @@ public partial class Room
             if(hall.Enemy=="Archer")DrawArrow(bolt);else DrawShot(bolt);
         }
         DrawHealth();
-        LanternCharge();
         NamePlate(hall.Name);
-    }
-    // A carved board with brass pins names the place.
-    // The board hangs in the corner. In the middle it would hide a hero who comes in from the north.
-    void NamePlate(string name)
-    {
-        int width=Width(name)+22,x=View.Right-8-width,y=Head(6);
-        frame.Contact(x+width/2+2,y+18,width/2,3,.4f);
-        Box(x+1,y-1,width-2,18,"140e1a");Box(x,y,width,16,"140e1a");
-        Box(x+1,y,width-2,16,"6e4530");Box(x+1,y,width-2,1,"c98f5c");Box(x+1,y+15,width-2,1,"3f2528");
-        Box(x+3,y+2,width-6,12,"33212a");Box(x+3,y+2,width-6,1,"1a121e");Box(x+3,y+13,width-6,1,"8a5a3c");
-        foreach(int a in new[]{x+4,x+width-6}){Box(a,y+7,2,2,"ffd48a");Box(a,y+9,2,1,"5a3428");}
-        Label(name,x+11,y+4,"gold");
-    }
-
-    /// <summary>The lantern beside the hearts: the key to press, or the seconds until it is ready.</summary>
-    void LanternCharge()
-    {
-        float wait=LanternWait();
-        if(wait<0)return;
-        int x=View.Left+20,y=Head(39);
-        bool ready=wait<=0;
-        Box(x-12,y-12,25,25,"140e1a");Box(x-11,y-11,23,23,ready?"e2ae68":"5b4a4c");Box(x-10,y-10,21,21,"241a28");
-        ItemIcons.Draw(frame,"lantern",x,y);
-        if(ready){
-            if(clock%1.2f<.6f)frame.Glow(x,y,14,14,Canvas.Ink("ffd27a"),.35f);
-            string words=visit.Target is "Burn the brambles"?"Burn":visit.Target=="Ember Lantern"?"Stun":"";
-            if(words=="")return;
-            int w=Width(ActKey)+Width(words)+18;
-            Plaque(x+16,y-8,w,17,"b98a52");
-            Label(ActKey,x+21,y-3,"gold");Label(words,x+27+Width(ActKey),y-3);
-            return;
-        }
-        int dark=(int)MathF.Ceiling(21*Math.Min(1,wait/6));
-        for(int b=0;b<dark;b++)for(int a=0;a<21;a++)frame.Tint(x-10+a,y-10+b,Canvas.Ink("0d0a14"),.72f);
-        Label(((int)MathF.Ceiling(wait)).ToString(),x-2,y-4,"gold");
     }
     /// <summary>Seconds until the lantern is ready, or -1 where it has no use.</summary>
     float LanternWait()
     {
+        // The last hall's challenge stays in memory on the road.
+        if(visit.Map!=Visit.Place.Country || visit.Chamber==null)return -1;
         if(visit.Challenge is SecretTrial {Lantern:true} secret && !visit.Hero.Fight.Cleared)return secret.Recharge;
         float wait=-1;
         RiverLantern(ref wait);

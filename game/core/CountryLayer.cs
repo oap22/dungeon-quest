@@ -103,7 +103,6 @@ public partial class Room
         foreach(var (y,draw) in standing)if(y>visit.Feet.Y)draw();
         Sprinkle(false);
         DrawHealth();
-        NamePlate(district.Name);
     }
 
     readonly List<(int Y,Action Draw)> standing=new();
