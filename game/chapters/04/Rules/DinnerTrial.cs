@@ -416,6 +416,7 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
         }
         Begin(Turn.Blow,0);
     }
+    static bool InHall(Vector2 p)=>p.X>=Arena.Left && p.X<=Arena.Right && p.Y>=SetTables.WallFoot && p.Y<=Arena.Bottom;
     static bool Inside(Vector2 p)=>p.X>Arena.Left+6 && p.X<Arena.Right-6 && p.Y>SetTables.WallFoot+5 && p.Y<Arena.Bottom-5;
     static Vector2 Free(Vector2 p)
     {
@@ -449,9 +450,9 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
         if(one.Lead is {Pick:>0} lead)way=Unit(to+new Vector2(-way.Y,way.X)*(lead.Pick==1?-StepLead:StepLead)-one.From);
         one.Way=way;
         if(one.Wide>=Swing)return;
-        // He stops before a table, and never far behind the traveller.
+        // The strip ends before a table, and never far behind the traveller. It goes on to the wall itself: nobody is safe with their back to it.
         float far=Vector2.Distance(to,one.From)+(Hushing?26:Part==3?46:40),run=0;
-        while(run<far && Inside(one.From+way*(run+6)) && one.From.Y+way.Y*(run+6)>SetTables.WallFoot+5 && !SetTables.Blocks(one.From+way*(run+6)))run+=3;
+        while(run<far && InHall(one.From+way*(run+3)) && !SetTables.Blocks(one.From+way*(run+6)))run+=3;
         one.Long=Math.Max(3,run);
     }
     void StepStroke(StreetRun hero,float dt)
@@ -470,7 +471,7 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
                 Mind.Result(one.Lead,hit?1:0);Mind.Result(one.Side,hit?1:0);Mind.Result(one.Hold,hit?1:0);
             }
             Unseen=false;
-            if(one.Long>0){At=SetTables.Beside(one.From+one.Way*one.Long);Side=one.Way.X<0?-1:1;}
+            if(one.Long>0){At=SetTables.Beside(Vector2.Clamp(one.From+one.Way*one.Long,new(Arena.Left+6,SetTables.WallFoot+5),new(Arena.Right-6,Arena.Bottom-5)));Side=one.Way.X<0?-1:1;}
         }
         if(one.Time>-.32f)return;
         Stroke=null;

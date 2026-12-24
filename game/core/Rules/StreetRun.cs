@@ -127,6 +127,8 @@ public sealed partial class StreetRun
     public bool Moving { get; private set; }
     public float Travel { get; private set; }
     public float Clock { get; private set; }
+    /// <summary>Seconds since the traveller last tried to walk. A push does not count, and neither does a turn on the spot.</summary>
+    internal float Idle { get; private set; }
     public const int StartHearts = 3;
     int maxHearts = StartHearts;
     /// <summary>Full health. The campaign raises it with life blessings.</summary>
@@ -400,6 +402,7 @@ public sealed partial class StreetRun
         Moving = false;
         if (Won) return;
         Clock += dt;
+        Idle += dt;
 
         messageTime -= dt;
         Village?.Step(Feet, use, dt);
@@ -412,7 +415,9 @@ public sealed partial class StreetRun
         if (input.LengthSquared() < StickDeadZoneSquared) { held = 0; return; }
         UpdateHeading(input, dt, braced);
         held += dt;
-        if (held <= TapSeconds || Fight?.PushTime > 0) return;
+        if (held <= TapSeconds) return;
+        Idle = 0;
+        if (Fight?.PushTime > 0) return;
         Move(braced ? dt * GuardSpeed : drawingBow ? dt * .62f : Mark != null ? dt * FocusSpeed : dt);
     }
 

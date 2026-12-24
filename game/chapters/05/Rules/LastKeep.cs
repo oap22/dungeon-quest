@@ -76,12 +76,12 @@ public sealed partial class Visit
         // The traded sword carries the same maker's mark.
         Progress.OriginalBlade=Gear.Item(20) is "rusty-sword" or "sword";
         foreach(string spirit in Progress.Victories)Say(spirit,spirit switch{
-            "Aldren"=>"Grass breaks through the stone. The stag bows his head.",
-            "Sylvaran"=>"Roots catch the stones above you.",
+            "Aldren"=>"Grass breaks through the stone. Long hands take hold of the doorway.",
+            "Sylvaran"=>"Roots stitch the cracks above you.",
             "Varkun"=>"In the cooling crystal you see your own reflection.",
-            "Nerath"=>"A sea of stars rises to steady the chamber.",
+            "Nerath"=>"The floor stops shaking. Something heavy holds it down.",
             "Azhar"=>"You remembered.",
-            "Ylvara"=>"One snowflake lands in your palm. She nods to Aldren.",
+            "Ylvara"=>"One snowflake lands in your palm. It doesn't melt.",
             _=>"He says nothing. He looks at the floor."});
         Advance();
     }

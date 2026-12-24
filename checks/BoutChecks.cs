@@ -116,7 +116,10 @@ static class BoutChecks
         // Eirik holds the blade still. A strike at it is answered, and it does him no harm.
         if(only=="" || only.Contains("Eirik")){
             var v=Ready("glacier/2");
+            // His net seldom holds the blade up before someone who stands still. This is about the blade, so here he picks at random.
+            v.Practice=new(null,true,true);v.EnterHall();
             var man=(CommanderEirik)v.Challenge;
+            man.Begin();man.Body.Life=man.FullLife/2;
             bool wary=false;
             for(int k=0;k<60*120 && !man.Countered;k++){
                 v.Hero.ChangeHealth(9);

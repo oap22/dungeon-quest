@@ -11,10 +11,11 @@ using System.Threading.Tasks;
 sealed class FoeSparring
 {
     readonly Random random;
-    readonly float react,habit,shield,rush,slip,reach;
+    readonly float react,habit,shield,rush,slip,reach,freeze;
+    readonly bool idle,swings;
     readonly int side;
     float lag,step;
-    bool seen,guards;
+    bool seen,guards,frozen;
     Vector2 way;
     internal FoeSparring(int seed)
     {
@@ -23,6 +24,8 @@ sealed class FoeSparring
         react=R(.1f,.42f);habit=R(.5f,1);side=random.Next(2)*2-1;
         shield=random.Next(3) switch{0=>0,1=>R(.2f,.8f),_=>1};
         rush=R(0,1);slip=R(0,.15f);reach=R(24,33);
+        // Some stand still through a warning, and some never move. Without them a net learns to aim beside everybody.
+        idle=random.Next(8)==0;swings=random.Next(2)==0;freeze=random.Next(4)==0?R(.3f,1):0;
     }
     internal void Step(Visit v,Func<Vector2,bool> threat)
     {
@@ -32,17 +35,21 @@ sealed class FoeSparring
         var foe=battle.Foes.Where(f=>f.Life>0).OrderBy(f=>f.Below).ThenBy(f=>Vector2.Distance(f.Enemy,feet)).FirstOrDefault();
         if(foe==null){v.Step(dt,default,false);return;}
         var gap=foe.Enemy-feet;
+        // Half of those who never move still strike at whatever comes near. A Rootling only answers a blow.
+        if(idle){v.Step(dt,default,false,attack:swings && gap.Length()<44 && !foe.Below && v.Hero.SwingTime<=0,aim:gap);return;}
         bool shot=battle.Shot is {Reflected:false} b && Vector2.Dot(feet-b.Position,b.Direction)>0;
         bool danger=threat(feet) || shot;
         if(danger && !seen){
             // It takes a moment to read a warning, and sometimes it is misread.
             lag=react+(random.NextDouble()<slip?.5f:0);
             guards=shot && random.NextDouble()<shield;
+            frozen=random.NextDouble()<freeze;
             var line=shot?battle.Shot.Direction:Encounter.Unit(gap);
             way=Wit.Across(line)*(random.NextDouble()<habit?side:-side);
             step=.34f;
         }
         seen=danger;
+        if(danger && frozen){v.Step(dt,default,false,aim:gap);return;}
         lag-=dt;
         if((danger || step>0 && step<.34f) && lag<=0){
             if(shot && guards){v.Step(dt,default,false,guard:true,aim:-battle.Shot.Direction);return;}
@@ -58,8 +65,8 @@ sealed class FoeSparring
     }
 }
 
-/// <summary>Trains one net for each kind of regular enemy, in the real fights, against simulated players.
-/// QUEST_FOES is a list of kinds or "all". QUEST_OUT is the folder for the model files.</summary>
+/// <summary>Trains one net for each kind of regular enemy and for each boss of a hidden dungeon, in the real fights, against simulated players.
+/// QUEST_FOES is a list of names, "all" for the regular enemies, or "bosses". See tools/train_foes.sh.</summary>
 static class FoeSchool
 {
     internal sealed record Lesson(float[] Seen,int Output,float Harm);
@@ -71,11 +78,14 @@ static class FoeSchool
     };
     static FoeSchool()
     {
+        // The practice room lists the foes that the chapters register, so the chapters load first, as in the game.
+        System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(Visit).TypeHandle);
         // The three jobs of the Mad Sailors share one net. The others fight alone.
         Rooms["Mad Sailor"]=p=>HordeChecks.Yard(p,new MadSailor(200,95,2.5f,MadSailor.Part.Cutlass),new MadSailor(240,80,2.5f,MadSailor.Part.Hook),new MadSailor(290,95,2.5f,MadSailor.Part.Net)).Visit;
         foreach(var (name,make) in HordeChecks.Kinds)if(!name.StartsWith("Mad Sailor") && make().Choices.Length>1)Rooms[name]=p=>HordeChecks.Yard(p,make()).Visit;
         // One of these falls too fast to teach anything, so they come in a group.
         Rooms["Scarab"]=p=>HordeChecks.Yard(p,new Scraper(200,95,1),new Scraper(240,80,1),new Scraper(290,95,1)).Visit;
+        Rooms["Mudbell"]=p=>{var toad=PracticeRoom.Find("Mill:2");return Visit.PracticeAt(PracticeRoom.Against(new(),toad),toad,p,_=>{});};
         Rooms["Hollow Star"]=p=>HordeChecks.Yard(p,new HollowStar(200,95,3),new HollowStar(290,95,3)).Visit;
     }
     static readonly ConcurrentDictionary<string,string> saves=new();
@@ -92,8 +102,8 @@ static class FoeSchool
         v.Practice=practice;v.EnterRiver();
         return v;
     }
-    static Func<Vector2,bool> Threat(Visit v)=>HordeChecks.Yards.TryGetValue(v,out var horde)?horde.Threatens:v.Challenge is RiverTrial {Pack:{} pack}?pack.Threatens:v.Folk!=null?v.Folk.Threatens:_=>false;
-    static IEnumerable<(string Kind,Wit Wit)> Wits(Visit v)=>HordeChecks.Yards.TryGetValue(v,out var horde)?horde.Pack.Where(f=>f.Wit!=null).Select(f=>(f.Kind,f.Wit)):v.Challenge is RiverTrial {Pack:{} pack}?pack.Pack.Select(w=>(w.Kind,w.Wit)):
+    static Func<Vector2,bool> Threat(Visit v)=>v.Toad is {} toad?p=>toad.Threat(p):HordeChecks.Yards.TryGetValue(v,out var horde)?horde.Threatens:v.Challenge is RiverTrial {Pack:{} pack}?pack.Threatens:v.Folk!=null?v.Folk.Threatens:_=>false;
+    static IEnumerable<(string Kind,Wit Wit)> Wits(Visit v)=>v.Toad is {} toad?new[]{("Mudbell",toad.Mind)}:HordeChecks.Yards.TryGetValue(v,out var horde)?horde.Pack.Where(f=>f.Wit!=null).Select(f=>(f.Kind,f.Wit)):v.Challenge is RiverTrial {Pack:{} pack}?pack.Pack.Select(w=>(w.Kind,w.Wit)):
         v.Folk?.Band.Where(r=>r.Wit!=null).Select(r=>(r.Kind,r.Wit)) ?? Array.Empty<(string,Wit)>();
 
     /// <summary>One simulated player meets one kind for a while. The foes come back, so that the player shows its habits.</summary>
@@ -122,47 +132,97 @@ static class FoeSchool
         }
         return (lessons,seconds,blows);
     }
-    internal static (float PerMinute,float Error) Measure(string kind,Brain brain,int people,int from,float curiosity=0)
+    /// <summary>What one group of players went through. Score is what training aims for: a hit is 1, and a shot sent back costs 2.</summary>
+    sealed record Tally((float Hits,float Score)[] Each,string Choices)
     {
-        var each=new float[people];
-        Parallel.For(0,people,i=>{var bout=Bout(kind,from+i,brain,curiosity);each[i]=bout.Blows/(bout.Seconds/60);});
-        float mean=each.Average();
-        return (mean,MathF.Sqrt(each.Sum(x=>(x-mean)*(x-mean))/Math.Max(1,people-1)/people));
+        internal float Hits=>Each.Average(e=>e.Hits);
+        internal float Score=>Each.Average(e=>e.Score);
+        internal static float Error(IEnumerable<float> all){var x=all.ToArray();float mean=x.Average();return MathF.Sqrt(x.Sum(v=>(v-mean)*(v-mean))/Math.Max(1,x.Length-1)/x.Length);}
+        public override string ToString()=>$"{Hits:F2} ± {Error(Each.Select(e=>e.Hits)):F2} hits, score {Score:F2} ± {Error(Each.Select(e=>e.Score)):F2} a minute, {Choices}";
     }
+    static Tally Watch(string kind,Brain brain,int people,int from,float curiosity=0)
+    {
+        var all=new (List<Lesson> Lessons,float Seconds,int Blows)[people];
+        Parallel.For(0,people,i=>all[i]=Meet(kind,from+i,brain,curiosity));
+        var lessons=all.SelectMany(a=>a.Lessons).ToArray();
+        return new(all.Select(a=>(a.Blows/(a.Seconds/60),a.Lessons.Sum(l=>l.Harm)/(a.Seconds/60))).ToArray(),
+            "choices "+string.Join(" ",Enumerable.Range(0,Outputs(kind)).Select(o=>$"{100f*lessons.Count(l=>l.Output==o)/Math.Max(1,lessons.Length):F0}%")));
+    }
+    static int Setting(string name,int normal)=>int.TryParse(Environment.GetEnvironmentVariable(name),out int n)?n:normal;
+    static string[] Named(string kinds)=>kinds=="all"?Rooms.Keys.Order().ToArray():kinds=="bosses"?Cunning.Choices.Keys.Order().ToArray():kinds.Split(',');
+    // A regular enemy without a net follows a fixed rule. A boss without one follows the wishes of its design.
+    static bool Boss(string kind)=>Cunning.Choices.ContainsKey(kind);
+    static int Inputs(string kind)=>Boss(kind)?Cunning.Inputs:Wit.Inputs;
+    static int Outputs(string kind)=>Boss(kind)?Cunning.Choices[kind]:Wit.Outputs;
+    static (List<Lesson> Lessons,float Seconds,int Blows) Meet(string kind,int seed,Brain brain,float curiosity)=>Boss(kind)?BoutSpar.Meet(kind,seed,brain,curiosity):Bout(kind,seed,brain,curiosity);
+    /// <summary>One run for each kind. Its levels go to (folder)/(kind)/seed(n).json, and Publish picks among the seeds.</summary>
     internal static void Train(string kinds,string folder)
     {
-        int Setting(string name,int normal)=>int.TryParse(Environment.GetEnvironmentVariable(name),out int n)?n:normal;
-        int rounds=Setting("QUEST_ROUNDS",6),people=Setting("QUEST_PEOPLE",240),passes=Setting("QUEST_PASSES",3),hidden=Setting("QUEST_HIDDEN",24),exam=Setting("QUEST_EXAM",200),seed=Setting("QUEST_SEED",0);
-        foreach(string kind in kinds=="all"?Rooms.Keys.ToArray():kinds.Split(',')){
-            var net=new Mind(Wit.Inputs,hidden,Wit.Outputs);
+        int rounds=Setting("QUEST_ROUNDS",6),people=Setting("QUEST_PEOPLE",1000),passes=Setting("QUEST_PASSES",3),hidden=Setting("QUEST_HIDDEN",24),seed=Setting("QUEST_SEED",0);
+        if(seed is <0 or >29)throw new ArgumentException("QUEST_SEED goes from 0 to 29. The players from 30 million on are for the exams");
+        foreach(string kind in Named(kinds)){
+            string path=Path.Combine(folder,BrainFile.Folder(kind),$"seed{seed}.json");
+            if(File.Exists(path))continue;
+            var net=new Mind(Inputs(kind),hidden,Outputs(kind));
             var levels=new JsonArray();
+            void Level(int fights)=>levels.Add(new JsonObject{["Fights"]=fights,["Weights"]=net.Write()});
             var kept=new List<Lesson>();
-            // Players of the exam are never in training.
-            const int Exam=9_000_000;
-            void Level(string name,int fights,Brain brain,float curiosity=0)
-            {
-                var (hits,error)=Measure(kind,brain,exam,Exam,curiosity);
-                Console.WriteLine($"{kind} {name}: {hits:F2} ± {error:F2} hits per minute after {fights} fights");
-                levels.Add(new JsonObject{["Name"]=name,["Fights"]=fights,["HitsPerMinute"]=hits,["Error"]=error,["Weights"]=net.Write()});
-            }
-            var rule=Measure(kind,null,exam,Exam);
-            Console.WriteLine($"{kind} fixed rule: {rule.PerMinute:F2} ± {rule.Error:F2}");
-            Level("Untrained",0,new Dense(net),1);
             for(int round=0;round<rounds;round++){
-                var bag=new ConcurrentBag<List<Lesson>>();
-                var now=new Dense(Mind.Read(Wit.Inputs,hidden,Wit.Outputs,net.Write()));
+                // Kept in the order of the players, so the same command writes the same weights.
+                var books=new List<Lesson>[people];
+                var now=new Dense(Mind.Read(Inputs(kind),hidden,Outputs(kind),net.Write()));
                 float curiosity=round==0?1:.5f-.35f*round/rounds;
-                Parallel.For(0,people,i=>bag.Add(Bout(kind,1+seed*1_000_000+round*people+i,now,curiosity).Lessons));
-                kept.AddRange(bag.SelectMany(l=>l));
-                var random=new Random(seed+round);
+                Parallel.For(0,people,i=>books[i]=Meet(kind,1+seed*1_000_000+round*people+i,now,curiosity).Lessons);
+                var random=new Random(seed*100+round);
+                if(round==0){
+                    // A first small bite gives a truly weak level.
+                    foreach(var lesson in books.Take(people/50).SelectMany(l=>l))net.Train(lesson.Seen,lesson.Output,lesson.Harm,.01f);
+                    Level(people/50);
+                }
+                kept.AddRange(books.SelectMany(l=>l));
                 for(int pass=0;pass<passes;pass++)foreach(var lesson in kept.OrderBy(_=>random.Next()))net.Train(lesson.Seen,lesson.Output,lesson.Harm,.01f/(1+round*.4f));
-                if(round==rounds/2 || round==rounds-1)Level(round==rounds-1?"Trained":"Half trained",(round+1)*people,new Dense(net));
+                if(round==0 || round==rounds/2 || round==rounds-1)Level((round+1)*people);
             }
-            var file=new JsonObject{["Format"]=1,["Enemy"]=kind,["Name"]="Dense",["Kind"]="dense",["About"]=$"One hidden layer of {hidden}. Trained in {rounds} rounds of {people} practice players.",
-                ["Inputs"]=Wit.Inputs,["Outputs"]=Wit.Outputs,["Shape"]=new JsonObject{["Hidden"]=hidden},["Levels"]=levels};
-            string path=Path.Combine(folder,kind.Replace(' ','-'));
-            Directory.CreateDirectory(path);
-            File.WriteAllText(Path.Combine(path,"dense.json"),file.ToJsonString());
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllText(path,new JsonObject{["Hidden"]=hidden,["Levels"]=levels}.ToJsonString());
+            Console.WriteLine($"{kind}, seed {seed}: {kept.Count} choices");
+        }
+    }
+    /// <summary>Picks the best seed of each kind, measures it on new players beside the fixed rule, and writes a model only when it has a clearly better score.</summary>
+    internal static void Publish(string kinds,string from,string to)
+    {
+        int exam=Setting("QUEST_EXAM",1000);
+        foreach(string kind in Named(kinds)){
+            string home=Path.Combine(from,BrainFile.Folder(kind));
+            if(!Directory.Exists(home))continue;
+            // The comparison is without a net, also for a kind that already has one.
+            if(!Boss(kind))Wit.Brains[kind]=null;
+            var runs=Directory.GetFiles(home,"seed*.json").Order().Select(f=>JsonNode.Parse(File.ReadAllText(f))).ToArray();
+            Brain Net(JsonNode run,JsonNode level)=>new Dense(Mind.Read(Inputs(kind),(int)run["Hidden"],Outputs(kind),(string)level["Weights"]));
+            var ends=runs.Select(run=>Watch(kind,Net(run,run["Levels"].AsArray()[^1]),exam/2,30_000_000).Score).ToArray();
+            var best=runs[Array.IndexOf(ends,ends.Max())];
+            var rule=Watch(kind,null,exam,40_000_000);
+            var blank=new Dense(new Mind(Inputs(kind),(int)best["Hidden"],Outputs(kind)));
+            Console.WriteLine($"{kind}\n  seeds, score on the picking players: {string.Join(", ",ends.Select(e=>e.ToString("F2")))}\n  random: {Watch(kind,blank,exam,40_000_000,1)}\n  without a net: {rule}");
+            var levels=new List<(Tally Tally,int Fights,string Weights)>();
+            foreach(var level in best["Levels"].AsArray()){
+                var one=Watch(kind,Net(best,level),exam,40_000_000);
+                Console.WriteLine($"  after {(int)level["Fights"]} fights: {one}");
+                levels.Add((one,(int)level["Fights"],(string)level["Weights"]));
+            }
+            // The same players met both, so the difference is taken player by player.
+            var gain=levels[^1].Tally.Each.Zip(rule.Each,(a,b)=>a.Score-b.Score).ToArray();
+            float more=gain.Average(),error=Tally.Error(gain);
+            bool better=more>3*error && more>.03f*Math.Abs(rule.Score);
+            Console.WriteLine($"  net against no net: {more:+0.00;-0.00} ± {error:F2} score. {(better?"SHIP":"NO NET")}");
+            if(!better)continue;
+            var file=new JsonObject{["Format"]=1,["Enemy"]=kind,["Name"]="Dense",["Kind"]="dense",["About"]=$"One hidden layer of {(int)best["Hidden"]}. The best of {runs.Length} runs.",
+                ["Inputs"]=Inputs(kind),["Outputs"]=Outputs(kind),["Shape"]=new JsonObject{["Hidden"]=(int)best["Hidden"]},
+                ["Levels"]=new JsonArray(levels.OrderBy(l=>l.Tally.Hits).Select(l=>(JsonNode)new JsonObject{["Name"]=$"After {l.Fights} fights",["Fights"]=l.Fights,
+                    ["HitsPerMinute"]=MathF.Round(l.Tally.Hits,2),["Error"]=MathF.Round(Tally.Error(l.Tally.Each.Select(e=>e.Hits)),2),["Weights"]=l.Weights}).ToArray())};
+            string path=Path.Combine(to,BrainFile.Folder(kind),"dense.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllText(path,file.ToJsonString()+"\n");
         }
     }
 }
