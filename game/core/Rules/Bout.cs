@@ -43,7 +43,7 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
 {
     internal static Bout For(Visit v,string door)=>v.Chamber.Enemy switch{
         "Rat King"=>new RatKing(v),"Sir Veyron"=>new SirVeyron(v),
-        "Rosethorn"=>new Rosethorn(v),"Iron Colossus"=>new IronColossus(v),"Silas Blackwake"=>new SilasBlackwake(v),"Astraea"=>new Astraea(v),_=>null};
+        "Rosethorn"=>new Rosethorn(v),"Iron Colossus"=>new IronColossus(v),"Silas Blackwake"=>new SilasBlackwake(v),"Astraea"=>new Astraea(v),"Khepra"=>new Khepra(v),_=>null};
 
     protected Foe Me=>Battle.Foes[0];
     /// <summary>The body, for the drawing.</summary>

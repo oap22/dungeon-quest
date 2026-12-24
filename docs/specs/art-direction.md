@@ -48,6 +48,7 @@ Each boss of a hidden dungeon gets its own body, hall and fight. [Bout.cs](../..
 - [Rosethorn](../../game/core/RosethornArt.cs): a porcelain mask that needs a flower to be somebody. Each flower holds its own night sky, because the forest above has no stars. At the end the mask sleeps on a grave without a name.
 - [Iron Colossus](../../game/core/IronColossusArt.cs): the lamps around the sun are its life. The line from the eye and the glow on the floor always point at the same place. When the machine is cold, the sun still looks at you, and that is not an attack.
 - [Silas Blackwake](../../game/core/SilasArt.cs): nothing on him moves while he waits. One star over his hat for each step of the wait. There is no sea around the ship and none under the deck, only sky.
+- [Khepra](../../game/core/KhepraArt.cs): gold plates over a purple-black body, and pale blue light where blood should be. The crowns have grown into the shell. Broken parts turn to grey stone and the sand takes them. The stars over the open roof draw its shape.
 - [Astraea](../../game/core/AstraeaArt.cs): cut stone, never soft. Each thread runs from a star to a peg in the floor. A hole without its star is dark. After the fight she is whole again and back at work, and she does not look at you.
 
 Hidden dungeons keep the older creatures under their own names. Settled enemies do not grow pink horns later in the game.

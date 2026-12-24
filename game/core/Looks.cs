@@ -107,6 +107,8 @@ public partial class Room
             visit.Gear.Slots[Inventory.WeaponSlot]="sword";
             if(film==null && wanted[k].StartsWith("empty")){visit=Visit.Peek(save,hall,new(240,215),false);clock=7;Shot(k);continue;}
             var player=new BoutPlayer();
+            // "Word:0.8!" shows a traveller who only stands there.
+            bool idle=film==null && wanted[k].EndsWith('!');wanted[k]=wanted[k].TrimEnd('!');
             string name=wanted[k].Split(':')[0];
             float part=film==null && wanted[k].Contains(':')?float.Parse(wanted[k].Split(':')[1]):0;
             var bout=(Bout)visit.Challenge;
@@ -117,7 +119,7 @@ public partial class Room
                 visit.Hero.ChangeHealth(9);
                 if(film==null && !after)bout.Body.Life=Math.Max(bout.Body.Life,2);
                 var (move,aim,attack)=player.Play(visit,1f/60);
-                visit.Step(1f/60,move,false,attack:attack,aim:aim);
+                visit.Step(1f/60,idle?default:move,false,attack:attack && !idle,aim:aim);
                 clock+=1f/60;
                 if(film!=null){
                     float now=i/60f,rate=float.Parse(film[3]);
