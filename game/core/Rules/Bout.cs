@@ -225,7 +225,7 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
         Battle.Used(kinds[pick/each]);
         return pick;
     }
-    /// <summary>Where the traveller will be if the habit holds. Front is -1 for a step west, 1 for east, 0 to stay.</summary>
+    /// <summary>Where the traveller will be if the habit holds. Lead is -1 for a step west, 1 for east, 0 to stay.</summary>
     private protected Vector2 Ahead(int lead,float far=38)=>World.Ground(Target+new Vector2(lead*far,0));
     private protected void Face(Vector2 p){if(Math.Abs(p.X-Me.Enemy.X)>6)Side=p.X>Me.Enemy.X?1:-1;}
     private protected bool Walk(Vector2 goal,float speed,float dt,float stop=4)
