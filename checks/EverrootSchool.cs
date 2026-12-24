@@ -46,7 +46,10 @@ static class EverrootSchool
     {
         int rounds=Number("QUEST_ROUNDS",12),people=Number("QUEST_PEOPLE",4000),passes=Number("QUEST_PASSES",3);
         EverrootMind.Base=new(EverrootMind.States+EverrootMind.Traits,EverrootMind.Hidden,EverrootMind.Choices);
-        var random=new Random(83);
+        // Another seed gives other opponents and another order of lessons. The arena's opponents start at 900 million.
+        int seed=Number("QUEST_SEED",0);
+        if(seed is <0 or >799)throw new ArgumentException("QUEST_SEED goes from 0 to 799");
+        var random=new Random(83+seed);
         var shelf=new List<Lesson>();
         float best=float.MaxValue;
         for(int round=0;round<rounds;round++){
@@ -55,14 +58,14 @@ static class EverrootSchool
             float curiosity=round==0?1:.35f;
             Parallel.For(0,people,k=>{
                 var notes=new List<Lesson>();
-                Meet(round*people+k,3,m=>{m.Curiosity=curiosity;m.Fixed=true;},(move,harm)=>notes.Add(new(move.Seen,EverrootMind.Output(move),harm)));
+                Meet(seed*1_000_000+round*people+k,3,m=>{m.Curiosity=curiosity;m.Fixed=true;},(move,harm)=>notes.Add(new(move.Seen,EverrootMind.Output(move),harm)));
                 books[k]=notes;
             });
-            // Every tenth opponent is only for the exam.
-            shelf.AddRange(books.Where((_,k)=>k%10!=0).SelectMany(x=>x));
+            // One pair of opponents in ten is only for the exam: one early fight and one late fight.
+            shelf.AddRange(books.Where((_,k)=>k%20>1).SelectMany(x=>x));
             int keep=Number("QUEST_KEEP",3_000_000);
             if(shelf.Count>keep)shelf.RemoveRange(0,shelf.Count-keep);
-            var test=books.Where((_,k)=>k%10==0).SelectMany(x=>x).ToArray();
+            var test=books.Where((_,k)=>k%20<=1).SelectMany(x=>x).ToArray();
             float rate=.01f*MathF.Pow(.75f,round);
             for(int pass=0;pass<passes;pass++)for(int i=0;i<shelf.Count;i++){
                 var one=shelf[random.Next(shelf.Count)];
@@ -92,6 +95,14 @@ static class EverrootSchool
             Console.WriteLine($"late={g.Key.Kind} {g.Key.Head,-6} {g.Key.Pick}: {g.Count(),6} attacks, mean harm {g.Average(a=>a.Harm):F2}");
     }
 
+    static double Pace(Bout[][] all,int n)=>all.Sum(b=>(double)b[n].Hits)/all.Sum(b=>(double)b[n].Seconds)*60;
+    /// <summary>One standard error of the pace, from the spread between opponents.</summary>
+    static double Error(Bout[][] all,int n)
+    {
+        double pace=Pace(all,n)/60;
+        return Math.Sqrt(all.Sum(b=>Math.Pow(b[n].Hits-pace*b[n].Seconds,2)))/all.Sum(b=>(double)b[n].Seconds)*60;
+    }
+
     /// <summary>New opponents, four fights each, against three trees.</summary>
     internal static void Arena(int people)
     {
@@ -107,7 +118,7 @@ static class EverrootSchool
             var all=new Bout[people][];
             Parallel.For(0,people,k=>all[k]=Meet(900_000_000+k,4,prepare));
             Console.WriteLine($"{name,-22}"+string.Join("  ",Enumerable.Range(0,4).Select(n=>
-                $"fight {n+1}: {all.Sum(b=>(double)b[n].Hits)/all.Sum(b=>(double)b[n].Seconds)*60,5:F2} hits/min, {all.Average(b=>b[n].Seconds):F0} s, kills {all.Average(b=>b[n].Won?1.0:0):P0}")));
+                $"fight {n+1}: {Pace(all,n),5:F2} +- {Error(all,n):F2} hits/min, {all.Average(b=>b[n].Seconds):F0} s, kills {all.Average(b=>b[n].Won?1.0:0):P0}")));
         }
         EverrootMind.Base=trained;
         // How much should the net trust its own guess? The same opponents meet the tree eight times.
@@ -124,7 +135,7 @@ static class EverrootSchool
             if(trust==0)plain=score;
             var gain=score.Zip(plain,(a,b)=>a-b).ToArray();
             double mean=gain.Average(),error=Math.Sqrt(gain.Average(x=>(x-mean)*(x-mean))/people);
-            Console.WriteLine($"{(stranger?"strangers":"known kind"),-10} {(trust==0?"no lessons":"trust "+trust),-10}"+string.Join(" ",Enumerable.Range(0,8).Select(n=>$"{all.Sum(b=>(double)b[n].Hits)/all.Sum(b=>(double)b[n].Seconds)*60,6:F2}"))+$"   per opponent {score.Average():F2}, gain {mean:F2} +- {error:F2}");
+            Console.WriteLine($"{(stranger?"strangers":"known kind"),-10} {(trust==0?"no lessons":"trust "+trust),-10}"+string.Join(" ",Enumerable.Range(0,8).Select(n=>$"{Pace(all,n),6:F2}"))+$"   per opponent {score.Average():F2}, gain {mean:F2} +- {error:F2}");
         }
         Grudge.Trust=usual;
     }

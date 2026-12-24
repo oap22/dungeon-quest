@@ -34,6 +34,12 @@ Same 1200 new opponents with and without lessons, hits per minute in fights 2 to
 ± is one standard error. Trust 2, 8 and 16 give nearly the same. Repeat with
 `QUEST_ARENA=1200 QUEST_SWEEP=1 dotnet run -c Release --project checks` (about 3 minutes on 4 cores).
 
+## Training runs
+
+Five more runs on Cthulhu (more rounds, opponents, samples or passes) did not beat the default size. Runs near that size already differ
+by 0.5 hits per minute, and every bigger run fell inside that range. Compare several values of `QUEST_SEED` before calling a run better.
+The weights in the game come from commit 99c26cf. The trainer has a new exam split since then, so it now writes another file.
+
 ## What limits it now
 
 The choices themselves. For each opponent, 40 random fights showed which option works best. The tree with lessons already gets about as
