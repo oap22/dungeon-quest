@@ -10,7 +10,8 @@ using System.Numerics;
 /// <param name="Brain">The net to fight. Null keeps the one that the game uses.</param>
 /// <param name="Guesses">The foe picks at random, as before any training.</param>
 /// <param name="Learns">The foe notes habits and takes lessons, as in the story.</param>
-internal sealed record PracticeFight(Brain Brain,bool Guesses,bool Learns)
+/// <param name="Gifts">The blessings to carry. Null carries the last ones won, as in the story.</param>
+internal sealed record PracticeFight(Brain Brain,bool Guesses,bool Learns,Gift? Gifts=null)
 {
     /// <summary>The traveller has fallen. The practice room takes over from the story here.</summary>
     internal bool Fell;
@@ -21,7 +22,7 @@ internal sealed record PracticeFight(Brain Brain,bool Guesses,bool Learns)
 internal sealed record Learner(string Name,int Inputs,int Outputs,int Cells);
 
 /// <summary>One fight that can be picked.</summary>
-/// <param name="Id">A hall such as grove/8, a road such as mossroad, a mill room such as Mill:5, or a band by the river such as River:3.</param>
+/// <param name="Id">A hall such as grove/8, a road such as mossroad, a mill room such as Mill:5, a band by the river such as River:3, or Below for the last fight.</param>
 /// <param name="Crowd">How many foes stand there, when they fight as a group that can be made smaller. Otherwise 1.</param>
 /// <param name="Parts">The moments at which the fight can start.</param>
 /// <param name="Usual">Guardians beaten at the point of the story where this foe waits.</param>
@@ -44,6 +45,9 @@ internal sealed record PracticeSetup
     public int Beaten {get;init;}=1;
     /// <summary>0 is everyone.</summary>
     public int Crowd {get;init;}
+    /// <summary>StoryGifts, "" for none, or the name of a blessing. The second one needs a first.</summary>
+    public string Blessing {get;init;}=PracticeRoom.StoryGifts;
+    public string Second {get;init;}="";
     public string Weapon {get;init;}="sword";
     public string Shield {get;init;}="shield";
     public int Potions {get;init;}=1;
@@ -63,6 +67,9 @@ internal static class PracticeRoom
 {
     /// <summary>The model that the story uses, and the level that picks at random.</summary>
     internal const string GameNet="In the game now",Untrained="Untrained";
+    internal const string StoryGifts="The last two won";
+    internal static readonly string[] Blessings=Visit.Blessings.Select(b=>b.Name).ToArray();
+    static Gift Named(string name)=>Array.Find(Visit.Blessings,b=>b.Name==name)?.Gift ?? Gift.None;
     internal const string Guardians="Guardians",Champions="Champions",Small="Small foes",Roads="Roads";
     internal static readonly string[] Groups={Guardians,Champions,Small,Roads};
     internal static readonly string[] Shields={"","rusty-shield","buckler","shield","greatshield","sunmirror"};
@@ -84,7 +91,9 @@ internal static class PracticeRoom
         var foe=Find(s.Foe);
         bool blade=Array.IndexOf(Inventory.Weapons,s.Weapon)>=0;
         string weapon=blade?s.Weapon:foe.Weapon;
-        return s with {Foe=foe.Id,Model=s.Model ?? GameNet,Level=s.Level ?? "Full",Part=Math.Clamp(s.Part,0,foe.Parts.Length-1),Beaten=Math.Clamp(s.Beaten,0,foe.Most),
+        string first=s.Blessing==StoryGifts || Array.IndexOf(Blessings,s.Blessing)>=0?s.Blessing:s.Blessing==""?"":StoryGifts;
+        return s with {Blessing=first,Second=Named(first)==Gift.None || s.Second==first || Array.IndexOf(Blessings,s.Second)<0?"":s.Second,
+            Foe=foe.Id,Model=s.Model ?? GameNet,Level=s.Level ?? "Full",Part=Math.Clamp(s.Part,0,foe.Parts.Length-1),Beaten=Math.Clamp(s.Beaten,0,foe.Most),
             Crowd=foe.Crowd<2 || s.Crowd<1 || s.Crowd>=foe.Crowd?0:s.Crowd,Weapon=weapon,
             Shield=Inventory.TwoHanded(weapon) || Array.IndexOf(Shields,s.Shield)<0?"":s.Shield,Potions=Math.Clamp(s.Potions,0,MostPotions)};
     }
@@ -103,7 +112,8 @@ internal static class PracticeRoom
         setup=Fit(setup);
         var foe=Find(setup.Foe);
         brain=brain?.Fresh();
-        var fight=new PracticeFight(brain,setup.Level==Untrained,setup.Learns);
+        var fight=new PracticeFight(brain,setup.Level==Untrained,setup.Learns,
+            setup.Blessing==StoryGifts?null:Named(setup.Blessing)|Named(setup.Second));
         return Visit.PracticeAt(setup,foe,fight,p=>{
             if(memory==null)return;
             p.Deaths=memory.Fights;
@@ -134,8 +144,8 @@ public sealed partial class Visit
     static readonly string[] StoryOrder={"Aldren","Sylvaran","Varkun","Nerath","Azhar","Ylvara","Caelan"};
 
     /// <summary>True when every foe of the practice fight is beaten.</summary>
-    internal bool PracticeWon=>Practice is {Fell:false} && (Map==Place.Riverside?Progress.BankClears==(1<<MillBands)-1:
-        Hero.Fight?.Cleared==true || Map==Place.Country && Progress.SafeRoads.Contains(Progress.Area));
+    internal bool PracticeWon=>Practice is {Fell:false} && !Under && (Map==Place.Riverside?Progress.BankClears==(1<<MillBands)-1:
+        Progress.Returned || Hero.Fight?.Cleared==true || Map==Place.Country && Progress.SafeRoads.Contains(Progress.Area));
     /// <summary>The traveller has walked off without a result.</summary>
     internal bool PracticeLeft(string foe)=>Map==Place.Riverside?Folk==null:Map==Place.Country && Progress.Area!=foe;
 
@@ -151,6 +161,7 @@ public sealed partial class Visit
             new("River:4",PracticeRoom.Small,"Corn dolls",null,5,PracticeRoom.Thirds[..1],0,7,"sword",true),
             new("River:5",PracticeRoom.Small,"Plough horse",null,1,PracticeRoom.Thirds[..1],0,7,"sword",true),
             new("River:6",PracticeRoom.Small,"Mower",null,1,PracticeRoom.Thirds[..1],0,7,"sword",true)};
+        if(HasDepths)list.Add(new("Below",PracticeRoom.Guardians,"The thing below",null,1,new[]{"The walk in","Your reflection","The seven hearts"},7,7,"sword",true));
         foreach(var (id,(site,hall)) in chambers){
             if(hall.Enemy=="")continue;
             var draft=new PracticeFoe(id,"",hall.Enemy,null,1,PracticeRoom.Thirds[..1],1,7,"sword");
@@ -195,7 +206,10 @@ public sealed partial class Visit
         remember?.Invoke(p);
         v.Hero.MaxHearts=v.EarnedHearts;
         v.Hero.ChangeHealth(v.Hero.MaxHearts);
-        if(foe.Id.StartsWith("River:"))v.MeetBand(int.Parse(foe.Id[6..]));
+        if(foe.Id=="Below"){
+            p.Depth=setup.Part;
+            v.Descend();
+        }else if(foe.Id.StartsWith("River:"))v.MeetBand(int.Parse(foe.Id[6..]));
         else if(mill){
             v.Map=Place.Mill;
             int room=int.Parse(foe.Id[5..]),x=room==5?240:124,y=room==5?211:153;

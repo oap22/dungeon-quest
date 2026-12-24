@@ -6,6 +6,7 @@ public partial class Room
     partial void SecretDetails()
     {
         if(visit.Challenge is not SecretTrial)return;
+        if(visit.Challenge is Bout bout){DrawBout(bout);return;}
         string hue=visit.Temple.Door switch{"burrow"=>"a4644b","thorncourt"=>"ad4567","blackwake"=>"2e8876",
             "crucible"=>"d76430","armory"=>"7b88a9","khepra"=>"9369a2",_=>"4798ba"};
         if(visit.Challenge is SecretTrial {Mechanism:true} mechanism){

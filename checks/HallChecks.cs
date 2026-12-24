@@ -291,6 +291,8 @@ static class HallChecks
         int rooms=0;
         foreach(string area in Visit.SecretRooms()){
             var dodge=Visit.Trialled(area,"sword");
+            // The bosses fight in their own way. BoutChecks plays them.
+            if(dodge.Challenge is Bout){rooms++;continue;}
             var trial=(SecretTrial)dodge.Challenge;
             var foes=dodge.Hero.Fight.Foes;
             if(foes.Length==0)continue;

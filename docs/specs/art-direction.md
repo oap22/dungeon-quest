@@ -41,6 +41,13 @@ Owen settled the regular enemies one by one, and those designs win over the rule
 - Chapter III: [coast](../../game/chapters/03/CoastFolk.cs), [desert](../../game/chapters/03/ExpanseFolk.cs), [north](../../game/chapters/03/ReachFolk.cs)
 - Castle: [King's Guard, Binder, Unwritten, Horror](../../game/chapters/05/VeilFolk.cs)
 
+### Hidden dungeon bosses · 2026-12-24
+
+Each boss of a hidden dungeon gets its own body, hall and fight. [Bout.cs](../../game/core/Rules/Bout.cs) holds the shared fight rules and [BoutView.cs](../../game/core/BoutView.cs) the shared drawing. A blow marks its exact ground in amber before it lands. To see one, use `tools/look.sh SAVE.json OUTDIR bout burrow/6 Roll Bow:0.5 After:2`.
+
+- [Rat King](../../game/core/RatKingArt.cs): everything he wears is stolen. The moon behind his throne is a cheese, and the sky in the broken wall has no moon.
+- [Sir Veyron](../../game/core/SirVeyronArt.cs): an old teacher with five weapons and a clean hall. The only wrong thing is the crack in the pale wall. He never looks at it, and the game never explains it.
+
 Hidden dungeons keep the older creatures under their own names. Settled enemies do not grow pink horns later in the game.
 
 ## World framing and motion review
