@@ -26,7 +26,7 @@ if(Environment.GetEnvironmentVariable("QUEST_DESIGN") is {Length:>0} design){Net
 if(Environment.GetEnvironmentVariable("QUEST_ONLY")=="designs"){DesignChecks.Run();return;}
 if(Environment.GetEnvironmentVariable("QUEST_TRAIN") is {Length:>0} weights){BossSchool.Train(weights);return;}
 if(Environment.GetEnvironmentVariable("QUEST_ARENA") is {Length:>0} arena){BossSchool.Arena(BossSchool.Pick(),int.Parse(arena));return;}
-if(Environment.GetEnvironmentVariable("QUEST_BOUTS") is {Length:>0} only){BoutChecks.Run(only=="1"?"":only);return;}
+if(Environment.GetEnvironmentVariable("QUEST_BOUTS") is {Length:>0} only){if(only=="Mudbell"){Visit.Trialled("burrow/6","sword");ToadChecks.Run();return;}BoutChecks.Run(only=="1"?"":only);return;}
 if(Environment.GetEnvironmentVariable("QUEST_START") is {Length:>0} save){
     if(Environment.GetEnvironmentVariable("QUEST_BOSS")=="aldren")MillChecks.WriteStart(save);else HollowChecks.WriteStart(save);
     return;
@@ -42,6 +42,7 @@ SceneryChecks.Run();
 CampaignSaveChecks.Run();
 SecretChecks.Run();
 BoutChecks.Run();
+ToadChecks.Run();
 WealdChecks.Run();
 WitChecks.Run();
 HordeChecks.Run();
@@ -61,6 +62,7 @@ BelowChecks.Run();
 CopyChecks.Run();
 PeaksChecks.Run();
 CoastChecks.Run();
+SoundChecks.Run();
 void Check(bool ok) { if (!ok) throw new Exception("Movement check failed"); }
 for (int i = 0; i < 8; i++)
 {

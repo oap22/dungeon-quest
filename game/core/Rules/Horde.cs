@@ -308,12 +308,13 @@ internal sealed class Horde
     {
         for(int i=0;i<Pack.Count;i++)for(int j=0;j<i;j++){
             var a=Pack[i];var b=Pack[j];
-            if(a.Body.Life<=0 || b.Body.Life<=0 || a.Hidden || b.Hidden || a.Body.Attack>0 || b.Body.Attack>0)continue;
+            if(a.Body.Life<=0 || b.Body.Life<=0 || a.Hidden || b.Hidden || a.Body.Attack>0 && b.Body.Attack>0)continue;
             var gap=a.Body.Enemy-b.Body.Enemy;
             if(gap.Length()>=36)continue;
             var push=Encounter.Unit(gap)*Math.Min(2,36-gap.Length())*.5f;
-            a.Body.Enemy=Step(a.Body.Enemy,a.Body.Enemy+push);
-            b.Body.Enemy=Step(b.Body.Enemy,b.Body.Enemy-push);
+            // One that strikes stands still, and the other makes room, so nobody hides a warning.
+            if(a.Body.Attack<=0)a.Body.Enemy=Step(a.Body.Enemy,a.Body.Enemy+push);
+            if(b.Body.Attack<=0)b.Body.Enemy=Step(b.Body.Enemy,b.Body.Enemy-push);
         }
     }
 
