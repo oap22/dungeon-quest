@@ -32,6 +32,8 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     public int Part {get;private set;}=1;
     internal float LifeLeft=>flesh.Life/Whole;
     public bool Alive=>Now!=Turn.Quiet;
+    /// <summary>He fell a moment ago, and not on an earlier visit.</summary>
+    internal bool Ended {get;private set;}
 
     // ---- The pictures
     internal static readonly Memory[] Wall={Memory.Mother,Memory.Blow,Memory.Armour,Memory.Turn,Memory.Turn,Memory.Red,Memory.Blow,Memory.Child};
@@ -578,7 +580,7 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
         Shut();Drop();
         flesh.Life=0;
         foreach(var a in Ages)a.Body.Life=0;
-        Floor=0;
+        Floor=0;Ended=true;
         Now=Turn.Quiet;
         World.LastChoice();
     }

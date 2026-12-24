@@ -7,7 +7,7 @@ internal sealed partial class RiverPaint
     internal void MemoryRoom(int turn)
     {
         const int foot=global::MemoryRoom.WallFoot;
-        if(turn==0){Boards(foot,View.Bottom);Paper(View.Top,foot,false);Rail(foot);Rug(240,186);}
+        if(turn==0){Boards(foot,View.Bottom);Paper(View.Top,foot,false);Rail(foot);Rug(240,186);NoWall(240,foot);}
         else if(turn==1){
             // The papered wall is the floor now. The boards go up behind it like a cliff.
             Paper(foot,View.Bottom,true);Boards(View.Top,foot);
@@ -37,6 +37,21 @@ internal sealed partial class RiverPaint
         }
         for(int x=L-1;x<=R;x++)for(int y=foot;y<foot+15+(int)(4*Noise(x,3,13));y++)Dim(x,y,y<foot+6?.5:.27);
         for(int y=foot;y<View.Bottom;y++){int reach=9+(y/8*5)%4;for(int k=0;k<reach;k++){Dim(L+k,y,.30);}}
+    }
+    /// <summary>Behind his throne the wall is gone. There is no room on the other side.</summary>
+    void NoWall(int at,int foot)
+    {
+        for(int y=View.Top;y<foot+4;y++){
+            int l=at-45-(int)(Noise(3,y*3,19)*9)+(y/7*5)%4,r=at+45+(int)(Noise(90,y*3,23)*9)-(y/6*7)%4;
+            for(int x=l;x<=r;x++){
+                int e=Math.Min(x-l,r-x);
+                Rect(x,y,1,1,e==0?0x120a16:e<3?0xa88a90:e==3?0x5a4454:e<9?0x140e20:0x07060f);
+            }
+        }
+        // A few lights, very far down.
+        for(int i=0;i<16;i++)Rect(at-34+i*37%69,foot-6-i*i*13%84,1,1,i%3==0?0x8a78b8:0x3f3a5c);
+        // The floor ends here, in broken boards.
+        for(int x=at-47;x<=at+47;x++){int n=3+(x*7+90)%5;Rect(x,foot+3,1,n,0x07060f);Rect(x,foot+3+n,1,1,0x9a7068);}
     }
     void Boards(int from,int to)
     {
