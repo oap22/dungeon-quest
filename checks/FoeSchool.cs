@@ -71,8 +71,11 @@ static class FoeSchool
     };
     static FoeSchool()
     {
-        foreach(var (name,make) in HordeChecks.Kinds)if(make().Choices.Length>1)Rooms[name]=p=>HordeChecks.Yard(p,make()).Visit;
+        // The three jobs of the Mad Sailors share one net. The others fight alone.
+        Rooms["Mad Sailor"]=p=>HordeChecks.Yard(p,new MadSailor(200,95,2.5f,MadSailor.Part.Cutlass),new MadSailor(240,80,2.5f,MadSailor.Part.Hook),new MadSailor(290,95,2.5f,MadSailor.Part.Net)).Visit;
+        foreach(var (name,make) in HordeChecks.Kinds)if(!name.StartsWith("Mad Sailor") && make().Choices.Length>1)Rooms[name]=p=>HordeChecks.Yard(p,make()).Visit;
         // One of these falls too fast to teach anything, so they come in a group.
+        Rooms["Scarab"]=p=>HordeChecks.Yard(p,new Scraper(200,95,1),new Scraper(240,80,1),new Scraper(290,95,1)).Visit;
         Rooms["Hollow Star"]=p=>HordeChecks.Yard(p,new HollowStar(200,95,3),new HollowStar(290,95,3)).Visit;
     }
     static readonly ConcurrentDictionary<string,string> saves=new();
