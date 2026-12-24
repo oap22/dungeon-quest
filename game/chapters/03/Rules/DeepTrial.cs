@@ -26,8 +26,6 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
     internal const float GraspWarning=1.45f,GraspStep=50,GraspCorner=38;
     /// <summary>The arms need this long to get back from there to the chest.</summary>
     internal const float DragSeconds=.4f;
-    /// <summary>After arms that closed on nothing he lies open for longer, and the score of that choice goes down.</summary>
-    internal const float EmptySeconds=.4f,EmptyScore=.2f;
     /// <summary>A step this small is forgiven while the breath is held.</summary>
     internal const float Slip=6;
     const float HookSpeed=620;
@@ -545,15 +543,14 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
         if(!down){
             bool hit=grip.Covers(hero.Feet);
             if(hit){Hit(hero.Feet+new Vector2(0,-12));harmed=true;}
-            else spent+=EmptySeconds;
             float off=hero.Feet.X-Anchor.X;
             if(MathF.Abs(off)>8)Mind.Note(Habit.StepSide,off/24);
             Mind.Result(grip.Gap,hit?1:0);
-            Mind.Result(grip.Try,hit?1:-EmptyScore);
+            Mind.Result(grip.Try,hit?1:0);
             foreach(var arm in Whole6)arm.Pose=Pose.Down;
         }
         if(grip.Time>-DragSeconds)return;
-        // The chest needs its breath out. He presses, as after every breath, and it is the same chance as always. After a miss it is a better one.
+        // The chest needs its breath out. He presses, as after every breath, and it is the same chance as always.
         foreach(var arm in Whole6)Settle(arm);
         Grip=null;
         LetGo(spent);
