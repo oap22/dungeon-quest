@@ -12,7 +12,7 @@ public sealed partial class Visit
     // Feet stop below the lowest stones.
     internal const int SlideFoot=156;
     internal static readonly Vector2 Oak=new(520,320),HollowTree=new(56,290),Stair=new(322,216);
-    static readonly Dictionary<(string Area,bool Shut),Block[]> solids=new();
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Area,bool Shut),Block[]> solids=new();
     static readonly Block[] nothing=Array.Empty<Block>();
     District standing;
     internal District Current {

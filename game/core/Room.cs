@@ -58,6 +58,7 @@ public partial class Room : SatchelScreen
             }catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
             return;
         }
+        if(OS.GetEnvironment("QUEST_PLAYTEST") is {Length:>0} folder){OpenPlaytest(folder);return;}
         ReadSettings();
         OpenTitle();
     }
@@ -143,11 +144,13 @@ public partial class Room : SatchelScreen
         V aim=pads.Count==0?V.Zero:new(Input.GetJoyAxis(pads[0],JoyAxis.RightX),Input.GetJoyAxis(pads[0],JoyAxis.RightY));
         visit.Hero.SpecialHeld=Input.IsKeyPressed(Key.R) || pads.Count>0 && Input.IsJoyButtonPressed(pads[0],JoyButton.Y);
         PageDialogue();
+        float hearts=visit.Hero.Hearts;
         StepPlayer(dt,move,aim);
+        WatchBout(dt,hearts);
         select=0;talk=false;
         clock+=dt;
         morningClock=visit.Progress.Farewell==5?morningClock+dt:0;
-        Checkpoint(dt);
+        if(playtest==null)Checkpoint(dt);
         Score();Weather(dt);
         Render(); screen.Update(frame.Image);
     }

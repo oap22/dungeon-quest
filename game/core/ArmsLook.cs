@@ -5,7 +5,7 @@ using V=System.Numerics.Vector2;
 
 public partial class Room
 {
-    static readonly string[] Arms={"sword","rusty-sword","axe","hammer","trident","crescent","winter","saber","rapier",
+    static readonly string[] Arms={"sword","briar","rusty-sword","axe","hammer","trident","crescent","winter","saber","rapier",
         "thornlash","maul","fang","sting","starfall","dawnbringer"};
 
     // QUEST_LOOK="outdir arms" draws every weapon through the live pose code in eight directions.
