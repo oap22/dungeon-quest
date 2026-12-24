@@ -19,6 +19,7 @@ using V=System.Numerics.Vector2;
 // QUEST_LOOK_SAVE names the save that supplies story progress.
 public partial class Room
 {
+    partial void HollowLook(string folder,string[] words);
     partial void BriarLook(string folder,string save);
     partial void LookBelow(string directory,bool film);
     void Look(string request)
@@ -26,6 +27,8 @@ public partial class Room
         var words=request.Split(' ',StringSplitOptions.RemoveEmptyEntries);
         string save=File.ReadAllText(OS.GetEnvironment("QUEST_LOOK_SAVE"));
         if(words[1]=="roster"){visit=Visit.Resume(save);Roster(words[0]);GetTree().Quit();return;}
+        if(words[1]=="hollow"){HollowLook(words[0],words[2..]);GetTree().Quit();return;}
+        if(words[1] is "aldren" or "aldrenfilm"){AldrenLook(words[0],save,words[2..]);GetTree().Quit();return;}
         if(words[1]=="briar"){BriarLook(words[0],save);GetTree().Quit();return;}
         if(words[1] is "below" or "belowfilm"){LookBelow(words[0],words[1]=="belowfilm");GetTree().Quit();return;}
         if(words[1]=="wardrobe"){Wardrobe(words[0]);GetTree().Quit();return;}

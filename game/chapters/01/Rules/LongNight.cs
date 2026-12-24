@@ -172,7 +172,7 @@ public sealed partial class Visit
             if(i<6){
                 DreamFocus|=1<<i;
                 DreamWords=Progress.Victories[i] switch{
-                    "Aldren"=>"Hollow grain spills between the antlers.",
+                    "Aldren"=>"Hollow grain spills between long fingers.",
                     "Sylvaran"=>"A green shoot curls around a broken root.",
                     "Varkun"=>"Rain hisses against a glass scale.",
                     "Nerath"=>"The sea rises and falls in a shell.",
