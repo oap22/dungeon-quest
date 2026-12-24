@@ -20,8 +20,6 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
     internal const float FillSeconds=.9f,SilenceSeconds=.7f;
     internal const float OutSeconds=2.8f,LateOutSeconds=2.6f;
     static readonly float[] even={1.5f,1.8f,2.15f,2.5f},uneven={.9f,1.6f,2.3f,3};
-    /// <summary>A long breath that nobody disturbs costs him: his arms lie open for longer, and the score of that choice goes down.</summary>
-    internal const float TiredSeconds=.5f,TiredScore=.25f;
     /// <summary>A step this small is forgiven while the breath is held.</summary>
     internal const float Slip=6;
     const float HookSpeed=620;
@@ -453,10 +451,9 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
         }else if(-Time<hold)return;
         lastHold=hold;
         Mind.Note(Habit.Waits,moved?-1:1);
-        float tired=moved?0:hold-uneven[0];
-        Mind.Result(length,moved?1:-TiredScore*tired);length=null;
+        Mind.Result(length,moved?1:0);length=null;
         // The breath comes out. All the arms that are left must press.
-        Begin(Turn.Out,(Late?LateOutSeconds:OutSeconds)+TiredSeconds*tired);
+        Begin(Turn.Out,Late?LateOutSeconds:OutSeconds);
         foreach(var arm in Whole6){Settle(arm);if(Part==2)Expose(arm);}
         if(Part==3)OpenFace(true);
     }
