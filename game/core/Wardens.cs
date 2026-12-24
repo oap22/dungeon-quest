@@ -5,9 +5,9 @@ public partial class Room
 {
     // A secret site borrows the closest species of the region. The armory keeps its armoured wardens.
     static string Kin(string enemy)=>enemy switch{
-        "Rat" or "Badger"=>"Rat","Beetle" or "Scarab"=>"Beetle","Mushroom"=>"Sporecap","Thorn" or "Vine"=>"Rootling",
-        "Bloom"=>"Spitter","Slime"=>"Slime","Spider"=>"Spider","Skeleton"=>"Sailor","Ghost"=>"Sand Wraith","Crab"=>"Brineclaw",
-        "Snake" or "Centipede"=>"Snake","Shard" or "Elemental"=>"Frostling","Wisp"=>"Wisp","Drowned Sailor"=>"Tidebound","Butterfly"=>"Pale Wing","Hammer"=>"Stonebound",
+        "Rat" or "Badger"=>"Rat","Beetle" or "Scarab"=>"Cave Beetle","Mushroom"=>"Toadstool","Thorn" or "Vine"=>"Thornling",
+        "Bloom"=>"Bloom","Slime"=>"Ember Slime","Spider"=>"Spider","Skeleton"=>"Drowned Deckhand","Ghost"=>"Shade","Crab"=>"Brineclaw",
+        "Snake" or "Centipede"=>"Snake","Shard" or "Elemental"=>"Frostling","Wisp"=>"Lantern Wisp","Drowned Sailor"=>"Tidebound","Butterfly"=>"Pale Wing","Hammer"=>"Stonebound",
         "Rat King" or "Rosethorn" or "Iron Colossus" or "Silas Blackwake" or "Scorpion" or "Khepra" or "Astraea"=>enemy,_=>""};
     /// <summary>Draw an armoured warden, or the regional creature of a secret chamber.</summary>
     /// <remarks>Coordinates are ground contact points.</remarks>
@@ -22,7 +22,7 @@ public partial class Room
         if(foe!=null && foe!=visit.Hero.Fight.Foes[0])name=name switch{"Rat King"=>"Rat","Khepra"=>"Scorpion","Astraea"=>"Spider",_=>name};
         if(foe==null){Pedestal(name,pose,side,x,y,0,flash);return;}
         if(visit.Challenge is SecretTrial && !thrust)pose=Pose.At(clock+x*.01f,foe.Attack>SecretTrial.Impact?Math.Clamp((SecretTrial.Windup-foe.Attack)/(SecretTrial.Windup-SecretTrial.Impact),.05f,1):0,0);
-        Beast(name,foe,pose,side,name=="Wisp"?6:name=="Pale Wing"?14:0,visit.Challenge is SecretTrial);
+        Beast(name,foe,pose,side,name=="Lantern Wisp"?6:name=="Pale Wing"?14:0,visit.Challenge is SecretTrial);
     }
     static string Warden(string hue,bool crown)
     {

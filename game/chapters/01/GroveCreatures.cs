@@ -8,6 +8,10 @@ static partial class Bestiary
     static void Grove()
     {
         Add("Doorkeeper",112,116,30,Doorkeeper);
+        Add("Rootling",84,76,11,Visitor);
+        Add("Gloamwing",92,92,12,HuskWing);
+        Add("Riverwing",92,92,8,(c,p)=>{c.Scale=.62f;HuskWing(c,p);});
+        Add("Strawman",100,92,13,Strawman);
         Add("Aldren",164,136,30,(c,p)=>Deer(c,p,false));
         Add("Aldren Free",164,136,30,(c,p)=>Deer(c,p,true));
     }
