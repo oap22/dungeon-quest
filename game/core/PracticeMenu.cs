@@ -63,14 +63,14 @@ public partial class Room
     // What the menu offers for this foe.
     PracticeFoe Rival=>PracticeRoom.Find(setup.Foe);
     BrainFile[] Trained=>Rival.Net is {} net?models.Where(m=>m.Enemy==net.Name && m.Inputs==net.Inputs && m.Outputs==net.Outputs).ToArray():Array.Empty<BrainFile>();
-    BrainFile Chosen=>Trained.FirstOrDefault(m=>m.Name==setup.Model);
-    BrainFile.Level Grade=>Chosen?.Levels.FirstOrDefault(l=>l.Name==setup.Level);
-    string[] Grades=>new[]{PracticeRoom.Untrained}.Concat(Chosen?.Levels.Select(l=>l.Name) ?? new[]{"Full"}).ToArray();
+    BrainFile Picked=>Trained.FirstOrDefault(m=>m.Name==setup.Model);
+    BrainFile.Level Grade=>Picked?.Levels.FirstOrDefault(l=>l.Name==setup.Level);
+    string[] Grades=>new[]{PracticeRoom.Untrained}.Concat(Picked?.Levels.Select(l=>l.Name) ?? new[]{"Full"}).ToArray();
     /// <summary>A file may have gone since the last visit.</summary>
     PracticeSetup Known(PracticeSetup s)
     {
         setup=s;
-        if(Chosen==null)setup=setup with {Model=PracticeRoom.GameNet};
+        if(Picked==null)setup=setup with {Model=PracticeRoom.GameNet};
         if(!Grades.Contains(setup.Level))setup=setup with {Level=Grades[^1]};
         return setup;
     }
@@ -138,7 +138,7 @@ public partial class Room
                 break;
         }
         choosing=halted=false;
-        attack=talk=attackDown=guardDown=false;verdict="";
+        attack=talk=false;verdict="";
     }
     void Keep()
     {
@@ -147,9 +147,9 @@ public partial class Room
     }
 
     /// <summary>True when the menu, or the key that opens it, has used the input.</summary>
-    bool PracticeInput(InputEvent e)
+    bool PracticeInput(InputEvent e,Bind hit)
     {
-        bool menu=Button(e,JoyButton.Start,Key.Escape) || e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.I};
+        bool menu=hit==On(Key.Escape) || buttons.Has(Deed.Pack,hit) || buttons.Has(Deed.Map,hit);
         if(!choosing){
             if(!menu)return false;
             // The last blow has landed. The result comes by itself.
@@ -179,12 +179,12 @@ public partial class Room
         }
         if(e is InputEventMouse mouse){
             var at=Pointer(mouse);
-            int hit=(at.Y-PickTop+3)/PickStep;
-            if(at.X<PickLeft-8 || at.X>PickLeft+PickWide || at.Y<PickTop-3 || hit>=rows.Count)return true;
-            pickRow=hit;
+            int line=(at.Y-PickTop+3)/PickStep;
+            if(at.X<PickLeft-8 || at.X>PickLeft+PickWide || at.Y<PickTop-3 || line>=rows.Count)return true;
+            pickRow=line;
             if(mouse is not InputEventMouseButton{Pressed:true} click || click.ButtonIndex is not (MouseButton.Left or MouseButton.Right))return true;
-            if(rows[hit]>=Pick.Fight)Choose(rows[hit]);
-            else Change(rows[hit],click.ButtonIndex==MouseButton.Left?1:-1);
+            if(rows[line]>=Pick.Fight)Choose(rows[line]);
+            else Change(rows[line],click.ButtonIndex==MouseButton.Left?1:-1);
             return true;
         }
         if(down!=0)pickRow=(pickRow+down+rows.Count)%rows.Count;
@@ -281,10 +281,10 @@ public partial class Room
         if(modelTrouble!="")Say(modelTrouble);
         if(Rival.Net!=null){
             if(setup.Level==PracticeRoom.Untrained)Say("It has learned nothing. Compare the others with this one.");
-            else if(Chosen!=null)Say(Chosen.About+(Grade?.HitsPerMinute is {} pace?$" {pace:F1} hits a minute in training.":""));
+            else if(Picked!=null)Say(Picked.About+(Grade?.HitsPerMinute is {} pace?$" {pace:F1} hits a minute in training.":""));
             else Say(Rival.Net.About);
         }
-        Label(keys?"Arrows: change   E: fight   Esc: menu":"D-pad: change   A: fight   Start: menu",PickLeft,View.Bottom-16,"faint");
+        Label(keys?"Arrows: change   Enter: fight   Esc: back":$"D-pad: change   A: fight   {ButtonFor(Deed.Pack)}: back",PickLeft,View.Bottom-16,"faint");
         // The last fights with this foe, the newest on top, to compare two models.
         var past=bouts.Where(b=>b.Foe==setup.Foe).Take(5).Select(b=>b.Text).ToArray();
         for(int i=0;i<past.Length;i++){

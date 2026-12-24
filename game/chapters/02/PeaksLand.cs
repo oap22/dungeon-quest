@@ -99,6 +99,7 @@ public partial class Room
         }
         foreach(var thing in Visit.Oddments)if(thing.Area==area && !visit.Holds(thing.Name))
             stand((int)thing.At.Y,()=>Oddity(thing.Name,(int)thing.At.X-cx,(int)thing.At.Y-cy));
+        FarStands(area,stand);
         if(area=="ironhaven")stand(214,()=>LampHooks(748-cx,214-cy));
         if(area!="mines")return;
         for(int i=0;i<4;i++){
@@ -135,10 +136,13 @@ public partial class Room
             if(i<12)Box(a-1,y-11,3,1,"d8c8a4");
         }
     }
+    partial void FarStands(string area,Action<int,Action> stand);
+    partial void FarOddity(string name,int x,int y);
     void Oddity(string name,int x,int y)
     {
         float beat=Beat();
         switch(name){
+            default:FarOddity(name,x,y);break;
             case Visit.WarmStone:
                 frame.Contact(x,y,7,3,.5f);
                 Oval(x,y-3,7,5,"241820");Oval(x,y-4,6,4,"6e4a48");Oval(x-1,y-5,4,2,beat>.35f?"ff8a5a":"a0605a");Box(x-3,y-6,3,1,"ffd0a8");

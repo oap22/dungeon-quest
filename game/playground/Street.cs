@@ -87,6 +87,7 @@ public partial class Street : SatchelScreen
     }
     public override void _Input(InputEvent e)
     {
+        WatchDevice(e);
         if (e is InputEventJoypadMotion { Axis: JoyAxis.TriggerLeft } guard)
         {
             guardDown = TriggerDown(guard.AxisValue, guardDown);

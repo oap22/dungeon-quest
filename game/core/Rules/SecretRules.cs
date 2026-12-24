@@ -114,10 +114,10 @@ public sealed partial class Visit
             if(test.Challenge is Bout bout?bout.Moves==0:foe.Attack<=0)throw new InvalidDataException("Secret boss action cycle did not advance");
             var rewardTest=new Visit();rewardTest.Map=Place.Country;rewardTest.Progress.Area=final;
             rewardTest.Progress.Visited.Add(final);rewardTest.Progress.Clears.Add(final);rewardTest.EnterHall();
-            for(int slot=0;slot<Inventory.BagSize;slot++)rewardTest.Gear.Slots[slot]="bread";
+            for(int i=0;i<Inventory.BagSize;i++)rewardTest.Gear.Add("bread");
             rewardTest.Collect();
-            if(!rewardTest.Progress.Taken.Contains(door+":"+site.Rooms[^1].Object) || !rewardTest.Progress.Chest.Contains(site.Rooms[^1].Gear))
-                throw new InvalidDataException("Secret reward full-pack fallback failed: "+door);
+            if(!rewardTest.Progress.Taken.Contains(door+":"+site.Rooms[^1].Object) || !rewardTest.Gear.Has(site.Rooms[^1].Gear))
+                throw new InvalidDataException("A full pack lost a secret reward: "+door);
         }
         if(SecretDoors.All(sites.ContainsKey)){
             foreach(var door in SecretDoors){

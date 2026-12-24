@@ -62,15 +62,21 @@ static class CampaignSaveChecks
         legacy["X"]=240;
         legacy["Y"]=254;
         var inn=Visit.Resume(legacy.ToJsonString());
-        Require(inn.Gear.Equip(20) && inn.Deposit(0) && inn.Armed,"stored loan");
+        // An older save can hold the loan in the inn chest. It moves to the pack once.
+        var stored=JsonNode.Parse(inn.Save());
+        stored["Items"][Inventory.WeaponSlot]=null;
+        stored["Progress"]["Chest"]=new JsonArray("rusty-sword");
+        inn=Visit.Resume(stored.ToJsonString());
+        Require(inn.Armed && inn.Progress.Chest.Count==0 && inn.Gear.Count("rusty-sword")==1 && inn.Gear.Item(20)=="","stored loan moves to the pack");
         inn=Visit.Resume(inn.Save());
-        Require(inn.Armed && inn.Progress.Chest.Single()=="rusty-sword","stored loan reload");
-        Array.Fill(inn.Gear.Slots,"bread",0,Inventory.BagSize);
-        Require(!inn.Withdraw(0) && inn.Progress.Chest.Count==1,"full bag lost stored loan");
-        inn.Gear.Slots[9]=null;
-        Require(inn.Withdraw(0) && inn.Gear.Item(9)=="rusty-sword" && !inn.Withdraw(0),"retrieve once");
+        Require(inn.Armed && inn.Progress.Chest.Count==0 && inn.Gear.Count("rusty-sword")==1,"stored loan reload");
+        stored["Progress"]["Chest"]=new JsonArray("rusty-sword","rusty-sword");
+        try{Visit.Resume(stored.ToJsonString());throw new Exception("two loans");}
+        catch(InvalidDataException){}
+        // A chest that held more than twenty things would not fit the old bag.
+        for(int i=0;i<30;i++)inn.Gear.Add("bread");
+        Require(inn.Gear.Valid() && inn.Gear.Count("bread")==30 && inn.Gear.Equip(inn.Gear.Find("rusty-sword")) && inn.Gear.Item(20)=="rusty-sword","the pack grows");
         var v=Visit.Resume(Gallery);
-        Require(!v.Deposit(0) && !v.Withdraw(0),"remote chest");
         v.Hero.EnterEncounter(null,Vector2.Zero,0);
         v.Mill.Restore(new(1,337,145,111,72,false));
         Array.Fill(v.Gear.Slots,"bread",0,Inventory.BagSize);

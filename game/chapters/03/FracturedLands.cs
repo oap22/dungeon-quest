@@ -6,11 +6,14 @@ public partial class FracturedLands : BeyondTheRiver
 {
     /// <summary>Open water where the sea may sparkle. Empty inland.</summary>
     internal Vector2I[] Glints=Array.Empty<Vector2I>();
+    /// <summary>The Flooded Quarter with the sea in its street.</summary>
+    internal Image Risen;
     internal override Image Terrain(Visit visit,Image tree,Image meadow)
     {
-        var land=new ThirdLandscape(visit.Progress.Area,visit.Current);
+        var land=new ThirdLandscape(visit.Progress.Area,visit.Current,!visit.SeaStill);
         var image=land.Paint();
         Glints=land.Glints.ToArray();
+        Risen?.Dispose();Risen=land.Risen;
         return image;
     }
 }
@@ -23,7 +26,7 @@ internal sealed partial class ThirdLandscape
     readonly Random rng;
     readonly string area;
     readonly Visit.District land;
-    readonly bool sea,sand,cross,quay,ice,paved;
+    readonly bool sea,dry,sand,cross,quay,ice,paved;
     readonly string[] soil,rock;
     readonly float[] broad,mid,fine,edge=new float[W*H];
     readonly byte[] level=new byte[W*H];
@@ -35,19 +38,20 @@ internal sealed partial class ThirdLandscape
     // The ground above a secret hall belongs to the region around it.
     internal static string Region(string area)=>area switch{
         "blackwake"=>"graveyard","khepra"=>"glassdunes","crystalabyss"=>"caverns",_=>area};
-    internal ThirdLandscape(string area,Visit.District land)
+    internal ThirdLandscape(string area,Visit.District land,bool away)
     {
         int seed=17;
         foreach(char c in area)seed=unchecked(seed*31+c);
         this.area=area=Region(area);this.land=land;
         sea=area is "saltroad" or "shoals" or "quarter" or "graveyard" or "salthaven" or "undertow";
+        dry=sea && away;
         sand=area is "caravan" or "glassdunes" or "sunhaven" or "tomb";
         cross=area=="junction";
         quay=area is "salthaven" or "quarter" or "graveyard";
         ice=area is "watch" or "caverns";
         paved=land.Settlement || sea || cross || area is "glacier" or "tomb";
         // Dark to light. The light comes from the upper left.
-        soil=(sea?"0c2740 0f2e47 13374f 184459 215a68 3a8086":
+        soil=(dry?"2d2d37 403f44 565250 6c665d 857c6c a0947d":sea?"0c2740 0f2e47 13374f 184459 215a68 3a8086":
             sand?"74383a 88433a 9c513c b06140 c47748 dc985c":
             cross?"1d3639 27443f 325247 41644c 577955 7f965e":
             "2d4362 385173 446183 557596 7291ad 9dbacd").Split(' ');
@@ -102,7 +106,7 @@ internal sealed partial class ThirdLandscape
     float Edge(int x,int y)=>edge[Math.Clamp(y,0,H-1)*W+Math.Clamp(x,0,W-1)];
     int Level(int x,int y)=>level[Math.Clamp(y,0,H-1)*W+Math.Clamp(x,0,W-1)];
 
-    void B(int x,int y,int w,int h,string color)=>canvas.FillRect(new(x,y,w,h),Canvas.Ink(color));
+    void B(int x,int y,int w,int h,string color)=>canvas.FillRect(new(x,y,w,h),Canvas.Ink(dry?Dried(color):color));
     void E(int x,int y,int w,int h,string color)
     {
         for(int i=-h;i<=h;i++){
@@ -147,11 +151,16 @@ internal sealed partial class ThirdLandscape
         Ground();
         Raise(1);Raise(2);
         Road();
+        var bare=dry && area=="quarter"?(Image)canvas.Image.Duplicate():null;
+        if(dry)Seabed();
         Scatter();
         Landmarks();
+        if(dry && area=="undertow")Arms();
         props.Sort((a,b)=>a.Y.CompareTo(b.Y));
         foreach(var prop in props)prop.Draw();
+        if(bare!=null)Built=(Image)canvas.Image.Duplicate();
         foreach(var (x,y,r) in lights)canvas.Glow(x,y,r,r*3/4,Canvas.Ink(pale?"ff8b3c":"ffb060"),pale?.27f:.42f);
+        if(bare!=null){Flood(bare);bare.Dispose();}
         return canvas.Image;
     }
 
@@ -214,7 +223,7 @@ internal sealed partial class ThirdLandscape
             }else if(sea){
                 if(!lit || level[i]>0)continue;
                 B(x,y,w,1,soil[4]);B(x+w/3,y-1,w/3,1,n%4==0?"64a7a5":soil[4]);
-                if(edge[i]>30 && level[i]==0 && n%3==0)Glints.Add(new(x,y));
+                if(!dry && edge[i]>30 && level[i]==0 && n%3==0)Glints.Add(new(x,y));
             }else if(lit){
                 B(x,y,w,1,soil[4]);
                 if(n%3==0)B(x+2,y-1,w/2,1,soil[5]);

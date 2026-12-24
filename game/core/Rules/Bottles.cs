@@ -11,14 +11,26 @@ public sealed partial class Visit
         if(Locked || Hero.Hearts<=0 || Hero.Hearts>=Hero.MaxHearts)return;
         // A small wound takes bread. Keep the potion for a deep one.
         if((!Potion || Hero.MaxHearts-Hero.Hearts<=1) && Eat() || !Potion)return;
+        Swallow();
+    }
+    /// <summary>The player picks this food or potion in the pack.</summary>
+    internal bool Consume(string id)
+    {
+        if(Locked || Hero.Hearts<=0 || Hero.Hearts>=Hero.MaxHearts)return false;
+        if(id=="bread")return Eat();
+        return id=="potion" && Potion && Swallow();
+    }
+    bool Swallow()
+    {
         float before=Hero.Hearts;
         Hero.Heal(Gear,2);
-        if(Hero.Hearts==before)return;
+        if(Hero.Hearts==before)return false;
         if(Folk!=null)Learn(Habit.Heals,before/Hero.MaxHearts*2-1);
         Progress.Health=Hero.Hearts;
         if(Progress.ExtraFills>0)Progress.ExtraFills--;
         else Potion=false;
         Progress.Drunk++;
+        return true;
     }
 
     void Elowen()
@@ -43,9 +55,9 @@ public sealed partial class Visit
             if(Coins<1)answer="Come back when you have a coin.";
             else if(buy){Progress.ElowenBottle=true;Coins--;}
             else if(Filled>=Bottles)answer="They're full already.";
-            else if(!Pack("potion"))answer="No space in your pack.";
             else{
                 Coins--;
+                Pack("potion");
                 if(Potion)Progress.ExtraFills++;
                 Potion=true;
             }
