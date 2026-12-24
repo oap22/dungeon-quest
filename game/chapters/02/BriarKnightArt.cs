@@ -235,12 +235,14 @@ public partial class Room
             }
         }
     }
+    float briarFell=-1;
     /// <summary>What stays when he falls: a helmet full of rings.</summary>
     void BriarHusk(Foe foe)
     {
         int side=foe.Enemy.X<=240?1:-1,x=(int)foe.Enemy.X-cx,y=(int)foe.Enemy.Y-cy;
-        lastSeen.Remove(foe);
-        Pedestal("Briar Knight",new(0,Bestiary.Emptied+3),side,x,y,0,foe.Flash>.09f);
+        // The fight no longer counts down his flash, so the drawing does.
+        if(lastSeen.Remove(foe))briarFell=clock;
+        Pedestal("Briar Knight",new(0,Bestiary.Emptied+3),side,x,y,0,clock-briarFell is >=0 and <.1f);
         for(int i=0;i<7;i++){
             float fall=(clock*.13f+i*.143f)%1;
             Box(x-34+i*41%68+(int)(5*MathF.Sin(clock*1.6f+i)),y-70+(int)(fall*70),2,1,i%3==0?"c85a40":"b0842f");
