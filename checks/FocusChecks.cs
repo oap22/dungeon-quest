@@ -70,6 +70,11 @@ static class FocusChecks
         room.Hero.Fight.Foes[1].Below=true;Step(room,true);Need(Marked(room.Hero)==2,"under the ground");
         room.Hero.Fight.Unnoticed=_=>true;Step(room,true);Need(room.Hero.Mark==null,"given away");
         room=Room("sword",true,new Vector2(StreetRun.MarkRange+9,0));Step(room,true);Need(room.Hero.Mark==null,"too far");
+        // Bosses aim at the feet of a traveller who stands still. A walk with a mark counts as a walk, and a turn does not.
+        room=Room("sword",true,new Vector2(60,0),new Vector2(-60,0));
+        Step(room,true,default,default,30);Step(room,true,default,-Vector2.UnitX,3);
+        Need(Marked(room.Hero)==1 && room.Hero.Facing==4 && room.Hero.Idle>.4f,"a turn on the spot is not a step");
+        Step(room,true,Vector2.UnitY,default,20);Need(room.Hero.Mark!=null && room.Hero.Idle==0,"a walk with a mark");
         // The setting turns it off, and the guard works as before.
         room=Room("sword",false,new Vector2(0,60));
         Step(room,true);Need(room.Hero.Mark==null && room.Hero.Facing==0 && room.Hero.Guarding(room.Gear),"off");

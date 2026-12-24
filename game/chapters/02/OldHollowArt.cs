@@ -13,7 +13,8 @@ static partial class Bestiary
         bool beaten=p.Rank==3;
         float sway=p.Step,turn=p.Lift,open=p.Rank==0?0:p.Rank==1?.45f:1;
         float wind=p.Wind-.8f*p.Hit,bow=beaten?1:0;
-        int Grown(float u,float v)=>(int)MathF.Floor(v*5+MathF.Sin(u*7+v*2)*.9f+40)%3==0?-1:0;
+        int Grown(float u,float v)=>Ridges(u,v);
+        var hooks=new List<(float X,float Y,bool Far)>();
         int Shaded(float u,float v)=>Grown(u,v)-1;
         // A bare branch that kinks at every joint. Twigs leave on alternate sides.
         void Branch(float x,float y,float angle,float length,float thick,float bend,float beat,bool far,int twigs)
@@ -33,6 +34,8 @@ static partial class Bestiary
             }
             foreach(var fork in forks)fork();
             c.Tube(far?TrunkFar:Trunk,far?Shaded:Grown,line);
+            Moss(c,line,(int)(length+thick*3),far);
+            if(thick>4)foreach(int i in new[]{3,5})hooks.Add((line[i*3],line[i*3+1]+line[i*3+2]*.6f,far));
         }
         float lift=.12f*wind-.16f*bow;
         Branch(-8,-88,-2.35f-lift,74,6,-.1f,sway,true,2);
@@ -41,6 +44,13 @@ static partial class Bestiary
         Branch(24,-84,-.38f+lift,116,8,-.1f,sway,false,2);
         Branch(0,-98,-1.75f,42,4.5f,.4f,sway+1,false,1);
 
+        // What it has carved hangs in the branches. They all turn the same way.
+        int number=0;
+        foreach(var (x,y,far) in hooks){
+            number++;
+            if(Math.Abs(x)<30||y<-128)continue;
+            Puppet(c,x,y,far?8+number%3*3:9+number*5%11,(number%2==0?sway:turn)*(far?.7f:1.2f),number,far);
+        }
         // Roots grip the ground on both sides.
         for(int d=-1;d<=1;d+=2)for(int i=3;i>=0;i--)
             c.Tube(i>1?TrunkFar:Trunk,i>1?Shaded:Grown,d*(12+i*3),-16-i,9-i,d*(30+i*9),-9-i*2.4f,6.4f-i*.7f,d*(48+i*13),-7+i%2*3-i*1.6f,3.6f,d*(62+i*17),-1-i*3+i%2*4,1);
@@ -59,6 +69,10 @@ static partial class Bestiary
         c.Ball(-26,-44,7,10,Trunk,.2f,Grown);c.Ball(17,-66,6,8,Trunk,-.3f,Grown);
         c.Soft=false;
 
+        BarkFace(c,-25,-47,0);BarkFace(c,18,-66,1);BarkFace(c,23,-34,2);
+        // Pale shelves of fungus, and moss between the roots.
+        foreach(var (x,y,w) in new[]{(-29f,-27f,6f),(-31f,-22f,4.4f),(27f,-22f,5f),(-23f,-68f,4.4f),(-24f,-64f,3f)}){c.Ball(x,y,w,2.8f,"3a2c34 5e4a4c 8a6c5c b89670 dcc090",0,(u,v)=>v>.05f?-2:(int)((u+2)*5)%3==0?1:0,.45f);}
+        for(int i=0;i<26;i++){float x=-64+i*5.1f+MathF.Sin(i*2.7f)*3,y=-4+MathF.Sin(i*1.9f)*3-MathF.Max(0,16-Math.Abs(x)*.35f)*.2f;if(Math.Abs(x+5)<18)continue;c.Dot(x,y,3,1,i%3==0?"a4ac62":"6f7c3e");c.Dot(x+1,y+1,2,1,"55602f");}
         // The door. It is the shape of a doorway in Willowbrook, cut into living wood.
         const float mid=-5,foot=-5,top=-62;
         float Half(float t)=>16.5f*(t>.62f?MathF.Sqrt(Math.Max(0,1-(t-.62f)*(t-.62f)/.1444f)):1);
@@ -98,6 +112,8 @@ static partial class Bestiary
             c.Ball(x,y,w,h,"07040c 0a0610 0f0914 160d1b 24161f",.12f);
         }
         Hole(ex-6,ey+1,2.6f,beaten?1.4f:5.4f);Hole(ex+9,ey+2,2.1f,beaten?1.2f:4.8f);
+        // Deep in the dark there are lights, as there are in the tear below.
+        if(!beaten)for(int i=0;i<6;i++){bool one=i<3;float a=i*2.1f+.5f;if((p.Frame+i*3)%8<3)continue;c.Dot(ex+(one?-6:9)+MathF.Cos(a)*1.2f,ey+(one?1:2)+MathF.Sin(a)*3.4f,1,1,i%3==0?"8d86c8":"4e4878");}
         if(p.Wind>0||p.Hit>0){c.Dot(ex-6,ey+3,1,2,"fff3c8");c.Dot(ex+9,ey+4,1,2,"fff3c8");}
         // Heavy brows slope down at the outer ends. It has been sad for a very long time.
         c.Tube(Trunk,Grown,ex-13,ey-2,1.4f,ex-7,ey-7,2.4f,ex-1,ey-9,2);c.Tube(Trunk,Grown,ex+5,ey-8,1.8f,ex+10,ey-6,2.1f,ex+15,ey-1,1.1f);
@@ -110,6 +126,10 @@ static partial class Bestiary
             float y=ey+11.5f+i*(3.6f+gape*.5f),skew=i==1?-1.5f:1;
             c.Line(ex-6,y+skew,ex+8,y-skew,"9a643f");c.Dot(ex-7,y+skew-1,2,2,"331d27");c.Dot(ex+8,y-skew-1,2,2,"331d27");
         }
+        // The ends of the thread hang down from the mouth.
+        for(int i=0;i<4;i++){float x=ex-7+(i%2)*15,y=ey+12+i*2.4f,l=9+i*5%7,q=(i%2==0?sway:turn)*1.1f;c.Line(x,y,x+q*.4f,y+l*.5f,"d8b45c");c.Line(x+q*.4f,y+l*.5f,x+q,y+l,"b8965a");}
+        // Wrinkles in the wood around the face.
+        foreach(int d in new[]{-1,1})for(int i=0;i<3;i++){float x=ex+1+d*(10+i*2.4f);c.Line(x,ey+7+i*2,x-d*2,ey+14+i*2,"63392d");c.Line(x-d,ey+7+i*2,x-d*3,ey+13+i*2,"c8935a");}
     }
 }
 
@@ -174,7 +194,7 @@ public partial class Room
             Box(x+(int)(20*MathF.Cos(a))-1,y+3+(int)(9*MathF.Sin(a)),2,1,(i+(int)(clock*8))%4==0?"fffbe0":"ffd25e");
         }
         Box(x-(int)wide-4,y+4,8,2,"16100f");Box(x+(int)wide-4,y+4,8,2,"16100f");
-        Bone(kind,true,new(x-wide,y+5,3),new(x-wide+1,y-high*.62f,3.1f),new(x,y-high,3),new(x+wide-1,y-high*.62f,3),new(x+wide,y+5,2.8f));
+        HollowLimb(kind,x/7,new(x-wide,y+5,3),new(x-wide+1,y-high*.62f,3.1f),new(x,y-high,3),new(x+wide-1,y-high*.62f,3),new(x+wide,y+5,2.8f));
     }
     /// <summary>The one long root that sews. It leaves the trunk at the shoulder and ends in a needle.</summary>
     /// <param name="tip">Where the needle points on the ground.</param>
@@ -189,15 +209,17 @@ public partial class Room
         frame.Contact((int)x,(int)tip.Y+2,(int)Math.Max(4,12-height*.12f),4,.4f);
         var shoulder=new V(body.X+far*.52f,sy-15-.04f*MathF.Abs(far)+breath*.6f);
         var knee=new V(body.X+far+d*8,Math.Min(sy-4,neck-14)+breath);
-        Bone(wood,false,new(sx-8*d,sy+5,9),new(shoulder.X,shoulder.Y,7.4f),new((shoulder.X*.4f+knee.X*.6f),(shoulder.Y+knee.Y)/2-7,6.2f),new(knee.X,knee.Y,5.6f),new((knee.X+x)/2+d*5,(knee.Y+neck)/2+4,4.4f),new(x+d*2,neck,3.3f));
+        HollowLimb(wood,1,new(sx-8*d,sy+5,9),new(shoulder.X,shoulder.Y,7.4f),new((shoulder.X*.4f+knee.X*.6f),(shoulder.Y+knee.Y)/2-7,6.2f),new(knee.X,knee.Y,5.6f),new((knee.X+x)/2+d*5,(knee.Y+neck)/2+4,4.4f),new(x+d*2,neck,3.3f));
         // Old burls and a few hair roots.
-        Knuckle(wood,shoulder.X,shoulder.Y-3,5,4);Knuckle(wood,knee.X+d*3,knee.Y+1,4.6f,5.2f);
         Bone(wood,false,new(knee.X+d*3,knee.Y,2),new(knee.X+d*12,knee.Y-5,1.4f),new(knee.X+d*17,knee.Y-3,.6f));
         Bone(wood,false,new(shoulder.X,shoulder.Y+5,2),new(shoulder.X+d*4,shoulder.Y+14,1.3f),new(shoulder.X+d*1,shoulder.Y+20,.6f));
         // Pale, smooth and far too straight for a root.
         float sunk=Math.Max(0,-height);
         Bone(4,false,new(x+d*2,neck,3),new(x+d,(neck+y)/2,2.2f),new(x,y-sunk*.2f,.7f));
         Box((int)(x+d*2)-1,(int)neck+3,2,4,"2a1a1c");
+        // Four signs are cut into the needle. One is the shape of a door.
+        for(int i=0;i<4;i++){float t=.28f+i*.13f;int u=(int)MathF.Round(x+d*(2-t*1.6f)),v=(int)(neck+(y-neck)*t);Box(u-1,v,i==1?1:2,1,"8a6a58");}
+        for(int i=0;i<3;i++)Stroke((int)(x+d*2)-4,(int)neck-4+i*2,(int)(x+d*2)+4,(int)neck-5+i*2,1,i==1?"f2dc98":"9a7440");
         Stroke((int)(x+d*2)-3,(int)neck+1,(int)(x+d*2)+3,(int)neck,1,"d8b45c");
         // The thread trails behind it over the ground.
         float px=x+d*2,py=neck+5;
@@ -217,7 +239,7 @@ public partial class Room
         if(low)frame.Contact((int)end.X,(int)end.Y+4,20,6,.35f);
         var elbow=new V(sx+(end.X-sx)*.5f-8-10*back,Math.Min(sy,end.Y)-6-14*back+MathF.Sin(clock*1.4f));
         var last=new V(sx+(end.X-sx)*.88f-6,(elbow.Y+end.Y)/2+(low?8:2));
-        Bone(wood,false,new(sx+10,sy+6,7.4f),new((sx+elbow.X)/2,(sy+elbow.Y)/2+3,6.6f),new(elbow.X,elbow.Y,5.4f),new((elbow.X+last.X)/2-3,(elbow.Y+last.Y)/2-4,4.8f),new(last.X,last.Y,4),new(end.X,end.Y-3,2.8f));
+        HollowLimb(wood,4,new(sx+10,sy+6,7.4f),new((sx+elbow.X)/2,(sy+elbow.Y)/2+3,6.6f),new(elbow.X,elbow.Y,5.4f),new((elbow.X+last.X)/2-3,(elbow.Y+last.Y)/2-4,4.8f),new(last.X,last.Y,4),new(end.X,end.Y-3,2.8f));
         // Side twigs, and a rake of them at the end.
         Bone(wood,false,new(elbow.X,elbow.Y-2,2.8f),new(elbow.X-8,elbow.Y-13,2),new(elbow.X-5,elbow.Y-24,.7f));
         Bone(wood,false,new(last.X,last.Y,2.4f),new(last.X-13,last.Y+1,1.6f),new(last.X-21,last.Y+8,.6f));
@@ -277,6 +299,8 @@ public partial class Room
                     else if(mistakes==1 && (x*2+y/7)%7==0)tone--;
                     if(y>Outfit.Top+4 && y<neck-2 && mistakes==2 && Math.Abs(x-mid)<8)tone=Math.Max(3,tone);
                 }
+                // Fresh wood is paler than the ground, so that the copy stands out from it.
+                if(tone>0){tone=Math.Min(5,tone+1);if(tone<3 && (picture.GetPixel(Math.Max(0,x-1),y).A<.5f || y>0 && picture.GetPixel(x,y-1).A<.5f))tone=4;}
                 if(mistakes>0 && (y==neck || mistakes==2 && y==neck+15) && Math.Abs(x-mid)<9)tone=0;
                 if(shown<1 && (x*7+y*13)%17/17f>shown)continue;
                 frame.SetPixel(ox+x+slip,oy+y,hurt?new Color(1,.95f,.8f):Canvas.Ink(copyWood[Math.Clamp(tone,0,5)]));
