@@ -8,7 +8,7 @@ public partial class Room
 {
     readonly Dictionary<string,(Image Body,int Crown)> sculpts=new();
     string sculptRoom="";
-    Canvas stage;
+    Canvas bossHall;
     /// <summary>A body modelled from clay. The key names the pose, and each pose is baked once.</summary>
     (Image Body,int Crown) Sculpt(string key,int width,int height,int foot,int side,Action<Clay> build)
     {
@@ -39,13 +39,13 @@ public partial class Room
     void DrawBout(Bout bout)
     {
         string room=visit.Progress.Area;
-        if(sculptRoom!=room){sculpts.Clear();stage=null;sculptRoom=room;}
-        if(stage==null){
-            stage=new Canvas();
-            if(bout is RatKing)ThroneRoom(new(stage));
-            else if(bout is SirVeyron)MasteryHall(new(stage));
+        if(sculptRoom!=room){sculpts.Clear();bossHall=null;sculptRoom=room;}
+        if(bossHall==null){
+            bossHall=new Canvas();
+            if(bout is RatKing)ThroneRoom(new(bossHall));
+            else if(bout is SirVeyron)MasteryHall(new(bossHall));
         }
-        frame.Blend(stage);
+        frame.Blend(bossHall);
         switch(bout){
             case RatKing king:DrawRatKing(king);break;
             case SirVeyron veyron:DrawVeyron(veyron);break;
