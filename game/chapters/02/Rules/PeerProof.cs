@@ -171,8 +171,7 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         bool seized=t.Grab>RiverTrial.GraspRise && Vector2.Distance(feet,t.Grasp)<RiverTrial.GraspReach+4;
         if(seized || jump)guard=false;
         if(t.Clock<t.Warning+.03f){}
-        else if(seized)
-{
+        else if(seized){
             // Leave the ring by the nearer side, and keep clear of the trunk above.
             var away=feet-t.Grasp;
             if(Math.Abs(away.X)<4)away.X=t.Grasp.X<240?6:-6;

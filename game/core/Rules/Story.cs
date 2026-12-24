@@ -109,7 +109,7 @@ public sealed partial class Visit
         if(index==0 && Counter is "room" or "mari"){
             if(!Pack(Counter=="room"?"bread":"potion")){
                 Options=Array.Empty<Reply>();
-                Line="Your pack is full. I'll keep it here for you.";
+                Line=Speaker=="Traveller"?"My pack is full.":"Your pack is full. I'll keep it here for you.";
                 return;
             }
             Coins--;
@@ -137,9 +137,9 @@ public sealed partial class Visit
             case "Oswin":
                 Facing="n";
                 Speaker="Oswin";
-                Line=CanTrade?"You got my brother's wheel turning! Bring that old sword here. I have a proper sword and shield for you.":
+                Line=CanTrade?"The mill wheel is turning! Bring that old sword here. I have a proper sword and shield for you.":
                     AldrenFallen && !Progress.FirstDream?
-                    "I heard my brother's wheel turning this morning. Bram heard it all the way from the tavern.":
+                    "I heard the mill wheel this morning. Bram heard it all the way from the tavern.":
                     "Mind the globe. Last fellow spun it so hard he lost an island.";
                 Options=new[]{
                     CanTrade?new Reply("Trade the rusty sword and shield.","Rust and all. You brought them home."):
@@ -160,6 +160,7 @@ public sealed partial class Visit
                     break;
                 }
                 if(loaf && AldrenFallen)Say(who,"Both flour bins are full again! Go and see Bram. He wants to thank you.");
+                if(!loaf && BakerLost)Say(who,"There is fresh bread every morning. I never see who bakes it.");
                 if(!loaf && AldrenFallen && !Progress.FirstDream)Say(who,"There is bread again. You did that! Bram is looking for you at the inn.");
                 if(loaf?Bread==2:Filled>=Bottles)Say(who,loaf?"You already have two loaves.":"Your bottle is still full.");
                 else if(Coins==0)Say(who,"It costs one coin. Come back when you have one.");

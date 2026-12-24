@@ -95,11 +95,12 @@ public partial class Room
             breath=held || asleep?0:.3f;
             beats=held || asleep?0:.4f;
             if(held)breathLevel=heartLevel=0;
-        }else if(visit.Map==Visit.Place.Road)rain=.34f+.66f*visit.Gloom;
+        }else if(visit.Map==Visit.Place.Road && !visit.Restored)rain=.34f+.66f*visit.Gloom;
         else if(visit.Starving && visit.Map is (Visit.Place.Bridge or Visit.Place.Green))rain=.24f;
         rainLevel=Toward(rainLevel,rain,dt*.8f);
         breathLevel=Toward(breathLevel,breath,dt*1.2f);
         Play(ref rainVoice,rainLevel,RainLoop);
+        Rustle(dt);
         Play(ref breathVoice,breathLevel,BreathLoop);
         heartLevel=Toward(heartLevel,beats,dt*1.6f);
         Play(ref heartVoice,heartLevel,HeartLoop);

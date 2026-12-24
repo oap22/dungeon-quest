@@ -29,6 +29,11 @@ static class BelowChecks
                 last=b;strikes++;
                 Need(b.Warn>=Below.LeastWarning,$"{b.Kind} lands too soon");
                 if(b.Kind==Blow.Form.Still)continue;
+                if(b.Kind==Blow.Form.Reach){
+                    // The line stops following in time for one step to the side.
+                    Need(LongReach.HalfWidth<LongReach.Lock*StreetRun.Speed*.6f,"no way out of the long reach");
+                    continue;
+                }
                 float far=Way(v,b);
                 // Walking pace, after a moment to look.
                 Need(far<=(b.Warn-BelowProof.Reaction)*StreetRun.Speed*.92f,$"no way out of {b.Kind} from {v.Feet}: {far:F0} px in {b.Warn:F2} s, shape {v.Deep.Shape}");

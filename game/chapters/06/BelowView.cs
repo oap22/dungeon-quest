@@ -305,13 +305,13 @@ public partial class Room
     {
         if(deep.Blow is not {} b)return;
         if(b.Kind==Blow.Form.Still)return;
-        float ripe=Math.Clamp(b.Time/b.Warn,0,1),after=b.Landed?Math.Clamp(1-(b.Time-b.Warn)/Blow.After,0,1):0;
+        float ripe=b.Hand!=null?b.Hand.Progress:Math.Clamp(b.Time/b.Warn,0,1),after=b.Landed?Math.Clamp(1-(b.Time-Math.Max(b.Warn,b.ended))/Blow.After,0,1):0;
         string low=b.False?"8d93b8":b.Grab?"b98cff":"ffb370",high=b.False?"b9c0e6":b.Grab?"e34dff":"ff5149";
         for(int y=52;y<250;y+=6)for(int x=48+(y/6%2)*4;x<436;x+=8){
             var p=new V(x,y);
             if(Below.Round(p)!=p || !b.Covers(p))continue;
             int u=x-cx,v=y-cy;
-            if(b.Landed){
+            if(b.Landed || b.Hand!=null && LongReach.Gap(p,b.Hand.From,b.Hand.Palm)<LongReach.HalfWidth && b.Hand.Palm!=b.Hand.From){
                 int h=2+(x*7+y*11)%11;
                 Box(u,v-h,2,h,b.Grab?"b98cff":"f17743");Box(u,v-h,2,2,"fff1aa");
                 continue;

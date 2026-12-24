@@ -2,227 +2,377 @@ using System;
 using System.Linq;
 using System.Numerics;
 
+/// <summary>Aldren holds a door shut with six long hands and never turns round.
+/// Part 1: one hand fights. Part 2: two hands take turns and the door stands open a crack. Part 3: he only holds the door.</summary>
 internal sealed class Sanctuary
 {
-    internal enum Move { Bound, Scrape, Charge, Stunned, Rear, Recover, Ripple, Thorns, Bow, Farewell, Release, Quiet, Prowl }
+    // Bow, Farewell, Release and Quiet are the ending. Hold is part 3, and it lasts until the traveller strikes.
+    internal enum Move { Wait, Rest, Reach, Stuck, Sweep, Caught, Pull, Buried, Break, Crack, Settle, Hold, Bow, Farewell, Release, Quiet }
     internal Move Phase {get;private set;}
     internal float Time {get;private set;}
-    internal Vector2 Target {get;private set;}
-    internal Vector2 Direction {get;private set;}=Vector2.UnitY;
     internal static readonly Vector2[] Pillars={new(139,111),new(341,111),new(139,192),new(341,192)};
-    internal static readonly Vector2 Altar=new(240,130);
-    internal const int Life=8;
-    internal Vector2? ImpactPoint;
-    internal float Dust;
-    /// <summary>Last pillar hit by a charge, and how badly each one is broken.</summary>
+    internal static readonly Vector2 Altar=new(240,130),Body=new(240,104);
+    internal const float HandLife=2;
+    /// <summary>Which pillars are rubble. Rubble gives no cover and stops no steps.</summary>
+    internal readonly bool[] Fallen=new bool[4];
     internal int Struck {get;private set;}
-    internal readonly int[] Cracks=new int[4];
     internal const float CrashSeconds=1.3f;
     internal float CrashTime {get;private set;}
     internal const float BowSeconds=3.4f, ReleaseSeconds=3.2f;
     internal bool Ending=>Phase is Move.Bow or Move.Farewell or Move.Release;
+    static readonly (string Speaker,string Text)[] lines={("Aldren","Listen. Do you hear it?")};
+    internal static int Lines=>lines.Length;
     int lineIndex;
-    internal (string Speaker,string Text) Farewell=>Phase!=Move.Farewell?("",""):lineIndex switch{
-        0=>("Aldren","Listen. Do you hear it?"),
-        1=>("Traveller","The wheel. It's turning again."),
-        _=>("Aldren","I'd forgotten the sound. Thank you.")
-    };
+    internal (string Speaker,string Text) Farewell=>Phase!=Move.Farewell?("",""):lines[lineIndex];
     internal void NextLine()
     {
-        if(Phase==Move.Farewell && ++lineIndex==3)Begin(Move.Release,ReleaseSeconds);
+        if(Phase==Move.Farewell && ++lineIndex==lines.Length)Begin(Move.Release,ReleaseSeconds);
     }
-    int pattern,strays;
-    bool chained,shaken,rooting;
+
+    // The warnings. Each one shows the ground that hurts, and no other ground hurts.
+    /// <summary>The line of a reach. Open fingers scrape the false one.</summary>
+    internal readonly record struct Scratch(Vector2 From,Vector2 To,float HalfWidth,bool Open,float Progress);
+    /// <summary>The sweep: all floor between X0 and X1, from the wall to the front.</summary>
+    internal readonly record struct Swath(float X0,float X1,int Way,float Progress);
+    /// <summary>The shadow of a pillar that is about to fall.</summary>
+    internal readonly record struct Shade(Vector2 Center,float Radius,float Progress)
+    {
+        internal const float Flat=.6f;
+        internal bool Covers(Vector2 p)=>new Vector2(p.X-Center.X,(p.Y-Center.Y)/Flat).Length()<Radius;
+    }
+    internal Scratch? Line=>Phase==Move.Reach && reach!=null?new(reach.From,reach.To,LongReach.HalfWidth,reach.Open,reach.Progress):null;
+    internal Swath? Dust {get;private set;}
+    internal Shade? Shadow {get;private set;}
+
+    internal int Part=>Broken>=4?3:Broken>=2?2:1;
+    int Broken=>Enumerable.Range(2,4).Count(i=>arms[i].Life<=0);
+    internal bool Vulnerable=>Phase is Move.Stuck or Move.Caught or Move.Buried or Move.Hold;
+    /// <summary>0 is shut, 1 is open by a crack, 2 is open by one finger.</summary>
+    internal float Door {get;private set;}
+    /// <summary>1 when something knocks, then it fades to 0.</summary>
+    internal float Knock {get;private set;}
+    /// <summary>Counts the knocks, for the sound.</summary>
+    internal int Knocks {get;private set;}
+    float untilKnock=1;
+    const float SlowKnock=2.6f,FastKnock=.8f;
+
     readonly Encounter room;
-    internal readonly Foe Stag;
-    internal bool Rising=>Stag.Life<=Life/2;
-    internal bool Vulnerable=>Phase is Move.Stunned or Move.Recover;
-    // The body on the ground: as long as it is drawn, and a little deeper behind than in front.
-    static readonly Vector2 tail=new(-30,-15),chest=new(30,3);
-    /// <summary>The point of the body nearest to p.</summary>
-    internal Vector2 Flank(Vector2 p)=>Vector2.Clamp(p,Stag.Enemy+tail,Stag.Enemy+chest);
-    /// <summary>A charge hurts a little inside the drawn body, so a near miss is a miss.</summary>
-    bool Tramples(Vector2 p)=>Vector2.Distance(p,Vector2.Clamp(p,Stag.Enemy+new Vector2(-14,-8),Stag.Enemy+new Vector2(14,2)))<13;
-    /// <summary>A standing stag is solid. A running one is not, so it can never trap the hero.</summary>
-    bool Solid=>Stag.Life>0 && Phase is not (Move.Charge or Move.Prowl);
-    /// <summary>Where a swing last glanced off the bark, and how long the spark still shows.</summary>
+    readonly float[] habits;
+    readonly Random dice;
+    readonly Foe[] arms=new Foe[6];
+    /// <summary>The arm that acts now. The low pair fights first, then the middle pair. The top pair never leaves the door.</summary>
+    internal int Fighter {get;private set;}=5;
+    LongReach reach;
+    Vector2 palm;
+    float height;
+    int way,post,last=-1;
+    bool swung;
+    float torn;
+    /// <summary>For checks: the moves in the order they came.</summary>
+    internal Action<string> Seen;
+    internal float Lean {get;private set;}
+
+    internal static readonly Vector2[] Forearms={new(206,104),new(274,104)};
+    static int Side(int arm)=>arm%2==0?-1:1;
+    /// <summary>Where a hand waits between two attacks.</summary>
+    static Vector2 Poise(int arm)=>Body+new Vector2(Side(arm)*46,24);
+    const float Raised=26;
+    internal AldrenHand[] Hands=>Enumerable.Range(0,6).Select(Hand).ToArray();
+    AldrenHand Hand(int i)
+    {
+        var arm=arms[i];
+        if(arm.Life<=0)return new(i,Body+new Vector2(Side(i)*(i<4?62:80),26),0,Grip.Broken,0,arm.Flash);
+        if(i<2 || !Fights(i))return new(i,Body,0,Grip.Hold,Phase==Move.Hold?1:0,arm.Flash);
+        if(i!=Fighter)return new(i,Poise(i),Raised,Grip.Closed,0,arm.Flash);
+        var grip=Phase switch{
+            Move.Reach=>reach.Open?Grip.Open:Grip.Closed,
+            Move.Stuck or Move.Caught or Move.Buried=>Grip.Stuck,
+            Move.Sweep=>Grip.Flat,Move.Pull=>Grip.Pull,_=>Grip.Closed};
+        float strain=Phase switch{Move.Reach=>reach.Progress,Move.Sweep=>Dust?.Progress??1,Move.Pull=>Shadow?.Progress??1,_=>0};
+        return new(i,palm,height,grip,strain,arm.Flash,way<0?-1:1);
+    }
+    bool Fights(int arm)=>Part==1?arm==Fighter && Phase!=Move.Wait:Part==2 && arm is 2 or 3 && Part==2;
+
+    /// <summary>The body is solid: a coat that stands on the floor.</summary>
+    static readonly Vector2 west=new(-28,-18),east=new(28,8);
+    internal static Vector2 Flank(Vector2 p)=>Vector2.Clamp(p,Body+west,Body+east);
+    /// <summary>Where a swing last glanced off, and how long the spark still shows.</summary>
     internal Vector2 GlancePoint {get;private set;}
     internal float Glance {get;private set;}
     internal const float GlanceSeconds=.3f;
     Vector2 Ground(Vector2 p)
     {
-        p=Floor(p);
-        // Only steps of the hero are stopped: shots pass, and a hero who is already inside may walk out.
+        p=Floor(p,Fallen);
         const float room=5;
-        if(!Solid || Vector2.Distance(p,feet)>8 || Vector2.Distance(Flank(feet),feet)<room)return p;
+        if(Phase is Move.Release or Move.Quiet)return p;
         var d=p-Flank(p);
         if(d.Length()>=room)return p;
-        d=d.LengthSquared()<.01f?feet-Stag.Enemy:d;
-        d=d.LengthSquared()<.01f?Vector2.UnitY:Vector2.Normalize(d);
-        return p+d*room;
+        // The wall is behind him, so push out to a side or to the front.
+        if(d==Vector2.Zero){
+            float left=p.X-(Body.X+west.X),right=Body.X+east.X-p.X,front=Body.Y+east.Y-p.Y;
+            return front<=Math.Min(left,right)?new(p.X,Body.Y+east.Y+room):left<right?new(Body.X+west.X-room,p.Y):new(Body.X+east.X+room,p.Y);
+        }
+        return Flank(p)+Vector2.Normalize(d)*room;
     }
-    Vector2 feet;
-    internal static Vector2 Floor(Vector2 p)
+    internal static Vector2 Floor(Vector2 p,bool[] fallen=null)
     {
         p=Encounter.Inside(p);
-        foreach(var pillar in Pillars){
-            var d=p-pillar;
-            if(d.LengthSquared()<16*16)p=pillar+(d==Vector2.Zero?Vector2.UnitY:Vector2.Normalize(d))*16.01f;
+        for(int i=0;i<4;i++){
+            var d=p-Pillars[i];
+            if(fallen?[i]!=true && d.LengthSquared()<16*16)p=Pillars[i]+(d==Vector2.Zero?Vector2.UnitY:Vector2.Normalize(d))*16.01f;
         }
         return p;
     }
+    bool HandPasses(Vector2 p)=>Encounter.Inside(p)==p && !Enumerable.Range(0,4).Any(i=>!Fallen[i] && Vector2.Distance(p,Pillars[i])<22);
 
-    internal Sanctuary(Encounter encounter,bool defeated)
+    internal Sanctuary(Encounter encounter,bool defeated,float[] habits=null,int seed=0)
     {
         room=encounter;
-        room.SignatureAllowed=_=>Vulnerable;
-        Stag=new Foe{Life=defeated?0:Life,Enemy=Altar};
-        room.Foes=new[]{Stag};
+        this.habits=habits??new float[Habit.Count];
+        dice=new Random(seed*7919+17);
+        for(int i=0;i<6;i++)arms[i]=new Foe{Life=defeated?0:i<2?.5f:HandLife,Enemy=Poise(i),Below=true};
+        room.Foes=arms;
+        room.SignatureAllowed=foe=>Vulnerable && !foe.Below;
         room.Boundary=Ground;
         room.Pattern=Step;
-        Begin(defeated?Move.Quiet:Move.Bound,1.6f);
+        palm=Poise(Fighter);height=Raised;
+        Door=defeated?2:0;
+        Begin(defeated?Move.Quiet:Move.Wait,1.6f);
+    }
+    /// <summary>For checks and art review: start later in the fight.</summary>
+    internal void Skip(int part)
+    {
+        for(int i=2;i<6;i++)if(part==3 || part==2 && i>3)arms[i].Life=0;
+        if(part==2){Take(2);Begin(Move.Crack,CrackSeconds);}
+        if(part==3)Begin(Move.Settle,SettleSeconds);
     }
 
+    internal const float CrackSeconds=2.4f,SettleSeconds=2;
+    float Warning=>Part==1?1.4f:1.12f;
+    float Opening=>Part==1?2.55f:1.9f;
     void Begin(Move move,float duration)
     {
         Phase=move;
         Time=duration;
+        torn=arms[Fighter].Life;
     }
 
-    // Between attacks the stag trots to open ground, so a pillar never holds it.
-    internal const float Berth=44;
-    static readonly Vector2[] stances=(from x in new[]{62f,190,240,290,418} from y in new[]{88f,150,214} select new Vector2(x,y)).ToArray();
-    static float Gap(Vector2 p)=>Pillars.Min(q=>Vector2.Distance(p,q));
-    /// <summary>Distance from the nearest pillar to the straight line between two points.</summary>
-    static float Lane(Vector2 a,Vector2 b)=>Pillars.Min(q=>{
-        var line=b-a;
-        float t=Math.Clamp(Vector2.Dot(q-a,line)/Math.Max(.01f,line.LengthSquared()),0,1);
-        return Vector2.Distance(q,a+line*t);
-    });
-    void Prowl(Vector2 hero)
+    void Take(int arm){Fighter=arm;palm=Poise(arm);height=Raised;}
+    void Choose(StreetRun hero)
     {
-        // Keep a running distance from the hero. The angry stag also wants a clear lane.
-        Target=stances.Where(p=>Encounter.Inside(p)==p && Gap(p)>=Berth).MinBy(p=>
-            Math.Abs(Vector2.Distance(p,hero)-135)+.1f*Vector2.Distance(p,Stag.Enemy)
-            +(Vector2.Distance(p,Stag.Enemy)<110?120:0)+(Lane(p,hero)<30?Rising?160:90:0));
-        Begin(Move.Prowl,2.2f);
+        // Every attack comes round. The same one never comes twice, except a plain reach in part 1.
+        var bag=Part==1?new[]{0,0,2}:new[]{0,1,2,3};
+        bag=bag.OrderBy(_=>dice.Next()).OrderBy(m=>m==last && Part==2).ToArray();
+        foreach(int m in bag)if(m==last && m==2?false:Try(m,hero)){last=m;return;}
+        Try(0,hero);last=0;
     }
-    void Trot(float dt)
+    /// <summary>Where a line begins: by the body, or further out when a pillar hides the traveller. So no corner is safe for ever.</summary>
+    Vector2 Start(Vector2 feet)
     {
-        var way=Target-Stag.Enemy;
-        float stride=(Rising?158:128)*dt;
-        if(way.Length()<=stride){Time=0;return;}
-        way=Vector2.Normalize(way);
-        var post=Pillars.MinBy(q=>Vector2.DistanceSquared(q,Stag.Enemy));
-        var away=Stag.Enemy-post;
-        float gap=away.Length();
-        if(gap<Berth && Vector2.Dot(way,post-Stag.Enemy)>0){
-            // Pass on the side that already leads to the goal.
-            away=gap<.01f?Vector2.UnitY:away/gap;
-            var side=new Vector2(-away.Y,away.X);
-            if(Vector2.Dot(side,way)<0)side=-side;
-            way=Vector2.Normalize(side+away*(Berth-gap)/20);
+        int side=Side(Fighter);
+        var near=Poise(Fighter);
+        foreach(var from in new[]{near,new(240+side*20,160),new(240+side*150,150),new(240-side*150,150),new(240,205)}){
+            float far=Vector2.Distance(from,feet);
+            if(far<44 && from!=near)continue;
+            bool clear=true;
+            for(float d=0;d<far && clear;d+=4)clear=HandPasses(from+(feet-from)*(d/far));
+            if(clear)return from;
         }
-        Direction=way;
-        Stag.Enemy=Encounter.Inside(Stag.Enemy+way*stride);
+        return near;
+    }
+    float Habitual=>Part==1?0:habits[Habit.DodgeSide];
+    bool Try(int move,StreetRun hero)
+    {
+        var feet=hero.Feet;
+        switch(move){
+            case 0 or 1:
+                // He goes to the side the traveller likes, more often when the habit is strong.
+                Lean=move==1 && dice.NextDouble()<Math.Abs(Habitual)?Math.Sign(Habitual)*34:0;
+                reach=new(Start(feet),feet,HandPasses,Warning,move==1,Lean);
+                Begin(Move.Reach,0);
+                Seen?.Invoke(move==1?"false reach":"reach");
+                return true;
+            case 2:
+                int first=MathF.Abs(Habitual)>.3f?Math.Sign(Habitual):Side(Fighter);
+                foreach(int side in new[]{first,-first})if(Swathe(side) is var swath && Fair(swath,feet.X)){
+                    way=side;Dust=swath;swung=false;
+                    Begin(Move.Sweep,Warning);
+                    Seen?.Invoke("sweep");
+                    return true;
+                }
+                return false;
+            default:
+                post=Enumerable.Range(0,4).Where(i=>!Fallen[i] && Vector2.Distance(Pillars[i],feet)<120)
+                    .OrderBy(i=>Vector2.Distance(Pillars[i],feet)).DefaultIfEmpty(-1).First();
+                if(post<0)return false;
+                var toward=feet-Pillars[post];
+                float far=Math.Min(44,toward.Length());
+                Shadow=new(Pillars[post]+Vector2.Normalize(toward)*far,36,0);
+                Begin(Move.Pull,Warning);
+                Seen?.Invoke("pillar pull");
+                return true;
+        }
+    }
+    const float SweepSpeed=230,Wide=14;
+    float SweepEnd(int side)=>Stop(side)>=0?240+side*79:240+side*196;
+    /// <summary>The pillar that stops a sweep to this side, or -1.</summary>
+    int Stop(int side){int low=side<0?2:3;return !Fallen[low]?low:!Fallen[low-2]?low-2:-1;}
+    Swath Swathe(int side)=>new(240-side*(65+Wide),SweepEnd(side)+side*Wide,side,0);
+    /// <summary>A sweep must threaten someone, and there must be time to walk out of it.</summary>
+    bool Fair(Swath s,float x)
+    {
+        float behind=(x-s.X0)*s.Way,ahead=(s.X1-x)*s.Way;
+        if(behind<0 || ahead<0)return false;
+        float exit=Stop(s.Way)>=0?Math.Min(behind,ahead):behind;
+        return exit<StreetRun.Speed*(Warning-.3f)*.92f;
     }
 
     void Step(StreetRun hero,Inventory gear,float dt)
     {
         Time=Math.Max(0,Time-dt);
         CrashTime=Math.Max(0,CrashTime-dt);
-        Stag.Flash=Math.Max(0,Stag.Flash-dt);
-        var offset=hero.Feet-Stag.Enemy;
-        var toward=offset.LengthSquared()<.001f?Vector2.UnitY:Vector2.Normalize(offset);
-        feet=hero.Feet;
         Glance=Math.Max(0,Glance-dt);
-        // Measure from the nearest side of the body, not from its middle.
-        var side=Flank(hero.Feet);
-        var reach=side-hero.Feet;
-        if(reach.LengthSquared()<1)reach=-toward;
-        if(Stag.Life>0 && !Stag.HitThisSwing && hero.Hits(reach,gear)){
-            Stag.HitThisSwing=true;
-            if(Vulnerable)room.Damage(Stag,-toward,gear.Item(Inventory.WeaponSlot)=="rusty-sword"?.5f:1,0,false);
-            else{Glance=GlanceSeconds;GlancePoint=side;}
-        }
-        if(Stag.Life<=0){
-            if(Phase==Move.Bow && Time==0)Begin(Move.Farewell,0);
-            else if(Phase==Move.Release && Time==0)Begin(Move.Quiet,0);
-            else if(!Ending && Phase!=Move.Quiet){
-                room.Shot=null;
-                Begin(Move.Bow,BowSeconds);
-            }
+        foreach(var arm in arms)arm.Flash=Math.Max(0,arm.Flash-dt);
+        StepDoor(dt);
+        if(Phase==Move.Quiet)return;
+        if(Ending){
+            if(Time==0 && Phase==Move.Bow)Begin(Move.Farewell,0);
+            else if(Time==0 && Phase==Move.Release)Begin(Move.Quiet,0);
             return;
         }
-        void Hurt()=>room.ResolveHit(hero,gear,-toward,Encounter.AttackKind.Melee,1);
+        Place();
+        Swings(hero,gear);
+        if(arms.All(a=>a.Life<=0)){Clear();Begin(Move.Bow,BowSeconds);return;}
+        // Poison can break a hand at any moment, so look at the life and not at the blow.
+        if(Phase is not (Move.Break or Move.Crack or Move.Settle or Move.Hold) && arms[Fighter].Life<=0){
+            Clear();
+            if(Part==3)Begin(Move.Settle,SettleSeconds);
+            else if(Part==2 && Fighter>=4){Take(2);Begin(Move.Crack,CrackSeconds);}
+            else Begin(Move.Break,1.5f);
+            return;
+        }
+        if(Wounded)Time=Math.Min(Time,.25f);
+        void Hurt(Vector2 from)
+        {
+            var toward=from-hero.Feet;
+            room.ResolveHit(hero,gear,toward.LengthSquared()<1?-Vector2.UnitY:Vector2.Normalize(toward),Encounter.AttackKind.Melee,1);
+        }
         switch(Phase){
-            case Move.Bound:
-                if(Time==0)Prowl(hero.Feet);
+            case Move.Wait or Move.Rest:
+                Withdraw(dt);
+                if(Time==0)Choose(hero);
                 break;
-            case Move.Prowl:
-                Trot(dt);
+            case Move.Break or Move.Crack:
+                Withdraw(dt);
                 if(Time>0)break;
-                if(rooting){
-                    rooting=false;
-                    Target=hero.Feet;
-                    Begin(Move.Ripple,1.15f);
-                }else Begin(Move.Scrape,Rising?1.12f:1.4f);
+                if(arms[Fighter].Life<=0)Take(Fighter^1);
+                Begin(Move.Rest,.5f);
                 break;
-            case Move.Scrape:
-                if(Time>.45f)Direction=toward;
+            case Move.Reach:
+                bool hit=reach.Step(hero.Feet,dt);
+                bool warning=reach.Now is LongReach.Stage.Lie or LongReach.Stage.Line;
+                palm=warning?Glide(palm,reach.From,dt*320):reach.Palm;
+                height=warning?Math.Max(reach.Open?6:0,height-dt*50):0;
+                if(hit)Hurt(reach.From);
+                if(reach.Now!=LongReach.Stage.Landed)break;
+                // He learns from the first part on, but uses it only when the door is open.
+                if(reach.Stepped is float step && Math.Abs(step)>10)Habit.Note(habits,Habit.DodgeSide,Math.Clamp(step/24,-1,1));
+                Begin(Move.Stuck,Opening);
+                break;
+            case Move.Sweep:
+                Sweep(hero,dt,Hurt);
+                break;
+            case Move.Pull:
+                var shade=Shadow.Value;
+                palm=Glide(palm,Pillars[post]+new Vector2(-Side(post)*13,2),dt*260);height=Math.Min(height+dt*60,24);
+                Shadow=shade with{Progress=1-Time/Warning};
                 if(Time>0)break;
-                // A pillar right in front of the antlers is no charge. Find better ground.
-                if(strays<2 && Lane(Stag.Enemy,Stag.Enemy+Direction*40)<27){strays++;Prowl(hero.Feet);}
-                else{strays=0;Begin(Move.Charge,1.4f);}
+                if(shade.Covers(hero.Feet))Hurt(Pillars[post]);
+                Fallen[post]=true;Struck=post;CrashTime=CrashSeconds;Shadow=null;
+                palm=Pillars[post];height=0;
+                Begin(Move.Buried,Opening);
                 break;
-            case Move.Charge:
-                var next=Stag.Enemy+Direction*dt*(Rising?273:214);
-                int struck=Array.FindIndex(Pillars,p=>Vector2.Distance(p,next)<27 && Vector2.Dot(p-Stag.Enemy,Direction)>0);
-                if(struck>=0){
-                    shaken=true;Struck=struck;Cracks[struck]=Math.Min(3,Cracks[struck]+1);CrashTime=CrashSeconds;
-                    // The stag shakes off a second blow on the same stone sooner.
-                    Begin(Move.Stunned,Rising || Cracks[struck]>1?1.9f:2.55f);
-                    break;
-                }
-                if(Encounter.Inside(next)!=next || Time==0){
-                    // The angry stag wheels round once and charges again.
-                    if(Rising && !chained){chained=true;Begin(Move.Scrape,.9f);}
-                    else Begin(Move.Rear,1.05f);
-                    break;
-                }
-                Stag.Enemy=next;
-                if(Tramples(hero.Feet))Hurt();
-                break;
-            case Move.Stunned:
-                if(Time==0)Begin(Move.Rear,1.1f);
-                break;
-            case Move.Rear:
+            case Move.Stuck or Move.Caught or Move.Buried:
+                // The gate in front would hide a hand that is stuck behind it.
+                if(Phase==Move.Stuck && Math.Abs(palm.X-240)<34 && palm.Y>194)palm=Glide(palm,new(palm.X,194),dt*200);
                 if(Time==0){
-                    ImpactPoint=Stag.Enemy;Dust=.7f;
-                    if(offset.Length()<61)Hurt();
-                    chained=false;
-                    // A stunned stag has already given its opening. It leaves the pillar sooner.
-                    Begin(Move.Recover,shaken?1:1.65f);
-                    shaken=false;
+                    // In part 2 the two hands take turns.
+                    if(Part==2 && arms[Fighter^1].Life>0)Take(Fighter^1);
+                    Begin(Move.Rest,Part==1?.8f:.5f);
                 }
                 break;
-            case Move.Recover:
-                if(Time>0)break;
-                rooting=Rising && pattern++%2==0;
-                Prowl(hero.Feet);
-                break;
-            case Move.Ripple:
-                if(Time==0){
-                    if(Vector2.Distance(hero.Feet,Target)<34)Hurt();
-                    Begin(Move.Thorns,1.2f);
-                }
-                break;
-            case Move.Thorns:
-                if(Time==0){
-                    room.Shot=new Bolt{Position=Stag.Enemy,Direction=toward};
-                    Begin(Move.Recover,1.4f);
-                }
+            case Move.Settle:
+                if(Time==0)Begin(Move.Hold,0);
                 break;
         }
+        Place();
+    }
+    /// <summary>One full wound in one opening. Then the hand tears itself free.</summary>
+    bool Wounded=>Phase is Move.Stuck or Move.Caught or Move.Buried && arms[Fighter].Life<=torn-1;
+    void Clear(){Dust=null;Shadow=null;reach=null;}
+    void Sweep(StreetRun hero,float dt,Action<Vector2> hurt)
+    {
+        var swath=Dust.Value;
+        int stop=Stop(way);
+        // The hand lies in front of the pillar that will catch it.
+        float y=stop>=0?Pillars[stop].Y+4:165;
+        if(Time>0){
+            palm=Glide(palm,new(240-way*65,y),dt*300);height=Math.Max(0,height-dt*50);
+            Dust=swath with{Progress=1-Time/Warning};
+            return;
+        }
+        palm=new(palm.X+way*SweepSpeed*dt,y);height=0;
+        float end=SweepEnd(way);
+        if((end-palm.X)*way<=0)palm=new(end,y);
+        if(!swung && Math.Abs(hero.Feet.X-palm.X)<Wide){swung=true;hurt(new(palm.X-way*30,hero.Feet.Y));}
+        if(palm.X!=end)return;
+        Dust=null;
+        Begin(Move.Caught,Opening);
+    }
+    void Withdraw(float dt){palm=Glide(palm,Poise(Fighter),dt*240);height=Math.Min(Raised,height+dt*70);}
+    static Vector2 Glide(Vector2 a,Vector2 b,float step)=>Vector2.Distance(a,b)<=step?b:a+Vector2.Normalize(b-a)*step;
+    /// <summary>Put the bodies that can be hit where the hands are drawn.</summary>
+    void Place()
+    {
+        for(int i=0;i<6;i++){
+            bool open=Phase==Move.Hold?i<2:Vulnerable && i==Fighter && !Wounded;
+            arms[i].Below=!open || arms[i].Life<=0;
+            arms[i].Recoil=default;
+            arms[i].Enemy=i<2?Forearms[i]:i==Fighter?palm:Poise(i);
+        }
+    }
+    const float PalmRadius=11;
+    void Swings(StreetRun hero,Inventory gear)
+    {
+        bool Reaches(Vector2 at,float radius)
+        {
+            var d=at-hero.Feet;
+            float length=d.Length();
+            return hero.Hits(length<=radius+1?d*.5f:d*((length-radius)/length),gear);
+        }
+        foreach(var arm in arms){
+            if(arm.Below || arm.HitThisSwing || !Reaches(arm.Enemy,PalmRadius))continue;
+            arm.HitThisSwing=true;
+            var away=arm.Enemy-hero.Feet;
+            room.Damage(arm,away.LengthSquared()<1?Vector2.UnitY:Vector2.Normalize(away),gear.Item(Inventory.WeaponSlot)=="rusty-sword"?.5f:1,0,false);
+            return;
+        }
+        if(Glance>0 || arms.Any(a=>a.HitThisSwing))return;
+        // Everything else turns the blade.
+        var side=Flank(hero.Feet);
+        bool hand=!Vulnerable && height<12 && Phase is Move.Reach or Move.Sweep && Reaches(palm,PalmRadius);
+        if(!hand && !hero.Hits(side-hero.Feet,gear))return;
+        Glance=GlanceSeconds;GlancePoint=hand?palm:side;
+    }
+    void StepDoor(float dt)
+    {
+        float wide=Phase switch{Move.Crack=>1,Move.Settle or Move.Hold or Move.Bow or Move.Farewell=>.3f,Move.Release or Move.Quiet=>2,_=>Part==2?1:0};
+        Door+=Math.Clamp(wide-Door,-dt*.8f,dt*2.5f);
+        Knock=Math.Max(0,Knock-dt*4);
+        if(Ending || Phase is Move.Quiet or Move.Settle or Move.Hold)return;
+        untilKnock-=dt;
+        if(untilKnock>0)return;
+        untilKnock=Part==1?SlowKnock:FastKnock;
+        Knock=1;Knocks++;
     }
 }

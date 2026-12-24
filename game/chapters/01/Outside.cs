@@ -78,7 +78,7 @@ public partial class Room
         PrepareLeaves("elm",new(0,0,64,80));
     }
     Canvas roadside;
-    (bool Flooded,bool Spilled,bool Hungry) roadsideState;
+    (bool Flooded,bool Spilled,bool Hungry,bool Boarded) roadsideState;
     // The still parts of the bridge scene in one picture.
     Canvas Roadside()
     {
@@ -109,6 +109,7 @@ public partial class Room
             g.Tint(x,200,Canvas.Ink("14152c"),.3f);g.Tint(x,201,Canvas.Ink("14152c"),.2f);
         }
         Lay("inn");
+        if(roadsideState.Boarded)BoardedWindow(g,587,150);
         for(int i=0;i<26;i++){
             int x=390+Hash(i,41)%326,y=i%2==0?204+Hash(i,42)%6:266+Hash(i,43)%8;
             if(x is >500 and <592 && y<220)continue;
@@ -142,7 +143,7 @@ public partial class Room
     void Outdoors(bool bridge)
     {
         if(bridge){
-            var state=(visit.Flooded,visit.Progress.Blessed && visit.Progress.Farewell>=4,visit.Starving);
+            var state=(visit.Flooded,visit.Progress.Blessed && visit.Progress.Farewell>=4,visit.Starving,!visit.Progress.Blessed);
             if(roadside==null || roadsideState!=state){
                 roadsideState=state;
                 roadside=Roadside();
@@ -220,6 +221,7 @@ public partial class Room
         }else{
             PlantArt();
             frame.BlitRect(Willowbrook(),new(cx+View.Left,cy+View.Top,View.Width,View.Height),Canvas.Window.Position);
+            LeaningWheat();
             Trees(false,bridge);
             // Moving highlights on the water below the docks.
             if(cy+View.Bottom>586)for(int i=0;i<180;i++){
@@ -252,6 +254,7 @@ public partial class Room
             if(visit.AldrenFallen)Actor("06",500,322);
             if(visit.AldrenFallen && !visit.Gathering){Before(456);Actor("04",690,456,3);Actor("12",714,458,3);}
             Before(381);GatePost(true);
+            Before((int)Visit.Carving.Y);StagCarving((int)Visit.Carving.X,(int)Visit.Carving.Y);
             Before(465);Actor("14",543,465,6);
             Outfall(530-cx,535-cy);
             Before(592);Actor("13",261,592,3);

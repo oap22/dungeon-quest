@@ -157,7 +157,7 @@ public partial class Room : SatchelScreen
         clock+=dt;
         morningClock=visit.Progress.Farewell==5?morningClock+dt:0;
         if(playtest==null && !rehearsal)Checkpoint(dt);
-        Score();Weather(dt);
+        Score();Weather(dt);Knocking();
         Render(); screen.Update(frame.Image);
     }
     void StepPlayer(float dt,V move,V aim)
@@ -223,6 +223,7 @@ public partial class Room : SatchelScreen
     static int Foot(int y)=>y+View.Bottom-270;
     void Render()
     {
+        BossShown=false;
         cx=(int)Math.Round(visit.Camera.X); cy=(int)Math.Round(visit.Camera.Y);
         if(visit.Map==Visit.Place.Mill){
             cx=cy=0;

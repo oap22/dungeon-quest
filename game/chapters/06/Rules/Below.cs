@@ -6,14 +6,16 @@ using System.Numerics;
 /// <summary>One strike in the dark place. The floor shows all of it before it lands.</summary>
 internal sealed class Blow
 {
-    internal enum Form { Lane, Disc, Ring, Cross, Still }
+    internal enum Form { Lane, Disc, Ring, Cross, Still, Reach }
     internal Form Kind;
     /// <summary>Lane: where it starts and where it goes. Disc, Ring and Cross use At.</summary>
     internal Vector2 From,Aim,At;
     internal float Low,High,Length,Radius;
     internal float Warn,Time;
-    /// <summary>A reach with open fingers. It shows a line and does nothing.</summary>
-    internal bool False;
+    /// <summary>The first guardian's own reach. The line follows the feet until just before the hand comes.</summary>
+    internal LongReach Hand;
+    /// <summary>Open fingers. The line shows a path that the hand will not take.</summary>
+    internal bool False=>Hand?.Open==true;
     /// <summary>Two hands close on the traveller. A shield does not help.</summary>
     internal bool Grab;
     internal bool Landed;
@@ -23,7 +25,9 @@ internal sealed class Blow
     internal const float After=.2f;
     internal const float CrossWidth=17;
     internal bool Watching=>Kind==Form.Still && Time>=Warn && !Landed;
-    internal bool Done=>Landed && Time>=Warn+(Kind==Form.Still?Watch:0)+After || False && Time>=Warn;
+    internal bool Done=>Landed && Time>=(Kind==Form.Reach?ended:Warn+(Kind==Form.Still?Watch:0))+After;
+    /// <summary>The time when a reach came to its end.</summary>
+    internal float ended;
     internal bool Covers(Vector2 p)
     {
         switch(Kind){
@@ -32,6 +36,7 @@ internal sealed class Blow
                 float along=Vector2.Dot(d,Aim),across=Vector2.Dot(d,new(-Aim.Y,Aim.X));
                 return along>=-8 && along<=Length && across>=Low && across<=High;
             case Form.Disc:return Vector2.Distance(p,At)<Radius;
+            case Form.Reach:return LongReach.Gap(p,Hand.From,Hand.To)<LongReach.HalfWidth;
             // The floor closes in from the edge. Only the middle of the ring is safe.
             case Form.Ring:return Vector2.Distance(p,At)>Radius;
             case Form.Cross:return Math.Abs(p.X-At.X)<CrossWidth || Math.Abs(p.Y-At.Y)<CrossWidth;
@@ -58,6 +63,7 @@ internal sealed class Below
     internal const float YouLife=14,GiveLife=6,ShapeLife=6;
     /// <summary>No strike lands sooner than this after the floor shows it.</summary>
     internal const float LeastWarning=.7f;
+    const float ReachWarning=1.1f;
 
     readonly Visit world;
     readonly StreetRun hero;
@@ -248,7 +254,13 @@ internal sealed class Below
         if(b.Watching){
             if(hero.Moving || hero.SwingTime>0){b.Landed=landed=true;Hurt(b,source);}
             else if(b.Time>=b.Warn+Blow.Watch)b.Landed=landed=true;
-        }else if(!b.False && !b.Landed && b.Kind!=Blow.Form.Still && b.Time>=b.Warn){
+        }else if(b.Kind==Blow.Form.Reach){
+            if(b.Landed)return false;
+            if(b.Hand.Step(hero.Feet,dt))Hurt(b,source);
+            if(b.Hand.Now!=LongReach.Stage.Landed)return false;
+            b.Landed=landed=true;b.ended=b.Time;
+            if(b.Hand.Stepped is {} side && MathF.Abs(side)>7)Note(Habit.DodgeSide,side/24);
+        }else if(!b.Landed && b.Kind!=Blow.Form.Still && b.Time>=b.Warn){
             b.Landed=landed=true;
             if(b.Covers(hero.Feet))Hurt(b,source);
         }
@@ -323,9 +335,9 @@ internal sealed class Below
         switch(guardian){
             case Door:
                 // The first line comes from open fingers. The second one is the reach.
-                Func<Blow> open=()=>{var b=Lane(ShapeAt,hero.Feet,-13,13,across,.85f);b.False=true;return b;};
-                Func<Blow> reach=()=>Lane(ShapeAt,hero.Feet+new Vector2(Guess(Habit.DodgeSide)*16,0),-19,19,across,1.1f);
-                return new[]{open,reach};
+                Blow Reach()=>new(){Kind=Blow.Form.Reach,Warn=2*ReachWarning,
+                    Hand=new LongReach(ShapeAt,hero.Feet,p=>Vector2.Distance(Round(p),p)<30,ReachWarning,true,Guess(Habit.DodgeSide)*18)};
+                return new Func<Blow>[]{Reach};
             case Roots:
                 // A wooden traveller does three hits in a row. The first one is slow.
                 Blow Hit(float warn)

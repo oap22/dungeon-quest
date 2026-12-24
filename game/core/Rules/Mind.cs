@@ -72,10 +72,20 @@ internal sealed class Mind
 /// Each habit runs from -1 to 1, starts at 0 and follows the last few fights.</summary>
 internal static class Habit
 {
-    internal const int DodgeSide=0,Guards=1,StepSide=2,Quick=3,Home=4,Cuts=5,Distance=6,Heals=7,Count=8;
+    internal const int DodgeSide=0,Guards=1,StepSide=2,Quick=3,Home=4,Cuts=5,Distance=6,Heals=7,
+        // A trained net reads the habits by position, so new ones go at the end.
+        // Hits first or waits, keeps to the open floor or to a wall, keeps moving or stands still before a hit,
+        // swings once or many times in a row, faces enemies or turns away from them.
+        Waits=8,Walls=9,Stands=10,Swings=11,Turns=12,Count=13;
     const float Memory=.3f;
     internal static void Note(float[] habits,int one,float value)=>
         habits[one]=Math.Clamp(habits[one]+Memory*(value-habits[one]),-1,1);
+    /// <summary>An older save knows fewer habits. The new ones start at 0.</summary>
+    internal static float[] Grown(float[] habits)
+    {
+        if(habits is {Length:8})Array.Resize(ref habits,Count);
+        return habits;
+    }
     internal static bool Valid(float[] habits)=>habits is {Length:Count} && Array.TrueForAll(habits,h=>h is >=-1 and <=1);
 }
 
