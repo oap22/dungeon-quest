@@ -122,6 +122,8 @@ internal sealed class Songstress(float x,float y,float life):Fiend("Siren",x,y,l
     internal const float Hears=112;
     internal override int[] Choices=>new[]{Wit.At,Wit.Late};
     internal override bool Magic=>true;
+    // A wall does not stop a song.
+    internal override bool Through=>true;
     internal override bool Moves=>false;
     internal override Timing Blow=>new(1.1f,1.3f,1.3f);
     internal override Ground Cover=>new(global::Cover.Ring,34);
