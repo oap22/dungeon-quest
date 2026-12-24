@@ -185,7 +185,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
         return least;
     }
     /// <summary>The ground of a sliding hand. Broken ice shows nothing, so the hand can't come up there.</summary>
-    internal bool Raked(Slip one,Vector2 p)=>p.Y>LakeIce.Shore && Near(one.Path,p,SlideWide) && !Holes.Exists(h=>Broken(h,p));
+    internal bool Raked(Slip one,Vector2 p)=>p.Y>LakeIce.Shore && Near(one.Path,p,SlideWide) && !Holes.Exists(h=>h.From!=one.From && Broken(h,p));
     internal static bool Frosted(Step one,Vector2 p){var d=p-one.At;d.Y/=.7f;return d.Length()<StepWide;}
     /// <summary>Where the wind comes from. She is there before it blows, and the shelter does not move.</summary>
     internal Vector2 Source=>goal;
@@ -465,7 +465,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
         // She reached too far. Now the arm lies there.
         if(Part==3){Bare(Heart);Begin(Turn.Air,Math.Max(AirSeconds,Vector2.Distance(hero.Feet,Heart)/StreetRun.Speed+1.8f));return;}
         var end=one.Path[^1];
-        if(Part==2 && Holes.Count<MostHoles && !Holes.Exists(h=>Vector2.Distance(h.At,end)<HoleWide))Holes.Add(new(){At=end});
+        if(Part==2 && Holes.Count<MostHoles && !Holes.Exists(h=>Vector2.Distance(h.At,end)<HoleWide))Holes.Add(new(){At=end,From=one.From});
         Bare(end);
         Begin(Turn.Stay,Math.Max(Part==2?SlidSeconds:StaySeconds,Vector2.Distance(hero.Feet,end)/StreetRun.Speed+1.8f));
     }

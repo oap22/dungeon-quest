@@ -71,8 +71,38 @@ static class YlvaraChecks
             Require(times>0,"she closes the cracks");
         }
     }
+    /// <summary>One hand slides at most once, in both ways, always through the place where the traveller stood, and broken ice is safe from it.</summary>
+    static void Slides()
+    {
+        int straight=0,curls=0,holes=0;
+        foreach(bool late in new[]{false,true})for(int part=1;part<=3;part++)for(int player=0;player<12;player++){
+            var v=Door("sword",late);
+            var t=(LakeTrial)v.Challenge;
+            t.Skip(part);
+            int answer=LakeTrial.Plan.First(LakeTrial.HeadAfter)+1+player%2;
+            t.Mind.Brain=new YlvaraClimb.Bent(answer);
+            var spar=new BossSpar(player*31+part);
+            var slid=new System.Collections.Generic.HashSet<object>();
+            LakeTrial.Slip last=null;
+            for(int i=0;i<60*45 && t.Alive && t.Part==part;i++){
+                spar.Step(v,t);
+                v.Hero.ChangeHealth(9);
+                if(t.Slide is not {} one || !t.Alive)continue;
+                if(one!=last){
+                    Require(!one.From.Hit && slid.Add(one.From),"a hand that slid does not slide again");
+                    if(one.Curls)curls++;else straight++;
+                }
+                last=one;
+                foreach(var hole in t.Holes)if(hole.Mend==0 && hole.From!=one.From && !one.Down){holes++;Require(!t.Raked(one,hole.At),"broken ice stops a sliding hand");}
+            }
+        }
+        Require(straight>20 && curls>20,$"she slides both ways: {straight} straight and {curls} curls");
+        Require(holes>0,"some hands slide where the ice is broken");
+        Console.WriteLine($"PASS {straight} straight slides and {curls} curls, one for each hand, and broken ice is safe");
+    }
     internal static void Run()
     {
+        Slides();
         Mended();
         Shelter();
         Clear();
