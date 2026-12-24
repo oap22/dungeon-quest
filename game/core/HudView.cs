@@ -50,9 +50,11 @@ public partial class Room
         float age=clock-hurtAt;
         int shake=age<HurtShake?(int)MathF.Round(MathF.Sin(age*70)*2*(1-age/HurtShake)):0;
         bool beat=hero.Low && hero.Hearts>0 && clock%.8f<.16f;
+        int strike=HeartBeat();
         var gift=visit.Rewards.Find(r=>r.Kind.StartsWith("life-"));
         for(int i=0;i<hero.MaxHearts;i++){
-            int x=View.Left+HudRim+i%HeartsInRow*HeartStep+shake,y=Head(HudRim)+i/HeartsInRow*HeartStep-(beat?1:0);
+            int x=View.Left+HudRim+i%HeartsInRow*HeartStep+shake,y=Head(HudRim)+i/HeartsInRow*HeartStep-(beat?1:strike);
+            if(strike>0)frame.Glow(x+5,y+5,11,11,Canvas.Ink("ff8a7a"),.55f);
             // A heart that fills up lifts a little.
             if(shownHearts<hero.Hearts && i==(int)shownHearts)y-=(int)MathF.Round(MathF.Sin(shownHearts%1*MathF.PI)*2);
             if(gift!=null && i==hero.MaxHearts-1){
@@ -66,7 +68,17 @@ public partial class Room
                 y-=since<.5f?3:since<.8f?1:0;
             }
             Heart(x,y,Math.Clamp(shownHearts-i,0,1),age<HurtFlash?Math.Clamp(hurtFrom-i,0,1):0);
+            KeptPart(x,y,i);
         }
+    }
+    /// <summary>Kept Memory: the health that can still come back shows pale, and blinks near the end.</summary>
+    void KeptPart(int x,int y,int index)
+    {
+        var gifts=visit.Hero.Gifts;
+        if(gifts.Wound<=0 || gifts.WoundTime<.8f && clock%.2f>=.1f)return;
+        int from=(int)(Math.Clamp(visit.Hero.Hearts-index,0,1)*11),to=(int)MathF.Ceiling(Math.Clamp(visit.Hero.Hearts+gifts.Wound-index,0,1)*11);
+        for(int row=0;row<heart.Length;row++)for(int j=from;j<to;j++)
+            if(heart[row][j] is not ('.' or 'k'))frame.Tint(x+j,y+row,Canvas.Ink("ffe9b8"),.75f);
     }
 
     static readonly string[] heart={
@@ -145,7 +157,7 @@ public partial class Room
         bossTrail=Math.Max(bossTrail,bossLife);
         float age=clock-bossAt,rise=1-MathF.Pow(1-Math.Clamp(age/.5f,0,1),3),fill=Math.Clamp((age-.35f)/.6f,0,1);
         int x=240-BossWidth/2,y=Foot(249)+(int)MathF.Round((1-rise)*21),wide=Width(name);
-        for(int b=0;b<12;b++)for(int a=0;a<wide+12;a++)
+        if(wide>0)for(int b=0;b<12;b++)for(int a=0;a<wide+12;a++)
             if(y-15+b<View.Bottom)frame.Tint(240-wide/2-6+a,y-15+b,Canvas.Ink("0d0a14"),.72f);
         Label(name,240-wide/2,y-13,"gold");
         Box(x-3,y,BossWidth+6,9,"130d1c");Box(x-2,y+1,BossWidth+4,7,"8a5a35");Box(x-2,y+1,BossWidth+4,1,"dca25c");

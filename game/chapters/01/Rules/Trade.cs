@@ -16,9 +16,7 @@ public sealed partial class Visit
         Progress.Traded=true;
         foreach(var (old,fresh) in bargain){
             // The new piece takes the place of the old one, in a hand or in the bag.
-            int slot=Array.IndexOf(Gear.Slots,old);
-            if(slot>=0)Gear.Slots[slot]=fresh;
-            else if(Progress.Chest.Remove(old) && !Pack(fresh))Progress.Chest.Add(fresh);
+            Gear.Replace(old,fresh);
             if(Progress.Temper.Remove(old,out int level))Progress.Temper[fresh]=level;
             Gain(fresh);
         }

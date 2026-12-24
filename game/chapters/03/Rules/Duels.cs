@@ -29,8 +29,12 @@ internal sealed partial class ThirdTrial
     }
     void Stand(Stance next,float seconds)
     {
+        if(next is Stance.Thrust or Stance.Sweep or Stance.Throw or Stance.Wave or Stance.Dive){
+            if(Battle.Banned(next.ToString())){AfterStance(next,Battle.Foes[0],false);return;}
+            Battle.Used(next.ToString());
+        }
         Pose=next;Clock=0;Duration=seconds;
-        Target=World.Hero.Feet;
+        Target=Battle.Seen(World.Hero.Feet);
         if(next==Stance.Throw)Spear=Vector2.Clamp(Target,new(94,89),new(386,204));
     }
     internal bool DuelDanger(Vector2 p)
@@ -56,7 +60,7 @@ internal sealed partial class ThirdTrial
             return;
         }
         if(Open){
-            Strike(f,WeaponCombat.For(World.Gear.Item(20)).Damage*(Pose==Stance.Frenzy?1.6f:1));
+            Strike(f,Pose==Stance.Frenzy?1.6f:1);
             if(f.Life<=0)return;
             if(Pose==Stance.Frenzy){
                 float d=Vector2.Distance(feet,f.Enemy);
@@ -66,14 +70,19 @@ internal sealed partial class ThirdTrial
         }
         if(Clock<Duration)return;
         if(DuelDanger(feet))Hit(f.Enemy);
-        switch(Pose){
+        AfterStance(Pose,f,true);
+    }
+    /// <summary>What follows an attack. One that the Cut Name holds back never happened.</summary>
+    void AfterStance(Stance done,Foe f,bool struck)
+    {
+        switch(done){
             case Stance.Thrust: Stand(Stance.Sweep,1.2f);break;
             case Stance.Sweep:Stand(Lancer?Stance.Throw:Stance.Wave,1.35f);break;
-            case Stance.Throw:Stand(Stance.Embedded,2.8f);break;
+            case Stance.Throw:if(struck)Stand(Stance.Embedded,2.8f);else Stand(Stance.Wave,1.15f);break;
             case Stance.Embedded:Stand(Stance.Wave,1.15f);break;
             case Stance.Wave:Stand(Lancer?Stance.Dive:Stance.Rest,Lancer?1.15f:3.5f);break;
             case Stance.Dive:
-                f.Enemy=Vector2.Clamp(Target,new(135,88),new(345,195));
+                if(struck)f.Enemy=Vector2.Clamp(Target,new(135,88),new(345,195));
                 Stand(Stance.Rest,3.5f);break;
             case Stance.Parry:
             case Stance.Counter:Stand(Stance.Sweep,1.15f);break;

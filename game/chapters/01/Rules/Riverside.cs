@@ -35,13 +35,21 @@ public sealed partial class Visit
     internal static readonly Vector2 RiverChest=RiverPoint(2150)+new Vector2(-86,0);
     internal bool BesideChest=>!Progress.RiverChest && Vector2.Distance(Feet,RiverChest)<28;
 
+    /// <summary>Puts a traveller just south of one band. The other bands are gone.</summary>
+    internal void MeetBand(int bank)
+    {
+        Map=Place.Riverside;
+        Progress.BankClears=(1<<MillBands)-1 & ~(1<<bank);
+        Feet=RiverPoint(banks[bank]+96);
+        EnterRiver();
+    }
     readonly MillFolk[] bands=new MillFolk[MillBands];
     Foe[] moth;
     /// <summary>The band on this stretch of the mill road, or null.</summary>
     internal MillFolk Folk=>Map==Place.Riverside && riverBank>=0?bands[riverBank]:null;
     internal bool AtFalls=>Feet.X>RiverCenter(1190)+127 && Feet.Y is >=1174 and <=1205;
     internal float Spray {get;private set;}
-    void EnterRiver()
+    internal void EnterRiver()
     {
         riverBank=-1;
         Array.Clear(bands);
@@ -64,6 +72,8 @@ public sealed partial class Visit
         encounter.Shot=null;
         encounter.Gallery=false;
         encounter.Pattern=null;
+        encounter.KindOf=null;
+        encounter.Movable=null;
         if(riverBank<0 || (Progress.BankClears & 1<<riverBank)!=0)return;
         int y=banks[riverBank];
         if(riverBank==MothBank){
@@ -84,6 +94,8 @@ public sealed partial class Visit
         var folk=bands[riverBank]??=Gather(encounter,riverBank,y);
         encounter.Foes=folk.Foes;
         encounter.Pattern=folk.Tick;
+        encounter.KindOf=foe=>Array.Find(folk.Band,r=>r.Body==foe)?.Kind ?? "";
+        encounter.Movable=_=>true;
     }
     MillFolk Gather(Encounter encounter,int bank,int y)
     {
@@ -96,12 +108,8 @@ public sealed partial class Visit
             5=>new[]{("Plough Horse",At(-20,24),4f)},
             _=>new[]{("Mower",At(-46,10),4f)}
         };
-        return new(encounter,HabitOf,Learn,band);
+        return new(this,encounter,band);
     }
-    /// <summary>What the enemies know about one habit of this traveller, from -1 to 1. Every foe reads the same profile.</summary>
-    internal float HabitOf(int habit)=>Progress.Habits[habit];
-    internal void Learn(int habit,float value)=>Habit.Note(Progress.Habits,habit,Math.Clamp(value,-1,1));
-
     void RiverStep(float dt,Vector2 input,bool attack,bool guard,Vector2 aim,bool use)
     {
         SetBank();
@@ -130,7 +138,9 @@ public sealed partial class Visit
         Progress.Health=Hero.Hearts;
         Follow(1-MathF.Exp(-dt*9));
         if(Hero.Hearts<=0){
+            if(Practice!=null){Practice.Fell=true;return;}
             Progress.Deaths++;
+            HoldGrudge();
             LoseDrops();
             // A beaten band stays beaten. Only the one that won still waits.
             Hero.ChangeHealth(Hero.MaxHearts);

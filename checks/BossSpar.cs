@@ -63,7 +63,7 @@ sealed class BossSpar
         var target=fight.Target;
         if(target==null)swingAt=clock+Late*(float)random.NextDouble();
         var goal=target ?? battle.Constrain(fight.Post+new Vector2(West,Far));
-        var move=Footwork.Way(feet,goal,target==null?8:Math.Min(26,reach),p=>seen.Exists(s=>s.Threat.Covers(p)),Ground,close.Length>0?close[0].Side:0);
+        var move=Footwork.Way(feet,goal,target==null?8:Math.Min(26,reach),p=>seen.Exists(s=>s.Threat.Covers(p)),Ground,close.Length>0?close[0].Side:0,pace:Footwork.Pace(v));
         var aim=goal-feet;
         if(target!=null && aim.Length()<reach && v.Hero.SwingTime<=0 && clock>=swingAt && close.Length==0)v.Step(dt,aim*.001f,false,attack:true,aim:aim);
         else v.Step(dt,move,false,aim:aim);

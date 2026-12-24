@@ -23,7 +23,7 @@ public partial class Room
             chartSheet=board.GetRegion(whole);
             chartKey=key;
         }else board.BlitRect(chartSheet,new(Vector2I.Zero,whole.Size),whole.Position);
-        TextAt(53,225,"LB / RB   Tabs      B   Inventory");
+        Hint(("B","Backspace","Close"));
         Pin(246,231);TextAt(255,225,"You are here");
         Ink(new(346,227,9,9),"4a2c28");Ink(new(347,228,7,7),"d2ae72");TextAt(359,225,"Not visited");
     }

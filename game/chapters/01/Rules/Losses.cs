@@ -6,7 +6,7 @@ using System.Numerics;
 public sealed partial class Visit
 {
     /// <summary>The village is whole again when the story is over.</summary>
-    internal bool Restored=>Progress.Farewell==5;
+    internal bool Restored=>Returned;
     /// <summary>After Aldren: the miller's sign is blank wood, and people only say "the miller".</summary>
     internal bool NameLost=>Fallen>=1 && !Restored;
     /// <summary>After the Weald and the Peaks: the house with the blue door is a garden.</summary>

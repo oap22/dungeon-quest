@@ -62,7 +62,7 @@ public sealed partial class Visit
             if(echoTime<2)EchoMark=Hero.Feet;
             echoTime+=dt;
             if(echoTime>=3.15f){
-                if(Vector2.Distance(EchoMark,Hero.Feet)<42)Hero.ChangeHealth(-BlowCost(Rank));
+                if(Vector2.Distance(EchoMark,Hero.Feet)<42 && Hero.Gifts.Grace<=0)Hero.ChangeHealth(Hero.Gifts.BreakIce()?0:-Hero.Gifts.Absorb(BlowCost(Rank)));
                 echoTime=0;
                 if(Hero.Hearts<=0)return Waking;
             }

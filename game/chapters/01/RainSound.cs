@@ -4,8 +4,8 @@ using System;
 // Rain and breathing for the opening. Both are made in code, like the theme.
 public partial class Room
 {
-    AudioStreamPlayer rainVoice,breathVoice;
-    float rainLevel,breathLevel;
+    AudioStreamPlayer rainVoice,breathVoice,heartVoice;
+    float rainLevel,breathLevel,heartLevel;
     const int SoundRate=22050;
     static AudioStreamWav Loop(float[] samples)
     {
@@ -58,9 +58,29 @@ public partial class Room
         }
         return Loop(samples);
     }
+    // Three hearts that beat together and seven that do not.
+    static AudioStreamWav HeartLoop()
+    {
+        var samples=new float[(int)(SoundRate*4.25f)];
+        void Thump(float at,float pitch,float gain)
+        {
+            int from=(int)(at*SoundRate);
+            for(int i=0;i<SoundRate/3 && from+i<samples.Length;i++){
+                float t=i/(float)SoundRate;
+                samples[from+i]+=gain*MathF.Sin(MathF.Tau*(pitch*t-pitch*.9f*t*t))*MathF.Exp(-t*17)*Math.Min(1,t*220);
+            }
+        }
+        for(int beat=0;beat<4;beat++){Thump(beat,62,.42f);Thump(beat+.24f,54,.3f);}
+        for(int k=0;k<7;k++){
+            float every=.71f+k*.047f;
+            for(float t=.09f*k+.05f;t<4;t+=every)Thump(t,70+k*5,.1f);
+        }
+        return Loop(samples);
+    }
     void Weather(float dt)
     {
-        float rain=0,breath=0;
+        float rain=0,breath=0,beats=0;
+        if(!titleActive && (visit.Scene==Visit.Beat.Ripple && visit.Time>1.5f || visit.Scene==Visit.Beat.Sink))beats=.9f;
         // The title screen stays quiet.
         if(titleActive)rain=breath=0;
         else if(visit.Vision is {} v){
@@ -68,18 +88,30 @@ public partial class Room
             breath=v.Phase==FirstFight.Move.Black?1:v.Fighting?Math.Clamp(1.1f-v.Fought/9,.18f,1):v.Phase==FirstFight.Move.Still?.18f:0;
             // The rain stops at once, in the middle of a drop.
             if(!v.Raining)rainLevel=breathLevel=0;
+        }else if(visit.Under){
+            // It breathes. When it holds its breath, there is no sound at all.
+            bool held=false,asleep=false;
+            Breathing(ref held,ref asleep);
+            breath=held || asleep?0:.3f;
+            beats=held || asleep?0:.4f;
+            if(held)breathLevel=heartLevel=0;
         }else if(visit.Map==Visit.Place.Road && !visit.Restored)rain=.34f+.66f*visit.Gloom;
         else if(visit.Starving && visit.Map is (Visit.Place.Bridge or Visit.Place.Green))rain=.24f;
+        SeaBreath(ref breath);
         rainLevel=Toward(rainLevel,rain,dt*.8f);
         breathLevel=Toward(breathLevel,breath,dt*1.2f);
-        Play(ref rainVoice,rainLevel,RainLoop);
+        Play(ref rainVoice,rainLevel,RainLoop,"Rain");
         Rustle(dt);
-        Play(ref breathVoice,breathLevel,BreathLoop);
+        Play(ref breathVoice,breathLevel,BreathLoop,"Effects");
+        heartLevel=Toward(heartLevel,beats,dt*1.6f);
+        Play(ref heartVoice,heartLevel,HeartLoop,"Effects");
     }
-    void Play(ref AudioStreamPlayer voice,float level,Func<AudioStreamWav> make)
+    partial void SeaBreath(ref float breath);
+    partial void Breathing(ref bool held,ref bool asleep);
+    void Play(ref AudioStreamPlayer voice,float level,Func<AudioStreamWav> make,string bus)
     {
         if(level<=.001f){if(voice?.Playing==true)voice.Stop();return;}
-        if(voice==null){voice=new AudioStreamPlayer{Stream=make()};AddChild(voice);}
+        if(voice==null){voice=new AudioStreamPlayer{Stream=make(),Bus=bus};AddChild(voice);}
         voice.VolumeDb=Mathf.LinearToDb(level);
         if(!voice.Playing)voice.Play();
     }

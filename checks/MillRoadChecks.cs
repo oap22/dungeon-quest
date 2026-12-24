@@ -4,7 +4,7 @@ using System.Numerics;
 
 static class MillRoadChecks
 {
-    static string Save(float y)
+    internal static string Save(float y)
     {
         var start=HallChecks.Fresh();
         start["Place"]=(int)Visit.Place.Riverside;start["X"]=Visit.RiverPoint(y).X;start["Y"]=y;
@@ -19,6 +19,7 @@ static class MillRoadChecks
             // A careful traveller beats each band.
             var v=At(y);
             Need(v.Folk?.Band[0].Kind==kind,$"no {kind} at {y}");
+            Need(v.Hero.Fight.Foes.All(f=>v.Hero.Fight.Kind(f)==kind && v.Hero.Fight.Moves(f)),$"the weapons don't know {kind}");
             float before=v.Hero.Hearts;
             MillProof.Fight(v);
             Need(v.Hero.Fight.Cleared && v.Progress.Deaths==0,$"{kind} not beaten");
@@ -46,11 +47,13 @@ static class MillRoadChecks
         Need(v.Progress.Habits[Habit.Stands]>0 && v.Progress.Habits[Habit.Waits]>0,"the band learns nothing");
         Need(Habit.Valid(Visit.Resume(v.Save()).Progress.Habits),"habits do not survive a save");
         foreach(int east in new[]{-1,1}){
-            v=At(1010);
-            v.Progress.Habits[Habit.DodgeSide]=east;
+            // A brain that wants the east side gets a cut that starts in the east.
+            v=Visit.Resume(Save(1010+75));
+            v.Practice=new(new WitChecks.Stub(east<0?Wit.West:Wit.East),false,false);
+            v.EnterRiver();
             var one=v.Folk.Band[0];
             for(int i=0;i<900 && !one.Warning;i++)v.Step(1f/60,Vector2.Zero,false);
-            // A quarter turn past the start of the cut lies on the side that this traveller dodges to.
+            // A quarter turn past the start of the cut lies on that side.
             float a=MathF.Atan2(one.Aim.Y,one.Aim.X)-MathF.PI/2*one.Side;
             Need(MathF.Cos(a)*east>0,"the scythe starts on the wrong side");
         }

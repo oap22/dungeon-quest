@@ -19,11 +19,6 @@ public partial class Room
                 Box((int)(p.X+bend),(int)p.Y,3,2,"745e48");Box((int)(p.X+bend),(int)p.Y-1,2,1,((int)(q/4)+(int)(clock*12))%5==0?"d8c49a":"a08662");
             }
         }
-        foreach(var chip in t.Chips){
-            if(chip.Down)HollowSplinters(chip.At,HollowTrial.ChipRadius,-chip.Time);
-            else HollowChips(chip.At,HollowTrial.ChipRadius,chip.Progress);
-        }
-        if(t.Copy?.Threat is {} arc)HollowArc(arc);
         if(!t.Alive){
             OldHollow(HollowTrial.Trunk,new Pose((int)(clock*2)%8),0,t.Tear,t.Loops,t.Needle,0,HollowTrial.BranchRest,0,beaten:true);
             return;
@@ -41,6 +36,12 @@ public partial class Room
         float out_=Math.Clamp(t.Shown*2-1,0,1);
         OldHollow(HollowTrial.Trunk,pose,t.Open,t.Tear,t.Loops,t.Needle,t.Height,t.Branch,t.Swing,tree.Flash>.09f,
             inside:inside && out_<=0?()=>Wooden(new(236,80),Math.Clamp(t.Shown*3,0,1)):null);
+        // Over the stitches, so that no edge hides behind one.
+        foreach(var chip in t.Chips){
+            if(chip.Down)HollowSplinters(chip.At,HollowTrial.ChipRadius,-chip.Time);
+            else HollowChips(chip.At,HollowTrial.ChipRadius,chip.Progress);
+        }
+        if(t.Copy?.Threat is {} arc)HollowArc(arc);
         if(t.TrunkOpen){
             // The dark inside is soft. A gold rim says that a blade can reach it.
             for(int i=0;i<26;i++){float a=MathF.PI*(1+i/25f);Box((int)(235+20*MathF.Cos(a)),(int)(44+22*MathF.Sin(a)),2,1,(i+(int)(clock*8))%4==0?"fffbe0":"ffd25e");}
@@ -84,19 +85,18 @@ public partial class Room
         string edge=Warning(arc.Progress);
         float half=MathF.Acos(Math.Clamp(arc.Cosine,-1,1)),heading=MathF.Atan2(arc.Way.Y,arc.Way.X),r=arc.Radius;
         int steps=Math.Max(6,(int)(half*2*r/3));
-        for(int i=0;i<=steps;i++)if(i%4!=3){
-            float a=heading-half+half*2*i/steps;
-            Box((int)(arc.At.X+MathF.Cos(a)*r),(int)(arc.At.Y+MathF.Sin(a)*r),2,1,edge);
+        void Dash(float a,float far)
+        {
+            int x=(int)(arc.At.X+MathF.Cos(a)*far),y=(int)(arc.At.Y+MathF.Sin(a)*far);
+            Box(x-1,y+1,4,2,"1c1410");Box(x-1,y,3,2,edge);
         }
-        if(half<3)foreach(int d in new[]{-1,1})for(float q=6;q<r;q+=5){
-            float a=heading+half*d;
-            Box((int)(arc.At.X+MathF.Cos(a)*q),(int)(arc.At.Y+MathF.Sin(a)*q),2,1,edge);
-        }
+        for(int i=0;i<=steps;i++)if(i%4!=3)Dash(heading-half+half*2*i/steps,r);
+        if(half<3)foreach(int d in new[]{-1,1})for(float q=6;q<r;q+=5)Dash(heading+half*d,q);
         // The arc fills from the copy outward. When it is full, the blow lands.
         float full=r*arc.Progress;
         for(int y=(int)-full;y<=full;y+=3)for(int x=(int)-full+(y/3&1)*2;x<=full;x+=4){
             var p=arc.At+new V(x,y);
-            if(x*x+y*y<full*full && arc.Covers(p))Box((int)p.X,(int)p.Y,1,1,"d8a050");
+            if(x*x+y*y<full*full && arc.Covers(p))Box((int)p.X,(int)p.Y,2,1,"d8a050");
         }
     }
 }

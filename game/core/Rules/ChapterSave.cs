@@ -9,13 +9,13 @@ public sealed partial class Visit
     // Save only at rest between story beats. The dialogue queue contains callbacks.
     public bool CanSave => Vision==null && !Memory && !Locked && (Map!=Place.Mill || Mill.PushPose<0);
     record State(int Version,Place Place,float X,float Y,string Facing,bool Entered,
-        Clue Known,bool Quest,bool Armed,int Coins,int Bread,bool Potion,MillRoute.State Mill,Lead[] Heard=null,bool MetPip=false,string[] Items=null,Journey Progress=null);
+        Clue Known,bool Quest,bool Armed,int Coins,int Bread,bool Potion,MillRoute.State Mill,Lead[] Heard=null,bool MetPip=false,string[] Items=null,Journey Progress=null,string[] Quick=null,string Stowed=null);
 
     public string Save()
     {
         if(!CanSave)throw new InvalidOperationException("Wait for the scene to finish");
-        return JsonSerializer.Serialize(new State(2,Map,Feet.X,Feet.Y,Facing,entered,
-            Known,Quest,Armed,Coins,Bread,Potion,Mill.Capture(),heard.ToArray(),MetPip,Gear.Slots,Progress));
+        return JsonSerializer.Serialize(new State(2,Under?Place.Bridge:Map,Under?Puddle.X:Feet.X,Under?Puddle.Y:Feet.Y,Under?"s":Facing,entered,
+            Known,Quest,Armed,Coins,Bread,Potion,Mill.Capture(),heard.ToArray(),MetPip,Gear.Slots,Progress,Gear.QuickWeapons(),Gear.Stowed));
     }
 
     internal static void WriteSave(string path,string data)
@@ -122,6 +122,11 @@ public sealed partial class Visit
                 .SequenceEqual(v.Gear.Slots.Where(id=>id!=null).Concat(v.EarnedGear()).Order()))
                 throw new InvalidDataException("Invalid chapter inventory");
             v.Gear.Slots=s.Items;
+            // Older saves could leave things in the inn chest. The pack has room for all of them now.
+            foreach(string left in v.Progress.Chest)v.Gear.Add(left);
+            v.Progress.Chest.Clear();
+            v.Gear.Quick=s.Quick;
+            v.Gear.Stowed=Array.IndexOf(Inventory.Shields,s.Stowed)>=0 && Inventory.TwoHanded(v.Gear.Item(Inventory.WeaponSlot)) && v.Gear.Has(s.Stowed)?s.Stowed:null;
         }
         if(s.Version==2 && s.Progress!=null){
             v.ValidateProgress();
@@ -131,11 +136,14 @@ public sealed partial class Visit
         v.ValidateRoads();
         v.ValidateSecrets();
         v.ValidateForge();
+        v.ValidateGrudges();
         v.ValidateTrade();
         v.ValidateThird();
         v.ValidateChronicle();
         v.ValidateNight();
         v.ValidateNights();
+        v.ValidateBlessings();
+        v.ValidateDepths();
         v.RestHero();
         if(v.Chamber!=null)v.EnterHall();
         else if(v.Map==Place.Country)v.EnterPatrol();

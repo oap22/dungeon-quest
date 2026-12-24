@@ -41,11 +41,12 @@ public partial class Room
     }
     void Score()
     {
-        bool blessing=visit.Progress.Blessed && visit.Progress.Farewell<5;
+        bool blessing=visit.Progress.Blessed && visit.Progress.Farewell<5 && !visit.Under && visit.Scene is not (Visit.Beat.Ripple or Visit.Beat.Sink) &&
+            !(visit.Progress.Rippled && !visit.Progress.Returned);
         if(visit.Credits==lastCredits && lastBlessing==blessing)return;
         lastCredits=visit.Credits;lastBlessing=blessing;
         if(!blessing){if(!lastCredits && visit.Progress.Farewell!=5)music?.Stop();return;}
-        if(music==null){music=new AudioStreamPlayer();AddChild(music);}
+        if(music==null){music=new AudioStreamPlayer{Bus="Music"};AddChild(music);}
         music.Stream=WillowTheme(visit.Credits);
         music.Play();
     }

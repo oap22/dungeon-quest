@@ -41,6 +41,18 @@ Owen settled the regular enemies one by one, and those designs win over the rule
 - Chapter III: [coast](../../game/chapters/03/CoastFolk.cs), [desert](../../game/chapters/03/ExpanseFolk.cs), [north](../../game/chapters/03/ReachFolk.cs)
 - Castle: [King's Guard, Binder, Unwritten, Horror](../../game/chapters/05/VeilFolk.cs)
 
+### Hidden dungeon bosses · 2026-12-24
+
+Each boss of a hidden dungeon gets its own body, hall and fight. [Bout.cs](../../game/core/Rules/Bout.cs) holds the shared fight rules and [BoutView.cs](../../game/core/BoutView.cs) the shared drawing. A blow marks its exact ground in amber before it lands. To see one, use `tools/look.sh SAVE.json OUTDIR bout burrow/6 Roll Bow:0.5 After:2`.
+
+- [Rat King](../../game/core/RatKingArt.cs): everything he wears is stolen. The moon behind his throne is a cheese, and the sky in the broken wall has no moon.
+- [Sir Veyron](../../game/core/SirVeyronArt.cs): an old teacher with five weapons and a clean hall. The only wrong thing is the crack in the pale wall. He never looks at it, and the game never explains it.
+- [Rosethorn](../../game/core/RosethornArt.cs): a porcelain mask that needs a flower to be somebody. Each flower holds its own night sky, because the forest above has no stars. At the end the mask sleeps on a grave without a name.
+- [Iron Colossus](../../game/core/IronColossusArt.cs): the lamps around the sun are its life. The line from the eye and the glow on the floor always point at the same place. When the machine is cold, the sun still looks at you, and that is not an attack.
+- [Silas Blackwake](../../game/core/SilasArt.cs): nothing on him moves while he waits. One star over his hat for each step of the wait. There is no sea around the ship and none under the deck, only sky.
+- [Khepra](../../game/core/KhepraArt.cs): gold plates over a purple-black body, and pale blue light where blood should be. The crowns have grown into the shell. Broken parts turn to grey stone and the sand takes them. The stars over the open roof draw its shape.
+- [Astraea](../../game/core/AstraeaArt.cs): cut stone, never soft. Each thread runs from a star to a peg in the floor. A hole without its star is dark. After the fight she is whole again and back at work, and she does not look at you.
+
 Hidden dungeons keep the older creatures under their own names. Settled enemies do not grow pink horns later in the game.
 
 ## World framing and motion review
@@ -51,7 +63,7 @@ Owen chose a **640 × 360 view** on 2026-12-21. It replaces the 480 × 270 stage
 
 - Rooms, boss patterns and saves keep the old stage coordinates. The stage centre is (240, 145). [View](../../game/core/Rules/View.cs) shows stage x from -80 to 560 and y from -45 to 315. Grow a scene outward. Never scale it.
 - `Arena` in the same file is the walkable floor of a dungeon chamber. Walls and doors sit on its edges.
-- The game opens in fullscreen and grows until it meets two edges of the screen, also by a fraction. Settings can switch to a window, which opens at the largest whole multiple of 640 × 360 that the screen can hold.
+- The game opens in fullscreen and grows until it meets two edges of the screen, also by a fraction. The System page can switch to a window, which opens at the largest whole multiple of 640 × 360 that the screen can hold.
 - Area names hang in the top right corner, away from every road.
 - `Head(y)` and `Foot(y)` move an interface row from the old stage edge to the window edge.
 

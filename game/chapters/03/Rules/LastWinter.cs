@@ -34,11 +34,15 @@ internal sealed partial class ThirdTrial
     }
     void Windup(Frost move,float duration)
     {
+        if(move is Frost.Bite or Frost.Sweep or Frost.Breath or Frost.Dive or Frost.Hail or Frost.Run){
+            if(Battle.Banned(move.ToString())){AfterFrost(move,Battle.Foes[0],false);return;}
+            Battle.Used(move.ToString());
+        }
         Move=move;Clock=0;
         // The hesitation has its own pace, and a whiteout needs time to reach a fire.
         Duration=duration*(move is Frost.Hesitate or Frost.Whiteout?1:move==Frost.Exhausted?Mercy:Haste);
         Window=move==Frost.Exhausted?Duration:0;
-        Target=World.Hero.Feet;
+        Target=Battle.Seen(World.Hero.Feet);
     }
     bool BehindCover(Vector2 p,int i)
     {
@@ -66,7 +70,7 @@ internal sealed partial class ThirdTrial
     void WinterStep(Foe boss)
     {
         if(Move==Frost.Exhausted){
-            Strike(boss,WeaponCombat.For(World.Gear.Item(20)).Damage/(1+Tier*.11f));
+            Strike(boss,1/(1+Tier*.11f));
             if(Flight<2 && boss.Life<=WinterLife*(Flight==0?.65f:.30f)){
                 boss.Life=WinterLife*(Flight==0?.65f:.30f);
                 Flight++;combo=0;
@@ -79,17 +83,23 @@ internal sealed partial class ThirdTrial
         var feet=World.Hero.Feet;
         bool hit=Frozen(feet);
         if(hit)Hit(boss.Enemy);
-        switch(Move){
+        AfterFrost(Move,boss,true);
+    }
+    /// <summary>What follows an attack. One that the Cut Name holds back never happened.</summary>
+    void AfterFrost(Frost done,Foe boss,bool struck)
+    {
+        var feet=World.Hero.Feet;
+        switch(done){
             case Frost.Hesitate: Windup(Frost.Bite,1.15f);break;
             case Frost.Bite: Windup(Frost.Sweep,1.1f);break;
             case Frost.Sweep: Windup(Frost.Breath,1.35f);break;
             case Frost.Breath:
-                for(int i=0;i<Pillars.Length;i++)if(BehindCover(feet,i))Broken[i]=true;
+                for(int i=0;i<Pillars.Length && struck;i++)if(BehindCover(feet,i))Broken[i]=true;
                 if(combo++<Tier)Windup(Frost.Breath,1.25f);
                 else Windup(Frost.Exhausted,4.2f);
                 break;
             case Frost.Dive:
-                boss.Enemy=Vector2.Clamp(Target,new(178,88),new(302,192));
+                if(struck)boss.Enemy=Vector2.Clamp(Target,new(178,88),new(302,192));
                 Windup(Frost.Hail,1.25f);break;
             case Frost.Hail: Windup(Frost.Run,1.1f);break;
             case Frost.Run:

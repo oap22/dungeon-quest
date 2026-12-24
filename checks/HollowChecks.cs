@@ -64,6 +64,27 @@ static class HollowChecks
         }
         return (limit,lost,deepest);
     }
+    /// <summary>However clever the net is, a careful traveller must be able to answer it, on marked ground only.</summary>
+    internal static void Fair(string name,Brain brain)
+    {
+        foreach(bool late in new[]{false,true}){
+            float total=0;
+            const int fights=4;
+            // The same traveller comes back, so the net and the lessons know it better each time.
+            Visit before=null;
+            var mind=brain.Fresh();
+            for(int n=0;n<fights;n++){
+                var v=Crown("sword",late);
+                if(before!=null)(v.Progress.Grudges,v.Progress.Habits)=(before.Progress.Grudges,before.Progress.Habits);
+                v.Progress.Deaths=n;v.EnterHall();v.Hero.ChangeHealth(9);
+                ((HollowTrial)v.Challenge).Mind.Brain=mind;
+                var (seconds,lost,part)=Fight(v,(w,t)=>Footwork.Careful(w,t));
+                Require(part==3 && seconds<240,$"a careful traveller does not finish against {name}");
+                total+=lost;before=v;
+            }
+            Require(total/fights<1.5f,$"a careful traveller loses {total/fights:F1} hearts to {name}, late {late}");
+        }
+    }
     /// <summary>What the tree learns goes into the save, stops at the cap, and cannot be forged.</summary>
     static void Remembers()
     {
@@ -119,10 +140,10 @@ static class HollowChecks
     static void Copies()
     {
         var gear=new Inventory();
-        var book=new DeedBook();
+        var book=new BlowBook();
         Require(book.Last(gear).Length==3 && book.Last(gear).All(d=>d.Weapon=="sword" && !d.Special),"plain swings before the first blow");
         Vector2 Free(Vector2 p)=>p;
-        var three=new[]{new Deed("sword",false,3),new Deed("axe",false,.3f),new Deed("sword",false,1.5f)};
+        var three=new[]{new OwnBlow("sword",false,3),new OwnBlow("axe",false,.3f),new OwnBlow("sword",false,1.5f)};
         foreach(int mistakes in new[]{0,1,2}){
             var copy=new WoodenCopy(new Foe(),gear,Free,new(200,150),3,mistakes);
             copy.Begin(three);
@@ -134,7 +155,7 @@ static class HollowChecks
         }
         foreach(var weapon in WeaponCombat.All)foreach(bool special in new[]{false,true}){
             var copy=new WoodenCopy(new Foe(),gear,Free,new(200,150),3,0);
-            copy.Begin(Enumerable.Repeat(new Deed(weapon.Id,special,.3f),3).ToArray());
+            copy.Begin(Enumerable.Repeat(new OwnBlow(weapon.Id,special,.3f),3).ToArray());
             int blows=0;
             for(int i=0;i<60*12 && copy.Busy;i++)copy.Step(new(260,150),1/60f,_=>blows++);
             Require(blows==3,"three blows with "+weapon.Id);
@@ -150,9 +171,30 @@ static class HollowChecks
         internal override float[] Remember()=>new[]{count};
         internal override void Recall(float[] memory)=>count=memory[0];
     }
+    /// <summary>A forbidden attack never begins, and the fight goes on without it.</summary>
+    static void Forbidden()
+    {
+        foreach(string name in new[]{"Loops","Sweep","Splinters","Copy"})foreach(int part in new[]{1,2,3}){
+            var v=Crown("sword",false);
+            var t=(HollowTrial)v.Challenge;
+            t.Skip(part);
+            var tree=v.Hero.Fight.Foes[0];
+            var used=new HashSet<string>();
+            for(int i=0;i<60*50 && t.Alive;i++){
+                (tree.Cut,tree.CutTime)=(name,9);
+                tree.LastAttack=null;
+                var pad=Footwork.Careful(v,t);
+                v.Step(1f/60,pad.Move,false,guard:pad.Guard,aim:pad.Aim);
+                v.Hero.ChangeHealth(9);
+                if(tree.LastAttack!=null)used.Add(tree.LastAttack);
+            }
+            Require(!used.Contains(name) && used.Count>0,$"{name} is forbidden in part {part}, but it does "+string.Join(", ",used));
+        }
+    }
     internal static void Run()
     {
         Copies();
+        Forbidden();
         foreach(bool late in new[]{false,true})foreach(string weapon in new[]{"rusty-sword","sword","axe","thornlash","sting"}){
             float total=0,longest=0,shortest=999,worst=0;
             const int fights=8;

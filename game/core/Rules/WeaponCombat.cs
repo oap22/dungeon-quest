@@ -12,13 +12,13 @@ public static class WeaponCombat
     {
         new("sword",1,1,39,.60f,.30f,0,""), new("rusty-sword",1,.5f,39,.60f,.30f,0,""),
         new("briar",1,1.25f,43,.60f,.30f,0,""),
-        new("axe",2,1,35,.45f,.55f,0,""), new("hammer",2,2,35,.45f,.65f,0,"Armor break"),
+        new("axe",2,1.75f,35,.45f,.55f,0,""), new("hammer",2,2,35,.45f,.65f,0,"Armor break"),
         new("trident",2,1.25f,55,.88f,.48f,.75f,"Piercing charge",true,.55f),
         new("crescent",2,1.5f,42,.18f,.68f,.9f,"Charged spin",true,.70f),
         new("winter",2,1.35f,42,.45f,.58f,.85f,"Frost wave",true,.65f),
         new("saber",1,.75f,37,.72f,.24f,.65f,"Lunge"),
         new("rapier",1,.9f,45,.93f,.25f,.55f,"Riposte"),
-        new("thornlash",1,.65f,64,.18f,.38f,.8f,"Entangle"),
+        new("thornlash",1,.65f,90,.18f,.38f,.8f,"Entangle"),
         new("maul",2,2,38,.55f,.72f,.7f,"Heat burst"),
         new("fang",1,1,39,.55f,.30f,.8f,"Phantom step"),
         new("sting",1,.65f,25,.82f,.20f,.65f,"Poison"),
@@ -30,6 +30,13 @@ public static class WeaponCombat
         foreach (var profile in Profiles) if (profile.Id == id) return profile;
         return Profiles[0];
     }
+    /// <summary>One to five bars for damage, speed and reach on the Gear page. A bow reaches across the room.</summary>
+    public static (int Damage, int Speed, int Reach) Rating(string id)
+    {
+        var p = For(id);
+        return (Bars(p.Damage, .6f, .95f, 1.2f, 1.9f), 6 - Bars(p.SwingSeconds, .25f, .31f, .45f, .6f), p.Range == 0 ? 5 : Bars(p.Range, 30, 38, 44, 60));
+    }
+    static int Bars(float value, params float[] steps) => 1 + Array.FindAll(steps, step => value > step).Length;
     public static bool IsKnown(string id) => Array.Exists(Profiles, p => p.Id == id);
     public static IReadOnlyList<Profile> All => Profiles;
     public static float Damage(string id, int upgrade) => For(id).Damage * (1 + Math.Clamp(upgrade,0,3) * .15f);

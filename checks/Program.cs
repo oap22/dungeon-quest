@@ -26,26 +26,40 @@ if(Environment.GetEnvironmentVariable("QUEST_DESIGN") is {Length:>0} design){Net
 if(Environment.GetEnvironmentVariable("QUEST_ONLY")=="designs"){DesignChecks.Run();return;}
 if(Environment.GetEnvironmentVariable("QUEST_TRAIN") is {Length:>0} weights){BossSchool.Train(weights);return;}
 if(Environment.GetEnvironmentVariable("QUEST_ARENA") is {Length:>0} arena){BossSchool.Arena(BossSchool.Pick(),int.Parse(arena));return;}
+if(Environment.GetEnvironmentVariable("QUEST_BOUTS") is {Length:>0} only){BoutChecks.Run(only=="1"?"":only);return;}
 if(Environment.GetEnvironmentVariable("QUEST_START") is {Length:>0} save){
     if(Environment.GetEnvironmentVariable("QUEST_BOSS")=="aldren")MillChecks.WriteStart(save);else HollowChecks.WriteStart(save);
     return;
 }
 if(Environment.GetEnvironmentVariable("QUEST_ONLY")=="hollow"){HollowChecks.Run();return;}
+if(Environment.GetEnvironmentVariable("QUEST_FOES") is string foes){
+    FoeSchool.Train(foes,Environment.GetEnvironmentVariable("QUEST_OUT") ?? "game/models");
+    return;
+}
+if(Environment.GetEnvironmentVariable("QUEST_BELOW")=="yes"){BelowChecks.Run();return;}
 WeaponChecks.Run();
 SceneryChecks.Run();
 CampaignSaveChecks.Run();
 SecretChecks.Run();
+BoutChecks.Run();
 WealdChecks.Run();
+WitChecks.Run();
 MillChecks.Run();
 MillRoadChecks.Run();
 AldrenChecks.Run();
 ThirdChecks.Run();
 HallChecks.Run();
 BlessingChecks.Run();
+GiftChecks.Run();
 HollowChecks.Run();
 BrainChecks.Run();
 DesignChecks.Run();
+PracticeChecks.Run();
 VillageChecks.Run();
+BelowChecks.Run();
+CopyChecks.Run();
+PeaksChecks.Run();
+CoastChecks.Run();
 void Check(bool ok) { if (!ok) throw new Exception("Movement check failed"); }
 for (int i = 0; i < 8; i++)
 {

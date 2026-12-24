@@ -2,7 +2,7 @@ using System;
 using System.Numerics;
 using System.Linq;
 
-internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
+internal class SecretTrial(Visit visit,string door):Trial(visit)
 {
     readonly string boss=door switch {"burrow"=>"Rat King","thorncourt"=>"Rosethorn","crucible"=>"Iron Colossus","blackwake"=>"Silas Blackwake","khepra"=>"Khepra","crystalabyss"=>"Astraea",_=>"Sir Veyron"};
     internal override bool Allows(Visit.Hall next)=>next.Y>=-1 && next.X==0 || World.Has("Map");
@@ -38,12 +38,17 @@ internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
     {
         if(Prompt=="Ember Lantern"){
             Recharge=6;
-            for(int i=0;i<dazed.Length;i++)if(Battle.Foes[i].Life>0)dazed[i]=Boss?1:1.5f;
+            Startle();
             return true;
         }
         if(!Mechanism)return false;
         if(Prompt==Action && ++Stage==2)puzzleSolved=true;
         return true;
+    }
+    /// <summary>The Ember Lantern flares.</summary>
+    private protected virtual void Startle()
+    {
+        for(int i=0;i<dazed.Length;i++)if(Battle.Foes[i].Life>0)dazed[i]=Boss?1:1.5f;
     }
     internal override void Start(bool cleared)
     {
@@ -59,6 +64,7 @@ internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
     // One attack counts down. It aims, it holds its mark, it strikes the mark, then it rests in the open.
     internal const float Windup=2.9f,Settled=2.4f,Impact=1.75f,Rested=1.4f;
     internal bool Boss=>Species==boss;
+    internal override bool Movable(Foe foe)=>!Boss;
     internal float Reach=>!Boss?30:Battle.Foes.Length>1?34:44;
     Vector2[] marks=Array.Empty<Vector2>();
     float[] dazed=Array.Empty<float>();
@@ -67,7 +73,7 @@ internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
     internal float Warning(int index)=>Battle.Foes[index].Attack>Impact?Math.Clamp((Windup-Battle.Foes[index].Attack)/(Windup-Impact),.02f,1):0;
     internal bool Striking(int index)=>Battle.Foes[index].Attack is >Rested and <=Impact;
     internal bool Dazed(int index)=>dazed[index]>0;
-    internal float Recharge {get;private set;}
+    internal float Recharge {get;private protected set;}
     internal bool Lantern=>World.Progress.Taken.Contains("grove:Ember Lantern");
     internal override void Tick(StreetRun hero,Inventory gear,float dt)
     {
@@ -77,7 +83,7 @@ internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
             var foe=Battle.Foes[i];
             foe.Flash=Math.Max(0,foe.Flash-dt);
             // In a brood, only the one that attacks is solid. The others never block the way out of a ring.
-            foe.Below=Battle.Foes.Length>1 && foe.Attack<=Rested;
+            foe.Below=foe.Walked || Battle.Foes.Length>1 && foe.Attack<=Rested;
             if(foe.Life<=0)continue;
             if(Slash(foe) && foe.Life<=0){World.DropHeart(foe.Enemy);continue;}
             if(dazed[i]>0){dazed[i]-=dt;foe.Attack=0;continue;}
@@ -85,10 +91,11 @@ internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
             foe.SlowTime=Math.Max(0,foe.SlowTime-dt);
             var delta=hero.Feet-foe.Enemy;
             if(foe.Attack<=0){
+                if(Battle.Unseen)continue;
                 // Another foe in the same room waits for its turn.
                 bool busy=false;
                 for(int j=0;j<Battle.Foes.Length;j++)busy|=j!=i && Battle.Foes[j].Life>0 && Battle.Foes[j].Attack>Rested;
-                if(delta.Length()<(Boss?130:100) && !busy){foe.Attack=Windup;marks[i]=hero.Feet;}
+                if(delta.Length()<(Boss?130:100) && !busy && Battle.Starts(foe)){foe.Attack=Windup;marks[i]=hero.Feet;}
                 else foe.Enemy=Visit.FloorPoint(foe.Enemy+(delta.Length()>60?World.Steer(foe.Enemy,hero.Feet):new Vector2(-delta.Y,delta.X)/Math.Max(1,delta.Length()))*step*(Boss?62:52));
                 continue;
             }
@@ -105,5 +112,5 @@ internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
                 Hit(foe.Enemy,Boss?1:.5f);
         }
     }
-    bool Slash(Foe foe)=>Strike(foe,WeaponCombat.For(World.Gear.Item(20)).Damage,3);
+    bool Slash(Foe foe)=>Strike(foe,1,3);
 }

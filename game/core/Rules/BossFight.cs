@@ -31,8 +31,9 @@ internal readonly record struct Pad(Vector2 Move,bool Attack=false,bool Guard=fa
 internal static class Footwork
 {
     /// <summary>The way out of danger, or toward the goal if the ground on the way is safe.</summary>
+    /// <param name="pace">The way they walk now. A person who runs does not turn round at every step.</param>
     /// <param name="side">Above 0 it likes to leave to the east, below 0 to the west.</param>
-    internal static Vector2 Way(Vector2 feet,Vector2 goal,float near,Func<Vector2,bool> danger,Func<Vector2,Vector2> ground,float side=0)
+    internal static Vector2 Way(Vector2 feet,Vector2 goal,float near,Func<Vector2,bool> danger,Func<Vector2,Vector2> ground,float side=0,Vector2 pace=default)
     {
         bool Bad(Vector2 p)=>danger(p) || danger(p+new Vector2(5,0)) || danger(p-new Vector2(5,0)) || danger(p+new Vector2(0,5)) || danger(p-new Vector2(0,5));
         bool Blocked(Vector2 from,Vector2 way,float far)
@@ -47,7 +48,7 @@ internal static class Footwork
                 var way=new Vector2(MathF.Cos(a),MathF.Sin(a));
                 var p=feet+way*far;
                 if(Bad(p) || Blocked(feet,way,far))continue;
-                float cost=far-way.X*side*far*.6f+Vector2.Distance(p,goal)*.05f;
+                float cost=far-way.X*side*far*.6f+Vector2.Distance(p,goal)*.05f-Vector2.Dot(way,pace)*8;
                 if(cost<least){least=cost;best=way;}
             }
             return best;
@@ -60,6 +61,11 @@ internal static class Footwork
         foreach(int d in new[]{1,-1}){var round=new Vector2(-to.Y,to.X)*d;if(!Bad(feet+round*9+to*4) && ground(feet+round*9)==feet+round*9)return Vector2.Normalize(round+to*.3f);}
         return default;
     }
+    internal static Vector2 Pace(Visit v)
+    {
+        float a=v.Hero.TravelDirection*MathF.PI/4;
+        return v.Hero.Moving?new(MathF.Cos(a),MathF.Sin(a)):default;
+    }
     /// <summary>One frame of a careful player who reads every warning.</summary>
     internal static Pad Careful(Visit v,IBossFight fight)
     {
@@ -71,9 +77,10 @@ internal static class Footwork
         bool Danger(Vector2 p)=>Array.Exists(threats,t=>t.Covers(p));
         float reach=Math.Max(24,WeaponCombat.For(v.Gear.Item(Inventory.WeaponSlot)).Range-6);
         var goal=fight.Target ?? fight.Post;
-        var move=Way(feet,goal,fight.Target==null?6:Math.Min(26,reach),Danger,Ground);
+        var move=Way(feet,goal,fight.Target==null?6:Math.Min(26,reach),Danger,Ground,pace:Pace(v));
         var aim=goal-feet;
-        bool safe=!Array.Exists(threats,t=>t.In<.25f && t.Covers(feet));
+        // A long weapon reaches from far away, so leaving in time comes before another swing.
+        bool safe=!Array.Exists(threats,t=>t.In<.7f && t.Covers(feet));
         bool strike=fight.Target!=null && aim.Length()<reach && v.Hero.SwingTime<=0 && safe;
         return strike?new(aim*.001f,true,false,aim):new(move,false,false,aim);
     }
