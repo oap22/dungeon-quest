@@ -32,24 +32,32 @@ internal static class Footwork
 {
     /// <summary>The way out of danger, or toward the goal if the ground on the way is safe.</summary>
     /// <param name="pace">The way they walk now. A person who runs does not turn round at every step.</param>
+    /// <param name="lands">True if a blow falls on this ground about so many seconds from now.</param>
     /// <param name="side">Above 0 it likes to leave to the east, below 0 to the west.</param>
-    internal static Vector2 Way(Vector2 feet,Vector2 goal,float near,Func<Vector2,bool> danger,Func<Vector2,Vector2> ground,float side=0,Vector2 pace=default)
+    internal static Vector2 Way(Vector2 feet,Vector2 goal,float near,Func<Vector2,bool> danger,Func<Vector2,Vector2> ground,float side=0,Vector2 pace=default,Func<Vector2,float,bool> lands=null)
     {
         bool Bad(Vector2 p)=>danger(p) || danger(p+new Vector2(5,0)) || danger(p-new Vector2(5,0)) || danger(p+new Vector2(0,5)) || danger(p-new Vector2(0,5));
-        bool Blocked(Vector2 from,Vector2 way,float far)
-        {
-            for(float d=2;d<=far;d+=3)if(Vector2.Distance(ground(from+way*d),from+way*d)>.5f)return true;
-            return false;
-        }
+        bool Free(Vector2 p)=>Vector2.Distance(ground(p),p)<=.5f;
         if(Bad(feet)){
             Vector2 best=default;float least=float.MaxValue;
-            for(float far=8;far<=150 && far<least+30;far+=8)for(int i=0;i<16;i++){
-                float a=i*MathF.Tau/16;
-                var way=new Vector2(MathF.Cos(a),MathF.Sin(a));
-                var p=feet+way*far;
-                if(Bad(p) || Blocked(feet,way,far))continue;
-                float cost=far-way.X*side*far*.6f+Vector2.Distance(p,goal)*.05f-Vector2.Dot(way,pace)*8;
-                if(cost<least){least=cost;best=way;}
+            // A small safe place far away hides between sixteen directions.
+            foreach(int ways in new[]{16,64}){
+                // How far each way was looked at, and whether something ends it: a wall, or another blow that comes first.
+                var seen=new (float Wall,float Blow,bool Ends)[ways];
+                Array.Fill(seen,(2,6,false));
+                for(float far=8;far<=(ways==16?150:290) && far<least+70;far+=8)for(int i=0;i<ways;i++){
+                    if(seen[i].Ends)continue;
+                    float a=i*MathF.Tau/ways;
+                    var way=new Vector2(MathF.Cos(a),MathF.Sin(a));
+                    var p=feet+way*far;
+                    float cost=far-way.X*side*far*.6f+Vector2.Distance(p,goal)*.05f-Vector2.Dot(way,pace)*20;
+                    if(cost>=least || Bad(p))continue;
+                    ref var one=ref seen[i];
+                    for(;one.Wall<=far && !one.Ends;one.Wall+=3)one.Ends=!Free(feet+way*one.Wall);
+                    if(lands!=null)for(;one.Blow<=far && !one.Ends;one.Blow+=6)one.Ends=lands(feet+way*one.Blow,one.Blow/StreetRun.Speed);
+                    if(!one.Ends){least=cost;best=way;}
+                }
+                if(least<float.MaxValue)break;
             }
             return best;
         }
@@ -75,9 +83,10 @@ internal static class Footwork
         // Steps that a body in the way would stop are no way out.
         Vector2 Ground(Vector2 p)=>battle.Clear(p,feet)?battle.Constrain(p):p+Vector2.One*9;
         bool Danger(Vector2 p)=>Array.Exists(threats,t=>t.Covers(p));
+        bool Lands(Vector2 p,float time)=>Array.Exists(threats,t=>MathF.Abs(t.In-time)<.12f && t.Covers(p));
         float reach=Math.Max(24,WeaponCombat.For(v.Gear.Item(Inventory.WeaponSlot)).Range-6);
         var goal=fight.Target ?? fight.Post;
-        var move=Way(feet,goal,fight.Target==null?6:Math.Min(26,reach),Danger,Ground,pace:Pace(v));
+        var move=Way(feet,goal,fight.Target==null?6:Math.Min(26,reach),Danger,Ground,pace:Pace(v),lands:Lands);
         var aim=goal-feet;
         // A long weapon reaches from far away, so leaving in time comes before another swing.
         bool safe=!Array.Exists(threats,t=>t.In<.7f && t.Covers(feet));

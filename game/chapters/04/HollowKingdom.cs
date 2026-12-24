@@ -16,6 +16,7 @@ public partial class Room
         if(visit.Challenge is TwinWardens)DrawRelief();
         if(visit.Challenge is not OathTrial t)return;
         DrawRelief();
+        CathedralThings();
         var hall=visit.Chamber;
         if(t.Lesson){
             if(hall.Enemy=="Wind" && t.Clock%3>2.1f)

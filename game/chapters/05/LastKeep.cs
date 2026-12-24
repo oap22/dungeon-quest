@@ -20,6 +20,7 @@ public partial class Room
             return;
         }
         DrawRelief();
+        HostThings();
         if(depths){
             for(int i=0;i<28;i++){
                 int x=65+i*89%350,y=232-(int)((clock*23+i*37)%170);

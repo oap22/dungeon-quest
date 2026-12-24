@@ -20,9 +20,9 @@
 
 **Old Hollow** is the tree guardian in the carved village of the Elder Sanctum. The code and the saves call him Sylvaran.
 
-**Varkun, the Molten Wyrm** is the wingless guardian swimming through magma beneath the Ashen Peaks.
+**Varkun** is the wyrm around the caged heart at the bottom of the mines. People called it molten. It is cold, and dark as a gap in the stars.
 
-**Nerath** is the octopus guardian of the tides beneath the Sunken Cathedral.
+**Nerath** is the old face that leans over a grey, breathing chest beneath the Sunken Cathedral. His arms press the breath down. He looks at you only when it is held.
 
 **Azhar** is the beloved pharaoh of the Shattered Expanse, now the Eternal King.
 
