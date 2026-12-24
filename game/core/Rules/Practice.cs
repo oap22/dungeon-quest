@@ -24,6 +24,8 @@ internal sealed record PracticeFight(Brain Brain,bool Guesses,bool Learns,Gift? 
 /// <param name="About">What the net in the game is.</param>
 internal sealed record Learner(string Name,int Inputs,int Outputs,int Cells,string About)
 {
+    /// <summary>One of the regular enemies, whose nets all have the same shape.</summary>
+    internal bool Regular {get;init;}
     internal const string Blank="This net has no training yet. The habits and the lessons decide.";
 }
 
@@ -76,7 +78,8 @@ internal static class PracticeRoom
     /// <summary>The model that the story uses, and the level that picks at random.</summary>
     internal const string GameNet="In the game now",Untrained="Untrained";
     internal const string StoryGifts="The last two won";
-    internal static readonly string[] Blessings=Visit.Blessings.Select(b=>b.Name).ToArray();
+    // Not a field. Visit registers nets here while it starts, so this class must not need Visit to start.
+    internal static string[] Blessings=>Visit.Blessings.Select(b=>b.Name).ToArray();
     static Gift Named(string name)=>Array.Find(Visit.Blessings,b=>b.Name==name)?.Gift ?? Gift.None;
     internal const string Guardians="Guardians",Champions="Champions",Small="Small foes",Roads="Roads";
     internal static readonly string[] Groups={Guardians,Champions,Small,Roads};
@@ -88,13 +91,13 @@ internal static class PracticeRoom
     /// <summary>Regular enemies share one shape of net. They keep no Grudge, only the habits of the traveller.</summary>
     internal static void Teach(params string[] kinds)
     {
-        foreach(string kind in kinds)Learners.Add(kind,new(kind,Wit.Inputs,Wit.Outputs,1,BrainFile.Stored(kind)?.About ?? "This foe has no trained net. Your habits decide."));
+        foreach(string kind in kinds)Learners.Add(kind,new(kind,Wit.Inputs,Wit.Outputs,1,BrainFile.Stored(kind)?.About ?? "This foe has no trained net. Your habits decide."){Regular=true});
     }
     static PracticeRoom()=>Teach("Strawman","Neighbour","Plough Horse","Mower","Mudbell");
     /// <summary>The net that decides in this fight: that of its leader, or of the first foe that has one.
     /// An old fight can hold a foe with the name of a new one and no net.</summary>
     internal static Learner In(Visit v,string leader="")=>v.Hero.Fight.Foes.Select(v.Hero.Fight.Kind).Prepend(leader)
-        .Select(kind=>Learners.GetValueOrDefault(kind)).FirstOrDefault(net=>net!=null && (net.Inputs!=Wit.Inputs || v.Thinkers.Contains(net.Name)));
+        .Select(kind=>Learners.GetValueOrDefault(kind)).FirstOrDefault(net=>net!=null && (!net.Regular || v.Thinkers.Contains(net.Name)));
     /// <summary>Names to show, where a save uses another one.</summary>
     internal static readonly Dictionary<string,string> Names=new(){["Sylvaran"]="Old Hollow"};
     internal static readonly string[] Thirds={"The start","Two thirds of its life left","One third of its life left"};
