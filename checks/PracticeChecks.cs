@@ -120,6 +120,7 @@ static class PracticeChecks
         }
         // Every net that a foe registers can be picked somewhere.
         foreach(var net in PracticeRoom.Learners.Values)Require(PracticeRoom.Foes.Any(f=>f.Net?.Name==net.Name),"no fight offers the net of "+net.Name);
+        Require(PracticeRoom.Find("Below") is {Id:"Below",Net:null},"the thing below has no net to pick");
         // The room writes the memory to a file.
         var again=System.Text.Json.JsonSerializer.Deserialize<PracticeMemory>(System.Text.Json.JsonSerializer.Serialize(memory));
         Require(again.Habits.SequenceEqual(memory.Habits) && again.Grudges["Old Hollow|Sample|Strong"].Valid(HollowTrial.Plan.Cells),"memory survives a file");

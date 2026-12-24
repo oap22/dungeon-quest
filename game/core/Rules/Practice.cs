@@ -95,8 +95,8 @@ internal static class PracticeRoom
     }
     static PracticeRoom()=>Teach("Strawman","Neighbour","Plough Horse","Mower","Mudbell");
     /// <summary>The net that decides in this fight: that of its leader, or of the first foe that has one.
-    /// An old fight can hold a foe with the name of a new one and no net.</summary>
-    internal static Learner In(Visit v,string leader="")=>v.Hero.Fight.Foes.Select(v.Hero.Fight.Kind).Prepend(leader)
+    /// An old fight can hold a foe with the name of a new one and no net. A fight that names no kinds has only its leader.</summary>
+    internal static Learner In(Visit v,string leader="")=>v.Hero.Fight.Foes.Select(f=>v.Hero.Fight.KindOf?.Invoke(f) ?? "").Prepend(leader)
         .Select(kind=>Learners.GetValueOrDefault(kind)).FirstOrDefault(net=>net!=null && (!net.Regular || v.Thinkers.Contains(net.Name)));
     /// <summary>Names to show, where a save uses another one.</summary>
     internal static readonly Dictionary<string,string> Names=new(){["Sylvaran"]="Old Hollow"};
