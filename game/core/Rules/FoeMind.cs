@@ -72,7 +72,8 @@ internal sealed class FoeMind
         habits=visit.Progress.Habits;
         Stir(visit.Progress.Deaths);
         foreach(int count in Grudge.Lessons.Values)Stir(count);
-        Brain=(visit.Practice?.Brain ?? plan.Standard).Fresh();
+        // The practice room brings its own copy, with what it remembers, and saves that same one after the fight.
+        Brain=visit.Practice?.Brain ?? plan.Standard.Fresh();
         if(visit.Practice is not {} practice){
             // Another kind of net may have written this. Then it starts fresh. The length says nothing: some memories grow.
             if(visit.Progress.Recalled.TryGetValue(plan.Name,out var kept))Brain.Recall(kept);
