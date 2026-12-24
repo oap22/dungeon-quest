@@ -26,7 +26,7 @@ static partial class Bestiary
         }));
         Add("Siren",92,84,14,Siren);
         Add("Gull",92,64,10,Gull);
-        Add("Fang",92,64,16,(c,p)=>Wolf(c,p,"26304f 41577d 6e8fae a9c6d5 f2fcff",Ice,p.Wind>0?"fff757":"ff5c7a",false));
+        Add("Fang",92,64,16,(c,p)=>Wolf(c,p,"26304f 41577d 6e8fae a9c6d5 f2fcff",Ice,p.Wind>0?"fff757":"ff5c7a"));
         Add("Burrower",92,84,15,(c,p)=>Serpent(c,p,deep,Ice,p.Wind>0?"fff757":"ff5c7a",false));
         Add("Ice Bat",96,76,12,(c,p)=>Bat(c,p,"231c42 3b3264 5f5390 8f83b8 cfc6e4","1d2444 30406e 4f6a9a 86a6c8 d7eef6",p.Wind>0?"fff757":"ff9951"));
         Add("Troll",124,112,24,Troll);

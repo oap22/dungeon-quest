@@ -5,8 +5,8 @@ public partial class Room
 {
     // A secret site borrows the closest species of the region. The armory keeps its armoured wardens.
     static string Kin(string enemy)=>enemy switch{
-        "Rat" or "Badger"=>"Rat","Beetle" or "Scarab"=>"Beetle","Mushroom"=>"Sporecap","Thorn" or "Vine"=>"Rootling",
-        "Bloom"=>"Spitter","Slime"=>"Slime","Spider"=>"Spider","Skeleton"=>"Sailor","Ghost"=>"Sand Wraith","Crab"=>"Brineclaw",
+        "Rat" or "Badger"=>"Rat","Beetle" or "Scarab"=>"Beetle","Mushroom"=>"Toadstool","Thorn" or "Vine"=>"Rootling",
+        "Bloom"=>"Bloom","Slime"=>"Slime","Spider"=>"Spider","Skeleton"=>"Sailor","Ghost"=>"Sand Wraith","Crab"=>"Brineclaw",
         "Snake" or "Centipede"=>"Snake","Shard" or "Elemental"=>"Frostling","Wisp"=>"Wisp","Drowned Sailor"=>"Tidebound","Butterfly"=>"Pale Wing","Hammer"=>"Stonebound",
         "Rat King" or "Rosethorn" or "Iron Colossus" or "Silas Blackwake" or "Scorpion" or "Khepra" or "Astraea"=>enemy,_=>""};
     /// <summary>Draw an armoured warden, or the regional creature of a secret chamber.</summary>
