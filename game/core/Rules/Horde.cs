@@ -208,7 +208,7 @@ internal sealed class Horde
             f.Flash=Math.Max(0,f.Flash-dt);
             f.SlowTime=Math.Max(0,f.SlowTime-dt);
             if(f.Life>0 && one.Bare && Battle.Strike(f,hero,gear,Encounter.Unit(f.Enemy-hero.Feet)) && !begun){begun=true;World.Learn(Habit.Waits,-1);}
-            one.Poise?.Look(f,one.MaxLife,dt);
+            one.Poise?.Look(f.Life,one.MaxLife,dt);
             if(f.Life<=0){
                 if(f.Walked)one.Aim=f.Away;
                 if(one.Fell)continue;
@@ -284,9 +284,10 @@ internal sealed class Horde
             if(!one.Struck && one.Harm>0 && one.Covers(hero.Feet)){
                 one.Struck=true;
                 one.Wit?.Result(one.Pick,1);
-                one.Poise?.Hit();
+                float hearts=hero.Hearts;
                 bool guarded=Battle.ResolveHit(hero,gear,Encounter.Unit(f.Enemy-hero.Feet),
                     one.Magic?Encounter.AttackKind.Projectile:Encounter.AttackKind.Melee,one.Harm);
+                if(hero.Hearts<hearts)one.Poise?.Hit();
                 World.Learn(Habit.Guards,guarded?1:-1);
                 one.Landed(guarded);
             }

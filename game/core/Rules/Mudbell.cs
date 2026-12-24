@@ -34,6 +34,8 @@ internal sealed class BellToad
     readonly Wit wit;
     /// <summary>For the training tool.</summary>
     internal Wit Mind=>wit;
+    /// <summary>When it begins a move. It is far too heavy to step away.</summary>
+    internal readonly Poise Poise;
     Wit.Choice choice;
     int last=-1,before=-1;
     float life;
@@ -47,6 +49,7 @@ internal sealed class BellToad
         Body.Enemy=new(326,140);life=Body.Life;
         battle.Foes[1].Enemy=new(238,104);battle.Foes[2].Enemy=new(408,190);
         wit=new(visit,"Mudbell",Wit.At,Wit.West,Wit.East);
+        Poise=new(visit,"Mudbell",false,(_,to)=>to);
     }
     /// <summary>The nearest part of the body, which is far wider than a point.</summary>
     internal Vector2 Near(Vector2 p)
@@ -78,6 +81,7 @@ internal sealed class BellToad
         }
         bool wounded=Body.Life<life;
         life=Body.Life;
+        Poise.Look(life,Encounter.BossLife,dt);
         if(life<=0 || dt<=0)return;
         float step=dt*(Body.SlowTime>0?.5f:1);
         Body.SlowTime=Math.Max(0,Body.SlowTime-dt);
@@ -96,6 +100,7 @@ internal sealed class BellToad
             if(!blow.Holds(hero.Feet))continue;
             float health=hero.Hearts;
             battle.ResolveHit(hero,gear,Encounter.Unit((blow.Shape==Danger.Form.Disc?blow.At:Body.Enemy)-hero.Feet+new Vector2(0,.01f)),Encounter.AttackKind.Melee,blow.Damage);
+            if(hero.Hearts<health)Poise.Hit();
             if(hero.Hearts<health && !blow.Kind.StartsWith("echo"))landed=true;
         }
         // Nobody is pinned between the ring and a small one.
@@ -103,7 +108,7 @@ internal sealed class BellToad
         Hop(step);
         bool over=T>=Lasts;
         switch(State){
-            case Do.Rest:if(over && !battle.Unseen && Blows.All(b=>b.Landed))Decide(hero);break;
+            case Do.Rest:if(Poise.Between(Body,over && !battle.Unseen && Blows.All(b=>b.Landed),Body.Life/Encounter.BossLife,step))Decide(hero);break;
             case Do.Swell:if(over){Repeat("ring");Enter(Do.Ring,.9f);}break;
             case Do.Ring:if(over)Rest(1.1f);break;
             case Do.Crouch:if(over){
