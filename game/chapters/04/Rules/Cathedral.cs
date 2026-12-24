@@ -7,6 +7,7 @@ public sealed partial class Visit
     {
         PracticeRoom.Teach("Watchman","Hound","Butler");
         CityFolk.Register();
+        CitySights();
         country.Add("walls",new(4,"Outer Walls",North:"market",South:"junction"));
         country.Add("market",new(4,"Abandoned Market","homes","sewers","hollow","walls"));
         country.Add("homes",new(4,"Shuttered Homes",East:"market"));

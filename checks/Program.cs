@@ -39,7 +39,7 @@ if(Environment.GetEnvironmentVariable("QUEST_FOES") is string foes){
     return;
 }
 if(Environment.GetEnvironmentVariable("QUEST_BELOW")=="yes"){BelowChecks.Run();return;}
-if(Environment.GetEnvironmentVariable("QUEST_PLACES")=="yes"){ExpanseChecks.Run();ReachChecks.Run();return;}
+if(Environment.GetEnvironmentVariable("QUEST_PLACES")=="yes"){ExpanseChecks.Run();ReachChecks.Run();SupperChecks.Run();return;}
 WeaponChecks.Run();
 SceneryChecks.Run();
 CampaignSaveChecks.Run();
@@ -67,6 +67,7 @@ PeaksChecks.Run();
 CoastChecks.Run();
 ExpanseChecks.Run();
 ReachChecks.Run();
+SupperChecks.Run();
 SoundChecks.Run();
 void Check(bool ok) { if (!ok) throw new Exception("Movement check failed"); }
 for (int i = 0; i < 8; i++)
