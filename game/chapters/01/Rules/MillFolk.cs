@@ -54,8 +54,8 @@ internal sealed class MillFolk
     internal float Loose {get;private set;}=1.2f;
     internal bool Joined=>Loose<=0 && Band[0].Kind=="Corn Doll" && Band[0].Awake>=0;
     readonly Action<int,float> learn;
-    // Hits first (1) or waits (-1). The shared profile has no place for it yet, and nothing reads a number below zero.
-    const int Rush=-1;
+    // Whether somebody has struck yet in this fight.
+    bool begun;
     int dolls;
     float turn,hearts;
 
@@ -79,7 +79,7 @@ internal sealed class MillFolk
             f.Flash=Math.Max(0,f.Flash-dt);
             f.SlowTime=Math.Max(0,f.SlowTime-dt);
             if(f.Life<=0)continue;
-            battle.Strike(f,hero,gear,Encounter.Unit(f.Enemy-hero.Feet));
+            if(battle.Strike(f,hero,gear,Encounter.Unit(f.Enemy-hero.Feet)) && !begun){begun=true;learn(Habit.Waits,-1);}
             if(f.Life<=0)continue;
             var gap=hero.Feet-f.Enemy;
             if(one.Awake<0){
@@ -107,6 +107,7 @@ internal sealed class MillFolk
         one.From=one.Body.Enemy;
         one.Aim=Encounter.Unit(at-one.Body.Enemy);
         one.Body.Attack=one.Blow.Length;
+        if(!begun){begun=true;learn(Habit.Waits,1);}
         learn(Habit.Distance,Vector2.Distance(at,one.From)/80-1);
     }
 
@@ -127,9 +128,9 @@ internal sealed class MillFolk
                 break;
             case "Neighbour":
                 if(one.Awake<.9f)return;
-                if(free && far<LongArm-12){Begin(one,at);one.Again=known(Rush)<-.3f;}
+                if(free && far<LongArm-12){Begin(one,at);one.Again=known(Habit.Waits)>.3f;}
                 // It lets a quick traveller come, and backs away.
-                else if(known(Rush)>.3f && far<52)Walk(one,-one.Aim,dt*38);
+                else if(known(Habit.Waits)<-.3f && far<52)Walk(one,-one.Aim,dt*38);
                 else if(far>74)Walk(one,one.Aim,dt*36);
                 break;
             case "Plough Horse":
@@ -175,6 +176,7 @@ internal sealed class MillFolk
         if(one.Open && !one.Noted){
             // The aim was fixed at the target, so the way from there is the dodge.
             one.Noted=true;
+            learn(Habit.Stands,one.Struck || Vector2.Distance(hero.Feet,one.Target)<6?1:-1);
             if(!one.Struck)learn(Habit.DodgeSide,(hero.Feet.X-one.Target.X)/24);
         }
         if(f.Attack>0)return;

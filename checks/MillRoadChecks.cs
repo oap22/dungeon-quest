@@ -35,7 +35,25 @@ static class MillRoadChecks
         Doll();
         Scythe();
         Copy();
+        Habits();
         Console.WriteLine("PASS mill road: six bands, warnings, the ring, the scythe and the late copy");
+    }
+    // The bands add to the shared profile and act on it.
+    static void Habits()
+    {
+        var v=At(1010);
+        for(int i=0;i<900 && v.Progress.Habits[Habit.Stands]==0;i++)v.Step(1f/60,Vector2.Zero,false);
+        Need(v.Progress.Habits[Habit.Stands]>0 && v.Progress.Habits[Habit.Waits]>0,"the band learns nothing");
+        Need(Habit.Valid(Visit.Resume(v.Save()).Progress.Habits),"habits do not survive a save");
+        foreach(int east in new[]{-1,1}){
+            v=At(1010);
+            v.Progress.Habits[Habit.DodgeSide]=east;
+            var one=v.Folk.Band[0];
+            for(int i=0;i<900 && !one.Warning;i++)v.Step(1f/60,Vector2.Zero,false);
+            // A quarter turn past the start of the cut lies on the side that this traveller dodges to.
+            float a=MathF.Atan2(one.Aim.Y,one.Aim.X)-MathF.PI/2*one.Side;
+            Need(MathF.Cos(a)*east>0,"the scythe starts on the wrong side");
+        }
     }
     static Visit At(int y)
     {
