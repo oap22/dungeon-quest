@@ -10,6 +10,7 @@ public sealed partial class Visit
     bool HarvestConversation(string target)
     {
         if(target=="Stairs"){
+            if(ChoosesBlessings){ChooseBlessings();return true;}
             Say("Traveller","The guest rooms. Bram will know if one is free.");
             Advance();
             return true;

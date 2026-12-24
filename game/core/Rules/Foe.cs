@@ -19,6 +19,11 @@ public sealed class Foe
     public int Poison;
     public float PoisonTime;
     public float SlowTime;
+    /// <summary>The Cut Name: the attack used last, the one held back, and for how long.</summary>
+    internal string LastAttack = "", Cut = "";
+    internal float CutTime;
+    /// <summary>Time that the second of two beats still shows.</summary>
+    internal float Echo;
     /// <summary>Under the ground or out of the way. Nobody bumps into it.</summary>
     internal bool Below;
 

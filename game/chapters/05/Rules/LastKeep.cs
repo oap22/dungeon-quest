@@ -73,6 +73,7 @@ public sealed partial class Visit
     internal void Release()
     {
         Progress.Blessed=true;
+        Bless("Auren");
         Say("Rowan","A leaf. Look, Tobin. A real leaf!");
         Say("Maren","I can see the old tideline.");
         Say("Zahra","Azhar. Our king.");

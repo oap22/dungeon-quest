@@ -174,7 +174,7 @@ public partial class Room : SatchelScreen
         if(visit.Rewards.Find(gift=>gift.Raised) is {} find && !visit.Hero.Moving && visit.Hero.SwingTime<=0 && !visit.Hero.Braced(visit.Gear))
             figure=outfit.Raise(idle,(int)(clock*12)%48,Math.Clamp(find.Age*4,0,1));
         DrawRewards(x,y,false);
-        Figure(figure,new(0,0,Outfit.Width,Outfit.Height),x,y,foot:Outfit.Foot);
+        Traveller(figure,x,y);
         Landing(x,y);
         ThornFlight(x,y);
         DrawRewards(x,y,true);
@@ -234,7 +234,7 @@ public partial class Room : SatchelScreen
         else if(visit.Map==Visit.Place.Dark)DrawDark();
         else if(visit.Map==Visit.Place.Road)DrawRoad();
         else Outdoors(visit.Map==Visit.Place.Bridge);
-        if(visit.Hero.Fight!=null && visit.Vision==null)DrawSignature();
+        if(visit.Hero.Fight!=null && visit.Vision==null){DrawGifts();DrawSignature();}
         if(visit.Map==Visit.Place.Country && visit.Progress.Area=="keep/14"){
             int x=134,y=137;
             Oval(x,y,21,7,"251d28");Box(x-13,y-19,26,19,"764234");

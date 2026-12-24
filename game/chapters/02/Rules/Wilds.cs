@@ -79,6 +79,7 @@ internal sealed class Wilds
                 continue;
             }
             if(one.Daze>0){one.Daze-=dt;f.Attack=0;continue;}
+            if(battle.Unseen && f.Attack<=0)continue;
             float pace=dt*(f.SlowTime>0?.5f:1);
             one.Rest=Math.Max(0,one.Rest-pace);
             switch(one.Kind){
@@ -117,7 +118,7 @@ internal sealed class Wilds
         if(f.Attack<=0){
             if(far>190)return;
             one.Aim=Unit(gap);
-            if(one.Rest<=0 && far<104 && !Taken(one) && sight(f.Enemy,hero.Feet)){f.Attack=Windup;return;}
+            if(one.Rest<=0 && far<104 && !Taken(one) && sight(f.Enemy,hero.Feet) && battle.Starts(f)){f.Attack=Windup;return;}
             int turn=Array.IndexOf(Pack,one)%2==0?1:-1;
             var side=new Vector2(one.Aim.Y,-one.Aim.X)*turn;
             var way=far>92?steer(f.Enemy,hero.Feet):far<62?-one.Aim:Vector2.Zero;
@@ -154,7 +155,7 @@ internal sealed class Wilds
         }
         if(one.Buried){
             if(far>150)return;
-            if(far<18 && one.Rest<=0 && !Taken(one)){one.Target=f.Enemy;f.Attack=one.Lead;}
+            if(far<18 && one.Rest<=0 && !Taken(one) && battle.Starts(f)){one.Target=f.Enemy;f.Attack=one.Lead;}
             else if(far>=14){
                 // Under a hall it digs straight on, below hedges and walls.
                 if(rise!=null)f.Enemy=Visit.FloorPoint(f.Enemy+one.Aim*dt*74);
@@ -179,7 +180,7 @@ internal sealed class Wilds
             f.Attack=Math.Max(0,old-dt);
             if(old>Strike && f.Attack<=Strike)Clouds.Add(new(f.Enemy,PuffCloud,2.4f));
             if(f.Attack<=0)one.Rest=1.1f;
-        }else if(far<50 && one.Rest<=0 && !Taken(one))f.Attack=Windup;
+        }else if(far<50 && one.Rest<=0 && !Taken(one) && battle.Starts(f))f.Attack=Windup;
         else if(far is <170 and >30)Walk(one,steer(f.Enemy,hero.Feet),dt*30);
     }
 
@@ -191,7 +192,7 @@ internal sealed class Wilds
         float far=gap.Length(),old=f.Attack;
         if(old<=0){
             one.Aim=Unit(gap);
-            if(far<230 && one.Rest<=0 && battle.Shot==null && !Taken(one) && sight(f.Enemy,hero.Feet)){f.Attack=Windup;return;}
+            if(far<230 && one.Rest<=0 && battle.Shot==null && !Taken(one) && sight(f.Enemy,hero.Feet) && battle.Starts(f)){f.Attack=Windup;return;}
             int turn=Array.IndexOf(Pack,one)%2==0?1:-1;
             var way=far<88?-one.Aim:far>170?steer(f.Enemy,hero.Feet):Vector2.Zero;
             Walk(one,Unit(way+new Vector2(one.Aim.Y,-one.Aim.X)*turn*.6f),dt*42);

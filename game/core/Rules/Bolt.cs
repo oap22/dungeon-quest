@@ -45,7 +45,7 @@ public sealed class Bolt
             foreach (var foe in room.Foes)
             {
                 if (foe.Life <= 0 || Vector2.DistanceSquared(Position, foe.Enemy) > 16 * 16) continue;
-                room.Damage(foe, Direction, ReturnDamage * room.Stats(foe).ReflectedDamage, 12, false);
+                room.Damage(foe, Direction, ReturnDamage * room.Stats(foe).ReflectedDamage * (hero.Gifts.Has(Gift.HeldDoor) ? Gifts.ShotShare : 1), 12, false);
                 room.Shot = null;
                 return;
             }

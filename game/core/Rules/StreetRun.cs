@@ -8,10 +8,14 @@ public sealed class StreetRun
 
     public static StreetRun Gallery() => new() { Fight = Encounter.ShootingGallery(), Feet = Encounter.Entrance };
 
+    /// <summary>The blessings of the guardians. Practice fights have none.</summary>
+    internal readonly Gifts Gifts;
+
     internal void EnterEncounter(Encounter encounter, Vector2 feet, int facing)
     {
         specialCharging=specialPending=false;
         SpecialTime=SpecialCooldown=SpecialCharge=0;
+        Gifts.Begin();
         Fight = encounter;
         Feet = feet;
         held = Travel = 0;
@@ -20,7 +24,8 @@ public sealed class StreetRun
 
     internal void ReceiveBlow(Vector2 push, bool blocked, float damage)
     {
-        if (Fight.Original)
+        if (push == Vector2.Zero) { }
+        else if (Fight.Original)
         {
             Feet = Fight.Constrain(Feet + Vector2.Normalize(push) * (blocked ? 10 : 18));
         }
@@ -38,6 +43,7 @@ public sealed class StreetRun
     public StreetRun(Town village = null)
     {
         Village = village;
+        Gifts = new(this);
         if (village != null) Feet = new(322, 531);
     }
     // World pixels per second at the default speed slider setting.
@@ -275,6 +281,8 @@ public sealed class StreetRun
             Fight.HitStop = Math.Max(0, Fight.HitStop - dt);
             return false;
         }
+        // A blow from behind still moves a traveller who guards the front.
+        if (Fight != null && Gifts.Planted && (Fight.Impact <= 0 || Fight.Blocked)) Fight.PushTime = 0;
         if (Fight != null && Fight.PushTime > 0)
         {
             // Ease out over several frames. The player can turn during recoil.

@@ -78,9 +78,10 @@ internal sealed class RoyalTrial(Visit visit):Trial(visit)
             var d=hero.Feet-f.Enemy;
             float reach=Copy!=""?Math.Max(36,WeaponCombat.For(Copy).Range):i==1?72:i==2?55:41;
             if(f.Attack<=0){
-                if(d.Length()<reach+22 || Species=="Binder"){
+                if(Battle.Unseen)continue;
+                if((d.Length()<reach+22 || Species=="Binder") && Battle.Starts(f)){
                     Aim[i]=Unit(d);f.Attack=2.7f;
-                }else f.Enemy=Visit.FloorPoint(f.Enemy+Unit(d)*dt*46);
+                }else if(d.Length()>30)f.Enemy=Visit.FloorPoint(f.Enemy+Unit(d)*dt*46);
             }else{
                 float last=f.Attack;
                 f.Attack=Math.Max(0,f.Attack-dt);
@@ -124,10 +125,13 @@ internal sealed class RoyalTrial(Visit visit):Trial(visit)
         if(Warning>0){
             Warning=Math.Max(0,Warning-dt);
             if(Warning==0 && Threat(hero.Feet))Hit(king.Enemy);
-        }else if(Time>Pace){
-            Mark=hero.Feet;Warning=Lead;Time=0;
+        }else if(Time>Pace && !Battle.Banned(Shape)){
+            Battle.Used(Shape);
+            Mark=Battle.Seen(hero.Feet);Warning=Lead;Time=0;
         }
     }
+    /// <summary>The name of the mark that Threat measures.</summary>
+    string Shape=>"mark "+(Phase<4?Phase:4+Index%3);
     internal bool Threat(Vector2 point)
     {
         var d=point-Mark;

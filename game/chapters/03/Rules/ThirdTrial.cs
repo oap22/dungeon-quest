@@ -63,8 +63,8 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
         if(Azhar || Executioner){CourtStep(boss,dt);return;}
         var delta=World.Feet-boss.Enemy;var dir=Unit(delta);
         Strike(boss,WeaponCombat.For(gear.Item(20)).Damage);
-        if(boss.Attack<=0&&delta.Length()<120)boss.Attack=1.8f;
+        if(boss.Attack<=0&&delta.Length()<120 && Battle.Starts(boss))boss.Attack=1.8f;
         if(boss.Attack>0){boss.Attack=Math.Max(0,boss.Attack-dt);if(delta.Length()<48 && boss.Attack is >.65f and <.72f)Hit(boss.Enemy);}
-        if(delta.Length()>54)boss.Enemy=Visit.FloorPoint(boss.Enemy+dir*dt*28);
+        if(delta.Length()>54 && !Battle.Unseen)boss.Enemy=Visit.FloorPoint(boss.Enemy+dir*dt*28);
     }
 }

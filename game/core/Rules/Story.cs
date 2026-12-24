@@ -66,6 +66,7 @@ public sealed partial class Visit
             if(Progress.InsigniaReturned)entries.Add("Hilda remembered every soldier of Eirik's company.");
             else if(Progress.Taken.Contains("glacier:Frostwalker Greaves"))entries.Add("Silver wings on the collars of Eirik's company.");
             if(Progress.Historian)entries.Add("Zahra recorded how King Azhar gave a child his last water.");
+            foreach(var gift in Carrying)entries.Add($"{gift.Name}. {gift.Effect}");
             if(Known.HasFlag(Clue.Bread)) entries.Add("The same grain yields half the flour.");
             if(Known.HasFlag(Clue.Water)) entries.Add("Only crops fed by mill water are failing.");
             if(Known.HasFlag(Clue.Wheat)) entries.Add("Ripe wheat has nearly empty husks.");
@@ -100,6 +101,7 @@ public sealed partial class Visit
     {
         if(Speaker=="Forge"){Smith(index);return;}
         if(Speaker=="Memory"){PickMemory(index);return;}
+        if(Speaker=="Blessings"){PickBlessing(index);return;}
         if(Speaker=="Elowen"){TradeBottle(index);return;}
         if(Speaker=="Innkeeper"){AnswerInn(index);return;}
         if(Map==Place.Store){

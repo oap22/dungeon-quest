@@ -102,7 +102,8 @@ public sealed partial class Visit
                 if(root.Life<=0)continue;
             }
             if(root.Attack==0){
-                if(d.Length()<88 && !Array.Exists(room.Foes,f=>f.Life>0 && f.Attack>1.7f)){root.Attack=2.55f;lunges[root]=direction;}
+                if(room.Unseen)continue;
+                if(d.Length()<88 && !Array.Exists(room.Foes,f=>f.Life>0 && f.Attack>1.7f) && room.Starts(root)){root.Attack=2.55f;lunges[root]=direction;}
                 // Idle roots close in, so the pair fights together.
                 else if(d.Length()>62 && !Array.Exists(room.Foes,f=>f!=root && f.Life>0 && Vector2.Distance(f.Enemy,root.Enemy+direction*8)<44))
                     root.Enemy=Encounter.Inside(root.Enemy+direction*dt*24);

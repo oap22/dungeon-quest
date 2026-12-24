@@ -133,6 +133,7 @@ public sealed partial class Visit
         v.ValidateChronicle();
         v.ValidateNight();
         v.ValidateNights();
+        v.ValidateBlessings();
         v.RestHero();
         if(v.Chamber!=null)v.EnterHall();
         else if(v.Map==Place.Country)v.EnterPatrol();

@@ -85,10 +85,11 @@ internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
             foe.SlowTime=Math.Max(0,foe.SlowTime-dt);
             var delta=hero.Feet-foe.Enemy;
             if(foe.Attack<=0){
+                if(Battle.Unseen)continue;
                 // Another foe in the same room waits for its turn.
                 bool busy=false;
                 for(int j=0;j<Battle.Foes.Length;j++)busy|=j!=i && Battle.Foes[j].Life>0 && Battle.Foes[j].Attack>Rested;
-                if(delta.Length()<(Boss?130:100) && !busy){foe.Attack=Windup;marks[i]=hero.Feet;}
+                if(delta.Length()<(Boss?130:100) && !busy && Battle.Starts(foe)){foe.Attack=Windup;marks[i]=hero.Feet;}
                 else foe.Enemy=Visit.FloorPoint(foe.Enemy+(delta.Length()>60?World.Steer(foe.Enemy,hero.Feet):new Vector2(-delta.Y,delta.X)/Math.Max(1,delta.Length()))*step*(Boss?62:52));
                 continue;
             }

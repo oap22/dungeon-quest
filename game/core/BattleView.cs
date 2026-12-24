@@ -209,6 +209,16 @@ public partial class Room
             }
             Heart(x,y,Math.Clamp(visit.Hero.Hearts-i,0,1));
         }
+        // Kept Memory: the health that can still come back shows pale, and blinks near the end.
+        var kept=visit.Hero.Gifts;
+        if(kept.Wound>0 && (kept.WoundTime>.8f || clock%.2f<.1f)){
+            float from=visit.Hero.Hearts,to=from+kept.Wound;
+            for(int i=(int)from;i<to && i<visit.Hero.MaxHearts;i++){
+                int a=(int)(Math.Clamp(from-i,0,1)*11),b=(int)MathF.Ceiling(Math.Clamp(to-i,0,1)*11);
+                for(int row=0;row<heart.Length;row++)for(int j=a;j<b;j++)
+                    if(heart[row][j] is not ('.' or 'k'))frame.Tint(View.Left+12+14*i+j,Head(12)+row,Canvas.Ink("ffe9b8"),.75f);
+            }
+        }
         if(visit.Revival>0){
             const string whisper="A whisper draws you back.";
             int width=Width(whisper);
