@@ -58,6 +58,7 @@ if(Environment.GetEnvironmentVariable("QUEST_START") is {Length:>0} save){
 }
 switch(Environment.GetEnvironmentVariable("QUEST_ONLY")){
     case "aldren":AldrenChecks.Run();return;
+    case "aldren-wins":AldrenChecks.Wins();return;
     case "hollow":HollowChecks.Run();return;
     case "varkun":VarkunChecks.Run();return;
     case "nerath":NerathChecks.Run();return;

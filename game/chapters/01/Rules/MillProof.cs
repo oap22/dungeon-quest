@@ -66,6 +66,12 @@ internal static class MillProof
             return new Vector2(away.X,away.Y/Sanctuary.Shade.Flat).Length()>shade.Radius+6?default:
                 (Vector2.Normalize(new Vector2(240,170)-feet+(away.LengthSquared()>1?away:Vector2.UnitY)),false,default);
         }
+        if(shrine.Ward is {} ward){
+            // One quick blow is safe. Then leave the shadow of the hand, and wait beside it.
+            var away=feet-ward.Center;
+            if(new Vector2(away.X,away.Y/Sanctuary.Shade.Flat).Length()>ward.Radius+6)return default;
+            if(ward.Progress>.3f)return (Vector2.Normalize((new Vector2(240,170)-feet)*.3f+(away.LengthSquared()>1?away*2:Vector2.UnitY)),false,default);
+        }
         if(!shrine.Vulnerable)return Vector2.Distance(feet,new(240,178))>12 && shrine.Phase is Sanctuary.Move.Rest or Sanctuary.Move.Break or Sanctuary.Move.Crack
             ?(Vector2.Normalize(new Vector2(240,178)-feet),false,default):default;
         var target=hero.Fight.Foes.Where(f=>f.Life>0 && !f.Below).MinBy(f=>Vector2.DistanceSquared(f.Enemy,feet));
