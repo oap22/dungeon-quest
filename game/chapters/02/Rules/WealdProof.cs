@@ -7,6 +7,8 @@ using System.Text.Json.Nodes;
 
 public sealed partial class Visit
 {
+    /// <summary>For checks: stand here at once.</summary>
+    internal void PutAt(Vector2 p){Hero.EnterEncounter(Hero.Fight,p,Array.IndexOf(Directions,Facing));Feet=p;}
     /// <summary>A traveller who has beaten Aldren and stands somewhere in the Weald.</summary>
     internal static Visit At(string area,Vector2 feet,params string[] taken)
     {
