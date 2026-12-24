@@ -7,9 +7,11 @@ static partial class Bestiary
 {
     static partial void Road()
     {
-        const string deep="1b2b4a 2f5077 4b7fa3 86b9cf dff6fb";
         Add("Brineclaw",84,60,17,Crab);
-        Add("Sailor",92,80,13,(c,p)=>Guard(c,p,new("241f38 38324f 565070 827c96 b9b4bf",Teal,1,0,Fell),(x,y)=>{
+        Add("Sailor",96,84,13,(c,p)=>MadSailor(c,p,0));
+        Add("Sailor Harpoon",104,96,13,(c,p)=>MadSailor(c,p,1));
+        Add("Sailor Net",96,84,13,(c,p)=>MadSailor(c,p,2));
+        Add("Drowned Deckhand",92,80,13,(c,p)=>Guard(c,p,new("241f38 38324f 565070 827c96 b9b4bf",Teal,1,0,Fell),(x,y)=>{
             c.Ball(x,y,6.5f,7,Skin);
             c.Dot(x-1,y-1,3,3,"170e1b");c.Dot(x+4,y-1,3,3,"170e1b");c.Dot(x,y,2,1,p.Wind>0?"fff757":"ff9951");c.Dot(x+5,y,2,1,p.Wind>0?"fff757":"ff9951");c.Dot(x+3,y+2,1,1,"3e3348");
             for(int i=0;i<4;i++)c.Dot(x+i*2,y+4,1,2,"efe6c8");
@@ -24,22 +26,16 @@ static partial class Bestiary
             c.Plate(Steel,3,x+u*3-v*2,y+v*3+u*2,x+u*13-v*4,y+v*13+u*4,x+u*25+v*2,y+v*25-u*2,x+u*14+v*3,y+v*14-u*3,x+u*3+v*2,y+v*3-u*2);
             c.Ball(x+u*3,y+v*3,3.4f,3.4f,Brass);
         }));
-        Add("Siren",92,84,14,Siren);
+        Add("Siren",92,84,16,Siren);
         Add("Gull",92,64,10,Gull);
-        Add("Fang",92,64,16,(c,p)=>Wolf(c,p,"26304f 41577d 6e8fae a9c6d5 f2fcff",Ice,p.Wind>0?"fff757":"ff5c7a",false));
-        Add("Burrower",92,84,15,(c,p)=>Serpent(c,p,deep,Ice,p.Wind>0?"fff757":"ff5c7a",false));
+        Add("Fang",92,64,16,(c,p)=>Wolf(c,p,"26304f 41577d 6e8fae a9c6d5 f2fcff",Ice,p.Wind>0?"fff757":"ff5c7a"));
+        Add("Burrower",108,64,24,Furrower);
         Add("Ice Bat",96,76,12,(c,p)=>Bat(c,p,"231c42 3b3264 5f5390 8f83b8 cfc6e4","1d2444 30406e 4f6a9a 86a6c8 d7eef6",p.Wind>0?"fff757":"ff9951"));
-        Add("Troll",124,112,24,Troll);
-        Add("Wisp",60,76,9,Wisp);
+        Add("Troll",136,112,24,Mender);
+        Add("Wisp",72,76,18,OnlyTheLight);
+        Add("Lantern Wisp",60,76,9,Wisp);
         Add("Drake",124,92,18,Drake);
-        Add("Frost Guard",96,92,15,(c,p)=>Guard(c,p,new(Night,"252a4e 40497a 6572a2 9ba9cb e4ecfa",1.18f,2),(x,y)=>{
-            c.Ball(x,y,7.5f,8,"252a4e 40497a 6572a2 9ba9cb e4ecfa");
-            c.Plate(Ice,3,x-2,y-7,x-9,y-19,x+1,y-15,x+5,y-7);
-            c.Tube(Brass,x-7,y-4,1.3f,x+1,y-6,1.5f,x+8,y-4,1.3f);
-            Slit(c,x,y,p.Wind>0?"fff757":"ff9951");
-        },(x,y)=>{
-            c.Ball(x,y,7,10,"252a4e 40497a 6572a2 9ba9cb e4ecfa");c.Ball(x,y,3,4,Ice);
-        },(x,y,a)=>Sword(c,x,y,a,31,Ice,7)));
+        Add("Frost Guard",96,92,15,FrostGuard);
     }
     static void Crab(Clay c,Pose p)
     {
@@ -68,35 +64,6 @@ static partial class Bestiary
         c.Dot(lean+1,y+2,9,2,"2a0e1d");c.Dot(lean+2,y+2,1,2,"ffd9a0");c.Dot(lean+7,y+2,1,2,"ffd9a0");
         Claw(-1,1.25f);
     }
-    static void Siren(Clay c,Pose p)
-    {
-        const string hair="1a2c4e 27506f 3a8088 6dbd9e cdf2bd",scale="143a4a 1c6468 2f9484 72c994 dff3a8",skin="59405a 8d6a72 c09a88 e6c6a0 fff0cf";
-        float lean=-3*p.Wind+5*p.Hit,y=-31+p.Breath-2*p.Wind,s=p.Step*2;
-        c.Ball(0,-2,15,3.5f,"16324a 22566e 347f92 6ab7bf c5f3ec",0,Far);
-        // A coiled tail carries the singer upright.
-        c.Tube(scale,Bands,12,-3,2,19,-9-s,3,14,-15-s,1.4f);
-        c.Plate(hair,3,14,-14-s,12,-24-s,17,-18-s,23,-21-s,18,-13-s);
-        c.Tube(scale,(u,v)=>(int)MathF.Floor(u*12+Math.Abs(v)*2)%2==0?-1:0,8,-5,5.5f,-7,-6,6.5f,-3,-14,7,lean*.6f,-22,6);
-        c.Tube(hair,Fell,lean-3,y-6,6,lean-10-s,y+6,5.5f,lean-13-s*1.5f,y+19,2.5f);
-        void Arm(int d)
-        {
-            float sx=lean+d*5,hx=sx+d*8+(d>0?3:12)*p.Hit,hy=y+17-25*p.Wind-14*p.Hit;
-            c.Tube(skin,d>0?Far:null,sx,y+8,2.2f,(sx+hx)/2+d*2,(y+8+hy)/2+3,2,hx,hy,1.8f);
-            c.Plate(hair,2,hx-d,hy+1,(sx+hx)/2,(y+hy)/2+12,(sx+hx)/2-d,(y+hy)/2+6);
-        }
-        Arm(1);
-        c.Ball(lean*.8f,y+11,6.5f,8,skin,.1f);
-        c.Ball(lean-2,y+10,3,2.6f,Brass);c.Ball(lean+4,y+10,3,2.6f,Brass);
-        c.Ball(lean+1,y,6,7,skin);
-        c.Dot(lean,y+1,3,2,"22152c");c.Dot(lean+5,y+1,2,2,"22152c");
-        c.Dot(lean+1,y+1,1,1,p.Wind>0?"fff757":"8ff2dc");c.Dot(lean+5,y+1,1,1,p.Wind>0?"fff757":"8ff2dc");
-        c.Dot(lean+3,y+5,p.Wind+p.Hit>0?3:2,p.Wind+p.Hit>0?3:1,"8a2f4a");
-        c.Ball(lean,y-5.5f,7,3.6f,hair,.2f,Fell);
-        c.Tube(hair,Fell,lean+5,y-4,2.2f,lean+8,y+3,2,lean+7,y+10+s,1);
-        c.Tube(Brass,lean-5,y-5,1.2f,lean+7,y-5,1.4f);
-        for(int i=0;i<3;i++)c.Spike(i==1?Blood:Brass,lean-2+i*4,y-6,-1.8f+i*.25f,i==1?10:7,3.4f);
-        Arm(-1);
-    }
     static void Gull(Clay c,Pose p)
     {
         const string white="4b5a7c 8193ad b9c8d4 e4edf0 ffffff",grey="2e3b5a 4b5f82 7a93ae b2c6d3 eef6f8";
@@ -115,47 +82,6 @@ static partial class Bestiary
         c.Tube("8f4a2a c97a35 f0aa45 ffd57a fff0b4",12+dive*.5f,y-3+dive*.5f,2.6f,20+dive,y-1+dive,1.4f);
         c.Dot(11+dive*.5f,y-6+dive*.5f,2,2,"170e1b");c.Dot(12+dive*.5f,y-6+dive*.5f,1,1,p.Wind>0?"fff757":"ff9951");
         Side(-1);
-    }
-    static void Troll(Clay c,Pose p)
-    {
-        const string hide="233253 3a5479 6087a0 97bcc3 dcf3ea",pelt="3a3a5c 6b708f a3adbf d5dfe4 ffffff";
-        float lean=-5*p.Wind+10*p.Hit,sink=3*p.Wind+5*p.Hit+p.Breath,y=-34+sink;
-        for(int d=1;d>=-1;d-=2){
-            float foot=d*11-d*p.Step*3+(d>0?6:-3)*p.Hit;
-            c.Tube(hide,d>0?Far:Fell,d*8,y+16,8.5f,foot,-7,7);
-            c.Ball(foot+2,-4,9,4.6f,hide,0,d>0?Far:null);
-            for(int i=0;i<3;i++)c.Ball(foot+6+i*2-2,-2.2f-i*.3f,1.8f,1.6f,Bone);
-        }
-        void Arm(int d)
-        {
-            float sx=lean+d*18,sy=y-8,hx=sx+d*6+(d>0?8:32)*p.Hit-(d<0?4*p.Wind:0),hy=sy+30-44*p.Wind-4*p.Hit;
-            if(d<0){
-                // A frozen trunk swings with the near arm.
-                float a=p.Hit>0?.35f:p.Wind>0?-2.1f-p.Wind*.4f:1.95f;
-                float u=MathF.Cos(a),v=MathF.Sin(a),len=p.Hit>0?24:p.Wind>0?26:12;
-                c.Tube(Wood,Grain,hx-u*5,hy-v*5,3,hx+u*len,hy+v*len,6.5f);
-                for(int i=0;i<3;i++)c.Spike(Ice,hx+u*(len-3-i*5),hy+v*(len-3-i*5),a+(i%2==0?-1.4f:1.4f),11,5.5f);
-            }
-            c.Tube(hide,d>0?Far:Fell,sx,sy,8,(sx+hx)/2+d*5,(sy+hy)/2,6.5f,hx,hy,6);
-            c.Ball(hx,hy,6.5f,6,hide,0,d>0?Far:null);
-        }
-        Arm(1);
-        c.Ball(lean*.6f,y,20,20,hide,.1f,(u,v)=>v>.55f?-1:0);
-        c.Ball(lean*.6f+4,y+5,12,12,"4b4a68 7d8093 adb5ae d6d9c0 f7f3dc",0,(u,v)=>(int)MathF.Floor(v*4+20)%3==0?-1:0);
-        c.Tube(Rust,lean*.6f-18,y+14,3,lean*.6f+3,y+18,3.4f,lean*.6f+19,y+13,3);
-        c.Ball(lean*.6f+4,y+17.5f,4.2f,3.8f,Bone);
-        c.Ball(lean-1,y-15,19,8.5f,pelt,.05f,Fell);
-        for(int i=0;i<6;i++)c.Plate(pelt,2,lean-17+i*6,y-13,lean-11+i*6,y-13,lean-15+i*6,y-5+i%2*3);
-        float hx=lean+8,hy=y-21;
-        for(int d=-1;d<=1;d+=2)c.Tube(Ice,hx+d*7,hy-5,3.4f,hx+d*14,hy-9,2.6f,hx+d*16,hy-18,.8f);
-        c.Ball(hx,hy,10,9.5f,hide,0);
-        c.Ball(hx+4,hy+5,7.5f,4.8f,hide);
-        for(int d=0;d<2;d++)c.Spike(Bone,hx+d*8,hy+5,-1.57f,7,3.4f);
-        c.Ball(hx+5,hy+1,3.2f,2.6f,hide);
-        c.Tube(pelt,hx-3,hy-4,2,hx+9,hy-3,1.8f);
-        c.Eye(hx-1,hy,p.Wind>0?"fff757":"ff9951");c.Eye(hx+8,hy,p.Wind>0?"fff757":"ff9951");
-        Arm(-1);
-        c.Ball(lean-18,y-10,9,7,pelt,-.3f,Fell);
     }
     static void Wisp(Clay c,Pose p)
     {
@@ -246,8 +172,8 @@ public partial class Room
             float rest=m.Type is K.Troll or K.Drake?1.6f:1;
             if(m.Plunge && m.Warning is >0 and <.19f){wind=0;hit=1;}
             else if(m.Recovery>rest-.26f)hit=(m.Recovery-rest+.26f)/.26f;
-            int lift=!m.Airborne?m.Type==K.Wisp?6:0:hit>0?m.Warning>0?8:1:m.Recovery>rest-.6f?8:m.Type==K.Drake?18:20;
-            string name=m.Type switch{K.Bat=>"Ice Bat",K.Knight=>"Frost Guard",_=>m.Type.ToString()};
+            int lift=!m.Airborne?0:hit>0?m.Warning>0?8:1:m.Recovery>rest-.6f?8:m.Type==K.Drake?18:20;
+            string name=m.Type switch{K.Bat=>"Ice Bat",K.Knight=>"Frost Guard",K.Sailor=>(Array.IndexOf(patrol.Pack,m)%3) switch{1=>"Sailor Harpoon",2=>"Sailor Net",_=>"Sailor"},_=>m.Type.ToString()};
             var pose=Pose.At(clock+m.Body.Enemy.X*.01f,wind,hit);
             Sorted(m.Body.Enemy.Y,()=>Beast(name,m.Body,pose,side,lift));
         }

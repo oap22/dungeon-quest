@@ -22,5 +22,6 @@ Each 576 × 648 atlas contains 48 × 54 cells with foot pivot (24, 47). There ar
 | 14 | Elderly woman with silver bun |
 | 15 | Male courier in teal cap |
 | 16 | Woman guard with teal plume |
+| 17 | Rowan, watcher of the young oak: oilskin cowl, dead-branch crook with red berries, grey skin, one green eye |
 
-The smith strikes on idle poses 5 and 10. The baker lifts her tray, the courier cradles a package and the fisherman carries a pail. These are visual actions with no gameplay events. Rebuild all sheets after changing builds.cjs or chores.cjs.
+The smith strikes on idle poses 5 and 10. The baker lifts her tray, the courier cradles a package and the fisherman carries a pail. These are visual actions with no gameplay events. Rebuild all sheets after changing builds.cjs or chores.cjs. The script writes only the sheets whose pixels changed. Copy a new sheet to `game/art/town`.
