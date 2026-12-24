@@ -41,26 +41,32 @@ static class Trials
         public bool Force {get;set;}
         public int Judges {get;set;}=1000;
         public int JudgesFrom {get;set;}=860_000_000;
+        /// <summary>The skill of the opponents that it practises against, from 0 to 1.</summary>
+        public float SkillFrom {get;set;}
+        public float SkillTo {get;set;}=1;
+        /// <summary>Measure the net after every round, not only at the end. For curves.</summary>
+        public bool Watch {get;set;}
+        /// <summary>A folder where trials share the fights with random choices.</summary>
+        public string Pools {get;set;}
         /// <summary>Measure random choices and an empty net instead of training.</summary>
         public bool Baseline {get;set;}
     }
     const int Traits=17;
-    /// <summary>What an opponent is like. The net of the game never sees this.</summary>
-    static float[] TraitsOf(int seed)
+    /// <summary>What an opponent is like at this moment. The net of the game never sees this.</summary>
+    static float[] TraitsNow()
     {
-        var s=new BossSpar(seed);
-        bool halts=s.Halt<1000;
+        var s=BossSchool.Opponent;
         return new[]{s.React*4-1,s.Side,s.Habit*4-3,s.Shield*2-1,s.Greed*3-1,s.Slip*12-1,s.DrinkAt-2,s.Far/40,s.West/90,s.Late*4-1,s.Reflex*2-1,s.Early*4-2,s.Leap*8-2,s.Down,
-            Math.Min(s.Patience,4)/2-1,Math.Min(s.Back,2)-1,halts?s.Strikes?1:.5f:-1};
+            Math.Min(s.Patience,4)/2-1,Math.Min(s.Back,2)-1,s.Halt<1000?s.Strikes?1:.5f:-1};
     }
     /// <summary>Adds the traits to what the net sees, and can force one answer.</summary>
-    sealed class Helped(Brain inner,float[] traits,int forced=-1):Brain
+    sealed class Helped(Brain inner,bool traits,int forced=-1):Brain
     {
-        float[] last,wide;
+        internal readonly Dictionary<float[],float[]> Wides=new(ReferenceEqualityComparer.Instance);
         float[] Wide(float[] seen)
         {
-            if(traits==null)return seen;
-            if(!ReferenceEquals(seen,last)){last=seen;wide=seen.Concat(traits).ToArray();}
+            if(!traits)return seen;
+            if(!Wides.TryGetValue(seen,out var wide))Wides[seen]=wide=seen.Concat(TraitsNow()).ToArray();
             return wide;
         }
         internal override float[] Guess(float[] seen,bool[] allowed)
@@ -87,7 +93,7 @@ static class Trials
             get{double rate=Rate;return Math.Sqrt(Hits.Zip(Minutes,(h,m)=>Math.Pow(h-rate*m,2)).Sum())/Minutes.Sum(m=>(double)m);}
         }
     }
-    static Score Judge(BossSchool.Pupil pupil,Func<int,Brain> make,Settings s,bool random=false,bool asleep=false)
+    static Score Judge(BossSchool.Pupil pupil,Func<Brain> make,Settings s,bool skilled,bool random=false,bool asleep=false)
     {
         FoeMind.Heat=s.PlayHeat;
         var score=new Score{Hits=new int[s.Judges],Minutes=new float[s.Judges],Wins=new int[s.Judges]};
@@ -95,7 +101,7 @@ static class Trials
         Parallel.For(0,s.Judges,k=>{
             int seed=s.JudgesFrom+k;
             var own=new long[picks.Length];
-            var bouts=BossSchool.Meet(pupil,make(seed),seed,4,m=>{m.Asleep=asleep;m.Curiosity=random?1:0;},(move,_)=>own[move.Output]++,parts:false);
+            var bouts=BossSchool.Meet(pupil,make(),seed,4,m=>{m.Asleep=asleep;m.Curiosity=random?1:0;},(move,_)=>own[move.Output]++,parts:false,skill:skilled?1:0,real:true);
             for(int n=1;n<4;n++){score.Hits[k]+=bouts[n].Hits;score.Minutes[k]+=bouts[n].Seconds/60;score.Wins[k]+=bouts[n].Won?1:0;}
             lock(picks)for(int i=0;i<own.Length;i++)picks[i]+=own[i];
         });
@@ -107,17 +113,38 @@ static class Trials
         return score;
     }
     /// <summary>Three fights with each of these opponents, written down.</summary>
-    static List<NetSchool.Step>[] Gather(BossSchool.Pupil pupil,Func<int,Brain> make,int first,int people,float curiosity,bool oracle)
+    static List<NetSchool.Step>[] Gather(BossSchool.Pupil pupil,Func<Brain> make,int first,int people,float curiosity,Settings s)
     {
         var books=new List<NetSchool.Step>[people];
         Parallel.For(0,people,k=>{
             var notes=new List<NetSchool.Step>();
-            var brain=new NetSchool.Scribe(make(first+k),notes,pupil.Plan.Outputs);
-            BossSchool.Meet(pupil,brain,first+k,3,m=>{m.Brain=brain;m.Curiosity=curiosity;m.Fixed=true;},(_,_)=>{});
-            if(oracle){var traits=TraitsOf(first+k);foreach(var step in notes)if(step.Seen!=null)step.Seen=step.Seen.Concat(traits).ToArray();}
+            var own=make();
+            var brain=new NetSchool.Scribe(own,notes,pupil.Plan.Outputs);
+            BossSchool.Meet(pupil,brain,first+k,3,m=>{m.Brain=brain;m.Curiosity=curiosity;m.Fixed=true;},(_,_)=>{},skill:s.SkillFrom+(s.SkillTo-s.SkillFrom)*(float)new Random((first+k)^0x51ce).NextDouble());
+            if(own is Helped {Wides.Count:>0} helped)foreach(var step in notes)if(step.Seen!=null)step.Seen=helped.Wides[step.Seen];
             books[k]=notes;
         });
         return books;
+    }
+    /// <summary>The fights with random choices. They are the same for every net with this seed, so trials share them.</summary>
+    static List<NetSchool.Step>[] First(BossSchool.Pupil pupil,Func<Brain> make,int first,Settings s)
+    {
+        if(s.Pools==null || s.Oracle)return Gather(pupil,make,first,s.Pool,1,s);
+        string file=Path.Combine(s.Pools,FormattableString.Invariant($"{s.Boss}-{s.Seed}-{s.Pool}-{s.SkillFrom}-{s.SkillTo}.pool"));
+        Directory.CreateDirectory(s.Pools);
+        // Another trial may be fighting the same fights now. Then this one waits for them.
+        FileStream key=null;
+        while(key==null && !File.Exists(file)){
+            try{key=new FileStream(file+".lock",FileMode.OpenOrCreate,FileAccess.Write,FileShare.None);}
+            catch(IOException){System.Threading.Thread.Sleep(500);}
+        }
+        using(key)if(!File.Exists(file)){
+            // No memory here: random choices do not ask the net, but a brain with a memory would do needless work.
+            var blank=new Dense(new Mind(pupil.Plan.Inputs,8,pupil.Plan.Outputs));
+            NetSchool.Keep(file+".part",Gather(pupil,()=>blank,first,s.Pool,1,s));
+            File.Move(file+".part",file,true);
+        }
+        return NetSchool.Open(file);
     }
     static object Page(string name,Score s,bool each=false)=>new{Name=name,Rate=Math.Round(s.Rate,4),Error=Math.Round(s.Error,4),
         Wins=Math.Round(s.Wins.Sum()/(3.0*s.Wins.Length),4),Share=s.Share.Select(x=>Math.Round(x,3)),
@@ -138,9 +165,12 @@ static class Trials
         int weightsUsed=0;
         if(s.Baseline){
             var blank=new Dense(new Mind(foe.Inputs,8,foe.Outputs));
-            pages.Add(Page("random",Judge(pupil,_=>blank,s,true,true),true));
-            pages.Add(Page("empty net, lessons",Judge(pupil,_=>blank,s),true));
-            if(s.Force)for(int i=0;i<foe.Outputs;i++){int one=i;pages.Add(Page("force "+labels[i],Judge(pupil,_=>new Helped(blank,null,one),s)));}
+            foreach(bool skilled in new[]{true,false}){
+                string who=skilled?"skilled":"ordinary";
+                pages.Add(Page("random, "+who,Judge(pupil,()=>blank,s,skilled,true,true),true));
+                pages.Add(Page("empty, "+who,Judge(pupil,()=>blank,s,skilled),true));
+            }
+            if(s.Force)for(int i=0;i<foe.Outputs;i++){int one=i;pages.Add(Page("force "+labels[i],Judge(pupil,()=>new Helped(blank,false,one),s,true)));}
         }
         else{
             int inputs=foe.Inputs+(s.Oracle?Traits:0);
@@ -153,10 +183,10 @@ static class Trials
             float[] first=new float[weights.Length],second=new float[weights.Length],calmed=null;
             var random=new Random(8300+s.Seed);
             var shelf=new List<List<NetSchool.Step>>();
-            Brain Net(int seed,float[] w,int forced=-1)
+            Brain Net(float[] w,int forced=-1)
             {
                 var net=new NetBrain(design,w);
-                return s.Oracle || forced>=0?new Helped(net,s.Oracle?TraitsOf(seed):null,forced):net;
+                return s.Oracle || forced>=0?new Helped(net,s.Oracle,forced):net;
             }
             long beat=0;
             for(int round=0,met=0;round<=s.Rounds;round++){
@@ -164,7 +194,7 @@ static class Trials
                 var now=(float[])(calmed ?? weights).Clone();
                 FoeMind.Heat=s.LearnHeat;
                 int from=s.Seed*1_000_000+met;
-                var books=Gather(pupil,seed=>Net(seed,now),from,people,round==0?1:s.Curiosity,s.Oracle);
+                var books=round==0?First(pupil,()=>Net(now),from,s):Gather(pupil,()=>Net(now),from,people,s.Curiosity,s);
                 if(round>0 && s.Forget)shelf.Clear();
                 int begin=met;
                 met+=people;
@@ -209,11 +239,13 @@ static class Trials
                 }
                 if(!Array.TrueForAll(weights,float.IsFinite))throw new Exception("The net broke");
                 var kept=(float[])(calmed ?? weights).Clone();
-                var grade=Judge(pupil,seed=>Net(seed,kept),s);
-                curve.Add(new{Fights=met*3,Rate=Math.Round(grade.Rate,4),Error=Math.Round(grade.Error,4)});
+                if(!s.Watch && round<s.Rounds)continue;
+                var grade=Judge(pupil,()=>Net(kept),s,true);
+                curve.Add(new{Fights=met*3,Wins=Math.Round(grade.Wins.Sum()/(3.0*s.Judges),4),Rate=Math.Round(grade.Rate,4),Error=Math.Round(grade.Error,4)});
                 if(round<s.Rounds)continue;
-                pages.Add(Page("trained",grade,true));
-                if(s.Force)for(int i=0;i<foe.Outputs;i++){int one=i;pages.Add(Page("force "+labels[i],Judge(pupil,seed=>Net(seed,kept,one),s)));}
+                pages.Add(Page("trained, skilled",grade,true));
+                pages.Add(Page("trained, ordinary",Judge(pupil,()=>Net(kept),s,false),true));
+                if(s.Force)for(int i=0;i<foe.Outputs;i++){int one=i;pages.Add(Page("force "+labels[i],Judge(pupil,()=>Net(kept,one),s,true)));}
                 var bytes=new byte[kept.Length*4];
                 Buffer.BlockCopy(kept,0,bytes,0,bytes.Length);
                 File.WriteAllText(Path.ChangeExtension(file,".net"),Convert.ToBase64String(bytes));

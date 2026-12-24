@@ -130,6 +130,11 @@ static class NetSchool
         int seed=Number("QUEST_SEED",0),people=Number("QUEST_PEOPLE",6000);
         var blank=new Dense(new Mind(pupil.Plan.Inputs,8,pupil.Plan.Outputs));
         var books=Gather(pupil,()=>blank,seed*1_000_000,people,1);
+        Keep(file,books);
+        Console.WriteLine($"pool of seed {seed}: {people*3} fights, {books.Sum(b=>b.Count(s=>s.Facts!=null))} scored choices");
+    }
+    internal static void Keep(string file,List<Step>[] books)
+    {
         using var to=new BinaryWriter(File.Create(file));
         to.Write(books.Length);
         foreach(var book in books){
@@ -140,9 +145,8 @@ static class NetSchool
                 foreach(float x in row)to.Write(x);
             }
         }
-        Console.WriteLine($"pool of seed {seed}: {people*3} fights, {books.Sum(b=>b.Count(s=>s.Facts!=null))} scored choices");
     }
-    static List<Step>[] Open(string file)
+    internal static List<Step>[] Open(string file)
     {
         using var from=new BinaryReader(new BufferedStream(File.OpenRead(file),1<<20));
         var books=new List<Step>[from.ReadInt32()];

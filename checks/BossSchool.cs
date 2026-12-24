@@ -38,10 +38,12 @@ static class BossSchool
         if(ends.Length!=2 || ends[0]<0 || ends[1]>1 || ends[0]>ends[1])throw new ArgumentException("QUEST_SKILL is a range such as 0-100");
         return ends[0]+(ends[1]-ends[0])*(float)new Random(seed^0x51ce).NextDouble();
     }
+    /// <summary>The opponent of the fight on this thread. Only the study in Trials.cs looks at it.</summary>
+    [ThreadStatic] internal static BossSpar Opponent;
     /// <summary>One opponent fights the boss several times. The boss keeps its memory between fights, as it does in the game.</summary>
     internal static Bout[] Meet(Pupil pupil,Brain brain,int seed,int fights,Action<FoeMind> prepare,Action<FoeMind.Move,float> sink=null,bool plain=false,bool parts=true,float skill=0,bool real=false)
     {
-        var player=new BossSpar(seed,plain,skill);
+        var player=Opponent=new BossSpar(seed,plain,skill);
         bool late=seed%2==1;
         Grudge memory=null;
         float[] habits=null;
