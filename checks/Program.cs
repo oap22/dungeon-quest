@@ -19,13 +19,14 @@ if(Environment.GetEnvironmentVariable("QUEST_END") is string path){
     Console.WriteLine("PASS memories and seven secrets");
     return;
 }
-if(Environment.GetEnvironmentVariable("QUEST_TRAIN") is {Length:>0} weights){EverrootSchool.Train(weights);return;}
-if(Environment.GetEnvironmentVariable("QUEST_ARENA") is {Length:>0} arena){EverrootSchool.Arena(int.Parse(arena));return;}
-if(Environment.GetEnvironmentVariable("QUEST_BOUTS") is {Length:>0} only){BoutChecks.Run(only=="1"?"":only);return;}
+if(Environment.GetEnvironmentVariable("QUEST_TRAIN") is {Length:>0} weights){BossSchool.Train(weights);return;}
+if(Environment.GetEnvironmentVariable("QUEST_ARENA") is {Length:>0} arena){BossSchool.Arena(BossSchool.Pick(),int.Parse(arena));return;}
+if(Environment.GetEnvironmentVariable("QUEST_BOUTS") is {Length:>0} only){if(only=="Mudbell"){Visit.Trialled("burrow/6","sword");ToadChecks.Run();return;}BoutChecks.Run(only=="1"?"":only);return;}
 if(Environment.GetEnvironmentVariable("QUEST_START") is {Length:>0} save){
-    if(Environment.GetEnvironmentVariable("QUEST_BOSS")=="aldren")MillChecks.WriteStart(save);else EverrootChecks.WriteStart(save);
+    if(Environment.GetEnvironmentVariable("QUEST_BOSS")=="aldren")MillChecks.WriteStart(save);else HollowChecks.WriteStart(save);
     return;
 }
+if(Environment.GetEnvironmentVariable("QUEST_ONLY")=="hollow"){HollowChecks.Run();return;}
 if(Environment.GetEnvironmentVariable("QUEST_FOES") is string foes){
     FoeSchool.Train(foes,Environment.GetEnvironmentVariable("QUEST_OUT") ?? "game/models");
     return;
@@ -36,6 +37,7 @@ SceneryChecks.Run();
 CampaignSaveChecks.Run();
 SecretChecks.Run();
 BoutChecks.Run();
+ToadChecks.Run();
 WealdChecks.Run();
 WitChecks.Run();
 HordeChecks.Run();
@@ -46,7 +48,7 @@ ThirdChecks.Run();
 HallChecks.Run();
 BlessingChecks.Run();
 GiftChecks.Run();
-EverrootChecks.Run();
+HollowChecks.Run();
 BrainChecks.Run();
 PracticeChecks.Run();
 VillageChecks.Run();

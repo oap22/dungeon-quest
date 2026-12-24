@@ -62,6 +62,11 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
     void Finish(){for(int i=0;i<1800&&Game.Locked;i++)Tick(use:Game.Line.Length>0);Need(!Game.Locked,"transition timeout");try{Game=Visit.Resume(Game.Save());}catch(Exception e){throw new Exception($"reload failed at {Game.Map}/{P.Area} {Game.Feet}, door {Game.Current?.Name}, chamber {Game.Chamber?.Name}: {e.Message}",e);}}
     // A short stop now and then: a turning traveller can circle a point forever.
     void Walk(float x,float y){for(int i=0;i<900;i++){var d=new Vector2(x,y)-Game.Feet;if(d.Length()<1.4f)return;Tick(d.Length()<5 && i%60>54?default:Game.Steer(Game.Feet,new(x,y)));if(Game.Locked){Finish();return;}}Need(false,$"walk {x},{y}");}
+    void FightHorde(Horde horde)
+    {
+        var (way,swing)=HordeProof.Next(Game,horde);
+        Tick(way,attack:swing);
+    }
     void PatrolCheck()
     {
         var patrol=Game.RoadFight;
@@ -69,19 +74,13 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
         var area=P.Area;
         int rank=P.Victories.Length;
         Equip("hammer");
-        for(int i=0;i<2000 && !patrol.Battle.Cleared;i++){
+        for(int i=0;i<4000 && !patrol.Battle.Cleared;i++){
             Need(!Game.Locked && Game.RoadFight==patrol,"lost patrol "+area);
-            var target=patrol.Pack.Where(m=>m.Body.Life>0 && !m.Hidden)
-                .MinBy(m=>Vector2.DistanceSquared(m.Body.Enemy,Game.Feet));
-            if(target==null){Tick();continue;}
             if(Game.Hero.Hearts<=1)Game.Drink();
-            var delta=target.Body.Enemy-Game.Feet;
-            if(i%15==0 && delta.Length() is >65 and <95)capture?.Invoke(Game,"Patrol-"+area);
-            if(target.Warning is >.29f and <.31f)capture?.Invoke(Game,"Windup-"+target.Type);
-            var step=delta.Length()>.01f?Vector2.Normalize(delta):Vector2.Zero;
-            if(delta.Length()>22)Tick(step,attack:delta.Length()<34 && Game.Hero.SwingTime==0);
-            else if(Game.Hero.SwingTime==0)Tick(step,attack:true);
-            else Tick();
+            FightHorde(patrol.Horde);
+            var one=patrol.Horde.Pack.Find(f=>f.Body.Life>0 && f.Warning && f.Ready is >.6f and <.63f);
+            if(i%15==0)capture?.Invoke(Game,"Patrol-"+area);
+            if(one!=null)capture?.Invoke(Game,"Windup-"+one.Kind);
         }
         Need(patrol.Battle.Cleared && P.SafeRoads.Contains(area),"road clear "+area);
         Game=Visit.Resume(Game.Save());
@@ -110,6 +109,7 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
         for(int i=0;i<7200 && !battle.Cleared;i++){
             Need(Game.Hero.Fight==battle,"lost fight with "+enemy+" on frame "+i+", entered with "+entered+" hearts");
             if(Game.Hero.Hearts<=1)Game.Drink();
+            if(t.Horde!=null){FightHorde(t.Horde);continue;}
             var foe=battle.Foes[0];
             var d=foe.Enemy-Game.Feet;
             if(t.Sentinel && !t.ShieldGone){
@@ -394,7 +394,7 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
         foreach(var trip in new[]{("WWNNN","SSSEE"),("EENN","SSWW"),("NNNWNNN","SSSESSS")}){
             foreach(char direction in trip.Item1){
                 Door(direction);
-                if(!allowChant && Patrol.Routes.ContainsKey(P.Area)){
+                if(!allowChant && ThirdFolk.Routes.ContainsKey(P.Area)){
                     PatrolCheck();
                     if(P.Area is "shoals" or "frostpass"){
                         Door('E');PatrolCheck();Door('W');

@@ -20,7 +20,7 @@ public partial class Room
             DrawEquipped(-60,126);
             int[] frames={0,2,10,11,4};
             int lift=name.EndsWith("Bat") || name is "Gull" or "Drake" or "Pale Wing"?16:name=="Lantern Wisp"?6:0;
-            if(name.StartsWith("Sylvaran"))for(int j=0;j<2;j++)Pedestal(name,new(j*10,name.EndsWith("Free")?0:j),1,120+j*330,126);
+            if(name=="Old Hollow")for(int j=0;j<2;j++)Pedestal(name,new(j*10,j*2),1,120+j*330,126);
             else for(int j=0;j<5;j++)Pedestal(name,new(frames[j]),j==1 && lift==0?-1:1,34+j*116,126,j==3?0:lift,j==4);
             page.BlitRect(frame,new(View.Left,View.Top,Math.Min(View.Width,wide),tall),new(i%2*wide,i/2*tall));
             GD.Print($"{name} {watch.Elapsed.TotalMilliseconds:F1} ms");
