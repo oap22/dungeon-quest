@@ -190,6 +190,21 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
                 if(t.Chips.Any(c=>c.Down))View("splinters-"+t.Part);
                 if(t.Now==HollowTrial.Turn.Look)View("look");
             }
+            if(fight is HeartTrial h){
+                if(h.Now==HeartTrial.Turn.Dark && h.Dark>.6f)View("dark-"+h.Part);
+                if(h.Now==HeartTrial.Turn.Dive && h.Time>0 && h.DiveProgress>.7f)View("lane-"+h.Part);
+                if(h.Through && h.Head>200)View("dive-"+h.Part);
+                if(h.Falls.Exists(f=>!f.Down && f.Progress>.6f))View(h.Part==1?"frost":"eye");
+                if(h.Falls.Exists(f=>f.Down))View(h.Part==1?"tail":"bite");
+                if(h.SqueezeProgress>.6f)View("side-"+h.Side);
+                if(h.Shut==1)View("tight-"+h.Side);
+                if(h.Pulling)View("pull"+h.Corner);
+                if(h.Gaping)View("gape"+h.Corner);
+                if(h.ColdProgress is >.7f and <1)View("white"+h.Corner);
+                if(h.ColdProgress>1)View("cold"+h.Corner);
+                if(h.Target!=null)View("warm-"+h.Part);
+                if(h.Now==HeartTrial.Turn.Look)View("look");
+            }
         }
         View("cleared");
         Check(battle.Cleared && deaths==P.Deaths && P.Area==area,"combat");
@@ -203,35 +218,25 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         var battle=Game.Hero.Fight;
         int deaths=P.Deaths;
         View("encounter");
-        if(trial.Serpent)capture(Game,Game.Chamber.Enemy+trial.Rank);
         for(int i=0;i<5400 && !battle.Cleared;i++){
             Check(deaths==P.Deaths && P.Area==area,"defeat or exit");
             var foe=battle.Foes.Where(f=>f.Life>0).MinBy(f=>Vector2.Distance(f.Enemy,Feet));
             Vector2 goal=foe.Enemy;
             bool use=false,hit=true,block=false;
-            if(trial.Serpent){
-                goal=RiverTrial.Outlets[trial.Outlet];
-                use=trial.Opening==0 && Vector2.Distance(Feet,goal)<32;
-                hit=trial.Opening>0;
-                if(trial.Clock<trial.Warning+.1f && trial.Clock>.55f){
-                    goal=new Vector2(trial.Mark.X<240?trial.Mark.X+65:trial.Mark.X-65,trial.Mark.Y<145?87:210);
-                }
-            }else{
-                use=Game.Target is "Ember Lantern" or "Burn the brambles";
-                block=Game.Gear.Item(21)!="" && foe.Attack is >1.15f and <1.94f || battle.Shot is {Reflected:false};
-                if(trial.Horde is {} horde){
-                    block=battle.Shot is {Reflected:false};
-                    if(horde.Threatens(Feet)){goal=Feet+Aside(horde.Threatens,p=>Game.Ground(p)==p,foe.Enemy-Feet)*40;hit=false;}
-                }else if(trial.Pack is {} pack){
-                    var wild=pack.Pack[Array.IndexOf(battle.Foes,foe)];
-                    var dust=pack.Clouds.Find(c=>Vector2.Distance(c.At,Feet)<c.Radius+8);
-                    hit=!wild.Buried;
-                    if(wild.Buried && !wild.Warning && Vector2.Distance(foe.Enemy,Feet)<30)goal=Feet;
-                    if(pack.Threatens(Feet)){goal=Feet+Aside(pack.Threatens,p=>Game.Ground(p)==p,foe.Enemy-Feet)*40;hit=false;}
-                    else if(dust!=null){goal=Game.Ground(Feet+Wilds.Unit(Feet-dust.At)*40);hit=false;}
-                    else if(wild.Buried && wild.Warning && Vector2.Distance(foe.Enemy,Feet)<34){goal=Game.Ground(Feet+Wilds.Unit(Feet-foe.Enemy)*40);hit=false;}
-                    else if(trial.Maze(Feet) is Vector2 way && !Game.ClearWay(Feet,foe.Enemy)){goal=way;hit=false;}
-                }
+            use=Game.Target is "Ember Lantern" or "Burn the brambles";
+            block=Game.Gear.Item(21)!="" && foe.Attack is >1.15f and <1.94f || battle.Shot is {Reflected:false};
+            if(trial.Horde is {} horde){
+                block=battle.Shot is {Reflected:false};
+                if(horde.Threatens(Feet)){goal=Feet+Aside(horde.Threatens,p=>Game.Ground(p)==p,foe.Enemy-Feet)*40;hit=false;}
+            }else if(trial.Pack is {} pack){
+                var wild=pack.Pack[Array.IndexOf(battle.Foes,foe)];
+                var dust=pack.Clouds.Find(c=>Vector2.Distance(c.At,Feet)<c.Radius+8);
+                hit=!wild.Buried;
+                if(wild.Buried && !wild.Warning && Vector2.Distance(foe.Enemy,Feet)<30)goal=Feet;
+                if(pack.Threatens(Feet)){goal=Feet+Aside(pack.Threatens,p=>Game.Ground(p)==p,foe.Enemy-Feet)*40;hit=false;}
+                else if(dust!=null){goal=Game.Ground(Feet+Wilds.Unit(Feet-dust.At)*40);hit=false;}
+                else if(wild.Buried && wild.Warning && Vector2.Distance(foe.Enemy,Feet)<34){goal=Game.Ground(Feet+Wilds.Unit(Feet-foe.Enemy)*40);hit=false;}
+                else if(trial.Maze(Feet) is Vector2 way && !Game.ClearWay(Feet,foe.Enemy)){goal=way;hit=false;}
             }
             var delta=goal-Feet;
             bool reach=hit && delta.Length()<34;
@@ -241,16 +246,9 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
                 if(Game.Gear.Item(21)=="")Tick(Vector2.Normalize(delta));
                 Tick(attack:true);
             }else Tick(move,use,false,block,battle.Shot is {Reflected:false} bolt?-bolt.Direction:foe.Enemy-Feet);
-            if(trial.Serpent){
-                if(trial.Clock>=trial.Warning && trial.Clock<trial.Warning+.18f)View("strike");
-                if(trial.Opening>0)View("opening");
-                if(i%15==0 && trial.Cycle==0)View("cycle-"+i);
-                if(trial.Cycle==1)View("repeat");
-            }else if(trial.Recharge is >5 and <5.6f)View("lantern");
+            if(trial.Recharge is >5 and <5.6f)View("lantern");
             else if(foe.Attack>1.65f)View("tell");
             else if(foe.Attack>1.1f)View("strike");
-            if((i==60 || i==105) && (trial.Serpent))
-                capture(Game,Game.Chamber.Enemy+trial.Rank+(i==60?"-tell":"-impact"));
         }
         View("cleared");
         Check(battle.Cleared && deaths==P.Deaths && P.Area==area,"combat");
