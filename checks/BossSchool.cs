@@ -38,10 +38,14 @@ static class BossSchool
         if(ends.Length!=2 || ends[0]<0 || ends[1]>1 || ends[0]>ends[1])throw new ArgumentException("QUEST_SKILL is a range such as 0-100");
         return ends[0]+(ends[1]-ends[0])*(float)new Random(seed^0x51ce).NextDouble();
     }
+    /// <summary>QUEST_MOVING=1: nobody stands still for long in training. The judges keep everybody, and count those who stop apart.</summary>
+    static readonly bool Moving=Environment.GetEnvironmentVariable("QUEST_MOVING")=="1";
     /// <summary>One opponent fights the boss several times. The boss keeps its memory between fights, as it does in the game.</summary>
     internal static Bout[] Meet(Pupil pupil,Brain brain,int seed,int fights,Action<FoeMind> prepare,Action<FoeMind.Move,float> sink=null,bool plain=false,bool parts=true,float skill=0,bool real=false)
     {
         var player=new BossSpar(seed,plain,skill);
+        // Only training listens to each choice.
+        if(Moving && sink!=null)player.KeepMoving();
         bool late=seed%2==1;
         Grudge memory=null;
         float[] habits=null;
