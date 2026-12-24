@@ -98,6 +98,8 @@ internal sealed class BellRinger(float x,float y,float life):Fiend("Bell Ringer"
     bool rung;
     internal override int[] Choices=>Array.Empty<int>();
     internal override float Harm=>0;
+    // A wall does not stop the sound.
+    internal override bool Through=>true;
     internal override float Sight=>190;
     internal override bool Alone=>true;
     internal override Timing Blow=>new(1.3f,.2f,.6f);

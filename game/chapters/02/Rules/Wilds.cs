@@ -72,6 +72,7 @@ internal sealed class Wilds
         Pack=pack.ToArray();
         foreach(var one in Pack)one.Wit=one.Kind=="Rootling"?new(world,one.Kind,Wit.At,Wit.West,Wit.East):new(world,one.Kind);
         if(Pack.Count(w=>w.Kind=="Briarwolf")>1)Pack.Last(w=>w.Kind=="Briarwolf").Watcher=true;
+        battle.Unnoticed=foe=>Array.Exists(Pack,w=>w.Body==foe && w.Asleep);
         hearts=world.Hero.Hearts;
     }
     internal static Vector2 Unit(Vector2 v)=>Encounter.Unit(v);
@@ -199,6 +200,8 @@ internal sealed class Wilds
             one.Aim=Unit(gap);
             int turn=Array.IndexOf(Pack,one)%2==0?1:-1;
             var side=new Vector2(one.Aim.Y,-one.Aim.X)*turn;
+            // Nobody circles behind a wall. It comes around first.
+            if(!sight(f.Enemy,hero.Feet)){Walk(one,steer(f.Enemy,hero.Feet),dt*(one.Watcher?50:66));return;}
             if(one.Watcher){
                 // It sits at the edge of the fight. Alone, it lets you come.
                 bool last=!Array.Exists(Pack,w=>w!=one && w.Kind==one.Kind && w.Body.Life>0);
@@ -259,7 +262,7 @@ internal sealed class Wilds
             // It has climbed out. Give the traveller a moment to see who stands there.
             one.Above-=dt;
             if(one.Above>0)return;
-            one.Copy=new(f,(from,to)=>step(from,to));
+            one.Copy=new(f,step,steer,sight);
             one.Copy.Wake(hero.Feet);
             return;
         }
@@ -312,7 +315,8 @@ internal sealed class Wilds
             }
             int turn=Array.IndexOf(Pack,one)%2==0?1:-1;
             var side=new Vector2(one.Aim.Y,-one.Aim.X)*turn;
-            if(archer){
+            if(archer && !sight(f.Enemy,hero.Feet))Walk(one,steer(f.Enemy,hero.Feet),dt*42);
+            else if(archer){
                 var way=far<88?-one.Aim:far>170?steer(f.Enemy,hero.Feet):Vector2.Zero;
                 Walk(one,Unit(way+side*.6f),dt*42);
             }else if(world.HabitOf(Habit.Guards)>.3f && one.Rest>.2f)Walk(one,side,dt*70); // It hops away from a shot that comes back.
@@ -366,10 +370,8 @@ internal sealed class WealdBand:RoadBand
     internal WealdBand(Visit visit,params (string Kind,int X,int Y,float Life)[] pack)
     {
         var wild=pack.Select(p=>new Wild(p.Kind,new Foe{Enemy=new(p.X,p.Y),Life=p.Life})).ToArray();
-        Vector2 Step(Vector2 from,Vector2 to)=>visit.Current.Open(to)?to:visit.Current.Open(new(to.X,from.Y))?new(to.X,from.Y):
-            visit.Current.Open(new(from.X,to.Y))?new(from.X,to.Y):from;
         Battle=new Encounter{Boundary=visit.RoadPoint,Foes=wild.Select(w=>w.Body).ToArray()};
-        Wilds=new(visit,Battle,wild,Step,(from,goal)=>Wilds.Unit(goal-from),(_,_)=>true,
+        Wilds=new(visit,Battle,wild,visit.RoadStep,visit.RoadSteer,visit.RoadSight,
             foe=>Battle.Strike(foe,visit.Hero,visit.Gear,Wilds.Unit(foe.Enemy-visit.Hero.Feet)));
         Battle.Pattern=Wilds.Tick;
         Battle.SignatureAllowed=Wilds.Reachable;

@@ -55,6 +55,8 @@ internal abstract class Fiend
     internal virtual bool Hidden=>false;
     /// <summary>A blade can hurt it now.</summary>
     internal virtual bool Bare=>!Hidden;
+    /// <summary>It never strikes, so lock-on leaves it alone.</summary>
+    internal virtual bool Harmless=>false;
     /// <summary>It walks around things that stand in its way.</summary>
     internal virtual bool Moves=>true;
     /// <summary>A strong blow or a whip can push and pull it.</summary>
@@ -153,6 +155,8 @@ internal sealed class Horde
     readonly int together;
     /// <summary>Seconds since the fight began. Everything with a rhythm follows it.</summary>
     internal float Clock {get;private set;}
+    /// <summary>The distance that a creature takes for true while something solid hides the traveller.</summary>
+    const float Behind=400;
     bool begun;
     float swing,lull,facing;
     int chain;
@@ -163,6 +167,7 @@ internal sealed class Horde
         Func<Vector2,Vector2,bool> sight,int together,params Fiend[] pack)
     {
         (World,Battle,Step,Steer,this.sight,this.together)=(world,battle,step,steer,sight,together);
+        battle.Unnoticed=foe=>Of(foe)?.Harmless==true;
         foreach(var one in pack)Add(one);
     }
     internal void Add(Fiend one)
@@ -230,8 +235,8 @@ internal sealed class Horde
             else{
                 one.Aim=Encounter.Unit(feet-f.Enemy);
                 // Something solid in between stops every blow. Walk around it first.
-                if(one.Moves && far>24 && far<one.Sight && !sight(f.Enemy,feet))f.Enemy=Step(f.Enemy,f.Enemy+Steer(f.Enemy,feet)*40*pace);
-                else one.Wander(far,pace);
+                // It walks as it does towards someone far away, so each kind keeps its own pace.
+                one.Wander(one.Moves && far>12 && !sight(f.Enemy,feet)?Math.Max(far,Behind):far,pace);
             }
         }
         if(dt<=0)return;
@@ -322,10 +327,8 @@ internal sealed class Horde
     internal static Horde InHall(Visit world,int together,params Fiend[] pack)
     {
         foreach(var one in pack)one.Body.Enemy=world.Clear(one.Body.Enemy);
-        return new(world,world.Hero.Fight,(_,to)=>world.Ground(to),world.Steer,world.ClearWay,together,pack);
+        return new(world,world.Hero.Fight,(_,to)=>world.Ground(to),world.Chase,world.ClearWay,together,pack);
     }
-    internal static Vector2 OnRoad(Visit visit,Vector2 from,Vector2 to)=>visit.Current.Open(to)?to:visit.Current.Open(new(to.X,from.Y))?new(to.X,from.Y):
-        visit.Current.Open(new(from.X,to.Y))?new(from.X,to.Y):from;
 }
 
 /// <summary>A horde that holds one road.</summary>
@@ -336,7 +339,7 @@ internal sealed class RoadHorde:RoadBand
     {
         Battle=new Encounter{Boundary=visit.RoadPoint,Foes=Array.Empty<Foe>()};
         foreach(var one in pack)one.Body.Enemy=visit.RoadPoint(one.Body.Enemy);
-        Horde=new(visit,Battle,(from,to)=>Horde.OnRoad(visit,from,to),(from,goal)=>Encounter.Unit(goal-from),(_,_)=>true,together,pack);
+        Horde=new(visit,Battle,visit.RoadStep,visit.RoadSteer,visit.RoadSight,together,pack);
         Battle.Pattern=Horde.Tick;
         Battle.SignatureAllowed=Horde.Reachable;
         Battle.LungeOnly=Horde.Lunged;

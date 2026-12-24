@@ -205,8 +205,7 @@ public sealed partial class Visit
         if(Vision.Advance(dt,Hero.Feet))Hero.Swing(Gear);
         bool control=Vision.Fighting || Vision.Phase is FirstFight.Move.Still or FirstFight.Move.Lights;
         if(control){
-            Hero.GuardHeld=guard;
-            Hero.AimGuard(aim,Gear);
+            Hero.Hold(guard,aim,Gear);
             if(attack)Hero.Swing(Gear);
             Hero.Step(input,false,dt,Gear);
             Feet=Hero.Feet;

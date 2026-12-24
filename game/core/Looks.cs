@@ -9,6 +9,7 @@ using V=System.Numerics.Vector2;
 // Places: Bridge Green Inn Store Apothecary Bakery Riverside Mill:3, a district
 // such as deepwood, a hall such as mines/3, a menu page such as Gear or Journal, Title, a dream
 // (FirstDream SecondDream Six Seven), Lowering, Night, Rest, Letter, Drawing or Credits. Add ! to start the hall's fight, or to bring back the bands of the mill road.
+// ~guard holds the guard button for the whole time, so a foe near by gets the lock-on mark.
 // A gift is coin, heart or an item id, shown as the player receives it.
 // armsfight HALL draws what each weapon does in a real fight, such as armsfight grove/1.
 // "hudfilm PLACE" draws the HUD in motion: the boss appears, takes a hit, then the player is hurt and heals.
@@ -77,7 +78,8 @@ public partial class Room
             if(who!=null && who.StartsWith("talk")){
                 int presses=who=="talk"?1:int.Parse(who[4..]);
                 for(int j=0;j<presses;j++)visit.Step(1f/60,V.Zero,true);
-            }else if(who!=null)visit.Voice(who);
+            }else if(who!=null && who!="guard")visit.Voice(who);
+            guardPress=guardRaised=who=="guard";
             mill=null;titleActive=false;clock=7;
             // A find is written door:Its_name, such as grove:Ember_Lantern.
             // A blessing is written with its guardian, such as Life:Sylvaran.

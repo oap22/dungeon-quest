@@ -132,6 +132,8 @@ internal sealed class Below
             Foes=new[]{new Foe{Life=YouLife,Below=true,Enemy=Middle},new Foe{Life=ShapeLife,Below=true,Enemy=Middle}},
             Boundary=Floor,Pattern=Step,
             SignatureAllowed=foe=>foe==You?YouOpen:ShapeOpen,
+            // Under the floor nobody can tell where it will rise.
+            Unnoticed=foe=>foe==You && Sunk>=.5f,
             LifeFloor=_=>0};
         Worst=Hardest(visit.Progress.Toll,visit.Progress.Victories);
         Stir(visit.Progress.Deaths);

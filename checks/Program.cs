@@ -19,6 +19,7 @@ if(Environment.GetEnvironmentVariable("QUEST_END") is string path){
     Console.WriteLine("PASS memories and seven secrets");
     return;
 }
+if(Environment.GetEnvironmentVariable("QUEST_PATHS")!=null){PathChecks.Measure();return;}
 if(float.TryParse(Environment.GetEnvironmentVariable("QUEST_HEAT"),out float heat))FoeMind.Heat=heat/100;
 // The nets of the practice room take the place of the fixed rules, so that every check asks its questions of them too.
 if(Environment.GetEnvironmentVariable("QUEST_NETS") is {Length:>0} nets){
@@ -40,6 +41,7 @@ if(Environment.GetEnvironmentVariable("QUEST_BOUTS") is {Length:>0} only){if(onl
 if(Environment.GetEnvironmentVariable("QUEST_START") is {Length:>0} save){
     switch(Environment.GetEnvironmentVariable("QUEST_BOSS")){
         case "aldren":MillChecks.WriteStart(save);break;
+        case "road":FocusChecks.WriteStart(save);break;
         case "varkun":BossFair.WriteStart(VarkunChecks.Caldera(),save);break;
         case "nerath":BossFair.WriteStart(NerathChecks.Deep(),save);break;
         case "azhar":BossFair.WriteStart(AzharChecks.Tomb(),save);break;
@@ -73,6 +75,7 @@ WitChecks.Run();
 HordeChecks.Run();
 MillChecks.Run();
 MillRoadChecks.Run();
+FocusChecks.Run();
 AldrenChecks.Run();
 ThirdChecks.Run();
 HallChecks.Run();
@@ -88,6 +91,7 @@ AurenChecks.Run();
 BrainChecks.Run();
 DesignChecks.Run();
 PracticeChecks.Run();
+PathChecks.Run();
 VillageChecks.Run();
 BelowChecks.Run();
 CopyChecks.Run();
