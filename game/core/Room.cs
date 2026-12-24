@@ -48,6 +48,10 @@ public partial class Room : SatchelScreen
             try{Look(look);}catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
             return;
         }
+        if(OS.GetEnvironment("QUEST_TRIAL_TEST") is {Length:>0} tried){
+            try{foreach(string one in tried.Split(' '))CheckTrial(one);GetTree().Quit();}catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
+            return;
+        }
         var restart=OS.GetEnvironment("QUEST_RESTART_TEST");
         if(restart!="" || proof!="" || OS.GetEnvironment("QUEST_TITLE_TEST")=="yes"){
             saveRoot=System.IO.Directory.CreateTempSubdirectory("chapter-test-").FullName;
@@ -62,6 +66,8 @@ public partial class Room : SatchelScreen
         ReadSettings();
         // LastFight.command starts here. It keeps no saves.
         if(int.TryParse(OS.GetEnvironment("QUEST_DEPTH"),out int depth)){Rehearse(depth);if(rehearsal)return;}
+        // TryWeapon.command starts here. It keeps no saves.
+        if(OS.GetEnvironment("QUEST_WEAPON") is {Length:>0} weapon){OpenTrial(weapon);return;}
         OpenTitle();
     }
     /// <summary>One part of the story without a save.</summary>
@@ -152,6 +158,7 @@ public partial class Room : SatchelScreen
         float hearts=visit.Hero.Hearts;
         StepPlayer(dt,move,aim);
         WatchBout(dt,hearts);
+        WatchTrial(dt);
         if(CloseStory())return;
         select=0;talk=false;
         clock+=dt;

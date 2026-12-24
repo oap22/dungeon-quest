@@ -68,9 +68,10 @@ Pass: each chapter cutoff from 1 to the last says `PASS`, and the unit test says
 ```sh
 tools/prove.sh shots/proof
 QUEST_TITLE_TEST=yes ./Play.command --headless --quit-after 3
+QUEST_TRIAL_TEST="winter starfall" ./Play.command --headless --quit-after 3
 ```
 
-The first command plays the story from the arrival to the end, in all six orders of Chapter III. Pass: `36 checks passed` and no `BUILD FAILED` or `STORY FAILED`. If you add or remove a story check, say the new number in the pull request and change it here. Allow two minutes. The second checks the title and the save slots, and prints one `PASS` line.
+The first command plays the story from the arrival to the end, in all six orders of Chapter III. Pass: `36 checks passed` and no `BUILD FAILED` or `STORY FAILED`. If you add or remove a story check, say the new number in the pull request and change it here. Allow two minutes. The second checks the title and the save slots, and prints one `PASS` line. The third checks the fights of `TryWeapon.command`, and prints one `PASS` line for each weapon.
 
 Both use temporary saves. Never test on Owen's saves.
 

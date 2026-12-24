@@ -33,6 +33,8 @@ A guardian remembers you between fights. Add `fresh` to make it forget. Your sto
 
 Run `./LastFight.command` to play the last fight and the ending. Add `1` for the walk in, `2` for your reflection or `3` for the seven hearts. It saves nothing.
 
+Run `./TryWeapon.command winter` or `./TryWeapon.command starfall` to fight with one weapon: wolves, a troll, a hall and Ylvara, one after another. Add `troll`, `hall` or `ylvara` to start there. It saves nothing.
+
 ## Developer checks
 
 ### Build a cumulative Mac playable
