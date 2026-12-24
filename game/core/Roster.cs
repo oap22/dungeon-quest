@@ -10,18 +10,18 @@ public partial class Room
     {
         Warden("d76430",true);
         var kinds=Bestiary.All.Keys.Where(k=>k!="Vent" && !k.EndsWith("Spike") && !k.EndsWith("Flame")).ToArray();
-        const int wide=760,tall=150;
+        const int wide=760,tall=190;
         var page=new Canvas(wide*2,tall*((kinds.Length+1)/2));
         for(int i=0;i<kinds.Length;i++){
             string name=kinds[i];
             var watch=System.Diagnostics.Stopwatch.StartNew();
             frame.Fill(new Color(i/2%2==0?"4d5a5c":"6b5a55"));
-            for(int j=0;j<36;j++)Box(View.Left+j%6*110+(j/6%2)*50,View.Top+j/6*26,70,1,"404a50");
-            DrawEquipped(-60,86);
+            for(int j=0;j<48;j++)Box(View.Left+j%6*110+(j/6%2)*50,View.Top+j/6*26,70,1,"404a50");
+            DrawEquipped(-60,126);
             int[] frames={0,2,10,11,4};
             int lift=name.EndsWith("Bat") || name is "Gull" or "Drake" or "Pale Wing"?16:name=="Lantern Wisp"?6:0;
-            if(name=="Old Hollow")for(int j=0;j<2;j++)Pedestal(name,new(j*10,j*2),1,120+j*330,86);
-            else for(int j=0;j<5;j++)Pedestal(name,new(frames[j]),j==1 && lift==0?-1:1,34+j*116,86,j==3?0:lift,j==4);
+            if(name=="Old Hollow")for(int j=0;j<2;j++)Pedestal(name,new(j*10,j*2),1,120+j*330,126);
+            else for(int j=0;j<5;j++)Pedestal(name,new(frames[j]),j==1 && lift==0?-1:1,34+j*116,126,j==3?0:lift,j==4);
             page.BlitRect(frame,new(View.Left,View.Top,Math.Min(View.Width,wide),tall),new(i%2*wide,i/2*tall));
             GD.Print($"{name} {watch.Elapsed.TotalMilliseconds:F1} ms");
         }

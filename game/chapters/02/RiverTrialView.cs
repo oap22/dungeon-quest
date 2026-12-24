@@ -63,7 +63,8 @@ public partial class Room
         }
         var foes=visit.Hero.Fight.Foes;
         var standing=Furniture();
-        if(t.Pack!=null){
+        if(t.Horde!=null)DrawHorde(t.Horde,(y,draw)=>standing.Add((y,draw)));
+        else if(t.Pack!=null){
             foreach(var cloud in t.Pack.Clouds)DustCloud(cloud);
             foreach(var one in t.Pack.Pack)SpringLine(one);
             foreach(var one in t.Pack.Pack)if(one.Body.Life>0)standing.Add((one.Body.Enemy.Y,()=>WildCreature(one)));
