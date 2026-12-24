@@ -28,7 +28,9 @@ static class NerathChecks
     /// Who breaks the breath is hit later than it lands, so Grasp below checks that nobody who was hit gets a grasp.</summary>
     internal static readonly BossSuite Suite=new(Fair,"nerath",t=>t is not DeepTrial deep?null:
         deep.Grip is {} grip?new(grip,true,grip.Down):deep.Watched is {} breath?new(breath,false,deep.Counting):null){
-        Go=DeepTrial.Plan.First(DeepTrial.HeadGrasp)+1,Stop=DeepTrial.Plan.First(DeepTrial.HeadGrasp),Parts=new[]{2,3},Still=1.2f,After="a breath that nobody broke",Beaten=t=>((DeepTrial)t).Reeling};
+        Go=DeepTrial.Plan.First(DeepTrial.HeadGrasp)+1,Stop=DeepTrial.Plan.First(DeepTrial.HeadGrasp),Parts=new[]{2,3},Still=1.2f,
+        // A wound is not enough to count as a full opening here. Only the end of the fight is.
+        Life=t=>((DeepTrial)t).Reeling?0:1};
     /// <summary>Always gives these answers, and finds all others equally good.</summary>
     sealed class Wants(params int[] outputs):Brain
     {
