@@ -24,6 +24,25 @@ The story uses `standard.json`. Without it the boss has a blank net: all its cho
 
 `QUEST_ROUNDS`, `QUEST_PEOPLE`, `QUEST_PASSES`, `QUEST_HIDDEN`, `QUEST_KEEP` and `QUEST_SEED` change the size of a run. `QUEST_BOSS=old-hollow QUEST_CENSUS=1 QUEST_ARENA=300 dotnet run -c Release --project checks` shows how often each choice is made and how much it hurts.
 
+## Compare designs
+
+`tools/train_designs.sh old-hollow WORKDIR` trains 11 models of nine designs, five seeds each, and writes the best run of each to `WORKDIR/models`. Copy the good ones to `game/models/<boss>/`.
+
+| Part | File | What it does |
+| --- | --- | --- |
+| `Design` | `game/core/Rules/Designs.cs` | The shapes: linear, dense, deep, split, experts, recurrent, attention, ensemble, council |
+| `Graph` | `game/core/Rules/Graph.cs` | The arithmetic. Training runs the same code backwards, so play and training cannot drift apart |
+| `NetBrain` | `game/core/Rules/NetBrain.cs` | A `Brain` around a design, with its memory of the player |
+| `NetSchool` | `checks/NetSchool.cs` | Records practice fights with random choices, trains, and measures each level |
+
+Recurrent, attention and council remember how each attack ended. Recurrent and attention never see the habit profile. The council has a dense net too, and a gate that gives each of its three nets a probability.
+
+`QUEST_HEAT=3` measures with a heat of .03 in place of the .07 in `FoeMind`.
+
+## Practice opponents
+
+Before a long run, compare random choices, the net without memory, and the net with memory. If memory adds nothing, look at the opponents first. An opponent who always reads the ground before it moves has no personal weakness. Half of the opponents in `BossSpar` therefore have a reflex: a short dash to their usual side, before they look. Then they need a new look. This is a guess about people. Only a playtest can confirm it.
+
 ## Rules
 
 - A choice may change where, which or in what order. It may never shorten a warning or make two hits that cannot both be avoided.
