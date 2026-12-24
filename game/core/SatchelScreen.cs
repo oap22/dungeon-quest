@@ -28,9 +28,18 @@ public abstract partial class SatchelScreen : Node2D
     protected virtual void DrawCurrency() {}
     protected virtual void DrawExtra() {}
     protected virtual void BrowseExtra(int dx,int dy) {}
-    protected virtual string Description(string id)=>Inventory.Description(id);
+    /// <summary>Hints name the button of the device the player touched last. A plugged-in pad starts first.</summary>
+    protected bool keys=Input.GetConnectedJoypads().Count==0;
+    protected void WatchDevice(InputEvent e)
+    {
+        if(e is InputEventKey or InputEventMouseButton)keys=true;
+        else if(e is InputEventJoypadButton or InputEventJoypadMotion {AxisValue:>.5f or <-.5f})keys=false;
+    }
+    /// <summary>The button that starts a weapon's special move.</summary>
+    protected virtual string SpecialName=>"";
+    protected virtual string Description(string id)=>Inventory.Text(id);
     protected virtual Page[] Tabs=>PracticeTabs;
-    static readonly Page[] PracticeTabs={Page.Inventory,Page.Saves,Page.Map};
+    static readonly Page[] PracticeTabs={Page.Gear,Page.Saves,Page.Map};
     // Separate press/release thresholds keep analog trigger noise from repeating attacks.
     protected static bool TriggerDown(float value, bool held) => value >= (held ? .25f : .55f);
 

@@ -5,9 +5,8 @@ using System.Linq;
 
 public partial class Room
 {
-    static readonly Page[] chapterTabs={Page.Inventory,Page.Journal,Page.Map,Page.Saves,Page.Settings};
-    static readonly Page[] innTabs=chapterTabs.Append(Page.Chest).ToArray();
-    protected override Page[] Tabs=>visit.AtInn?innTabs:chapterTabs;
+    static readonly Page[] chapterTabs={Page.Gear,Page.Relics,Page.Map,Page.Journal,Page.System};
+    protected override Page[] Tabs=>chapterTabs;
     protected override Inventory Items=>visit.Gear;
     protected override string Location=>visit.Current?.Name ?? (visit.Map==Visit.Place.Dark?"":visit.Map==Visit.Place.Road?"Forest road":visit.Map==Visit.Place.Mill?"Old Mill":visit.Map==Visit.Place.Riverside?"Mill road":"Willowbrook");
     protected override string Detail=>$"Chapter {visit.StoryChapter}";
@@ -26,63 +25,55 @@ public partial class Room
     protected override void WeaponChanged()=>visit.Hero.CancelSwing();
     protected override void MenuVisibility(bool open)
     {
-        attack=talk=stickHeld=false;
+        attack=talk=stickHeld=guardRaised=false;
         BackExtra();
         select=journalRow=0;
     }
     protected override void DrawCurrency()
     {
+        // The purse hangs over the detail panel.
         string coins=visit.Coins.ToString();
-        int x=435-Width(coins);
-        ItemIcons.Draw(board,"coin",x-12,60);
+        int x=264-Width(coins);
         TextAt(x,54,coins);
+        ItemIcons.Draw(board,"coin",x-9,60);
     }
-    protected override Keepsake[] Keepsakes=>visit.Keepsakes().Select(find=>new Keepsake(find.Icon,find.Title,find.Effect,find.Kind==Visit.FindKind.Boon,visit.Boon==find.Title)).ToArray();
-    protected override bool Tooled=>true;
-    protected override string UseKeepsake(Keepsake kept)=>!kept.Boon?"Always with you":visit.Choose(kept.Name)?"Now in use":"This relic sleeps for now";
-    protected override string Description(string id)=>id switch {
-        "potion"=>$"H / X   +2 hearts   {visit.Filled}/{visit.Bottles} filled",
-        "map"=>"A chart of the old mill.",
-        _=>Inventory.Description(id)
-    };
+    protected override string Description(string id)=>id=="potion"?$"Gives two hearts back. {visit.Filled} of {visit.Bottles} bottles filled.":Inventory.Text(id);
+    protected override void Consume(string id)
+    {
+        if(visit.Consume(id))return;
+        notice=id=="apple"?"You keep it for the road":visit.Locked?"Finish the scene first":"Your hearts are full";
+    }
     protected override void TextAt(int x,int y,string text,int size=11,string color="f5e4bf")
     {
-        // A long hint row closes its gaps step by step, so each key stays beside its action.
-        if(y==225)foreach(string gap in new[]{"      ","     ","    ","   ","  "})
-            if(Width(text)>374)text=text.Replace(gap,gap[1..]);
-        PrintOn(board,text,x,y+2,color=="f5e4bf"?"type":"gold");
+        PrintOn(board,text,x,y+2,color switch{"f5e4bf"=>"type",DarkInk=>"dark",FaintInk=>"faint",_=>"gold"});
     }
 
     protected override int TextWidth(string text)=>Width(text);
-    protected override string[] Lines(string text)=>text==""?Array.Empty<string>():Wrap(text,189).ToArray();
-    protected override void DescriptionAt(string text)
-    {
-        int y=DescriptionTop;
-        foreach(var line in Wrap(text,189)){TextAt(242,y,line);y+=12;}
-    }
-    int journalRow,setting,notePage,noteLimit;
-    bool reading,guide;
+    protected override string[] Lines(string text,int width)=>Wrap(text,width).ToArray();
+    int journalRow,notePage,noteLimit;
+    bool reading;
     const int VisibleEntries=5,ReaderRows=9;
     static Rect2I NoteRect(int i)=>new(49,80+i*25,372,23);
     static int WindowStart(int index,int count,int rows)=>Math.Clamp(index-rows/2,0,Math.Max(0,count-rows));
     protected override bool BackExtra()
     {
-        bool open=reading || guide;
-        reading=guide=false;
+        bool open=LeaveSystem() || reading;
+        reading=false;
         notePage=0;
         return open;
     }
-    protected override void ClickExtra(Vector2I p)
+    protected override void ClickExtra(Vector2I p,bool click)
     {
-        if(page==Page.Chest){ClickChest(p);return;}
-        if(page==Page.Settings){
-            if(guide)return;
-            for(int i=0;i<4;i++)if(SettingRect(i).HasPoint(p)){
-                setting=i;
-                BrowseExtra(i!=3 && p.X is >=245 and <320?-1:1,0);
-                return;
+        if(page==Page.Relics){
+            for(int i=0;i<RelicPlaces;i++)if(RelicCell(i).HasPoint(p)){
+                if(relic!=i)notice="";
+                relic=i;
+                if(click)PressExtra();
             }
+            return;
         }
+        if(!click)return;
+        if(page==Page.System){ClickSystem(p);return;}
         if(page!=Page.Journal)return;
         if(reading){
             if(p.Y is >=80 and <205)BrowseExtra(0,p.Y<142?-1:1);
@@ -97,20 +88,23 @@ public partial class Room
     }
     protected override void BrowseExtra(int dx,int dy)
     {
-        if(page==Page.Chest){BrowseChest(dx,dy);return;}
-        if(page==Page.Journal){
-            if(reading)notePage=Math.Clamp(notePage+dy+dx*ReaderRows,0,noteLimit);
-            else if(dy==0 && dx>=0)reading=true;
-            else{
-                int count=visit.Topics().Length+Speakers().Length;
-                journalRow=(journalRow+dy+count)%count;
-            }
-        }else if(!guide){
-            setting=(setting+dy+4)%4;
-            if(setting==3 && dx>0)guide=true;
-            else if(dx!=0)ChangeSetting(dx);
+        if(page==Page.Relics)BrowseRelics(dx,dy);
+        else if(page==Page.System)BrowseSystem(dx,dy);
+        else if(reading)notePage=Math.Clamp(notePage+dy+dx*ReaderRows,0,noteLimit);
+        else if(dx>0)reading=true;
+        else{
+            int count=visit.Topics().Length+Speakers().Length;
+            journalRow=(journalRow+dy+count)%count;
         }
     }
+    protected override void PressExtra()
+    {
+        notice="";
+        if(page==Page.Relics)UseRelic();
+        else if(page==Page.System)PressSystem();
+        else reading=true;
+    }
+    protected override void SecondExtra(){if(page==Page.System)SecondSystem();}
     IGrouping<string,Visit.Quote>[] Speakers()=>visit.Heard.Select(Visit.Source)
         .Where(q=>q.Chapter==Visit.ChapterNumber).GroupBy(q=>q.Speaker).ToArray();
     void ScrollMark(int x,int y,int h,int offset,int total,int rows)
@@ -122,8 +116,8 @@ public partial class Room
     }
     protected override void DrawExtra()
     {
-        if(page==Page.Chest){DrawChest();return;}
-        if(page==Page.Settings){DrawSettings();return;}
+        if(page==Page.Relics){DrawRelics();return;}
+        if(page==Page.System){DrawSystem();return;}
         Rim(new(40,56,400,155),"805036","241b21");
         var speakers=Speakers();
         var topics=visit.Topics();
@@ -147,7 +141,7 @@ public partial class Room
                 TextAt(164,y,Short(entries[i][0],246));
             }
             ScrollMark(429,81,121,first,entries.Length,VisibleEntries);
-            TextAt(53,225,"Up / Down   Browse      A / Enter   Read      B   Inventory");
+            Hint(("A","Enter","Read"),("B","Backspace","Close"));
             return;
         }
         if(journalRow>=topics.Length)Portrait(speakers[journalRow-topics.Length].Key,78,97,board);
@@ -167,7 +161,8 @@ public partial class Room
             top+=14;
         }
         ScrollMark(429,81,121,notePage,lines.Length,ReaderRows);
-        TextAt(53,225,noteLimit>0?"Up / Down   Scroll      Left / Right   Page      B   Back":"B / Backspace   Back");
+        string side=keys?"Arrows":"D-pad";
+        if(noteLimit>0)Hint((side,side,"Scroll"),("B","Backspace","Back"));else Hint(("B","Backspace","Back"));
     }
 
     protected override void DrawMap()
@@ -193,6 +188,6 @@ public partial class Room
                 TextAt(299,191,"Coin   Treasure");
             }
         }
-        TextAt(53,225,"LB / RB   Tabs      B   Inventory");
+        Hint(("B","Backspace","Close"));
     }
 }

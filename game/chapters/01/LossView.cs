@@ -242,6 +242,6 @@ public partial class Room
     void Rustle(float dt)
     {
         wheatLevel=Toward(wheatLevel,!titleActive && visit.Rustling?.3f:0,dt*4);
-        Play(ref wheatVoice,wheatLevel,WheatLoop);
+        Play(ref wheatVoice,wheatLevel,WheatLoop,"Effects");
     }
 }

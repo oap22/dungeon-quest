@@ -15,7 +15,7 @@ public partial class Street
         if (run.Fight != null) DrawRooms(new DungeonChart(new[] { new DungeonChart.Room(0, 0, 0, true) }, Array.Empty<DungeonChart.Door>(), 0, false),run.Fight.Gallery?"Gallery":"Dungeon");
         else if (ActiveDungeon != null) DrawRooms(ActiveDungeon.Visible());
         else DrawOverworld();
-        TextAt(53,225, "LB / RB   Switch tabs       B   Inventory", 10);
+        Hint(("B", "Backspace", "Close"));
     }
     void DrawOverworld()
     {
