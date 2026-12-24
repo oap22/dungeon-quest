@@ -111,7 +111,7 @@ static class PracticeChecks
             var setup=PracticeRoom.Against(new(),foe);
             var v=Visit.PracticeAt(setup,foe,new(stub,false,false){Kind=own?foe.Net.Name:"Nobody"},null);
             // It walks about unhurt and swings now and then, so that every kind gets to choose.
-            for(int i=0;i<60*40 && !v.PracticeWon && !(own && stub.Asked>0);i++){
+            for(int i=0;i<60*40 && !v.PracticeWon && !v.PracticeLeft(foe.Id) && !(own && stub.Asked>0);i++){
                 v.Hero.ChangeHealth(9);
                 var way=v.Hero.Fight.Foes.Where(f=>f.Life>0).Select(f=>f.Enemy-v.Hero.Feet).FirstOrDefault();
                 v.Step(1f/60,way.Length()>60?Vector2.Normalize(way):default,i%30==0 && v.Line!="",attack:i%80==0,aim:way);
