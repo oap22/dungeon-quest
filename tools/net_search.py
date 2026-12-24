@@ -6,7 +6,7 @@
   net_search.py confirm WORKDIR    the best recipe against the first one, with new seeds and players that no step has seen
 
 WORKDIR needs a folder bin with a built checks project (dotnet build -c Release checks). Every run goes through the shared queue:
-QUEST_QUEUE_TOOL names train_queue.py, and QUEST_DOTNET the dotnet command. Every result also goes to WORKDIR/log.jsonl.
+QUEST_QUEUE_TOOL names train_queue.py, and QUEST_DOTNET the dotnet command. QUEST_BOSSES names the bosses, such as "azhar". Without it there are three. Every result also goes to WORKDIR/log.jsonl.
 
 How a change is judged: each recipe trains with the same new seeds as the best one so far, for each boss, and meets the same simulated players.
 The score is the share of fights won against skilled players, with one potion. A change must win by more than two standard errors over all bosses and seeds,
@@ -15,7 +15,7 @@ The heat of the choice in the game (FoeMind.Heat) stays as it is: a lower one wi
 """
 import json, math, os, random, subprocess, sys, time
 
-BOSSES = ["azhar", "auren", "caelan"]
+BOSSES = os.environ.get("QUEST_BOSSES", "azhar auren caelan").split()
 FIRST = dict(Kind="dense", Shape={"Hidden": 24}, Pool=6000, Round=1000, Rounds=2, Rate=.003, Fall=.6, Batch=16, Passes=4, Decay=0.0, Average=0.0,
              Forget=False, Curiosity=.35, LearnHeat=.07, SkillFrom=0.0, SkillTo=1.0)
 KNOBS = dict(
@@ -27,7 +27,8 @@ NETS = [("linear", {}), ("dense", {"Hidden": 8}), ("dense", {"Hidden": 24}), ("d
         ("recurrent", {"Memory": 24, "Hidden": 24}), ("recurrent", {"Memory": 48, "Hidden": 48}),
         ("attention", {"Length": 32, "Width": 16, "Hidden": 24}), ("attention", {"Length": 8, "Width": 16, "Hidden": 24}), ("attention", {"Length": 64, "Width": 32, "Hidden": 48}),
         ("council", {"Dense": 24, "Memory": 24, "Length": 32, "Width": 16, "Hidden": 24})]
-TRIES, SHORT, LONG, JUDGES = 10, 2, 4, 1000
+# One boss alone needs more seeds to say something.
+TRIES, SHORT, LONG, JUDGES = (10, 3, 8, 2000) if len(BOSSES) == 1 else (10, 2, 4, 1000)
 SEARCH_PLAYERS, FINAL_PLAYERS = 860_000_000, 1_200_000_000   # the final ones are only for confirm
 
 
