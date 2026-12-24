@@ -62,6 +62,9 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
     }
 
     internal override bool SignatureAllowed(Foe foe)=>!Serpent && (!Roots || Opening>0) && Species!="Knight" && foe.Enemy.X>=0 && Pack?.Reachable(foe)!=false;
+    internal override bool LungeOnly(Foe foe)=>Pack?.Reachable(foe)==false;
+    internal override bool Movable(Foe foe)=>Pack!=null || !Serpent && Species!="Knight" && (!Roots || foe!=Battle.Foes[0]);
+    internal override string Kind(Foe foe)=>Pack!=null?Array.Find(Pack.Pack,w=>w.Body==foe)?.Kind ?? Species:Roots && foe!=Battle.Foes[0]?"Rootling":Species;
     static readonly System.Collections.Generic.Dictionary<string,(string Kind,int X,int Y,float Life)[]> groups=new(){
         ["Watch of Briars"]=new[]{("Briarwolf",170,96,2.5f),("Briarwolf",310,96,2.5f),("Briarwolf",240,62,2.5f)},
         ["Drowned Cloister"]=new[]{("Spitter",330,60,3f),("Spitter",330,232,3f),("Rootling",240,145,3f)},
@@ -98,8 +101,7 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
     }
     void Cut(Foe foe)
     {
-        string weapon=World.Gear.Item(20);
-        Strike(foe,weapon=="rusty-sword"?.5f:1,5);
+        Strike(foe,1,5);
     }
 
     int Nearby=>Array.FindIndex(Outlets,p=>Vector2.Distance(World.Feet,p)<38);
@@ -167,7 +169,7 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
             for(int i=0;i<Battle.Foes.Length;i++)Creature(Battle.Foes[i],i,dt,Species);
             // The knight pulls new vines up every seven seconds, unless light falls on them.
             if(Clock>(Species=="Knight"?7:5)){
-                if(Healing && boss.Life>0)boss.Life=Math.Min(KnightLife,boss.Life+1);
+                if(Healing && boss.Life>0 && !boss.Burnt)boss.Life=Math.Min(KnightLife,boss.Life+1);
                 Clock=0;
             }
         }
@@ -182,12 +184,12 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         bool ranged=kind is "Archer" or "Spitter" or "Miner";
         bool hammer=World.Gear.Item(20)=="hammer";
         if((!knight || !Healing) && (!armored || hammer || foe.Attack is >0 and <1.2f))
-            Strike(foe,hammer?1:World.Gear.Item(20)=="rusty-sword"?.5f:1,knight?0:5);
+            Strike(foe,1,knight?0:5);
         if(foe.Life<=0 || knight && (Opening>0 || Healing))return;
         if(shaken[index]>0){shaken[index]-=dt;return;}
         if(foe.Attack<=0){
             // A stone in the way stops an arrow and a charge. Walk around it first.
-            if(delta.Length()<(ranged?210:knight?60:85) && World.ClearWay(foe.Enemy,World.Hero.Feet)){
+            if(delta.Length()<(ranged?210:knight?60:85)*World.Hero.Sight(World.Gear) && World.ClearWay(foe.Enemy,World.Hero.Feet)){
                 directions[index]=dir;
                 foe.Attack=2.4f;
             }else{
@@ -283,7 +285,7 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
             Opening=Math.Max(Opening,2.3f);
             tree.Recoil=Vector2.Zero;
         }
-        if(Opening>0)Strike(tree,World.Gear.Item(20)=="rusty-sword"?.5f:1);
+        if(Opening>0)Strike(tree);
         if(tree.Life==0){Grab=0;foreach(var add in Battle.Foes)add.Life=0;return;}
         Seize(dt);
         // Each danger ends before the next round starts, so the way to the quiet ground is always open.
@@ -302,7 +304,7 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         water-=dt;
         if(water<=0)Valve=-1;
         if(Opening>0){
-            if(World.Gear.Item(20)=="hammer" && Strike(wyrm,2)){
+            if(World.Gear.Item(20)=="hammer" && Strike(wyrm)){
                 Opening=0;Valve=-1;Clock=Span;
             }else return;
         }

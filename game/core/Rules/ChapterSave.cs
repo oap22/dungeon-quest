@@ -128,6 +128,7 @@ public sealed partial class Visit
         v.ValidateRoads();
         v.ValidateSecrets();
         v.ValidateForge();
+        v.ValidateGrudges();
         v.ValidateTrade();
         v.ValidateThird();
         v.ValidateChronicle();

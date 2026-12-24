@@ -98,7 +98,8 @@ public sealed partial class Visit
             var direction=d.LengthSquared()>.01f?Vector2.Normalize(d):Vector2.UnitX;
             if(!root.HitThisSwing && hero.Hits(-d,gear)){
                 root.HitThisSwing=true;
-                room.Damage(root,-direction,.5f,6,false);
+                room.Damage(root,-direction,room.Blow(hero,gear.Item(Inventory.WeaponSlot),root),6,false);
+                room.Landed(root,hero,gear.Item(Inventory.WeaponSlot),-direction,true);
                 if(root.Life<=0)continue;
             }
             if(root.Attack==0){
@@ -151,6 +152,7 @@ public sealed partial class Visit
         Progress.Health=Hero.Hearts;
         if(Hero.Hearts==0){
             Progress.Deaths++;
+            HoldGrudge();
             LoseDrops();
             // The vault stays empty once Mudbell is beaten. The Rootlings come back.
             Progress.VaultClear=Progress.Mudbell;
