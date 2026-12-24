@@ -29,6 +29,7 @@ Put a file at `game/models/<enemy>/<model>.json`. The menu finds it at the next 
 - `Weights` are little-endian 32-bit floats in base64.
 - `Kind` names an entry in `Brain.Kinds` in [Brain.cs](../game/core/Rules/Brain.cs). A new kind of net is one class and one line there.
 - The menu sorts the levels by `Fights`, and by `HitsPerMinute` where those are equal. The story uses the last one. Measure them all against the same new simulated players.
+- `Heat` is optional, from 0.001 to 1. It says how often a boss takes a choice that looks a little worse. Without it the game's 0.07 counts. Only bosses with a `FoeMind` read it.
 - Keep machine names and paths out of the file. The repo is public.
 
 The rule checks load each file in `game/models`. The habit profile and the lessons work on top of any net, and the menu can turn them off.

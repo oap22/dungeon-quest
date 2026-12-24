@@ -18,6 +18,8 @@ internal readonly record struct Outcome(int Output,float[] Seen,float Harm,float
 /// The trained weights never change in play. A brain may keep a memory of the fight.</summary>
 internal abstract class Brain
 {
+    /// <summary>How often the foe takes a choice that looks a little worse. Null: as FoeMind says.</summary>
+    internal float? Heat {get;set;}
     /// <summary>The harm that each output should do. Only outputs that are allowed can be picked now.</summary>
     internal abstract float[] Guess(float[] seen,bool[] allowed);
     internal virtual void Chose(int output,float[] seen){}
@@ -59,7 +61,7 @@ internal sealed class BrainFile
     /// <param name="HitsPerMinute">Measured strength against practice opponents, with its standard error.</param>
     internal sealed record Level(string Name,int Fights,float? HitsPerMinute,float? Error,Brain Brain);
     sealed record Stage(string Name,int Fights,string Weights,float? HitsPerMinute=null,float? Error=null);
-    sealed record Page(int Format,string Enemy,string Name,string Kind,string About,int Inputs,int Outputs,Dictionary<string,int> Shape,Stage[] Levels);
+    sealed record Page(int Format,string Enemy,string Name,string Kind,string About,int Inputs,int Outputs,Dictionary<string,int> Shape,Stage[] Levels,float? Heat=null);
 
     internal string Enemy {get;private init;}
     internal string Name {get;private init;}
@@ -78,10 +80,15 @@ internal sealed class BrainFile
         if(page is not {Format:1})throw new InvalidDataException("Unknown model format");
         if(string.IsNullOrWhiteSpace(page.Enemy) || string.IsNullOrWhiteSpace(page.Name) || page.Inputs<1 || page.Outputs<1 ||
            page.Levels is not {Length:>0})throw new InvalidDataException("Incomplete model file");
+        if(page.Heat is not (null or >=.001f and <=1))throw new InvalidDataException("Heat goes from .001 to 1");
         if(page.Kind==null || !Brain.Kinds.TryGetValue(page.Kind,out var make))throw new InvalidDataException("Unknown kind of net: "+page.Kind);
         var levels=page.Levels.Select(stage=>{
             if(stage==null || string.IsNullOrWhiteSpace(stage.Name))throw new InvalidDataException("A level without a name");
-            try{return new Level(stage.Name,stage.Fights,stage.HitsPerMinute,stage.Error,make(page.Inputs,page.Outputs,page.Shape ?? new(),Weights(stage.Weights)));}
+            try{
+                var brain=make(page.Inputs,page.Outputs,page.Shape ?? new(),Weights(stage.Weights));
+                brain.Heat=page.Heat;
+                return new Level(stage.Name,stage.Fights,stage.HitsPerMinute,stage.Error,brain);
+            }
             catch(Exception ex) when(ex is ArgumentException or KeyNotFoundException or FormatException or OverflowException or IndexOutOfRangeException){
                 throw new InvalidDataException($"Level {stage.Name}: {ex.Message}");
             }

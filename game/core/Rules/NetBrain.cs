@@ -34,7 +34,7 @@ internal sealed class NetBrain:Brain
         x[outputs+6]=Math.Clamp(way.X/24,-2,2);x[outputs+7]=Math.Clamp(way.Y/24,-2,2);
         return x;
     }
-    internal override Brain Fresh()=>new NetBrain(design,weights);
+    internal override Brain Fresh()=>new NetBrain(design,weights){Heat=Heat};
     internal override float[] Remember()=>memory==null?Array.Empty<float>():memory.SelectMany(v=>v.V).ToArray();
     internal override void Recall(float[] kept)
     {

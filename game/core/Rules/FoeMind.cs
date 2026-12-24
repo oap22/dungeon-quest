@@ -109,7 +109,8 @@ internal sealed class FoeMind
         float sum=0,best=float.MinValue;
         for(int i=0;i<count;i++)if(open[from+i])best=Math.Max(best,weight[i]=guess[from+i]+Grudge.Shift(Cell(from+i)));
         bool wild=Curiosity>0 && Roll()<Curiosity;
-        for(int i=0;i<count;i++)sum+=weight[i]=!open[from+i]?0:wild?1:MathF.Exp((weight[i]-best)/Heat);
+        float heat=Brain.Heat ?? Heat;
+        for(int i=0;i<count;i++)sum+=weight[i]=!open[from+i]?0:wild?1:MathF.Exp((weight[i]-best)/heat);
         float roll=Roll()*sum;
         int pick=Array.FindLastIndex(weight,w=>w>0);
         for(int i=0;i<count;i++)if((roll-=weight[i])<0){pick=i;break;}
