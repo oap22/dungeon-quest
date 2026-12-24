@@ -19,13 +19,7 @@ internal sealed class Wit
     /// <summary>The nets that the story uses, by kind. A kind with null here follows the fixed rule, and the trainer uses that to compare.</summary>
     internal static readonly System.Collections.Concurrent.ConcurrentDictionary<string,Brain> Brains=new();
     /// <summary>The strongest level of game/models/(kind)/standard.json, or null for a kind that has no trained net.</summary>
-    static Brain Trained(string kind)=>Brains.GetOrAdd(kind,name=>{
-        using var stream=typeof(Wit).Assembly.GetManifestResourceStream($"models/{Folder(name)}/standard.json");
-        if(stream==null)return null;
-        var file=BrainFile.Read(new System.IO.StreamReader(stream).ReadToEnd());
-        return file.Enemy==name && file.Inputs==Inputs && file.Outputs==Outputs?file.Levels[^1].Brain:throw new System.IO.InvalidDataException("The net of the "+name+" does not fit");
-    });
-    internal static string Folder(string kind)=>kind.ToLowerInvariant().Replace(' ','-').Replace("'","");
+    static Brain Trained(string kind)=>Brains.GetOrAdd(kind,name=>BrainFile.Standard(name,Inputs,Outputs));
 
     internal sealed class Choice
     {

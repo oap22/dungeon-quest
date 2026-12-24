@@ -77,6 +77,8 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     /// <summary>1 when the boss faces east.</summary>
     internal int Side {get;private protected set;}=1;
     private protected Cunning Wit;
+    /// <summary>For the training tool.</summary>
+    internal Cunning Mind=>Wit;
     /// <summary>The last move hit the traveller.</summary>
     private protected bool Landed;
     float swing;

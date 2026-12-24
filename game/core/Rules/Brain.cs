@@ -89,6 +89,16 @@ internal sealed class BrainFile
         var sorted=page.Levels.All(stage=>stage?.HitsPerMinute!=null)?levels.OrderBy(level=>level.HitsPerMinute):levels;
         return new(){Enemy=page.Enemy,Name=page.Name,Kind=page.Kind,About=page.About ?? "",Inputs=page.Inputs,Outputs=page.Outputs,Levels=sorted.ToArray()};
     }
+    /// <summary>The folder of an enemy in game/models.</summary>
+    internal static string Folder(string enemy)=>enemy.ToLowerInvariant().Replace(' ','-').Replace("'","");
+    /// <summary>The net that the story uses: the strongest level of standard.json, or null when this enemy has none.</summary>
+    internal static Brain Standard(string enemy,int inputs,int outputs)
+    {
+        using var stream=typeof(BrainFile).Assembly.GetManifestResourceStream($"models/{Folder(enemy)}/standard.json");
+        if(stream==null)return null;
+        var file=Read(new StreamReader(stream).ReadToEnd());
+        return file.Enemy==enemy && file.Inputs==inputs && file.Outputs==outputs?file.Levels[^1].Brain:throw new InvalidDataException("The net of "+enemy+" does not fit");
+    }
     /// <summary>Base64 of little-endian 32-bit floats.</summary>
     static float[] Weights(string text)
     {
