@@ -7,6 +7,7 @@ static partial class Bestiary
     internal const int Gallop=20,Rear=30,Stunned=40,Scrape=50,Bow=60;
     static void Grove()
     {
+        Add("Doorkeeper",112,116,30,Doorkeeper);
         Add("Aldren",164,136,30,(c,p)=>Deer(c,p,false));
         Add("Aldren Free",164,136,30,(c,p)=>Deer(c,p,true));
     }
@@ -168,18 +169,19 @@ public partial class Room
     void AldrenPortrait(int x,int y)
     {
         Oval(x,y,23,23,"241a28");Oval(x,y,22,22,"c0995c");Oval(x-1,y-1,21,21,"f0cf86");Oval(x,y,20,20,"20393b");
-        // The head and one antler of the freed stag fill the medallion.
-        var kind=Bestiary.All["Aldren Free"];
-        var stag=new Canvas(Model("Aldren Free",new(0),1).Body);
+        // Seen from behind, as he always was.
+        var kind=Bestiary.All["Doorkeeper"];
+        var figure=new Canvas(Model("Doorkeeper",new(0),1).Body);
         for(int v=-19;v<=19;v++)for(int u=-19;u<=19;u++){
             if(u*u+v*v>390)continue;
-            var ink=stag.GetPixel(kind.Width/2+30+u,kind.Foot-69+v);
+            var ink=figure.GetPixel(kind.Width/2+u,kind.Foot-68+v);
             if(ink.A>0)frame.SetPixel(x+u,y+v,ink);
         }
     }
     int stagSide=1;
     void Stag(Sanctuary s)
     {
+        if(posed is {} scene){scene();return;}
         var phase=s.Phase;
         if(phase==Sanctuary.Move.Quiet){
             if(!visit.Progress.Spring)SpringGem(240,115+(int)(Math.Sin(clock*3)*2));
