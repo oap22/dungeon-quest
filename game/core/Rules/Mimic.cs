@@ -35,10 +35,12 @@ internal sealed class Mimic(Foe body,Func<Vector2,Vector2,Vector2> step)
     /// <param name="free">False while another copy swings. Then this one only copies the steps.</param>
     internal void Tick(Encounter battle,StreetRun hero,Inventory gear,float dt,Func<int> lean=null,bool free=true)
     {
+        // Held Breath stops the clock. It misses what the traveller does in that time.
+        if(dt<=0){last=hero.Feet;swing=hero.SwingTime;return;}
         var gap=hero.Feet-Body.Enemy;
         if(!awake){
             last=hero.Feet;
-            if(gap.Length()>Notice && Body.Flash<=0)return;
+            if((battle.Unseen || gap.Length()>Notice) && Body.Flash<=0)return;
             awake=true;
         }
         clock+=dt;
@@ -76,7 +78,8 @@ internal sealed class Mimic(Foe body,Func<Vector2,Vector2,Vector2> step)
             return;
         }
         Lean=0;
-        if(fresh && free && gap.Length()<Notice){
+        if(battle.Unseen)return;
+        if(fresh && free && gap.Length()<Notice && battle.Starts(Body)){
             Aim=toward;
             stood=hero.Feet;
             Lean=lean?.Invoke() ?? 0;

@@ -10,17 +10,21 @@ using V=System.Numerics.Vector2;
 // such as deepwood, a hall such as mines/3, a menu page such as Journal, Title, a dream
 // (FirstDream SecondDream Six Seven), Lowering, Night, Rest, Letter, Drawing or Credits. Add ! to start the hall's fight, or to bring back the bands of the mill road.
 // A gift is coin, heart or an item id, shown as the player receives it.
+// armsfight HALL draws what each weapon does in a real fight, such as armsfight grove/1.
 // "hudfilm PLACE" draws the HUD in motion: the boss appears, takes a hit, then the player is hurt and heals.
 // QUEST_LOOK_SAVE names the save that supplies story progress.
 public partial class Room
 {
+    partial void LookBelow(string directory,bool film);
     void Look(string request)
     {
         var words=request.Split(' ',StringSplitOptions.RemoveEmptyEntries);
         string save=File.ReadAllText(OS.GetEnvironment("QUEST_LOOK_SAVE"));
         if(words[1]=="roster"){visit=Visit.Resume(save);Roster(words[0]);GetTree().Quit();return;}
+        if(words[1] is "below" or "belowfilm"){LookBelow(words[0],words[1]=="belowfilm");GetTree().Quit();return;}
         if(words[1]=="wardrobe"){Wardrobe(words[0]);GetTree().Quit();return;}
         if(words[1] is "arms" or "armsfilm"){ArmsLook(words[0],words[1]=="armsfilm",words[2..]);GetTree().Quit();return;}
+        if(words[1]=="armsfight"){ArmsFight(words[0],save,words[2]);GetTree().Quit();return;}
         if(words[1]=="hudfilm"){HudFilm(words[0],save,words[2]);GetTree().Quit();return;}
         var sheet=new Canvas(View.Width*2,View.Height*((words.Length)/2));
         for(int i=1;i<words.Length;i++){
@@ -28,6 +32,7 @@ public partial class Room
             float seconds=0;
             V? at=null;
             string who=null,gift=null;
+            var posed=Gift.None;
             if(word.Split('=') is {Length:2} named){word=named[0];label=named[1];}
             if(word.Split('~') is {Length:2} said){word=said[0];who=said[1];}
             if(word.Split('^') is {Length:2} given){word=given[0];gift=given[1];}
@@ -63,12 +68,15 @@ public partial class Room
             // A find is written door:Its_name, such as grove:Ember_Lantern.
             // A blessing is written with its guardian, such as Life:Sylvaran.
             if(gift?.StartsWith("Life:")==true)visit.ShowBlessing(gift[5..]);
+            // A blessing at work in a fight is written Gift:Hush.
+            else if(gift?.StartsWith("Gift:")==true)posed=Enum.Parse<Gift>(gift[5..]);
             else if(gift!=null && !(gift.Split(':') is {Length:2} find && visit.Announce(find[0],find[1].Replace('_',' '))))visit.Gain(gift);
             for(float t=0;t<seconds;t+=1f/60){
                 visit.Hero.ChangeHealth(visit.Hero.MaxHearts);
                 StepPlayer(1f/60,V.Zero,V.Zero);
                 clock+=1f/60;
             }
+            if(posed!=Gift.None && visit.Hero.Fight is {} fight){fight.Step(visit.Hero,visit.Gear,0);visit.Hero.Gifts.Pose(posed,fight);}
             Picture(Render);
 
             void Picture(Action paint){

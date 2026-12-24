@@ -59,9 +59,15 @@ public partial class Room : SatchelScreen
             return;
         }
         if(OS.GetEnvironment("QUEST_PLAYTEST") is {Length:>0} folder){OpenPlaytest(folder);return;}
+        if(OS.GetEnvironment("QUEST_PRACTICE") is {Length:>0} ring){OpenPractice(ring);return;}
         ReadSettings();
+        // LastFight.command starts here. It keeps no saves.
+        if(int.TryParse(OS.GetEnvironment("QUEST_DEPTH"),out int depth)){Rehearse(depth);if(rehearsal)return;}
         OpenTitle();
     }
+    /// <summary>One part of the story without a save.</summary>
+    bool rehearsal;
+    partial void Rehearse(int depth);
     void Load(string key,string file)
     {
         var im=Image.LoadFromFile(file);
@@ -76,6 +82,7 @@ public partial class Room : SatchelScreen
     {
         if(e is InputEventKey or InputEventMouseButton)keys=true;
         else if(e is InputEventJoypadButton or InputEventJoypadMotion {AxisValue:>.5f or <-.5f})keys=false;
+        if(practice!=null && PracticeInput(e))return;
         if(e is InputEventJoypadMotion trigger){
             if(trigger.Axis==JoyAxis.TriggerLeft){
                 guardDown=TriggerDown(trigger.AxisValue,guardDown);
@@ -124,6 +131,12 @@ public partial class Room : SatchelScreen
     public override void _Process(double delta)
     {
         if(titleActive){AdvanceTitle((float)delta);Weather((float)delta);return;}
+        if(choosing){
+            clock+=(float)delta;hush=Math.Max(0,hush-(float)delta);
+            Render();DrawPractice();
+            screen.Update(frame.Image);
+            return;
+        }
         if(paused){
             AnimateMenu((float)delta);
             Render();
@@ -146,13 +159,16 @@ public partial class Room : SatchelScreen
         PageDialogue();
         float hearts=visit.Hero.Hearts;
         StepPlayer(dt,move,aim);
-        WatchBout(dt,hearts);
+        WatchBout(dt,hearts);WatchPractice(dt,hearts);
+        if(CloseStory())return;
         select=0;talk=false;
         clock+=dt;
         morningClock=visit.Progress.Farewell==5?morningClock+dt:0;
-        if(playtest==null)Checkpoint(dt);
+        if(playtest==null && practice==null && !rehearsal)Checkpoint(dt);
         Score();Weather(dt);Knocking();
-        Render(); screen.Update(frame.Image);
+        Render();
+        if(practice!=null)DrawRival();
+        screen.Update(frame.Image);
     }
     void StepPlayer(float dt,V move,V aim)
     {
@@ -168,16 +184,20 @@ public partial class Room : SatchelScreen
         if(next!=visit){visit=next;mill=null;}
         attack=false;
         AgeDark(dt);
+        AgeBelow(dt);
     }
     void DrawEquipped(int x,int y)
     {
+        stage=(x,y);
+        WakeWeapon();
         // Pose also puts on the clothes that Raise wears.
         var figure=outfit.Pose(visit.Hero,visit.Gear,idle,jog,clock);
         // A traveller who stands still holds the find up in both hands. A step or a swing ends the pose.
         if(visit.Rewards.Find(gift=>gift.Raised) is {} find && !visit.Hero.Moving && visit.Hero.SwingTime<=0 && !visit.Hero.Braced(visit.Gear))
             figure=outfit.Raise(idle,(int)(clock*12)%48,Math.Clamp(find.Age*4,0,1));
         DrawRewards(x,y,false);
-        Figure(figure,new(0,0,Outfit.Width,Outfit.Height),x,y,foot:Outfit.Foot);
+        ArmsGround();
+        Traveller(figure,x,y);
         Landing(x,y);
         ThornFlight(x,y);
         DrawRewards(x,y,true);
@@ -235,10 +255,19 @@ public partial class Room : SatchelScreen
         else if(visit.Map==Visit.Place.Country)DrawCountry();
         else if(visit.Counter!="")Counter();
         else if(visit.Map==Visit.Place.Inn)Interior();
+        else if(visit.Under)DrawBelow();
         else if(visit.Map==Visit.Place.Dark)DrawDark();
         else if(visit.Map==Visit.Place.Road)DrawRoad();
         else Outdoors(visit.Map==Visit.Place.Bridge);
-        if(visit.Hero.Fight!=null && visit.Vision==null)DrawSignature();
+        if(visit.Hero.Fight!=null && visit.Vision==null){
+            DrawGifts();
+            // The weapon's light is placed on the screen, not on the map.
+            int ox=cx,oy=cy;
+            cx=cy=0;
+            DrawSignature();
+            ArmsLight();
+            cx=ox;cy=oy;
+        }
         if(visit.Map==Visit.Place.Country && visit.Progress.Area=="keep/14"){
             int x=134,y=137;
             Oval(x,y,21,7,"251d28");Box(x-13,y-19,26,19,"764234");
@@ -258,11 +287,12 @@ public partial class Room : SatchelScreen
         if(visit.WalkingDream)DrawWalk();
         if(visit.Unfolded)DrawParchment();
         if(paused)DrawMenu();
-        else {InteractionPrompt();Dialogue();}
+        else if(!choosing){InteractionPrompt();Dialogue();}
         if(visit.Darkness>0){
             frame.Wash(Colors.Black,visit.Darkness);
         }
         DrawDayCard();
+        FarewellShade();
     }
     void Interior()
     {

@@ -89,8 +89,10 @@ internal sealed partial class ThirdTrial
     internal Vector2 AnchorTip=>Vector2.Lerp(Battle.Foes[0].Enemy,Target,Math.Clamp(1-Math.Abs(Clock-2.2f)/.85f,0,1));
     void SentinelStep(Foe f,float dt)
     {
-        if(ShieldGone)Strike(f,WeaponCombat.For(World.Gear.Item(20)).Damage);
-        if(Clock<.55f)Target=World.Hero.Feet;
+        if(ShieldGone)Strike(f);
+        // The anchor waits while there is nobody to see, or no name for the throw.
+        if(Clock<=dt && !Battle.Starts(f)){Clock=0;return;}
+        if(Clock<.55f)Target=Battle.Seen(World.Hero.Feet);
         if(Clock>1.35f && Nearby(AnchorTip,16))Hit(f.Enemy);
         if(Clock>=3.2f)Clock=0;
     }

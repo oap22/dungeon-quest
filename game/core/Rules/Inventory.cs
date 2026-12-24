@@ -74,18 +74,18 @@ public sealed class Inventory
     }
 
     // Stable order regardless of where the player moved an item in the bag.
-    static readonly string[] WeaponOrder = { "sword", "briar", "axe", "rusty-sword", "hammer", "trident", "crescent", "winter",
+    internal static readonly string[] Weapons = { "sword", "briar", "axe", "rusty-sword", "hammer", "trident", "crescent", "winter",
         "saber", "rapier", "thornlash", "maul", "fang", "sting", "starfall", "dawnbringer" };
 
     public bool CycleWeapon(int direction)
     {
         if (direction is not (-1 or 1)) return false;
-        int current = System.Array.IndexOf(WeaponOrder, Item(WeaponSlot));
+        int current = System.Array.IndexOf(Weapons, Item(WeaponSlot));
         if (current < 0 && direction < 0) current = 0;
-        for (int step = 1; step <= WeaponOrder.Length; step++)
+        for (int step = 1; step <= Weapons.Length; step++)
         {
-            int index = (current + direction * step + WeaponOrder.Length) % WeaponOrder.Length;
-            string weapon = WeaponOrder[index];
+            int index = (current + direction * step + Weapons.Length) % Weapons.Length;
+            string weapon = Weapons[index];
             if (weapon == Item(WeaponSlot)) continue;
             for (int slot = 0; slot < BagSize; slot++)
                 if (Item(slot) == weapon && Equip(slot)) return true;
@@ -134,26 +134,26 @@ public sealed class Inventory
     sealed record Definition(string Name, string Description, int Slot = -1);
     static readonly Dictionary<string, Definition> Catalog = new()
     {
-        ["hammer"] = Blade("hammer", "Stonebreaker Hammer", "Breaks cracked stone."),
-        ["trident"] = Blade("trident", "Abyssal Trident", "R / Y: piercing charge."),
-        ["crescent"] = Blade("crescent", "Executioner's Crescent", "R / Y: wide spin."),
+        ["hammer"] = Blade("hammer", "Stonebreaker Hammer", "Breaks stone. Strike on the beat."),
+        ["trident"] = Blade("trident", "Abyssal Trident", "Glow: sends a wave. R / Y: charge."),
+        ["crescent"] = Blade("crescent", "Executioner's Crescent", "Cuts twice. Step away. R / Y: spin."),
         ["winter"] = Blade("winter", "Winter's Edge", "R / Y: wave that slows foes."),
-        ["saber"] = Blade("saber", "Lyra's Saber", "Fast. R / Y: lunge."),
+        ["saber"] = Blade("saber", "Lyra's Saber", "Fast. R / Y: lunge past shields."),
         ["rapier"] = Blade("rapier", "Rat King's Rapier", "R / Y: counter a blow for double."),
-        ["thornlash"] = Blade("thornlash", "Thornlash", "Longest reach. R / Y: pulls foes in."),
-        ["maul"] = Blade("maul", "Furnace Maul", "Hits store heat. R / Y: burst."),
-        ["fang"] = Blade("fang", "Corsair's Fang", "R / Y: dash through foes."),
-        ["sting"] = Blade("sting", "Sting of Khepra", "Short. Poisons over time."),
+        ["thornlash"] = Blade("thornlash", "Thornlash", "Strong at the tip. R / Y: grab."),
+        ["maul"] = Blade("maul", "Furnace Maul", "Hits store heat. R / Y: let it out."),
+        ["fang"] = Blade("fang", "Corsair's Fang", "Stand still, then strike. R / Y: dash."),
+        ["sting"] = Blade("sting", "Sting of Khepra", "It writes. Five letters make a word."),
         ["starfall"] = Blade("starfall", "Starfall", "Bow. Hold for a stronger shot."),
         ["dawnbringer"] = Blade("dawnbringer", "Dawnbringer", "Hits store light. R / Y: beam."),
         ["sunmirror"] = Guard("Sunmirror", "3/4", Bolt.BucklerDamage, " Turns light."),
         ["greatshield"] = Guard("Warden's Greatshield", "15/16", Bolt.BucklerDamage),
         ["armor"] = new("Caelan's armor", "Plate of the last sentinel. Changes your look only.", ClothingSlot),
-        ["rusty-sword"] = Blade("rusty-sword", "Rusty sword", "Pitted edge."),
+        ["rusty-sword"] = Blade("rusty-sword", "Rusty sword", "It remembers what killed you."),
         ["rusty-shield"] = Guard("Rusty shield", "1/2", Bolt.RustyDamage),
         ["sword"] = Blade("sword", "Warrior sword", "Sharp and well balanced."),
         ["briar"] = Blade("briar", "Briar Blade", "Every second swing throws a thorn."),
-        ["axe"] = Blade("axe", "Axe", "Slow, broad swing."),
+        ["axe"] = Blade("axe", "Axe", "Slow and broad. Throws foes."),
         ["shield"] = Guard("Warrior shield", "7/8", Bolt.OakDamage),
         ["buckler"] = Guard("Buckler", "3/4", Bolt.BucklerDamage),
         ["adventurer"] = new("Adventurer’s Cloak", "Seven stitched stars. Changes your look only.", ClothingSlot),

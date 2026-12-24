@@ -15,7 +15,7 @@ public partial class Room
     // Name weapons after either word to draw only those.
     void ArmsLook(string folder,bool film,string[] chosen)
     {
-        const int wide=136,tall=112,across=15;
+        const int wide=Outfit.Width,tall=144,across=15;
         var watch=new System.Diagnostics.Stopwatch();
         int drawn=0;
         cx=cy=0;
@@ -47,7 +47,7 @@ public partial class Room
                         watch.Stop();
                         drawn++;
                         DrawSignature();
-                        var cell=new Rect2I(200-wide/2,150-74,wide,tall);
+                        var cell=new Rect2I(200-wide/2,150-90,wide,tall);
                         page.BlitRect(frame,cell,film?new((shot%across*4+d%4)*wide,(shot/across*2+d/4)*tall):new(d*wide,shot*tall));
                         shot++;
                         if(!film)tick--; // Two moments may share one tick.
@@ -67,6 +67,54 @@ public partial class Room
             page.SavePng(Path.Combine(folder,weapon+".png"));
         }
         GD.Print($"PASS arms review, {watch.Elapsed.TotalMilliseconds/drawn:F2} ms for each traveller");
+    }
+
+    // QUEST_LOOK="outdir armsfight grove/1" shows the special work of each weapon against that hall's foes.
+    // Each picture is one weapon: four moments, two to a row.
+    void ArmsFight(string folder,string save,string hall)
+    {
+        // Seconds to wait first, whether to use the signature, number of blows, then the four moments after the last one began.
+        (string Weapon,float Wait,bool Signature,int Blows,float Far,float[] At)[] scenes={
+            ("rusty-sword",.2f,false,1,28,new[]{0,.12f,.16f,.3f}),("saber",.2f,true,1,60,new[]{0,.05f,.12f,.25f}),
+            ("thornlash",.2f,true,1,80,new[]{0,.05f,.12f,.3f}),("axe",.2f,false,1,30,new[]{0,.26f,.32f,.42f}),
+            ("hammer",.98f,false,1,70,new[]{0,.12f,.22f,.34f}),("maul",.2f,true,5,34,new[]{0,.1f,.5f,1.6f}),
+            ("trident",.2f,false,1,70,new[]{.12f,.22f,.34f,.5f}),("fang",2.04f,false,1,28,new[]{0,.05f,.14f,.2f}),
+            ("crescent",.2f,false,1,34,new[]{.3f,.66f,.78f,.85f}),("sting",.2f,false,6,18,new[]{0,.1f,.7f,1.4f})};
+        foreach(var scene in scenes){
+            visit=Visit.Peek(save,hall,new(210,150),true);
+            mill=null;titleActive=paused=false;clock=7;
+            Array.Fill(visit.Gear.Slots,"");
+            visit.Gear.Slots[Inventory.WeaponSlot]=scene.Weapon;
+            visit.Gear.Slots[Inventory.ClothingSlot]="cloak";
+            visit.Progress.Deaths=3;visit.Progress.Traded=true;
+            var foes=visit.Hero.Fight.Foes;
+            for(int i=0;i<foes.Length;i++)foes[i].Life=20;
+            // Foes hold still, so the picture shows the weapon and not a chase.
+            visit.Hero.Fight.Pattern=(hero,gear,_)=>{foreach(var foe in foes)if(foe.Life>0){
+                foe.Flash=Math.Max(0,foe.Flash-1f/60);
+                visit.Hero.Fight.Strike(foe,hero,gear,V.Normalize(foe.Enemy-hero.Feet));
+            }};
+            visit.Hero.Fight.Movable=_=>true;
+            void Place(){for(int i=0;i<foes.Length;i++)foes[i].Enemy=visit.Hero.Feet+new V(MathF.Cos(i*1.1f),MathF.Sin(i*1.1f))*(scene.Far+i*12);}
+            void Run(float seconds){for(float t=0;t<seconds-.001f;t+=1f/60)StepPlayer(1f/60,V.Zero,V.Zero);}
+            Place();
+            StepPlayer(1f/60,V.UnitX,V.Zero);
+            for(int blow=1;blow<=scene.Blows;blow++){
+                if(blow>1 || scene.Wait<.9f)Place();
+                Run(blow==1?scene.Wait:WeaponCombat.For(scene.Weapon).SwingSeconds+.1f);
+                if(scene.Signature && blow==scene.Blows)visit.Hero.Special(visit.Gear);else if(blow<scene.Blows || scene.Weapon!="sting")attack=true;
+                StepPlayer(1f/60,V.Zero,V.Zero);
+            }
+            var sheet=new Canvas(View.Width*2,View.Height*2);
+            float now=0;
+            for(int i=0;i<4;i++){
+                Run(scene.At[i]-now);now=scene.At[i];
+                Render();
+                sheet.BlitRect(frame,Canvas.Window,new(i%2*View.Width,i/2*View.Height));
+            }
+            sheet.SavePng(Path.Combine(folder,"fight-"+scene.Weapon+".png"));
+        }
+        GD.Print("PASS weapon fights drawn");
     }
 }
 

@@ -82,6 +82,8 @@ public sealed partial class Visit
                 Copy=new(battle.Foes[0],(_,to)=>Encounter.Inside(to));
                 copyWit=new(this,"Rootling",Wit.At,Wit.West,Wit.East);
                 battle.Pattern=CopyFight;
+                battle.KindOf=_=>"Rootling";
+                battle.Movable=_=>true;
             }
             if(Mill.Room==2?Progress.Mudbell:Mill.Room==3?Progress.GalleryClear:Progress.RootsClear)
                 foreach(var foe in battle.Foes)foe.Life=0;
@@ -130,7 +132,8 @@ public sealed partial class Visit
         Hero.GuardHeld=guard;
         Hero.AimGuard(aim,Gear);
         if(attack)Hero.Swing(Gear);
-        if(Mill.Room==5)Hero.Step(input,false,dt,Gear);
+        float whole=Hero.Hearts;
+        if(Mill.Room==5){Hero.Step(input,false,dt,Gear);Mark("Aldren",whole);}
         else FightWithLoot(input,dt,Mill.Room*10);
         if(Mill.Room==2){
             Progress.Mudbell=battle.Foes[0].Life==0;
@@ -144,7 +147,9 @@ public sealed partial class Visit
         }
         Progress.Health=Hero.Hearts;
         if(Hero.Hearts==0){
+            if(Practice!=null){Practice.Fell=true;return;}
             Progress.Deaths++;
+            HoldGrudge();
             LoseDrops();
             // The vault stays empty once Mudbell is beaten. The Rootling comes back.
             Progress.VaultClear=Progress.Mudbell;

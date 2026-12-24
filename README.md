@@ -31,7 +31,7 @@ Dungeon Quest is a solo, top-down action RPG with a handcrafted campaign and a c
 | [tools](tools) | Story proof, picture tool, packaging and one-time art scripts |
 | [docs](docs) | [Guide](docs/guide.md), specs, handoffs and art sources |
 
-Start the game with `Play.command`. `runtime`, `shots` and `.local` stay out of git.
+Start the game with `Play.command`. Fight any foe on its own with `Practice.command` ([how it works](docs/practice-room.md)). `runtime`, `shots` and `.local` stay out of git.
 
 ## First playable
 
