@@ -101,6 +101,10 @@ internal abstract class Fiend
     internal virtual void Over(){}
     /// <summary>Every moment, also while it strikes.</summary>
     internal virtual void Tick(float dt){}
+    /// <summary>A clean hit of the needle.</summary>
+    internal virtual void Bared(){}
+    /// <summary>Every moment after its fight.</summary>
+    internal virtual void Lie(StreetRun hero,Inventory gear,float dt){}
     /// <summary>It has just been beaten.</summary>
     internal virtual void Beaten(){}
     /// <summary>The spot that a new blow aims at.</summary>
@@ -168,6 +172,7 @@ internal sealed class Horde
         foreach(var one in pack)Add(one);
         // The cold takes them all, also one that nothing can push.
         battle.Mortal=foe=>Of(foe)!=null;
+        battle.Bared=foe=>Of(foe)?.Bared();
     }
     internal void Add(Fiend one)
     {
@@ -200,20 +205,22 @@ internal sealed class Horde
     {
         Clock+=dt;
         Watch(hero,dt);
+        bool wary=Wary(hero,gear);
         for(int i=0;i<Pack.Count;i++){
             var one=Pack[i];
             var f=one.Body;
             f.Below=one.Hidden || f.Walked;
             f.Flash=Math.Max(0,f.Flash-dt);
-            if(f.Life>0 && (one.Bare || f.Pierced && !one.Hidden) && Battle.Strike(f,hero,gear,Encounter.Unit(f.Enemy-hero.Feet)) && !begun){begun=true;World.Learn(Habit.Waits,-1);}
+            if(f.Life>0 && (one.Bare || f.Pierced && !one.Hidden || f.Shown>0) && Battle.Strike(f,hero,gear,Encounter.Unit(f.Enemy-hero.Feet)) && !begun){begun=true;World.Learn(Habit.Waits,-1);}
             if(f.Life<=0){
                 if(f.Walked)one.Aim=f.Away;
+                one.Lie(hero,gear,dt);
                 if(one.Fell)continue;
                 one.Fell=true;
                 // A death in the ice teaches nothing.
                 if(!f.Dreamless && f.Frozen<=0)one.Wit?.Result(one.Pick,0);
                 // One that walks away leaves nothing behind.
-                if(!f.Walked)one.Beaten();
+                if(!f.Walked && !f.Sat)one.Beaten();
                 continue;
             }
             // Held Breath stops them all where they are. Ice stops one.
@@ -231,9 +238,11 @@ internal sealed class Horde
             if(Battle.Unseen && f.Attack<=0)continue;
             one.Tick(pace);
             if(f.Attack>0)Act(one,hero,gear,pace);
-            else if(one.Rest<=0 && one.Wants(far) && !Taken(one) && (one.Through || sight(f.Enemy,feet)) && Battle.Starts(f))Begin(one,hero);
+            else if(one.Rest<=0 && one.Wants(far) && !Taken(one) && (one.Through || sight(f.Enemy,feet)) && Battle.Starts(f))Begin(one,hero,gear);
             else{
                 one.Aim=Encounter.Unit(feet-f.Enemy);
+                // They have seen the third swing too often, so they are already gone.
+                if(wary && one.Moves && !one.Hidden && far<62){f.Enemy=Step(f.Enemy,f.Enemy-one.Aim*95*pace);continue;}
                 // Something solid in between stops every blow. Walk around it first.
                 if(one.Moves && far>24 && far<one.Sight && !sight(f.Enemy,feet))f.Enemy=Step(f.Enemy,f.Enemy+Steer(f.Enemy,feet)*40*pace);
                 else one.Wander(far,pace);
@@ -248,11 +257,16 @@ internal sealed class Horde
         Traces.RemoveAll(t=>t.Age>t.Seconds+.4f);
         Spread();
     }
-    void Begin(Fiend one,StreetRun hero)
+    int begins;
+    /// <summary>With the warrior sword, one who always ends with the thrust teaches them to step back from it.</summary>
+    internal bool Wary(StreetRun hero,Inventory gear)=>gear.Item(Inventory.WeaponSlot)=="sword" && hero.ThrustComes && World.HabitOf(Habit.Swings)>.15f;
+    void Begin(Fiend one,StreetRun hero,Inventory gear)
     {
         one.Struck=one.Noted=false;
         one.Pick=one.Wit?.Choose(one.Body,one.Body.Life/one.MaxLife);
         one.Hold=one.Pick?.Late==true?one.LateBy:0;
+        // One who always waits with the rapier up gets every second blow late.
+        if(gear.Item(Inventory.WeaponSlot)=="rapier" && World.HabitOf(Habit.Waits)>.3f && begins++%2==0)one.Hold=Math.Max(one.Hold,one.LateBy);
         one.From=one.Body.Enemy;
         one.Target=one.Seek();
         one.Aim=Encounter.Unit(one.Target-one.Body.Enemy);

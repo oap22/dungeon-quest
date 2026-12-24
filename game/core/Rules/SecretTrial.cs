@@ -86,6 +86,16 @@ internal class SecretTrial(Visit visit,string door):Trial(visit)
             // In a brood, only the one that attacks is solid. The others never block the way out of a ring.
             foe.Below=foe.Walked || Battle.Foes.Length>1 && foe.Attack<=Rested;
             if(foe.Life<=0)continue;
+            if(Yields){
+                foe.Attack=0;
+                foe.Facing=((int)MathF.Round(MathF.Atan2(hero.Feet.Y-foe.Enemy.Y,hero.Feet.X-foe.Enemy.X)*4/MathF.PI)+8)%8;
+                bowed=Math.Min(1,bowed+dt*2.5f);
+                // One blow on a bowed head, and all of them know it.
+                if(Slash(foe) || foe.Flash>0){World.Progress.RatsStruck=true;foe.Attack=Rested-.4f;}
+                if(foe.Life<=0)World.DropHeart(foe.Enemy);
+                continue;
+            }
+            bowed=0;
             if(Slash(foe) && foe.Life<=0){World.DropHeart(foe.Enemy);continue;}
             if(dazed[i]>0){dazed[i]-=dt;foe.Attack=0;continue;}
             if(foe.Frozen>0)continue;
@@ -113,5 +123,10 @@ internal class SecretTrial(Visit visit,string door):Trial(visit)
                 Hit(foe.Enemy,Boss?1:.5f);
         }
     }
+    /// <summary>The rats know the rapier. They bow to it, until somebody hits one that bows.</summary>
+    internal override bool Yields=>Species=="Rat" && !Boss && !World.Progress.RatsStruck && World.Gear.Item(Inventory.WeaponSlot)=="rapier" && !Battle.Cleared;
+    /// <summary>From 0 to 1: how low the head is.</summary>
+    internal float Bow=>bowed;
+    float bowed;
     bool Slash(Foe foe)=>Strike(foe,1,3);
 }

@@ -31,6 +31,7 @@ public sealed partial class Visit
         Oddments.Add(new(OldLetter,"keep/9",new(96,212),new[]{"A letter, folded very small. It has been read so often that it falls apart.","\"You do not have to finish it. Come home when you like. The door is open.\" There is no name on it."},
             "The old letter says: You do not have to finish it. Come home when you like."));
 
+        NeedleSight();
         void Serve(string name,Func<Visit,bool,string[]> tell,Func<Visit,string> note)
         {
             var one=Servants.First(s=>s.Name==name);

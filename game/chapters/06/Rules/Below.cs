@@ -98,6 +98,12 @@ internal sealed class Below
     internal int Facing {get;private set;}=2;
     internal bool Stepping {get;private set;}
     internal float Swing {get;private set;}
+    /// <summary>Seconds in which the traveller feels for a mask on their own face.</summary>
+    internal float OwnFace {get;private set;}
+    internal const float FaceSeconds=1.6f;
+    /// <summary>With the rapier, the likeness waits as well. Whoever swings first gives it a blow to begin on.</summary>
+    internal const float Patience=2.4f;
+    float waited;
     /// <summary>The place where the traveller stands still, or -1, and how long.</summary>
     internal int Holding {get;private set;}=-1;
     internal float Held {get;private set;}
@@ -125,7 +131,10 @@ internal sealed class Below
             Foes=new[]{new Foe{Life=YouLife,Below=true,Enemy=Middle},new Foe{Life=ShapeLife,Below=true,Enemy=Middle}},
             Boundary=Floor,Pattern=Step,
             SignatureAllowed=foe=>foe==You?YouOpen:ShapeOpen,
-            LifeFloor=_=>0};
+            LifeFloor=_=>0,
+            Poised=_=>Blow==null,
+            // Nothing comes off. There is no mask on that face.
+            Bared=foe=>{if(foe==You)OwnFace=FaceSeconds;}};
         Worst=Hardest(visit.Progress.Toll,visit.Progress.Victories);
         Stir(visit.Progress.Deaths);
         Begin(part switch{0=>Part.Walk,1=>Part.You,_=>Part.Give});
@@ -205,6 +214,7 @@ internal sealed class Below
         Time+=dt;
         SinceGiven+=dt;
         VoiceTime=Math.Max(0,VoiceTime-dt);
+        OwnFace=Math.Max(0,OwnFace-dt);
         foreach(var foe in Battle.Foes)foe.Flash=Math.Max(0,foe.Flash-dt);
         switch(Now){
             case Part.Walk:
@@ -270,7 +280,7 @@ internal sealed class Below
     {
         float turn=hero.Facing*MathF.PI/4;
         var toward=b.Grab?-new Vector2(MathF.Cos(turn),MathF.Sin(turn)):b.Kind==Blow.Form.Lane?-b.Aim:Unit(source-hero.Feet);
-        Battle.ResolveHit(hero,gear,toward,Encounter.AttackKind.Melee,Cost);
+        Battle.ResolveHit(hero,gear,toward,Encounter.AttackKind.Melee,Cost,b.Grab);
     }
     float Trait(int habit)=>world.Progress.Habits[habit];
     void Note(int habit,float value)=>Habit.Note(world.Progress.Habits,habit,Math.Clamp(value,-1,1));
@@ -426,6 +436,11 @@ internal sealed class Below
             if(far>want+8)Walk(d,dt);
             return;
         }
+        if(gear.Item(Inventory.WeaponSlot)=="rapier" && Knows(Arms) && far<120){
+            waited+=dt;
+            if(waited<Patience && hero.SwingTime<=0)return;
+        }
+        waited=0;
         if(Now==Part.Give && Knows(Door) && sinceShape>15 && Holding<0){
             sinceShape=0;act=Act.Shape;
             // It calls up a shape that still has a piece of it.

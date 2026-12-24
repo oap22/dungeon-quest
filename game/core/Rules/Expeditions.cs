@@ -43,7 +43,9 @@ public sealed partial class Visit
     // The chart case holds the hook. Keep the original Anchor Court key for saved trident ownership.
     internal bool Tidehook=>Progress.Taken.Contains("undertow:Map") || Progress.Taken.Contains("undertow:Tidehook");
     internal bool Has(string item)=>Progress.Taken.Contains(Temple.Door+":"+item);
-    internal bool Available=>!Challenge.Sealed && Chamber.Object!="" && !Has(Chamber.Object) && (Hero.Fight.Cleared || Brambles);
+    internal bool Available=>!Challenge.Sealed && Chamber.Object!="" && !Has(Chamber.Object) && (Calm || Brambles);
+    /// <summary>Nobody in this hall wants to fight.</summary>
+    internal bool Calm=>Hero.Fight.Cleared || Challenge.Yields;
     internal sealed partial class Journey
     {
         /// <summary>Hidden rooms whose wall the traveller has burned open.</summary>
@@ -142,6 +144,7 @@ public sealed partial class Visit
         .Concat(Progress.Taken.Contains("gardens:Wardens' arms")?new[]{"greatshield"}:Array.Empty<string>())
         .Concat(Progress.AdventurerCloak?new[]{"adventurer"}:Array.Empty<string>())
         .Concat(Progress.Axe?new[]{"axe"}:Array.Empty<string>())
+        .Concat(Progress.Needle?new[]{"needle"}:Array.Empty<string>())
         .Concat(Progress.Armor?new[]{"armor"}:Array.Empty<string>())
         .Concat(Progress.BladeBack?new[]{"rusty-sword"}:Array.Empty<string>());
 
@@ -193,6 +196,7 @@ public sealed partial class Visit
         battle.Armoured=Challenge.Armoured;
         battle.Icy=Temple.Door is "glacier" or "crystalabyss";
         battle.KindOf=Challenge.Kind;
+        if(Challenge is IBossFight boss)battle.Poised=_=>!boss.Threats().Any();
         // A trial can bring its own floor. The furniture stands on it all the same.
         if(battle.Boundary is {} floor && floor!=Ground)battle.Boundary=p=>floor(Ground(floor(p)));
         // An older save may stand where something solid is now.
@@ -209,12 +213,12 @@ public sealed partial class Visit
         if(LockedIn)return false;
         if(id==Temple.Door)return true;
         var next=chambers[id].Hall;
-        return Challenge.Allows(next) && Unlocked(next) && (Hero.Fight.Cleared || next.Y>Chamber.Y || Math.Abs(next.X)<Math.Abs(Chamber.X));
+        return Challenge.Allows(next) && Unlocked(next) && (Calm || next.Y>Chamber.Y || Math.Abs(next.X)<Math.Abs(Chamber.X));
     }
 
     internal void DropHeart(Vector2 p)
     {
-        if(!Array.Exists(Hero.Fight.Foes,f=>f.Walked && f.Enemy==p))heart=p;
+        if(!Array.Exists(Hero.Fight.Foes,f=>(f.Walked || f.Sat) && f.Enemy==p))heart=p;
     }
     partial void RitualLoss(ref bool handled);
     void StepHall(float dt,Vector2 input,bool talk,bool attack,bool guard,Vector2 aim)

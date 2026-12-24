@@ -224,15 +224,15 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
             // A blow hits once, when it lands or while its ground still burns.
             if(blow.Struck || blow.Age>blow.Live || blow.Kind=="path" || !blow.Holds(hero.Feet))continue;
             blow.Struck=true;
-            Wound(blow.Shape==Danger.Form.Disc && Vector2.Distance(blow.At,hero.Feet)>4?blow.At:Me.Enemy,blow.Damage);
+            Wound(blow.Shape==Danger.Form.Disc && Vector2.Distance(blow.At,hero.Feet)>4?blow.At:Me.Enemy,blow.Damage,blow.Kind=="claw");
         }
         Act(hero,step);
     }
     protected virtual void Fall(Danger blow){}
-    private protected void Wound(Vector2 source,float damage=1)
+    private protected void Wound(Vector2 source,float damage=1,bool grab=false)
     {
         float before=World.Hero.Hearts;
-        Hit(source,damage);
+        Hit(source,damage,grab);
         if(World.Hero.Hearts<before)Landed=true;
     }
     /// <summary>Where the boss believes the traveller is. The Hush can hide the true place.</summary>

@@ -14,7 +14,7 @@ public sealed partial class Encounter
     internal string Kind(Foe foe)=>KindOf?.Invoke(foe) ?? (Gallery?"Gloamwing":IsBoss(foe)?"Mudbell":
         Pattern==null?"Crab":SignatureAllowed==null?"Root":"Aldren");
     internal bool Moves(Foe foe)=>!foe.Walked && (Movable?.Invoke(foe) ?? SignatureAllowed==null);
-    bool Exposed(Foe foe)=>foe.Life>0 && !foe.Walked && !foe.Below && (foe.Pierced || SignatureAllowed==null || SignatureAllowed(foe));
+    bool Exposed(Foe foe)=>foe.Life>0 && !foe.Walked && (!foe.Below || foe.Shown>0) && (foe.Pierced || foe.Shown>0 || SignatureAllowed==null || SignatureAllowed(foe));
     bool Lunged(Foe foe)=>foe.Life>0 && !foe.Walked && LungeOnly?.Invoke(foe)==true;
     /// <summary>Someone is near who cannot be seen.</summary>
     internal bool Lurks(Vector2 feet)=>Array.Exists(Foes,f=>f.Below && Lunged(f) && Vector2.Distance(f.Enemy,feet)<130);
@@ -31,6 +31,8 @@ public sealed partial class Encounter
             "fang"=>hero.Patience,
             "thornlash"=>far>=WhipTip?1.6f:far<=WhipClose?.5f:1,
             "axe"=>Kind(foe) is "Rootling" or "Briarwolf" or "Sporecap" or "Archer" or "Spitter"?1.5f:1,
+            "sword"=>hero.Thrusts(weapon)?1.5f:1,
+            "needle"=>Clean(hero,weapon,foe)?2.5f:1,
             _=>1
         };
     }
@@ -46,6 +48,7 @@ public sealed partial class Encounter
             foe.Poison=Math.Min(3,foe.Poison+1);
             if(++foe.Letters>=Word && Moves(foe))WalkOff(foe,direction);
         }
+        if(Clean(hero,weapon,foe)){foe.Pricked=PrickSeconds;Bared?.Invoke(foe);}
         if(weapon=="axe" && thrown && Moves(foe))Fling(foe,direction,ThrowReach*Stats(foe).Knockback,.5f*Tempered(hero));
     }
 
@@ -142,6 +145,7 @@ public sealed partial class Encounter
         string weapon=gear.Item(Inventory.WeaponSlot);
         float angle=hero.SwingFacing*MathF.PI/4;
         var way=new Vector2(MathF.Cos(angle),MathF.Sin(angle));
+        Finish(hero,weapon,dt);
         bool lands=hero.Lands(weapon);
         if(weapon=="hammer" && hero.OnBeat && hero.SwingTime>0 && !hero.HasLanded)Gather(hero,way,dt);
         if(lands && weapon=="hammer" && hero.OnBeat){

@@ -35,7 +35,7 @@ public sealed class StreetRun
             Fight.PushTime = Encounter.PushSeconds;
         }
         ChangeHealth(-damage);
-        if(damage>0)Radiance=0;
+        if(damage>0){Radiance=0;Shaken=ShakeSeconds;}
         Say(Hearts == 0 ? "Defeated" : !blocked ? "Hit!" : damage > 0 ? "Glancing hit" : "Blocked!");
     }
 
@@ -98,6 +98,35 @@ public sealed class StreetRun
     internal void Tangle() => tangled = .5f;
     internal void OpenAnswer() => answerTime = 1.2f;
     internal float ConsumeAnswer() { float times = answerTime > 0 ? 2 : 1; answerTime = 0; return times; }
+    // ---- The warrior sword: cut, cut, thrust ----
+    internal const float ComboSeconds = .6f, ThrustReach = 46, ThrustArc = .72f, ThrustStep = 15;
+    float combo;
+    /// <summary>The place of this swing in the three: 0 and 1 are cuts, 2 is the thrust.</summary>
+    internal int Stroke { get; private set; }
+    internal bool Thrusts(string weapon) => weapon == "sword" && Stroke == 2 && SwingTime > 0;
+    /// <summary>Two cuts are done, and everybody waits for the third.</summary>
+    internal bool ThrustComes => Stroke == 1 && HasLanded && combo > ComboSeconds - .15f;
+    // ---- The needle and the rapier ----
+    internal const float ShakeSeconds = 3, MissSeconds = .4f, IdleSeconds = .5f;
+    /// <summary>Seconds after a wound in which the hand shakes. A needle cannot hit cleanly then.</summary>
+    internal float Shaken { get; private set; }
+    /// <summary>Seconds without a swing and without a guard, after a miss or after a wait for nothing.</summary>
+    internal float Falter { get; private set; }
+    internal void Stumble(float seconds) => Falter = Math.Max(Falter, seconds);
+    /// <summary>This swing has touched something.</summary>
+    internal bool Touched;
+    /// <summary>The rapier is up and waits for a blow.</summary>
+    internal bool Waiting => riposteTime > 0;
+    // ---- Dawnbringer ----
+    internal const float DawnSeconds = 1, DawnReach = 120;
+    /// <summary>Seconds that the light still shows who is here.</summary>
+    internal float Dawn { get; private set; }
+    internal Vector2 DawnAt { get; private set; }
+    internal void OpenDawn() { Dawn = DawnSeconds; DawnAt = Feet; }
+    /// <summary>The special of Dawnbringer also works where nobody fights, for whoever still has light.</summary>
+    internal bool CanLight(Inventory gear) => Radiance > 0 && gear.Item(Inventory.WeaponSlot) == "dawnbringer";
+    internal bool Shows(Vector2 p) => Dawn > 0 && Vector2.Distance(p, DawnAt) < DawnReach;
+
     /// <summary>The maul gives light, so foes notice its owner from farther away.</summary>
     internal float Sight(Inventory gear) => gear?.Item(Inventory.WeaponSlot) == "maul" ? 1.35f : 1;
     public float SpecialProgress => specialCharging
@@ -107,7 +136,7 @@ public sealed class StreetRun
     public float BraceAmount { get; private set; }
     public bool Braced(Inventory gear) => GuardHeld && Hearts > 0 && gear != null &&
         gear.Item(Inventory.ShieldSlot) != "";
-    public bool Guarding(Inventory gear) => Braced(gear) && SwingTime == 0;
+    public bool Guarding(Inventory gear) => Braced(gear) && SwingTime == 0 && Falter <= 0;
     public const float StickDeadZoneSquared = .06f;
     const float TapSeconds = .05001f;
     const float DiagonalReduction = .15f;
@@ -162,7 +191,7 @@ public sealed class StreetRun
     public void Swing(Inventory gear)
     {
         string weapon = gear.Item(Inventory.WeaponSlot);
-        if (Hearts == 0 || Won || weapon == "" || Tangled) return;
+        if (Hearts == 0 || Won || weapon == "" || Tangled || Falter > 0) return;
         if(weapon=="starfall"){Special(gear);return;}
         if (SwingTime > 0)
         {
@@ -179,6 +208,9 @@ public sealed class StreetRun
         OnBeat = Math.Min(Beat, 1 - Beat) * BeatSeconds <= BeatWindow;
         Patience = StillTime >= 2 ? 3 : StillTime >= 1 ? 2 : 1;
         StillTime = 0;
+        Touched = false;
+        Stroke = weapon == "sword" && combo > 0 ? (Stroke + 1) % 3 : 0;
+        combo = weapon == "sword" ? SwingDuration + ComboSeconds : 0;
         // The Briar Blade throws a thorn with every second swing.
         if (weapon == "briar" && ++slashes % 2 == 0) Fight?.Throw(this);
     }
@@ -192,7 +224,7 @@ public sealed class StreetRun
     /// <summary>Starts the equipped weapon's signature action when it is ready.</summary>
     internal bool Special(Inventory gear)
     {
-        if (gear == null || Hearts <= 0 || Won || SpecialCooldown > 0 || specialCharging || Tangled) return false;
+        if (gear == null || Hearts <= 0 || Won || SpecialCooldown > 0 || specialCharging || Tangled || Falter > 0) return false;
         string weapon = gear.Item(Inventory.WeaponSlot);
         var profile = WeaponCombat.For(weapon);
         if (!WeaponCombat.IsKnown(weapon) || profile.SpecialSeconds <= 0) return false;
@@ -222,6 +254,7 @@ public sealed class StreetRun
     }
     internal void RegisterWeaponHit(string weapon)
     {
+        Touched=true;
         if(weapon=="maul")weaponHeat=Math.Min(5,weaponHeat+1);
         if(weapon=="dawnbringer")Radiance=Math.Min(3,Radiance+1);
     }
@@ -336,7 +369,12 @@ public sealed class StreetRun
         BraceAmount = Math.Clamp(BraceAmount + (Guarding(gear) ? 1 : -1) * dt * 10, 0, 1);
         SwingTime = SwingTime <= dt + .00001f ? 0 : SwingTime - dt;
         SpecialCooldown = Math.Max(0, SpecialCooldown - dt);
-        riposteTime=Math.Max(0,riposteTime-dt);
+        if(riposteTime>0 && (riposteTime=Math.Max(0,riposteTime-dt))==0 && Fight is {Cleared:false})Stumble(IdleSeconds);
+        else Falter=Math.Max(0,Falter-dt);
+        Shaken=Math.Max(0,Shaken-dt);
+        Dawn=Math.Max(0,Dawn-dt);
+        // A raised shield does not break the three.
+        if(!Guarding(gear))combo=Math.Max(0,combo-dt);
         answerTime=Math.Max(0,answerTime-dt);
         tangled=Math.Max(0,tangled-dt);
         pulse=(pulse+dt)%(2*BreathSeconds);
@@ -356,6 +394,15 @@ public sealed class StreetRun
     }
     internal void OpenRiposte(float seconds)=>riposteTime=Math.Max(riposteTime,seconds);
     internal bool ConsumeRiposte(){if(riposteTime<=0)return false;riposteTime=0;return true;}
+    /// <summary>The thrust carries the traveller forward.</summary>
+    internal void StepIn(float distance)
+    {
+        float angle=SwingFacing*Octant;
+        var next=Feet+new Vector2(MathF.Cos(angle),MathF.Sin(angle))*distance;
+        if(Fight==null)return;
+        next=Fight.Constrain(next);
+        if(Fight.Clear(next,Feet))Feet=next;
+    }
 
     // The chapter owns collision and actual distance. Use the same action clock
     // and aiming rules without stepping the practice courtyard's movement.
@@ -392,7 +439,8 @@ public sealed class StreetRun
         bool heavy = weapon is "axe" or "hammer";
         float frame = 23 * SwingProgress;
         return weapon != "" && weapon != "starfall" && frame >= (heavy ? 10 : 8) && frame <= 14 &&
-            delta.Length() <= profile.Range && Encounter.InArc(delta, SwingFacing, profile.ArcCosine);
+            delta.Length() <= (Thrusts(weapon) ? ThrustReach : profile.Range) &&
+            Encounter.InArc(delta, SwingFacing, Thrusts(weapon) ? ThrustArc : profile.ArcCosine);
     }
 
     void StepMovement(Vector2 input, bool use, float dt, bool braced,bool drawingBow)

@@ -108,7 +108,7 @@ public partial class Room : SatchelScreen
         if(visit.ChartReveal>0 && Hit(Deed.Act)){
             Pause(true);SelectPage(Page.Map);return;
         }
-        if(!visit.Locked && visit.Hero.Fight!=null && Hit(Deed.Special)){
+        if(!visit.Locked && (visit.Hero.Fight!=null || visit.Map==Visit.Place.Country && visit.Hero.CanLight(visit.Gear)) && Hit(Deed.Special)){
             visit.Hero.Special(visit.Gear);return;
         }
         if(visit.Memory && Hit(Deed.Map)){visit=visit.Waking;mill=null;return;}

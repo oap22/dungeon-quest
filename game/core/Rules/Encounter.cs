@@ -169,7 +169,9 @@ public sealed partial class Encounter
         float charge=hero.SpecialCharge;
         var profile=WeaponCombat.For(weapon);
         int heat=weapon=="maul"?Math.Max(1,(int)MathF.Ceiling(hero.ConsumeWeaponHeat())):0;
-        int radiance=weapon=="dawnbringer"?Math.Max(1,hero.ConsumeRadiance()):0;
+        int stored=weapon=="dawnbringer"?hero.ConsumeRadiance():0,radiance=weapon=="dawnbringer"?Math.Max(1,stored):0;
+        // Only light that was saved can show who hides here.
+        if(stored>0)Illuminate(hero);
         bool full=profile.Charged?charge>=profile.ChargeSeconds:heat==5||radiance==3;
         Vector2 dashStart=hero.Feet,dashFrom=hero.Feet;
         if(weapon is "fang" or "saber")dashFrom=dashStart+hero.Dash(direction,weapon=="fang"?52:32);
@@ -363,15 +365,17 @@ public sealed partial class Encounter
     internal enum AttackKind { Melee, Projectile }
 
     // towardSource points from the hero to the attacker or incoming shot.
-    internal bool ResolveHit(StreetRun hero, Inventory gear, Vector2 towardSource, AttackKind kind, float hearts)
+    internal bool ResolveHit(StreetRun hero, Inventory gear, Vector2 towardSource, AttackKind kind, float hearts, bool grab = false)
     {
         // An enemy that stands frozen cannot hurt, and Growth gives a moment to get away.
         if (hero.Gifts.Stopped > 0 || hero.Gifts.Grace > 0) return false;
-        if(kind==AttackKind.Melee&&hero.ConsumeRiposte())
+        // Nobody can answer a hand that closes.
+        if(kind==AttackKind.Melee&&!grab&&hero.ConsumeRiposte())
         {
             Foe target=null;float nearest=float.MaxValue;
             foreach(var foe in Foes){float d=Vector2.DistanceSquared(foe.Enemy,hero.Feet);if(foe.Life>0&&!foe.Walked&&(SignatureAllowed==null||SignatureAllowed(foe))&&d<nearest&&InArc(foe.Enemy-hero.Feet,hero.SpecialFacing,.5f)){target=foe;nearest=d;}}
-            if(target!=null)Damage(target,Vector2.Normalize(target.Enemy-hero.Feet),WeaponCombat.Damage("rapier",hero.Upgrade)*2,8,false);
+            Answer=Reply(hearts);AnswerAge=0;AnswerAt=target?.Enemy;
+            if(target!=null)Damage(target,Unit(target.Enemy-hero.Feet),Answer*Tempered(hero),8,Answer>=4);
             return true;
         }
         if (Impact > 0 || hero.Hearts == 0) return false;

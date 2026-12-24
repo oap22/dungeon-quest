@@ -214,6 +214,8 @@ public sealed partial class Visit
         Hero.ChapterPose(mill?new(Mill.X,Mill.Y):Feet,travelDirection,mill?Mill.Moving:Moving,
             mill?(float)Mill.Distance:Distance,dt,Gear,guard,aim,attack);
         if(patrol)StepPatrol(dt);
+        // Light saved in a fight can be spent on a quiet street.
+        if(Hero.Fight==null && Hero.ConsumeSpecial(out string lit,out _) && lit=="dawnbringer" && Hero.ConsumeRadiance()>0)Hero.OpenDawn();
     }
 
     partial void RoadSurface(float dt,ref Vector2 delta);

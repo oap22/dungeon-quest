@@ -43,6 +43,12 @@ public sealed class Foe
     internal bool Dreamless;
     /// <summary>A hole in its shield or armour. Blows go straight through.</summary>
     internal bool Pierced;
+    /// <summary>Seconds that Dawnbringer still shows it. It can be hit, wherever it hides.</summary>
+    internal float Shown;
+    /// <summary>The needle hit it cleanly a moment ago.</summary>
+    internal float Pricked;
+    /// <summary>It lost its mask and sat down. It drops nothing.</summary>
+    internal bool Sat;
     /// <summary>Under the ground or out of the way. Nobody bumps into it.</summary>
     internal bool Below;
 
