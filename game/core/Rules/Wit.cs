@@ -33,7 +33,7 @@ internal sealed class Wit
     readonly Visit world;
     readonly Brain brain;
     readonly bool[] open;
-    uint dice=2166136261;
+    readonly Dice dice=new();
     /// <summary>The trainer sees each finished choice: the situation, the choice and the harm.</summary>
     internal Action<Choice,float> Sink;
     /// <summary>The share of choices made at random. Only the trainer and an untrained level use it.</summary>
@@ -51,20 +51,8 @@ internal sealed class Wit
         brain=brain?.Fresh();
         Curiosity=world.Practice?.Guesses==true?1:0;
     }
-    // The dice take the traveller's own steps, so two fights differ and a replay of one fight does not.
-    float Roll()
-    {
-        dice+=0x9E3779B9;
-        uint z=dice;
-        z=(z^z>>16)*0x21F0AAAD;
-        z=(z^z>>15)*0x735A2D97;
-        z^=z>>15;
-        return (z>>8)/16777216f;
-    }
-    void Stir(float value){dice=(dice^(uint)(int)(value*64))*16777619;}
-
     /// <summary>Another start for the dice. The trainer gives each fight its own.</summary>
-    internal void Shake(int seed)=>dice=(dice^(uint)seed)*16777619;
+    internal void Shake(int seed)=>dice.Shake(seed);
 
     float[] Look(Foe foe,float share)
     {
@@ -81,20 +69,9 @@ internal sealed class Wit
     internal Choice Choose(Foe foe,float share)
     {
         var feet=world.Hero.Feet;
-        Stir(feet.X);Stir(feet.Y);Stir(foe.Enemy.X);
+        dice.Stir(feet.X);dice.Stir(feet.Y);dice.Stir(foe.Enemy.X);
         var pick=new Choice{Seen=Look(foe,share),From=feet};
-        if(Curiosity>0 && Roll()<Curiosity){
-            do pick.Output=(int)(Roll()*Outputs)%Outputs;while(!open[pick.Output]);
-        }else if(brain==null)pick.Output=Rule();
-        else{
-            var guess=brain.Guess(pick.Seen,open);
-            float best=float.MinValue,sum=0;
-            for(int i=0;i<Outputs;i++)if(open[i])best=Math.Max(best,guess[i]);
-            for(int i=0;i<Outputs;i++)sum+=guess[i]=open[i]?MathF.Exp((guess[i]-best)/Heat):0;
-            float roll=Roll()*sum;
-            pick.Output=Array.FindLastIndex(guess,g=>g>0);
-            for(int i=0;i<Outputs;i++)if((roll-=guess[i])<0){pick.Output=i;break;}
-        }
+        pick.Output=Curiosity>0 && dice.Roll()<Curiosity?dice.Any(open):brain==null?Rule():dice.Best(brain.Guess(pick.Seen,open),open,Heat);
         brain?.Chose(pick.Output,pick.Seen);
         return pick;
     }
@@ -102,8 +79,8 @@ internal sealed class Wit
     int Rule()
     {
         float side=world.Progress.Habits[Habit.DodgeSide],quick=world.Progress.Habits[Habit.Quick];
-        if(Math.Abs(side)>.25f && Roll()<Math.Abs(side)*.7f && open[side<0?West:East])return side<0?West:East;
-        if(open[Late] && Roll()<.12f+.3f*Math.Max(0,quick))return Late;
+        if(Math.Abs(side)>.25f && dice.Roll()<Math.Abs(side)*.7f && open[side<0?West:East])return side<0?West:East;
+        if(open[Late] && dice.Roll()<.12f+.3f*Math.Max(0,quick))return Late;
         return open[At]?At:Array.FindIndex(open,o=>o);
     }
     /// <summary>The spot that a choice aims at.</summary>
