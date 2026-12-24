@@ -1,6 +1,6 @@
 using System;
 
-// What the Everroot did to the Weald: great roots along every road and the houses they broke.
+// What Old Hollow did to the Weald: great roots along every road and the houses they broke.
 internal sealed partial class RiverPaint
 {
     int RootBark=>relieved||dawn?0x75675a:blight?0x4a2c50:0x46303a;

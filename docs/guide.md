@@ -35,7 +35,7 @@ Save between scenes. Load Game offers three manual saves, quicksave, area checkp
 
 ## Playtest a guardian
 
-Run `./Playtest.command` to fight the Everroot again and again. Add `late` for the harder fight. Run `./Playtest.command aldren` for the man at the door in the mill. Add `door` to start at his second part or `hold` for the third.
+Run `./Playtest.command` to fight Old Hollow again and again. Add `trunk` to start at the second part, `copy` for the last copy, or `late` for the harder fight. Run `./Playtest.command aldren` for the man at the door in the mill. Add `door` to start at his second part or `hold` for the third.
 
 A guardian remembers you between fights. Add `fresh` to make it forget. Your story saves are not touched. Notes on each fight are in `fights.txt` in `.local/playtest` or `.local/playtest-aldren`.
 
