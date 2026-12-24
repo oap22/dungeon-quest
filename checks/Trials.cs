@@ -141,7 +141,7 @@ static class Trials
         using(key)if(!File.Exists(file)){
             // No memory here: random choices do not ask the net, but a brain with a memory would do needless work.
             var blank=new Dense(new Mind(pupil.Plan.Inputs,8,pupil.Plan.Outputs));
-            NetSchool.Keep(file+".part",Gather(pupil,()=>blank,first,s.Pool,1,s));
+            NetSchool.Write(Gather(pupil,()=>blank,first,s.Pool,1,s),file+".part");
             File.Move(file+".part",file,true);
         }
         return NetSchool.Open(file);
