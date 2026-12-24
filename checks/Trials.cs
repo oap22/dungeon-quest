@@ -103,7 +103,8 @@ static class Trials
             var rows=Enumerable.Range(0,Hits.Length).Where(k=>Stops[k]==stops).ToArray();
             if(rows.Length==0)return null;
             var hits=rows.Select(k=>Hits[k]).ToArray();var minutes=rows.Select(k=>Minutes[k]).ToArray();
-            return new{Players=rows.Length,Wins=Math.Round(rows.Sum(k=>Wins[k])/(3.0*rows.Length),5),Rate=Math.Round(hits.Sum()/(double)minutes.Sum(m=>(double)m),4),Error=Math.Round(Off(hits,minutes),4)};
+            // Hits in a whole fight: a change that only makes fights shorter raises the hits a minute, but not these.
+            return new{Players=rows.Length,Wins=Math.Round(rows.Sum(k=>Wins[k])/(3.0*rows.Length),5),Whole=Math.Round(hits.Average()/3,4),Seconds=Math.Round(minutes.Average(m=>(double)m)*20,2),Rate=Math.Round(hits.Sum()/(double)minutes.Sum(m=>(double)m),4),Error=Math.Round(Off(hits,minutes),4)};
         }
     }
     static Score Judge(BossSchool.Pupil pupil,Func<Brain> make,Settings s,bool skilled,bool random=false,bool asleep=false)

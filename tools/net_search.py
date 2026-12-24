@@ -11,6 +11,7 @@ QUEST_QUEUE_TOOL names train_queue.py, and QUEST_DOTNET the dotnet command. QUES
 How a change is judged: each recipe trains with the same new seeds as the best one so far, for each boss, and meets the same simulated players.
 The score is hits a minute on skilled players who keep moving, with one potion. One simulated player in six stops at some moment, and a boss beats most of those,
 so they do not count. A change must win by more than two standard errors over all bosses and seeds, first in a short test and again with new seeds.
+Hits in a whole fight against the same players must go up too, by the same rule, because a change that only shortens the fight also raises the hits a minute.
 It must not lose hits on ordinary players who keep moving, or fights against the skilled ones. Each generation has new seeds and new players.
 The heat of the choice in the game (FoeMind.Heat) stays as it is: a lower one wins more but makes a foe easier to foresee, so that is for a person to choose.
 """
@@ -58,7 +59,7 @@ class Lab:
             f.write(json.dumps(dict(at=time.strftime("%F %T"), **row)) + "\n")
 
     def run(self, recipes, seeds, players, label):
-        """Trains and measures every recipe for each boss and seed. Returns {(name, boss, seed): (score, hits on ordinary players, fights won, error of the score)}. All of them are about players who keep moving."""
+        """Trains and measures every recipe for each boss and seed. Returns {(name, boss, seed): (score, hits on ordinary players, fights won, error of the score, hits in a whole fight)}. All of them are about players who keep moving."""
         jobs = {}
         for recipe in recipes:
             for boss in BOSSES:
@@ -83,9 +84,9 @@ class Lab:
                         page = json.load(f)
                     skilled, ordinary = page["Pages"][0], page["Pages"][1]
                     moving, easy, still = skilled["Moving"], ordinary["Moving"], skilled["Stopping"]
-                    done[key] = (moving["Rate"], easy["Rate"], moving["Wins"], moving["Error"])
-                    self.log(dict(stage=label, recipe=key[0], boss=key[1], seed=key[2], players=players, hits=moving["Rate"], wins=moving["Wins"], ordinary_hits=easy["Rate"], ordinary_wins=easy["Wins"],
-                                  stopping_wins=still["Wins"], stopping_hits=still["Rate"], exam=page["Losses"][-1]["Exam"], mean=page["Losses"][-1]["Mean"], weights=page["Weights"], seconds=page["Seconds"]))
+                    done[key] = (moving["Rate"], easy["Rate"], moving["Wins"], moving["Error"], moving["Whole"])
+                    self.log(dict(stage=label, recipe=key[0], boss=key[1], seed=key[2], players=players, hits=moving["Rate"], whole=moving["Whole"], length=moving["Seconds"], wins=moving["Wins"], ordinary_hits=easy["Rate"], ordinary_wins=easy["Wins"],
+                                  stopping_wins=still and still["Wins"], stopping_hits=still and still["Rate"], exam=page["Losses"][-1]["Exam"], mean=page["Losses"][-1]["Mean"], weights=page["Weights"], seconds=page["Seconds"]))
                 elif self.ended(stem):
                     # It broke or was stopped. That is a result too.
                     done[key] = None
@@ -171,10 +172,10 @@ def climb(work):
             more = [100 + (g * (SHORT + LONG) + SHORT + i) % 500 for i in range(LONG)]
             again = lab.run([best] + good, more, players + JUDGES, f"g{g}b")
             # Only the second test decides: the first one picked the lucky ones.
-            tests = [(r,) + tuple(gain(again, name_of(r), mine, more, field) for field in (0, 1, 2)) for r in good]
-            rows += [("again: " + name_of(r),) + a + o + w for r, a, o, w in tests]
+            tests = [(r,) + tuple(gain(again, name_of(r), mine, more, field) for field in (0, 1, 2, 4)) for r in good]
+            rows += [("again: " + name_of(r),) + a + o + w + h for r, a, o, w, h in tests]
             # Three tries at 2.4 errors are about as strict as one at 2.
-            passed = [(a[0], i) for i, (r, a, o, w) in enumerate(tests) if a[0] > 2.4 * a[1] and o[0] >= -2 * o[1] and w[0] >= -2 * w[1]]
+            passed = [(a[0], i) for i, (r, a, o, w, h) in enumerate(tests) if a[0] > 2.4 * a[1] and h[0] > 2.4 * h[1] and o[0] >= -2 * o[1] and w[0] >= -2 * w[1]]
             if passed:
                 winner = tests[max(passed)[1]][0]
         s["tried"] = [] if winner else s["tried"] + [name_of(r) for r in picked]
@@ -192,7 +193,7 @@ def confirm(work):
     seeds = list(range(700, 710))
     best, first = lab.state["best"], FIRST
     results = lab.run([best, first], seeds, FINAL_PLAYERS, f"final{lab.state['generation']}")
-    for field, what in ((0, "hits a minute on skilled players who move"), (1, "hits a minute on ordinary players who move"), (2, "share of fights won against skilled players who move")):
+    for field, what in ((0, "hits a minute on skilled players who move"), (1, "hits a minute on ordinary players who move"), (2, "share of fights won against skilled players who move"), (4, "hits in a whole fight on skilled players who move")):
         m, e = gain(results, name_of(best), name_of(first), seeds, field)
         print(f"{name_of(best)} against {name_of(first)}, {what}: {m:+.4f} +- {e:.4f}")
 
