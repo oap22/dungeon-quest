@@ -22,6 +22,8 @@ internal sealed class TombTrial(Visit visit):Trial(visit),IBossFight
     /// <summary>The long swing cuts a band around him, half this wide on each side.</summary>
     internal const float Band=22,StepWide=25;
     internal const int LastStone=10,Most=2;
+    /// <summary>After so much harm in one opening he pulls away. A fast weapon needs as many openings as a slow one.</summary>
+    const float MostWounds=8;
     /// <summary>How near to a fire the Sunmirror catches its light.</summary>
     internal const float FireReach=40;
     internal static readonly int[] Fires={66,190,290,414};
@@ -99,8 +101,8 @@ internal sealed class TombTrial(Visit visit):Trial(visit),IBossFight
 
     readonly Foe flesh=new(){Below=true};
     int left,last=-1,row;
-    float next,since=2,still,hearts;
-    bool harmed,swinging,west;
+    float next,since=2,still,hearts,limit;
+    bool harmed,swinging,west,hurried;
     FoeMind.Move turn,pause;
     readonly BlowBook blows=new();
 
@@ -289,15 +291,19 @@ internal sealed class TombTrial(Visit visit):Trial(visit),IBossFight
         }
         var way=Seat-Head;float speed=(Now is Turn.Look?90:210)*dt;
         Head=way.Length()<=speed?Seat:Head+Vector2.Normalize(way)*speed;
-        if(Now is Turn.Read or Turn.Bow)Bare(Head+new Vector2(0,Part==1?30:24));
+        if(Now is not (Turn.Read or Turn.Bow))hurried=false;
+        else if(!hurried)Bare(Head+new Vector2(0,Part==1?30:24));
     }
-    void Bare(Vector2 at){flesh.Below=false;flesh.Enemy=Battle.Constrain(at);flesh.Recoil=default;}
+    void Bare(Vector2 at){if(flesh.Below)limit=flesh.Life-MostWounds;flesh.Below=false;flesh.Enemy=Battle.Constrain(at);flesh.Recoil=default;}
     void Shut(){flesh.Below=true;flesh.Poison=0;}
 
     // ---- The traveller's blade
     void Blades()
     {
-        if(Open)Strike(flesh);
+        if(Open){
+            Strike(flesh);
+            if(flesh.Life<=limit && flesh.Life>0){Shut();Time=Math.Min(Time,.3f);hurried=true;}
+        }
         foreach(var one in Court){
             if(!one.Name.Below)Strike(one.Name);
             if(one.Walks)Strike(one.Body,1,5);
