@@ -1,0 +1,52 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.Json.Nodes;
+
+/// <summary>Model files load, sort by strength, and a broken one is refused.</summary>
+static class BrainChecks
+{
+    static void Require(bool ok,string message){if(!ok)throw new Exception("Brain check: "+message);}
+    internal static JsonNode Sample()
+    {
+        JsonNode Level(string name,float hits,Mind net)=>new JsonObject{["Name"]=name,["Fights"]=100,["HitsPerMinute"]=hits,["Error"]=.1f,["Weights"]=net.Write()};
+        var blank=new Mind(EverrootMind.States+EverrootMind.Traits,EverrootMind.Hidden,EverrootMind.Choices);
+        return new JsonObject{["Format"]=1,["Enemy"]="Everroot",["Name"]="Sample",["Kind"]="dense",["About"]="For the checks",
+            ["Inputs"]=blank.Inputs,["Outputs"]=blank.Outputs,["Shape"]=new JsonObject{["Hidden"]=blank.Hidden},
+            ["Levels"]=new JsonArray(Level("Strong",12,EverrootMind.Base),Level("Weak",8,blank))};
+    }
+    internal static void Run()
+    {
+        var file=BrainFile.Read(Sample().ToJsonString());
+        Require(file.Levels.Select(l=>l.Name).SequenceEqual(new[]{"Weak","Strong"}),"levels go from weak to strong");
+        var seen=Enumerable.Range(0,file.Inputs).Select(i=>MathF.Sin(i)).ToArray();
+        var allowed=Enumerable.Repeat(true,file.Outputs).ToArray();
+        var hidden=EverrootMind.Base.Features(seen);
+        Require(file.Levels[1].Brain.Guess(seen,allowed).SequenceEqual(allowed.Select((_,i)=>EverrootMind.Base.Value(hidden,i))),"a file gives the numbers of its net");
+        void Refused(string why,Action<JsonNode> spoil)
+        {
+            var bad=Sample();
+            spoil(bad);
+            bool refused=false;
+            try{BrainFile.Read(bad.ToJsonString());}catch(InvalidDataException){refused=true;}
+            Require(refused,why+" is refused");
+        }
+        Refused("another format",f=>f["Format"]=2);
+        Refused("an unknown kind",f=>f["Kind"]="oracle");
+        Refused("a missing shape",f=>f["Shape"]=new JsonObject());
+        Refused("a wrong size",f=>f["Shape"]["Hidden"]=7);
+        Refused("a file without levels",f=>f["Levels"]=new JsonArray());
+        Refused("broken weights",f=>f["Levels"][0]["Weights"]="not base64!");
+        Refused("weights that are not numbers",f=>f["Levels"][0]["Weights"]=Convert.ToBase64String(BitConverter.GetBytes(float.NaN)));
+        // Every model in the game must load.
+        var folder=new DirectoryInfo(AppContext.BaseDirectory);
+        while(folder!=null && !Directory.Exists(Path.Combine(folder.FullName,"game","chapters")))folder=folder.Parent;
+        string models=Path.Combine(folder.FullName,"game","models");
+        int count=0;
+        if(Directory.Exists(models))foreach(string path in Directory.GetFiles(models,"*.json",SearchOption.AllDirectories)){
+            try{BrainFile.Read(File.ReadAllText(path));count++;}
+            catch(InvalidDataException ex){throw new Exception($"Brain check: {Path.GetFileName(path)}: {ex.Message}");}
+        }
+        Console.WriteLine($"PASS model files load, sort and refuse damage. {count} in the game");
+    }
+}
