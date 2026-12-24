@@ -13,6 +13,8 @@ sealed class WinterShape
     public V[] Hands={new(118,176),new(362,176),new(164,226),new(318,230)};
     /// <summary>How high each real hand is over its place, from 0 to 1.</summary>
     public float[] Lift={.5f,.5f,.4f,.4f};
+    /// <summary>Where a real hand is when it is not over the hand below: her reflection slides first.</summary>
+    public readonly V?[] Real=new V?[4];
     /// <summary>0 stands straight. 1 has bent down to the ice.</summary>
     public float Bend;
     /// <summary>1 while the reflection has just been hurt.</summary>
@@ -213,7 +215,7 @@ public partial class Room
         V[] shoulders={Up(-13,88),Up(13,88),Up(-15,58),Up(15,58)};
         if(snow>.05f)frame.Contact((int)o.X,(int)o.Y+1,34,6,.35f);
         for(int i=3;i>=0;i--){
-            var arm=WinterArm(shoulders[i],her.Hands[i],i,her.Lift[i],i<2?70:46,false);
+            var arm=WinterArm(shoulders[i],her.Real[i] ?? her.Hands[i],i,her.Lift[i],i<2?70:46,false);
             AboveLimb(arm,i<2?8.5f:7,3.2f,snow,i*3+1);
             if(snow>.05f)WinterHand(arm[^1],1.57f+(i%2==0?.3f:-.3f),.5f,false,snow);
         }
@@ -252,6 +254,38 @@ public partial class Room
             if(d<1 && (x+y&1)==0)frame.Tint((int)at.X+x,(int)at.Y+y,Canvas.Ink(d<progress?"ffb754":"3a1420"),d<progress?.5f:.45f);
         }
         for(int i=0;i<170;i++){float a=i*MathF.Tau/170;if(i%10<7||Late(progress))Box((int)MathF.Round(at.X+r*MathF.Cos(a)),(int)MathF.Round(at.Y+r*.7f*MathF.Sin(a)),2,2,Warning(progress));}
+    }
+    /// <summary>The ground of a hand that slides on. It fills from the middle, like the mark of a reach.</summary>
+    void SlideMark(LakeTrial t,LakeTrial.Slip one)
+    {
+        const float r=LakeTrial.SlideWide;
+        float x0=999,y0=999,x1=-999,y1=-999;
+        foreach(var p in one.Path){x0=MathF.Min(x0,p.X);y0=MathF.Min(y0,p.Y);x1=MathF.Max(x1,p.X);y1=MathF.Max(y1,p.Y);}
+        var ink=Canvas.Ink(Warning(one.Progress));
+        for(int y=Math.Max(LakeIce.Shore+1,(int)(y0-r));y<=Math.Min(Arena.Bottom,y1+r);y++)for(int x=Math.Max(Arena.Left,(int)(x0-r));x<=Math.Min(Arena.Right,x1+r);x++){
+            var p=new V(x,y);
+            float d=LakeTrial.Beside(one.Path,p);
+            if(d>=r || !t.Raked(one,p))continue;
+            if(d>r-2.2f){if((x+y)%14<10 || Late(one.Progress))frame.SetPixel(x,y,ink);continue;}
+            if((x+y&1)==0)frame.Tint(x,y,Canvas.Ink(d/r<one.Progress?"ffb754":"3a1420"),d/r<one.Progress?.5f:.45f);
+        }
+    }
+    /// <summary>Four long scratches that the fingers leave behind.</summary>
+    /// <param name="upto">How far the hand has come, from 0 to 1.</param>
+    void Scratches(LakeTrial.Slip one,float upto,float power)
+    {
+        var last=one.Along(0);
+        for(int i=1;i<=180*upto;i++){
+            var p=one.Along(i/180f);var way=p-last;
+            if(way.LengthSquared()<.01f)continue;
+            way=V.Normalize(way);var side=new V(-way.Y,way.X);
+            foreach(int k in new[]{-9,-3,3,9}){
+                var g=p+side*(k+1.2f*MathF.Sin(i*.23f+k));
+                if(g.Y<=LakeIce.Shore)continue;
+                frame.Tint((int)g.X,(int)g.Y+1,Canvas.Ink("050c18"),.7f*power);frame.Tint((int)g.X,(int)g.Y,Canvas.Ink(i%5==0?"a8dcf6":"ffffff"),power);
+            }
+            last=p;
+        }
     }
     /// <summary>Ice that has been broken. It shows nothing that is under it.</summary>
     /// <param name="mend">0 is fresh. 1 has closed again.</param>

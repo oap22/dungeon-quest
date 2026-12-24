@@ -105,7 +105,11 @@ Rules: `TombTrial.cs` in `game/chapters/03/Rules`; the doors and the stones are 
 
 ## Ylvara
 
-Rules: `LakeTrial.cs` in `game/chapters/03/Rules`; the ground is in `LakeIce.cs`. She chooses six things: her next turn, where she aims (at the feet, a step to one side, or a step ahead), how soon the next blow begins, where on the lake she stands (near the player or far away), how long she waits, and how long a blow hangs over ground that is already marked. A hit scores +1, a miss 0. She learns which way a player leaves when the ice shows a strike, and where they look for shelter from the wind. There is always time to reach one shelter.
+Rules: `LakeTrial.cs` in `game/chapters/03/Rules`; the ground is in `LakeIce.cs`. She chooses seven things: her next turn, where she aims (at the feet, a step to one side, or a step ahead), how soon the next blow begins, where on the lake she stands (near the player or far away), how long she waits, and how long a blow hangs over ground that is already marked. A hit scores +1, a miss 0. She learns which way a player leaves when the ice shows a strike, and where they look for shelter from the wind. There is always time to reach one shelter.
+
+Her follow-up is the seventh choice. When the last hand of a turn has missed, it rests, or it slides on under the ice: straight through the traveller, or in a curl that crosses their way. Whoever runs on is caught by the first, and whoever turns aside by the second. The reflection goes first and marks the ground, with a warning as long as that of a reach. One hand slides once, and then she lies open. Broken ice stops the slide, so it is rare in the second part. A slide that hits scores +1, a miss and a rest score 0.
+
+`QUEST_CLIMB=pull` forces each of her answers in turn, and `QUEST_CLIMB=where` shows how long each turn lasts and how often it hits (`checks/YlvaraClimb.cs`). Before the slide no forced answer changed how often she won. The net learned to hit more often in each turn, but it chose slower turns, and the two gains cancelled out.
 
 ## Sir Caelan
 

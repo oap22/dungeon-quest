@@ -38,8 +38,18 @@ public partial class Room
                 // The hand below strikes the ice, and the whole lake answers.
                 if(age<.22f)frame.Glow((int)one.At.X,(int)one.At.Y,54,38,Canvas.Ink("ffffff"),.9f*(1-age/.22f));
             }else{
-                if(t.Part!=2)BrokenIce(one.At,17);
+                if(t.Part!=2 || t.Slide!=null)BrokenIce(one.At,17);
                 if(one.Time>-.35f){var blow=one;nearer.Add(()=>PressBurst(blow.At,-blow.Time));}
+            }
+        }
+        if(t.Slide is {Shown:true} slide){
+            if(!slide.Down){
+                SlideMark(t,slide);
+                float age=slide.Length-slide.Time;
+                Scratches(slide,Math.Min(1,age/SlideBelow),.55f);
+            }else{
+                Scratches(slide,Math.Min(1,-slide.Time/SlideAbove),1);
+                if(slide.Time>-SlideAbove-.12f){var at=slide.Along(-slide.Time/SlideAbove);nearer.Add(()=>PressBurst(at,.05f));}
             }
         }
         Stones(t);
@@ -56,6 +66,8 @@ public partial class Room
         if(t.Now==LakeTrial.Turn.Look)return;
         BossBar(t.LifeLeft,t.Open && (t.Part<3 || t.Felt)?"f6ce60":"9de9ff",visit.Hero.Fight.Foes[0].Flash>0);
     }
+    /// <summary>How long the hand below and the real hand need for the whole way of a slide.</summary>
+    const float SlideBelow=.4f,SlideAbove=.16f;
     /// <summary>Puts her hands where the blows are. A hand that has nothing to do goes back slowly.</summary>
     WinterShape PoseHer(LakeTrial t)
     {
@@ -68,7 +80,15 @@ public partial class Room
             var rest=t.Stand+restingHands[i]+new V(5*MathF.Sin(clock*.8f+i*2),3*MathF.Sin(clock*.6f+i));
             var to=new V(Math.Clamp(rest.X,Arena.Left+14,Arena.Right-14),Math.Clamp(rest.Y,LakeIce.Shore+30,Arena.Bottom-14));
             float lift=i<2?.5f:.4f,speed=260;
+            her.Real[i]=null;
             var one=t.Blows.FindLast(b=>b.Hand==i);
+            if(t.Slide is {} slide && slide.From.Hand==i){
+                // The hand below goes first. The real one lies where it struck, and then it comes after it.
+                her.Hands[i]=slide.Along(slide.Shown?(slide.Length-slide.Time)/SlideBelow:0);
+                her.Real[i]=slide.Along(slide.Down?-slide.Time/SlideAbove:0);
+                her.Lift[i]=0;
+                continue;
+            }
             if(one!=null){
                 to=one.At;speed=900;
                 // The real hand hangs high, and it falls in the last moment.

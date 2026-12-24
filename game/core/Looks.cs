@@ -24,6 +24,7 @@ public partial class Room
     partial void AurenLook(string folder,string[] words);
     partial void NerathLook(string folder,string[] words);
     partial void AzharLook(string folder,string[] words);
+    partial void YlvaraLook(string folder,string[] words);
     partial void BladesLook(string folder,string save);
     partial void BriarLook(string folder,string save);
     partial void LookBelow(string directory,bool film);
@@ -34,6 +35,7 @@ public partial class Room
         if(words[1]=="roster"){visit=Visit.Resume(save);Roster(words[0]);GetTree().Quit();return;}
         if(words[1]=="auren"){AurenLook(words[0],words[2..]);GetTree().Quit();return;}
         if(words[1]=="nerath"){NerathLook(words[0],words[2..]);GetTree().Quit();return;}
+        if(words[1]=="ylvara"){YlvaraLook(words[0],words[2..]);GetTree().Quit();return;}
         if(words[1]=="azhar"){AzharLook(words[0],words[2..]);GetTree().Quit();return;}
         if(words[1]=="hollow"){HollowLook(words[0],words[2..]);GetTree().Quit();return;}
         if(words[1] is "aldren" or "aldrenfilm"){AldrenLook(words[0],save,words[2..]);GetTree().Quit();return;}
