@@ -5,64 +5,129 @@ using System.Numerics;
 // A controller for isolated verification. Only submits ordinary player actions.
 internal static class MillProof
 {
-    internal static void Stag(Visit visit,Action<string> capture=null)
+    /// <summary>Beats Aldren with ordinary steps and swings. Every danger is read from the warnings that the player sees.</summary>
+    internal static void Aldren(Visit visit,Action<string> capture=null)
     {
         var hero=visit.Hero;
         var shrine=visit.Shrine;
-        Vector2 side=default;
-        var seen=new System.Collections.Generic.HashSet<Sanctuary.Move>();
+        var seen=new System.Collections.Generic.HashSet<string>();
+        void Once(string name){if(seen.Add(name))capture?.Invoke(name);}
         int lines=0;
-        for(int i=0;i<9000 && !visit.Transitioning;i++){
+        for(int i=0;i<60*240 && !visit.Transitioning;i++){
             var phase=shrine.Phase;
-            if(seen.Add(phase))capture?.Invoke("stag-"+phase);
+            string moment=phase+"-"+shrine.Part;
+            if(shrine.Line is {Progress:>.6f} line)Once("aldren-"+(line.Open?"false-line":"line")+"-"+shrine.Part);
+            else if(shrine.Dust is {Progress:>.6f})Once("aldren-sweep-warning-"+shrine.Part);
+            else if(shrine.Shadow is {Progress:>.6f})Once("aldren-shadow");
+            else if(phase is not (Sanctuary.Move.Reach or Sanctuary.Move.Sweep or Sanctuary.Move.Pull))Once("aldren-"+moment);
             if(shrine.Ending && visit.CanSave)throw new Exception("Save during farewell");
             if(phase==Sanctuary.Move.Farewell){
-                string speaker=lines==1?"Traveller":"Aldren";
-                if(visit.Speaker!=speaker || visit.Line=="" || lines>=3)throw new Exception($"Farewell dialogue {lines}: {visit.Speaker} / {visit.Line} ({visit.Map})");
+                if(visit.Speaker!="Aldren" || visit.Line=="" || lines>=Sanctuary.Lines)throw new Exception($"Farewell dialogue {lines}: {visit.Speaker} / {visit.Line} ({visit.Map})");
                 capture?.Invoke("farewell-"+lines);
                 lines++;
                 visit.Step(1f/60,Vector2.Zero,true);
                 continue;
             }
             if(phase==Sanctuary.Move.Quiet){
-                if(lines!=3 || !seen.Contains(Sanctuary.Move.Release))throw new Exception("Skipped farewell");
+                if(lines!=Sanctuary.Lines || !seen.Contains("aldren-Release-3"))throw new Exception("Skipped farewell");
                 return;
             }
-            if(phase==Sanctuary.Move.Bow && shrine.Time is >1.49f and <=1.507f)capture?.Invoke("kneel");
-            if(phase==Sanctuary.Move.Release && shrine.Time is >2.39f and <=2.407f)capture?.Invoke("spring-dissolve");
-            if(phase==Sanctuary.Move.Release && shrine.Time is >1.59f and <=1.607f)capture?.Invoke("spring-light");
-            if(phase==Sanctuary.Move.Thorns && shrine.Time is >.89f and <=.907f)capture?.Invoke("root-spikes");
-            if(shrine.Dust is >.49f and <=.507f)capture?.Invoke("shockwave");
-            var d=shrine.Stag.Enemy-hero.Feet;
-            var aim=d.Length()>0?Vector2.Normalize(d):Vector2.UnitY;
-            bool block=hero.Fight.Shot is {Reflected:false} b && Vector2.Distance(b.Position,hero.Feet)<48;
-            bool swing=shrine.Vulnerable && d.Length()<39 && hero.SwingTime==0 && !block;
-            if(phase==Sanctuary.Move.Scrape && shrine.Time>.45f){
-                side=new Vector2(-shrine.Direction.Y,shrine.Direction.X);
-                if(Vector2.Dot(side,new Vector2(240,153)-hero.Feet)<0)side=-side;
-            }
-            var move=phase switch{
-                Sanctuary.Move.Scrape when shrine.Time<.45f => side,
-                Sanctuary.Move.Charge when Math.Abs(Vector2.Dot(d,side))<42 => side,
-                Sanctuary.Move.Rear when d.Length()<72 => Vector2.Normalize(new Vector2(240,153)-hero.Feet),
-                Sanctuary.Move.Ripple when Vector2.Distance(hero.Feet,shrine.Target)<43 =>
-                    Vector2.Normalize(new Vector2(241,152)-hero.Feet),
-                _ when shrine.Vulnerable && d.Length()>30 => aim,
-                _ => Vector2.Zero
-            };
-            if(block)aim=-hero.Fight.Shot.Direction;
-            if(hero.Feet.Y>215 && move.Y>0)move.Y=0;
-            visit.Step(1f/60,move,false,0,swing,swing||block,aim);
+            var (move,swing,aim)=Answer(shrine,hero);
+            visit.Step(1f/60,move,false,0,swing,false,aim);
         }
-        throw new Exception($"Aldren failed {shrine.Phase} {shrine.Stag.Life} {shrine.Stag.Enemy} hero {hero.Feet} deaths {visit.Progress.Deaths}");
+        throw new Exception($"Aldren failed {shrine.Phase} part {shrine.Part} hero {hero.Feet} deaths {visit.Progress.Deaths}");
+    }
+    /// <summary>What a careful player does now. It uses only what is drawn.</summary>
+    internal static (Vector2 Move,bool Swing,Vector2 Aim) Answer(Sanctuary shrine,StreetRun hero)
+    {
+        var feet=hero.Feet;
+        if(shrine.Line is {} line){
+            // A line with open fingers is a lie: wait.
+            if(line.Open)return default;
+            var along=Vector2.Normalize(line.To-line.From);
+            var side=new Vector2(-along.Y,along.X);
+            float off=Vector2.Dot(feet-line.From,side);
+            if(line.Progress<.7f || Math.Abs(off)>line.HalfWidth+8)return default;
+            float way=Math.Abs(off)>.5f?Math.Sign(off):Vector2.Dot(side,new Vector2(240,170)-feet)<0?-1:1;
+            if(Math.Abs(off)<=.5f && Sanctuary.Floor(feet+side*way*24)!=feet+side*way*24)way=-way;
+            return (side*way,false,default);
+        }
+        if(shrine.Dust is {} dust){
+            float back=(feet.X-dust.X0)*dust.Way,on=(dust.X1-feet.X)*dust.Way;
+            if(back<-8 || on<-8)return default;
+            int way=back<on?-dust.Way:dust.Way;
+            // A pillar in the way: pass below or above it.
+            var step=new Vector2(way,0);
+            foreach(var post in Sanctuary.Pillars)if(Math.Abs(post.Y-feet.Y)<20 && (post.X-feet.X)*way is >0 and <30)step.Y=feet.Y>=post.Y?1:-1;
+            return (Vector2.Normalize(step),false,default);
+        }
+        if(shrine.Shadow is {} shade){
+            var away=feet-shade.Center;
+            return new Vector2(away.X,away.Y/Sanctuary.Shade.Flat).Length()>shade.Radius+6?default:
+                (Vector2.Normalize(new Vector2(240,170)-feet+(away.LengthSquared()>1?away:Vector2.UnitY)),false,default);
+        }
+        if(!shrine.Vulnerable)return Vector2.Distance(feet,new(240,178))>12 && shrine.Phase is Sanctuary.Move.Rest or Sanctuary.Move.Break or Sanctuary.Move.Crack
+            ?(Vector2.Normalize(new Vector2(240,178)-feet),false,default):default;
+        var target=hero.Fight.Foes.Where(f=>f.Life>0 && !f.Below).MinBy(f=>Vector2.DistanceSquared(f.Enemy,feet));
+        if(target==null)return default;
+        var d=target.Enemy-feet;
+        var aim=d.Length()>0?Vector2.Normalize(d):Vector2.UnitY;
+        // Without a shield the hero faces the way of the last step.
+        var go=d.Length()>32 || !Encounter.InArc(d,hero.Facing,.8f)?aim:Vector2.Zero;
+        // The other forearm is on the far side of the body: walk round the front.
+        if(shrine.Phase==Sanctuary.Move.Hold && Math.Abs(d.X)>24)go=feet.Y<124?Vector2.UnitY:new(Math.Sign(d.X),0);
+        // Walk round a pillar that stands between.
+        for(int i=0;i<4;i++)if(!shrine.Fallen[i] && go!=Vector2.Zero){
+            var post=Sanctuary.Pillars[i]-feet;
+            if(post.Length()<24 && Vector2.Dot(post,go)>0){
+                var round=Vector2.Normalize(new Vector2(-post.Y,post.X));
+                go=Vector2.Dot(round,go)<0?-round:round;
+            }
+        }
+        return (go,d.Length()<44 && hero.SwingTime==0,aim);
+    }
+
+    /// <summary>Whether a blow that is on its way could land on this spot.</summary>
+    static bool Threatened(Visit visit,Vector2 spot)
+    {
+        if(visit.Folk is {} folk)foreach(var one in folk.Band){
+            if(one.Body.Life<=0)continue;
+            if(one.Kind=="Corn Doll"){
+                if(folk.Joined && folk.RingSize<48 && Vector2.Distance(spot,folk.Ring)<34)return true;
+                continue;
+            }
+            if(!one.Warning && !one.Striking || one.Warning && one.Ready<.45f)continue;
+            var gap=spot-one.Body.Enemy;
+            float far=gap.Length(),along=Vector2.Dot(gap,one.Aim),off=Math.Abs(gap.X*one.Aim.Y-gap.Y*one.Aim.X);
+            if(one.Kind switch{
+                "Strawman"=>far<MillFolk.ArmReach+5 && along>far*.45f,
+                "Neighbour"=>along>-14 && along<MillFolk.LongArm+8 && off<MillFolk.ArmWidth+7,
+                "Plough Horse"=>along>-20 && off<34,
+                _=>far>MillFolk.ScytheNear-3 && far<MillFolk.ScytheFar+7
+            })return true;
+        }
+        if(visit.Map==Visit.Place.Mill && visit.Mill.Room==4 && visit.Copy is {} copy && copy.Body.Life>0 && (copy.Warning || copy.Striking)){
+            var gap=spot-copy.Body.Enemy;
+            return gap.Length()<Mimic.Reach+5 && Vector2.Dot(gap,copy.Aim)>gap.Length()*.45f;
+        }
+        return false;
+    }
+    static Vector2 Escape(Visit visit,Vector2 aim)
+    {
+        var from=visit.Hero.Feet;
+        for(int far=12;far<=72;far+=12)for(int i=0;i<16;i++){
+            float a=MathF.Atan2(-aim.Y,-aim.X)+(i%2==0?1:-1)*((i+1)/2)*MathF.PI/8;
+            var way=new Vector2(MathF.Cos(a),MathF.Sin(a));
+            var to=from+way*far;
+            if(!Threatened(visit,to) && visit.Hero.CanStand(to) && visit.Hero.Fight.Clear(from+way*4,from))return way;
+        }
+        return -aim;
     }
 
     internal static void Fight(Visit visit)
     {
         int room=visit.Mill.Room;
         var hero=visit.Hero;
-        Vector2 dodge=default;
-        int escape=0;
         for(int i=0;i<7200;i++){
             if(visit.Transitioning || visit.Mill.Room!=room)break;
             var battle=hero.Fight;
@@ -70,20 +135,12 @@ internal static class MillProof
             var target=battle.Foes.Where(f=>f.Life>0).MinBy(f=>Vector2.DistanceSquared(hero.Feet,f.Enemy));
             var delta=target.Enemy-hero.Feet;
             var aim=delta.LengthSquared()>0?Vector2.Normalize(delta):Vector2.UnitX;
-            if(room==4 && visit.Map==Visit.Place.Mill){
-                var threat=battle.Foes.FirstOrDefault(f=>f.Life>0 && f.Attack is >2.04f and <2.45f && Vector2.Distance(f.Enemy,hero.Feet)<105);
-                if(threat!=null && escape<=0){
-                    var line=Vector2.Normalize(threat.Enemy-hero.Feet);
-                    dodge=new Vector2(-line.Y,line.X);
-                    if(Vector2.Dot(dodge,new Vector2(240,153)-hero.Feet)<0)dodge=-dodge;
-                    escape=39;
-                }
-                if(escape-->0){
-                    visit.Step(1f/60,dodge,false);
-                    continue;
-                }
+            bool road=visit.Folk!=null || room==4 && visit.Map==Visit.Place.Mill;
+            if(road && Threatened(visit,hero.Feet)){
+                visit.Step(1f/60,Escape(visit,aim),false);
+                continue;
             }
-            bool danger=room!=4 && !battle.Gallery && battle.Foes.Any(f=>f.Life>0 && f.Attack>Encounter.Recovery &&
+            bool danger=!road && !battle.Gallery && battle.Foes.Any(f=>f.Life>0 && f.Attack>Encounter.Recovery &&
                 f.Attack<Encounter.Recovery+.29f && Vector2.Distance(f.Enemy,hero.Feet)<50);
             bool block=battle.Shot is {Reflected:false} b && Vector2.Distance(b.Position,hero.Feet)<42;
             if(block)aim=-battle.Shot.Direction;

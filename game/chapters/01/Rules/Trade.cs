@@ -23,7 +23,7 @@ public sealed partial class Visit
     }
     void OfferTrade()
     {
-        Say("Oswin","Corben made these too. They have the same mark as the rusty ones.");
+        Say("Oswin","The miller made these too. They have the same mark as the rusty ones.");
         Say("Oswin","This sword hits twice as hard. The shield stops almost everything.");
         pages.Enqueue(()=>{Trade();Advance();});
     }

@@ -33,7 +33,7 @@ The Everroot's hall follows the same rules in [CrownHall.cs](../../game/chapters
 
 Owen settled the regular enemies one by one, and those designs win over the rules above. This pass draws the 25 that already have a place in the game. Their fights did not change.
 
-- Mill road and mill: [Strawman](../../game/chapters/01/Strawman.cs), [Gloamwing](../../game/chapters/01/HuskWing.cs), [Rootling](../../game/chapters/01/Visitor.cs)
+- Mill road and mill: [Strawman](../../game/chapters/01/Strawman.cs), [Gloamwing](../../game/chapters/01/HuskWing.cs), [Rootling](../../game/chapters/01/Visitor.cs), [Mower, Corn Doll, Plough Horse and Neighbour](../../game/chapters/01/HarvestFolk.cs)
 - Weald: [Briarwolf, Sporecap, Spitter, Archer](../../game/chapters/02/WoodCopies.cs)
 - Peaks: [Slime, Hollow Star, Star Eye](../../game/chapters/02/MineStars.cs) and the Miner. The code still calls the last two stars Beetle and Bat.
 - Chapter III: [coast](../../game/chapters/03/CoastFolk.cs), [desert](../../game/chapters/03/ExpanseFolk.cs), [north](../../game/chapters/03/ReachFolk.cs)

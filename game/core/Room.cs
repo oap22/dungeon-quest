@@ -148,7 +148,7 @@ public partial class Room : SatchelScreen
         clock+=dt;
         morningClock=visit.Progress.Farewell==5?morningClock+dt:0;
         if(playtest==null)Checkpoint(dt);
-        Score();Weather(dt);
+        Score();Weather(dt);Knocking();
         Render(); screen.Update(frame.Image);
     }
     void StepPlayer(float dt,V move,V aim)

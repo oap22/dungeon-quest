@@ -68,11 +68,12 @@ public partial class Room
             breath=v.Phase==FirstFight.Move.Black?1:v.Fighting?Math.Clamp(1.1f-v.Fought/9,.18f,1):v.Phase==FirstFight.Move.Still?.18f:0;
             // The rain stops at once, in the middle of a drop.
             if(!v.Raining)rainLevel=breathLevel=0;
-        }else if(visit.Map==Visit.Place.Road)rain=.34f+.66f*visit.Gloom;
+        }else if(visit.Map==Visit.Place.Road && !visit.Restored)rain=.34f+.66f*visit.Gloom;
         else if(visit.Starving && visit.Map is (Visit.Place.Bridge or Visit.Place.Green))rain=.24f;
         rainLevel=Toward(rainLevel,rain,dt*.8f);
         breathLevel=Toward(breathLevel,breath,dt*1.2f);
         Play(ref rainVoice,rainLevel,RainLoop,"Rain");
+        Rustle(dt);
         Play(ref breathVoice,breathLevel,BreathLoop,"Effects");
     }
     void Play(ref AudioStreamPlayer voice,float level,Func<AudioStreamWav> make,string bus)

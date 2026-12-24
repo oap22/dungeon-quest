@@ -33,9 +33,11 @@ In the Journal, open a row and scroll with the mouse wheel, the arrows or the D-
 
 Save between scenes. Load Game offers three manual saves, quicksave, area checkpoints and autosave. New Game replaces the autosave after arrival and replaces each checkpoint when you enter its area. The first write over an original Chapter One slot keeps a .v1.bak copy alongside it. Older builds cannot load campaign v2 saves. Practice saves are separate.
 
-## Playtest the Everroot
+## Playtest a guardian
 
-Run `./Playtest.command` to fight the Everroot again and again. It remembers you between fights. Add `late` for the harder fight or `fresh` to make it forget. Your story saves are not touched. Notes on each fight are in `.local/playtest/fights.txt`.
+Run `./Playtest.command` to fight the Everroot again and again. Add `late` for the harder fight. Run `./Playtest.command aldren` for the man at the door in the mill. Add `door` to start at his second part or `hold` for the third.
+
+A guardian remembers you between fights. Add `fresh` to make it forget. Your story saves are not touched. Notes on each fight are in `fights.txt` in `.local/playtest` or `.local/playtest-aldren`.
 
 ## Developer checks
 

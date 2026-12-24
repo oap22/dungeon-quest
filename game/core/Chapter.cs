@@ -90,7 +90,8 @@ public partial class Room
             int beat=(int)(clock*3f)%7;
             Box(341+beat*3,100+beat%2,2,1,beat%2==0?"d6ffb1":"83d48b");
         }
-        Person(visit.Map switch {Visit.Place.Store=>"Oswin",Visit.Place.Bakery=>"Nella",_=>"Mari"},actor,x,y+5);
+        if(visit.Map==Visit.Place.Bakery && visit.BakerLost)Apron(241,84);
+        else Person(visit.Map switch {Visit.Place.Store=>"Oswin",Visit.Place.Bakery=>"Nella",_=>"Mari"},actor,x,y+5);
         Part(x-26,y,52,20,x-26,y);
         if(visit.HandingBread){
             // Slide the first loaf onto the clear counter in front of Nella.
@@ -109,7 +110,7 @@ public partial class Room
         if(target=="Ember Lantern" && LanternWait()>=0 && visit.Hero.Fight is {Cleared:false} && !saveError)return;
         if(target=="" && !push && !saveError)return;
         string hint=saveError?"Unable to save progress":push?WalkName+"    Push":(target switch {
-            "Mill road"=>"Path", "Stranger"=>"???", "Door"=>"Door", _=>target
+            "Mill road"=>"Path", "Stranger"=>"???", "Door"=>"Door", "Blue door" when visit.HouseLost=>"Garden", _=>target
         });
         Prompt(hint,Foot(249),!saveError && !push);
     }
