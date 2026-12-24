@@ -15,6 +15,7 @@ static partial class Bestiary
         Add("Bloom",84,76,14,(c,p)=>Root(c,p,true));
         Add("Toadstool",80,76,15,Cap);
         Add("Slime",92,68,19,Galaxy);
+        Add("Small Slime",92,68,12,(c,p)=>{c.Scale=.6f;Galaxy(c,p);});
         Add("Ember Slime",80,64,19,Slime);
         Add("Bat",96,92,8,StarEye,42);
         Add("Beetle",88,72,14,HollowStar);
@@ -276,11 +277,11 @@ public partial class Room
 {
     void RiverCreature(Foe foe,string species,RiverTrial t)
     {
-        bool ranged=species is "Archer" or "Spitter" or "Miner";
+        bool ranged=species is "Archer" or "Spitter";
         float ready=foe.Attack>1.65f?(2.4f-foe.Attack)/.75f+.01f:0;
         float hit=foe.Attack is >1.15f and <=1.65f?ranged?(foe.Attack-1.15f)*2:1:0;
         int side=foe.Enemy.X<=visit.Feet.X?1:-1;
-        int lift=species=="Bat"?ready>0?14:hit>0?4:10:0;
+        const int lift=0;
         int me=Array.IndexOf(visit.Hero.Fight.Foes,foe);
         string body=species;
         if(species=="Archer"){

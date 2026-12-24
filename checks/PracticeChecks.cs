@@ -109,7 +109,7 @@ static class PracticeChecks
         foreach(var foe in small)foreach(bool own in new[]{true,false}){
             var stub=new WitChecks.Stub(Wit.West);
             var setup=PracticeRoom.Against(new(),foe);
-            var v=Visit.PracticeAt(setup,foe,new(stub,false,false,null,own?foe.Net.Name:"Nobody"),null);
+            var v=Visit.PracticeAt(setup,foe,new(stub,false,false){Kind=own?foe.Net.Name:"Nobody"},null);
             // It walks about unhurt and swings now and then, so that every kind gets to choose.
             for(int i=0;i<60*40 && !v.PracticeWon && !(own && stub.Asked>0);i++){
                 v.Hero.ChangeHealth(9);
