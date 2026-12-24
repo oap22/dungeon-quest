@@ -16,12 +16,20 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     /// <summary>Two younger kings never strike closer together than this.</summary>
     internal const float Apart=1;
     const float BeamApart=.85f;
+    /// <summary>The light that he takes back. Its warning is longer than that of the first one, and it always ends in an opening.
+    /// That opening is an extra one, so it lets fewer wounds through than the others.</summary>
+    internal const float BackWarn=1.5f,BackSet=.85f,BackWait=.35f,StrokeApart=1,LostSeconds=3,LostWounds=3;
+    /// <summary>How far the light swings, in radians. The first stroke ends past the traveller, so the short way out is back over the old line.
+    /// Who already ran farther than LongestWay from that line gets a short way out ahead of the light. Lengths are in room pixels.</summary>
+    internal const float LeastSwing=.42f,MostSwing=1.25f,OtherSwing=1.2f,FarPast=60,NearPast=36,LongestWay=50;
     const float HoldStep=.3f,StepLead=24;
     internal const float PaySeconds=2.8f,SeekSeconds=3,TurnSeconds=1.8f,ClingSeconds=4.2f,ForgetSeconds=3.8f,StepSeconds=1.7f,CalmTime=3,MeadowSeconds=12;
     internal const float CrashWide=34,StepWide=12,FallWide=40,Flat=.74f;
     const float Glide=165;
     /// <summary>After so much harm in one opening he pulls his robe shut. A fast weapon needs as many openings as a slow one.</summary>
     const float MostWounds=6;
+    /// <summary>What a full opening costs him when he judges an attack, in blows that hit. Without it he only counts blows, and he gives his life away for them.</summary>
+    const float OpeningCost=.15f;
 
     internal enum Turn { Stranger, Wake, Rest, Go, Pay, Seek, Strike, Tip, Turning, Cling, Meadow, Ages, Forget, Child, Quiet }
     internal Turn Now {get;private set;}
@@ -44,7 +52,7 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     /// <summary>The floor that they stand on: 0 as it was built, 1 a side wall, 2 the ceiling.</summary>
     internal int Floor {get;private set;}
 
-    internal enum What { Blow, Beam, Chair, Crash, Step, Fall }
+    internal enum What { Blow, Beam, Chair, Crash, Step, Fall, Back }
     /// <summary>One blow with its marked ground.</summary>
     internal sealed class Mark
     {
@@ -54,6 +62,13 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
         /// <summary>The younger king who strikes, or -1.</summary>
         internal int By=-1;
         internal FoeMind.Move Aim,First,Hold;
+        /// <summary>His choice to take a missed light back. Only the last stroke carries it, and nothing follows on that one.</summary>
+        internal FoeMind.Move Again;
+        /// <summary>For the light that swings: from Way to this angle. Above 0 it turns clockwise on the screen.</summary>
+        internal float Swing;
+        /// <summary>The light has swung once, and this is the way back, over the other side of the old line.</summary>
+        internal Mark Before;
+        internal bool Hit;
         internal bool Shown=>Time<=Length;
         internal bool Down=>Time<=0;
         internal float Progress=>Time>Set?.75f*(Length-Time)/Math.Max(.01f,Length-Set):.75f+.25f*(1-Math.Max(0,Time)/Math.Max(.01f,Set));
@@ -67,6 +82,9 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
                 case What.Fall:return Round(FallWide);
                 case What.Beam:return MemoryRoom.InBeam(p,At,Way);
                 case What.Crash:return p.X>Arena.Right-CrashWide;
+                case What.Back:
+                    float turned=Bearing(Way,d)*MathF.Sign(Swing);
+                    return turned>=0 && turned<=MathF.Abs(Swing);
                 default:
                     float along=Vector2.Dot(d,Way);
                     return along>-8 && along<Long+10 && MathF.Abs(d.X*Way.Y-d.Y*Way.X)<StepWide;
@@ -103,6 +121,8 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     internal bool Moving {get;private set;}
     internal bool Open=>!flesh.Below;
     internal bool Hurt=>flesh.Flash>0;
+    /// <summary>He has taken all the wounds that this opening lets through.</summary>
+    internal bool Spent=>flesh.Life<=limit;
     /// <summary>Where his hand is when the light comes out of it.</summary>
     internal Vector2 Hand=>At+new Vector2(44*Side,-34);
     /// <summary>Seconds that he still stands and thinks. He got something back.</summary>
@@ -113,6 +133,8 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     readonly Foe flesh=new(){Below=true};
     int last=-1,row;
     float since=2,limit,beat,lowSide;
+    /// <summary>Blows that hit in this attack, and his life when it began.</summary>
+    int struck;float whole;
     bool harmed,swinging,paidLast;
     Vector2 goal,stood;Turn then;float thenTime;
     FoeMind.Move turn,pause,place;
@@ -122,11 +144,12 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     float Roll(){dice^=dice<<13;dice^=dice>>17;dice^=dice<<5;return dice/(float)uint.MaxValue;}
 
     // ---- The mind
-    internal const int HeadTurn=0,HeadLead=1,HeadPlace=2,HeadFirst=3,HeadPause=4,HeadHold=5;
+    internal const int HeadTurn=0,HeadLead=1,HeadPlace=2,HeadFirst=3,HeadPause=4,HeadHold=5,HeadAgain=6;
     /// <summary>Turn: all four, of which each part allows some. Lead: at the feet, or a step to one side or the other.
     /// Place: chairs fall round the traveller, between the two of them, or where the traveller is going.
-    /// First: which of the younger kings strikes first. Pause: how long he waits. Hold: how long a blow hangs over ground that no longer moves.</summary>
-    internal static readonly MindPlan Plan=new("Auren","auren",12,("Turn",4),("Lead",3),("Place",3),("First",2),("Pause",3),("Hold",3));
+    /// First: which of the younger kings strikes first. Pause: how long he waits. Hold: how long a blow hangs over ground that no longer moves.
+    /// Again: when the last light of an attack misses, he lets it go, or he takes it back. Then it swings to where the traveller went, once, or there and back.</summary>
+    internal static readonly MindPlan Plan=new("Auren","auren",12,("Turn",4),("Lead",3),("Place",3),("First",2),("Pause",3),("Hold",3),("Again",3));
     static readonly string[] turns={"Great Blow","Hand of Light","Falling Chairs","The Turn"};
     static readonly int[][] offers={new[]{0,1},new[]{1,2,3},new[]{0,1}};
     public FoeMind Mind {get;private set;}
@@ -255,8 +278,11 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
                 if(Time<=0){Shut();EndTurn();}
                 break;
             case Turn.Strike:
-                if(!Marks.Exists(m=>m.Kind==What.Beam && !m.Down))Face(Eye);
-                if(Marks.TrueForAll(m=>m.Down))EndTurn();
+                if(!Marks.Exists(m=>m.Kind is What.Beam or What.Back && !m.Down))Face(Eye);
+                if(!Marks.TrueForAll(m=>m.Down))break;
+                // It cost him the last moment. He stands there, and he does not know what he was doing.
+                if(Marks.Exists(m=>m.Kind==What.Back)){Bare(LostWounds);Begin(Turn.Forget,LostSeconds);}
+                else EndTurn();
                 break;
             case Turn.Tip:
                 if(Picture>=0)Burn[Picture]=Math.Min(.99f,Progress);
@@ -291,7 +317,7 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     }
 
     // ---- The traveller's blade
-    void Bare(){if(flesh.Below)limit=flesh.Life-MostWounds;flesh.Below=false;flesh.Enemy=At;flesh.Recoil=default;}
+    void Bare(float most=MostWounds){if(flesh.Below)limit=flesh.Life-most;flesh.Below=false;flesh.Enemy=At;flesh.Recoil=default;}
     void Shut(){flesh.Below=true;flesh.Poison=0;}
     void Blades()
     {
@@ -319,7 +345,7 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
             return;
         }
         flesh.Life=Math.Max(flesh.Life,floors[Part]);
-        if(flesh.Life>floors[Part] || Now is not (Turn.Rest or Turn.Cling or Turn.Seek) || Calm>0 || Marks.Any(m=>!m.Down))return;
+        if(flesh.Life>floors[Part] || Now is not (Turn.Rest or Turn.Cling or Turn.Seek or Turn.Forget) || Calm>0 || Marks.Any(m=>!m.Down))return;
         Shut();Drop();
         Enter(Part+1);
         if(Part==2){
@@ -338,7 +364,7 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     {
         // Nobody is there to attack.
         if(Battle.Unseen)return;
-        harmed=false;
+        harmed=false;struck=0;whole=flesh.Life;
         var mine=offers[Part-1];
         bool Mine(int pick)=>Array.IndexOf(mine,pick)>=0 && !Battle.Banned(turns[pick]);
         static bool Gives(int pick)=>pick is 0 or 3;
@@ -368,7 +394,7 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     void EndTurn()
     {
         Picture=-1;
-        Mind.Result(turn,harmed?1:0);
+        Mind.Result(turn,struck-OpeningCost*Math.Max(0,whole-flesh.Life)/MostWounds);
         Mind.Result(place,harmed?1:0);
         // The wait before an attack is judged by that attack.
         Mind.Result(pause,harmed?1:0);
@@ -396,7 +422,7 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
         if(Picture>=0 && Burn[Picture]>0)Burn[Picture]=1;
         Picture=-1;
     }
-    void Forget(Mark one){Mind.Result(one.Aim,0);Mind.Result(one.First,0);Mind.Result(one.Hold,0);}
+    void Forget(Mark one){Mind.Result(one.Aim,0);Mind.Result(one.First,0);Mind.Result(one.Hold,0);Mind.Result(one.Again,0);}
 
     // ---- He pays
     /// <summary>He goes to a picture. If it is white, he looks for something that is not there.</summary>
@@ -423,6 +449,24 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
             wait+=Marks[^1].Length-BeamWarn+BeamApart;
         }
     }
+
+    /// <summary>The last light of an attack missed. He can pay with the moment itself: the light has not gone out, and it swings
+    /// to the side where the traveller went. The way out is back over the line that has already burned. It may swing back over the other side too.</summary>
+    void TakeBack(Mark missed)
+    {
+        if(Now!=Turn.Strike || Battle.Unseen || Battle.Banned(turns[1]) || !Marks.TrueForAll(m=>m.Down))return;
+        var again=Mind.Choose(HeadAgain);
+        if(again.Pick==0){Mind.Result(again,0);return;}
+        var one=new Mark{Kind=What.Back,At=missed.At,Way=missed.Way};
+        Add(one,BackWarn,BackSet,BackWait);
+        if(again.Pick==1){one.Again=again;return;}
+        // Like a lamp on its chain. The second ground shows when the first one already stands still, and it never moves.
+        var two=new Mark{Kind=What.Back,At=missed.At,Way=missed.Way,Before=one,Again=again,Time=one.Time+StrokeApart,Length=BackWarn,Set=BackWarn};
+        Aim(two);
+        Marks.Add(two);
+    }
+    /// <summary>The angle from one way to another, in radians. Above 0 is clockwise on the screen.</summary>
+    internal static float Bearing(Vector2 from,Vector2 to)=>MathF.Atan2(from.X*to.Y-from.Y*to.X,Vector2.Dot(from,to));
 
     // ---- The castle turns
     void Tip()
@@ -539,6 +583,13 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
         switch(one.Kind){
             case What.Blow:one.At=Battle.Constrain(to);break;
             case What.Beam:one.At=from;one.Way=Unit(to-from);break;
+            case What.Back:
+                if(one.Before!=null){one.Swing=-MathF.Sign(one.Before.Swing)*OtherSwing;break;}
+                // The light starts where it was, and it follows the traveller to either side until it stands still.
+                float at=Bearing(one.Way,Eye-one.At);
+                float range=Math.Max(30,Vector2.Distance(Eye,one.At)),walk=MathF.Abs(at)<MathF.PI/2?range*MathF.Sin(MathF.Abs(at)):float.MaxValue;
+                one.Swing=(at<0?-1:1)*Math.Clamp(MathF.Abs(at)+(walk<=LongestWay?FarPast:NearPast)/range,LeastSwing,MostSwing);
+                break;
             case What.Fall:
                 var d=to-from;
                 one.At=Battle.Constrain(d.Length()>150?from+Vector2.Normalize(d)*150:to);
@@ -556,16 +607,17 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
         foreach(var one in Marks.ToArray()){
             bool down=one.Down;
             one.Time-=dt;
-            if(one.Time>one.Set && one.Kind is not (What.Crash or What.Chair))Aim(one);
+            if(one.Before is {Down:false} || one.Time>one.Set && one.Kind is not (What.Crash or What.Chair))Aim(one);
             if(down || !one.Down)continue;
-            bool hit=one.Covers(hero.Feet);
-            if(hit){Hit(one.Kind is What.Blow or What.Fall or What.Chair?one.At:one.Kind==What.Crash?hero.Feet+new Vector2(20,0):one.At);harmed=true;}
+            bool hit=one.Hit=one.Covers(hero.Feet);
+            if(hit){Hit(one.Kind is What.Blow or What.Fall or What.Chair?one.At:one.Kind==What.Crash?hero.Feet+new Vector2(20,0):one.At);harmed=true;struck++;}
             if(one.Aim!=null){
                 var way=Unit(one.At-At);
                 float side=one.Kind is What.Beam or What.Step?(hero.Feet-one.At).X*-one.Way.Y+(hero.Feet-one.At).Y*one.Way.X:Vector2.Dot(hero.Feet-one.At,new(-way.Y,way.X));
                 if(MathF.Abs(side)>8)Mind.Note(Habit.StepSide,side/30);
             }
-            Mind.Result(one.Aim,hit?1:0);Mind.Result(one.First,hit?1:0);Mind.Result(one.Hold,hit?1:0);
+            Mind.Result(one.Aim,hit?1:0);Mind.Result(one.First,hit?1:0);Mind.Result(one.Hold,hit?1:0);Mind.Result(one.Again,hit || one.Before is {Hit:true}?1:0);
+            if(one.Kind==What.Beam && !hit)TakeBack(one);
             if(one.By<0)continue;
             var a=Ages[one.By];
             a.Rest=1.1f;
