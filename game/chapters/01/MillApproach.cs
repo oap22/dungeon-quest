@@ -147,6 +147,12 @@ partial class Mill
         Stone(402,184,15);Stone(420,190,12);Barrel(384,172);
         Sack(352,172,1);Sack(366,174,0);if(free){Sack(359,167,0);Sack(230,172,0);Sack(243,173,1);}
         Barrel(196,174);
+        // Wheat has grown up the steps and presses on the door.
+        if(!free)for(int y=170;y<=188;y+=4)for(int x=252+Room.Hash(y,6)%4;x<326;x+=4){
+            int s=Room.Hash(x,y),off=287-x;
+            if(Math.Abs(off)<9)continue;
+            Room.Stalk(g,x,y,34+s%9,Math.Clamp(off*.7f,-20,20),s,.12f);
+        }
     }
 
     // Thorned roots pin the wheel. Each one is a path from a bank across the rim.
