@@ -6,6 +6,8 @@ public sealed partial class Visit
     static partial void RegisterSecond()
     {
         HollowTrial.Plan.Register("Sylvaran");
+        // The wooden copies share one shape of net. They keep no Grudge, only the habits of the traveller.
+        foreach(string copy in new[]{"Briarwolf","Rootling","Archer","Sporecap","Spitter"})PracticeRoom.Learners.Add(copy,new(copy,Wit.Inputs,Wit.Outputs,1));
         country.Add("crossroads",new(2,"Trade Road","mossroad","pass",South:"home"));
         country.Add("mossroad",new(2,"Mossroad","elderhollow","crossroads",Blind:"N"));
         country.Add("elderhollow",new(2,"Elderhollow",East:"mossroad",North:"deepwood",Settlement:true));

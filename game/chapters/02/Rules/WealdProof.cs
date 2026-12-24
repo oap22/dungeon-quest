@@ -133,13 +133,13 @@ public sealed partial class Visit
     static void CheckHaunts(Func<string,Vector2,string[],Visit> at,Action<bool,string> need)
     {
         foreach(var (area,spot) in new[]{("mossroad",new Vector2(250,260)),("deepwood",new Vector2(410,170))}){
-            // Standing still among them costs hearts, but never more than half a heart at once.
+            // Swinging on one spot costs hearts, but never more than half a heart at once. A rootling only swings back.
             var idle=at(area,spot,Array.Empty<string>());
             idle.EnterPatrol();
             need(idle.Band is WealdBand,"no pack in "+area);
             float last=idle.Hero.Hearts;
             for(int i=0;i<1500 && idle.Progress.Area==area && idle.Hero.Hearts>1;i++){
-                idle.Step(1f/60,default,false);
+                idle.Step(1f/60,default,false,attack:i%50==0);
                 need(last-idle.Hero.Hearts<=.5f,"hard bite in "+area);
                 last=idle.Hero.Hearts;
                 foreach(var one in ((WealdBand)idle.Band).Wilds.Pack)need(one.Body.Life<=0 || idle.Current.Open(one.Body.Enemy),one.Kind+" left the road");

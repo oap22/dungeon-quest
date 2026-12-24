@@ -27,6 +27,10 @@ if(Environment.GetEnvironmentVariable("QUEST_START") is {Length:>0} save){
     return;
 }
 if(Environment.GetEnvironmentVariable("QUEST_ONLY")=="hollow"){HollowChecks.Run();return;}
+if(Environment.GetEnvironmentVariable("QUEST_FOES") is string foes){
+    FoeSchool.Train(foes,Environment.GetEnvironmentVariable("QUEST_OUT") ?? "game/models");
+    return;
+}
 if(Environment.GetEnvironmentVariable("QUEST_BELOW")=="yes"){BelowChecks.Run();return;}
 WeaponChecks.Run();
 SceneryChecks.Run();
@@ -34,6 +38,7 @@ CampaignSaveChecks.Run();
 SecretChecks.Run();
 BoutChecks.Run();
 WealdChecks.Run();
+WitChecks.Run();
 MillChecks.Run();
 MillRoadChecks.Run();
 AldrenChecks.Run();

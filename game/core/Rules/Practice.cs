@@ -140,7 +140,7 @@ internal static class PracticeRoom
 
 public sealed partial class Visit
 {
-    internal PracticeFight Practice {get;private set;}
+    internal PracticeFight Practice {get;set;}
     static readonly string[] StoryOrder={"Aldren","Sylvaran","Varkun","Nerath","Azhar","Ylvara","Caelan"};
 
     /// <summary>True when every foe of the practice fight is beaten.</summary>

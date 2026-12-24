@@ -115,7 +115,7 @@ public sealed partial class Visit
                 else if(GroveFreed)Tell("The north road is quiet. People are going home to the Deepwood!",
                     "Someone asked me who lived beside the potion shop. Nobody did. That's just a gap.");
                 else Tell("This road goes north to the Deepwood. The roots took every house up there. You'll still see the doors.",
-                    "Rootlings hide under the dirt. If the ground moves, step back. Hit them when they come up.",
+                    "Rootlings knock under the dirt. If the ground moves, step back. The one who stands up does what you do, a little late.",
                     "Find Rowan first. Rowan knows where the roots come from.");
                 break;
             case "Maud":
@@ -207,7 +207,7 @@ public sealed partial class Visit
         var notes=new List<string>();
         if(GroveFreed)return notes.ToArray();
         if(HeardFrom("Corin"))notes.Add("Wolves circle, then jump. Step aside, then hit them while they rest.");
-        if(HeardFrom("Wil"))notes.Add("Rootlings hide under moving dirt. Step back when the ground cracks. Hit them when they come up.");
+        if(HeardFrom("Wil"))notes.Add("Rootlings hide under moving dirt. Step back when the ground cracks. Then they do what I do, a little late. Step aside after each swing.");
         if(Progress.Real.Count>0)notes.Add("I carry real things: "+string.Join(", ",RealThings.Where(t=>Carries(t.Name)).Select(t=>"a "+t.Name))+". Set one down near a wooden copy, and it stops to look.");
         if(HeardFrom("Perrin"))notes.Add("Sporecaps let out poison dust, and more when they fall. Get away from the dust fast.");
         return notes.ToArray();
