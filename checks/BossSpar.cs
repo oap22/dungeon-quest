@@ -50,6 +50,8 @@ sealed class BossSpar
             int usual=random.NextDouble()<Habit?1:-1;
             leap=wide?new(0,Down*usual):new(Side*usual,0);
             leapt=clock+Leap;
+            // Then it has to look again, and that takes as long as the first look.
+            foreach(var key in read.Keys.ToArray())if(read[key].Seen<leapt+React)read[key]=read[key] with{Seen=leapt+React};
         }
         if(clock<leapt){v.Step(dt,leap,false,aim:leap);return;}
         var close=seen.Where(s=>s.Threat.Covers(feet)).OrderBy(s=>s.Threat.In).ToArray();
