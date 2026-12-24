@@ -38,6 +38,8 @@ public partial class Room
 
     partial void ThirdBoutHall(Bout bout,Brush brush);
     partial void ThirdBout(Bout bout);
+    partial void FourthBout(Bout bout);
+    partial void FifthBout(Bout bout);
     void DrawBout(Bout bout)
     {
         string room=visit.Progress.Area;
@@ -62,7 +64,7 @@ public partial class Room
             case SilasBlackwake captain:DrawSilas(captain);break;
             case Astraea weaver:DrawAstraea(weaver);break;
             case Khepra old:DrawKhepra(old);break;
-            default:ThirdBout(bout);break;
+            default:ThirdBout(bout);FourthBout(bout);FifthBout(bout);break;
         }
         if(!bout.Beaten)BossBar(bout.Life/bout.FullLife,bout.Open?"f6ce60":"c34257",bout.Body.Flash>0);
         if(!bout.Beaten && bout.Body.Flash>0)nearer.Add(()=>Burst((int)bout.At.X,(int)bout.At.Y-30,bout.Body.Flash/.16f,bout.Body.HeavyHit));

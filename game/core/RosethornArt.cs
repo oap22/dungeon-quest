@@ -6,7 +6,7 @@ using V=System.Numerics.Vector2;
 static partial class Bestiary
 {
     const string Petal="2a0a20 5e1433 a12748 d85a68 ffb09e",PetalOld="24161f 4a2a36 74454a 9c6c66 c6a08c",Stem="10231f 1d4030 34684a 64995a b2cc84",
-        Porcelain="6c6f92 aab0c8 dcdee4 f6f3ec ffffff",Ruff="1c0a22 400f33 6f1b42 a83852 e07a78";
+        Porcelain="6c6f92 aab0c8 dcdee4 f6f3ec ffffff",RuffRed="1c0a22 400f33 6f1b42 a83852 e07a78";
     internal static readonly string[] Skies={"2b2450","16325c","2f1f55","123c46","45183f"};
     // The light catches the rolled lip of a petal. Its base lies in shadow.
     static int Lip(float u,float v)=>v<-.62f?1:v>.5f?-1:v>-.42f && v<-.3f?-1:MathF.Abs(MathF.IEEERemainder(u*5+v*.8f,1))<.09f && v>-.3f?-1:0;
@@ -78,12 +78,12 @@ static partial class Bestiary
             float a=-MathF.PI*(i+.5f)/11;
             c.Spike(Stem,x+MathF.Cos(a)*9,-53+y+MathF.Sin(a)*9,a+s*.04f,(i%2==0?19:13),4,2);
         }
-        for(int i=0;i<7;i++){float a=-MathF.PI*(i+.5f)/7;c.Ball(x+MathF.Cos(a)*12,-50+y+MathF.Sin(a)*11,7,9,Ruff,a+MathF.PI/2,Lip);}
+        for(int i=0;i<7;i++){float a=-MathF.PI*(i+.5f)/7;c.Ball(x+MathF.Cos(a)*12,-50+y+MathF.Sin(a)*11,7,9,RuffRed,a+MathF.PI/2,Lip);}
         Arm(1,p.FarX,p.FarY);
         // Her dress is a bud that never opened.
-        c.Plate(Ruff,2,(u,v)=>MathF.Cos(u*1.1f+v*.05f)>.55f?1:MathF.Cos(u*1.1f+v*.05f)<-.5f?-1:0,-5+x*.8f,-36+y,5+x*.8f,-36+y,9+x*.3f,-14,13,0,-13,0,-9+x*.3f,-14);
+        c.Plate(RuffRed,2,(u,v)=>MathF.Cos(u*1.1f+v*.05f)>.55f?1:MathF.Cos(u*1.1f+v*.05f)<-.5f?-1:0,-5+x*.8f,-36+y,5+x*.8f,-36+y,9+x*.3f,-14,13,0,-13,0,-9+x*.3f,-14);
         c.Tube(Stem,x*.3f,-13,3.6f,x*.75f,-30+y,5.6f,x,-41+y,2.6f);
-        c.Plate(Ruff,2,x*.8f-7,-37+y,x*.8f+7,-37+y,x*.6f+5,-22+y,x*.6f-5,-22+y);
+        c.Plate(RuffRed,2,x*.8f-7,-37+y,x*.8f+7,-37+y,x*.6f+5,-22+y,x*.6f-5,-22+y);
         // One rose is pinned at her collar.
         for(int i=0;i<5;i++){float a=i*MathF.Tau/5-1.3f;c.Ball(x*.8f+MathF.Cos(a)*3,-34+y+MathF.Sin(a)*2.6f,3.4f,3,Petal,a);}
         c.Ball(x*.8f,-34+y,2.4f,2.2f,Petal);c.Dot(x*.8f-1,-35+y,2,1,"ffe6dc");
@@ -91,7 +91,7 @@ static partial class Bestiary
         Arm(-1,p.NearX,p.NearY);
         Mask(c,x+p.Tilt*2,-50+y,p.Tilt*.22f,p.Asleep,p.Crack,p.Look);
         // A braid of roses on her forehead.
-        for(int i=0;i<5;i++){float u=-8+i*4;c.Ball(x+p.Tilt*2+u,-61+y+MathF.Abs(u)*.28f+p.Tilt*u*.2f,2.8f,2.6f,i%2==0?Petal:Ruff);c.Dot(x+p.Tilt*2+u-.5f,-62+y+MathF.Abs(u)*.28f+p.Tilt*u*.2f,1,1,"ffb09e");}
+        for(int i=0;i<5;i++){float u=-8+i*4;c.Ball(x+p.Tilt*2+u,-61+y+MathF.Abs(u)*.28f+p.Tilt*u*.2f,2.8f,2.6f,i%2==0?Petal:RuffRed);c.Dot(x+p.Tilt*2+u-.5f,-62+y+MathF.Abs(u)*.28f+p.Tilt*u*.2f,1,1,"ffb09e");}
 
         void Arm(int d,float hx,float hy)
         {
