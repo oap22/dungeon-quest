@@ -94,6 +94,33 @@ static class BoutChecks
                 }
             });
         }
+        // The last thread counts also while Astraea stands on the ground.
+        if(only=="" || only=="Astraea"){
+            var v=Visit.Trialled("crystalabyss/5","sword");
+            var she=(Astraea)v.Challenge;
+            she.Threads[0].Left=she.Threads[1].Left=0;she.Threads[2].Left=1;
+            var peg=she.Threads[2].Peg;
+            bool down=false;
+            for(int k=0;k<60*90 && !down;k++){
+                v.Hero.ChangeHealth(9);
+                bool land=she.State==Astraea.Do.Land;
+                // Wait beside the thread, and strike only while she is down there.
+                var d=peg-v.Hero.Feet;
+                v.Step(Frame,d.Length()>24?Vector2.Normalize(d):default,false,attack:land && d.Length()<34 && v.Hero.SwingTime<=0,aim:d);
+                down=she.State==Astraea.Do.Down;
+                Require(!down || she.CutNow>=3,"Astraea falls without a cut");
+            }
+            Require(down,"the last thread is lost while Astraea stands on the ground");
+        }
+        // A quick win over Silas still closes both holes in the deck.
+        if(only=="" || only=="Silas Blackwake"){
+            var v=Visit.Trialled("blackwake/5","sword");
+            var man=(SilasBlackwake)v.Challenge;
+            v.Step(Frame,default,false);
+            man.Body.Life=0;
+            v.Step(Frame,default,false);
+            Require(SilasBlackwake.Holes.All(h=>man.Blocks.Contains(h)),"a hole in the deck that one can walk over");
+        }
         if(only!="")return;
         // The king acts on what he shouts.
         int west=0,east=0;

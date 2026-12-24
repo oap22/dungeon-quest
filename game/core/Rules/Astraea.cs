@@ -90,6 +90,11 @@ internal sealed class Astraea(Visit visit):Bout(visit,"crystalabyss")
                 Blows.RemoveAll(b=>!b.Landed);Webs.Clear();Wit.Ended(0);Enter(Do.Fall,.55f);
                 return true;
             }
+            if(CutNow>=Needed && State==Do.Land){
+                // She stands on the ground when the last one goes, and she has nothing left to climb.
+                Webs.Clear();Enter(Do.Down,Angry?4.4f:5);
+                return true;
+            }
             // The star that hung on it comes down.
             Mark(new(){At=Ahead(0),Size=StarSize,Warn=1.35f,Kind="star"});
         }

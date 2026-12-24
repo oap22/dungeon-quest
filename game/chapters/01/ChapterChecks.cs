@@ -674,6 +674,8 @@ public partial class Room
         Check(restored.Mill.Room==3 && restored.Mill.Map && restored.Armed && restored.Bread==1,"save");
         Until(n,()=>m.Room==4);Shot("rootlings");
         var casualty=Visit.Resume(visit.Save());
+        // At full health this duel is nearly even, so the careless player comes in with a wound.
+        casualty.Hero.ChangeHealth(-1);
         for(int i=0;i<1800 && casualty.Mill.Room==4;i++){
             var toward=casualty.Hero.Fight.Foes[0].Enemy-casualty.Hero.Feet;
             // The copy only swings back, so this one swings without a step aside.

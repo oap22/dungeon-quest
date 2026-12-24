@@ -87,6 +87,32 @@ internal static class MillProof
         return (go,d.Length()<44 && hero.SwingTime==0,aim);
     }
 
+    /// <summary>What a careful player does against Mudbell: strike a full throat, and leave marked ground.</summary>
+    internal static (Vector2 Move,bool Swing,Vector2 Aim) Answer(BellToad toad,Visit visit,bool brave=true)
+    {
+        var hero=visit.Hero;
+        var feet=hero.Feet;
+        bool bell=brave && toad.State==BellToad.Do.Swell && toad.Part<.72f;
+        if(!bell && toad.Threat(feet)){
+            for(int far=8;far<=136;far+=8)for(int i=0;i<16;i++){
+                float a=i*MathF.PI/8;
+                var way=new Vector2(MathF.Cos(a),MathF.Sin(a));
+                var to=feet+way*far;
+                if(Encounter.Inside(to)==to && !toad.Threat(to) && !toad.Covers(to) && hero.Fight.Clear(feet+way*4,feet) && hero.Fight.Clear(feet+way*far*.5f,feet))return (way,false,way);
+            }
+        }
+        if(toad.State==BellToad.Do.Air)return default;
+        var goal=toad.Near(feet);
+        if(!bell)foreach(var foe in hero.Fight.Foes[1..])if(foe.Life>0 && Vector2.Distance(foe.Enemy,feet)<Vector2.Distance(goal,feet))goal=foe.Enemy;
+        var d=goal-feet;
+        var aim=Encounter.Unit(d);
+        var next=feet+aim*6;
+        bool walk=d.Length()>24 && (bell || !toad.Threat(next));
+        // Walk around a small one that stands in the way.
+        if(walk && !hero.Fight.Clear(feet+aim*3,feet))aim=new(-aim.Y,aim.X);
+        return (walk?aim:default,d.Length()<38 && hero.SwingTime==0,Encounter.Unit(d));
+    }
+
     /// <summary>Whether a blow that is on its way could land on this spot.</summary>
     static bool Threatened(Visit visit,Vector2 spot)
     {
@@ -117,6 +143,11 @@ internal static class MillProof
             var target=battle.Foes.Where(f=>f.Life>0).MinBy(f=>Vector2.DistanceSquared(hero.Feet,f.Enemy));
             var delta=target.Enemy-hero.Feet;
             var aim=delta.LengthSquared()>0?Vector2.Normalize(delta):Vector2.UnitX;
+            if(room==2 && visit.Map==Visit.Place.Mill && visit.Toad is {} toad){
+                var (step,hit,look)=Answer(toad,visit);
+                visit.Step(1f/60,step,false,0,hit,true,look);
+                continue;
+            }
             bool road=visit.Folk!=null || room==4 && visit.Map==Visit.Place.Mill;
             if(road && Threatened(visit,hero.Feet)){
                 visit.Step(1f/60,Escape(visit,aim),false);
