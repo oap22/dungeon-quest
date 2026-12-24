@@ -60,6 +60,7 @@ switch(Environment.GetEnvironmentVariable("QUEST_ONLY")){
     case "caelan":CaelanChecks.Run();return;
     case "auren":AurenChecks.Run();return;
     case "brains":BrainChecks.Run();return;
+    case "practice":PracticeChecks.Run();return;
 }
 if(Environment.GetEnvironmentVariable("QUEST_BELOW")=="yes"){BelowChecks.Run();return;}
 if(Environment.GetEnvironmentVariable("QUEST_PLACES")=="yes"){ExpanseChecks.Run();ReachChecks.Run();SupperChecks.Run();CastleChecks.Run();return;}

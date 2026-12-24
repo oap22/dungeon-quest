@@ -229,7 +229,7 @@ public sealed class Inventory
         ["crescent"] = Blade("crescent", "Executioner's Crescent", "Cuts twice. Step away. Special: spin.", "Hold to charge. A plain cut comes back."),
         ["winter"] = Blade("winter", "Winter's Edge", "Cold. Special: a wave that slows foes.", "Hold to charge. The wave slows foes."),
         ["saber"] = Blade("saber", "Lyra's Saber", "Fast. Special: lunge past shields.", "A fast thrust that goes past shields."),
-        ["rapier"] = Blade("rapier", "Rat King's Rapier", "Special: answer a blow.", "Wait for a blow, then answer it. The answer is as big as the blow."),
+        ["rapier"] = Blade("rapier", "Rat King's Rapier", "Special: answer a blow.", "Wait, then answer. The answer is as big as the blow."),
         ["needle"] = Blade("needle", "King's Needle", "Strike before they start."),
         ["thornlash"] = Blade("thornlash", "Thornlash", "Strong at the tip. Special: grab.", "Grabs a foe. Its tip hits harder."),
         ["maul"] = Blade("maul", "Furnace Maul", "Hits store heat. Special: let it out.", "Hits store heat. This lets it out."),

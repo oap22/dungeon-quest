@@ -81,7 +81,7 @@ public sealed partial class Visit
     internal static Vector2 FloorPoint(Vector2 p)=>Vector2.Clamp(p,new(Arena.Left,Arena.Top),new(Arena.Right,Arena.Bottom));
     internal Trial Challenge {get;private set;}
     /// <summary>Fire reaches farther than a hand.</summary>
-    internal bool AtObject=>Vector2.Distance(Feet,Spot)<(Brambles?82:34);
+    internal bool AtObject=>Chamber!=null && Vector2.Distance(Feet,Spot)<(Brambles?82:34);
     // The stone can be read again, and the spring still runs for a hurt traveller.
     bool Reusable=>Hero.Fight.Cleared && Has(Chamber.Object) &&
         (Leaves || Chamber.Object=="Inscription" || Chamber.Object=="Fountain" && Hero.Hearts<Hero.MaxHearts);

@@ -100,7 +100,8 @@ internal static class Footwork
         Vector2 Ground(Vector2 p)=>battle.Clear(p,feet)?battle.Constrain(p):p+Vector2.One*9;
         bool Danger(Vector2 p)=>Array.Exists(threats,t=>t.Covers(p));
         bool Lands(Vector2 p,float time)=>Array.Exists(threats,t=>MathF.Abs(t.In-time)<.12f && t.Covers(p));
-        float reach=Math.Max(24,WeaponCombat.For(v.Gear.Item(Inventory.WeaponSlot)).Range-6);
+        // Two short of the longest reach that a dagger has, because a foe that moves away is soon too far.
+        float reach=Math.Max(23,WeaponCombat.For(v.Gear.Item(Inventory.WeaponSlot)).Range-6);
         var goal=fight.Target ?? fight.Post;
         var step=fight.Path(feet,goal);
         var move=Way(feet,step,step!=goal?1:fight.Target==null?6:Math.Min(26,reach),Danger,Ground,pace:Pace(v),lands:Lands);
