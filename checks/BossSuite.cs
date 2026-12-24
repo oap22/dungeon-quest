@@ -43,6 +43,8 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
     /// <summary>After the follow-up the boss can be wounded within Wait seconds, and for Open seconds in all.</summary>
     internal float Wait {get;init;}=1;
     internal float Open {get;init;}=1.5f;
+    /// <summary>For a boss who opens far from the traveller: the seconds that are left at the opening after the walk to it. 0 does not ask.</summary>
+    internal float Walk {get;init;}
     /// <summary>For a boss whose opening ends as soon as a blow of the traveller lands: what is left of its life. Such a blow counts as a full opening.</summary>
     internal Func<IBossFight,float> Life {get;init;}
     /// <summary>The model in game/models that Prove measures.</summary>
@@ -113,7 +115,7 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
         var random=new Random(player*7+part);
         var spar=player==0?null:new BossSpar(player,skill:random.Next(3)/2f);
         Combo? last=null;
-        float landed=-9,hurt=-9,ended=-9,open=0,since=0;
+        float landed=-9,hurt=-9,ended=-9,open=0,since=0,need=Open;
         bool followed=false,firstHurt=false;
         int follows=0,hits=0;
         string drawn=null;
@@ -139,7 +141,7 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
                     landed=now;firstHurt=struck;
                     if(one.Follows){
                         Require(now-since>=Fair.Least-.02f,$"a follow-up in part {part} was marked for only {now-since:F2} s");
-                        ended=now;followed=true;open=0;life=Life?.Invoke(t) ?? 0;
+                        ended=now;followed=true;open=0;need=Open;life=Life?.Invoke(t) ?? 0;
                         if(struck)hits++;
                     }
                 }
@@ -151,11 +153,13 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
                 }
             }
             if(followed){
+                // The careful player does not strike here, so nothing but the clock ends the opening.
+                if(open==0 && Walk>0 && spar==null && t.Target is {} place)need=Math.Max(Open,Vector2.Distance(v.Feet,place)/StreetRun.Speed+Walk);
                 if(t.Target!=null)open+=1/60f;
-                if(Life!=null && open>0 && Life(t)<life)open=Open;
+                if(Life!=null && open>0 && Life(t)<life)open=need;
                 Require(open>0 || now-ended<Wait,$"no opening within {Wait} s after a follow-up in part {part}");
-                if(open>=Open || now-ended>Wait+Open*2){
-                    Require(open>=Open,$"only {open:F2} s to strike after a follow-up in part {part}");
+                if(open>=need || now-ended>Wait+need*2){
+                    Require(open>=need,$"only {open:F2} s to strike after a follow-up in part {part}, and it takes {need:F2} s with the walk");
                     followed=false;
                 }
             }
@@ -206,11 +210,16 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
             var rows=Enumerable.Range(0,Wins.Length).Where(k=>Stops[k]==stops).ToArray();
             return new(rows.Select(k=>Wins[k]).ToArray(),rows.Select(k=>Hits[k]).ToArray(),rows.Select(k=>Minutes[k]).ToArray(),rows.Select(_=>stops).ToArray(),Offered,Taken);
         }
+        /// <summary>The fights of each player that count.</summary>
+        internal const int Fights=3;
         internal double Rate=>Wins.Average();
         internal double Pace=>Hits.Sum()/Minutes.Sum(m=>(double)m);
+        /// <summary>Hits in a whole fight. A move that only makes the fight shorter raises the pace, but not this.</summary>
+        internal double Whole=>Hits.Average()/Fights;
+        internal double Length=>Minutes.Average(m=>(double)m)/Fights*60;
         /// <summary>How much each player moves the pace. The mean of these is 0.</summary>
         internal double[] Pulls(){double pace=Pace,all=Minutes.Average(m=>(double)m);return Hits.Zip(Minutes,(h,m)=>(h-pace*m)/all).ToArray();}
-        public override string ToString()=>$"wins {Rate,6:P1}, {Pace:F2} hits/min";
+        public override string ToString()=>Wins.Length==0?"nobody":$"wins {Rate,6:P1}, {Pace:F2} hits/min, {Whole:F2} hits a fight, {Length:F0} s a fight";
     }
     /// <summary>Real fights with one potion, four for each new player. The first one is for learning and does not count.</summary>
     Page Meet(Brain brain,int first,int people,bool skilled,bool random=false)
@@ -227,9 +236,10 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
         return new(wins,hits,time,Enumerable.Range(0,people).Select(k=>new BossSpar(first+k,skill:skilled?1:0).Stops).ToArray(),offered,taken);
     }
     static double Error(double[] d){double mean=d.Average();return Math.Sqrt(d.Sum(x=>(x-mean)*(x-mean))/(d.Length-1)/d.Length);}
-    /// <summary>The gain over the same players, with one standard error: share of fights won, and hits a minute.</summary>
-    static (double Wins,double WinsError,double Hits,double HitsError) Gain(Page a,Page b)=>
-        (a.Rate-b.Rate,Error(a.Wins.Zip(b.Wins,(x,y)=>x-y).ToArray()),a.Pace-b.Pace,Error(a.Pulls().Zip(b.Pulls(),(x,y)=>x-y).ToArray()));
+    /// <summary>The gain over the same players, with one standard error: share of fights won, hits a minute and hits in a whole fight.</summary>
+    static (double Wins,double WinsError,double Hits,double HitsError,double Whole,double WholeError) Gain(Page a,Page b)=>
+        (a.Rate-b.Rate,Error(a.Wins.Zip(b.Wins,(x,y)=>x-y).ToArray()),a.Pace-b.Pace,Error(a.Pulls().Zip(b.Pulls(),(x,y)=>x-y).ToArray()),
+        a.Whole-b.Whole,Error(a.Hits.Zip(b.Hits,(x,y)=>(x-y)/(double)Page.Fights).ToArray()));
     static string Repo()
     {
         if(Directory.Exists(Path.Combine("game","chapters")))return Directory.GetCurrentDirectory();
@@ -267,12 +277,16 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
                 foreach(bool stops in new[]{false,true}){
                     var some=page.Only(stops);
                     Console.WriteLine($"  {name}, {(stops?"stop":"move")}: {some}");
+                    // The best players never stop, so this group may be empty or too small for an error.
+                    if(some.Wins.Length<2)continue;
                     foreach(var (rival,other) in new[]{("random choices",chance),("the boss before",was)}){
                         var gain=Gain(some,other.Only(stops));
-                        Console.WriteLine($"      over {rival}: {gain.Wins*100:+0.0;-0.0} +- {gain.WinsError*100:F1} points of wins, {gain.Hits:+0.00;-0.00} +- {gain.HitsError:F2} hits/min");
+                        Console.WriteLine($"      over {rival}: {gain.Wins*100:+0.0;-0.0} +- {gain.WinsError*100:F1} points of wins, {gain.Hits:+0.00;-0.00} +- {gain.HitsError:F2} hits/min, {gain.Whole:+0.00;-0.00} +- {gain.WholeError:F2} hits a fight");
                         if(stops)continue;
                         // Wins are rare against a skilled player who moves, so the hits decide, and the wins may not fall.
                         if(gain.Hits<2*gain.HitsError)troubles.Add($"{name} does not hit more often than {rival}, {who} players who keep moving");
+                        // An opening more makes the fight shorter, and then the pace goes up without one more hit.
+                        if(gain.Whole<2*gain.WholeError)troubles.Add($"{name} does not hit more often in a whole fight than {rival}, {who} players who keep moving");
                         if(gain.Wins<-2*gain.WinsError)troubles.Add($"{name} wins less often than {rival}, {who} players who keep moving");
                     }
                 }

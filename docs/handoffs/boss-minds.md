@@ -119,14 +119,14 @@ A great blow or a turn of the room costs a picture. When both pictures of a move
 
 ## Follow-ups and their suite
 
-A boss may answer a miss with one follow-up. Azhar was the first: after a cut through two doors misses, the blade may come once more from another door, on the side where the traveller went. The net picks "stop" or "go on" after the miss.
+A boss may answer a miss with one follow-up. Azhar was the first: after a cut through two doors misses, the blade may come once more from another door, on the side where the traveller went. The net picks "stop" or "go on" after the miss. After the second blow his arm sticks for as long as the traveller needs to walk there, and 1.1 seconds more (`StrikeSeconds`). Without that, about one opening in three was too far away to use, and some fights took four minutes.
 
 [BossSuite.cs](../../checks/BossSuite.cs) asks the same questions of every boss that has one. To add a boss:
 
 1. Put the new question at the end of its `MindPlan`, so that older saves keep their lessons (`Grudge.Grow`).
 2. Before you change anything, copy the last level of its best net to `checks/before/<boss>.json`. That is "the boss before".
 3. Make a static field `Suite` of type `BossSuite` in the boss's own checks. The suite finds it by that name. It needs the boss's `BossFair`, a function that reads the running combination, and the outputs for "go on" and "stop". `AzharChecks.Suite` is the example.
-   If one blow of the traveller ends the opening, also give `Life`. Varkun is the example.
+   If one blow of the traveller ends the opening, also give `Life`. Varkun is the example. If the boss opens far from the traveller, give `Walk`: the seconds that must be left after the walk to it. Azhar is the example.
 4. Break each rule once on purpose and see that the suite fails: a third blow, a short warning, ground that moves late, a follow-up after a hit, no opening.
 
 A move that does not follow a miss brings its own fairness checks (`Fairly`) for the same things: the full warning, still ground, an end and an opening. A boss whose net has no "stop" answer brings a `Switch` that turns the new move off for "the boss before". Aldren is the example. No other boss may use them.
@@ -136,6 +136,6 @@ A move that does not follow a miss brings its own fairness checks (`Fairly`) for
 | `QUEST_ONLY=suites dotnet run -c Release --project checks` | Is it fair? A full warning, still ground, only after a miss, never a third blow, then an opening. A careful traveller answers each stubborn choice. Nobody gets stuck on an obstacle. It is part of the rule checks | seconds |
 | `QUEST_PROVE=azhar dotnet run -c Release --project checks` | Is it good? On 2,000 skilled and 2,000 ordinary simulated players, with one potion: the net hits players who keep moving more often than random choices and the boss before, uses every answer where it is allowed, and no forced answer wins by itself | minutes |
 
-One simulated player in six stops at some moment and stands still for a while (`BossSpar.Stops`). A boss beats most of those, so they give most of its wins. That is why the score of `QUEST_PROVE` counts players who keep moving: a net must hit them more often than random choices and than the boss before, and may not win fewer of their fights. Players who stop have a line of their own, and nothing passes or fails because of them.
+One simulated player in six stops at some moment and stands still for a while (`BossSpar.Stops`). A boss beats most of those, so they give most of its wins. That is why the score of `QUEST_PROVE` counts players who keep moving: a net must hit them more often than random choices and than the boss before, and may not win fewer of their fights. It counts hits a minute and also hits in a whole fight, and both must go up. A move that gives the traveller one more opening makes the fight shorter, and then the hits a minute rise without one more hit. Players who stop have a line of their own, and nothing passes or fails because of them. The best players may never stop, and then that line says "nobody".
 
 `QUEST_PEOPLE` changes the number of players. `QUEST_FORCED=no` leaves out the forced answers. `QUEST_MODELS=a.json:b.json` measures the nets of several training seeds, and each one must pass. The players of `QUEST_PROVE` start at 1,100 million. Never train, search or tune with them.
