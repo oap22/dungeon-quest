@@ -8,7 +8,7 @@ public partial class Room
     void Aldren(Sanctuary s)
     {
         if(s.Phase==Sanctuary.Move.Quiet){
-            AldrenDoor(2,0);
+            if(visit.Progress.SevenDream)LongDoor(240,74,false);else AldrenDoor(2,0);
             if(!visit.Progress.Spring)SpringGem(240,115+(int)(Math.Sin(clock*3)*2));
             return;
         }
