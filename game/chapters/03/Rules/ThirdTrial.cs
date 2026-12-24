@@ -10,6 +10,7 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
     internal int Tier=>Math.Clamp(Rank-3,0,2);
     internal override bool SignatureAllowed(Foe foe)=>Horde!=null?Horde.Reachable(foe):!Sentinel || ShieldGone;
     internal override bool LungeOnly(Foe foe)=>Horde!=null && Horde.Lunged(foe);
+    internal override bool Floats(Foe foe)=>Horde?.Floats(foe)==true;
     internal override bool Movable(Foe foe)=>Horde!=null?Horde.Movable(foe):!Sentinel;
     internal override string Kind(Foe foe)=>Horde!=null?Horde.KindOf(foe):Species;
     internal override string Prompt
@@ -46,6 +47,8 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
         // The Winter Knight still fights the plain way.
         var delta=World.Feet-boss.Enemy;var dir=Unit(delta);
         Strike(boss);
+        if(boss.Frozen>0)return;
+        dt=Battle.Pace(boss,dt);
         if(boss.Attack<=0&&delta.Length()<120 && Battle.Starts(boss))boss.Attack=1.8f;
         if(boss.Attack>0){boss.Attack=Math.Max(0,boss.Attack-dt);if(delta.Length()<48 && boss.Attack is >.65f and <.72f)Hit(boss.Enemy);}
         if(delta.Length()>54 && !Battle.Unseen)boss.Enemy=Visit.FloorPoint(boss.Enemy+dir*dt*28);

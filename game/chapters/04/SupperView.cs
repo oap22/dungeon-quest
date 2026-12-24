@@ -70,6 +70,8 @@ public partial class Room
         }
         ShadowsInWindows(dt,answer);
         if(!visit.Progress.Blessed)PrintsStepAside();
+        // Caelan is dead. They have left the tables.
+        if(visit.CandlesOut)Closer(3);
     }
 
     void ShadowsInWindows(float dt,bool answer)
@@ -144,7 +146,10 @@ public partial class Room
         if(x+half<View.Left-10 || x-half>View.Right+10)return;
         bool cleared=visit.Progress.Blessed,dark=visit.CandlesOut,rest=visit.Rests(table.Area),turned=dark;
         frame.CastBlock(x-half,y,half*2,8,12);
-        for(int i=0;i<table.Seats;i++)Chair(x-half+20+i*34,y-20-(cleared?5:0),false,cleared && i==1);
+        for(int i=0;i<table.Seats;i++){
+            Chair(x-half+20+i*34,y-20-(cleared?5:0),false,cleared && i==1);
+            LitGuest(x-half+20+i*34,y-20,27+i*5%7,TableLight(x-half+20+i*34,y),true,i);
+        }
         // The cloth hangs down in folds, and is ironed.
         Box(x-half-1,y-27,half*2+3,28,"191527");
         for(int a=-half;a<=half;a++){
@@ -187,8 +192,12 @@ public partial class Room
         for(int i=0;i<table.Seats;i++){
             bool free=i==table.Seats-1;
             Chair(x-half+20+i*34+(free && !rest && !cleared?9:0),y+(cleared?13+i*5%7:free && !rest?14:7),true,cleared && i==0);
+            // One chair is free. It is the one that is pulled out.
+            if(!free || rest)LitGuest(x-half+20+i*34,y-3,24+i*3%6,TableLight(x-half+20+i*34,y),true,i+7);
         }
     }
+    /// <summary>How well Dawnbringer shows a seat. When the candles are out, nobody sits any more.</summary>
+    float TableLight(int x,int y)=>visit.CandlesOut || visit.Progress.Blessed || !visit.Hero.Shows(new(x+cx,y+cy))?0:DawnLeft;
     /// <param name="back">Seen from behind: the back of the chair is nearest.</param>
     void Chair(int x,int y,bool back,bool fallen)
     {

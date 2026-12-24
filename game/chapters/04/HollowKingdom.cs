@@ -17,6 +17,7 @@ public partial class Room
         if(visit.Challenge is DinnerTrial dinner){DinnerScene(dinner);return;}
         if(visit.Challenge is not OathTrial t)return;
         DrawRelief();
+        DrawWindows();
         CathedralThings();
         var hall=visit.Chamber;
         if(t.Lesson){

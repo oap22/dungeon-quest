@@ -23,6 +23,7 @@ public partial class Room
         float ease=t.Progress*t.Progress*(3-2*t.Progress),angle=turning?ease*MathF.PI/2:tips?.07f*ease:0;
         MemoryFloor(t.Floor,angle);
         LightMasonry();
+        DrawWindows();
         if(!turning){
             MemoryWall(t);
             // His throne hangs in the gap between the pictures, as long as this wall is a wall.

@@ -35,6 +35,8 @@ static class CastleChecks
             string first=PeaksChecks.Talk(v);
             Require(first.Length>0 && Kept(v,"Asked",sight.Name),sight.Name+" says nothing");
             if(after)continue;
+            // The mask falls when the needle comes out, so nobody can look at it a second time.
+            if(sight.Name==Visit.PinnedMask){Require(v.Progress.Needle && v.Target!=sight.Name,"the mask still hangs without its needle");continue;}
             // When he is gone, his servants are gone, and the rooms are only rooms.
             v.Progress.Victories=v.Progress.Victories.Append("Auren").ToArray();
             bool serves=Visit.Servants.Any(one=>one.Name==sight.Name);

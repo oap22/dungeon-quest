@@ -122,6 +122,7 @@ public sealed partial class Visit
         if(BesideLocal){LocalStory();return;}
         if(Target=="Memories"){Album();return;}
         if(ArrivalTalk(Target))return;
+        if(BladeTalk(Target))return;
         if(FarewellTalk(Target) || NightTalk(Target) || HarvestConversation(Target))return;
         switch(Target){
             case "Elowen":Elowen();return;

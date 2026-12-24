@@ -60,7 +60,7 @@ public sealed partial class Visit
             return new[]{"One card is left. I turn it over. It says: Traveller. The ink is still wet.","I sit down. It is my favorite soup. I never told anyone what my favorite soup is.","I look for the salt. The salt stands next to my hand."};
         },"",v=>"The last place card was for me. The ink was wet.",null,v=>v.AllSeated && !v.HeardFrom(OwnPlace) && !v.CandlesOut && !v.Progress.Blessed));
         Thing("The long table","hollow",LongTable.At.X,LongTable.At.Y,52,(v,again)=>
-            v.Progress.Blessed?new[]{"Every plate has been licked clean."}:
+            v.Progress.Blessed?v.Gear.Item(Inventory.WeaponSlot)=="dawnbringer"?new[]{"Every plate is full again, and somebody sits at each one. I lift the sword.","Nobody looks any different. Somebody passes the bread."}:new[]{"Every plate has been licked clean."}:
             v.CandlesOut?new[]{"The candles are out. Something pushes my chair in behind me."}:
             v.Rests("hollow")?new[]{"My plate is washed, and it is back in its place."}:
             new[]{"The longest table in the city. Every place has a card, but not the one at the end.","That chair is pulled out. I put my hand on the seat. It is warm."},

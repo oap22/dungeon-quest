@@ -68,7 +68,7 @@ internal partial class Stonework
 
 public partial class Room
 {
-    float fallClock=-1,hostClock;
+    float fallClock=-1,hostClock,danceClock;
 
     partial void KeepStands(Action<int,Action> stand)
     {
@@ -82,11 +82,14 @@ public partial class Room
     {
         float dt=Math.Clamp(clock-hostClock,0,.1f);
         hostClock=clock;
+        // When the needle comes out of the wall, the dance misses a beat.
+        if((visit.Challenge as RoyalTrial)?.Quiet is not >0)danceClock+=dt;
         string area=visit.Progress.Area;
         bool gone=visit.HostGone;
         if(area is "keep/0" or "keep/1" && !gone)WatchingEyes();
         if(area=="keep/1")NewestPainting(320,-23);
         if(area=="keep/5" && !gone)Ball();
+        if(visit.NeedleHangs)MaskOnTheWall((int)Visit.NeedleWall.X,-14);
         if(area=="keep/6")LooseWallpaper(gone);
         if(area=="keep/10" && !gone)SomethingBetweenStars();
         if(area=="keep/15")HangingThrone(dt);
@@ -125,6 +128,14 @@ public partial class Room
             Figure(Math.Min(p.X+72-42*near,Arena.Right-6),p.Y+20-8*near,"0c0914","0c0914",7);
         }
         if(!visit.HostGone)Figure(p.X,p.Y,"c33a3c","8a4a2c",5);
+        if(visit.Gear.Item(Inventory.WeaponSlot)=="sword" && !visit.HostGone){
+            // Whoever painted this knew the sword, a long time ago.
+            int u=left+2+(int)((p.X-Arena.Left)/(Arena.Right-Arena.Left)*41),v=top+12+(int)((p.Y-Arena.Top)/(Arena.Bottom-Arena.Top)*19);
+            Box(u+2,v-9,1,6,"ecffff");Box(u+1,v-4,3,1,"ffdf83");
+            int[] cracks={3,2,12,7, 12,7,10,15, 12,7,22,10, 22,10,27,3, 22,10,24,19, 24,19,14,25, 24,19,35,24, 35,24,43,18, 35,24,33,32, 14,25,6,31, 27,3,40,8};
+            for(int i=0;i<cracks.Length;i+=4)Stroke(left+cracks[i],top+cracks[i+1],left+cracks[i+2],top+cracks[i+3],1,"1c1424");
+            return;
+        }
         for(int i=0;i<3;i++){float t=(clock*.06f+i*.31f)%1;Box(left+7+i*15,top+34-(int)(6*(1-t)),1,(int)(9*t),i==1?"7a2c44":"7b5e6c");}
     }
 
@@ -133,6 +144,16 @@ public partial class Room
     {
         void P(int a,int up,int w,int h,string hue)=>Box(x+a,above?foot+up:foot-up-h,w,h,hue);
         int sway=(int)MathF.Round(turn*1.4f);
+        if(visit.Hero.Dawn>0){
+            // The light finds a coat and a mask, and nobody in between.
+            for(int k=0;k<25;k++){
+                int half=k<17?9-k*6/17:4,s=k<6?sway:0;
+                P(-half+s,k,2,1,"fff6b8");P(half-1+s,k,2,1,"ffe178");
+                if(k%4==1)P(-half+2+s,k,half*2-2,1,"4a3a58");else P(-half+2+s,k,half*2-2,1,"0b0a18");
+            }
+            P(-2,28,5,7,"fffbe0");P(-1,32,1,1,"120b1c");P(1,32,1,1,"120b1c");P(-1,30,1,2,"e0a83a");
+            return;
+        }
         for(int k=0;k<17;k++){int half=9-k*6/17;int s=k<6?sway:0;P(-half-1+s,k,half*2+3,1,"140f1e");P(-half+s,k,half*2+1,1,k%6==5?shade:gown);P(half/2+s,k,half/2+1,1,shade);}
         P(-4,17,9,8,"140f1e");P(-3,17,7,7,gown);P(1,17,3,7,shade);P(-1,18,1,5,"e0b04a");
         int arm=turn>0?1:-1;
@@ -147,18 +168,28 @@ public partial class Room
         // The music stopped long ago, and nobody has told them.
         void Pair(int x,int foot,bool above,int kind,float speed)
         {
-            float a=clock*speed+kind*1.7f,gap=6+5*MathF.Abs(MathF.Cos(a));
+            float a=danceClock*speed+kind*1.7f,gap=6+5*MathF.Abs(MathF.Cos(a));
             string[] gowns={"5a2a58","7a2c44","2f4a78","6a4a34"},shades={"3c1a40","541c32","203456","4a3224"};
-            int far=(int)(gap*MathF.Sign(MathF.Cos(a))),drift=(int)(7*MathF.Sin(clock*speed*.4f+kind));
+            int far=(int)(gap*MathF.Sign(MathF.Cos(a))),drift=(int)(7*MathF.Sin(danceClock*speed*.4f+kind));
             Guest(x+drift-far,foot,above,gowns[kind%4],shades[kind%4],false,MathF.Sin(a));
             Guest(x+drift+far,foot,above,gowns[(kind+1)%4],shades[(kind+1)%4],kind==2,-MathF.Sin(a));
         }
         foreach(var (x,kind) in new[]{(56,0),(124,1),(340,2),(410,3)}){
             Pair(x,-44,true,kind,.9f+kind*.07f);
             // Their shadows are down here, where nobody stands.
-            float a=clock*(.9f+kind*.07f)+kind*1.7f;
-            for(int j=-3;j<=3;j++)for(int i=-15;i<=15;i++)if(i*i/225f+j*j/9f<1)frame.Tint(x+(int)(7*MathF.Sin(clock*(.9f+kind*.07f)*.4f+kind))+i,24+j,Canvas.Ink("0b0a18"),.3f+.05f*MathF.Cos(a));
+            float a=danceClock*(.9f+kind*.07f)+kind*1.7f;
+            for(int j=-3;j<=3;j++)for(int i=-15;i<=15;i++)if(i*i/225f+j*j/9f<1)frame.Tint(x+(int)(7*MathF.Sin(danceClock*(.9f+kind*.07f)*.4f+kind))+i,24+j,Canvas.Ink("0b0a18"),.3f+.05f*MathF.Cos(a));
         }
+    }
+    /// <summary>The king's own mask, with a needle through the forehead. The gold thread moves, and there is no wind.</summary>
+    void MaskOnTheWall(int x,int y)
+    {
+        frame.Glow(x,y,24,22,Canvas.Ink("ffdc89"),.28f+.05f*MathF.Sin(clock*2));
+        Oval(x+1,y+2,9,12,"140f1e");Oval(x,y,8,11,"7a6a70");Oval(x,y-1,7,10,"f6f0e0");Oval(x+2,y+1,4,7,"dcd2c2");
+        foreach(int side in new[]{-1,1}){Box(x+side*3-1,y-2,3,2,"120b1c");Box(x+side*3-1,y+1,1,4,"e0a83a");}
+        Box(x-1,y+5,3,1,"b02a3c");Box(x+2,y+4,1,1,"b02a3c");
+        Stroke(x+1,y-6,x+19,y-17,3,"140f1e");Stroke(x+1,y-6,x+19,y-17,1,"ffffff");Box(x,y-6,2,2,"120b1c");Box(x+18,y-19,3,3,"dbe6ee");
+        for(int i=0;i<26;i++){float t=i/26f;Box(x+19+(int)(3*MathF.Sin(t*5+clock*1.2f)*t),y-17+i,1,1,i%5==0?"fff0b0":"e0b04a");}
     }
     void LooseWallpaper(bool still)
     {

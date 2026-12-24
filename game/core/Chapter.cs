@@ -98,6 +98,11 @@ public partial class Room
             Part(161,135,20,16,238,135);
             Part(238,135,20,16,214,138);
         }
+        // Boots went to the empty hook and back out of the door. They are the traveller's size.
+        if(visit.HookEmpty)for(int i=0;i<7;i++){
+            int px=250+(int)(5*MathF.Sin(i*.8f))+(i%2==0?-4:4),py=222-i*7;
+            foreach(var (u,v,w,h) in new[]{(0,0,4,3),(0,4,4,2)})for(int j=0;j<h;j++)for(int k=0;k<w;k++)frame.Tint(px+u+k,py+v+j,Canvas.Ink("241a1c"),.72f);
+        }
         Hero();
     }
 

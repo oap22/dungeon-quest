@@ -48,13 +48,19 @@ internal static class Footwork
     {
         bool Bad(Vector2 p)=>danger(p) || danger(p+new Vector2(5,0)) || danger(p-new Vector2(5,0)) || danger(p+new Vector2(0,5)) || danger(p-new Vector2(0,5));
         bool Free(Vector2 p)=>Vector2.Distance(ground(p),p)<=.5f;
+        // A first step into a wall goes nowhere, however little of it is in the way. A traveller moves on one axis at a time.
+        bool Starts(Vector2 way)
+        {
+            Vector2 x=feet+new Vector2(way.X*2,0),y=feet+new Vector2(0,way.Y*2);
+            return MathF.Abs(way.X)>.2f && ground(x)==x || MathF.Abs(way.Y)>.2f && ground(y)==y;
+        }
         if(Bad(feet)){
             Vector2 best=default;float least=float.MaxValue;
             // A small safe place far away hides between sixteen directions.
             foreach(int ways in new[]{16,64}){
                 // How far each way was looked at, and whether something ends it: a wall, or another blow that comes first.
                 var seen=new (float Wall,float Blow,bool Ends)[ways];
-                Array.Fill(seen,(2,6,false));
+                for(int i=0;i<ways;i++){float a=i*MathF.Tau/ways;seen[i]=(2,6,!Starts(new(MathF.Cos(a),MathF.Sin(a))));}
                 for(float far=8;far<=(ways==16?150:290) && far<least+70;far+=8)for(int i=0;i<ways;i++){
                     if(seen[i].Ends)continue;
                     float a=i*MathF.Tau/ways;
@@ -94,14 +100,24 @@ internal static class Footwork
         Vector2 Ground(Vector2 p)=>battle.Clear(p,feet)?battle.Constrain(p):p+Vector2.One*9;
         bool Danger(Vector2 p)=>Array.Exists(threats,t=>t.Covers(p));
         bool Lands(Vector2 p,float time)=>Array.Exists(threats,t=>MathF.Abs(t.In-time)<.12f && t.Covers(p));
-        float reach=Math.Max(24,WeaponCombat.For(v.Gear.Item(Inventory.WeaponSlot)).Range-6);
+        // Two short of the longest reach that a dagger has, because a foe that moves away is soon too far.
+        float reach=Math.Max(23,WeaponCombat.For(v.Gear.Item(Inventory.WeaponSlot)).Range-6);
         var goal=fight.Target ?? fight.Post;
         var step=fight.Path(feet,goal);
         var move=Way(feet,step,step!=goal?1:fight.Target==null?6:Math.Min(26,reach),Danger,Ground,pace:Pace(v),lands:Lands);
         var aim=goal-feet;
         // A long weapon reaches from far away, so leaving in time comes before another swing.
         bool safe=!Array.Exists(threats,t=>t.In<.7f && t.Covers(feet));
+        // The thrust takes a step, so the ground in front must be safe too.
+        if(safe && aim!=default && v.Hero.ThrustNext(v.Gear.Item(Inventory.WeaponSlot))){
+            var landing=feet+Vector2.Normalize(aim)*StreetRun.ThrustStep;
+            safe=!Array.Exists(threats,t=>t.In<.7f && t.Covers(landing));
+        }
         bool strike=fight.Target!=null && aim.Length()<reach && v.Hero.SwingTime<=0 && safe;
+        // Nobody runs in the middle of a swing from something that is still far off.
+        if(safe && fight.Target!=null && v.Hero.SwingTime>0 && v.Hero.SwingProgress<=14/23f && aim.Length()<reach+6 && Danger(feet))return new(default,false,false,aim);
+        // A blow goes where the traveller looks. Whoever came along a wall turns to the foe first.
+        if(strike && aim!=default && !Encounter.InArc(aim,v.Hero.Facing,WeaponCombat.For(v.Gear.Item(Inventory.WeaponSlot)).ArcCosine))return new(Vector2.Normalize(aim),false,false,aim);
         return strike?new(aim*.001f,true,false,aim):new(move,false,false,aim);
     }
 }

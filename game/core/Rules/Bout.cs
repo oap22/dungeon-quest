@@ -74,6 +74,8 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     internal float CryAge {get;private set;}
     internal float CryFor {get;private set;}
     internal float Dizzy {get;private set;}
+    /// <summary>No blow throws a boss, and no ice holds it.</summary>
+    internal override bool Movable(Foe foe)=>false;
     /// <summary>1 when the boss faces east.</summary>
     internal int Side {get;private protected set;}=1;
     private protected Cunning Wit;
@@ -212,8 +214,7 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
         }
         // While its breath is held it stands like a statue, and only blades reach it.
         if(dt<=0)return;
-        float step=dt*(Me.SlowTime>0?.5f:1);
-        Me.SlowTime=Math.Max(0,Me.SlowTime-dt);
+        float step=Battle.Pace(Me,dt);
         if(Dizzy>0){Dizzy-=dt;return;}
         foreach(var blow in Blows.ToArray()){
             if(!blow.Landed){
@@ -225,15 +226,15 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
             // A blow hits once, when it lands or while its ground still burns.
             if(blow.Struck || blow.Age>blow.Live || blow.Kind=="path" || !blow.Holds(hero.Feet))continue;
             blow.Struck=true;
-            Wound(blow.Shape==Danger.Form.Disc && Vector2.Distance(blow.At,hero.Feet)>4?blow.At:Me.Enemy,blow.Damage);
+            Wound(blow.Shape==Danger.Form.Disc && Vector2.Distance(blow.At,hero.Feet)>4?blow.At:Me.Enemy,blow.Damage,blow.Kind=="claw");
         }
         Act(hero,step);
     }
     protected virtual void Fall(Danger blow){}
-    private protected void Wound(Vector2 source,float damage=1)
+    private protected void Wound(Vector2 source,float damage=1,bool grab=false)
     {
         float before=World.Hero.Hearts;
-        Hit(source,damage);
+        Hit(source,damage,grab);
         if(World.Hero.Hearts<before)Landed=true;
     }
     /// <summary>Where the boss believes the traveller is. The Hush can hide the true place.</summary>
