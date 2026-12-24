@@ -12,6 +12,7 @@ using V=System.Numerics.Vector2;
 // ~guard holds the guard button for the whole time, so a foe near by gets the lock-on mark.
 // A gift is coin, heart or an item id, shown as the player receives it.
 // armsfight HALL draws what each weapon does in a real fight, such as armsfight grove/1.
+// blades draws where the last four weapons touch the story.
 // "hudfilm PLACE" draws the HUD in motion: the boss appears, takes a hit, then the player is hurt and heals.
 // "bout HALL Move:part ..." lets a practice player fight there and draws the first moment of each move, such as Roll:0.5.
 // "bout HALL film:from:to:rate" draws every frame of that time.
@@ -20,6 +21,7 @@ using V=System.Numerics.Vector2;
 public partial class Room
 {
     partial void HollowLook(string folder,string[] words);
+    partial void BladesLook(string folder,string save);
     partial void BriarLook(string folder,string save);
     partial void LookBelow(string directory,bool film);
     void Look(string request)
@@ -35,6 +37,7 @@ public partial class Room
         if(words[1] is "arms" or "armsfilm"){ArmsLook(words[0],words[1]=="armsfilm",words[2..]);GetTree().Quit();return;}
         if(words[1]=="bout"){BoutLook(words[0],save,words[2],words[3..]);GetTree().Quit();return;}
         if(words[1]=="toad"){ToadLook(words[0],save,words[2..]);GetTree().Quit();return;}
+        if(words[1]=="blades"){BladesLook(words[0],save);GetTree().Quit();return;}
         if(words[1]=="armsfight"){ArmsFight(words[0],save,words[2]);GetTree().Quit();return;}
         if(words[1]=="hudfilm"){HudFilm(words[0],save,words[2]);GetTree().Quit();return;}
         var sheet=new Canvas(View.Width*2,View.Height*((words.Length)/2));

@@ -12,7 +12,7 @@ internal sealed class Mimic(Foe body,Func<Vector2,Vector2,Vector2> step,Func<Vec
     const float Creep=24,Close=31,Seek=52;
     internal readonly Foe Body=body;
     readonly Queue<(float Due,Vector2 Way)> seen=new();
-    float clock,swing;
+    float clock,swing,speed=1;
     Vector2 last,stood;
     /// <summary>Set once when a copied swing is over: whether it landed, and how far the traveller stepped east of the place it aimed at.</summary>
     internal (bool Hit,float East)? Ended;
@@ -39,6 +39,12 @@ internal sealed class Mimic(Foe body,Func<Vector2,Vector2,Vector2> step,Func<Vec
     {
         // Held Breath stops the clock. It misses what the traveller does in that time.
         if(dt<=0){last=hero.Feet;swing=hero.SwingTime;return;}
+        if(Body.Frozen>0){
+            // In the ice it sees nothing. It starts again with the next step.
+            seen.Clear();last=hero.Feet;swing=hero.SwingTime;
+            return;
+        }
+        speed=battle.Pace(Body,1);
         var gap=hero.Feet-Body.Enemy;
         if(!awake){
             last=hero.Feet;
@@ -59,7 +65,7 @@ internal sealed class Mimic(Foe body,Func<Vector2,Vector2,Vector2> step,Func<Vec
         swing=hero.SwingTime;
         if(Body.Attack>0){
             float before=Body.Attack;
-            Body.Attack=Math.Max(0,before-dt);
+            Body.Attack=Math.Max(0,before-dt*speed);
             if(before>After && Body.Attack<=After)Ended=(false,Vector2.Dot(hero.Feet-stood,Wit.Across(Aim)));
             if(Warning){
                 Move(way);
@@ -99,6 +105,6 @@ internal sealed class Mimic(Foe body,Func<Vector2,Vector2,Vector2> step,Func<Vec
     }
     void Move(Vector2 way)
     {
-        if(way!=Vector2.Zero)Body.Enemy=step(Body.Enemy,Body.Enemy+way*(Body.SlowTime>0?.5f:1));
+        if(way!=Vector2.Zero)Body.Enemy=step(Body.Enemy,Body.Enemy+way*speed);
     }
 }

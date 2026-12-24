@@ -44,6 +44,8 @@ A guardian remembers you between fights. Add `fresh` to make it forget. Your sto
 
 Run `./LastFight.command` to play the last fight and the ending. Add `1` for the walk in, `2` for your reflection or `3` for the seven hearts. It saves nothing.
 
+Run `./TryWeapon.command winter`, or `starfall`, `dawnbringer`, `needle`, `sword` or `rapier`, to fight with one weapon. Each weapon has a row of four fights, one after another. Add the name of a fight, such as `troll` or `guards`, to start there. It saves nothing.
+
 ## Try lock-on
 
 Run `./Lockon.command` and pick Continue. You start on the mill road, just before the first strawman, with a sword and a shield. To try it with a weapon for two hands, load Slot I. It starts in the mines with the hammer. Your story saves are not touched.
@@ -75,6 +77,7 @@ With Godot mono 4.5.1 and .NET 8 in runtime, run from the repository root.
 source env.sh
 dotnet build game
 dotnet run --project checks
+# Or in parts at the same time: QUEST_PART="1/3" dotnet run --project checks, then 2/3 and 3/3.
 python3 tools/package.py --check
 tools/prove.sh shots/chapter
 QUEST_TITLE_TEST=yes ./Play.command --headless --quit-after 3

@@ -31,6 +31,7 @@ public sealed partial class Visit
         Oddments.Add(new(OldLetter,"keep/9",new(96,212),new[]{"A letter, folded very small. It has been read so often that it falls apart.","\"You do not have to finish it. Come home when you like. The door is open.\" There is no name on it."},
             "The old letter says: You do not have to finish it. Come home when you like."));
 
+        NeedleSight();
         void Serve(string name,Func<Visit,bool,string[]> tell,Func<Visit,string> note)
         {
             var one=Servants.First(s=>s.Name==name);
@@ -64,6 +65,7 @@ public sealed partial class Visit
         Thing("Portraits","keep/0",96,52,42,(v,again)=>new[]{"A man in a red coat. Next to him, the same man, older. Next to him, the same man.","Somebody has scratched out every face. The scratches come from behind the canvas."},
             v=>"All the portraits in the castle show one man. His face is scratched out.");
         Thing(LastPicture,"keep/1",320,52,40,(v,again)=>v.HostGone?new[]{"It is a painting of an empty hall. I wave. Nobody waves back."}:
+            v.Gear.Item(Inventory.WeaponSlot)=="sword"?new[]{"It is a painting of this hall, with me in it. I hold this sword.","The paint is old. It is cracked all over."}:
             again?new[]{"In the painting, somebody stands behind me.","I look over my shoulder. Then I look at the painting again, and they are closer."}:
             new[]{"It is a painting of this hall. Somebody stands in it, in front of a painting.","I lift my arm, to be sure. The paint is still wet."},
             v=>"There is a painting in the castle of me, in front of the painting.",v=>true);

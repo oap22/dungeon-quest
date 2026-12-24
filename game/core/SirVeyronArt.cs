@@ -237,7 +237,9 @@ public partial class Room
             case SirVeyron.Do.Greet:
                 // He bows his head to each new pupil.
                 int g=part is >.25f and <.7f?1:0;
-                return ($"greet{g}{beat}",Carry(arm,0,wave*.6f) with{Lean=g*5,Shut=g==1});
+                // He bows much lower to her sword.
+                int low=visit.Gear.Item(Inventory.WeaponSlot)=="rapier"?13:5;
+                return ($"greet{g*low}{beat}",Carry(arm,0,wave*.6f) with{Lean=g*low,Shut=g==1});
             case SirVeyron.Do.Wind:case SirVeyron.Do.Swing:
                 bool swing=man.State==SirVeyron.Do.Swing;
                 int f=swing?Math.Min(4,(int)(part*7)):Math.Min(4,(int)(part*7));float t=f/4f;

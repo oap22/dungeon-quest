@@ -110,6 +110,48 @@ static class PathChecks
             foreach(string trail in r.Trails)Console.WriteLine("    "+trail);
         }
     }
+    /// <summary>How far a foe walks around something in 40 frames, from its first step on.</summary>
+    static float Walks(PracticeFoe foe,Vector2 at,Vector2 feet,float slow,float frozen)
+    {
+        var v=PracticeRoom.Start(PracticeRoom.Against(new(),foe) with {Learns=false,Blessing=""});
+        var fight=v.Hero.Fight;
+        for(int i=1;i<fight.Foes.Length;i++)fight.Foes[i].Life=0;
+        v.Hero.EnterEncounter(fight,feet,((int)MathF.Round(MathF.Atan2(feet.Y-at.Y,feet.X-at.X)*4/MathF.PI)+8)%8);
+        var one=fight.Foes[0];
+        one.Enemy=at;one.Flash=.1f;
+        if(Pack(v) is {} pack)pack.Pack[0].Asleep=pack.Pack[0].Watcher=false;
+        float far=0;
+        for(int i=0;i<40;i++){
+            v.Hero.ChangeHealth(9);
+            (one.SlowTime,one.Frozen)=(slow,frozen);
+            var was=one.Enemy;
+            v.Step(1f/60,default,false);
+            far+=Vector2.Distance(was,one.Enemy);
+        }
+        return far;
+    }
+    /// <summary>The cold holds on the way around a wall too.</summary>
+    static int Cold()
+    {
+        int kinds=0;
+        foreach(var foe in PracticeRoom.Foes.Where(f=>f.Id!="Below")){
+            var v=PracticeRoom.Start(PracticeRoom.Against(new(),foe));
+            var fight=v.Hero.Fight;
+            if(!fight.Freezes(fight.Foes[0]))continue;
+            string kind=fight.KindOf?.Invoke(fight.Foes[0]) ?? "";
+            foreach(var (at,feet) in Places(v,3,true)){
+                float free=Walks(foe,at,feet,0,0);
+                if(free<8)continue;
+                float slow=Walks(foe,at,feet,2,0),ice=Walks(foe,at,feet,0,2);
+                if(Environment.GetEnvironmentVariable("QUEST_WHY")!=null)Console.WriteLine($"cold {foe.Id} {kind}: {free:F1}, slow {slow:F1}, ice {ice:F1}");
+                if(ice>.01f)throw new Exception($"Path check: {kind} in {foe.Id} walks in the ice");
+                if(slow>free*.7f)throw new Exception($"Path check: {kind} in {foe.Id} forgets the cold: {slow} of {free}");
+                kinds++;
+                break;
+            }
+        }
+        return kinds;
+    }
     internal static void Run()
     {
         void Need(bool ok,string what){if(!ok)throw new Exception("Path check: "+what);}
@@ -128,6 +170,8 @@ static class PathChecks
         var road=PracticeRoom.Start(PracticeRoom.Against(new(),PracticeRoom.Find("deepwood")));
         room=road.Room(new(520,280),Vector2.UnitY,96);
         Need(room is >24 and <30,"room above the young oak: "+room);
-        Console.WriteLine($"PASS {rows.Length} kinds of foe walk around what stands in their way");
+        int cold=Cold();
+        Need(cold>10,"too few foes in the cold: "+cold);
+        Console.WriteLine($"PASS {rows.Length} kinds of foe walk around what stands in their way, and the cold holds {cold} of them on it");
     }
 }

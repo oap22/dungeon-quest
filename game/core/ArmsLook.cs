@@ -6,7 +6,7 @@ using V=System.Numerics.Vector2;
 public partial class Room
 {
     static readonly string[] Arms={"sword","briar","rusty-sword","axe","hammer","trident","crescent","winter","saber","rapier",
-        "thornlash","maul","fang","sting","starfall","dawnbringer"};
+        "thornlash","maul","fang","sting","starfall","dawnbringer","needle"};
 
     // QUEST_LOOK="outdir arms" draws every weapon through the live pose code in eight directions.
     // Columns run clockwise from east. Rows: idle, six moments of a swing, two running steps,
@@ -79,7 +79,9 @@ public partial class Room
             ("thornlash",.2f,true,1,80,new[]{0,.05f,.12f,.3f}),("axe",.2f,false,1,30,new[]{0,.26f,.32f,.42f}),
             ("hammer",.98f,false,1,70,new[]{0,.12f,.22f,.34f}),("maul",.2f,true,5,34,new[]{0,.1f,.5f,1.6f}),
             ("trident",.2f,false,1,70,new[]{.12f,.22f,.34f,.5f}),("fang",2.04f,false,1,28,new[]{0,.05f,.14f,.2f}),
-            ("crescent",.2f,false,1,34,new[]{.3f,.66f,.78f,.85f}),("sting",.2f,false,6,18,new[]{0,.1f,.7f,1.4f})};
+            ("crescent",.2f,false,1,34,new[]{.3f,.66f,.78f,.85f}),("sting",.2f,false,6,18,new[]{0,.1f,.7f,1.4f}),
+            ("winter",.2f,false,4,28,new[]{0,.02f,.04f,.5f}),("dawnbringer",.2f,true,4,30,new[]{0,.1f,.3f,.8f}),
+            ("needle",.2f,false,1,44,new[]{0,.05f,.12f,.25f}),("sword",.2f,false,3,40,new[]{0,.1f,.18f,.3f}),("rapier",.2f,false,1,30,new[]{0,.06f,.12f,.25f}),("starfall",.2f,true,1,110,new[]{1.04f,1.12f,4f,6.9f})};
         foreach(var scene in scenes){
             visit=Visit.Peek(save,hall,new(210,150),true);
             mill=null;titleActive=paused=false;clock=7;
@@ -102,13 +104,28 @@ public partial class Room
             for(int blow=1;blow<=scene.Blows;blow++){
                 if(blow>1 || scene.Wait<.9f)Place();
                 Run(blow==1?scene.Wait:WeaponCombat.For(scene.Weapon).SwingSeconds+.1f);
-                if(scene.Signature && blow==scene.Blows)visit.Hero.Special(visit.Gear);else if(blow<scene.Blows || scene.Weapon!="sting")attack=true;
+                if(scene.Weapon=="winter" && blow==scene.Blows)Place();
+                if(scene.Signature && blow==scene.Blows){
+                    visit.Hero.SpecialHeld=scene.Weapon=="starfall";
+                    visit.Hero.Special(visit.Gear);
+                }else if(blow<scene.Blows || scene.Weapon!="sting")attack=true;
                 StepPlayer(1f/60,V.Zero,V.Zero);
             }
+            if(scene.Weapon=="starfall")foes[0].Pierced=true;
             var sheet=new Canvas(View.Width*2,View.Height*2);
             float now=0;
             for(int i=0;i<4;i++){
                 Run(scene.At[i]-now);now=scene.At[i];
+                if(now>1f)visit.Hero.SpecialHeld=false;
+                // Winter's Edge: one hit, two hits, the ice, and the blow that breaks it.
+                if(scene.Weapon=="winter" && i<3){foes[0].Frost=i+1;foes[0].Frozen=i==2?2:0;foes[0].SlowTime=2;}
+                // The rapier gives a great blow back.
+                if(scene.Weapon=="rapier" && i==1)(visit.Hero.Fight.Answer,visit.Hero.Fight.AnswerAge,visit.Hero.Fight.AnswerAt)=(4,.08f,foes[0].Enemy);
+                // The last two pictures of Starfall: stars that go out, then a creature that falls in.
+                if(scene.Weapon=="starfall" && i>1 && visit.Hero.Fight.Holes is [var hole,..]){
+                    hole.Near=3.4f;
+                    if(i==3){foes[0].Life=0;hole.Broken=true;hole.Splash=.45f;}
+                }
                 Render();
                 sheet.BlitRect(frame,Canvas.Window,new(i%2*View.Width,i/2*View.Height));
             }
@@ -120,6 +137,8 @@ public partial class Room
 
 public sealed partial class Visit
 {
+    /// <summary>Puts the traveller here, with the back to the viewer, for art review.</summary>
+    internal void PoseAt(V at){Feet=at;Hero.ChapterPose(at,6,false,0,0,Gear,false,default,false);Follow(1);}
     /// <summary>A traveller on an empty stage, holding one weapon, for art review.</summary>
     internal static Visit Posing(string weapon,V feet)
     {

@@ -61,47 +61,27 @@ switch(Environment.GetEnvironmentVariable("QUEST_ONLY")){
     case "ylvara":YlvaraChecks.Run();return;
     case "caelan":CaelanChecks.Run();return;
     case "auren":AurenChecks.Run();return;
+    case "brains":BrainChecks.Run();return;
+    case "paths":PathChecks.Run();return;
+    case "focus":FocusChecks.Run();return;
+    case "practice":PracticeChecks.Run();return;
 }
 if(Environment.GetEnvironmentVariable("QUEST_BELOW")=="yes"){BelowChecks.Run();return;}
 if(Environment.GetEnvironmentVariable("QUEST_PLACES")=="yes"){ExpanseChecks.Run();ReachChecks.Run();SupperChecks.Run();CastleChecks.Run();return;}
-WeaponChecks.Run();
-SceneryChecks.Run();
-CampaignSaveChecks.Run();
-SecretChecks.Run();
-BoutChecks.Run();
-ToadChecks.Run();
-WealdChecks.Run();
-WitChecks.Run();
-HordeChecks.Run();
-MillChecks.Run();
-MillRoadChecks.Run();
-FocusChecks.Run();
-AldrenChecks.Run();
-ThirdChecks.Run();
-HallChecks.Run();
-BlessingChecks.Run();
-GiftChecks.Run();
-HollowChecks.Run();
-VarkunChecks.Run();
-NerathChecks.Run();
-AzharChecks.Run();
-YlvaraChecks.Run();
-CaelanChecks.Run();
-AurenChecks.Run();
-BrainChecks.Run();
-DesignChecks.Run();
-PracticeChecks.Run();
-PathChecks.Run();
-VillageChecks.Run();
-BelowChecks.Run();
-CopyChecks.Run();
-PeaksChecks.Run();
-CoastChecks.Run();
-ExpanseChecks.Run();
-ReachChecks.Run();
-SupperChecks.Run();
-CastleChecks.Run();
-SoundChecks.Run();
+// QUEST_PART="2/3" runs every third group of checks, from the second on. All parts together are the whole run.
+var (part,parts)=Environment.GetEnvironmentVariable("QUEST_PART")?.Split('/') is {Length:2} some?(int.Parse(some[0]),int.Parse(some[1])):(1,1);
+if(parts<1 || part<1 || part>parts)throw new ArgumentException("QUEST_PART is a number of all parts, such as 2/3");
+var groups=new Action[]{
+    WeaponChecks.Run,SceneryChecks.Run,CampaignSaveChecks.Run,SecretChecks.Run,()=>BoutChecks.Run(),
+    ToadChecks.Run,WealdChecks.Run,WitChecks.Run,HordeChecks.Run,MillChecks.Run,
+    MillRoadChecks.Run,FocusChecks.Run,AldrenChecks.Run,ThirdChecks.Run,HallChecks.Run,BlessingChecks.Run,
+    GiftChecks.Run,HollowChecks.Run,VarkunChecks.Run,NerathChecks.Run,AzharChecks.Run,
+    YlvaraChecks.Run,CaelanChecks.Run,AurenChecks.Run,BrainChecks.Run,DesignChecks.Run,
+    PracticeChecks.Run,PathChecks.Run,VillageChecks.Run,BelowChecks.Run,CopyChecks.Run,PeaksChecks.Run,
+    CoastChecks.Run,ExpanseChecks.Run,ReachChecks.Run,SupperChecks.Run,CastleChecks.Run,
+    SoundChecks.Run,
+};
+for(int i=part-1;i<groups.Length;i+=parts)groups[i]();
 void Check(bool ok) { if (!ok) throw new Exception("Movement check failed"); }
 for (int i = 0; i < 8; i++)
 {

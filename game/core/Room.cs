@@ -48,6 +48,10 @@ public partial class Room : SatchelScreen
             try{Look(look);}catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
             return;
         }
+        if(OS.GetEnvironment("QUEST_TRIAL_TEST") is {Length:>0} tried){
+            try{foreach(string one in tried.Split(' '))CheckTrial(one);GetTree().Quit();}catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
+            return;
+        }
         var restart=OS.GetEnvironment("QUEST_RESTART_TEST");
         if(restart!="" || proof!="" || OS.GetEnvironment("QUEST_TITLE_TEST")=="yes"){
             saveRoot=System.IO.Directory.CreateTempSubdirectory("chapter-test-").FullName;
@@ -63,6 +67,8 @@ public partial class Room : SatchelScreen
         ReadSettings();
         // LastFight.command starts here. It keeps no saves.
         if(int.TryParse(OS.GetEnvironment("QUEST_DEPTH"),out int depth)){Rehearse(depth);if(rehearsal)return;}
+        // TryWeapon.command starts here. It keeps no saves.
+        if(OS.GetEnvironment("QUEST_WEAPON") is {Length:>0} weapon){OpenTrial(weapon);return;}
         OpenTitle();
     }
     /// <summary>One part of the story without a save.</summary>
@@ -102,7 +108,7 @@ public partial class Room : SatchelScreen
         if(visit.ChartReveal>0 && Hit(Deed.Act)){
             Pause(true);SelectPage(Page.Map);return;
         }
-        if(!visit.Locked && visit.Hero.Fight!=null && Hit(Deed.Special)){
+        if(!visit.Locked && (visit.Hero.Fight!=null || visit.Map==Visit.Place.Country && visit.Hero.CanLight(visit.Gear)) && Hit(Deed.Special)){
             visit.Hero.Special(visit.Gear);return;
         }
         if(visit.Memory && Hit(Deed.Map)){visit=visit.Waking;mill=null;return;}
@@ -157,6 +163,7 @@ public partial class Room : SatchelScreen
         float hearts=visit.Hero.Hearts;
         StepPlayer(dt,move,aim);
         WatchBout(dt,hearts);WatchPractice(dt,hearts);
+        WatchTrial(dt);
         if(CloseStory())return;
         select=0;talk=false;
         clock+=dt;
@@ -182,6 +189,7 @@ public partial class Room : SatchelScreen
         if(next!=visit){visit=next;mill=null;}
         attack=false;
         AgeDark(dt);
+        HearBlades();
         AgeBelow(dt);
     }
     void DrawEquipped(int x,int y)
@@ -194,6 +202,7 @@ public partial class Room : SatchelScreen
         if(visit.Rewards.Find(gift=>gift.Raised) is {} find && !visit.Hero.Moving && visit.Hero.SwingTime<=0 && !visit.Hero.Braced(visit.Gear))
             figure=outfit.Raise(idle,(int)(clock*12)%48,Math.Clamp(find.Age*4,0,1));
         DrawRewards(x,y,false);
+        DawnLight(x,y);
         ArmsGround();
         Traveller(figure,x,y);
         Landing(x,y);
@@ -342,6 +351,7 @@ public partial class Room : SatchelScreen
         Actor("07",124,238,6,-1,true);
         Actor("04",386,245,6,-1,true);
         Actor("15",431,245,6,-1,true);
+        if(visit.SheIsHome)Person(Visit.OldWoman,"14",(int)Visit.HerSeat.X,(int)Visit.HerSeat.Y);
         // Server carries ale from the counter, sets it down, then walks back.
         float t=visit.ServiceTime;
         float d=Math.Clamp(t/2,0,1)-Math.Clamp((t-3)/2,0,1);

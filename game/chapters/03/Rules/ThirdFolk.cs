@@ -261,9 +261,20 @@ internal sealed class Mender(float x,float y,float life):Fiend("Troll",x,y,life)
     internal override bool Wants(float far)
     {
         Throws=far>60-10*Knows(Habit.Distance);
-        return far<46 || far is >72 and <150;
+        return Window==null && (far<46 || far is >72 and <150);
     }
-    internal override void Wander(float far,float dt){if(far>36)Approach(38,dt);}
+    /// <summary>The nearest window that somebody shot into the ice.</summary>
+    Encounter.Hole Window=>Horde.Battle.Holes.MinBy(h=>Vector2.Distance(h.At,Body.Enemy));
+    // It knows what is below, so it never falls in.
+    internal override bool Floats=>true;
+    // An open hole is worse than a traveller. It drops everything.
+    internal override void Tick(float dt){if(Window!=null)Body.Attack=0;}
+    internal override void Wander(float far,float dt)
+    {
+        if(Window is not {} hole){if(far>36)Approach(38,dt);return;}
+        if(Vector2.Distance(hole.At,Body.Enemy)>26)Walk(Horde.Steer(Body.Enemy,hole.At),74,dt);
+        else if((hole.Shut+=dt/Encounter.ShutSeconds)>=1)Horde.Battle.Holes.Remove(hole);
+    }
 }
 
 /// <summary>A light under the ice. It follows below your feet, and comes up when you stop.</summary>
@@ -274,6 +285,8 @@ internal sealed class UnderIce(float x,float y,float life):Fiend("Wisp",x,y,life
     internal override Ground Cover=>new(global::Cover.Spot,28);
     internal override bool Hidden=>Body.Attack<=0 || Warning;
     internal override bool Magic=>true;
+    // It lives down there.
+    internal override bool Floats=>true;
     internal override void Tick(float dt)
     {
         stopped=Hero.Moving?0:stopped+dt;
