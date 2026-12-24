@@ -14,7 +14,7 @@ public sealed partial class Visit
     public string Save()
     {
         if(!CanSave)throw new InvalidOperationException("Wait for the scene to finish");
-        return JsonSerializer.Serialize(new State(2,Map,Feet.X,Feet.Y,Facing,entered,
+        return JsonSerializer.Serialize(new State(2,Under?Place.Bridge:Map,Under?Puddle.X:Feet.X,Under?Puddle.Y:Feet.Y,Under?"s":Facing,entered,
             Known,Quest,Armed,Coins,Bread,Potion,Mill.Capture(),heard.ToArray(),MetPip,Gear.Slots,Progress));
     }
 
@@ -137,6 +137,7 @@ public sealed partial class Visit
         v.ValidateChronicle();
         v.ValidateNight();
         v.ValidateNights();
+        v.ValidateDepths();
         v.RestHero();
         if(v.Chamber!=null)v.EnterHall();
         else if(v.Map==Place.Country)v.EnterPatrol();

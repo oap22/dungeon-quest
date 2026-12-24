@@ -227,7 +227,9 @@ public sealed partial class Visit
         Hero.GuardHeld=guard;
         Hero.AimGuard(aim,Gear);
         if(attack)Hero.Swing(Gear);
+        float whole=Hero.Hearts;
         FightInHall(dt,input);
+        Mark(Chamber.Guardian,whole);
         Feet=Hero.Feet;
         Moving=Hero.Moving;
         if(heart is Vector2 drop && Hero.Hearts>0 && Hero.Hearts<Hero.MaxHearts && Vector2.Distance(Feet,drop)<29){
