@@ -117,9 +117,10 @@ internal sealed class Patrol:RoadBand
                 continue;
             }
             m.Recovery=Math.Max(0,m.Recovery-dt);
-            if(m.Recovery>0 || delta.Length()>182*hero.Sight(gear))continue;
+            if(Battle.Unseen || m.Recovery>0 || delta.Length()>182*hero.Sight(gear))continue;
             if(m.Type==Kind.Eel && !Pool(hero.Feet))continue;
             if(delta.Length()<=m.Range || m.Type==Kind.Eel){
+                if(!Battle.Starts(f))continue;
                 m.Warning=(m.Plunge?.86f:m.Type==Kind.Troll?1.1f:.68f)-.03f*(visit.Fallen-3);
                 m.Target=hero.Feet;
                 m.Origin=f.Enemy;

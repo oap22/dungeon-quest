@@ -911,6 +911,8 @@ public partial class Room
             Button(JoyButton.RightShoulder);
             Check(page==Page.Relics && Kept(0)?.Title=="Relic of Spring","relics have places");Shot("ui-tools");
             Button(JoyButton.DpadDown);Check(relic==relicPlaces.Length,"down to the tools");
+            Button(JoyButton.DpadDown);Check(relic==FirstBlessing && Gifted(relic)?.From=="Aldren" && Gifted(relic+1)==null,"blessings have places");Shot("ui-blessings");
+            Button(JoyButton.DpadLeft);Check(relic==RelicPlaces-1,"blessings wrap");Button(JoyButton.DpadRight);Button(JoyButton.DpadUp);
             Button(JoyButton.DpadUp);Button(JoyButton.A);Check(visit.Boon=="Relic of Spring","use a relic");
             Button(JoyButton.Start);
             // The same four weapons without the pack.
@@ -948,7 +950,7 @@ public partial class Room
                 Check(reading && noteLimit>0,"long journal");
                 Mouse(190,110,MouseButton.WheelDown);
                 Check(notePage==1,"wheel scroll");
-                for(int i=0;i<20;i++)Button(JoyButton.DpadDown);
+                for(int i=0;i<=noteLimit;i++)Button(JoyButton.DpadDown);
                 Check(notePage==noteLimit,"last journal line");Shot("ui-notes-end");
                 PressKey(Key.Escape);Check(!reading && paused,"keyboard back");
                 Button(JoyButton.Start);

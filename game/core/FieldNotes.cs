@@ -65,7 +65,7 @@ public partial class Room
     protected override void ClickExtra(Vector2I p,bool click)
     {
         if(page==Page.Relics){
-            for(int i=0;i<relicPlaces.Length+toolPlaces.Length;i++)if(RelicCell(i).HasPoint(p)){
+            for(int i=0;i<RelicPlaces;i++)if(RelicCell(i).HasPoint(p)){
                 if(relic!=i)notice="";
                 relic=i;
                 if(click)PressExtra();

@@ -33,6 +33,7 @@ public partial class Room
             float seconds=0;
             V? at=null;
             string who=null,gift=null;
+            var posed=Gift.None;
             if(word.Split('=') is {Length:2} named){word=named[0];label=named[1];}
             if(word.Split('~') is {Length:2} said){word=said[0];who=said[1];}
             if(word.Split('^') is {Length:2} given){word=given[0];gift=given[1];}
@@ -58,7 +59,7 @@ public partial class Room
             // System@5,1 opens the sixth row of that page. A second number of 2 waits for a button.
             string[] opened=word.Split(':');
             paused=Enum.TryParse<Page>(opened[0],out var menu);
-            if(paused){BackExtra();cursor=relic=systemRow=(int)(at?.X??0)%systemRows.Length;openness=1;boardY=0;page=Page.Saves;SelectPage(menu);
+            if(paused){BackExtra();systemRow=(int)(at?.X??0)%systemRows.Length;relic=(int)(at?.X??0)%RelicPlaces;openness=1;boardY=0;page=Page.Saves;SelectPage(menu);
                 if(menu==Page.Gear){cursor=(int)(at?.X??0);placing=at?.Y==1;}
                 else if(at?.Y>0){EnterSystem();if(at?.Y==2)waiting=WaitSeconds;}
                 at=null;word=opened.Length>1?opened[1]:"Green";}
@@ -73,12 +74,15 @@ public partial class Room
             // A find is written door:Its_name, such as grove:Ember_Lantern.
             // A blessing is written with its guardian, such as Life:Sylvaran.
             if(gift?.StartsWith("Life:")==true)visit.ShowBlessing(gift[5..]);
+            // A blessing at work in a fight is written Gift:Hush.
+            else if(gift?.StartsWith("Gift:")==true)posed=Enum.Parse<Gift>(gift[5..]);
             else if(gift!=null && !(gift.Split(':') is {Length:2} find && visit.Announce(find[0],find[1].Replace('_',' '))))visit.Gain(gift);
             for(float t=0;t<seconds;t+=1f/60){
                 visit.Hero.ChangeHealth(visit.Hero.MaxHearts);
                 StepPlayer(1f/60,V.Zero,V.Zero);
                 clock+=1f/60;
             }
+            if(posed!=Gift.None && visit.Hero.Fight is {} fight){fight.Step(visit.Hero,visit.Gear,0);visit.Hero.Gifts.Pose(posed,fight);}
             Picture(Render);
 
             void Picture(Action paint){

@@ -137,6 +137,7 @@ public sealed partial class Visit
         }
         Progress.Health=Hero.Hearts;
         if(Hero.Hearts==0){
+            if(Practice!=null){Practice.Fell=true;return;}
             Progress.Deaths++;
             HoldGrudge();
             LoseDrops();

@@ -321,7 +321,7 @@ internal sealed class Below
         RunShape(dt);
         if(Blow!=null)return;
         cool-=dt;
-        if(cool<=0){Cast(Signature(Shape));scripts++;cool=1.3f;ByShape=true;}
+        if(cool<=0 && !Battle.Unseen){Cast(Signature(Shape));scripts++;cool=1.3f;ByShape=true;}
     }
     void RunShape(float dt)
     {
@@ -420,7 +420,8 @@ internal sealed class Below
         Facing=Octant(d);
         bool drank=hero.Hearts>hearts+.4f;
         cool-=dt;
-        if(drank && Knows(Names) && far<170){Note(Habit.Heals,hero.Hearts/hero.MaxHearts*2-1);Lunge();return;}
+        if(Battle.Unseen)return;
+        if(drank && Knows(Names) && far<170 && Battle.Starts(You,"lunge")){Note(Habit.Heals,hero.Hearts/hero.MaxHearts*2-1);Lunge();return;}
         if(cool>0 || Time<1.2f){
             // It keeps the distance that the traveller likes.
             float want=Knows(Arms)?72+28*Trait(Habit.Distance):56;
@@ -435,12 +436,18 @@ internal sealed class Below
             return;
         }
         Note(Habit.Distance,far/80-1);Note(Habit.Home,(hero.Feet.X-Middle.X)/60);
-        if(Knows(Roots) && sinceRise>9 && Roll()<.5f){sinceRise=0;Rise();return;}
+        if(Knows(Roots) && sinceRise>9 && Roll()<.5f && Battle.Starts(You,"rise")){sinceRise=0;Rise();return;}
         if(far<60){
             bool shield=Knows(Lock) && Trait(Habit.Guards)>.1f;
-            if(Roll()<(shield?.7f:.35f))Grab();else Cut();
-        }else if(far<(Knows(Arms)?165:88) && Roll()<.8f)Lunge();
-        else if(far<150)Grab();
+            bool grab=Roll()<(shield?.7f:.35f);
+            // The Cut Name can take one of the two away. Then it uses the other.
+            if(!Battle.Starts(You,grab?"grab":"cut")){
+                grab=!grab;
+                if(!Battle.Starts(You,grab?"grab":"cut"))return;
+            }
+            if(grab)Grab();else Cut();
+        }else if(far<(Knows(Arms)?165:88) && Roll()<.8f && Battle.Starts(You,"lunge"))Lunge();
+        else if(far<150 && Battle.Starts(You,"grab"))Grab();
         else Walk(d,dt);
     }
     void Walk(Vector2 d,float dt)

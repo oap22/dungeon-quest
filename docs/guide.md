@@ -30,7 +30,7 @@ In the pack:
 | Go back or close | Backspace or right click | B |
 | Quicksave | F5 | Y |
 
-The pages are Gear, Relics, Map, Journal and System. Every item has its own place, and a dark place is something you have not found. The pack has no limit. Things from the inn chest of an older save move into it. A two-handed weapon puts your shield away, and your next one-handed weapon brings it back.
+The pages are Gear, Relics, Map, Journal and System. The Relics page also shows your blessings and which two you carry. You choose them at an inn. Every item has its own place, and a dark place is something you have not found. The pack has no limit. Things from the inn chest of an older save move into it. A two-handed weapon puts your shield away, and your next one-handed weapon brings it back.
 
 In the Journal, open a row and scroll with the mouse wheel, the arrows or the D-pad. Left and Right move a page at a time. The System page has saves, sound levels, the screen, the controls, comfort settings (guard by one press, lock on, screen shake, bright flashes, vibration, stick dead zone) and the way back to the title.
 
