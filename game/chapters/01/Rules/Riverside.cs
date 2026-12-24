@@ -35,6 +35,14 @@ public sealed partial class Visit
     internal static readonly Vector2 RiverChest=RiverPoint(2150)+new Vector2(-86,0);
     internal bool BesideChest=>!Progress.RiverChest && Vector2.Distance(Feet,RiverChest)<28;
 
+    /// <summary>Puts a traveller just south of one band. The other bands are gone.</summary>
+    internal void MeetBand(int bank)
+    {
+        Map=Place.Riverside;
+        Progress.BankClears=(1<<MillBands)-1 & ~(1<<bank);
+        Feet=RiverPoint(banks[bank]+96);
+        EnterRiver();
+    }
     readonly MillFolk[] bands=new MillFolk[MillBands];
     Foe[] moth;
     /// <summary>The band on this stretch of the mill road, or null.</summary>
@@ -134,6 +142,7 @@ public sealed partial class Visit
         Progress.Health=Hero.Hearts;
         Follow(1-MathF.Exp(-dt*9));
         if(Hero.Hearts<=0){
+            if(Practice!=null){Practice.Fell=true;return;}
             Progress.Deaths++;
             HoldGrudge();
             LoseDrops();

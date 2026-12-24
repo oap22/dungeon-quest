@@ -250,6 +250,7 @@ public sealed partial class Visit
         }
         if(Hero.Hearts==0){
             Challenge?.Defeated();
+            if(Practice!=null){Practice.Fell=true;return;}
             if(!Memory)LoseDrops();
             bool handled=false;
             SecretLoss(ref handled);

@@ -2,6 +2,7 @@ public sealed partial class Visit
 {
     static partial void RegisterSecond()
     {
+        PracticeRoom.Learners.Add("Sylvaran",new("Everroot",EverrootMind.States+EverrootMind.Traits,EverrootMind.Choices,EverrootMind.Cells));
         country.Add("crossroads",new(2,"Trade Road","mossroad","pass",South:"home"));
         country.Add("mossroad",new(2,"Mossroad","elderhollow","crossroads",Blind:"N"));
         country.Add("elderhollow",new(2,"Elderhollow",East:"mossroad",North:"deepwood",Settlement:true));

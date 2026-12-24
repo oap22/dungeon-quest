@@ -118,6 +118,7 @@ The scan can miss things. Read your own diff for machine names, private links an
 Owen does this one. Make it easy:
 
 - Give one command that starts at the part to test, with its own saves.
+- For a foe or a net, that command is `./Practice.command`. Say what to pick in its menu.
 - Say what changed and ask one to three things to watch for, such as "could you see the slam coming?"
 - Write "not played by a person" in the pull request until Owen has played it. Scripted key presses are not a playtest.
 - If the fight, the net or its numbers change after the playtest, ask Owen to play it again.
