@@ -35,7 +35,7 @@ internal sealed class RatKing(Visit visit):Bout(visit,"burrow")
     internal override bool Hurtable=>State!=Do.Roll;
     bool Angry=>Me.Life<=FullLife/2;
     void Enter(Do state,float lasts){State=state;T=0;Lasts=lasts;}
-    protected override void Begin()
+    protected override void Arrive()
     {
         Enter(Do.Stroll,1.5f);
         Say("Who let you into my pantry?",2.2f);
@@ -51,13 +51,13 @@ internal sealed class RatKing(Visit visit):Bout(visit,"burrow")
         bool over=T>=Lasts;
         switch(State){
             case Do.Stroll:
-                Face(hero.Feet);
-                var gap=hero.Feet-At;
+                Face(Target);
+                var gap=Target-At;
                 // He waddles around the traveller and keeps a table's length away.
-                var way=gap.Length()>120?World.Steer(At,hero.Feet):gap.Length()<70?-Unit(gap):new Vector2(-gap.Y,gap.X)/Math.Max(1,gap.Length());
+                var way=gap.Length()>120?World.Steer(At,Target):gap.Length()<70?-Unit(gap):new Vector2(-gap.Y,gap.X)/Math.Max(1,gap.Length());
                 Me.Enemy=World.Ground(At+way*dt*46);
                 Travel+=dt*46;
-                if(over)Decide(hero);
+                if(over && Sees)Decide(hero);
                 break;
             case Do.Tuck:if(over){Enter(Do.Roll,9);from=At;Landed=false;}break;
             case Do.Bow:if(over){Enter(Do.Charge,9);from=At;Landed=false;}break;
@@ -116,7 +116,10 @@ internal sealed class RatKing(Visit visit):Bout(visit,"burrow")
         foreach(var one in Cheeses)if(one.Left>0 && (meal==null || Vector2.Distance(one.At,At)<Vector2.Distance(meal.At,At)))meal=one;
         wish[Food]=meal==null || eaten || Me.Life>FullLife-4?-9:.25f;
         eaten=false;
+        for(int i=0;i<Food;i++)if(Battle.Banned(Kinds[i/3]))wish[i]=-9;
+        if(Array.TrueForAll(wish,w=>w<=-9))return;
         int pick=Wit.Choose(At,Me.Life/FullLife,wish);
+        if(pick<Food)Battle.Used(Kinds[pick/3]);
         Moves++;
         if(pick==Food){last=-1;Landed=false;Say("I need a small snack.");Enter(Do.Fetch,9);return;}
         last=pick/3;Lead=pick%3==1?-1:pick%3==2?1:0;
@@ -129,6 +132,7 @@ internal sealed class RatKing(Visit visit):Bout(visit,"burrow")
         Path(roll?RollWidth:ForkWidth,warn);
         Enter(roll?Do.Tuck:Do.Bow,warn);
     }
+    static readonly string[] Kinds={"roll","bow","plates"};
     int last=-1;
     void Path(float half,float warn)=>
         Mark(new(){Shape=Danger.Form.Lane,At=At,To=Through(At,Goal),Size=half,Warn=warn,Live=9,Kind="path"});
@@ -165,8 +169,8 @@ internal sealed class RatKing(Visit visit):Bout(visit,"burrow")
         Wit.Note(Habit.Distance,Vector2.Distance(from,Before)/90-1);
         Learn();
         // An angry king rolls twice before he looks where he is going.
-        if(end==Do.Crash && Angry && !second && !Landed){
-            second=true;Lead=0;Goal=hero.Feet;Face(Goal);Path(RollWidth,.8f);Enter(Do.Tuck,.8f);return;
+        if(end==Do.Crash && Angry && !second && !Landed && Sees){
+            second=true;Lead=0;Goal=Target;Face(Goal);Path(RollWidth,.8f);Enter(Do.Tuck,.8f);return;
         }
         second=false;
         bool fooled=Lead!=0 && !Landed;

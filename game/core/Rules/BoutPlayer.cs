@@ -26,6 +26,11 @@ internal sealed class BoutPlayer(float Reaction=.22f,bool Careful=true)
         seen=0;goal=default;
         float far=gap.Length(),range=WeaponCombat.For(v.Gear.Item(Inventory.WeaponSlot)).Range;
         bool strike=(bout.Open || !Careful) && bout.Hurtable;
+        if(!strike && bout.Errand(feet) is {} job){
+            var way=job-feet;
+            var step=way.Length()>range*.6f?v.Steer(feet,job):default;
+            return (step!=default && bout.Threat(feet+step*8)?default:step,way,way.Length()<range*.8f && v.Hero.SwingTime<=0);
+        }
         if(strike){
             var step=far>range*.7f?v.Steer(feet,bout.At):default;
             return (step!=default && bout.Threat(feet+step*8)?default:step,gap,far<range*.86f && v.Hero.SwingTime<=0);

@@ -37,7 +37,7 @@ internal sealed class SirVeyron(Visit visit):Bout(visit,"armory")
     static float Warning(Arm arm)=>arm switch{Arm.Sword=>.66f,Arm.Spear=>.64f,Arm.Greatsword=>1.15f,Arm.Staff=>.8f,_=>.55f};
     static float Opening(Arm arm)=>arm switch{Arm.Greatsword=>1.7f,Arm.Spear=>1.15f,Arm.Hands=>1.25f,_=>1.2f};
     void Enter(Do state,float lasts){State=state;T=0;Lasts=lasts;}
-    protected override void Begin()
+    protected override void Arrive()
     {
         Enter(Do.Greet,2.4f);used[0]=true;
         Say(World.Gear.Item(Inventory.ClothingSlot)=="armor"?"I remember when that armor was far too large for him.":
@@ -57,12 +57,12 @@ internal sealed class SirVeyron(Visit visit):Bout(visit,"armory")
         if(Guarded && Swung)rung=false;
         if(Guarded && !rung && hero.Hits(At-hero.Feet,World.Gear)){rung=true;Rang=.25f;}
         switch(State){
-            case Do.Greet:Face(hero.Feet);if(over)Plan(hero);break;
+            case Do.Greet:Face(Target);if(over)Plan(hero);break;
             case Do.Close:
-                Face(hero.Feet);
-                float range=Range(Weapon),gap=Vector2.Distance(At,hero.Feet);
-                if(gap>range){Walk(hero.Feet,Weapon==Arm.Hands?104:78,dt,range);Travel+=dt*78;}
-                if(gap<=range+4 && T>.35f || over)Strike(hero);
+                Face(Target);
+                float range=Range(Weapon),gap=Vector2.Distance(At,Target);
+                if(gap>range){Walk(Target,Weapon==Arm.Hands?104:78,dt,range);Travel+=dt*78;}
+                if((gap<=range+4 && T>.35f || over) && Sees)Strike(hero);
                 break;
             case Do.Wind:if(over)Enter(Do.Swing,Weapon==Arm.Hands?.2f:.26f);break;
             case Do.Swing:
@@ -78,7 +78,7 @@ internal sealed class SirVeyron(Visit visit):Bout(visit,"armory")
                 if(!over)break;
                 // One weapon serves for two series. Then he puts it down.
                 if(++series<2)Plan(hero);
-                else{Pick();Enter(Do.Return,4);}
+                else{Swap();Enter(Do.Return,4);}
                 break;
             case Do.Return:
                 // He walks backwards to the stands. He never turns to the wall.
@@ -103,23 +103,30 @@ internal sealed class SirVeyron(Visit visit):Bout(visit,"armory")
         return wish;
     }
     // The next weapon is one that he has not used in this round.
-    void Pick()
+    void Swap()
     {
         if(Array.TrueForAll(used,u=>u))Array.Clear(used);
         used[(int)Weapon]=true;
         if(Array.TrueForAll(used,u=>u)){Array.Clear(used);used[(int)Weapon]=true;}
         var wish=Wishes();
         for(int i=0;i<15;i++)if(used[i/3])wish[i]=-9;
-        Next=(Arm)(Wit.Choose(At,Me.Life/FullLife,wish)/3);
+        int next=Pick(wish,Kinds);
+        // Without a name for it he cannot lift it. Any other weapon will do.
+        if(next<0){wish=Wishes();for(int i=0;i<15;i++)if(i/3==(int)Weapon)wish[i]=-9;next=Pick(wish,Kinds);}
+        Next=(Arm)(next/3);
         used[(int)Next]=true;
     }
+    static readonly string[] Kinds={"cut","thrust","slam","sweep","palm"};
     void Plan(StreetRun hero)
     {
+        if(!Sees)return;
         var wish=Wishes();
-        var gap=hero.Feet-At;
+        var gap=Target-At;
         bool across=Math.Abs(gap.Y)>Math.Abs(gap.X)*.7f;
         for(int i=0;i<15;i++)if(i/3!=(int)Weapon || i%3>0 && !across)wish[i]=-9;
-        int pick=Wit.Choose(At,Me.Life/FullLife,wish)%3;
+        int pick=Pick(wish,Kinds);
+        if(pick<0){Swap();Enter(Do.Return,4);return;}
+        pick%=3;
         lead=pick==1?-1:pick==2?1:0;
         Moves++;Stroke=0;Landed=false;
         Enter(Do.Close,2.6f);
