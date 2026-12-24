@@ -50,8 +50,9 @@ internal static class Footwork
         }
         if(Bad(feet)){
             Vector2 best=default;float least=float.MaxValue;
-            for(float far=8;far<=150 && far<least+70;far+=8)for(int i=0;i<16;i++){
-                float a=i*MathF.Tau/16;
+            // A small safe place far away hides between sixteen directions.
+            foreach(int ways in new[]{16,64})for(float far=8;far<=(ways==16?150:290) && far<least+70;far+=8)for(int i=0;i<ways;i++){
+                float a=i*MathF.Tau/ways;
                 var way=new Vector2(MathF.Cos(a),MathF.Sin(a));
                 var p=feet+way*far;
                 if(Bad(p) || Blocked(feet,way,far) || lands!=null && Struck(way,far))continue;
