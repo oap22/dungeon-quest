@@ -109,7 +109,8 @@ internal sealed partial class RiverPaint
         }
         if(area=="crossroads")River();
         if(area=="pass")Chasm();
-        if(rock || mixed)Cliffs(Mask((x,y)=>Stony(x,y) && Edge(x,y)<-7+5*Noise(x,y,15) && !(y>126+7*Noise(x,3,19) && Kept(area,x+(int)(7*Noise(x,y,15)),y+(int)(6*Noise(y,x,13)),-4)) && !(area=="pass" && y>270) && !(mixed && y>418)));
+        if(rock || mixed)Cliffs(Mask((x,y)=>Stony(x,y) && Edge(x,y)<-7+5*Noise(x,y,15) && !(y>126+7*Noise(x,3,19) && Kept(area,x+(int)(7*Noise(x,y,15)),y+(int)(6*Noise(y,x,13)),-4)) && !(area=="pass" && y>270) && !(mixed && y>418)),area);
+        if(area is "pass" or "ironhaven")Snow(area);
         Verge(area,Stony);
         if(!rock)Woods(area,Stony);
         Overgrowth(area);
@@ -127,6 +128,7 @@ internal sealed partial class RiverPaint
             case "mines":Gate(true);break;
         }
         Landmarks(area);
+        if(area is "pass" or "ironhaven" or "mines")PeaksMarks(area);
         if(visit.ClosedPass)Rockslide();
         if(blight)Wash(400,230,610,420,0x4e204e,.12);
         return Bake();

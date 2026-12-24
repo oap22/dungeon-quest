@@ -11,7 +11,7 @@ using V=System.Numerics.Vector2;
 // Use Practice.command to start it. The rules are in Rules/Practice.cs.
 public partial class Room
 {
-    enum Pick { Group, Foe, Model, Level, Learns, Part, Beaten, Crowd, Weapon, Shield, Potions, Fight, Resume, Forget, Quit }
+    enum Pick { Group, Foe, Model, Level, Learns, Part, Beaten, Crowd, Blessing, Second, Weapon, Shield, Potions, Fight, Resume, Forget, Quit }
     string practice;
     bool choosing;
     /// <summary>A fight that the menu has stopped. A change to the setup ends it.</summary>
@@ -81,6 +81,8 @@ public partial class Room
         if(Rival.Parts.Length>1)rows.Add(Pick.Part);
         if(Rival.Most>0)rows.Add(Pick.Beaten);
         if(Rival.Crowd>1)rows.Add(Pick.Crowd);
+        rows.Add(Pick.Blessing);
+        if(Array.IndexOf(PracticeRoom.Blessings,setup.Blessing)>=0)rows.Add(Pick.Second);
         rows.AddRange(new[]{Pick.Weapon,Pick.Shield,Pick.Potions,Pick.Fight});
         if(halted)rows.Add(Pick.Resume);
         rows.Add(Pick.Forget);rows.Add(Pick.Quit);
@@ -107,6 +109,8 @@ public partial class Room
             Pick.Part=>setup with {Part=(setup.Part+step+Rival.Parts.Length)%Rival.Parts.Length},
             Pick.Beaten=>setup with {Beaten=(setup.Beaten+step+Rival.Most+1)%(Rival.Most+1)},
             Pick.Crowd=>setup with {Crowd=(setup.Crowd+step+Rival.Crowd)%Rival.Crowd},
+            Pick.Blessing=>setup with {Blessing=Next(new[]{PracticeRoom.StoryGifts,""}.Concat(PracticeRoom.Blessings).ToArray(),setup.Blessing,step)},
+            Pick.Second=>setup with {Second=Next(PracticeRoom.Blessings.Where(b=>b!=setup.Blessing).Prepend("").ToArray(),setup.Second,step)},
             Pick.Weapon=>setup with {Weapon=Next(Inventory.Weapons,setup.Weapon,step)},
             Pick.Shield when !Inventory.TwoHanded(setup.Weapon)=>setup with {Shield=Next(PracticeRoom.Shields,setup.Shield,step)},
             Pick.Potions=>setup with {Potions=(setup.Potions+step+PracticeRoom.MostPotions+1)%(PracticeRoom.MostPotions+1)},
@@ -214,7 +218,7 @@ public partial class Room
         string result=$"{(fell?"You fell":"You won")} after {fought:F0} s. {wounds} hits on you, {wounds/Math.Max(1,fought)*60:F1} a minute.";
         string against=Rival.Net==null?Rival.Name:$"{Rival.Name}, {setup.Model}, {setup.Level}";
         bouts.Insert(0,(setup.Foe,$"{(Rival.Net==null?"":$"{setup.Model}, {setup.Level}: ")}{(fell?"fell":"won")}, {fought:F0} s, {wounds/Math.Max(1,fought)*60:F1}"));
-        string line=$"{DateTime.Now:MMM d HH:mm}. {against}, learns {(setup.Learns?"yes":"no")}, {Rival.Parts[setup.Part]}, {setup.Beaten} beaten, {setup.Weapon}, {(setup.Shield==""?"no shield":setup.Shield)}, {setup.Potions} potions. {result}";
+        string line=$"{DateTime.Now:MMM d HH:mm}. {against}, learns {(setup.Learns?"yes":"no")}, {Rival.Parts[setup.Part]}, {setup.Beaten} beaten, blessings: {(setup.Blessing==""?"none":setup.Blessing)}{(setup.Second==""?"":" and "+setup.Second)}, {setup.Weapon}, {(setup.Shield==""?"no shield":setup.Shield)}, {setup.Potions} potions. {result}";
         try{File.AppendAllText(Path.Combine(practice,"fights.txt"),line+"\n");}
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){GD.PushWarning(ex.Message);}
         GD.Print(line);
@@ -223,7 +227,7 @@ public partial class Room
         pickRow=Rows().IndexOf(Pick.Fight);
     }
 
-    const int PickLeft=View.Left+22,PickTop=View.Top+58,PickStep=16,PickWide=296;
+    const int PickLeft=View.Left+22,PickTop=View.Top+58,PickStep=15,PickWide=296;
     (string Name,string Value) Show(Pick row)=>row switch{
         Pick.Group=>("Kind",Rival.Group),
         Pick.Foe=>("Enemy",Rival.Name),
@@ -233,6 +237,8 @@ public partial class Room
         Pick.Part=>("Start at",Rival.Parts[setup.Part]),
         Pick.Beaten=>("Guardians beaten",$"{setup.Beaten} ({StreetRun.StartHearts+setup.Beaten} hearts)"),
         Pick.Crowd=>("How many",setup.Crowd==0?$"All {Rival.Crowd}":setup.Crowd.ToString()),
+        Pick.Blessing=>("Blessing",setup.Blessing==""?"None":setup.Blessing),
+        Pick.Second=>("Second blessing",setup.Second==""?"None":setup.Second),
         Pick.Weapon=>("Weapon",Inventory.Name(setup.Weapon)),
         Pick.Shield=>("Shield",Inventory.TwoHanded(setup.Weapon)?"None: both hands are full":setup.Shield==""?"None":Inventory.Name(setup.Shield)),
         Pick.Potions=>("Potions",setup.Potions.ToString()),

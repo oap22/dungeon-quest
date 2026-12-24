@@ -57,7 +57,7 @@ public partial class Room
             "Hilda"=>"15","Freya"=>"06","Iris" or "Elowen"=>"12","Zahra"=>"05",
             "Maren" or "Oren"=>"03","Auren" or "Voice"=>"hood","Eirik" or "Finn" or "Miner"=>"07","Rowan"=>"17",
             "Oswin"=>"keeper","Mari"=>"03","Stranger"=>"hood","Bram"=>"02","Pip"=>"08","Nella"=>"05","Farmer"=>"15",
-            "Voice inside" or "Letter" or "Inscription" or "Memory" or "Forge" or "Willowbrook" or "Caelan" or "Nerath" or "Azhar" or "Sir Veyron"=>name,_=>"idle-s"};
+            "Voice inside" or "Letter" or "Inscription" or "Memory" or "Forge" or "Willowbrook" or "Caelan" or "Nerath" or "Azhar" or "Sir Veyron"=>name,_=>Visit.Sights.Find(s=>s.Name==name && s.Art!="")?.Art??"idle-s"};
         if(!art.TryGetValue("face"+id,out var face))face=art["face"+id]=Emblem(name);
         target.BlendRect(art["cameo"],new(0,0,49,49),new(x-24,y-24));
         for(int j=-18;j<=18;j++){
