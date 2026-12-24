@@ -47,7 +47,7 @@ internal sealed class FoeMind
 {
     /// <summary>How often it takes a choice that looks a little worse. The training tool measures other values.</summary>
     internal static float Heat=.07f;
-    internal sealed class Move { internal int Head,Pick,Output,Cell;internal float[] Seen;internal float Expected;internal Vector2 From; }
+    internal sealed class Move { internal int Head,Pick,Output,Cell;internal float[] Seen;internal float Expected,At;internal Vector2 From; }
     /// <summary>For the training tool: receives every choice with its result.</summary>
     internal Action<Move,float> Sink;
     /// <summary>For the training tool: how often the foe tries a random choice.</summary>
@@ -62,6 +62,8 @@ internal sealed class FoeMind
     readonly int section;
     readonly float[] habits;
     uint dice=2166136261;
+    // When the last aimed attack began that the traveller stood through, or below 0.
+    float stood=-1;
 
     internal FoeMind(Visit visit,MindPlan plan,Func<float[]> look)
     {
@@ -94,6 +96,10 @@ internal sealed class FoeMind
         var state=look();
         if(state.Length!=Plan.States)throw new InvalidOperationException(Plan.Name+" sees another number of things than its plan says");
         var seen=state.Concat(habits.Select((h,i)=>Plan.Knows==null || Array.IndexOf(Plan.Knows,i)>=0?h:0)).ToArray();
+        // Every boss calls this question Lead, and its first answer is always the feet. To aim beside someone is a guess
+        // about their next step. Who did not walk during the last aimed attack gets the next one at the feet.
+        // Otherwise a boss who is full of lessons could aim beside a traveller who just stands there, for ever.
+        if(Plan.Heads[head].Name=="Lead" && stood>=0 && world.Hero.Idle>=world.Hero.Clock-stood)allowed=i=>i==0;
         int from=Plan.First(head),count=Plan.Heads[head].Answers;
         var open=new bool[Plan.Outputs];
         for(int i=0;i<count;i++)open[from+i]=allowed?.Invoke(i)!=false;
@@ -108,12 +114,13 @@ internal sealed class FoeMind
         int pick=Array.FindLastIndex(weight,w=>w>0);
         for(int i=0;i<count;i++)if((roll-=weight[i])<0){pick=i;break;}
         Brain.Chose(from+pick,seen);
-        return new(){Head=head,Pick=pick,Output=from+pick,Seen=seen,Expected=guess[from+pick],Cell=Cell(from+pick),From=feet};
+        return new(){Head=head,Pick=pick,Output=from+pick,Seen=seen,Expected=guess[from+pick],Cell=Cell(from+pick),From=feet,At=world.Hero.Clock};
     }
     /// <summary>The attack is over. Harm is 1 for a blow, 0 for a miss, and -2 for one that was sent back.</summary>
     internal void Result(Move move,float harm,float quick=0,bool guarded=false,bool cut=false)
     {
         if(move==null)return;
+        if(Plan.Heads[move.Head].Name=="Lead")stood=world.Hero.Idle>=world.Hero.Clock-move.At?move.At:-1;
         Sink?.Invoke(move,harm);
         Brain.Ended(new(move.Output,move.Seen,harm,quick,guarded,cut,move.From,world.Hero.Feet,false));
         if(Asleep || Fixed || !Grudge.CanLearn(section))return;

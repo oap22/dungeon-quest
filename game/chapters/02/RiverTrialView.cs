@@ -47,7 +47,7 @@ static partial class Bestiary
     static partial void Elders()
     {
         Woodsworn();
-        Add("Old Hollow",360,140,40,OldHollow);
+        Add("Old Hollow",360,180,40,OldHollow);
         StarSwallower();
     }
 }
