@@ -26,10 +26,12 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
     internal bool Staggered(int index)=>Pack!=null?Pack.Pack[index].Daze>0:shaken[index]>0;
     /// <summary>The Sanctum's small foes fight as a pack.</summary>
     internal Wilds Pack {get;private set;}
+    /// <summary>The creatures of the Foundry share one heartbeat.</summary>
+    internal Horde Horde {get;private set;}
     /// <summary>Brambles that are burning down, with the time since they caught fire.</summary>
     internal readonly System.Collections.Generic.List<(Visit.Fitting What,float Age)> Fires=new();
     /// <summary>Where a foe looks: at the hero, or along an attack that is already set.</summary>
-    internal Vector2 Aim(int index)=>Pack!=null?Pack.Pack[index].Aim:Battle.Foes[index].Attack>1.15f?directions[index]:Unit(World.Hero.Feet-Battle.Foes[index].Enemy);
+    internal Vector2 Aim(int index)=>Horde!=null?Horde.Pack[index].Aim:Pack!=null?Pack.Pack[index].Aim:Battle.Foes[index].Attack>1.15f?directions[index]:Unit(World.Hero.Feet-Battle.Foes[index].Enemy);
     internal const int KnightLife=7,TreeLife=20;
     const float KnightLight=2.8f,ArrowSet=1.95f;
     readonly float[] shaken=new float[4];
@@ -61,11 +63,19 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         World.Rewards.Add(new("seal",1,0,"The heart wakes","Seed, root, leaf and flower. The roots let go of the last door."));
     }
 
-    internal override bool SignatureAllowed(Foe foe)=>!Serpent && (!Roots || Opening>0) && Species!="Knight" && foe.Enemy.X>=0 && Pack?.Reachable(foe)!=false;
-    internal override bool LungeOnly(Foe foe)=>Pack?.Reachable(foe)==false;
-    internal override bool Movable(Foe foe)=>Pack!=null || !Serpent && Species!="Knight" && (!Roots || foe!=Battle.Foes[0]);
-    internal override bool Armoured(Foe foe)=>Species=="Beetle";
-    internal override string Kind(Foe foe)=>Pack!=null?Array.Find(Pack.Pack,w=>w.Body==foe)?.Kind ?? Species:Roots && foe!=Battle.Foes[0]?"Rootling":Species;
+    internal override bool SignatureAllowed(Foe foe)=>Horde!=null?Horde.Reachable(foe):!Serpent && (!Roots || Opening>0) && Species!="Knight" && foe.Enemy.X>=0 && Pack?.Reachable(foe)!=false;
+    internal override bool LungeOnly(Foe foe)=>Horde!=null?Horde.Lunged(foe):Pack?.Reachable(foe)==false;
+    internal override bool Movable(Foe foe)=>Horde!=null?Horde.Movable(foe):Pack!=null || !Serpent && Species!="Knight" && (!Roots || foe!=Battle.Foes[0]);
+    internal override bool Floats(Foe foe)=>Horde?.Floats(foe)==true;
+    internal override string Kind(Foe foe)=>Horde!=null?Horde.KindOf(foe):Pack!=null?Array.Find(Pack.Pack,w=>w.Body==foe)?.Kind ?? Species:Roots && foe!=Battle.Foes[0]?"Rootling":Species;
+    /// <summary>Who waits in each hall of the Foundry.</summary>
+    static Fiend[] Foundry(string hall)=>hall switch{
+        "Survey Office"=>new Fiend[]{new Galaxy(322,104,2),new Galaxy(160,190,2)},
+        "The Anvil"=>new Fiend[]{new Miner(322,104,3),new Miner(150,92,3)},
+        "Lower Smelter"=>new Fiend[]{new StarEyed(322,104,2.5f),new StarEyed(150,196,2.5f)},
+        "Copper Press"=>new Fiend[]{new HollowStar(322,104,4),new Miner(140,190,2)},
+        _=>null
+    };
     static readonly System.Collections.Generic.Dictionary<string,(string Kind,int X,int Y,float Life)[]> groups=new(){
         ["Watch of Briars"]=new[]{("Briarwolf",170,96,2.5f),("Briarwolf",310,96,2.5f),("Briarwolf",240,62,2.5f)},
         ["Drowned Cloister"]=new[]{("Spitter",330,60,3f),("Spitter",330,232,3f),("Rootling",240,145,3f)},
@@ -84,6 +94,10 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
             var pack=group.Select(g=>new Wild(g.Kind,new Foe{Enemy=World.Clear(new(g.X,g.Y)),Life=g.Life})).ToArray();
             Battle.Foes=pack.Select(w=>w.Body).ToArray();
             Pack=new(World,Battle,pack,(_,to)=>World.Ground(to),World.Steer,World.ClearWay,Cut,p=>World.Clear(p));
+            return;
+        }
+        if(World.Temple.Door=="mines" && Foundry(World.Chamber.Name) is {} folk){
+            Horde=Horde.InHall(World,1,folk);
             return;
         }
         int life=Roots?TreeLife:Serpent?6:Species=="Knight"?KnightLife:2;
@@ -151,6 +165,8 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
             Fires[i]=(Fires[i].What,Fires[i].Age+dt);
             if(Fires[i].Age>1.4f)Fires.RemoveAt(i);
         }
+        // It runs before the end of the fight is seen, because a beaten slime breaks into two.
+        Horde?.Tick(hero,gear,dt);
         if(!Alive){
             Pack?.Clouds.Clear();
             // The flash fades even when the fight ends under it.
@@ -162,6 +178,7 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         Opening=Math.Max(0,Opening-dt);
         Light=Math.Max(0,Light-dt);
         Recharge=Math.Max(0,Recharge-dt);
+        if(Horde!=null)return;
         if(Pack!=null){Pack.Tick(hero,gear,dt);return;}
         foreach(var f in Battle.Foes)f.Flash=Math.Max(0,f.Flash-dt);
         var boss=Battle.Foes[0];
@@ -182,11 +199,10 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         if(foe.Life<=0)return;
         var delta=World.Hero.Feet-foe.Enemy;
         var dir=Unit(delta);
-        bool knight=kind=="Knight",armored=kind=="Beetle";
-        bool ranged=kind is "Archer" or "Spitter" or "Miner";
+        bool knight=kind=="Knight";
+        bool ranged=kind is "Archer" or "Spitter";
         bool hammer=World.Gear.Item(20)=="hammer";
-        if((!knight || !Healing) && (!armored || hammer || foe.Pierced || foe.Attack is >0 and <1.2f))
-            Strike(foe,1,knight?0:5);
+        if(!knight || !Healing)Strike(foe,1,knight?0:5);
         if(foe.Life<=0 || knight && (Opening>0 || Healing))return;
         if(foe.Frozen>0)return;
         dt=Battle.Pace(foe,dt);
