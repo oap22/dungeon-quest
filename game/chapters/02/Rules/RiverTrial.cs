@@ -84,7 +84,7 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         if(World.Temple.Door=="grove" && groups.TryGetValue(World.Chamber.Name,out var group)){
             var pack=group.Select(g=>new Wild(g.Kind,new Foe{Enemy=World.Clear(new(g.X,g.Y)),Life=g.Life})).ToArray();
             Battle.Foes=pack.Select(w=>w.Body).ToArray();
-            Pack=new(World,Battle,pack,(_,to)=>World.Ground(to),World.Steer,World.ClearWay,Cut,p=>World.Clear(p));
+            Pack=new(World,Battle,pack,(_,to)=>World.Ground(to),World.Chase,World.ClearWay,Cut,p=>World.Clear(p));
             return;
         }
         if(World.Temple.Door=="mines" && Foundry(World.Chamber.Name) is {} folk){

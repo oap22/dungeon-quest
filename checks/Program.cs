@@ -19,6 +19,7 @@ if(Environment.GetEnvironmentVariable("QUEST_END") is string path){
     Console.WriteLine("PASS memories and seven secrets");
     return;
 }
+if(Environment.GetEnvironmentVariable("QUEST_PATHS")!=null){PathChecks.Measure();return;}
 if(float.TryParse(Environment.GetEnvironmentVariable("QUEST_HEAT"),out float heat))FoeMind.Heat=heat/100;
 // The nets of the practice room take the place of the fixed rules, so that every check asks its questions of them too.
 if(Environment.GetEnvironmentVariable("QUEST_NETS") is {Length:>0} nets){
@@ -61,6 +62,8 @@ switch(Environment.GetEnvironmentVariable("QUEST_ONLY")){
     case "caelan":CaelanChecks.Run();return;
     case "auren":AurenChecks.Run();return;
     case "brains":BrainChecks.Run();return;
+    case "paths":PathChecks.Run();return;
+    case "focus":FocusChecks.Run();return;
     case "practice":PracticeChecks.Run();return;
 }
 if(Environment.GetEnvironmentVariable("QUEST_BELOW")=="yes"){BelowChecks.Run();return;}
@@ -74,7 +77,7 @@ var groups=new Action[]{
     MillRoadChecks.Run,FocusChecks.Run,AldrenChecks.Run,ThirdChecks.Run,HallChecks.Run,BlessingChecks.Run,
     GiftChecks.Run,HollowChecks.Run,VarkunChecks.Run,NerathChecks.Run,AzharChecks.Run,
     YlvaraChecks.Run,CaelanChecks.Run,AurenChecks.Run,BrainChecks.Run,DesignChecks.Run,
-    PracticeChecks.Run,VillageChecks.Run,BelowChecks.Run,CopyChecks.Run,PeaksChecks.Run,
+    PracticeChecks.Run,PathChecks.Run,VillageChecks.Run,BelowChecks.Run,CopyChecks.Run,PeaksChecks.Run,
     CoastChecks.Run,ExpanseChecks.Run,ReachChecks.Run,SupperChecks.Run,CastleChecks.Run,
     SoundChecks.Run,
 };

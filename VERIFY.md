@@ -54,6 +54,8 @@ dotnet run --project checks
 
 Pass: `PASS` lines, no exception and exit code 0. About 40 seconds, or 25 with `-c Release`. Add a check for each new rule, and one that would have caught each bug you fix.
 
+To see how often each foe gets stuck behind something solid, run `QUEST_PATHS=1 dotnet run -c Release --project checks`. Add `QUEST_ONLY=grove/4` to see where. New movement code asks `Visit.Chase`, `Visit.RoadSteer` or `Bout.Route` for the way, and `Visit.Room` for the free ground in one direction.
+
 Package checks:
 
 ```sh

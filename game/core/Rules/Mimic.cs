@@ -4,10 +4,12 @@ using System.Numerics;
 
 /// <summary>A wooden copy of the traveller. It does what the traveller does, half a second late.
 /// A copied swing lands where the traveller stood, so step aside after each swing.</summary>
-internal sealed class Mimic(Foe body,Func<Vector2,Vector2,Vector2> step)
+/// <param name="steer">The way to walk around something solid. An open room needs none.</param>
+/// <param name="sight">Whether nothing solid stands between two places.</param>
+internal sealed class Mimic(Foe body,Func<Vector2,Vector2,Vector2> step,Func<Vector2,Vector2,Vector2> steer=null,Func<Vector2,Vector2,bool> sight=null)
 {
     internal const float Late=.5f,Strike=.14f,After=.42f,Reach=40,Width=13,Notice=112;
-    const float Creep=24,Close=31;
+    const float Creep=24,Close=31,Seek=52;
     internal readonly Foe Body=body;
     readonly Queue<(float Due,Vector2 Way)> seen=new();
     float clock,swing,speed=1;
@@ -85,6 +87,13 @@ internal sealed class Mimic(Foe body,Func<Vector2,Vector2,Vector2> step)
         }
         Lean=0;
         if(battle.Unseen)return;
+        // It cannot copy what it cannot see. It comes around first, and then it is your mirror again.
+        // Once it can come no nearer, it goes on with your steps from its own side.
+        if(steer!=null && sight?.Invoke(Body.Enemy,hero.Feet)==false){
+            var around=steer(Body.Enemy,hero.Feet);
+            Move(around==Vector2.Zero?way:around*Seek*dt);
+            return;
+        }
         if(fresh && free && gap.Length()<Notice && battle.Starts(Body)){
             Aim=toward;
             stood=hero.Feet;

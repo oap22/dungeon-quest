@@ -108,7 +108,7 @@ public sealed partial class Visit
     /// <summary>The direction to walk from one point to another, around anything solid.</summary>
     internal Vector2 Steer(Vector2 from,Vector2 goal)
     {
-        if(Chamber!=null && Layouts.ContainsKey(Progress.Area))return Thread(from,goal);
+        if(Chamber!=null && Layouts.ContainsKey(Progress.Area))return Maze().Way(from,goal) ?? Encounter.Unit(goal-from);
         foreach(var solid in Solids()){
             if(solid.Misses(from,goal,1))continue;
             Vector2 a=solid.Scale(from,Berth),b=solid.Scale(goal,Berth);
@@ -124,49 +124,14 @@ public sealed partial class Visit
         return way.LengthSquared()<.0001f?Vector2.Zero:Vector2.Normalize(way);
     }
 
-    // Halls with walls inside them need a real path. The floor is a grid of small squares.
-    const int Cell=10,Columns=(Arena.Right-Arena.Left)/Cell+1,Rows=(Arena.Bottom-Arena.Top)/Cell+1;
-    static Vector2 Middle(int k)=>new(Math.Min(Arena.Right,Arena.Left+k%Columns*Cell),Math.Min(Arena.Bottom,Arena.Top+k/Columns*Cell));
-    static int Square(Vector2 p)=>Math.Clamp((int)MathF.Round((p.Y-Arena.Top)/Cell),0,Rows-1)*Columns+
-        Math.Clamp((int)MathF.Round((p.X-Arena.Left)/Cell),0,Columns-1);
-    Vector2 Thread(Vector2 from,Vector2 goal)
+    // Halls with walls inside them need a real path.
+    /// <summary>The way that a foe walks. When walls close every way, it comes as near as it can.</summary>
+    internal Vector2 Chase(Vector2 from,Vector2 goal)=>Chamber!=null && Layouts.ContainsKey(Progress.Area)?Maze().Chase(from,goal):Steer(from,goal);
+    Trail Maze()
     {
         var solids=Solids();
         // Someone who already touches a side may slide along it.
         bool Free(Vector2 a,Vector2 b,float margin)=>solids.TrueForAll(s=>s.Misses(a,b,s.Holds(a,margin+.5f) || s.Holds(b,margin+.5f)?0:margin));
-        Vector2 Way(Vector2 to)=>Vector2.DistanceSquared(from,to)<.0001f?Vector2.Zero:Vector2.Normalize(to-from);
-        if(Free(from,goal,1))return Way(goal);
-        var far=new int[Columns*Rows];
-        Array.Fill(far,-1);
-        var next=new Queue<int>();
-        int start=Square(goal);
-        far[start]=0;next.Enqueue(start);
-        bool Blocked(int k)=>solids.Exists(s=>s.Holds(Middle(k),3));
-        while(next.Count>0){
-            int k=next.Dequeue();
-            foreach(int step in new[]{-1,1,-Columns,Columns}){
-                int n=k+step;
-                if(n<0 || n>=far.Length || far[n]>=0 || Math.Abs(step)==1 && n/Columns!=k/Columns)continue;
-                far[n]=Blocked(n)?int.MaxValue:far[k]+1;
-                if(far[n]!=int.MaxValue)next.Enqueue(n);
-            }
-        }
-        bool Known(int k)=>far[k] is >=0 and <int.MaxValue;
-        int here=-1;
-        for(int k=0;k<far.Length;k++)
-            if(Known(k) && (here<0 || Vector2.DistanceSquared(Middle(k),from)<Vector2.DistanceSquared(Middle(here),from)))here=k;
-        if(here<0 || Vector2.Distance(Middle(here),from)>40)return Way(goal);
-        // Follow the squares towards the goal, and cut each corner that lies in plain sight.
-        int best=here;
-        for(int i=0,k=here;i<14 && far[k]>0;i++){
-            int from0=k;
-            foreach(int step in new[]{-1,1,-Columns,Columns}){
-                int n=from0+step;
-                if(n>=0 && n<far.Length && Known(n) && far[n]<far[k] && (Math.Abs(step)!=1 || n/Columns==from0/Columns))k=n;
-            }
-            if(k==from0)break;
-            if(i==0 && Vector2.Distance(Middle(here),from)<Cell || Free(from,Middle(k),2))best=k;
-        }
-        return Way(far[best]==0?goal:Middle(best));
+        return new Trail(new(Arena.Left,Arena.Top),new(Arena.Right,Arena.Bottom),p=>solids.Exists(s=>s.Holds(p,3)),Free);
     }
 }
