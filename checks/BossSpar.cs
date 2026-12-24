@@ -39,6 +39,7 @@ sealed class BossSpar
     internal void Step(Visit v,IBossFight fight)
     {
         const float dt=1f/60;
+        if(v.Line!=""){v.Step(dt,default,true);return;}
         clock+=dt;
         // It always has a potion left, so a practice fight shows many attacks.
         if(v.Hero.Hearts<=DrinkAt)v.Hero.ChangeHealth(9);
@@ -83,7 +84,8 @@ sealed class BossSpar
         var target=fight.Target;
         if(target==null)swingAt=clock+Late*(float)random.NextDouble();
         var goal=target ?? battle.Constrain(fight.Post+new Vector2(West,Far));
-        var move=Footwork.Way(feet,goal,target==null?8:Math.Min(26,reach),p=>seen.Exists(s=>s.Threat.Covers(p)),Ground,close.Length>0?close[0].Side:0,pace:Footwork.Pace(v));
+        var step=fight.Path(feet,goal);
+        var move=Footwork.Way(feet,step,step!=goal?1:target==null?8:Math.Min(26,reach),p=>seen.Exists(s=>s.Threat.Covers(p)),Ground,close.Length>0?close[0].Side:0,pace:Footwork.Pace(v));
         var aim=goal-feet;
         if(target!=null && aim.Length()<reach && v.Hero.SwingTime<=0 && clock>=swingAt && close.Length==0)v.Step(dt,aim*.001f,false,attack:true,aim:aim);
         else v.Step(dt,move,false,aim:aim);

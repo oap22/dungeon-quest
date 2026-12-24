@@ -54,6 +54,8 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
         // When was each piece of ground first marked?
         var marked=new Dictionary<object,float>();
         for(int i=0;i<60*limit;i++){
+            // Somebody says something in the middle of the fight.
+            if(v.Line!="" && t.Alive){v.Step(1f/60,default,true);continue;}
             float now=i/60f,before=v.Hero.Hearts;
             var threats=t.Threats().ToArray();
             foreach(var one in threats)marked.TryAdd(one.Key,now);
