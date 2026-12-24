@@ -348,4 +348,32 @@ static class RewardSchool
             });
         }
     }
+
+    // ---- The small enemies, whose second net chooses when to strike or step away (TimingSchool)
+    /// <summary>Judges finished runs of tools/train_timing.sh that lie in (folder)/(reward)/(kind)/seedN.json, all on the same players. Judged runs are skipped.</summary>
+    internal static void JudgeTiming(string folder)
+    {
+        int people=Number("QUEST_JUDGES",1000),from=Number("QUEST_FIRST",31_000_000);
+        string to=Environment.GetEnvironmentVariable("QUEST_OUT") ?? throw new ArgumentException("QUEST_OUT names the folder for the results");
+        Directory.CreateDirectory(to);
+        foreach(string kind in TimingSchool.Kinds){
+            var files=Directory.GetDirectories(folder).Order().SelectMany(d=>Directory.Exists(Path.Combine(d,BrainFile.Folder(kind)))?Directory.GetFiles(Path.Combine(d,BrainFile.Folder(kind)),"seed*.json").Order():Enumerable.Empty<string>()).ToArray();
+            void Judged(string name,Brain brain,string reward)
+            {
+                string file=Path.Combine(to,$"{BrainFile.Folder(kind)}.{name}.json");
+                if(File.Exists(file))return;
+                var all=TimingSchool.Exam(kind,brain,people,from);
+                File.WriteAllText(file,JsonSerializer.Serialize(new{Kind=kind,Name=name,Reward=reward,First=from,Marks=new[]{"won","fights","hits","life","steps","strikes","seconds"},
+                    Rows=all.Select(n=>new float[]{n.Won,n.Fights,n.Hits,n.Life,n.Steps,n.Strikes,n.Seconds})}));
+                float minutes=all.Sum(n=>n.Seconds)/60,fights=all.Sum(n=>(float)n.Fights);
+                Console.WriteLine($"{kind} | {name} | won {all.Sum(n=>n.Won)/fights:P1} | hits {all.Sum(n=>n.Hits)/minutes:F1}/min | strikes {all.Sum(n=>n.Strikes)/minutes:F1}/min | {minutes*60/fights:F1} s | life lost {all.Sum(n=>n.Life)/fights:P0} | steps {all.Sum(n=>n.Steps)/minutes:F1}/min");
+            }
+            if(files.Length>0)Judged("rule",null,"");
+            foreach(string f in files){
+                var page=JsonDocument.Parse(File.ReadAllText(f)).RootElement;
+                string name=Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(f)))+"."+Path.GetFileNameWithoutExtension(f);
+                Judged(name,new Dense(Mind.Read(Poise.Inputs,page.GetProperty("Hidden").GetInt32(),Poise.Outputs,page.GetProperty("Weights").GetString())),page.GetProperty("Reward").GetString());
+            }
+        }
+    }
 }
