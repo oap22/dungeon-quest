@@ -211,7 +211,8 @@ static class NetSchool
             const int Batch=16;
             // A short shelf is read more often.
             int readings=round<2?passes*5:round==2?passes*2:passes;
-            float rate=pace*MathF.Pow(.6f,Math.Max(0,round-2));
+            // However many rounds there are, the last one ends at the same calm pace.
+            float rate=pace*MathF.Pow(.6f,Math.Max(0,round-2)*2f/Math.Max(1,own));
             var order=Enumerable.Range(0,shelf.Count).ToArray();
             for(int pass=0;pass<readings;pass++){
                 // The pace falls to a tenth within a round, so the round ends on calm steps.
