@@ -16,6 +16,8 @@ sealed class BossSpar
     /// <summary>One in six stops at some moment, and stands still until a later one. Half of those strike what comes close.</summary>
     internal float Halt=float.MaxValue,Go=float.MaxValue;
     internal bool Strikes;
+    /// <summary>One of those who stop. They fall far more often than people who keep moving, so a score counts them apart.</summary>
+    internal bool Stops=>Halt<float.MaxValue;
     /// <summary>How many potions it may still drink in this fight.</summary>
     internal int Potions=int.MaxValue;
     /// <summary>How often it changes its usual side after a hit, because that side did not work.</summary>
