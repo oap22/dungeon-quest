@@ -44,11 +44,21 @@ public partial class Room
             bossHall=new Canvas();
             if(bout is RatKing)ThroneRoom(new(bossHall));
             else if(bout is SirVeyron)MasteryHall(new(bossHall));
+            else if(bout is Rosethorn)BriarCourt(new(bossHall));
+            else if(bout is IronColossus)SunForge(new(bossHall));
+            else if(bout is SilasBlackwake)DrownedDeck(new(bossHall));
+            else if(bout is Astraea)StarLoft(new(bossHall));
+            else if(bout is Khepra)KingsDen(new(bossHall));
         }
         frame.Blend(bossHall);
         switch(bout){
             case RatKing king:DrawRatKing(king);break;
             case SirVeyron veyron:DrawVeyron(veyron);break;
+            case Rosethorn queen:DrawRosethorn(queen);break;
+            case IronColossus machine:DrawColossus(machine);break;
+            case SilasBlackwake captain:DrawSilas(captain);break;
+            case Astraea weaver:DrawAstraea(weaver);break;
+            case Khepra old:DrawKhepra(old);break;
         }
         if(!bout.Beaten)BossBar(bout.Life/bout.FullLife,bout.Open?"f6ce60":"c34257",bout.Body.Flash>0);
         if(!bout.Beaten && bout.Body.Flash>0)nearer.Add(()=>Burst((int)bout.At.X,(int)bout.At.Y-30,bout.Body.Flash/.16f,bout.Body.HeavyHit));
@@ -98,6 +108,17 @@ public partial class Room
             frame.Tint(x,y,hue,full?(x+y)%2==0?.36f:.24f:(x+y)%4==0?.16f:.07f);
         }
     }
+    /// <summary>Lay one link after another along a hanging curve, from a to b.</summary>
+    void Chain((Image Body,int Crown) link,int foot,V a,V b,float sag,int count,Func<float,V> bend=null)
+    {
+        for(int i=0;i<count;i++){
+            float t=count<2?0:i/(count-1f);
+            var p=V.Lerp(a,b,t)+new V(0,4*t*(1-t)*sag)+(bend?.Invoke(t) ?? default);
+            Lay(link,foot,(int)MathF.Round(p.X),(int)MathF.Round(p.Y));
+        }
+    }
+    void Lay((Image Body,int Crown) model,int foot,int x,int y,bool hurt=false)=>
+        frame.BlendRect(hurt?Flash(model.Body):model.Body,new(0,0,model.Body.GetWidth(),model.Body.GetHeight()),new(x-model.Body.GetWidth()/2,y-foot));
     void Streak(float x,float y,float u,float v,int size,string hex)=>Stroke((int)MathF.Round(x),(int)MathF.Round(y),(int)MathF.Round(u),(int)MathF.Round(v),size,hex);
     /// <summary>Stars that turn over a dizzy head.</summary>
     void Stars(float x,float y,float wide=15)

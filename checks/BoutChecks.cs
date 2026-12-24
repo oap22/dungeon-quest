@@ -7,7 +7,7 @@ static class BoutChecks
 {
     const float Frame=1f/60;
     static void Require(bool ok,string what){if(!ok)throw new Exception("Boss check: "+what);}
-    internal static readonly (string Area,string Name)[] Rooms={("burrow/6","Rat King"),("armory/7","Sir Veyron")};
+    internal static readonly (string Area,string Name)[] Rooms={("burrow/6","Rat King"),("armory/7","Sir Veyron"),("thorncourt/5","Rosethorn"),("crucible/5","Iron Colossus"),("blackwake/5","Silas Blackwake"),("crystalabyss/5","Astraea"),("khepra/5","Khepra")};
     static string Tally(string name,System.Collections.Generic.IEnumerable<(bool Won,float Time,int Hits)> all)
     {
         var list=all.ToArray();
@@ -31,8 +31,10 @@ static class BoutChecks
         }
         return (false,seconds,hits);
     }
-    internal static void Run()
+    /// <param name="only">A part of one boss name, to check only that fight while it is being made.</param>
+    internal static void Run(string only="")
     {
+        var Rooms=BoutChecks.Rooms.Where(r=>r.Name.Contains(only)).ToArray();
         foreach(var (area,name) in Rooms){
             // A player with quick eyes who only steps away is never hit: each blow can be avoided.
             var calm=Enumerable.Range(0,6).AsParallel().Select(i=>Play(area,new(.1f),40,false,i)).ToArray();
@@ -49,12 +51,14 @@ static class BoutChecks
             Console.WriteLine($"PASS {Tally(name,good)}; standing still takes {idle.Average(r=>r.Hits):F0} hits a minute");
         }
         // Sir Veyron keeps what he knows to himself.
+        if(only=="" || only=="Veyron"){
         var own=Visit.Trialled("armory/7","sword");
         Play("armory/7",new(.1f),40,false,1,own);
         Require(own.Progress.Habits.All(h=>h==0) && own.Progress.VeyronKnows.Any(h=>h!=0),"Sir Veyron tells the others");
+        }
         // The lantern breaks every mark. Each fight goes on after it, whatever the boss was doing.
         foreach(var (area,name) in Rooms){
-            for(int late=0;late<60;late++){
+            System.Threading.Tasks.Parallel.For(0,60,late=>{
                 var v=Visit.Trialled(area,"sword");
                 v.Progress.Taken.Add("grove:Ember Lantern");
                 var bout=(Bout)v.Challenge;
@@ -68,8 +72,29 @@ static class BoutChecks
                     quiet=bout.Moves==moves?quiet+1:0;moves=bout.Moves;
                     Require(quiet<60*14,$"{name} stops after the lantern, in {bout.Scene.Name}");
                 }
-            }
+            });
         }
+        // The Hush: a boss that cannot see the traveller begins nothing. The Cut Name: it does not use the move that it lost.
+        foreach(var (area,name) in Rooms){
+            System.Threading.Tasks.Parallel.For(0,8,late=>{
+                var v=Visit.Trialled(area,"sword");
+                var bout=(Bout)v.Challenge;
+                var me=bout.Body;
+                for(int k=0;k<60*(4+late);k++){v.Hero.ChangeHealth(9);v.Step(Frame,default,false);}
+                v.Hero.Gifts.Pose(Gift.Hush,bout.Fight);
+                int moves=bout.Moves;
+                for(int k=0;k<60*4 && bout.Fight.Unseen;k++){v.Hero.Gifts.Carried=Gift.Hush;v.Step(Frame,default,false);if(bout.Fight.Unseen)Require(bout.Moves==moves,name+" attacks somebody it cannot see");}
+                v.Hero.Gifts.Carried=Gift.None;
+                for(int k=0;k<60*20;k++){
+                    v.Hero.ChangeHealth(9);
+                    if(k%600==0 && me.LastAttack!=""){me.Cut=me.LastAttack;me.CutTime=9;me.LastAttack="";moves=bout.Moves;}
+                    if(k%600==590)Require(bout.Moves>moves,$"{name} has nothing left without {me.Cut}");
+                    v.Step(Frame,default,false);
+                    Require(me.CutTime<=0 || me.LastAttack!=me.Cut,name+" uses a move without a name");
+                }
+            });
+        }
+        if(only!="")return;
         // The king acts on what he shouts.
         int west=0,east=0;
         for(int i=0;i<30;i++){

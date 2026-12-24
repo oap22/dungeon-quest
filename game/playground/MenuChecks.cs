@@ -24,12 +24,9 @@ public partial class Street
         Press(JoyButton.X);
         if (!rain || run.Hearts != 2.5f || gear.Item(17) != "") throw new Exception("Potion or weather");
         Press(JoyButton.RightShoulder);
-        if (gear.Item(20) != "sword" || gear.Item(21) != "shield" || !gear.Equip(21)) throw new Exception("Manual shield removal");
-        Press(JoyButton.RightShoulder);
         if (gear.Item(20) != "axe" || gear.Item(21) != "" || rate != 1) throw new Exception("Next weapon");
         Press(JoyButton.LeftShoulder);
-        if (gear.Item(20) != "sword" || gear.Item(21) != "" || rate != 1) throw new Exception("Previous weapon");
-        if (!gear.Equip(1)) throw new Exception("Restore shield");
+        if (gear.Item(20) != "sword" || gear.Item(21) != "shield" || rate != 1) throw new Exception("Previous weapon and its shield");
         Trigger(JoyAxis.TriggerLeft, .8f);
         _PhysicsProcess(1.0 / 60);
         if (!run.Guarding(gear)) throw new Exception("Guard raised");
@@ -75,13 +72,15 @@ public partial class Street
         var revealed = SampleDungeon(true).Visible();
         Expect(hidden.Rooms.Length == 3 && hidden.Doors.Length == 2, "hide unknown rooms");
         Expect(revealed.Rooms.Length == 6 && revealed.Doors.Length == 5, "hide secrets");
-        Press(JoyButton.X);
+        Press(JoyButton.A);
         Expect(gear.Item(20) == "sword", "map ignores equipment actions");
-        Click(TabRect(Page.Inventory));
-        Expect(page == Page.Inventory, "mouse tab");
-        Click(Cell(0)); Click(Cell(9));
-        Expect(gear.Item(9) == "axe" && gear.Item(0) == "", "mouse swap");
-        Press(JoyButton.X);
+        Click(TabRect(Page.Gear));
+        Expect(page == Page.Gear, "mouse tab");
+        Click(Cell(Array.IndexOf(GearPlaces, "axe")));
+        Expect(gear.Item(20) == "axe", "mouse equip");
+        Click(Cell(Array.IndexOf(GearPlaces, "sword")));
+        cursor = Array.IndexOf(GearPlaces, "axe");
+        Press(JoyButton.A);
         Expect(gear.Item(20) == "axe", "equip");
         Press(JoyButton.RightShoulder);
         for (int i = 0; i < 3; i++)
@@ -110,7 +109,7 @@ public partial class Street
         for (int i = 0; i < Mathf.CeilToInt(run.SwingDuration * 60); i++) _PhysicsProcess(1.0 / 60);
         Expect(run.SwingTime == 0, "swing recovers");
         saveRoot = originalRoot;
-        GD.Print("PASS frozen pause, mouse move, Xbox equip, three slots, quicksave and restore");
+        GD.Print("PASS frozen pause, mouse equip, Xbox equip, three slots, quicksave and restore");
     }
 
     async void CaptureMenus(string output)

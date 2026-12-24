@@ -48,7 +48,7 @@ public partial class Room
                 Stroke(a,b,u,v+lift/2,3,"050611");Stroke(a,b+1,u,v+1+lift/2,1,"6b4a9c");
             }
         }
-        if(t is >5.7f and <5.85f)frame.Wash(Canvas.Ink("c3c4cf"),.5f);
+        if(t is >5.7f and <5.85f)frame.Wash(Canvas.Ink("c3c4cf"),.5f*FlashPart);
         if(t>4)Prompt(visit.Scene==Visit.Beat.SecondDream?"The floor rises and falls like a chest.":"Something moves beneath the stone.",Foot(249),false);
     }
 

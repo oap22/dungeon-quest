@@ -177,7 +177,7 @@ public partial class Room
         bool fresh=visit.Knocks>heardKnocks;
         heardKnocks=visit.Knocks;
         if(!fresh)return;
-        if(knockVoice==null){knockVoice=new AudioStreamPlayer();AddChild(knockVoice);}
+        if(knockVoice==null){knockVoice=new AudioStreamPlayer{Bus="Effects"};AddChild(knockVoice);}
         knockVoice.Stream=KnockSound(!visit.CopiesStill);
         knockVoice.Play();
     }

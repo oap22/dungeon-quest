@@ -11,14 +11,8 @@ public sealed partial class Visit
     public MillRoute Mill { get; } = new();
     public Inventory Gear { get; } = new() { Slots = new string[Inventory.SlotCount] };
     // Story progress tracks the loan even when the sword is in the bag. The trade keeps the promise.
-    public bool Armed => Progress.Traded || Array.IndexOf(Gear.Slots,"rusty-sword")>=0 || Progress.Chest.Contains("rusty-sword");
-    bool Pack(string item)
-    {
-        int slot=Array.FindIndex(Gear.Slots,0,Inventory.BagSize,string.IsNullOrEmpty);
-        if(slot<0)return false;
-        Gear.Slots[slot]=item;
-        return true;
-    }
+    public bool Armed => Progress.Traded || Array.IndexOf(Gear.Slots,"rusty-sword")>=0;
+    void Pack(string item)=>Gear.Add(item);
     public string Counter=>Map switch {
         Place.Store=>Armed?"oswin-return":"oswin",Place.Bakery=>"room",Place.Apothecary=>"mari",_=>""
     };
@@ -112,11 +106,7 @@ public sealed partial class Visit
             if(Options[index].Text==AskBlade)ReturnBlade();
         }
         if(index==0 && Counter is "room" or "mari"){
-            if(!Pack(Counter=="room"?"bread":"potion")){
-                Options=Array.Empty<Reply>();
-                Line=Speaker=="Traveller"?"My pack is full.":"Your pack is full. I'll keep it here for you.";
-                return;
-            }
+            Pack(Counter=="room"?"bread":"potion");
             Coins--;
             if(Counter=="room"){Bread++;HandingBread=true;}else {if(Potion)Progress.ExtraFills++;Potion=true;}
         }
@@ -160,7 +150,7 @@ public sealed partial class Visit
                 bool loaf=Map==Place.Bakery;
                 Facing="n";
                 string who=loaf?"Nella":"Mari";
-                if(loaf && AldrenFallen && Progress.Loaves==1 && Bread<2 && Array.Exists(Gear.Slots[..Inventory.BagSize],string.IsNullOrEmpty)){
+                if(loaf && AldrenFallen && Progress.Loaves==1 && Bread<2){
                     Say(who,"The wheat is good again! I said I'd bake you a whole loaf. Here.");
                     pages.Enqueue(()=>{Pack("bread");Bread++;Progress.Loaves++;HandingBread=true;Speaker=who;Line="No, keep your coin. Go and see Bram. He wants to thank you.";});
                     break;
