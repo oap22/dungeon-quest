@@ -41,6 +41,8 @@ internal sealed class Cunning
     float expected;
     internal float[] Habits {get;}
     internal Grudge Lessons=>grudge;
+    /// <summary>For training: note habits but take no lessons.</summary>
+    internal bool Fixed;
     /// <summary>For the training tool: every choice with what the boss saw and the harm that it did.</summary>
     internal Action<int,float[],float> Sink;
     float[] seen;
@@ -100,7 +102,7 @@ internal sealed class Cunning
         if(pick<0)return;
         Sink?.Invoke(pick,seen,harm);
         Brain.Ended(new(pick,seen,harm,0,false,false,from,world.Hero.Feet,false));
-        if(!asleep)grudge.Learn(section,cell,harm-expected);
+        if(!asleep && !Fixed)grudge.Learn(section,cell,harm-expected);
         pick=-1;
     }
     internal void Note(int habit,float value){if(!asleep)Habit.Note(Habits,habit,Math.Clamp(value,-1,1));}

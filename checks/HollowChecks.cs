@@ -104,20 +104,18 @@ static class HollowChecks
             }
         }finally{Visit.CarryLimit=limit;}
     }
-    /// <summary>What the tree learns goes into the save, stops at the cap, and cannot be forged.</summary>
+    /// <summary>What the tree learns goes into the save, fades, and cannot be forged.</summary>
     static void Remembers()
     {
         const string name="Old Hollow";
         var v=Crown("sword",false);
         var mind=((HollowTrial)v.Challenge).Mind;
-        for(int i=0;i<Grudge.LessonsPerSection*2;i++)mind.Result(mind.Choose(HollowTrial.HeadLoop),i%2);
+        for(int i=0;i<240;i++)mind.Result(mind.Choose(HollowTrial.HeadLoop),i%2);
         var grudge=v.Progress.Grudges[name];
-        Require(grudge.Lessons[v.Current.Chapter]==Grudge.LessonsPerSection,"the cap on lessons");
+        Require(grudge.Lessons[v.Current.Chapter]==240 && grudge.Counts.Sum()<=1/(1-Grudge.Fade)+.01f,"old lessons fade");
         var shifts=Enumerable.Range(0,HollowTrial.Plan.Cells).Select(grudge.Shift).ToArray();
         Require(shifts.Any(s=>s!=0) && shifts.All(s=>Math.Abs(s)<=Grudge.ReachPerSection),"the cap on reach");
-        var full=(float[])grudge.Surprise.Clone();
-        mind.Result(mind.Choose(HollowTrial.HeadLoop),0);
-        Require(grudge.Surprise.SequenceEqual(full),"a full chapter teaches nothing more");
+        Fades();
         string save=v.Save();
         var again=Visit.Resume(save);
         Require(again.Progress.Grudges[name].Surprise.SequenceEqual(grudge.Surprise) && again.Progress.Habits.SequenceEqual(v.Progress.Habits),"memory survives a save");
@@ -131,18 +129,28 @@ static class HollowChecks
         old=JsonNode.Parse(save).AsObject();
         old["Progress"]["Grudges"]["Everroot"]=JsonNode.Parse("{\"Counts\":[1],\"Surprise\":[1],\"Lessons\":{\"2\":1}}");
         Require(!Visit.Resume(old.ToJsonString()).Progress.Grudges.ContainsKey("Everroot"),"the Everroot is forgotten");
-        // A net with a memory of its own keeps it too, and a chapter that is full adds nothing.
+        // Before lessons faded, a full chapter held 120 whole ones. That save still loads, and the tree learns again.
+        old=JsonNode.Parse(save).AsObject();
+        int cells=HollowTrial.Plan.Cells;
+        old["Progress"]["Grudges"][name]=new JsonObject{["Counts"]=new JsonArray(Enumerable.Range(0,cells).Select(i=>(JsonNode)(i==0?120:0)).ToArray()),
+            ["Surprise"]=new JsonArray(Enumerable.Range(0,cells).Select(i=>(JsonNode)(i==0?60f:0)).ToArray()),["Lessons"]=new JsonObject{["2"]=120}};
+        again=Visit.Resume(old.ToJsonString());
+        var full=again.Progress.Grudges[name];
+        float before=full.Shift(0);
+        for(int i=0;i<120;i++)full.Learn(2,0,-.5f);
+        Require(before>.39f && full.Shift(0)<-.3f && Visit.Resume(again.Save()).Progress.Grudges[name].Counts.SequenceEqual(full.Counts),"an old save that was full learns again");
+        // A net with a memory of its own keeps it too.
         MindPlan plan=HollowTrial.Plan;
         var usual=plan.Standard;
         plan.Standard=new Counter(plan.Outputs);
         try{
             v=Crown("sword",false);
             mind=((HollowTrial)v.Challenge).Mind;
-            for(int i=0;i<Grudge.LessonsPerSection+30;i++)mind.Result(mind.Choose(HollowTrial.HeadLoop),0);
+            for(int i=0;i<150;i++)mind.Result(mind.Choose(HollowTrial.HeadLoop),0);
             again=Visit.Resume(v.Save());
-            Require(again.Progress.Recalled[name][0]==Grudge.LessonsPerSection,"a net's own memory is saved, up to the cap");
+            Require(again.Progress.Recalled[name][0]==150,"a net's own memory is saved");
             again.EnterHall();
-            Require(((HollowTrial)again.Challenge).Mind.Brain.Remember()[0]==Grudge.LessonsPerSection,"a net finds its memory again");
+            Require(((HollowTrial)again.Challenge).Mind.Brain.Remember()[0]==150,"a net finds its memory again");
             // Attention starts with an empty memory that grows, so its length changes from fight to fight.
             var shape=NetSchool.Plans(plan).First(p=>p.Kind=="attention").Shape;
             var past=Design.Make("attention",plan.Inputs,plan.Outputs,shape);
@@ -164,6 +172,20 @@ static class HollowChecks
             try{Visit.Resume(bad.ToJsonString());}catch(System.IO.InvalidDataException){refused=true;}
             Require(refused,"a save with forged "+forged+" is refused");
         }
+    }
+    /// <summary>Lessons about somebody who is gone fade, a new habit takes their place, and no number of lessons breaks the save.</summary>
+    static void Fades()
+    {
+        var one=Grudge.Fresh(4);
+        for(int i=0;i<200;i++)one.Learn(2,i%2,i%2==0?.6f:-.4f);
+        Require(one.Shift(0)>.3f && one.Shift(1)<-.2f,"lessons move a choice");
+        for(int i=0;i<60;i++)one.Learn(2,i%2,i%2==0?-.4f:.6f);
+        Require(one.Shift(0)<0 && one.Shift(1)>0,"60 new lessons beat 200 old ones");
+        float far=one.Counts[0];
+        for(int i=0;i<100;i++)one.Learn(2,3,0);
+        Require(one.Counts[0]<far*.1f && Math.Abs(one.Shift(0))<.05f,"a choice that is not tried goes back to the net's guess");
+        for(int i=0;i<3000;i++)one.Learn(2,i%4,i%3==0?1:-2);
+        Require(one.Lessons[2]==Grudge.Most && one.Valid(4),"many lessons still fit in a save");
     }
     /// <summary>The copy does the last three blows in their order, and leaves a second between them.</summary>
     static void Copies()

@@ -89,12 +89,12 @@ static class PracticeChecks
         Require(memory.Fights==1 && memory.Grudges.Count==0 && memory.Habits.All(h=>h==0),"no lessons when learning is off");
         Play(strong,file.Levels[1].Brain);
         var grudge=memory.Grudges["Old Hollow|Sample|Strong"];
-        int taken=grudge.Counts.Sum();
+        int taken=grudge.Lessons.Values.Sum();
         Require(taken>0 && memory.Habits.Any(h=>h!=0),"lessons and habits stay");
         Play(new(){Level=PracticeRoom.Untrained},null);
-        Require(memory.Grudges.Count==2 && grudge.Counts.Sum()==taken,"each model keeps its own lessons");
+        Require(memory.Grudges.Count==2 && grudge.Lessons.Values.Sum()==taken,"each model keeps its own lessons");
         Play(strong,file.Levels[1].Brain);
-        Require(memory.Grudges["Old Hollow|Sample|Strong"].Counts.Sum()>taken,"lessons go on in the next fight");
+        Require(memory.Grudges["Old Hollow|Sample|Strong"].Lessons.Values.Sum()>taken,"lessons go on in the next fight");
         // A net with a memory of its own finds it again in the next fight, and only if it may learn.
         foreach(string design in new[]{"recurrent","attention","council"}){
             var model=BrainFile.Stored("Old Hollow",design);

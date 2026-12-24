@@ -62,7 +62,7 @@ sealed class BoutSpar
             var bout=(Bout)v.Challenge;
             if(bout is CommanderEirik man){man.Begin();man.Body.Life=man.FullLife/2;}
             // Training teaches the net. The lessons of one player are for the game, and for the exam.
-            if(curiosity>0){bout.Mind.Lessons.Lessons[v.Current.Chapter]=Grudge.LessonsPerSection;}
+            bout.Mind.Fixed=curiosity>0;
             bout.Mind.Sink=(pick,seen,harm)=>lessons.Add(new(seen,pick,harm));
             for(int i=0;i<Seconds*60 && !bout.Beaten;i++){
                 v.Hero.ChangeHealth(9);

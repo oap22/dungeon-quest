@@ -21,6 +21,7 @@ if(Environment.GetEnvironmentVariable("QUEST_END") is string path){
 }
 if(Environment.GetEnvironmentVariable("QUEST_PATHS")!=null){PathChecks.Measure();return;}
 if(float.TryParse(Environment.GetEnvironmentVariable("QUEST_HEAT"),out float heat))FoeMind.Heat=heat/100;
+if(float.TryParse(Environment.GetEnvironmentVariable("QUEST_FADE"),out float fade))Grudge.Fade=fade/100;
 // The nets of the practice room take the place of the fixed rules, so that every check asks its questions of them too.
 if(Environment.GetEnvironmentVariable("QUEST_NETS") is {Length:>0} nets){
     foreach(string kind in FoeSchool.Rooms.Keys)if(BrainFile.Stored(kind,nets) is {} net)Wit.Brains[kind]=net.Levels[^1].Brain;
@@ -37,6 +38,7 @@ if(Environment.GetEnvironmentVariable("QUEST_PUBLISH") is {Length:>0} runs){NetS
 if(Environment.GetEnvironmentVariable("QUEST_DESIGN") is {Length:>0} design){NetSchool.Train(design);return;}
 if(Environment.GetEnvironmentVariable("QUEST_ONLY")=="designs"){DesignChecks.Run();return;}
 if(Environment.GetEnvironmentVariable("QUEST_TRAIN") is {Length:>0} weights){BossSchool.Train(weights);return;}
+if(Environment.GetEnvironmentVariable("QUEST_CHANGE") is {Length:>0} change){ChangeSchool.Run(int.Parse(change));return;}
 if(Environment.GetEnvironmentVariable("QUEST_ARENA") is {Length:>0} arena){BossSchool.Arena(BossSchool.Pick(),int.Parse(arena));return;}
 if(Environment.GetEnvironmentVariable("QUEST_BOUTS") is {Length:>0} only){if(only=="Mudbell"){Visit.Trialled("burrow/6","sword");ToadChecks.Run();return;}BoutChecks.Run(only=="1"?"":only);return;}
 if(Environment.GetEnvironmentVariable("QUEST_START") is {Length:>0} save){

@@ -145,14 +145,14 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
             });
         }finally{Visit.CarryLimit=limit;}
     }
-    /// <summary>What it learns goes into the save and stops at the cap.</summary>
+    /// <summary>What it learns goes into the save, never moves a choice too far, and fades.</summary>
     void Remembers()
     {
         var v=Door("sword",false);
         var mind=((IBossFight)v.Challenge).Mind;
-        for(int i=0;i<Grudge.LessonsPerSection*2;i++)mind.Result(mind.Choose(i%mind.Plan.Heads.Length),i%2);
+        for(int i=0;i<240;i++)mind.Result(mind.Choose(i%mind.Plan.Heads.Length),i%2);
         var grudge=v.Progress.Grudges[mind.Plan.Name];
-        Require(grudge.Lessons[v.Current.Chapter]==Grudge.LessonsPerSection,"the cap on lessons");
+        Require(grudge.Lessons[v.Current.Chapter]==240 && grudge.Counts.Sum()<=1/(1-Grudge.Fade)+.01f,"old lessons fade");
         var shifts=Enumerable.Range(0,mind.Plan.Cells).Select(grudge.Shift).ToArray();
         Require(shifts.Any(s=>s!=0) && shifts.All(s=>Math.Abs(s)<=Grudge.ReachPerSection),"the cap on reach");
         // The other victories were given without their dungeons, and no save may hold that.
@@ -170,7 +170,9 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
                 int lead=Array.FindIndex(mind.Plan.Heads,h=>h.Name=="Lead");
                 all=0;
                 if(lead<0)return 0;
-                mind.Grudge.Lessons[v.Current.Chapter]=Grudge.LessonsPerSection;
+                mind.Grudge.Lessons[v.Current.Chapter]=40;
+                // These lessons stay as they are for the whole fight.
+                mind.Fixed=true;
                 for(int i=1;i<mind.Plan.Heads[lead].Answers;i++)for(int half=0;half<2;half++){
                     int cell=(mind.Plan.First(lead)+i)*2+half;
                     (mind.Grudge.Counts[cell],mind.Grudge.Surprise[cell])=(20,20);
