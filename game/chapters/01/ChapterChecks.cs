@@ -13,8 +13,17 @@ public partial class Room
         Press(JoyButton.A);AdvanceTitle(.5f);
         Expect(frame.GetPixel(250,120)==Colors.Black && visit.Time==0,"blackout");
         AdvanceTitle(.61f);
-        Expect(!titleActive && visit.Scene==Visit.Beat.Arrival,"arrival");
-        for(int i=0;i<1200 && !visit.CanSave;i++)visit.Step(1f/60,V.Zero,visit.Line!="");
+        Expect(!titleActive && visit.Map==Visit.Place.Dark && !visit.CanSave,"first fight");
+        StepPlayer(1f/60,V.Zero,V.Zero);talk=true;StepPlayer(1f/60,V.Zero,V.Zero);talk=false;
+        Expect(visit.Vision.Phase==FirstFight.Move.Black,"no skip the first time");
+        for(int i=0;i<60*120 && visit.Vision!=null;i++)StepPlayer(1f/60,V.Zero,V.Zero);
+        Expect(visit.Map==Visit.Place.Road && visit.Scene==Visit.Beat.Arrival && seenFight,"arrival");
+        seenFight=false;ReadSettings();
+        Expect(seenFight,"remember the first fight");
+        visit=Visit.Begin();OpenDark();talk=true;
+        StepPlayer(1f/60,V.Zero,V.Zero);talk=false;
+        Expect(visit.Vision.Phase==FirstFight.Move.Rain,"skip to the title");
+        for(int i=0;i<1200 && !visit.CanSave;i++)StepPlayer(1f/60,V.Zero,V.Zero);
         Checkpoint(2);
         float x=visit.Feet.X;
         for(int i=0;i<30;i++)visit.Step(1f/60,V.UnitX,false);
@@ -33,7 +42,7 @@ public partial class Room
         AdvanceTitle(1.2f);
         OpenTitle();
         _Input(new InputEventKey{Pressed=true,Keycode=Key.Enter});
-        Expect(visit.Feet.X>x && !visit.Locked && visit.MetPip,"continue without replaying arrival");
+        Expect(visit.Feet.X>x && !visit.Locked && visit.Map==Visit.Place.Road,"continue without replaying arrival");
         GD.Print("PASS title, blackout, arrival, slot selection, unreadable save, continue");
         GetTree().Quit();
     }
@@ -163,131 +172,218 @@ public partial class Room
             CombatFrames(7);
             Check(hero.Facing==7 && !hero.Guarding(Items),"release retains aim");
         }
+        // The first fight. Nobody can win it, and it never lasts long.
+        Check(visit.Map==Visit.Place.Dark && visit.Vision.Phase==FirstFight.Move.Black && !visit.CanSave,"starts in the dark");
+        void Dark(Func<bool> done,Func<V> move=null,Func<bool> block=null,Action each=null){
+            for(int i=0;i<60*100 && !done();i++){
+                clock+=1f/60;
+                guardDown=block?.Invoke()==true;
+                StepPlayer(1f/60,move?.Invoke()??V.Zero,V.Zero);
+                each?.Invoke();
+            }
+            guardDown=false;
+            Check(done(),"first fight runs");
+        }
+        var fight=visit.Vision;
+        Dark(()=>fight.Fighting);
+        Dark(()=>fight.Fought>.25f);Shot("dark-first-swing");
+        Dark(()=>fight.Wounds==1);
+        Check(fight.Phase==FirstFight.Move.Gap,"it pulls back when it is hit");
+        Dark(()=>fight.Phase==FirstFight.Move.Sweep && fight.Time>1.2f);Shot("dark-lights");
+        Dark(()=>fight.Phase==FirstFight.Move.Shadow && fight.Time>.5f);Shot("dark-shadow");
+        // Always step to the same side. It learns that, so the same step stops working.
+        V Side(int way)=>fight.Phase==FirstFight.Move.Shadow?fight.Across*way:V.Zero;
+        int[] landed=new int[3],strikes=new int[3];
+        int lastStrikes=0,lastLanded=0;
+        void Tally(){
+            if(fight.Strikes==lastStrikes)return;
+            strikes[fight.Part]++;landed[fight.Part]+=fight.Landed-lastLanded;
+            lastStrikes=fight.Strikes;lastLanded=fight.Landed;
+            visit.Hero.ChangeHealth(visit.Hero.MaxHearts);
+        }
+        Dark(()=>fight.Part==2 && fight.Phase==FirstFight.Move.Shadow && fight.Ahead==1,()=>Side(1),null,Tally);
+        Shot("dark-reflection");
+        Check(strikes[0]>=3 && landed[0]==0,"slow strikes can be stepped away from");
+        Check(strikes[1]>=4 && landed[1]>=strikes[1]-1,$"it learns the side {landed[1]}/{strikes[1]}");
+        Dark(()=>fight.Phase==FirstFight.Move.Still,()=>Side(1),null,Tally);
+        Check(!fight.Lost && fight.Fought is >=FirstFight.FightSeconds and <FirstFight.FightSeconds+5,"it ends after a minute");
+        Dark(()=>fight.Time>1.5f,()=>V.UnitX);Shot("dark-still");
+        Check(visit.Hero.Feet.X>fight.StillAt.X+20,"the traveller can still walk");
+        Dark(()=>fight.Phase==FirstFight.Move.Lights && fight.Time>1.1f);Shot("dark-going-out");
+        Dark(()=>fight.Phase==FirstFight.Move.Stopped && fight.Time>.4f);Shot("dark-stopped");
+        Dark(()=>fight.Phase==FirstFight.Move.Word && fight.Time>1);Shot("again");
+        Dark(()=>fight.Phase==FirstFight.Move.Title && fight.Time>3);Shot("title-card");
+        // The other habit is learned too, a change of habit beats it, and a shield works.
+        (int Hits,int Strikes) Late(Func<FirstFight,V> move,bool shield){
+            visit=Visit.Begin();var f=visit.Vision;
+            Dark(()=>f.Part==1 && f.Phase==FirstFight.Move.Gap || f.Lost,()=>f.Phase==FirstFight.Move.Shadow?-f.Across:V.Zero);
+            int hits=f.Landed,count=f.Strikes;
+            Dark(()=>f.Part==2 || !f.Fighting,()=>shield?V.Zero:move(f),()=>shield && f.Phase>=FirstFight.Move.Sweep,()=>visit.Hero.ChangeHealth(1));
+            return (f.Landed-hits,f.Strikes-count);
+        }
+        var left=Late(f=>f.Phase==FirstFight.Move.Shadow?-f.Across:V.Zero,false);
+        Check(left.Hits>=left.Strikes-1,$"learned the left side {left}");
+        var fooled=Late(f=>f.Phase==FirstFight.Move.Shadow?f.Across*-f.Side:V.Zero,false);
+        Check(fooled.Hits==0,$"a new habit fools it {fooled}");
+        // Standing still loses early, and that leads to the same end.
+        visit=Visit.Begin();fight=visit.Vision;
+        Dark(()=>!fight.Fighting && fight.Phase!=FirstFight.Move.Black);
+        Check(fight.Lost && fight.Phase==FirstFight.Move.Still && fight.Fought<FirstFight.FightSeconds,"losing early");
+        Dark(()=>visit.Vision==null);
+
         var start=visit.Feet;
+        Check(visit.Map==Visit.Place.Road && visit.Scene==Visit.Beat.Arrival && visit.Locked,"walks in on the forest road");
         _Input(new InputEventKey{Pressed=true,Keycode=Key.I});
         _Process(0);
         _Process(.35);
-        Check(paused && visit.Feet==start && visit.Time==0 && !visit.Armed && visit.Coins==3,"initial inventory");
+        Check(paused && visit.Feet==start && !visit.Armed && visit.Coins==3 && visit.Hero.Hearts==visit.Hero.MaxHearts &&
+            Items.Slots.All(string.IsNullOrEmpty),"empty hands");
         Shot("pack");
-        Button(JoyButton.RightShoulder);Button(JoyButton.RightShoulder);Shot("bridge-map");
+        Button(JoyButton.RightShoulder);Button(JoyButton.RightShoulder);Shot("road-map");
         Button(JoyButton.B);
         Button(JoyButton.B);
-        Tick(300);Shot("bridge");
-        Check(visit.Locked && visit.Speaker=="Bram" && !visit.MetPip,"automatic bridge opening");
+        Tick(40);Shot("road-forest");
+        Finish();
+        Check(visit.Map==Visit.Place.Road && visit.CanSave,"control before the bridge");
+        Walk(560,235);Shot("road-wheat");
+        Walk(738,235);Shot("road-farmer");
+        Check(visit.Target=="Farmer","farmer at the field edge");
+        Tick(1,default,true);Check(visit.Line=="Best year I ever grew.","best year");
         Button(JoyButton.X);Check(!paused,"X unbound");
-        string greeting=visit.Line;
         Button(JoyButton.Start);Check(paused,"Menu opens inventory");Button(JoyButton.B);
-        Check(!paused && greeting!="" && visit.Line==greeting,"resume dialogue");
-        Tick(1,default,true);Tick(27);Shot("jump");
-        Check(visit.Scene==Visit.Beat.Splash,"Pip jumps");
-        Tick(24);Shot("splash");
-        Tick(25);
-        Check(visit.Speaker=="Nella","basket delivery");
-        for(int i=0;i<10 && visit.Line!="";i++)Tick(1,default,true);
-        Check(visit.Scene==Visit.Beat.NellaApproach,"Nella approaches");
-        Tick(110);Shot("greeting");
-        Check(visit.Scene==Visit.Beat.Greeting && visit.Speaker=="Nella","Nella greets traveller");
+        Check(!paused && visit.Line=="Best year I ever grew.","resume dialogue");
+        Tick(1,default,true);Tick(80);Shot("empty-head");
+        Check(visit.Scene==Visit.Beat.Husk && visit.Line=="","he opens another head");
+        Tick(60);Check(visit.Line=="Best year I ever grew.","he says it again");Finish();
+        Walk(1110,235);Shot("road-door-open");
+        Check(visit.NextDoorShut<1,"the door still stands open");
+        Walk(1209,235);Shot("road-door-shut");
+        Check(visit.NextDoorShut==1,"the door shuts");
+        Walk(1209,212);Use("Neighbour");
+        Walk(1439,235);Walk(1439,212);Shot("blue-door");
+        Check(visit.Target=="Blue door","the blue door");
+        Tick(1,default,true);Check(visit.Line=="We have nothing left. Please.","nothing left");Finish();
+        Check(Visit.Resume(visit.Save()).Map==Visit.Place.Road,"save on the road");
+        Walk(1439,235);
+        for(int i=0;i<300 && !visit.Transitioning;i++)Tick(1,V.UnitX);
         Finish();
-        Check(visit.Heard.Count==0 && visit.Scene==Visit.Beat.Free && visit.Notes[0].Contains("half the usual bread"),"opening complete");
-        Walk(470,235);Tick(1,default,true);
-        Check(visit.Speaker=="Pip","optional Pip conversation after opening");
+        Check(visit.Map==Visit.Place.Bridge && visit.Target=="","over the bridge");
+        Walk(250,232);Shot("bridge");
+        for(int i=0;i<400 && visit.Line=="";i++)Tick(1,V.UnitX);
+        Shot("you-came-back");
+        Check(visit.Speaker=="Pip" && visit.Line=="You came back.","you came back");
+        Tick(1,default,true);Tick(30);Shot("bram-comes-out");
+        Check(visit.Scene==Visit.Beat.Fetch,"Bram fetches Pip");
+        for(int i=0;i<60 && visit.Line=="";i++)Tick();
+        Check(visit.Line=="Inside, Pip. Now.","inside");
+        Shot("inside-pip");
+        Tick(1,default,true);Check(visit.Line=="Don't mind him. He's just a child.","just a child");
+        Tick(1,default,true);Tick(50);Shot("pip-looks-back");
         Finish();
+        Check(visit.MetPip && visit.Heard.Count==0 && !visit.Fetching && visit.Notes.Length==1,"alone again");
         var legacy=System.Text.Json.Nodes.JsonNode.Parse(visit.Save()).AsObject();
         legacy["Version"]=1;
         legacy.Remove("Heard");
         legacy.Remove("Items");
         Check(Visit.Resume(legacy.ToJsonString()).Heard.Count==0,"legacy save");
-        Walk(545,235);
-        Tick(32,-V.UnitY);
-        Check(!visit.Transitioning && visit.Map==Visit.Place.Bridge,"explicit tavern entry");
-        Check(visit.Target=="Tavern","tavern door");
-        Tick(1,default,true);Shot("Tavern");
-        for(int i=0;i<120 && visit.Transitioning;i++){
-            var before=visit.Map;
-            Tick();
-            if(before!=visit.Map){
-                Render();
-                Check(visit.Darkness==1 && frame.GetPixel(240,130)==Colors.Black,"inn under black");
+        Walk(545,235);Walk(545,211);
+        Check(visit.Target=="Tavern","inn door");
+        Tick(1,default,true);Shot("inn-shut");
+        Check(visit.Map==Visit.Place.Bridge && visit.Line.StartsWith("I'd feed you if I could."),"the inn stays shut");
+        Finish();
+        // Leave. The road goes dark and leads back over the same bridge, every time.
+        for(int turn=1;turn<=2;turn++){
+            Walk(480,235);
+            for(int i=0;i<900 && !visit.Transitioning;i++)Tick(1,-V.UnitX);
+            Finish();
+            Check(visit.Map==Visit.Place.Road && visit.Feet.X>1400,"back on the road");
+            for(int i=0;i<1500 && !visit.Transitioning;i++){
+                Tick(1,-V.UnitX);
+                if(turn==1 && i>300 && Math.Abs(visit.Feet.X-150)<.8f)Shot("road-dark");
             }
+            Finish();
+            Check(visit.Map==Visit.Place.Bridge && visit.Progress.Loops==turn,"the same bridge");
+            visit=Visit.Resume(visit.Save());
+            for(int i=0;i<500 && visit.Line=="";i++)Tick(1,V.UnitX);
+            Check(visit.Line=="You came back.","he says it every time");
+            Tick(1,default,true);Tick(60);
+            Check(!visit.Locked && !visit.Fetching,"nobody comes to the door");
         }
-        Check(visit.Map==Visit.Place.Inn && visit.Scene==Visit.Beat.Wave && visit.Time==0
-            && visit.Darkness==0 && visit.Camera==Visit.WaveCamera,"wave starts after fade");
-        Tick(34,V.UnitY);Shot("wave");
-        Check(visit.Scene==Visit.Beat.Wave && visit.Feet.Y==254,"wait for Bram");
-        Tick(90);Shot("walk-up");
-        Check(visit.Scene==Visit.Beat.Approach && visit.Moving && visit.Feet.Y is >138 and <254,"approach");
-        Tick(100);Shot("bar");
-        Check(visit.Locked && visit.Feet.Y==138 && visit.Heard.Count==0 && visit.Speaker=="Bram","automatic welcome");
-        var bar=visit.Camera;
-        var atBar=visit.Feet;
-        Tick(1,V.UnitY);Shot("Bram");
-        Tick(1,default,true);
-        Check(visit.Options.Length==3,"Bram choices");
+        Walk(544,236);
+        for(int i=0;i<300 && !visit.Transitioning;i++)Tick(1,V.UnitX);
+        Finish();
+        Check(visit.Map==Visit.Place.Green && !visit.Quest,"the green");
+        var offerProbe=visit.Save();
+        // Around him to the north: he still speaks first.
+        Walk(90,330);Walk(191,330);Walk(191,288);
+        Check(visit.Target=="Bakery","bakery door");Tick(1,default,true);Shot("shut-door");
+        Check(visit.Speaker=="Voice inside" && visit.Map==Visit.Place.Green,"bakery stays shut");Finish();
+        Walk(191,330);Walk(250,330);Walk(352,248);
+        for(int i=0;i<120 && visit.Line=="";i++)Tick(1,-V.UnitY);
+        Check(visit.Speaker=="Stranger","nobody passes without the offer");
+        visit=Visit.Resume(offerProbe);
+        Walk(230,328);Shot("stranger-far");
+        for(int i=0;i<300 && visit.Line=="";i++)Tick(1,V.UnitX);
+        Check(visit.Line=="They have shut every door on you. I have something better.","the offer");
+        Shot("offer");
         Tick(1,default,true);Tick(1,default,true);
-        Check(visit.Line==Visit.Source(Visit.Lead.Window).Text && visit.Camera==bar,"window clue before pan");
-        Shot("window-clue");
-        Tick(1,default,true);
-        Check(visit.Scene==Visit.Beat.Look && visit.Line=="","pan after Bram");
-        Tick(40,V.UnitX);
-        Check(visit.Camera.X>bar.X && visit.Camera.X<Visit.WindowCamera.X && visit.Feet==atBar,"pan across tavern");
-        Shot("pan-out");
-        Button(JoyButton.Start);
-        var pausedCamera=visit.Camera;
-        _Process(.25);
-        Check(paused && visit.Camera==pausedCamera,"pause pan");
-        Button(JoyButton.B);
-        Tick(55,V.UnitX);
-        Check(visit.Scene==Visit.Beat.Hold && visit.Camera==Visit.WindowCamera && !visit.CanSave,"hold at window");
-        Shot("window");
-        for(int y=59;y<=62;y++)for(int x=599;x<=601;x++)
-            Check(frame.GetPixel(x-cx,y-cy).ToHtml(false)=="060713","hood visible at window");
-        Tick(80,V.UnitX);
-        Check(visit.Scene==Visit.Beat.Hold,"let the shot linger");
-        Tick(50,V.UnitX);Shot("pan-back");
-        Check(visit.Scene==Visit.Beat.Return && visit.Camera.X>bar.X && visit.Camera.X<Visit.WindowCamera.X,"pan back");
-        Finish();Shot("bar-return");
-        Check(visit.Camera==bar && visit.Feet==atBar && visit.Target=="Bram","return control at bar");
-        Tick(1,default,true);Tick(1,default,true);
-        Check(!visit.Locked && visit.Camera==bar && visit.Heard.Count==1,"no repeat pan");
-        Walk(240,300);Walk(-12,300);Walk(-12,245);Walk(-169,245);Walk(-169,143);
-        Check(visit.Feet.X< -160 && visit.Feet.Y<150,"second hearth access");
-        Shot("second-fireplace");
-        Walk(-169,245);Walk(-12,245);Walk(-12,300);Walk(240,300);
-        Walk(240,347);Use("Door");Use("Tavern");
-        Check(visit.Feet.Y==254 && !visit.Locked,"no repeat wave after greeting");
-        Walk(240,300);Walk(600,300);Walk(600,138);Tick(30);Shot("booth");
-        Check(visit.Target=="Stranger","booth interaction");
-        Tick(1,default,true);Shot("Stranger");
-        Tick(1,default,true);
-        Check(visit.Options.Length==3,"stranger choices");
-        for(int i=0;i<15 && visit.Line!="";i++)Tick(1,default,true);
-        Check(visit.Scene==Visit.Beat.Depart && visit.StrangerFeet==new V(600,103),"rise from booth");
-        for(int i=1;i<=550 && visit.Scene==Visit.Beat.Depart;i++){
-            var previous=visit.StrangerFeet;
-            Tick();
-            if(visit.Scene!=Visit.Beat.Depart)break;
-            Check(V.Distance(previous,visit.StrangerFeet)<2,"continuous departure");
-            if(i==22 || i==171 || i==417)Shot("departure-"+i);
-        }
-        Check(visit.Quest && !visit.Armed,"quest");
-        Check(visit.Heard.SequenceEqual(new[]{Visit.Lead.Window,Visit.Lead.Mill,Visit.Lead.Weapon}),"key dialogue");
+        Check(visit.Murmuring,"under his breath");Shot("something-you-once-held");
+        Tick(1,default,true);Tick(30);
+        Check(visit.Scene==Visit.Beat.Hush && visit.Line=="","he stops");
+        Tick(60);
+        Check(visit.Options.Length==3,"one question");Shot("offer-choices");
+        Button(JoyButton.DpadDown);Button(JoyButton.DpadUp);
+        Tick(1,default,true);Check(visit.Line=="Did I say that?","did I say that");
+        Tick(1,default,true);Check(visit.Line==Visit.Source(Visit.Lead.Mill).Text,"the mill");
+        Tick(1,default,true);Tick(1,default,true);Tick(50);Shot("up-the-river");
+        Check(visit.Scene==Visit.Beat.Upstream,"he looks up the river");
+        Finish();
+        Walk(354,328);
+        Check(visit.Quest && !visit.Armed && visit.Target=="Stranger","quest");
+        Tick(1,default,true);Check(visit.Line=="It is only a short walk.","a short walk");Finish();
+        Check(visit.Heard.SequenceEqual(new[]{Visit.Lead.Mill}),"key dialogue");
         _Input(new InputEventKey{Pressed=true,Keycode=Key.J});
         Button(JoyButton.Y);
         Check(!paused,"no separate journal shortcut");
-        Button(JoyButton.Start);Button(JoyButton.RightShoulder);Button(JoyButton.DpadDown);Button(JoyButton.DpadDown);
-        Check(paused && page==Page.Journal && journalRow==2,"speaker selection");
+        Button(JoyButton.Start);Button(JoyButton.RightShoulder);Button(JoyButton.DpadDown);
+        Check(paused && page==Page.Journal && journalRow==1,"speaker selection");
         Shot("unknown");
         Button(JoyButton.A);Shot("reader");
-        Check(reading && journalRow==2,"open speaker");
+        Check(reading && journalRow==1,"open speaker");
         Button(JoyButton.B);
-        Check(!reading && journalRow==2 && page==Page.Journal,"reader focus");
+        Check(!reading && journalRow==1 && page==Page.Journal,"reader focus");
         Mouse(100,90);
         Check(reading && journalRow==0,"click notes");
         Mouse(421,36);
         Check(!reading && page==Page.Journal,"click back");
         Button(JoyButton.Start);
-        Walk(600,300);Walk(240,300);Walk(240,350);Use("Door");
-        Walk(544,236);Walk(711,236);Walk(90,330);Walk(191,330);Walk(191,288);
+        // The mill road does not open without something to fight with.
+        var beforeBread=visit.Save();
+        Walk(330,322);
+        for(int i=0;i<200 && visit.Scene!=Visit.Beat.Bread;i++)Tick(1,-V.UnitY);
+        Check(visit.Scene==Visit.Beat.Bread,"Nella comes out");
+        Tick(40);Shot("nella-comes");
+        for(int i=0;i<300 && visit.Line=="";i++)Tick();
+        Check(visit.Line=="Take it. It's the last of what I have.","her last bread");Shot("last-bread");
+        Finish();
+        Check(visit.Bread==1 && visit.Coins==3 && visit.Progress.Loaves==1 && Items.Item(0)=="bread","bread for nothing");
+        Check(Visit.Resume(visit.Save()).Bread==1,"save with bread");
+        visit.Hero.ChangeHealth(-2);Button(JoyButton.X);
+        Check(visit.Hero.Hearts==2 && visit.Bread==0 && Items.Item(0)=="","bread heals a little");
+        Check(Visit.Resume(visit.Save()).Progress.Eaten==1,"save after a meal");
+        visit=Visit.Resume(beforeBread);
+        Walk(330,322);
+        for(int i=0;i<200 && visit.Scene!=Visit.Beat.Bread;i++)Tick(1,-V.UnitY);
+        Finish();
+        Walk(387,235);Walk(387,53);Shot("mill-road-unarmed");
+        Check(visit.Target=="Mill road","mill road");
+        Tick(1,default,true);Check(visit.Map==Visit.Place.Green && visit.Line.Contains("nothing to fight with"),"not without a sword");Finish();
+        Walk(387,118);Shot("sword-in-the-mud");
+        Check(visit.Target=="Rusty sword","sword in the mud");
+        Tick(1,default,true);Tick(40);Shot("rusty-sword");Finish();
+        Check(visit.Armed && Items.Item(20)=="rusty-sword" && Items.Item(21)=="rusty-shield" &&
+            visit.Notes[^1]=="Somebody left a sword by the road. The grip is worn. My hand fits it.","gear");
+        Walk(387,235);Walk(440,350);Walk(385,350);Walk(385,524);Walk(209,524);
         void Shop(string door,int x,int front){
             Use(door);
             Tick(90);
@@ -301,30 +397,20 @@ public partial class Room
             Check(visit.Line=="","wait to talk");
         }
         void Leave(){Walk(240,220);Use("Door");}
-        Shop("Bakery",202,180);
-        Check(visit.Target=="Nella","bread counter");
-        Tick(1,default,true);
-        Button(JoyButton.DpadRight);Tick(1,default,false);
-        Check(visit.Selected==1,"horizontal shop choices");
-        Button(JoyButton.DpadLeft);Tick(1,default,false);
-        Check(visit.Selected==0,"return to loaf");
-        Shot("counter");
-        Mouse(128,Foot(243));
-        Check(visit.HandingBread && visit.Bread==1,"bakery handoff");
-        Shot("bread-handoff");Finish();Leave();
-        Check(visit.Heard.Count==4 && visit.Heard.Contains(Visit.Lead.Flour),"bakery clue recorded once");
-        Walk(166,313);Check(visit.Target!="Nella","no duplicate baker");
-        Walk(191,329);Walk(385,350);Walk(586,350);Walk(586,286);Shop("Apothecary",214,161);Use("Mari");Leave();
-        Check(visit.Bread==1 && visit.Potion && visit.Coins==1,"purchases");
-        Walk(586,350);Walk(385,350);Walk(385,524);Walk(209,524);Shop("General store",240,168);
+        Shop("General store",240,168);
         Tick(1,default,true);Shot("Oswin");
+        Check(visit.Line=="I know that sword. I sold it to you.","he knows the sword");
+        for(int i=0;i<3;i++)Tick(1,default,true);
+        Check(visit.Scene==Visit.Beat.Hush,"he keeps looking at it");
+        Tick(90);Check(visit.Line==Visit.Source(Visit.Lead.Chart).Text,"the map");
+        Finish();
+        Check(visit.Heard.SequenceEqual(new[]{Visit.Lead.Mill,Visit.Lead.Chart}),"clues");
+        Tick(1,default,true);Shot("Oswin-again");
         Check(visit.Options.Length==3,"merchant options");
-        Mouse(187,Foot(207));Finish();Check(!visit.Armed,"chat only");
+        Mouse(187,Foot(207));Finish();
         Tick(1,default,true);Button(JoyButton.DpadUp);Button(JoyButton.A);
-        Check(!visit.Locked && !visit.Armed,"leave conversation");
-        Tick(1,default,true);Button(JoyButton.DpadDown);Button(JoyButton.A);
-        Finish();Leave();
-        Check(visit.Armed && visit.Heard.Last()==Visit.Lead.Chart,"gear");
+        Check(!visit.Locked,"leave conversation");
+        Leave();
         // Compare identical foot pivots, from carry through recovery and brace.
         using(var review=Image.CreateEmpty(7*64,8*54,false,Image.Format.Rgba8)){
             review.Fill(Color.FromHtml("30384a"));
@@ -346,14 +432,14 @@ public partial class Room
         Button(JoyButton.Start);Shot("equipped");
         Trigger(JoyAxis.TriggerRight,1);Trigger(JoyAxis.TriggerRight,0);
         Check(!attack,"no attack in inventory");
-        Check(Items.Item(0)=="bread" && Items.Item(1)=="potion","purchase icons");
+        Check(Items.Item(0)=="bread" && Items.Item(1)=="","bread icon");
         Button(JoyButton.A);Button(JoyButton.DpadDown);Button(JoyButton.A);
         Check(Items.Item(5)=="bread","move bread");
         var legacyGear=System.Text.Json.Nodes.JsonNode.Parse(visit.Save()).AsObject();
-        legacyGear["Version"]=1;
+        legacyGear["Version"]=1;legacyGear["Coins"]=2;
         legacyGear.Remove("Items");
         var upgraded=Visit.Resume(legacyGear.ToJsonString());
-        Check(upgraded.Armed && upgraded.Gear.Item(0)=="bread" && upgraded.Gear.Item(1)=="potion","legacy gear");
+        Check(upgraded.Armed && upgraded.Gear.Item(0)=="bread","legacy gear");
         Button(JoyButton.DpadLeft);Button(JoyButton.DpadLeft);Button(JoyButton.DpadLeft);
         Button(JoyButton.X);
         Check(visit.Armed && Items.Item(20)=="" && Items.Item(0)=="rusty-sword","loan survives unequip");
@@ -398,14 +484,9 @@ public partial class Room
         Button(JoyButton.B);CombatFrames(9,V.UnitX);
         Check(visit.Hero.Moving && visit.Hero.SwingTime>0,"running attack");
         Shot("running-attack");
-        Walk(385,524);Walk(385,340);Tick(35);Shot("green");
-        Walk(385,127);
-        Tick(1,default,true);
-        Check(!visit.Heard.Contains(Visit.Lead.Water),"queued clue hidden");
-        Finish();
-        Use("Farmer");
-        Check(visit.Heard.Distinct().Count()==6 && visit.Heard.Count==6,"unique clues");
-        Walk(422,127);Tick(30);Shot("fields");Use("Wheat");Walk(409,94);Walk(409,53);Walk(387,53);
+        Walk(385,524);Walk(385,350);Walk(440,350);Walk(440,300);Walk(400,240);Tick(35);Shot("green");
+        Walk(387,127);
+        Walk(422,127);Tick(30);Shot("fields");Use("Wheat");Walk(395,94);Walk(387,53);
         Use("Mill road");
         void RiverWalk(int direction){
             Check(visit.Map==Visit.Place.Riverside,"river entry");
@@ -593,7 +674,55 @@ public partial class Room
         Shot("home");
         Walk(409,64);Walk(409,128);Walk(385,133);Walk(385,330);Walk(90,330);Walk(8,340);
         Check(visit.Map==Visit.Place.Bridge,"return to tavern street");
-        Walk(544,236);Shot("festival");Use("Tavern");
+        for(int i=0;i<400 && visit.Line=="";i++)Tick(1,-V.UnitX);
+        Check(visit.Line=="Pip! Jump the other way. You're soaking my customers.","first return");Shot("return");
+        Tick(1,default,true);Tick(27);Shot("jump");
+        Check(visit.Scene==Visit.Beat.Splash,"Pip jumps");
+        Tick(24);Shot("splash");Finish();
+        Check(visit.Progress.Splashed && !visit.PuddleJoke,"one joke");
+        Walk(544,236);Tick(32,-V.UnitY);Shot("festival");
+        Check(visit.Map==Visit.Place.Bridge && visit.Target=="Tavern","explicit tavern entry");
+        Tick(1,default,true);
+        for(int i=0;i<120 && visit.Transitioning;i++){
+            var before=visit.Map;
+            Tick();
+            if(before!=visit.Map){
+                Render();
+                Check(visit.Darkness==1 && frame.GetPixel(240,130)==Colors.Black,"inn under black");
+            }
+        }
+        Check(visit.Map==Visit.Place.Inn && visit.Scene==Visit.Beat.Wave && visit.Time==0
+            && visit.Darkness==0 && visit.Camera==Visit.WaveCamera,"wave starts after fade");
+        Tick(34,V.UnitY);Shot("wave");
+        Check(visit.Scene==Visit.Beat.Wave && visit.Feet.Y==254,"wait for Bram");
+        Tick(90);Shot("walk-up");
+        Check(visit.Scene==Visit.Beat.Approach && visit.Moving && visit.Feet.Y is >138 and <254,"approach");
+        Tick(100);Shot("bar");
+        Check(visit.Locked && visit.Feet.Y==138 && visit.Speaker=="Bram","automatic welcome");
+        var bar=visit.Camera;
+        var atBar=visit.Feet;
+        for(int i=0;i<4 && visit.Line!="";i++)Tick(1,default,true);
+        Check(visit.Scene==Visit.Beat.Look && visit.Line=="","pan after Bram");
+        Tick(40,V.UnitX);
+        Check(visit.Camera.X>bar.X && visit.Camera.X<Visit.WindowCamera.X && visit.Feet==atBar,"pan across tavern");
+        Button(JoyButton.Start);
+        var pausedCamera=visit.Camera;
+        _Process(.25);
+        Check(paused && visit.Camera==pausedCamera,"pause pan");
+        Button(JoyButton.B);
+        Tick(55,V.UnitX);
+        Check(visit.Scene==Visit.Beat.Hold && visit.Camera==Visit.WindowCamera && !visit.CanSave,"hold at window");
+        Shot("window");
+        for(int y=59;y<=62;y++)for(int x=599;x<=601;x++)
+            Check(frame.GetPixel(x-cx,y-cy).ToHtml(false)=="060713","hood visible at window");
+        Finish();
+        Check(visit.Camera==bar && visit.Feet==atBar && visit.Target=="Bram","return control at bar");
+        Walk(240,300);Walk(-12,300);Walk(-12,245);Walk(-169,245);Walk(-169,143);
+        Check(visit.Feet.X< -160 && visit.Feet.Y<150,"second hearth access");
+        Shot("second-fireplace");
+        Walk(-169,245);Walk(-12,245);Walk(-12,300);Walk(240,300);
+        Walk(240,347);Use("Door");Use("Tavern");
+        Check(visit.Feet.Y==254 && !visit.Locked,"no repeat wave after greeting");
         Walk(240,300);Walk(600,300);Walk(600,138);
         Check(visit.Target=="Stranger","guest returned");
         Tick(1,default,true);
@@ -790,9 +919,9 @@ public partial class Room
         OpenTitle();TitleRows(true);
         Check(rows.Exists(r=>r.Index==4) && rows.Exists(r=>r.Index==7),"manual saves on title");
         PaintTitle();Shot("slots");
-        GD.Print("PASS bridge, splash, greeting, wave, walk-up, window pan, hold, return and departure");
+        GD.Print("PASS first fight, forest road, shut doors, the loop, the offer, last bread and the sword in the mud");
         GD.Print("PASS Riverside both ways, Mudbell, Gloamwing, Rootlings, Aldren and separate relic reload");
-        GD.Print("PASS Chapter from title through stranger, shops, mill, sluice, map, Vault, Gallery, save and return");
+        GD.Print("PASS Chapter from title through stranger, store, puddle, wave, window pan, mill, sluice, map, Vault, Gallery, save and return");
         GetTree().Quit();
     }
 }

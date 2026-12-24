@@ -1,0 +1,85 @@
+using Godot;
+using System;
+
+// Rain and breathing for the opening. Both are made in code, like the theme.
+public partial class Room
+{
+    AudioStreamPlayer rainVoice,breathVoice;
+    float rainLevel,breathLevel;
+    const int SoundRate=22050;
+    static AudioStreamWav Loop(float[] samples)
+    {
+        // Fade the end into the start, so the loop has no click.
+        int seam=SoundRate/4,length=samples.Length-seam;
+        for(int i=0;i<seam;i++){
+            float t=i/(float)seam;
+            samples[i]=samples[i]*MathF.Sqrt(t)+samples[length+i]*MathF.Sqrt(1-t);
+        }
+        byte[] pcm=new byte[length*2];
+        for(int i=0;i<length;i++){
+            short sample=(short)(Math.Clamp(samples[i],-1,1)*short.MaxValue);
+            pcm[2*i]=(byte)sample;pcm[2*i+1]=(byte)(sample>>8);
+        }
+        return new AudioStreamWav{Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=SoundRate,Data=pcm,
+            LoopMode=AudioStreamWav.LoopModeEnum.Forward,LoopBegin=0,LoopEnd=length};
+    }
+    static AudioStreamWav RainLoop()
+    {
+        var random=new Random(7);
+        var samples=new float[SoundRate*5];
+        float low=0,slow=0;
+        for(int i=0;i<samples.Length;i++){
+            float white=(float)random.NextDouble()*2-1;
+            low+=(white-low)*.32f;slow+=(low-slow)*.02f;
+            samples[i]=(low-slow)*.3f;
+        }
+        // Single drops on stone.
+        for(int n=0;n<260;n++){
+            int at=random.Next(samples.Length-900);
+            double pitch=900+random.NextDouble()*2600,gain=.03+random.NextDouble()*.07;
+            for(int i=0;i<800;i++)samples[at+i]+=(float)(gain*Math.Sin(i*pitch*Math.Tau/SoundRate)*Math.Exp(-i/110d));
+        }
+        return Loop(samples);
+    }
+    // In and out, fast and hard. The breath out is lower and longer.
+    static AudioStreamWav BreathLoop()
+    {
+        var random=new Random(11);
+        const float cycle=1.5f;
+        var samples=new float[(int)(SoundRate*(cycle*2+.25f))];
+        float a=0,b=0;
+        for(int i=0;i<samples.Length;i++){
+            float t=i/(float)SoundRate%cycle,white=(float)random.NextDouble()*2-1;
+            bool inward=t<.55f;
+            float shape=inward?MathF.Sin(MathF.PI*t/.55f):t<1.35f?MathF.Sin(MathF.PI*MathF.Pow((t-.55f)/.8f,.6f)):0;
+            float cut=inward?.42f:.2f;
+            a+=(white-a)*cut;b+=(a-b)*(inward?.12f:.05f);
+            samples[i]=(a-b)*shape*(inward?.34f:.6f);
+        }
+        return Loop(samples);
+    }
+    void Weather(float dt)
+    {
+        float rain=0,breath=0;
+        // The title screen stays quiet.
+        if(titleActive)rain=breath=0;
+        else if(visit.Vision is {} v){
+            rain=v.Raining?.8f:0;
+            breath=v.Phase==FirstFight.Move.Black?1:v.Fighting?Math.Clamp(1.1f-v.Fought/9,.18f,1):v.Phase==FirstFight.Move.Still?.18f:0;
+            // The rain stops at once, in the middle of a drop.
+            if(!v.Raining)rainLevel=breathLevel=0;
+        }else if(visit.Map==Visit.Place.Road)rain=.34f+.66f*visit.Gloom;
+        else if(visit.Starving && visit.Map is (Visit.Place.Bridge or Visit.Place.Green))rain=.24f;
+        rainLevel=Toward(rainLevel,rain,dt*.8f);
+        breathLevel=Toward(breathLevel,breath,dt*1.2f);
+        Play(ref rainVoice,rainLevel,RainLoop);
+        Play(ref breathVoice,breathLevel,BreathLoop);
+    }
+    void Play(ref AudioStreamPlayer voice,float level,Func<AudioStreamWav> make)
+    {
+        if(level<=.001f){if(voice?.Playing==true)voice.Stop();return;}
+        if(voice==null){voice=new AudioStreamPlayer{Stream=make()};AddChild(voice);}
+        voice.VolumeDb=Mathf.LinearToDb(level);
+        if(!voice.Playing)voice.Play();
+    }
+}

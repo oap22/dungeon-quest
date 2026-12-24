@@ -140,9 +140,12 @@ public partial class Room
         // Bread stand, market stalls and handcart.
         Shadow(g,113,298,22,.4f,new Rect2I(0,2,47,20));
         g.Contact(136,299,25,2,.4f);
-        g.BlitRect(art["meadow"],new(113,275,46,22),new(113,275));
-        Stall(g,537,440,"loaf","apple","cabbage","carrot");
-        Stall(g,697,426,"cabbage","carrot","apple","loaf");
+        bool sold=villageState.Harvest;
+        if(sold)g.BlitRect(art["meadow"],new(113,275,46,22),new(113,275));
+        else{Dab(g,113,279,46,18,"2b1b20");for(int i=0;i<9;i++)Dab(g,114+i*5,280,4,16,i%2==0?"7a4c34":"8a5a3c");Dab(g,114,280,44,1,"c08a55");Dab(g,115,281,42,3,"241820");}
+        string[] empty={"","","",""};
+        Stall(g,537,440,sold?new[]{"loaf","apple","cabbage","carrot"}:empty);
+        Stall(g,697,426,sold?new[]{"cabbage","carrot","apple","loaf"}:empty);
         Shadow(g,670,514,30,.42f,new Rect2I(0,2,42,22),new Rect2I(2,18,8,12),new Rect2I(32,18,9,12));
         g.Contact(704,290,24,8,.42f);
         // One solid shadow. The outline of the posts looked like a fence on the grass.
@@ -168,7 +171,7 @@ public partial class Room
         }
         foreach(var tree in Visit.Trees)
             g.Cast(art[Kind(tree)],new(0,0,64,63),new((int)tree.X-32,(int)tree.Y-63),63,.4f,.5f);
-        if(villageState.Harvest)Harvest(g);else Drought(g);
+        if(villageState.Harvest)Harvest(g);else HungryFields(g);
         return g;
     }
     // A market stall: awning, dark shelter and crates tilted towards the customer.
@@ -220,6 +223,7 @@ public partial class Room
         Dab(g,x-1,y-19,20,20,"2b1b20");Dab(g,x,y-18,18,2,"96694a");Dab(g,x,y-16,18,12,"3a2526");
         void Row(int step,int count,int shift,int b,Action<int,int,int> draw){for(int i=0;i<count;i++)draw(x+shift+i*step,b,i+seed+b);}
         switch(goods){
+            case "":break;
             case "loaf":
                 void Loaf(int a,int b,int i){
                     Disc(g,a,b,5,3,"5b2f1f");Disc(g,a,b-1,4,2,"c57a34");Dab(g,a-3,b-3,5,1,"f0b765");
@@ -397,7 +401,11 @@ public partial class Room
                     if((i+j*3+100)%7<5)frame.Tint(x+i+(int)(MathF.Sin(clock*2+j)*1.5f),y+ry/3+j*3,warm,.2f*amount*dusk);
             }
         }
-        if(bridge){
+        if(visit.Starving){
+            // One lamp behind the shutters of the inn, and the only open door in Willowbrook.
+            if(bridge)Pool(546,170,26,22,.5f);
+            else{Pool(222,516,58,18,1.5f);Pool(210,474,74,28,1);Pool(187,433,18,14,.8f);Pool(240,433,18,14,.8f);Pool(Lamp.X,Lamp.Y,46,40,1.5f);}
+        }else if(bridge){
             Pool(546,206,58,24,1.1f);Pool(546,170,34,30,.8f);
             Pool(490,166,26,22,.8f);Pool(600,166,26,22,.8f);
             Pool(108,146,42,34,1);Pool(362,146,42,34,1);
@@ -414,6 +422,8 @@ public partial class Room
             }
         }
     }
+    /// <summary>The lantern on the leaning post at the mill road.</summary>
+    static readonly Vector2I Lamp=new((int)Visit.Post.X+22,(int)Visit.Post.Y-36);
     void Well(int x,int y)
     {
         if(x<View.Left-30 || x>View.Right+30 || y<View.Top-10 || y>View.Bottom+60)return;
@@ -481,7 +491,8 @@ public partial class Room
     void VillageWeatherDetails(bool bridge)
     {
         WindowLight(bridge);
-        if(bridge)Smoke(604,36);
+        if(bridge){if(!visit.Starving)Smoke(604,36);}
+        else if(visit.Starving)Smoke(212,347);
         else{Smoke(140,114);Smoke(593,114);Smoke(212,347);}
         if(!bridge || visit.Progress.Blessed)return;
         // Beads of rain fall from the inn eave.

@@ -9,12 +9,12 @@ public sealed partial class Visit
         Mill.ChangedRoom+=EnterMillRoom;
     }
 
-    public enum Place { Bridge, Green, Inn, Mill, Store, Bakery, Apothecary, Riverside, Country }
-    public enum Beat { Arrival, Splash, NellaApproach, Greeting, Part, Free, Wave, Approach, Look, Hold, Return, Depart, FirstDream, SecondDream, Six, Seven, Sleep, Lowering }
-    public Place Map { get; private set; }
+    public enum Place { Bridge, Green, Inn, Mill, Store, Bakery, Apothecary, Riverside, Country, Road, Dark }
+    public enum Beat { Arrival, Husk, Hush, Fetch, Indoors, Upstream, Bread, Splash, Free, Wave, Approach, Look, Hold, Return, FirstDream, SecondDream, Six, Seven, Sleep, Lowering }
+    public Place Map { get; private set; }=Place.Road;
     public Beat Scene { get; private set; }
-    public Vector2 Feet { get; private set; }=new(53,235);
-    public Vector2 Camera { get; private set; }=View.Hold(new(0,38),0,0,720,360);
+    public Vector2 Feet { get; private set; }=RoadStart;
+    public Vector2 Camera { get; private set; }=View.Hold(new(0,38),0,0,RoadWidth,360);
     public string Facing { get; private set; }="e";
     public float Distance { get; private set; }
     public bool Moving { get; private set; }
@@ -34,6 +34,7 @@ public sealed partial class Visit
             string night=NightTarget();
             if(night!="")return night;
             if(BesideLocal)return Resident;
+            if(ArrivalTarget() is {Length:>0} arrival)return arrival;
             string hidden="";
             SecretTarget(ref hidden);
             if(hidden!="")return hidden;
@@ -48,15 +49,15 @@ public sealed partial class Visit
             }
             if(Map==Place.Bridge){
                 if(Near(544,201,48))return "Tavern";
-                if(!Gathering && (Flooded?Near(491,212):Near(491,254)))return "Pip";
+                if(AldrenFallen && !Gathering && (Flooded?Near(491,212):Near(491,254)))return "Pip";
             }
             if(Map==Place.Green){
                 if(Near(208,510,41))return "General store";
                 if(Near(585,273,36))return "Apothecary";
                 if(Near(190,272,26))return "Bakery";
                 if(Near(387,34,44))return "Mill road";
-                if(Near(340,110,29))return "Corn";
-                if(Near(385,104))return "Farmer";
+                if(Near(340,110,29))return Starving?"Wheat":"Corn";
+                if(AldrenFallen && Near(385,104))return "Farmer";
                 if(Near(431,122,31))return "Wheat";
                 if(!Progress.BridgeDown && Near(876,345,40))return "Drawbridge";
             }
@@ -99,7 +100,7 @@ public sealed partial class Visit
         if(Map==Place.Mill && Mill.Room==5)EnterMillRoom();
         // Frame both the door and the bar under black. The fade finishes
         // before the wave clock starts, so Bram's hand is visible throughout.
-        if(Map==Place.Inn && !entered && !Quest){
+        if(Map==Place.Inn && !entered && AldrenFallen){
             Camera=WaveCamera;
             Next(Beat.Wave);
             return;
@@ -120,49 +121,6 @@ public sealed partial class Visit
     void Enter()=>Transfer(Place.Inn,new(240,254),"n");
     void Exit()=>Transfer(Place.Bridge,new(544,226),"s");
     static float Ease(float t){t=Math.Clamp(t,0,1);return t*t*(3-2*t);}
-    public Vector2 StrangerFeet=>Glide(Time);
-    internal static Vector2 Glide(float t)
-    {
-        // Lift from the seat, clear the table's left edge, then arc into the aisle.
-        if(t<.5f)return new(600,103-9*Ease(t/.5f));
-        // Match the speed into and out of each bend so the hem keeps drifting.
-        if(t<1.1f){
-            float u=(t-.5f)/.6f;
-            return new(600-42*u*u*(2-u),94);
-        }
-        if(t<1.37f){
-            float a=(t-1.1f)*MathF.PI/.54f;
-            return new(558-12*MathF.Sin(a),106-12*MathF.Cos(a));
-        }
-        if(t<1.58f)return new(546,106+15*(t-1.37f)/.21f);
-        if(t<1.89f){
-            float a=(t-1.58f)*MathF.PI/.62f;
-            return new(530+16*MathF.Cos(a),121+16*MathF.Sin(a));
-        }
-        if(t<4.9f)return new(530-266*(t-1.89f)/3.01f,137);
-        if(t<5.3f){
-            float a=(t-4.9f)*MathF.PI/.8f;
-            return new(264-24*MathF.Sin(a),161-24*MathF.Cos(a));
-        }
-        return new(240,161+(t-5.3f)*100);
-    }
-    // Nella steps between Bram and the puddle and stops facing the traveller.
-    static readonly Vector2 Delivery=new(580,222),GreetingSpot=new(444,235);
-    public Vector2 NellaFeet {
-        get {
-            if(Scene==Beat.Greeting)return GreetingSpot;
-            if(Scene==Beat.Part){
-                float d=Math.Max(0,Time-.16f)*105;
-                return GreetingSpot+new Vector2(d,-5*Ease(d/45));
-            }
-            if(Scene!=Beat.NellaApproach)return Delivery;
-            float u=Math.Clamp((Time-.12f)/1.52f,0,1);
-            // Ease the first and last stride, keeping a steady pace between them.
-            float progress=u<.1f?5*u*u:u>.9f?.9f-5*(1-u)*(1-u):u-.05f;
-            float dx=(Delivery.X-GreetingSpot.X)*progress/.9f;
-            return new(Delivery.X-dx,Delivery.Y+8*Ease(dx/38)+5*Ease((dx-95)/41));
-        }
-    }
     void Follow(float weight)
     {
         Vector2 target=Map switch {
@@ -170,6 +128,8 @@ public sealed partial class Visit
             Place.Country when Chamber!=null=>Vector2.Zero,
             Place.Country=>View.Hold(Feet-new Vector2(240,146),0,0,820,520),
             Place.Riverside=>Feet-new Vector2(240,148),
+            Place.Dark=>Feet-new Vector2(240,150),
+            Place.Road=>View.Hold(Feet-new Vector2(195,168),0,0,RoadWidth,360),
             Place.Inn=>InnCamera(Feet),
             Place.Green=>View.Hold(Feet-new Vector2(240,150),0,0,GreenWidth,640),
             _=>View.Hold(Feet-new Vector2(195,168),0,0,720,360)
@@ -189,6 +149,8 @@ public sealed partial class Visit
         bool attack=false,bool guard=false,Vector2 aim=default)
     {
         AgeRewards(dt);
+        if(Vision!=null){StepDark(dt,input,attack,guard,aim);if(talk)Vision?.Skip();return;}
+        AgeArrival(dt);
         StepBlessing(dt);
         if(Map==Place.Mill && Shrine?.Ending==true){
             if(Shrine.Phase!=Sanctuary.Move.Farewell)
@@ -290,22 +252,6 @@ public sealed partial class Visit
                 return;
             case Beat.Sleep:StepSleep(dt,talk);return;
             case Beat.Lowering:LowerBridge(dt,talk);return;
-            case Beat.Arrival:
-                Move(new(Math.Min(406,Feet.X+dt*83),235));
-                Follow(blend);
-                if(Feet.X>=406){Follow(1);Moving=false;Outside();}
-                return;
-            case Beat.Splash:
-                if(Time>=1.2f){Next(Beat.Free);Advance();}
-                return;
-            case Beat.NellaApproach:
-                Camera=View.Hold(new(211-26*Ease(Time/1.7f),67),0,0,720,360);
-                if(Time>=1.78f){Next(Beat.Greeting);Advance();}
-                return;
-            case Beat.Part:
-                Camera=View.Hold(new(185+26*Ease(Time/1.5f),67),0,0,720,360);
-                if(NellaFeet.X>=716)Next(Beat.Free);
-                return;
             case Beat.Wave:
                 if(Time>=1.2f)Next(Beat.Approach);
                 return;
@@ -324,11 +270,8 @@ public sealed partial class Visit
                 Camera=Vector2.Lerp(WindowCamera,barCamera,Ease(Time/1.35f));
                 if(Time>=1.35f)Next(Beat.Free);
                 return;
-            case Beat.Depart:
-                Camera=Vector2.Lerp(Camera,InnCamera(Time<8.2f?StrangerFeet:Feet),blend);
-                if(Time>=9.05f){Next(Beat.Free);Quest=true;}
-                return;
         }
+        if(ArrivalBeat() || ArrivalScene())return;
         if(talk){
             bool handled=false;
             SecretUse(ref handled);
@@ -358,11 +301,7 @@ public sealed partial class Visit
         if(Map==Place.Country){RoadExit();Follow(blend);}
         else if(Map==Place.Green && Progress.BridgeDown && Feet.X>=GreenWidth-14 && HasCrossroads)
             ToDistrict("crossroads",new(410,480),"n");
-        else if(Map==Place.Bridge && Feet.X<=27 && input.X<0){
-            Feet=new(40,Feet.Y);
-            Say("Traveller",Progress.FirstDream?"This is the road I came in on. The drawbridge is the other way, east of the market.":"This is the road I came in on. I'm not done here.");
-            Advance();
-        }
+        else if(RoadEnds(input))return;
         else if(InShop && Feet.Y>=225 && Math.Abs(Feet.X-240)<27)LeaveShop();
         else if(Map==Place.Green && Feet.Y<=32 && Armed)GoUpstream();
         else if(Map==Place.Bridge && Feet.X>=708)Transfer(Place.Green,new(22,340),"e");
@@ -415,6 +354,7 @@ public sealed partial class Visit
             p.X>=left && p.X<=right && p.Y>=top && p.Y<=bottom;
         switch(map){
             case Place.Riverside:return RiverBounds(p)==p;
+            case Place.Road:return In(14,205,RoadWidth-8,264);
             case Place.Bridge:
                 // Above the parapet, keep to the dry side of each willow.
                 if(p.Y<198){
@@ -476,10 +416,15 @@ public sealed partial class Visit
             foreach(var guest in patrons)if(Contact(p,guest))return;
             if(Contact(p,new(324,ServerY)))return;
         }else if(Map==Place.Bridge){
-            if(Flooded?!Gathering && Contact(p,new(491,212)):Contact(p,new(491,254)) || AldrenFallen && Contact(p,new(453,254)))return;
+            if(Starving?PipWaits && Contact(p,PipSeat):Flooded?!Gathering && Contact(p,new(491,212)):Contact(p,new(491,254)) || Contact(p,new(453,254)))return;
+        }else if(Map==Place.Road){
+            if(Starving && Contact(p,FieldEdge))return;
         }else if(Map==Place.Green){
             if(p.X>=240 && p.X<=282 && p.Y>=550)return;
-            foreach(var resident in residents)if(Contact(p,resident))return;
+            if(Starving && Contact(p,Offering))return;
+            if(Math.Abs(p.X-Post.X)<9 && Math.Abs(p.Y-Post.Y)<7)return;
+            // Nobody stands outside until the village can eat.
+            if(AldrenFallen)foreach(var resident in residents)if(Contact(p,resident))return;
         }
         if(Scene is Beat.Arrival or Beat.Approach)Distance+=Vector2.Distance(Feet,p);
         Moving|=Feet!=p;

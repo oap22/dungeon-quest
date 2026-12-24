@@ -109,7 +109,7 @@ public partial class Room
         switch (row.Action)
         {
             case Choice.New:
-                visit=new();mill=null;lastSave=null;
+                visit=Visit.Begin();mill=null;lastSave=null;OpenDark();
                 break;
             case Choice.Load: TitleRows(true); return;
             case Choice.Back: TitleRows(false); return;

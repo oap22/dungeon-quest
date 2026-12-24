@@ -90,8 +90,8 @@ public sealed partial class Visit
                 Say("Nella","Have we met? Someone saved our wheat once. I can't remember who.");
                 break;
             case "Oswin" when Armed:
-                Say("Oswin",Fallen==7?"Do you need a weapon? I have an old sword.":"That's my mark on your sword. Did I give it to you? I can't remember.");
-                Say("Traveller",Fallen==7?"You've already given me one.":"You did. You gave it to me when the mill was broken.");
+                Say("Oswin",Fallen==7?"Do you need a weapon? I have an old sword.":"That's my mark on your sword. Did I sell it to you? I can't remember.");
+                Say("Traveller",Fallen==7?"I already have one of yours.":"You told me that you did.");
                 break;
             case "Bram" when Fallen==7 && Progress.Drawing && !Progress.Still:
                 Say("Bram","You look tired, stranger. You can sleep here tonight.");
