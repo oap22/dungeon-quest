@@ -5,7 +5,7 @@ static partial class Bestiary
 {
     static void Grove()
     {
-        Add("Doorkeeper",112,116,30,Doorkeeper);
+        Add("Doorkeeper",120,140,30,Doorkeeper);
         Add("Rootling",84,76,11,Visitor);
         Add("Gloamwing",92,92,12,HuskWing);
         Add("Riverwing",92,92,8,(c,p)=>{c.Scale=.62f;HuskWing(c,p);});
