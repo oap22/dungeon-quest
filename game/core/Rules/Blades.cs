@@ -45,3 +45,21 @@ public sealed partial class Encounter
         }
     }
 }
+
+public sealed partial class Visit
+{
+    internal static readonly Vector2 NeedleWall=new(96,40);
+    /// <summary>The needle is still in the wall.</summary>
+    internal bool NeedleHangs=>Progress.Area=="keep/5" && !Progress.Needle && Progress.Clears.Contains("keep/5");
+    internal void PullNeedle()
+    {
+        if(!NeedleHangs)return;
+        Progress.Needle=true;
+        Award("needle");
+        // It is already in the hand that pulled it out.
+        int at=Array.FindIndex(Gear.Slots,Inventory.WeaponSlot+1,item=>item=="needle");
+        if(at<0)at=Array.FindIndex(Gear.Slots,item=>item=="needle");
+        if(at>=0 && at!=Inventory.WeaponSlot)Gear.Equip(at);
+        Challenge?.Hears();
+    }
+}

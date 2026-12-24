@@ -65,6 +65,7 @@ public sealed partial class Visit
         Thing("Portraits","keep/0",96,52,42,(v,again)=>new[]{"A man in a red coat. Next to him, the same man, older. Next to him, the same man.","Somebody has scratched out every face. The scratches come from behind the canvas."},
             v=>"All the portraits in the castle show one man. His face is scratched out.");
         Thing(LastPicture,"keep/1",320,52,40,(v,again)=>v.HostGone?new[]{"It is a painting of an empty hall. I wave. Nobody waves back."}:
+            v.Gear.Item(Inventory.WeaponSlot)=="sword"?new[]{"It is a painting of this hall, with me in it. I hold this sword.","The paint is old. It is cracked all over."}:
             again?new[]{"In the painting, somebody stands behind me.","I look over my shoulder. Then I look at the painting again, and they are closer."}:
             new[]{"It is a painting of this hall. Somebody stands in it, in front of a painting.","I lift my arm, to be sure. The paint is still wet."},
             v=>"There is a painting in the castle of me, in front of the painting.",v=>true);

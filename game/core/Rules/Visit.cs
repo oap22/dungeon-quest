@@ -67,6 +67,7 @@ public sealed partial class Visit
                 if(Progress.Farewell==5 && Near(600,132,39))return "Memories";
                 if(GuestInBooth && Near(600,132,39))return "Stranger";
                 if(Near(240,130))return "Bram";
+                if(SheIsHome && Near(HerSeat.X,HerSeat.Y))return OldWoman;
                 if(Near(StairFoot.X,StairFoot.Y,26))return "Stairs";
                 if(Near(240,349,37))return "Door";
             }
@@ -423,6 +424,7 @@ public sealed partial class Visit
            Vector2.DistanceSquared(p,new(704,285))<Vector2.DistanceSquared(Feet,new(704,285)))return;
         if(Map==Place.Inn){
             foreach(var guest in patrons)if(Contact(p,guest))return;
+            if(SheIsHome && Contact(p,HerSeat))return;
             if(Contact(p,new(324,ServerY)))return;
         }else if(Map==Place.Bridge){
             if(Starving?PipWaits && Contact(p,PipSeat):Flooded?!Gathering && Contact(p,new(491,212)):Contact(p,new(491,254)) || Contact(p,new(453,254)))return;

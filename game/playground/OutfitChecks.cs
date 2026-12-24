@@ -124,7 +124,7 @@ public partial class Street
 
     void CaptureEquipmentGallery(string output)
     {
-        string[] weapons={"sword","rusty-sword","axe","hammer","trident","crescent","winter","saber","rapier","thornlash","maul","fang","sting","starfall","dawnbringer"};
+        string[] weapons={"sword","rusty-sword","axe","hammer","trident","crescent","winter","saber","rapier","thornlash","maul","fang","sting","starfall","dawnbringer","needle"};
         string[] shields={"shield","buckler","rusty-shield","sunmirror","greatshield"};
         string[] clothes={"cloak","tunic","armor","adventurer"};
         const int cellW=112,cellH=84,cols=5;
@@ -186,6 +186,6 @@ public partial class Street
                 }
                 if (best < .93f) throw new Exception($"Swing misses its target: {where} {best}");
             }
-        GD.Print("PASS fists stay on 15 weapons and every swing crosses the target");
+        GD.Print("PASS fists stay on every weapon and every swing crosses the target");
     }
 }

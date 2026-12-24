@@ -101,6 +101,11 @@ internal static class Footwork
         var aim=goal-feet;
         // A long weapon reaches from far away, so leaving in time comes before another swing.
         bool safe=!Array.Exists(threats,t=>t.In<.7f && t.Covers(feet));
+        // The thrust takes a step, so the ground in front must be safe too.
+        if(safe && aim!=default && v.Hero.ThrustNext(v.Gear.Item(Inventory.WeaponSlot))){
+            var landing=feet+Vector2.Normalize(aim)*StreetRun.ThrustStep;
+            safe=!Array.Exists(threats,t=>t.In<.7f && t.Covers(landing));
+        }
         bool strike=fight.Target!=null && aim.Length()<reach && v.Hero.SwingTime<=0 && safe;
         return strike?new(aim*.001f,true,false,aim):new(move,false,false,aim);
     }

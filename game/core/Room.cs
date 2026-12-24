@@ -188,6 +188,7 @@ public partial class Room : SatchelScreen
         if(next!=visit){visit=next;mill=null;}
         attack=false;
         AgeDark(dt);
+        HearBlades();
         AgeBelow(dt);
     }
     void DrawEquipped(int x,int y)
@@ -200,6 +201,7 @@ public partial class Room : SatchelScreen
         if(visit.Rewards.Find(gift=>gift.Raised) is {} find && !visit.Hero.Moving && visit.Hero.SwingTime<=0 && !visit.Hero.Braced(visit.Gear))
             figure=outfit.Raise(idle,(int)(clock*12)%48,Math.Clamp(find.Age*4,0,1));
         DrawRewards(x,y,false);
+        DawnLight(x,y);
         ArmsGround();
         Traveller(figure,x,y);
         Landing(x,y);
@@ -347,6 +349,7 @@ public partial class Room : SatchelScreen
         Actor("07",124,238,6,-1,true);
         Actor("04",386,245,6,-1,true);
         Actor("15",431,245,6,-1,true);
+        if(visit.SheIsHome)Person(Visit.OldWoman,"14",(int)Visit.HerSeat.X,(int)Visit.HerSeat.Y);
         // Server carries ale from the counter, sets it down, then walks back.
         float t=visit.ServiceTime;
         float d=Math.Clamp(t/2,0,1)-Math.Clamp((t-3)/2,0,1);

@@ -244,6 +244,123 @@ static class WeaponChecks
         }
         Check(echoes>0,"a thawed toad rings again");
     }
+    /// <summary>The warrior sword, the needle, the rapier and Dawnbringer against a foe that stands still.</summary>
+    static void LastFour()
+    {
+        // Sword: cut, cut, thrust. The thrust does more, reaches farther and goes one step forward.
+        var (h,g,t)=Still("sword",28);
+        Cut(h,g,t);Cut(h,g,t);Check(t.Life==10,"two plain cuts");
+        var stood=h.Feet;Cut(h,g,t,44);Check(t.Life==8.5f && h.Feet.X-stood.X is >8 and <20,"the third is a thrust");
+        Cut(h,g,t);Check(t.Life==7.5f,"then it begins again");
+        Tick(h,g,60,false);Cut(h,g,t);Cut(h,g,t);Check(t.Life==5.5f,"waiting too long begins again");
+        g.Slots[Inventory.ShieldSlot]="shield";h.GuardHeld=true;Tick(h,g,90,false);h.GuardHeld=false;
+        Cut(h,g,t);Check(t.Life==4,"a block does not break the three");
+        (h,g,t)=Still("rusty-sword",28);Cut(h,g,t);Cut(h,g,t);stood=h.Feet;Cut(h,g,t);
+        Check(h.Feet==stood,"only the warrior sword thrusts");
+
+        // Needle: double before an attack begins, weak after. A wound makes the hand shake.
+        (h,g,t)=Still("needle",50);
+        Cut(h,g,t,52);Check(Near(t.Life)==10 && t.Pricked>0==false,"a clean hit");
+        t.Attack=.5f;Cut(h,g,t,52);Check(Near(t.Life)==9.2f,"too late for a clean hit");
+        t.Attack=0;h.Fight.ResolveHit(h,g,Vector2.UnitX,Encounter.AttackKind.Melee,.5f);
+        Check(h.Shaken>2.9f,"the hand shakes");Tick(h,g,30,false);Cut(h,g,t,52);Check(Near(t.Life)==8.4f,"no clean hit with a hand that shakes");
+        Tick(h,g,180,false);Cut(h,g,t,52);Check(Near(t.Life)==6.4f,"the hand is quiet again");
+        t.Enemy=h.Feet+new Vector2(52,26);h.Swing(g);Tick(h,g,22,false);
+        Check(Near(t.Life)==6.4f && h.Falter>0,"it is narrow, and a miss leaves you open");
+        Tick(h,g,12,false);h.Swing(g);Check(h.SwingTime==0,"no swing while you are open");
+        Tick(h,g,40,false);h.Swing(g);Check(h.SwingTime>0,"the opening ends");
+
+        // Rapier: the answer grows with the blow, never answers a grab, and waiting for nothing leaves you open.
+        foreach(var (hearts,back) in new[]{(.5f,2f),(1f,4f),(3f,4f)}){
+            (h,g,t)=Still("rapier",30);h.Special(g);Tick(h,g,1,false);
+            h.Fight.ResolveHit(h,g,Vector2.UnitX,Encounter.AttackKind.Melee,hearts);
+            Check(h.Hearts==h.MaxHearts && t.Life==12-back && h.Fight.Answer==back,"answer to "+hearts);
+        }
+        (h,g,t)=Still("rapier",30);h.Special(g);Tick(h,g,1,false);
+        h.Fight.ResolveHit(h,g,Vector2.UnitX,Encounter.AttackKind.Melee,.5f,grab:true);
+        Check(h.Hearts<h.MaxHearts && t.Life==12,"no answer to a grab");
+        (h,g,t)=Still("rapier",30);h.Special(g);Tick(h,g,36,false);
+        Check(h.Falter>0,"it waited for nothing");
+        g.Slots[Inventory.ShieldSlot]="shield";h.GuardHeld=true;Check(!h.Guarding(g),"no guard while you are open");
+
+        // Dawnbringer: only hits give light. It shows a hidden foe for one second, and then a blow can reach it.
+        (h,g,t)=Still("dawnbringer",28);
+        bool hidden=true;h.Fight.LungeOnly=_=>hidden;t.Below=true;
+        h.Special(g);Tick(h,g,2,false);Check(h.Dawn==0 && t.Shown==0,"no light, no look");
+        Tick(h,g,240,false);h.RegisterWeaponHit("dawnbringer");Check(h.Radiance==1,"a hit saves light");
+        h.Special(g);Tick(h,g,2,false);
+        Check(h.Dawn>0 && t.Shown>0 && h.Radiance==0,"the light shows who hides");
+        Tick(h,g,70,false);Check(h.Dawn==0 && t.Shown==0,"for one second");
+        for(int i=0;i<5;i++)h.RegisterWeaponHit("dawnbringer");Check(h.Radiance==3,"three lights at most");
+        h.Fight.ResolveHit(h,g,Vector2.UnitX,Encounter.AttackKind.Melee,.5f);Check(h.Radiance==0,"a wound puts the light out");
+        float[] flash=new float[2];
+        foreach(int lights in new[]{1,3}){
+            (h,g,t)=Still("dawnbringer",28);
+            for(int i=0;i<lights;i++)h.RegisterWeaponHit("dawnbringer");
+            h.Special(g);Tick(h,g,2,false);flash[lights/2]=12-t.Life;
+        }
+        Check(MathF.Abs(flash[1]-3*flash[0])<.01f && flash[0]>0,"three lights do three times as much");
+        // On a quiet street it only shows.
+        var v=Visit.Trialled("market","dawnbringer");
+        v.Hero.RegisterWeaponHit("dawnbringer");
+        foreach(var foe in v.Hero.Fight.Foes)foe.Life=0;
+        for(int i=0;i<200 && v.Hero.Fight!=null;i++)v.Step(1f/60,default,false);
+        Check(v.Hero.Fight==null && v.Hero.CanLight(v.Gear),"light outlasts the fight");
+        v.Hero.Special(v.Gear);v.Step(1f/60,default,false);
+        Check(v.Hero.Dawn>0 && v.Hero.Radiance==0,"light on a quiet street");
+    }
+
+    static Vector2 Ahead(Visit v,float far,float side=0)
+    {
+        var way=new Vector2(MathF.Cos(v.Hero.Facing*MathF.PI/4),MathF.Sin(v.Hero.Facing*MathF.PI/4));
+        return v.Hero.Feet+way*far+new Vector2(-way.Y,way.X)*side;
+    }
+    /// <summary>The rats bow to the rapier until somebody hits one of them.</summary>
+    static void Rats()
+    {
+        var v=Visit.Trialled("burrow/1","rapier");
+        for(int i=0;i<600;i++)v.Step(1f/60,default,false);
+        Check(v.Challenge.Yields && v.Challenge is SecretTrial {Bow:>.99f} && v.Hero.Hearts==v.Hero.MaxHearts,"the rats bow");
+        Check(new[]{v.Current.North,v.Current.South,v.Current.West,v.Current.East}.Any(id=>id!="" && v.PassageOpen(id)),"they let you pass");
+        var rat=v.Hero.Fight.Foes[0];rat.Enemy=Ahead(v,24);
+        for(int i=0;i<60;i++)v.Step(1f/60,default,false,attack:i==0);
+        Check(v.Progress.RatsStruck && !v.Challenge.Yields,"they remember a blow");
+        v=Visit.Trialled("burrow/1","sword");v.Step(1f/60,default,false);
+        Check(!v.Challenge.Yields,"they bow only to the rapier");
+        v=Visit.Trialled("thorncourt/1","rapier");v.Step(1f/60,default,false);
+        Check(!v.Challenge.Yields,"only rats bow");
+    }
+
+    /// <summary>The needle takes a mask off, and a mask on the floor can be broken.</summary>
+    static void Needle()
+    {
+        var v=Visit.Trialled("keep/2","needle");
+        var horde=((RoyalTrial)v.Challenge).Horde;
+        var guard=(MaskedGuard)horde.Pack.Find(f=>f is MaskedGuard);var sewer=horde.Pack.Find(f=>f is MaskSewer);
+        void Step(int count,bool attack=false){for(int i=0;i<count;i++){sewer.Body.Enemy=new(400,100);v.Step(1f/60,default,false,attack:attack && i==0);}}
+        int coins=v.Coins;
+        guard.Body.Enemy=Ahead(v,50);guard.Body.Attack=0;
+        Step(20,true);
+        Check(guard.Body.Life==0 && guard.Body.Sat,"a clean hit takes the mask off");
+        Step(120);Check(guard.Sits>1 && v.Coins==coins && !guard.Broken,"it sits, and pays nothing");
+        guard.Body.Enemy=Ahead(v,50)-new Vector2(14,5);
+        Step(20,true);Check(guard.Broken,"the mask breaks");
+        for(int i=0;i<900;i++){v.Hero.ChangeHealth(9);v.Step(1f/60,default,false);}
+        Check(guard.Body.Life==0,"nobody can sew a broken mask on");
+
+        v=Visit.Trialled("keep/5","sword");
+        Check(!v.NeedleHangs,"nobody pulls it in a fight");
+        v.Progress.Clears.Add("keep/5");foreach(var foe in v.Hero.Fight.Foes)foe.Life=0;
+        v.Step(1f/60,default,false);
+        Check(v.NeedleHangs,"the needle is in the wall");
+        v.PullNeedle();
+        Check(v.Gear.Item(Inventory.WeaponSlot)=="needle" && v.Gear.Has("sword") && v.Progress.Needle && !v.NeedleHangs,"it stays in the hand");
+        var heard=((RoyalTrial)v.Challenge).Horde.Pack.OfType<MaskedGuard>().Single();
+        Check(heard.Turning>2 && !v.Hero.Fight.Cleared,"one guard heard it");
+        for(int i=0;i<120;i++)v.Step(1f/60,default,false);
+        Check(v.Hero.Hearts==v.Hero.MaxHearts,"it turns slowly");
+    }
+
     static void Shoot(StreetRun h,Inventory g,bool full){Check(h.Special(g),"draw");Tick(h,g,full?61:12,true);Tick(h,g,2,false);}
     static void Windows()
     {
@@ -328,7 +445,7 @@ static class WeaponChecks
 
     internal static void Run()
     {
-        Check(WeaponCombat.All.Count==16,"profile roster");
+        Check(WeaponCombat.All.Count==17,"profile roster");
         foreach(var profile in WeaponCombat.All)
         {
             Check(Inventory.TwoHanded(profile.Id)==(profile.Hands==2),"hand assignment "+profile.Id);
@@ -386,6 +503,9 @@ static class WeaponChecks
         gated.Hero.RegisterWeaponHit("dawnbringer");Check(gated.Hero.Special(gated.Gear),"gated action starts");Tick(gated.Hero,gated.Gear,1,false);
         Check(gated.Target.Life==12,"guardian callback blocks signature damage");
         Arms();
+        LastFour();
+        Rats();
+        Needle();
         EveryHall();
         Console.WriteLine("PASS weapon profiles, charges, signature effects, poison, riposte and upgrades");
     }

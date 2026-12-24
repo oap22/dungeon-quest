@@ -12,6 +12,8 @@ internal abstract class Trial(Visit visit)
     internal virtual bool Sealed=>false;
     /// <summary>A puzzle, or a foe who still only talks. The traveller may leave.</summary>
     internal virtual bool Peaceful=>false;
+    /// <summary>The king's needle came out of the wall.</summary>
+    internal virtual void Hears(){}
     /// <summary>They stand aside. Every door and every find in the room is free, and nobody has won.</summary>
     internal virtual bool Yields=>false;
     /// <summary>The trial draws the furniture itself, sorted among its creatures.</summary>

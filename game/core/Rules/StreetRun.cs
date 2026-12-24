@@ -104,6 +104,8 @@ public sealed class StreetRun
     /// <summary>The place of this swing in the three: 0 and 1 are cuts, 2 is the thrust.</summary>
     internal int Stroke { get; private set; }
     internal bool Thrusts(string weapon) => weapon == "sword" && Stroke == 2 && SwingTime > 0;
+    /// <summary>True if the next swing with this weapon is the thrust, which takes a step.</summary>
+    internal bool ThrustNext(string weapon) => weapon == "sword" && Stroke == 1 && combo > 0;
     /// <summary>Two cuts are done, and everybody waits for the third.</summary>
     internal bool ThrustComes => Stroke == 1 && HasLanded && combo > ComboSeconds - .15f;
     // ---- The needle and the rapier ----
