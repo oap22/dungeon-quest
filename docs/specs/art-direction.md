@@ -27,7 +27,7 @@ Owen asked on 2026-12-23 for a more Lovecraftian game with revamped assets and t
 
 Sources: [EverrootArt.cs](../../game/chapters/02/EverrootArt.cs) and sheet 17 of the [townsfolk](../art/townsfolk/town15/README.md). Cell sizes and foot points did not change.
 
-The Everroot's hall follows the same rules in [CrownHall.cs](../../game/chapters/02/CrownHall.cs). Eyes in the windows and walls follow the player, and they shut while his mouth is open. Veins stay close to the floor tone so amber lines stay clear. Once he is free the hall is a garden again. Walls, doors and warnings did not change.
+Old Hollow's hall is in [CarvedVillage.cs](../../game/chapters/02/CarvedVillage.cs). It is Willowbrook carved in wood, and one thing is wrong with each house. The floor stays dark and quiet so amber lines stay clear. When the fight is over, the windows go dark.
 
 ### Settled enemies · 2026-12-24
 

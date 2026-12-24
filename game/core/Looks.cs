@@ -13,12 +13,14 @@ using V=System.Numerics.Vector2;
 // QUEST_LOOK_SAVE names the save that supplies story progress.
 public partial class Room
 {
+    partial void HollowLook(string folder,string save);
     void Look(string request)
     {
         var words=request.Split(' ',StringSplitOptions.RemoveEmptyEntries);
         string save=File.ReadAllText(OS.GetEnvironment("QUEST_LOOK_SAVE"));
         if(words[1]=="roster"){visit=Visit.Resume(save);Roster(words[0]);GetTree().Quit();return;}
         if(words[1]=="aldren"){AldrenLook(words[0],save);GetTree().Quit();return;}
+        if(words[1]=="hollow"){HollowLook(words[0],save);GetTree().Quit();return;}
         if(words[1]=="wardrobe"){Wardrobe(words[0]);GetTree().Quit();return;}
         if(words[1] is "arms" or "armsfilm"){ArmsLook(words[0],words[1]=="armsfilm",words[2..]);GetTree().Quit();return;}
         var sheet=new Canvas(View.Width*2,View.Height*((words.Length)/2));
