@@ -11,7 +11,7 @@ Do nothing for a new hall, chamber or road fight. The list reads the game's own 
 - a clearer name, in `Names`
 - the parts of a fight to start at, through `Parts` and `SkipTo` on its `Trial`
 - a foe that learns, in `Learners`. Its chapter registers it, as [TradeRoad.cs](../game/chapters/02/Rules/TradeRoad.cs) does
-  - The small foes of the mill, the river and every later area share one shape: 21 inputs and 4 outputs (`PracticeRoom.Teach`). `Enemy` in the model file is the kind: `Strawman`, `Neighbour`, `Plough Horse`, `Mower`, `Rootling`, `Briarwolf`, `Archer`, `Sporecap`, `Spitter`, `Miner`, `Slime`, `Hollow Star`, `Star Eye`, or one of those in the `Teach` line of [chapter 3](../game/chapters/03/Rules/TradeRoad.cs). In a mixed band, only the kind of the model uses it, and the others keep their rules
+  - The small foes of the mill, the river and every later area share one shape: 21 inputs and 4 outputs (`PracticeRoom.Teach`). `Enemy` in the model file is the kind: `Strawman`, `Neighbour`, `Plough Horse`, `Mower`, `Rootling`, `Briarwolf`, `Archer`, `Sporecap`, `Spitter`, `Miner`, `Slime`, `Hollow Star`, `Star Eye`, or one of those in the other `PracticeRoom.Teach` lines (`grep -rn "Teach(" game`). In a mixed band, only the kind of the model uses it, and the others keep their rules
   - The seven bosses of the hidden dungeons have 19 inputs. Their names and outputs are in `Cunning.Choices` ([Cunning.cs](../game/core/Rules/Cunning.cs))
 
 
