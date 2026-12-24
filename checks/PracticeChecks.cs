@@ -104,7 +104,7 @@ static class PracticeChecks
             }
         }
         // A small foe with a net listens to the picked model, on a road and by the river too, but only if the model is for its kind.
-        var small=PracticeRoom.Foes.Where(f=>f.Net?.Inputs==Wit.Inputs).ToArray();
+        var small=PracticeRoom.Foes.Where(f=>f.Net?.Regular==true).ToArray();
         Require(new[]{"Mill:4","River:1","River:3","River:5","River:6","mossroad","deepwood","grove/1"}.All(id=>small.Any(f=>f.Id==id)),"small foes offer models");
         foreach(var foe in small)foreach(bool own in new[]{true,false}){
             var stub=new WitChecks.Stub(Wit.West);
@@ -118,6 +118,9 @@ static class PracticeChecks
             }
             Require(stub.Asked>0==own,$"{foe.Name} {(own?"never asked its model":"asked a model of another kind")}");
         }
+        // Every net that a foe registers can be picked somewhere.
+        foreach(var net in PracticeRoom.Learners.Values)Require(PracticeRoom.Foes.Any(f=>f.Net?.Name==net.Name),"no fight offers the net of "+net.Name);
+        Require(PracticeRoom.Find("Below") is {Id:"Below",Net:null},"the thing below has no net to pick");
         // The room writes the memory to a file.
         var again=System.Text.Json.JsonSerializer.Deserialize<PracticeMemory>(System.Text.Json.JsonSerializer.Serialize(memory));
         Require(again.Habits.SequenceEqual(memory.Habits) && again.Grudges["Old Hollow|Sample|Strong"].Valid(HollowTrial.Plan.Cells),"memory survives a file");
