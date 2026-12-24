@@ -47,6 +47,7 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
 
     protected Foe Me=>Battle.Foes[0];
     /// <summary>The body, for the drawing.</summary>
+    internal Encounter Fight=>Battle;
     internal Foe Body=>Battle.Foes[0];
     internal Vector2 At=>Me.Enemy;
     internal abstract float FullLife {get;}
@@ -122,7 +123,7 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
         if(d.LengthSquared()<1)p=body.At+(d.Length()<.05f?Vector2.UnitY:Vector2.Normalize(d))*body.Half*1.001f;
         return World.Ground(p);
     }
-    protected abstract void Begin();
+    protected abstract void Arrive();
     protected abstract void Act(StreetRun hero,float dt);
     protected virtual void Wounded(){}
     protected virtual void Fell(){}
@@ -135,7 +136,7 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
         Battle.Foes=new[]{new Foe{Life=cleared?0:FullLife,Enemy=new(240,96)}};
         if(cleared){After=99;return;}
         Wit=new(World,Species);
-        Begin();
+        Arrive();
     }
     private protected override void Startle()
     {
@@ -168,6 +169,8 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
             else if(Me.Life<before)Wounded();
             if(Beaten)return;
         }
+        // While its breath is held it stands like a statue, and only blades reach it.
+        if(dt<=0)return;
         float step=dt*(Me.SlowTime>0?.5f:1);
         Me.SlowTime=Math.Max(0,Me.SlowTime-dt);
         if(Dizzy>0){Dizzy-=dt;return;}
@@ -192,8 +195,23 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
         Hit(source,damage);
         if(World.Hero.Hearts<before)Landed=true;
     }
+    /// <summary>Where the boss believes the traveller is. The Hush can hide the true place.</summary>
+    private protected Vector2 Target=>Battle.Seen(World.Hero.Feet);
+    /// <summary>A new blow may begin: the traveller can be seen.</summary>
+    private protected bool Sees=>!Battle.Unseen;
+    /// <summary>The next move, or -1 if none is allowed now. A cut name takes a whole kind away for a while.</summary>
+    /// <param name="kinds">The name of each kind of blow. Each kind has the same number of choices in the list.</param>
+    private protected int Pick(float[] wish,params string[] kinds)
+    {
+        int each=wish.Length/kinds.Length;
+        for(int i=0;i<wish.Length;i++)if(Battle.Banned(kinds[i/each]))wish[i]=-9;
+        if(Array.TrueForAll(wish,w=>w<=-9))return -1;
+        int pick=Wit.Choose(At,Me.Life/FullLife,wish);
+        Battle.Used(kinds[pick/each]);
+        return pick;
+    }
     /// <summary>Where the traveller will be if the habit holds. Lead is -1 for a step west, 1 for east, 0 to stay.</summary>
-    private protected Vector2 Ahead(int lead,float far=38)=>World.Ground(World.Hero.Feet+new Vector2(lead*far,0));
+    private protected Vector2 Ahead(int lead,float far=38)=>World.Ground(Target+new Vector2(lead*far,0));
     private protected void Face(Vector2 p){if(Math.Abs(p.X-Me.Enemy.X)>6)Side=p.X>Me.Enemy.X?1:-1;}
     private protected bool Walk(Vector2 goal,float speed,float dt,float stop=4)
     {

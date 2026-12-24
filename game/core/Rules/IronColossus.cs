@@ -32,7 +32,7 @@ internal sealed class IronColossus(Visit visit):Bout(visit,"crucible")
     internal override bool Threat(Vector2 p,float margin=6)=>base.Threat(p,margin) ||
         (State==Do.Look || State==Do.Open && Part>.4f) && Vector2.Distance(p,Eye)<BurnSize+26;
     void Enter(Do state,float lasts){State=state;T=0;Lasts=lasts;}
-    protected override void Begin(){Me.Enemy=Front;left=1;Enter(Do.Wake,1.6f);}
+    protected override void Arrive(){Me.Enemy=Front;left=1;Enter(Do.Wake,1.6f);}
     protected override void Wounded()
     {
         // At half of its life the claw drops off. It goes on alone.
@@ -44,13 +44,13 @@ internal sealed class IronColossus(Visit visit):Bout(visit,"crucible")
         Me.Enemy=Front;
         Crawl(hero,dt);
         bool over=T>=Lasts;
-        if(State is not (Do.Look or Do.Open or Do.Blink))Eye+=(hero.Feet-Eye)*Math.Min(1,dt*3);
+        if(State is not (Do.Look or Do.Open or Do.Blink))Eye+=(Target-Eye)*Math.Min(1,dt*3);
         switch(State){
             case Do.Wake:case Do.Lose:if(over)Enter(Do.Wait,.3f);break;
-            case Do.Wait:if(over && Quiet)Decide(hero);break;
+            case Do.Wait:if(over && Quiet && Sees)Decide(hero);break;
             case Do.Open:if(over){Enter(Do.Look,Angry?2.6f:2.1f);burned=Eye;}break;
             case Do.Look:
-                var gap=hero.Feet-Eye;
+                var gap=Target-Eye;
                 Eye=Visit.FloorPoint(Eye+Unit(gap)*Math.Min(gap.Length(),dt*Gaze));
                 if(Vector2.Distance(Eye,burned)>9 || Blows.All(b=>b.Kind!="burn" || b.Age>.6f)){
                     burned=Eye;
@@ -72,15 +72,17 @@ internal sealed class IronColossus(Visit visit):Bout(visit,"crucible")
         }
         Me.Attack=State is Do.Look or Do.Hammer or Do.Claw?1:0;
     }
+    static readonly string[] Kinds={"look","hammer","claw"};
     void Decide(StreetRun hero)
     {
         float side=Wit.Habits[Habit.StepSide],far=Wit.Habits[Habit.Distance];
         var wish=new float[9];
         // One or two blows, then the look. After the look the sun has to blink.
-        bool look=left<=0;
+        bool look=left<=0 && !Battle.Banned("look");
         for(int kind=0;kind<3;kind++)for(int lead=0;lead<3;lead++)
             wish[kind*3+lead]=(kind==0)!=look || kind==2 && Arm!=null?-9:(kind==1?-.08f*far:.1f*far)+(lead==0?0:(lead==1?-side:side)*.32f-.12f)-(kind==last && !look?.35f:0);
-        int pick=Wit.Choose(At,Me.Life/FullLife,wish);
+        int pick=Pick(wish,Kinds);
+        if(pick<0)return;
         int step=pick%3==1?-1:pick%3==2?1:0;
         last=pick/3;left--;Moves++;Landed=false;before=hero.Feet;
         if(last==0){
@@ -115,10 +117,10 @@ internal sealed class IronColossus(Visit visit):Bout(visit,"crucible")
         }
         if(arm.Rear>0){arm.Rear-=dt;return;}
         arm.Rest-=dt;
-        var gap=hero.Feet-arm.At;
+        var gap=Target-arm.At;
         if(Math.Abs(gap.X)>4)arm.Side=gap.X>0?1:-1;
         // It never strikes while the big one does. It waits for its turn.
-        if(gap.Length()<34 && arm.Rest<=0 && Quiet && State is (Do.Wait or Do.Blink)){
+        if(gap.Length()<34 && arm.Rest<=0 && Quiet && Sees && State is (Do.Wait or Do.Blink)){
             arm.Rear=1;arm.Rest=2.4f;
             Mark(new(){At=World.Ground(arm.At+Unit(gap)*20),Size=19,Warn=.85f,Kind="slap"});
         }else if(gap.Length()>26){arm.At=World.Ground(arm.At+Unit(gap)*dt*34);arm.Travel+=dt*34;}

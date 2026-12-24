@@ -74,6 +74,26 @@ static class BoutChecks
                 }
             });
         }
+        // The Hush: a boss that cannot see the traveller begins nothing. The Cut Name: it does not use the move that it lost.
+        foreach(var (area,name) in Rooms){
+            System.Threading.Tasks.Parallel.For(0,8,late=>{
+                var v=Visit.Trialled(area,"sword");
+                var bout=(Bout)v.Challenge;
+                var me=bout.Body;
+                for(int k=0;k<60*(4+late);k++){v.Hero.ChangeHealth(9);v.Step(Frame,default,false);}
+                v.Hero.Gifts.Pose(Gift.Hush,bout.Fight);
+                int moves=bout.Moves;
+                for(int k=0;k<60*4 && bout.Fight.Unseen;k++){v.Hero.Gifts.Carried=Gift.Hush;v.Step(Frame,default,false);if(bout.Fight.Unseen)Require(bout.Moves==moves,name+" attacks somebody it cannot see");}
+                v.Hero.Gifts.Carried=Gift.None;
+                for(int k=0;k<60*20;k++){
+                    v.Hero.ChangeHealth(9);
+                    if(k%600==0 && me.LastAttack!=""){me.Cut=me.LastAttack;me.CutTime=9;me.LastAttack="";moves=bout.Moves;}
+                    if(k%600==590)Require(bout.Moves>moves,$"{name} has nothing left without {me.Cut}");
+                    v.Step(Frame,default,false);
+                    Require(me.CutTime<=0 || me.LastAttack!=me.Cut,name+" uses a move without a name");
+                }
+            });
+        }
         if(only!="")return;
         // The king acts on what he shouts.
         int west=0,east=0;

@@ -31,7 +31,7 @@ internal sealed class Rosethorn(Visit visit):Bout(visit,"thorncourt")
     internal override bool Open=>State==Do.Tired || Dizzy>0;
     bool Angry=>Me.Life<=FullLife/2;
     void Enter(Do state,float lasts){State=state;T=0;Lasts=lasts;}
-    protected override void Begin()
+    protected override void Arrive()
     {
         Me.Enemy=Flowers[0].At;
         Enter(Do.Wait,1.8f);left=1;
@@ -68,7 +68,7 @@ internal sealed class Rosethorn(Visit visit):Bout(visit,"thorncourt")
         var open=Enumerable.Range(0,5).Where(i=>i!=old && Flowers[i].Open).ToArray();
         // She likes to come up far from a traveller who comes close, and near one who stays away.
         float far=Wit.Habits[Habit.Distance];
-        Now=open.OrderByDescending(i=>-far*Vector2.Distance(Flowers[i].At,World.Feet)/200+Wit.Roll()).First();
+        Now=open.OrderByDescending(i=>-far*Vector2.Distance(Flowers[i].At,Target)/200+Wit.Roll()).First();
         From=old;
         Enter(Do.Travel,From==0||Now==0?.75f:1.05f);
     }
@@ -76,11 +76,11 @@ internal sealed class Rosethorn(Visit visit):Bout(visit,"thorncourt")
     {
         T+=dt;
         foreach(var one in Flowers)one.Shut=Math.Max(0,one.Shut-dt);
-        Face(hero.Feet);
+        Face(Target);
         bool over=T>=Lasts;
         if(State!=Do.Travel && State!=Do.Sink && !Flowers[Now].Open)Enter(Do.Sink,.35f);
         switch(State){
-            case Do.Wait:if(over && Quiet)Decide(hero);break;
+            case Do.Wait:if(over && Quiet && Sees)Decide(hero);break;
             case Do.Storm:case Do.Close:case Do.Wall:
                 if(Blows.Any(b=>!b.Landed))break;
                 Note(hero);
@@ -98,6 +98,7 @@ internal sealed class Rosethorn(Visit visit):Bout(visit,"thorncourt")
         }
         Me.Attack=State is Do.Storm or Do.Close or Do.Wall?1:0;
     }
+    static readonly string[] Kinds={"petals","flower","thorns"};
     int last=-1;
     void Decide(StreetRun hero)
     {
@@ -105,7 +106,8 @@ internal sealed class Rosethorn(Visit visit):Bout(visit,"thorncourt")
         var wish=new float[9];
         for(int kind=0;kind<3;kind++)for(int lead=0;lead<3;lead++)
             wish[kind*3+lead]=(kind==0?.1f*far:kind==1?.14f*still:-.05f*far)+(lead==0?0:(lead==1?-side:side)*.32f-.12f)-(kind==last?.35f:0);
-        int pick=Wit.Choose(At,Me.Life/FullLife,wish);
+        int pick=Pick(wish,Kinds);
+        if(pick<0)return;
         int step=pick%3==1?-1:pick%3==2?1:0;
         last=pick/3;Moves++;Landed=false;before=hero.Feet;
         if(last==0){
