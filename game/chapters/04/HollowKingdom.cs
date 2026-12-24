@@ -14,6 +14,7 @@ public partial class Room
         if(visit.Challenge is SecretTrial && visit.Temple.Door=="armory")DrawRelief();
         if(visit.Challenge is not OathTrial t)return;
         DrawRelief();
+        CathedralThings();
         var hall=visit.Chamber;
         if(t.Lesson){
             if(hall.Enemy=="Wind" && t.Clock%3>2.1f)
@@ -31,6 +32,7 @@ public partial class Room
             }
             return;
         }
+        if(t.Horde!=null){DrawPack(t.Horde);return;}
         var party=visit.Hero.Fight.Foes;
         // Caelan leaves no foe behind once the chamber is cleared.
         if(party.Length>0 && t.Echo && t.Arc>0){

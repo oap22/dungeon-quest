@@ -53,6 +53,7 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         if(dir=='E')Walk(820,hall?145:260);
         Need(P.Area!=old,"door "+dir);
         V=Visit.Resume(V.Save());
+        Street();
     }
     void Route(string path){foreach(char d in path)Door(d);}
     void Claim()
@@ -108,6 +109,28 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         Home();Need(P.HeardKnight,"dream six");
         Passage();
     }
+    void Meet(Horde horde,Encounter battle,string name)
+    {
+        int deaths=P.Deaths;
+        for(int i=0;i<9000 && !battle.Cleared;i++){
+            Need(P.Deaths==deaths && V.Hero.Fight==battle,"defeat or exit");
+            if(V.Hero.Hearts<=1)V.Drink();
+            if(i%15==0)capture(V,"Horde-"+name);
+            if(horde.Pack.Find(f=>f.Body.Life>0 && f.Warning && f.Ready is >.6f and <.63f) is {} one)capture(V,"Windup-"+one.Kind);
+            var (way,swing)=HordeProof.Next(V,horde);
+            Tick(way,attack:swing);
+        }
+        Need(battle.Cleared,"fight timeout "+name);
+    }
+    /// <summary>Clears the street, if somebody holds it.</summary>
+    void Street()
+    {
+        if(V.RoadFight is not {} road)return;
+        Equip("hammer");
+        string area=P.Area;
+        Meet(road.Horde,road.Battle,area);
+        Need(P.SafeRoads.Contains(area),"safe street "+area);
+    }
     void Fight(int loseAt=0)
     {
         var battle=V.Hero.Fight;
@@ -117,6 +140,8 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         else Equip("hammer");
         int deaths=P.Deaths;
         if(V.Chamber.Enemy!="")capture(V,V.Chamber.Enemy+"-entry");
+        if((V.Challenge as RoyalTrial)?.Horde is {} royal){Meet(royal,battle,V.Chamber.Enemy);Finish();return;}
+        if((V.Challenge as OathTrial)?.Horde is {} city){Meet(city,battle,V.Chamber.Enemy);Finish();return;}
         if(V.Target is "Caelan" or "Stranger")Use(V.Target);
         bool winding=false,impact=false;
         int phase=-1;

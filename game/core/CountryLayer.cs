@@ -15,6 +15,8 @@ public partial class Room
     partial void Stairway(string area);
     partial void HollowEyes();
     partial void WealdStands(string area,Action<int,Action> stand);
+    partial void CityStands(Action<int,Action> stand);
+    partial void CityLife();
     CountryLayer section;
     int sectionNumber;
     (string Area, string[] Victories, bool Blessed, bool CastleOpen, bool Shut) landscapeState;
@@ -47,6 +49,7 @@ public partial class Room
         if(area is "deepwood" or "graveyard" or "mines" or "glassdunes" or "glacier" or "hollow")Stairway(area);
         if(area=="deepwood")HollowEyes();
         WealdStands(area,Stand);
+        if(district.Chapter==4)CityStands(Stand);
         if(area=="elderhollow")Stand(225,()=>{
             int a=497-cx,b=225-cy;
             Box(a-29,b-58,58,31,"3f2630");
@@ -100,6 +103,7 @@ public partial class Room
         standing.Sort((a,b)=>a.Y.CompareTo(b.Y));
         foreach(var (y,draw) in standing)if(y<=visit.Feet.Y)draw();
         DrawPassage();
+        if(district.Chapter==4)CityLife();
         WealdLife(area);
         Hero();
         foreach(var (y,draw) in standing)if(y>visit.Feet.Y)draw();

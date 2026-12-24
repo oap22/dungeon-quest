@@ -44,6 +44,7 @@ public partial class Room
                 }
         }
         var foes=visit.Hero.Fight.Foes;
+        if(t.Horde!=null){DrawPack(t.Horde);return;}
         if(t.King && foes.Length>0 && foes[0].Life>0){
             int x=(int)foes[0].Enemy.X,y=(int)foes[0].Enemy.Y;
             if(t.Phase==0)Actor("hood",x,y);
@@ -68,12 +69,11 @@ public partial class Room
             int x=(int)f.Enemy.X,y=(int)f.Enemy.Y;
             if(f.Attack>1.65f){
                 var target=Visit.FloorPoint(f.Enemy+t.Aim[i]*24);
-                if(visit.Chamber.Enemy=="Binder" || t.Copy=="starfall")target=visit.Feet;
+                if(t.Copy=="starfall")target=visit.Feet;
                 else Ring(target,t.Copy!=""?t.CopyReach:i==1?72:i==2?55:41,"d88959");
                 Stroke(x,y,(int)target.X,(int)target.Y,2,"ffb85e");
             }
-            if(t.Copy=="" && Bestiary.All.ContainsKey(visit.Chamber.Enemy))VeilCreature(f,i,t);
-            else Knight(f,t.Aim[i],false,t.Copy!="" || i==3,t.Copy!=""?"241733":"933d54",i==0?visit.Chamber.Enemy:"Guard");
+            Knight(f,t.Aim[i],false,t.Copy!="" || i==3,t.Copy!=""?"241733":"933d54",i==0?visit.Chamber.Enemy:"Guard");
         }
     }
 

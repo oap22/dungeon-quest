@@ -5,6 +5,9 @@ public sealed partial class Visit
 {
     static partial void RegisterFourth()
     {
+        PracticeRoom.Teach("Watchman","Hound","Butler");
+        CityFolk.Register();
+        CitySights();
         country.Add("walls",new(4,"Outer Walls",North:"market",South:"junction"));
         country.Add("market",new(4,"Abandoned Market","homes","sewers","hollow","walls"));
         country.Add("homes",new(4,"Shuttered Homes",East:"market"));
@@ -55,6 +58,8 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
 {
     internal static readonly Vector2[] Stones={new(130,130),new(240,86),new(350,130)};
     internal static readonly int[] Sequence={1,0,2,1,2,0};
+    /// <summary>The regular enemies of this hall.</summary>
+    internal Horde Horde {get;private set;}
     internal float Clock,Arc;
     internal int Riddle,Round;
     internal bool Kneeling,Shattered;
@@ -89,13 +94,14 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
     }
     internal override bool Peaceful=>Kneeling || Lesson;
     internal override void Begin()=>Kneeling=false;
-    internal override bool SignatureAllowed(Foe foe)=>!Kneeling && !Lesson && (!Twins || First>=0);
+    internal override bool SignatureAllowed(Foe foe)=>Horde!=null?Horde.Reachable(foe):!Kneeling && !Lesson && (!Twins || First>=0);
     bool Heavy(Foe foe)=>foe==Battle.Foes[0] && (Twins || Species=="Sentinel");
-    internal override bool LungeOnly(Foe foe)=>Twins && First<0 && Heavy(foe);
-    internal override bool Movable(Foe foe)=>Species!="Caelan" && !Lesson && !Heavy(foe);
+    internal override bool LungeOnly(Foe foe)=>Horde!=null?Horde.Lunged(foe):Twins && First<0 && Heavy(foe);
+    internal override bool Movable(Foe foe)=>Horde!=null?Horde.Movable(foe):Species!="Caelan" && !Lesson && !Heavy(foe);
     internal override void Start(bool cleared)
     {
         if(cleared || Species=="")return;
+        if(CityFolk.Hall(World.Chamber.Name) is {} folk){Horde=Horde.InHall(World,1,folk);return;}
         if(Lesson){Battle.Foes=new[]{new Foe{Enemy=new(-200,-200),Life=1}};return;}
         Kneeling=Species=="Caelan";
         // His oath ends with a swing, never with a flame or a wave.
@@ -111,6 +117,11 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
     {
         if(Battle.Cleared || Kneeling)return;
         Clock+=dt;
+        if(Horde!=null){
+            Horde.Tick(hero,gear,dt);
+            if(Battle.Cleared)World.DropHeart(Battle.Foes[0].Enemy);
+            return;
+        }
         if(Lesson){
             if(Species=="Wind" && Clock%3>2.1f)
                 {Battle.Push=new Vector2(26,0);Battle.PushTime=.08f;}
