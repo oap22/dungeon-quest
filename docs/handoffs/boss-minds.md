@@ -48,6 +48,16 @@ Recurrent, attention and council remember how each attack ended. Recurrent and a
 
 Before a long run, compare random choices, the net without memory, and the net with memory. If memory adds nothing, look at the opponents first. An opponent who always reads the ground before it moves has no personal weakness. Half of the opponents in `BossSpar` therefore have a reflex: a short dash to their usual side, before they look. Then they need a new look. This is a guess about people. Only a playtest can confirm it.
 
+Some opponents must stand still, and some of those must strike back. Without them the nets aimed beside everybody, and standing still became safe. The checks for Mudbell and for the pack in the deepwood found that.
+
+## Regular enemies and hidden bosses
+
+`tools/train_foes.sh WORKDIR` trains one dense net for each regular enemy, five seeds each. `tools/train_foes.sh WORKDIR bosses` does it for the bosses of the hidden dungeons. The best seed is measured on new players, against the same enemy without a net and the same players. It goes to `game/models/<enemy>/standard.json` only if its score is better by more than three standard errors and more than 3 %. Otherwise the enemy keeps its fixed rule.
+
+- Score: +1 for a hit, 0 for a miss, -2 for a shot that the player sends back. Some bosses count half hits.
+- `Wit.Heat` is how often a net takes a choice that looks a little worse. It is .04. At .12 most nets lost to the fixed rule.
+- `FoeSparring` and `BoutSpar` in `checks` are the practice players.
+
 ## Rules
 
 - A choice may change where, which or in what order. It may never shorten a warning or make two hits that cannot both be avoided.
