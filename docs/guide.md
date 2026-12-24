@@ -29,6 +29,8 @@ Save between scenes. Load Game offers three manual saves, quicksave, area checkp
 
 Run `./Playtest.command` to fight the Everroot again and again. It remembers you between fights. Add `late` for the harder fight or `fresh` to make it forget. Your story saves are not touched. Notes on each fight are in `.local/playtest/fights.txt`.
 
+Run `./LastFight.command` to play the last fight and the ending. Add `1` for the walk in, `2` for your reflection or `3` for the seven hearts. It saves nothing.
+
 ## Developer checks
 
 ### Build a cumulative Mac playable

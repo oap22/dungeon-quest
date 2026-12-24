@@ -140,7 +140,8 @@ public sealed partial class Visit
         Hero.GuardHeld=guard;
         Hero.AimGuard(aim,Gear);
         if(attack)Hero.Swing(Gear);
-        if(Mill.Room==5)Hero.Step(input,false,dt,Gear);
+        float whole=Hero.Hearts;
+        if(Mill.Room==5){Hero.Step(input,false,dt,Gear);Mark("Aldren",whole);}
         else FightWithLoot(input,dt,Mill.Room*10);
         if(Mill.Room==2){
             Progress.Mudbell=battle.Foes[0].Life==0;
