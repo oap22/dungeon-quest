@@ -121,12 +121,29 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
             }
             return total/fights;
         }))Require(lost<Careful,$"a careful traveller loses {lost:F1} hearts to {name}");
-        for(int part=1;part<=3;part++){
-            var v=Door("sword",false);
-            ((IBossFight)v.Challenge).Mind.Brain=brain.Fresh();
-            float still=Fight(v,(_,_)=>default,part,60).Lost;
-            Require(still>=5,$"standing still in part {part} costs only {still:F1} against {name}");
-        }
+        // Without blessings, because The Hush hides a traveller who stands still.
+        int limit=Visit.CarryLimit;
+        Visit.CarryLimit=0;
+        try{
+            // Six travellers move for four fights and then stop. Three stand still in all five.
+            Together(9,n=>{
+                bool moves=n<6;
+                int part=n%3+1;
+                Visit before=null;
+                var mind=brain.Fresh();
+                for(int i=0;i<5;i++){
+                    var v=Door("sword",moves && n%2==1);
+                    if(before!=null)(v.Progress.Grudges,v.Progress.Habits)=(before.Progress.Grudges,before.Progress.Habits);
+                    v.Progress.Deaths=i;v.EnterHall();v.Hero.ChangeHealth(9);
+                    ((IBossFight)v.Challenge).Mind.Brain=mind;
+                    before=v;
+                    if(moves && i<4){Fight(v,Footwork.Careful);continue;}
+                    float still=Fight(v,(_,_)=>default,part,60).Lost;
+                    Require(still>=5,$"standing still in part {part} costs only {still:F1} against {name}, in fight {i+1} after "+(moves?"moving":"standing still"));
+                }
+                return true;
+            });
+        }finally{Visit.CarryLimit=limit;}
     }
     /// <summary>What it learns goes into the save and stops at the cap.</summary>
     void Remembers()
