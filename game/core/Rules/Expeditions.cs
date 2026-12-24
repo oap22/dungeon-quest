@@ -220,7 +220,7 @@ public sealed partial class Visit
             if(!Challenge.Use()){
                 if(AtHoard)OpenHoard();
                 else if(AtObject && (Available || Reusable))Collect();
-                else SetDown();
+                else if(!SetDown() && SightNear() is {Length:>0} sight && SightStory(sight))Advance();
             }
             if(Locked)return;
         }

@@ -28,7 +28,10 @@ public sealed partial class Visit
             Follow(1);
         }
         if(Deep.Over){Surface();return;}
-        if(Hero.Hearts<=0)return;
+        if(Hero.Hearts<=0){
+            if(Practice!=null)Practice.Fell=true;
+            return;
+        }
         bool free=Deep.Now!=Below.Part.Asleep;
         Hero.Upgrade=Progress.Temper.TryGetValue(Gear.Item(Inventory.WeaponSlot),out int temper)?temper:0;
         Hero.Hold(guard && free,aim,Gear);
