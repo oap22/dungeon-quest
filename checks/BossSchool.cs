@@ -14,7 +14,7 @@ static class BossSchool
         ["old-hollow"]=new(HollowTrial.Plan,late=>HollowChecks.Crown("sword",late))
     };
     readonly record struct Lesson(float[] Seen,int Output,float Harm);
-    readonly record struct Bout(bool Won,int Hits,float Lost,float Seconds);
+    internal readonly record struct Bout(bool Won,int Hits,float Lost,float Seconds);
     static int Number(string name,int fallback)=>int.TryParse(Environment.GetEnvironmentVariable(name),out int n)?n:fallback;
     internal static Pupil Pick()
     {
@@ -23,24 +23,26 @@ static class BossSchool
     }
 
     /// <summary>One opponent fights the boss several times. The boss keeps its memory between fights, as it does in the game.</summary>
-    static Bout[] Meet(Pupil pupil,Brain brain,int seed,int fights,Action<FoeMind> prepare,Action<FoeMind.Move,float> sink=null)
+    internal static Bout[] Meet(Pupil pupil,Brain brain,int seed,int fights,Action<FoeMind> prepare,Action<FoeMind.Move,float> sink=null,bool plain=false,bool parts=true)
     {
-        var player=new BossSpar(seed);
+        var player=new BossSpar(seed,plain);
         bool late=seed%2==1;
         Grudge memory=null;
         float[] habits=null;
+        Dictionary<string,float[]> recalled=null;
         var bouts=new Bout[fights];
         for(int n=0;n<fights;n++){
             var v=pupil.Door(late);
-            if(memory!=null){v.Progress.Grudges[pupil.Plan.Name]=memory;v.Progress.Habits=habits;v.Progress.Deaths=n;v.EnterHall();v.Hero.ChangeHealth(9);}
+            if(memory!=null){v.Progress.Grudges[pupil.Plan.Name]=memory;v.Progress.Habits=habits;v.Progress.Recalled=recalled;v.Progress.Deaths=n;v.EnterHall();v.Hero.ChangeHealth(9);}
             var fight=(IBossFight)v.Challenge;
             // Every part of the fight gets lessons, also from opponents who would never reach it.
-            if(sink!=null && (seed/2+n)%3 is int part and >0)fight.Skip(part+1);
+            if(parts && sink!=null && (seed/2+n)%3 is int part and >0)fight.Skip(part+1);
             var mind=fight.Mind;
             mind.Brain=brain.Fresh();
+            if(v.Progress.Recalled.TryGetValue(pupil.Plan.Name,out var kept))mind.Brain.Recall(kept);
             prepare(mind);
             mind.Sink=sink;
-            memory=mind.Grudge;habits=v.Progress.Habits;
+            memory=mind.Grudge;habits=v.Progress.Habits;recalled=v.Progress.Recalled;
             float lost=0;int i=0,hits=0;
             for(;i<60*120;i++){
                 float before=v.Hero.Hearts;

@@ -37,7 +37,8 @@ internal sealed record MindPlan(string Name,string Folder,int States,params (str
 /// <summary>A foe that chooses among fair attacks and learns from how each one ends. The fight itself keeps every choice fair.</summary>
 internal sealed class FoeMind
 {
-    const float Heat=.07f;
+    /// <summary>How often it takes a choice that looks a little worse. The training tool measures other values.</summary>
+    internal static float Heat=.07f;
     internal sealed class Move { internal int Head,Pick,Output,Cell;internal float[] Seen;internal float Expected;internal Vector2 From; }
     /// <summary>For the training tool: receives every choice with its result.</summary>
     internal Action<Move,float> Sink;
@@ -65,8 +66,8 @@ internal sealed class FoeMind
         foreach(int count in Grudge.Lessons.Values)Stir(count);
         Brain=(visit.Practice?.Brain ?? plan.Standard).Fresh();
         if(visit.Practice is not {} practice){
-            // Another kind of net may have written this. Then it starts fresh.
-            if(visit.Progress.Recalled.TryGetValue(plan.Name,out var kept) && kept.Length==Brain.Remember().Length)Brain.Recall(kept);
+            // Another kind of net may have written this. Then it starts fresh. The length says nothing: some memories grow.
+            if(visit.Progress.Recalled.TryGetValue(plan.Name,out var kept))Brain.Recall(kept);
             return;
         }
         Curiosity=practice.Guesses?1:0;
