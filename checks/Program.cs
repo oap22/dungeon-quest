@@ -21,7 +21,7 @@ if(Environment.GetEnvironmentVariable("QUEST_END") is string path){
 }
 if(Environment.GetEnvironmentVariable("QUEST_TRAIN") is {Length:>0} weights){BossSchool.Train(weights);return;}
 if(Environment.GetEnvironmentVariable("QUEST_ARENA") is {Length:>0} arena){BossSchool.Arena(BossSchool.Pick(),int.Parse(arena));return;}
-if(Environment.GetEnvironmentVariable("QUEST_BOUTS") is {Length:>0} only){BoutChecks.Run(only=="1"?"":only);return;}
+if(Environment.GetEnvironmentVariable("QUEST_BOUTS") is {Length:>0} only){if(only=="Mudbell"){Visit.Trialled("burrow/6","sword");ToadChecks.Run();return;}BoutChecks.Run(only=="1"?"":only);return;}
 if(Environment.GetEnvironmentVariable("QUEST_START") is {Length:>0} save){
     switch(Environment.GetEnvironmentVariable("QUEST_BOSS")){
         case "aldren":MillChecks.WriteStart(save);break;
@@ -44,6 +44,7 @@ SceneryChecks.Run();
 CampaignSaveChecks.Run();
 SecretChecks.Run();
 BoutChecks.Run();
+ToadChecks.Run();
 WealdChecks.Run();
 WitChecks.Run();
 HordeChecks.Run();

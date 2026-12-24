@@ -28,6 +28,10 @@ public partial class Room
             if(trial.Boss)RestoredGuardian(trial);
             return;
         }
+        if(trial.Horde!=null){
+            DrawPack(trial.Horde);
+            return;
+        }
         if(trial.Sentinel){DrawBronze(trial,foes[0]);return;}
         if(trial.Duel){DrawDuel(trial,foes[0]);return;}
         if(trial.Executioner){DrawCourt(trial,foes);return;}
