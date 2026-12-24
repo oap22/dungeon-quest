@@ -15,11 +15,11 @@ public partial class Room
         if(visit.Map==Visit.Place.Mill && visit.Mill.Room>=4){
             SanctuaryFloor();
             if(visit.Shrine is Sanctuary shrine){
-                if(shrine.Phase!=Sanctuary.Move.Quiet && shrine.Stag.Enemy.Y>y){
+                if(shrine.Phase!=Sanctuary.Move.Quiet && Sanctuary.Body.Y>y){
                     DrawEquipped(x,y);
                     drawn=true;
                 }
-                Stag(shrine);
+                Aldren(shrine);
             }
             if(visit.NearSpring)Prompt("Take the Relic of Spring",Foot(249));
         }
