@@ -48,13 +48,15 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
         "Rat King"=>new RatKing(v),"Sir Veyron"=>new SirVeyron(v),
         "Rosethorn"=>new Rosethorn(v),"Iron Colossus"=>new IronColossus(v),"Silas Blackwake"=>new SilasBlackwake(v),"Astraea"=>new Astraea(v),"Khepra"=>new Khepra(v),_=>null};
 
-    protected Foe Me=>Battle.Foes[0];
+    /// <summary>The foe that the fight is about now. A pair changes it when one of them falls.</summary>
+    private protected virtual int Front=>0;
+    protected Foe Me=>Battle.Foes[Front];
     /// <summary>The body, for the drawing.</summary>
     internal Encounter Fight=>Battle;
-    internal Foe Body=>Battle.Foes[0];
+    internal Foe Body=>Battle.Foes[Front];
     internal Vector2 At=>Me.Enemy;
     internal abstract float FullLife {get;}
-    internal float Life=>Me.Life;
+    internal virtual float Life=>Me.Life;
     internal bool Beaten=>Me.Life<=0;
     /// <summary>Seconds of this fight, and seconds since its end.</summary>
     internal float Clock {get;private set;}
@@ -75,6 +77,8 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     /// <summary>1 when the boss faces east.</summary>
     internal int Side {get;private protected set;}=1;
     private protected Cunning Wit;
+    /// <summary>For the training tool.</summary>
+    internal Cunning Mind=>Wit;
     /// <summary>The last move hit the traveller.</summary>
     private protected bool Landed;
     float swing;
@@ -93,12 +97,36 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
             float a=i*MathF.Tau/16;
             var p=from+new Vector2(MathF.Cos(a),MathF.Sin(a))*ring*9;
             if(Battle.Constrain(p)!=p || Threat(p) || Vector2.Distance(p,Me.Enemy)<22 || Crosses(from,p))continue;
-            float cost=ring*9+(p.X<8 || p.X>472 || p.Y<34 || p.Y>262?14:0)+Vector2.Distance(p,Me.Enemy)*.15f;
+            float cost=ring*9+(p.X<8 || p.X>472 || p.Y<34 || p.Y>262?14:0)+Vector2.Distance(p,Me.Enemy)*.15f+(Around(Vector2.Lerp(from,p,.5f))!=Vector2.Lerp(from,p,.5f)?60:0);
             if(cost<near){near=cost;best=p;}
         }
         return best;
     }
 
+    /// <summary>The next place on the shortest walk to safe ground, around everything solid. Null when there is none.</summary>
+    internal Vector2? Escape(Vector2 from)
+    {
+        const float step=8;
+        var came=new Dictionary<(int,int),(int,int)>{[(0,0)]=(0,0)};
+        var next=new Queue<(int X,int Y)>();next.Enqueue((0,0));
+        while(next.Count>0 && came.Count<900){
+            var k=next.Dequeue();
+            var p=from+new Vector2(k.X,k.Y)*step;
+            if(k!=(0,0) && !Threat(p)){
+                while(came[k]!=(0,0))k=came[k];
+                return from+new Vector2(k.X,k.Y)*step;
+            }
+            foreach(var (x,y) in new[]{(1,0),(-1,0),(0,1),(0,-1),(1,1),(1,-1),(-1,1),(-1,-1)}){
+                var n=(k.X+x,k.Y+y);
+                var to=from+new Vector2(n.Item1,n.Item2)*step;
+                // The whole step must be free, not only its end: the traveller walks in much smaller ones.
+                bool Free(float t){var q=Vector2.Lerp(p,to,t);return Vector2.Distance(Battle.Constrain(q),q)<=.01f && Vector2.Distance(Around(q),q)<=.01f && Battle.Clear(q,p);}
+                if(came.ContainsKey(n) || !Free(.15f) || !Free(.4f) || !Free(.7f) || !Free(1) || Crosses(p,to))continue;
+                came[n]=k;next.Enqueue(n);
+            }
+        }
+        return null;
+    }
     // Ground that burns now is a wall. A mark that still counts down is not.
     bool Crosses(Vector2 from,Vector2 to)
     {

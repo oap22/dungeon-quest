@@ -2,61 +2,20 @@ using System;
 
 public partial class Room
 {
-    void RestoredGuardian(ThirdTrial trial)
+    /// <summary>The lights over the lake when she has gone. There are others in them, and they hang upside down.</summary>
+    void LakeLights()
     {
-        bool taken=visit.Has(visit.Chamber.Object);
-        if(trial.Nerath){
-            thirdSea??=new[]{Sea(false),Sea(true)};
-            frame.BlitRect(thirdSea[0],new(Arena.Left,Arena.Top,Arena.Right-Arena.Left,Arena.Bottom-Arena.Top),new(Arena.Left,Arena.Top));
-            for(int i=0;i<60;i++){
-                int y=Arena.Top+6+i*61%255,x=Arena.Left+4+(int)((i*97+clock*12)%488);
-                if(Dais(x+6,y,-6))continue;
-                Box(x,y,9,1,"6dbec2");Box(x+3,y+2,5,1,"3f8e96");
+        int beat=(int)(clock*6)%thirdAurora.Length;
+        thirdAurora[beat]??=Aurora(beat*MathF.Tau/thirdAurora.Length);
+        frame.BlendRect(thirdAurora[beat],new(Arena.Left,0,Arena.Right-Arena.Left,96),new(Arena.Left,-52));
+        for(int j=0;j<4;j++){
+            float x=70+(clock*3+113*j)%340,y=-34+j*5+2*MathF.Sin(clock*.5f+j);
+            for(int k=0;k<32;k++){
+                // A dress above, one long neck below it, and a small head.
+                float w=k<8?4-k*.3f:k<13?1.2f:k<18?1.9f:k<27?.8f:1.6f;
+                for(float i=-w;i<=w;i++)frame.Tint((int)(x+i+MathF.Sin(clock*.7f+k*.12f+j)),(int)y+k,Canvas.Ink("f0fdff"),.55f*(1-MathF.Abs(i)/(w+1)));
             }
-            if(taken && !visit.Locked)return;
-            int bob=(int)(3*Math.Sin(clock*2));
-            for(int side=-1;side<=1;side+=2)for(int layer=0;layer<4;layer++)for(int i=0;i<70;i++){
-                int x=240+(40+i)*side,y=100+bob+(int)(16*Math.Sin(i*.074+clock)),r=11-i/9;
-                if(layer==0)Oval(x,y,r+1,r,"0f4650");
-                else if(layer==1)Oval(x,y,r,Math.Max(1,r-1),"21918e");
-                else if(layer==2)Oval(x-1,y-2,Math.Max(1,r-2),Math.Max(1,r-3),"3fc3b4");
-                else if(i%9==4)Oval(x,y+r/3,2,2,"ffde75");
-            }
-            Form("calm",74,92,g=>ThirdGuardians.Kraken(g,false,0,true)).Show(frame,240,112+bob,40);
-        }else if(trial.Azhar){
-            if(taken && !visit.Locked){
-                Form("crown",16,20,g=>{
-                    g.Orb(0,0,11,4,ThirdGuardians.Gold);
-                    for(int j=-1;j<=1;j++){g.Limb(j*8,-2,j*9,-10-(j==0?4:0),2.6f,1.6f,ThirdGuardians.Gold);g.Orb(j*9,-12-(j==0?4:0),2,2,ThirdGuardians.Gold);}
-                    g.Gem(0,0,"7de1c0");
-                }).Show(frame,240,106,11);
-                return;
-            }
-            // The freed court kneels in two files and the king has a face again.
-            for(int i=0;i<5;i++)for(int j=-1;j<=1;j+=2){
-                bool left=j<0;
-                Form("spirit"+left,20,44,g=>{
-                    const string soul="2c5f66 458388 76b8b5 a2edde e6fff4";
-                    int s=left?1:-1;
-                    g.Robe(0,-24,0,7,12,soul,-3*s,3);g.Orb(0,-20,8,8,soul);
-                    g.Limb(-6*s,-22,5*s,-13,3,2.6f,soul);g.Limb(5*s,-22,8*s,-13,3,2.6f,soul);
-                    g.Orb(3*s,-32,7,8,soul);g.Box(3*s-3,-32,3,1,"2c5f66");g.Box(3*s+2,-32,3,1,"2c5f66");
-                }).Show(frame,240+j*(74+i*22),108+i*13,11);
-            }
-            frame.Glow(240,70,80,60,Canvas.Ink("ffe0a0"),.4f);
-            Form("free",42,100,g=>ThirdGuardians.Pharaoh(g,ThirdGuardians.Gold,ThirdGuardians.Lapis,false,true)).Show(frame,240,112,30);
-        }else{
-            int beat=(int)(clock*6)%thirdAurora.Length;
-            thirdAurora[beat]??=Aurora(beat*MathF.Tau/thirdAurora.Length);
-            frame.BlendRect(thirdAurora[beat],new(Arena.Left,0,Arena.Right-Arena.Left,96),new(Arena.Left,0));
-            for(int j=0;j<4;j++){
-                int x=40+(int)((clock*26+110*j)%400),y=66+j*9+(int)(Math.Sin(clock+j)*12),h=(int)(9*Math.Sin(clock*4+j));
-                frame.Contact(x+10,y+46,9,3,.25f);
-                Stroke(x-12,y-h,x,y,4,"2f5878");Stroke(x,y,x+12,y-h,4,"2f5878");
-                Stroke(x-12,y-h-1,x,y-1,2,"f2ffff");Stroke(x,y-1,x+12,y-h-1,2,"b9dbea");
-                Oval(x,y,6,3,"2f5878");Oval(x-1,y-1,5,2,"fffadd");Box(x+5,y-1,3,1,"f0b04c");
-                Stroke(x-9,y+2,x-4,y+1,1,"a6e6ed");
-            }
+            foreach(int d in new[]{-1,1})for(int k=0;k<17;k++)frame.Tint((int)(x+d*(2+k*.7f)),(int)(y+14+k*.8f+2*MathF.Sin(clock+k*.3f)),Canvas.Ink("d8f6ff"),.4f-k*.018f);
         }
     }
     readonly Canvas[] thirdAurora=new Canvas[48];

@@ -141,7 +141,7 @@ public partial class Room
     /// <summary>A guardian calls this each frame of its fight. The bar is drawn with the rest of the HUD.</summary>
     void BossBar(float part,string color,bool flash)=>bossNow=(Math.Clamp(part,0,1),color,flash);
     string BossTitle()=>visit.Map==Visit.Place.Mill?visit.Mill.Room>=4?"Aldren":"Mudbell":
-        visit.Chamber is not {} hall?"":(hall.Guardian!=""?hall.Guardian:hall.Enemy) switch{"Sylvaran"=>"Old Hollow",var name=>name};
+        visit.Chamber is not {} hall?"":(hall.Guardian!=""?hall.Guardian:hall.Enemy) switch{"Sylvaran"=>"Old Hollow","Twins"=>"Aldric and Lyra",var name=>name};
     void DrawBossBar(float dt)
     {
         BossShown=bossNow!=null;

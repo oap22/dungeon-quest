@@ -9,9 +9,11 @@ public partial class Room
             if(visit.RoadFight is {} street)DrawHorde(street.Horde,Sorted);
             return;
         }
+        DarkIce();
         ThirdWeather(area);
         int t=(int)(visit.Time*50);
         CoastLife(area);
+        ExpanseLife(area);
         if(area=="watch"){
             for(int i=0;i<Visit.ThinSpots.Length;i++){
                 var p=Visit.ThinSpots[i];
@@ -28,6 +30,7 @@ public partial class Room
                 if(weak)Oval(x,y,1+(int)(visit.Fracture*24),1+(int)(visit.Fracture*17),"163352");
             }
         }
+        OverIce();
         if(area=="frostpass"){
             foreach(int y in Visit.Shelters){
                 int x=341-cx,b=y-cy;

@@ -21,7 +21,13 @@ internal sealed record PracticeFight(Brain Brain,bool Guesses,bool Learns,Gift? 
 
 /// <summary>A foe with a net. Its models are in game/models, with this name in them.</summary>
 /// <param name="Cells">Size of its Grudge.</param>
-internal sealed record Learner(string Name,int Inputs,int Outputs,int Cells);
+/// <param name="About">What the net in the game is.</param>
+internal sealed record Learner(string Name,int Inputs,int Outputs,int Cells,string About)
+{
+    /// <summary>One of the regular enemies, whose nets all have the same shape.</summary>
+    internal bool Regular {get;init;}
+    internal const string Blank="This net has no training yet. The habits and the lessons decide.";
+}
 
 /// <summary>One fight that can be picked.</summary>
 /// <param name="Id">A hall such as grove/8, a road such as mossroad, a mill room such as Mill:5, a band by the river such as River:3, or Below for the last fight.</param>
@@ -61,6 +67,8 @@ internal sealed class PracticeMemory
 {
     public int Fights {get;set;}
     public float[] Habits {get;set;}=new float[Habit.Count];
+    /// <summary>Sir Veyron found these out by himself.</summary>
+    public float[] VeyronKnows {get;set;}=new float[Habit.Count];
     public Dictionary<string,Grudge> Grudges {get;set;}=new();
     public Dictionary<string,float[]> Brains {get;set;}=new();
 }
@@ -70,21 +78,26 @@ internal static class PracticeRoom
     /// <summary>The model that the story uses, and the level that picks at random.</summary>
     internal const string GameNet="In the game now",Untrained="Untrained";
     internal const string StoryGifts="The last two won";
-    internal static readonly string[] Blessings=Visit.Blessings.Select(b=>b.Name).ToArray();
+    // Not a field. Visit registers nets here while it starts, so this class must not need Visit to start.
+    internal static string[] Blessings=>Visit.Blessings.Select(b=>b.Name).ToArray();
     static Gift Named(string name)=>Array.Find(Visit.Blessings,b=>b.Name==name)?.Gift ?? Gift.None;
     internal const string Guardians="Guardians",Champions="Champions",Small="Small foes",Roads="Roads";
     internal static readonly string[] Groups={Guardians,Champions,Small,Roads};
     internal static readonly string[] Shields={"","rusty-shield","buckler","shield","greatshield","sunmirror"};
     internal const int MostPotions=3;
     /// <summary>Foes with a net, by the enemy name of their hall. Each chapter adds its own.</summary>
-    internal static readonly Dictionary<string,Learner> Learners=new();
+    internal static readonly Dictionary<string,Learner> Learners=Cunning.Choices.ToDictionary(c=>c.Key,
+        c=>new Learner(c.Key,Cunning.Inputs,c.Value,c.Value*2,BrainFile.Stored(c.Key)?.About ?? Learner.Blank));
     /// <summary>Regular enemies share one shape of net. They keep no Grudge, only the habits of the traveller.</summary>
     internal static void Teach(params string[] kinds)
     {
-        foreach(string kind in kinds)Learners.Add(kind,new(kind,Wit.Inputs,Wit.Outputs,1));
+        foreach(string kind in kinds)Learners.Add(kind,new(kind,Wit.Inputs,Wit.Outputs,1,BrainFile.Stored(kind)?.About ?? "This foe has no trained net. Your habits decide."){Regular=true});
     }
-    /// <summary>The net of the first foe in this fight that has one.</summary>
-    internal static Learner In(Encounter fight)=>fight.Foes.Select(f=>Learners.GetValueOrDefault(fight.Kind(f))).FirstOrDefault(net=>net!=null);
+    static PracticeRoom()=>Teach("Strawman","Neighbour","Plough Horse","Mower","Mudbell");
+    /// <summary>The net that decides in this fight: that of its leader, or of the first foe that has one.
+    /// An old fight can hold a foe with the name of a new one and no net. A fight that names no kinds has only its leader.</summary>
+    internal static Learner In(Visit v,string leader="")=>v.Hero.Fight.Foes.Select(f=>v.Hero.Fight.KindOf?.Invoke(f) ?? "").Prepend(leader)
+        .Select(kind=>Learners.GetValueOrDefault(kind)).FirstOrDefault(net=>net!=null && (!net.Regular || v.Thinkers.Contains(net.Name)));
     /// <summary>Names to show, where a save uses another one.</summary>
     internal static readonly Dictionary<string,string> Names=new(){["Sylvaran"]="Old Hollow"};
     internal static readonly string[] Thirds={"The start","Two thirds of its life left","One third of its life left"};
@@ -92,6 +105,8 @@ internal static class PracticeRoom
     static PracticeFoe[] foes;
     internal static PracticeFoe[] Foes=>foes??=Visit.PracticeFoes();
     internal static PracticeFoe Find(string id)=>Array.Find(Foes,f=>f.Id==id) ?? Foes[0];
+    /// <summary>Where the save keeps the lessons of this foe.</summary>
+    static Dictionary<string,Grudge> Lessons(Visit.Journey p,Learner net)=>Cunning.Choices.ContainsKey(net.Name)?p.Rivals:p.Grudges;
     internal static string Key(Learner net,PracticeSetup s)=>net.Name+"|"+s.Model+"|"+s.Level;
 
     /// <summary>Keeps a setup inside what its foe offers. Files and older versions can hold anything.</summary>
@@ -120,7 +135,8 @@ internal static class PracticeRoom
     {
         setup=Fit(setup);
         var foe=Find(setup.Foe);
-        brain=brain?.Fresh();
+        // The net of the game can have a memory too.
+        brain=(brain ?? (foe.Net!=null && MindPlan.All.TryGetValue(foe.Net.Name,out var plan)?plan.Standard:null))?.Fresh();
         var fight=new PracticeFight(brain,setup.Level==Untrained,setup.Learns,
             setup.Blessing==StoryGifts?null:Named(setup.Blessing)|Named(setup.Second)){Kind=foe.Net?.Name};
         return Visit.PracticeAt(setup,foe,fight,p=>{
@@ -128,9 +144,10 @@ internal static class PracticeRoom
             p.Deaths=memory.Fights;
             if(!setup.Learns)return;
             if(Habit.Valid(memory.Habits))p.Habits=(float[])memory.Habits.Clone();
+            if(Habit.Valid(memory.VeyronKnows))p.VeyronKnows=(float[])memory.VeyronKnows.Clone();
             if(foe.Net==null)return;
             string key=Key(foe.Net,setup);
-            if(memory.Grudges.TryGetValue(key,out var grudge) && grudge?.Valid(foe.Net.Cells)==true)p.Grudges[foe.Net.Name]=grudge;
+            if(memory.Grudges.TryGetValue(key,out var grudge) && grudge?.Valid(foe.Net.Cells)==true)Lessons(p,foe.Net)[foe.Net.Name]=grudge;
             if(brain!=null && memory.Brains.TryGetValue(key,out var kept) && kept!=null)brain.Recall(kept);
         });
     }
@@ -140,9 +157,10 @@ internal static class PracticeRoom
         memory.Fights++;
         if(!setup.Learns)return;
         memory.Habits=(float[])v.Progress.Habits.Clone();
+        memory.VeyronKnows=(float[])v.Progress.VeyronKnows.Clone();
         if(Find(setup.Foe).Net is not {} net)return;
         string key=Key(net,setup);
-        if(v.Progress.Grudges.TryGetValue(net.Name,out var grudge))memory.Grudges[key]=grudge;
+        if(Lessons(v.Progress,net).TryGetValue(net.Name,out var grudge))memory.Grudges[key]=grudge;
         if(v.Practice.Brain?.Remember() is {Length:>0} kept)memory.Brains[key]=kept;
     }
 }
@@ -150,7 +168,7 @@ internal static class PracticeRoom
 public sealed partial class Visit
 {
     internal PracticeFight Practice {get;set;}
-    static readonly string[] StoryOrder={"Aldren","Sylvaran","Varkun","Nerath","Azhar","Ylvara","Caelan"};
+    internal static readonly string[] StoryOrder={"Aldren","Sylvaran","Varkun","Nerath","Azhar","Ylvara","Caelan"};
 
     /// <summary>True when every foe of the practice fight is beaten.</summary>
     internal bool PracticeWon=>Practice is {Fell:false} && !Under && (Map==Place.Riverside?Progress.BankClears==(1<<MillBands)-1:
@@ -171,6 +189,7 @@ public sealed partial class Visit
             new("River:5",PracticeRoom.Small,"Plough horse",null,1,PracticeRoom.Thirds[..1],0,7,"sword",true),
             new("River:6",PracticeRoom.Small,"Mower",null,1,PracticeRoom.Thirds[..1],0,7,"sword",true)};
         if(HasDepths)list.Add(new("Below",PracticeRoom.Guardians,"The thing below",null,1,new[]{"The walk in","Your reflection","The seven hearts"},7,7,"sword",true));
+        list=list.ConvertAll(foe=>foe with {Net=PracticeAt(new PracticeSetup(),foe,new(null,false,false),null) is {Hero.Fight:{}} v?PracticeRoom.In(v,foe.Name):null});
         foreach(var (id,(site,hall)) in chambers){
             if(hall.Enemy=="")continue;
             var draft=new PracticeFoe(id,"",hall.Enemy,null,1,PracticeRoom.Thirds[..1],1,7,"sword");
@@ -182,15 +201,14 @@ public sealed partial class Visit
             int usual=Array.IndexOf(StoryOrder,hall.Guardian) is >=0 and var place?place:chapter switch{<=2=>1,3=>3,4=>6,_=>7};
             string name=PracticeRoom.Names.GetValueOrDefault(hall.Enemy,hall.Enemy);
             list.Add(draft with {Group=guardian?PracticeRoom.Guardians:leader?PracticeRoom.Champions:PracticeRoom.Small,
-                Name=leader?name:$"{name} ({hall.Name})",// The creatures of the hidden dungeons borrow old names, but they have no net.
-                Net=v.Challenge is SecretTrial?null:PracticeRoom.Learners.GetValueOrDefault(hall.Enemy) ?? PracticeRoom.In(v.Hero.Fight),
+                Name=leader?name:$"{name} ({hall.Name})",Net=PracticeRoom.In(v,hall.Enemy),
                 Crowd=v.Challenge.Crowd?v.Hero.Fight.Foes.Length:1,
                 Parts=leader?v.Challenge.Parts:PracticeRoom.Thirds[..1],Usual=usual,Most=hall.Guardian!=""?6:7,Weapon=v.Challenge.Needs});
         }
         foreach(var (area,haunt) in Haunts){
             var draft=new PracticeFoe(area,PracticeRoom.Roads,country[area].Name,null,1,PracticeRoom.Thirds[..1],country[area].Chapter<3?1:3,6,"sword");
             var v=PracticeAt(new PracticeSetup{Foe=area},draft,new(null,false,false),null);
-            if(v.Hero.Fight!=null)list.Add(draft with {Crowd=v.Hero.Fight.Foes.Length,Net=PracticeRoom.In(v.Hero.Fight)});
+            if(v.Hero.Fight!=null)list.Add(draft with {Crowd=v.Hero.Fight.Foes.Length,Net=PracticeRoom.In(v)});
         }
         return list.OrderBy(f=>Array.IndexOf(PracticeRoom.Groups,f.Group)).ThenBy(f=>f.Usual).ToArray();
     }

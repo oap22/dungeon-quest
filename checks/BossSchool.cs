@@ -11,11 +11,17 @@ static class BossSchool
     /// <summary>One boss that can be trained: its plan, and the visit that stands at its door.</summary>
     internal sealed record Pupil(MindPlan Plan,Func<bool,Visit> Door);
     internal static readonly Dictionary<string,Pupil> Pupils=new(){
+        ["aldren"]=new(Sanctuary.Plan,_=>MillChecks.Door()),
         ["old-hollow"]=new(HollowTrial.Plan,late=>HollowChecks.Crown("sword",late)),
-        ["varkun"]=new(HeartTrial.Plan,late=>VarkunChecks.Door("sword",late))
+        ["varkun"]=new(HeartTrial.Plan,late=>VarkunChecks.Door("sword",late)),
+        ["nerath"]=new(DeepTrial.Plan,late=>NerathChecks.Door("sword",late)),
+        ["azhar"]=new(TombTrial.Plan,late=>AzharChecks.Door("sword",late)),
+        ["ylvara"]=new(LakeTrial.Plan,late=>YlvaraChecks.Door("sword",late)),
+        ["caelan"]=new(DinnerTrial.Plan,late=>CaelanChecks.Door("sword",late)),
+        ["auren"]=new(MemoryTrial.Plan,late=>AurenChecks.Door("sword",late))
     };
     readonly record struct Lesson(float[] Seen,int Output,float Harm);
-    readonly record struct Bout(bool Won,int Hits,float Lost,float Seconds);
+    internal readonly record struct Bout(bool Won,int Hits,float Lost,float Seconds);
     static int Number(string name,int fallback)=>int.TryParse(Environment.GetEnvironmentVariable(name),out int n)?n:fallback;
     internal static Pupil Pick()
     {
@@ -24,24 +30,28 @@ static class BossSchool
     }
 
     /// <summary>One opponent fights the boss several times. The boss keeps its memory between fights, as it does in the game.</summary>
-    static Bout[] Meet(Pupil pupil,Brain brain,int seed,int fights,Action<FoeMind> prepare,Action<FoeMind.Move,float> sink=null)
+    internal static Bout[] Meet(Pupil pupil,Brain brain,int seed,int fights,Action<FoeMind> prepare,Action<FoeMind.Move,float> sink=null,bool plain=false,bool parts=true)
     {
-        var player=new BossSpar(seed);
+        var player=new BossSpar(seed,plain);
         bool late=seed%2==1;
         Grudge memory=null;
         float[] habits=null;
+        Dictionary<string,float[]> recalled=null;
         var bouts=new Bout[fights];
         for(int n=0;n<fights;n++){
             var v=pupil.Door(late);
-            if(memory!=null){v.Progress.Grudges[pupil.Plan.Name]=memory;v.Progress.Habits=habits;v.Progress.Deaths=n;v.EnterHall();v.Hero.ChangeHealth(9);}
-            var fight=(IBossFight)v.Challenge;
+            if(memory!=null){v.Progress.Grudges[pupil.Plan.Name]=memory;v.Progress.Habits=habits;v.Progress.Recalled=recalled;v.Progress.Deaths=n;v.MeetAgain();v.Hero.ChangeHealth(9);}
+            var fight=v.Boss;
+            // Nobody here talks to a boss who waits for a word.
+            if(v.Challenge?.Peaceful==true)v.Challenge.Begin();
             // Every part of the fight gets lessons, also from opponents who would never reach it.
-            if(sink!=null && (seed/2+n)%3 is int part and >0)fight.Skip(part+1);
+            if(parts && sink!=null && (seed/2+n)%3 is int part and >0)fight.Skip(part+1);
             var mind=fight.Mind;
             mind.Brain=brain.Fresh();
+            if(v.Progress.Recalled.TryGetValue(pupil.Plan.Name,out var kept))mind.Brain.Recall(kept);
             prepare(mind);
             mind.Sink=sink;
-            memory=mind.Grudge;habits=v.Progress.Habits;
+            memory=mind.Grudge;habits=v.Progress.Habits;recalled=v.Progress.Recalled;
             float lost=0;int i=0,hits=0;
             for(;i<60*120;i++){
                 float before=v.Hero.Hearts;
@@ -141,11 +151,11 @@ static class BossSchool
                 $"fight {n+1}: {Pace(all,n),5:F2} +- {Error(all,n):F2} hits/min, {all.Average(b=>b[n].Seconds):F0} s, kills {all.Average(b=>b[n].Won?1.0:0):P0}")));
         }
     }
-    /// <summary>How often each attack lands when the boss picks at random.</summary>
+    /// <summary>How often each attack lands when the boss picks at random. He still sees habits, because some questions need one.</summary>
     static void Census(Pupil pupil,int people)
     {
         var all=new System.Collections.Concurrent.ConcurrentBag<(int Output,float Harm)>();
-        Parallel.For(0,people,k=>Meet(pupil,pupil.Plan.Standard,800_000_000+k,3,m=>{m.Asleep=true;m.Curiosity=1;},(m,h)=>all.Add((m.Output,h))));
+        Parallel.For(0,people,k=>Meet(pupil,pupil.Plan.Standard,800_000_000+k,3,m=>{m.Fixed=true;m.Curiosity=1;},(m,h)=>all.Add((m.Output,h))));
         for(int head=0,output=0;head<pupil.Plan.Heads.Length;head++)for(int i=0;i<pupil.Plan.Heads[head].Answers;i++,output++){
             var some=all.Where(a=>a.Output==output).ToArray();
             Console.WriteLine($"{pupil.Plan.Heads[head].Name,-10} {i}: {some.Length,6} times, mean harm {(some.Length==0?0:some.Average(a=>a.Harm)):F2}");

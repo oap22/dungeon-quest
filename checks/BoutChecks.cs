@@ -7,7 +7,7 @@ static class BoutChecks
 {
     const float Frame=1f/60;
     static void Require(bool ok,string what){if(!ok)throw new Exception("Boss check: "+what);}
-    internal static readonly (string Area,string Name)[] Rooms={("burrow/6","Rat King"),("armory/7","Sir Veyron"),("thorncourt/5","Rosethorn"),("crucible/5","Iron Colossus"),("blackwake/5","Silas Blackwake"),("crystalabyss/5","Astraea"),("khepra/5","Khepra"),("undertow/2","Abyssal Lancer"),("glacier/2","Commander Eirik"),("tomb/3","Golden Executioner")};
+    internal static readonly (string Area,string Name)[] Rooms={("burrow/6","Rat King"),("armory/7","Sir Veyron"),("thorncourt/5","Rosethorn"),("crucible/5","Iron Colossus"),("blackwake/5","Silas Blackwake"),("crystalabyss/5","Astraea"),("khepra/5","Khepra"),("undertow/2","Abyssal Lancer"),("glacier/2","Commander Eirik"),("tomb/3","Golden Executioner"),("gardens/6","Twins"),("keep/11","Perfect Knight"),("keep/6","Castellan")};
     static string Tally(string name,System.Collections.Generic.IEnumerable<(bool Won,float Time,int Hits)> all)
     {
         var list=all.ToArray();
@@ -60,6 +60,15 @@ static class BoutChecks
             Cunning.Validate(v.Progress);
             Console.WriteLine($"PASS {Tally(name,good)}; standing still takes {idle.Average(r=>r.Hits):F0} hits a minute");
         }
+        // The Perfect Knight copies the weapon at the door. Each copy can be avoided, and none is harmless.
+        if("Perfect Knight".Contains(only))System.Threading.Tasks.Parallel.ForEach(WeaponCombat.All,arm=>{
+            foreach(int seed in new[]{0,1,2}){
+                var calm=Play("keep/11",new(.1f),40,false,seed,Visit.Trialled("keep/11",arm.Id));
+                Require(calm.Hits==0,$"a dodged blow hurts: the copy with {arm.Id}, {calm.Hits}");
+            }
+            var idle=Play("keep/11",new(9),60,false,1,Visit.Trialled("keep/11",arm.Id));
+            Require(idle.Hits>=4,$"standing still is safe: the copy with {arm.Id}, {idle.Hits}");
+        });
         // Sir Veyron keeps what he knows to himself.
         if(only=="" || only=="Veyron"){
         var own=Visit.Trialled("armory/7","sword");
@@ -107,7 +116,10 @@ static class BoutChecks
         // Eirik holds the blade still. A strike at it is answered, and it does him no harm.
         if(only=="" || only.Contains("Eirik")){
             var v=Ready("glacier/2");
+            // His net seldom holds the blade up before someone who stands still. This is about the blade, so here he picks at random.
+            v.Practice=new(null,true,true);v.EnterHall();
             var man=(CommanderEirik)v.Challenge;
+            man.Begin();man.Body.Life=man.FullLife/2;
             bool wary=false;
             for(int k=0;k<60*120 && !man.Countered;k++){
                 v.Hero.ChangeHealth(9);

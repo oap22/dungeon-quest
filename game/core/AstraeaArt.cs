@@ -5,7 +5,7 @@ using V=System.Numerics.Vector2;
 // Astraea, the Crystal Weaver. She holds the stars up. Somebody has to.
 static partial class Bestiary
 {
-    internal const string Glass="16204a 38579e 7eaee6 c8e8ff ffffff",Lilac="241a52 55459c 9682da d2c0fc fdf2ff",Rose="6a2360 b8458e f284c6 ffcbec ffffff",DeepIce="0d1434 1f3170 3f62ac 78a8dc c2e6fa";
+    internal const string StarGlass="16204a 38579e 7eaee6 c8e8ff ffffff",Lilac="241a52 55459c 9682da d2c0fc fdf2ff",Rose="6a2360 b8458e f284c6 ffcbec ffffff",DeepIce="0d1434 1f3170 3f62ac 78a8dc c2e6fa";
     /// <summary>A cut stone: a ring of facets around a flat table. Each facet takes the light by its own angle.</summary>
     internal static void Gem(Clay c,string ramp,float x,float y,float rx,float ry,int sides,float table=.52f,float turn=0,float lift=-.08f,int bright=0)
     {
@@ -47,7 +47,7 @@ static partial class Bestiary
         }
         // The great stone, turned a little with each breath.
         Gem(c,DeepIce,0,cy-14,37,33,10,.6f,.16f,-.05f);
-        Gem(c,Glass,0,cy-15,33,30,8,.56f,MathF.PI/8,-.1f);
+        Gem(c,StarGlass,0,cy-15,33,30,8,.56f,MathF.PI/8,-.1f);
         // A second, smaller cut inside the first.
         Gem(c,Lilac,0,cy-14,19,17,6,.6f,0,-.05f);
         c.Ball(0,cy-14,10.5f,10,Rose);c.Ball(-1,cy-15,6.4f,6,"f284c6 ffcbec fff0fb ffffff ffffff");
@@ -55,13 +55,13 @@ static partial class Bestiary
         // Edges catch the light.
         foreach(var (x,y) in new[]{(-25,-32),(-8,-43),(14,-41),(-32,-12),(27,-24)}){c.Dot(x-1,cy+y,3,1,"ffffff");c.Dot(x,cy+y-1,1,3,"ffffff");}
         // Her head: a small kite with six quiet lights in it.
-        c.Plate(Glass,3,-12,cy+14,0,cy+10,0,cy+25,-9,cy+25);c.Plate(Glass,1,0,cy+10,12,cy+14,9,cy+25,0,cy+25);
+        c.Plate(StarGlass,3,-12,cy+14,0,cy+10,0,cy+25,-9,cy+25);c.Plate(StarGlass,1,0,cy+10,12,cy+14,9,cy+25,0,cy+25);
         c.Plate(Lilac,2,-9,cy+25,0,cy+25,0,cy+38);c.Plate(Lilac,1,0,cy+25,9,cy+25,0,cy+38);
         foreach(var (x,y,s) in new[]{(-7,19,3),(5,19,3),(-4,25,2),(3,25,2),(-9,15,1),(9,15,1)}){
             c.Dot(x-1,cy+y-1,s+2,s+1,"140c34");
             if(rest)c.Dot(x,cy+y,s,1,"7eaee6");else{c.Dot(x,cy+y,s,Math.Max(1,s-1),"ffcbec");c.Dot(x,cy+y,1,1,"ffffff");}
         }
-        for(int d=-1;d<=1;d+=2)c.Spike(Glass,d*4,cy+30,MathF.PI/2+d*.25f,11,4,3);
+        for(int d=-1;d<=1;d+=2)c.Spike(StarGlass,d*4,cy+30,MathF.PI/2+d*.25f,11,4,3);
         // Cracks, with light in them.
         if(harm>0)Crack(-28,-26,-20,-19,-22,-10,-15,-6);
         if(harm>1)Crack(26,-4,18,-8,17,-18,10,-24);
@@ -69,10 +69,10 @@ static partial class Bestiary
 
         void Limb(float sx,float sy,float kx,float ky,float tx,float ty,bool far)
         {
-            string ramp=far?DeepIce:Glass;
+            string ramp=far?DeepIce:StarGlass;
             c.Tube(ramp,(u,v)=>v>.35f?-1:0,sx,sy,4.4f,(sx+kx)/2,(sy+ky)/2-2,3,kx,ky,2.6f);
             c.Tube(ramp,kx,ky,2.8f,(kx*2+tx)/3,(ky*2+ty)/3,2.4f,tx,ty,.8f);
-            c.Ball(kx,ky,4.2f,4.2f,far?Glass:Lilac);c.Dot(kx-1,ky-2,2,1,"ffffff");
+            c.Ball(kx,ky,4.2f,4.2f,far?StarGlass:Lilac);c.Dot(kx-1,ky-2,2,1,"ffffff");
         }
         void Crack(params float[] p){for(int i=0;i+3<p.Length;i+=2){c.Line(p[i]+1,cy+p[i+1]+1,p[i+2]+1,cy+p[i+3]+1,"38579e");c.Line(p[i],cy+p[i+1],p[i+2],cy+p[i+3],i==2?"ffffff":"f284c6");}}
     }
@@ -80,8 +80,8 @@ static partial class Bestiary
     internal static void Peg(Clay c,int left)
     {
         Shard(c,DeepIce,-9,0,5,15,-.25f);Shard(c,DeepIce,10,1,5,13,.3f);
-        Shard(c,Glass,0,2,7,left==0?12:28,.02f);
-        Shard(c,Lilac,-6,4,4,11,-.2f);Shard(c,Glass,7,5,4,10,.25f);
+        Shard(c,StarGlass,0,2,7,left==0?12:28,.02f);
+        Shard(c,Lilac,-6,4,4,11,-.2f);Shard(c,StarGlass,7,5,4,10,.25f);
         if(left==1){c.Line(-4,-8,1,-14,"ffffff");c.Line(1,-14,-2,-20,"f284c6");c.Line(2,-6,5,-12,"16204a");}
         if(left==0){c.Plate(Lilac,4,-6,-11,0,-14,6,-10,1,-7);}
     }
@@ -305,7 +305,7 @@ public partial class Room
         }
         for(int i=0;i<150;i++){int x=random.Next(L+4,R-6),y=random.Next(Edge+8,Arena.Bottom-2);b.Box(x,y,random.Next(1,4),1,i%3==0?"ffffff":"a8d2ee");}
         foreach(var (x,y,w,h,l,k) in new[]{(-30,86,15f,92f,-.06f,0),(6,80,10f,58f,.1f,1),(-46,150,12f,66f,-.12f,1),(-34,214,14f,78f,-.05f,0),(-44,286,13f,58f,-.1f,1),(510,86,15f,96f,.06f,0),(474,80,10f,54f,-.1f,1),(528,150,12f,64f,.12f,1),(516,216,14f,80f,.05f,0),(526,288,13f,56f,.1f,1),(150,80,7f,34f,-.12f,1),(330,80,7f,38f,.12f,1),(60,79,6f,26f,.05f,0),(420,79,6f,24f,-.05f,0)})
-            Grow(x,y,w,h,l,k==0?Bestiary.Glass:Bestiary.Lilac);
+            Grow(x,y,w,h,l,k==0?Bestiary.StarGlass:Bestiary.Lilac);
         // Snow under the crystals.
         foreach(var (x,y,w) in new[]{(6,84,26),(474,84,26),(150,83,17),(330,83,17),(60,82,14),(420,82,14)}){b.Oval(x,y+2,w,4,"4a7ab8");b.Oval(x-1,y,w-1,3,"d6f0fc");b.Oval(x-3,y-1,w-6,2,"ffffff");}
     }

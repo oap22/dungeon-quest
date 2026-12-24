@@ -33,7 +33,7 @@ public sealed partial class Visit
     }
 
     static readonly Dictionary<string,District> country=new();
-    static Visit(){RegisterSecond();RegisterThird();RegisterFourth();RegisterFifth();RegisterSixth();RegisterSecrets();}
+    static Visit(){Sanctuary.Plan.Register("Aldren");RegisterSecond();RegisterThird();RegisterFourth();RegisterFifth();RegisterSixth();RegisterSecrets();}
     static partial void RegisterThird();
     static partial void RegisterFourth();
     static partial void RegisterFifth();

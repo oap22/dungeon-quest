@@ -205,11 +205,13 @@ internal partial class Stonework
             Disc(x-1,bottom-h+r,m/2,m/2,h>50?0xe88a78:Tone(glass,30));
         }
         Ledge(x-r-5,bottom,2*r+10,Tone(Stone,8));
-        if(dawn || glass==Lamplight){
+        if(dawn || !dark && glass==Lamplight){
             Glow(x+2,bottom-h/3,r+16,h*2/3,glass,.5);
         }
     }
-    const int Lamplight=0xe59f56;
+    /// <summary>Nobody lights the candles and lamps of the city.</summary>
+    bool dark;
+    int Lamplight=>dark?0x3d4a63:0xe59f56;
     int Glass=>dawn?0xffcf7e:0x4a6d8c;
 
     void Wheel(int x,int y,int r,int n,int color)
@@ -290,12 +292,13 @@ internal partial class Stonework
         Disc(x,y-1,5,2,Ink);Rect(x-2,y-39,5,38,Ink);Rect(x-1,y-37,1,35,Tone(Brass,26));Rect(x,y-37,2,35,Tone(Brass,-30));
         Rect(x-7,y-52,15,17,Ink);
         for(int j=-1;j<2;j++){
-            Rect(x+j*4-1,y-50,3,13,j==0?0xfff0ab:0xf9a549);Rect(x+j*4-1,y-50,3,3,0xe07a35);
+            Rect(x+j*4-1,y-50,3,13,dark?0x3a3a4e:j==0?0xfff0ab:0xf9a549);Rect(x+j*4-1,y-50,3,3,dark?0x55566c:0xe07a35);
         }
         for(int j=0;j<8;j++){
             Rect(x-j-1,y-60+j,j*2+3,1,Ink);Rect(x-j,y-60+j,j*2+1,1,j<3?Gold:Tone(Brass,-30));Rect(x-j,y-60+j,Math.Max(1,j),1,Brass);
         }
         Rect(x-8,y-36,17,2,Brass);Rect(x-8,y-36,7,1,Gold);
+        if(dark)return;
         Glow(x,y-44,40,36,0xffa040,dawn?.35:1);
         Glow(x+4,y+2,58,25,0xff9a3c,dawn?.2:.85);
     }

@@ -7,10 +7,24 @@ using System.Numerics;
 sealed class BossSpar
 {
     internal float React=.25f,Side=1,Habit=.8f,Shield=.5f,Greed=.3f,Slip=.05f,DrinkAt=2,Far=0,West=0,Late=0;
+    /// <summary>Some people jump the same way when a blow is near, before they look where it lies: how often, how long before the blow, for how many seconds, and to the south or the north when no side is free.</summary>
+    internal float Reflex=0,Early=.5f,Leap=.2f,Down=1;
+    /// <summary>How many seconds it can stand still while everything around it is marked.</summary>
+    internal float Patience=9;
+    /// <summary>How long after it stepped out of marked ground it trusts that ground again, even if the blow has not come yet.</summary>
+    internal float Back=9;
+    /// <summary>One in six stops at some moment, and stands still until a later one. Half of those strike what comes close.</summary>
+    internal float Halt=float.MaxValue,Go=float.MaxValue;
+    internal bool Strikes;
+    readonly Dictionary<object,float> held=new(),left=new();
+    readonly HashSet<object> trusted=new();
     readonly Random random;
     readonly Dictionary<object,(float Seen,bool Guard,bool Blind,float Side)> read=new();
-    float clock,swingAt;
-    internal BossSpar(int seed)
+    readonly HashSet<object> met=new();
+    float clock,swingAt,leapt;
+    Vector2 leap;
+    /// <param name="plain">Without reflexes: it always looks first.</param>
+    internal BossSpar(int seed,bool plain=false)
     {
         random=new(seed);
         float R(float a,float b)=>a+(b-a)*(float)random.NextDouble();
@@ -18,22 +32,57 @@ sealed class BossSpar
         Greed=R(0,.7f);Slip=R(0,.16f);DrinkAt=R(1.4f,3);
         // Some wait close and some far, some in the west and some in the east. Some strike late.
         Far=R(-30,45);West=R(-90,90);Late=random.Next(2)==0?0:R(0,.5f);
+        // These come last, so the other traits stay as they were for each seed.
+        Reflex=random.Next(2)==0?0:R(.4f,1);Early=R(.35f,.7f);Leap=R(.1f,.35f);Down=random.Next(2)*2-1;
+        Patience=random.Next(3)==0?9:R(.7f,3.2f);
+        Back=random.Next(2)==0?9:R(.6f,1.5f);
+        if(random.Next(6)==0){Halt=R(0,300);Go=Halt+R(20,240);Strikes=random.Next(2)==0;}
+        if(plain)(Reflex,Patience,Back,Halt)=(0,9,9,float.MaxValue);
     }
     /// <summary>One frame.</summary>
     internal void Step(Visit v,IBossFight fight)
     {
         const float dt=1f/60;
+        if(v.Line!=""){v.Step(dt,default,true);return;}
         clock+=dt;
         // It always has a potion left, so a practice fight shows many attacks.
         if(v.Hero.Hearts<=DrinkAt)v.Hero.ChangeHealth(9);
-        var feet=v.Feet;
+        var feet=v.Hero.Feet;
         var battle=v.Hero.Fight;
+        if(clock>=Halt && clock<Go){
+            var toward=(fight.Target ?? fight.Post)-feet;
+            bool hit=Strikes && fight.Target!=null && v.Hero.SwingTime<=0 && toward.Length()<Math.Max(24,WeaponCombat.For(v.Gear.Item(Inventory.WeaponSlot)).Range-6);
+            v.Step(dt,hit?toward*.001f:default,false,attack:hit,aim:toward);
+            return;
+        }
         var seen=new List<(Threat Threat,bool Guard,float Side)>();
         foreach(var threat in fight.Threats()){
             if(!read.TryGetValue(threat.Key,out var note))
                 read[threat.Key]=note=(clock+React+(random.NextDouble()<Greed*.4f && fight.Target!=null?.45f:0),random.NextDouble()<Shield,random.NextDouble()<Slip,random.NextDouble()<Habit?Side:-Side);
-            if(clock>=note.Seen && !note.Blind)seen.Add((threat,note.Guard,note.Side));
+            if(threat.Covers(feet))left[threat.Key]=clock;
+            else if(left.TryGetValue(threat.Key,out float since) && clock-since>Back && !Around(threat,feet))trusted.Add(threat.Key);
+            if(clock>=note.Seen && !note.Blind && !trusted.Contains(threat.Key))seen.Add((threat,note.Guard,note.Side));
         }
+        // Only the spot under its feet is safe. It waits as long as it can bear, never quite the same time, and then it walks on.
+        foreach(var threat in fight.Threats())if(threat.In<=0 && !threat.Covers(feet) && Around(threat,feet)){
+            if(!held.TryGetValue(threat.Key,out float until))held[threat.Key]=until=clock+Patience*(.85f+.3f*(float)random.NextDouble());
+            if(clock<until){v.Step(dt,default,false,aim:Vector2.UnitY);return;}
+            var on=(fight.Target ?? fight.Post)-feet;
+            v.Step(dt,on.Length()>1?Vector2.Normalize(on):Vector2.UnitX,false,aim:on);
+            return;
+        }
+        // A reflex: one short dash the usual way, whatever the ground says.
+        if(Reflex>0)foreach(var threat in fight.Threats())if(threat.In<Early && !Around(threat,feet) && !met.Contains(threat.Key) && Near(threat,feet)){
+            met.Add(threat.Key);
+            if(random.NextDouble()>=Reflex)continue;
+            bool wide=threat.Covers(feet+new Vector2(70,0)) || threat.Covers(feet-new Vector2(70,0));
+            int usual=random.NextDouble()<Habit?1:-1;
+            leap=wide?new(0,Down*usual):new(Side*usual,0);
+            leapt=clock+Leap;
+            // Then it has to look again, and that takes as long as the first look.
+            foreach(var key in read.Keys.ToArray())if(read[key].Seen<leapt+React)read[key]=read[key] with{Seen=leapt+React};
+        }
+        if(clock<leapt){v.Step(dt,leap,false,aim:leap);return;}
         var close=seen.Where(s=>s.Threat.Covers(feet)).OrderBy(s=>s.Threat.In).ToArray();
         // It lifts the shield only for what falls soon.
         if(close.Length>0 && close[0].Threat.Shield && close[0].Guard && v.Gear.Item(Inventory.ShieldSlot)!=""){
@@ -45,9 +94,13 @@ sealed class BossSpar
         var target=fight.Target;
         if(target==null)swingAt=clock+Late*(float)random.NextDouble();
         var goal=target ?? battle.Constrain(fight.Post+new Vector2(West,Far));
-        var move=Footwork.Way(feet,goal,target==null?8:Math.Min(26,reach),p=>seen.Exists(s=>s.Threat.Covers(p)),Ground,close.Length>0?close[0].Side:0,pace:Footwork.Pace(v));
+        var step=fight.Path(feet,goal);
+        var move=Footwork.Way(feet,step,step!=goal?1:target==null?8:Math.Min(26,reach),p=>seen.Exists(s=>s.Threat.Covers(p)),Ground,close.Length>0?close[0].Side:0,pace:Footwork.Pace(v));
         var aim=goal-feet;
         if(target!=null && aim.Length()<reach && v.Hero.SwingTime<=0 && clock>=swingAt && close.Length==0)v.Step(dt,aim*.001f,false,attack:true,aim:aim);
         else v.Step(dt,move,false,aim:aim);
     }
+    static bool Around(Threat threat,Vector2 p)=>threat.Covers(p+new Vector2(12,0)) && threat.Covers(p-new Vector2(12,0)) && threat.Covers(p+new Vector2(0,12)) && threat.Covers(p-new Vector2(0,12));
+    /// <summary>The marked ground touches the traveller or lies one step away.</summary>
+    static bool Near(Threat threat,Vector2 p)=>threat.Covers(p) || threat.Covers(p+new Vector2(24,0)) || threat.Covers(p-new Vector2(24,0)) || threat.Covers(p+new Vector2(0,24)) || threat.Covers(p-new Vector2(0,24));
 }

@@ -26,14 +26,18 @@ internal abstract class Brain
     internal virtual Brain Fresh()=>this;
     /// <summary>What the brain carries from one fight to the next against the same traveller.</summary>
     internal virtual float[] Remember()=>Array.Empty<float>();
+    /// <summary>Takes the memory back. A memory that another kind of net wrote does not fit, and then the brain starts fresh.</summary>
     internal virtual void Recall(float[] memory){}
 
     /// <summary>Builds a brain from the numbers in a model file. It throws InvalidDataException or ArgumentException if they do not fit.</summary>
     internal delegate Brain Maker(int inputs,int outputs,IReadOnlyDictionary<string,int> shape,float[] weights);
     /// <summary>Every kind of net that a model file can name. A new kind needs one Brain class and one line here.</summary>
     internal static readonly Dictionary<string,Maker> Kinds=new(){
-        ["dense"]=(inputs,outputs,shape,weights)=>new Dense(new Mind(inputs,shape["Hidden"],outputs,weights))
+        ["dense"]=(inputs,outputs,shape,weights)=>new Dense(new Mind(inputs,shape["Hidden"],outputs,weights)),
+        ["linear"]=Made("linear"),["deep"]=Made("deep"),["split"]=Made("split"),["experts"]=Made("experts"),["recurrent"]=Made("recurrent"),
+        ["attention"]=Made("attention"),["ensemble"]=Made("ensemble"),["council"]=Made("council")
     };
+    static Maker Made(string kind)=>(inputs,outputs,shape,weights)=>new NetBrain(Design.Make(kind,inputs,outputs,shape),weights);
 }
 
 /// <summary>The first kind: one hidden layer, no memory.</summary>
@@ -82,8 +86,21 @@ internal sealed class BrainFile
                 throw new InvalidDataException($"Level {stage.Name}: {ex.Message}");
             }
         });
-        var sorted=page.Levels.All(stage=>stage?.HitsPerMinute!=null)?levels.OrderBy(level=>level.HitsPerMinute):levels;
+        // The hits are measured with an error, so a barely trained level can look the strongest by chance.
+        var sorted=levels.OrderBy(level=>level.Fights).ThenBy(level=>level.HitsPerMinute);
         return new(){Enemy=page.Enemy,Name=page.Name,Kind=page.Kind,About=page.About ?? "",Inputs=page.Inputs,Outputs=page.Outputs,Levels=sorted.ToArray()};
+    }
+    /// <summary>The folder of an enemy in game/models.</summary>
+    internal static string Folder(string enemy)=>enemy.ToLowerInvariant().Replace(' ','-').Replace("'","");
+    /// <summary>The net that the story uses: the most trained level of standard.json, or null when this enemy has none.</summary>
+    internal static Brain Standard(string enemy,int inputs,int outputs)=>Stored(enemy) is not {} file?null:
+        file.Enemy==enemy && file.Inputs==inputs && file.Outputs==outputs?file.Levels[^1].Brain:throw new InvalidDataException("The net of "+enemy+" does not fit");
+    /// <summary>A model file of an enemy, or null.</summary>
+    /// <param name="model">Another file of the same enemy.</param>
+    internal static BrainFile Stored(string enemy,string model="standard")
+    {
+        using var stream=typeof(BrainFile).Assembly.GetManifestResourceStream($"models/{Folder(enemy)}/{model}.json");
+        return stream==null?null:Read(new StreamReader(stream).ReadToEnd());
     }
     /// <summary>Base64 of little-endian 32-bit floats.</summary>
     static float[] Weights(string text)

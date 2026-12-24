@@ -367,7 +367,7 @@ internal sealed partial class RiverPaint
     void Door(HallStone s,Visit visit,string id,int side)
     {
         if(id=="")return;
-        if(visit.Hidden(id)){if(visit.Temple.Door=="mines")return;if(visit.Marked(id))OldMarks(side);else DryRoots(side);return;}
+        if(visit.Hidden(id)){if(visit.Temple.Door is "mines" or "tomb")return;if(visit.Marked(id))OldMarks(side);else DryRoots(side);return;}
         bool open=visit.PassageOpen(id),outside=id==visit.Temple.Door;
         int sill=Shade(s.Floor,20),frame=Shade(s.Trim,2),night=0x0d0d1a;
         int sun=outside?visit.Progress.Blessed?0xffe9b0:0x9fb6c4:s.Light;

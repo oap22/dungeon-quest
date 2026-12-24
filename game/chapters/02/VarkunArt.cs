@@ -125,18 +125,11 @@ public partial class Room
         h=(h^h>>13)*1274126177;
         return ((h^h>>16)&0xffff)/65536f;
     }
-    /// <summary>Varkun's body along any line: a hole in the shape of a snake, with the stars that he drank inside.</summary>
-    /// <param name="line">Points a few pixels apart, from the head to the tail.</param>
-    /// <param name="rim">0 is only a gap in the stars. 1 is every edge in frost.</param>
-    /// <param name="ice">How much of him is covered with ice, from 0 to 1.</param>
-    /// <param name="lights">The swallowed stars that lie on this line.</param>
-    /// <param name="taper">Length of the thin end, in pixels.</param>
-    /// <param name="from">Pixels of body before this line, so that two pieces match.</param>
-    void StarBody(IReadOnlyList<V> line,float rim,float ice,IReadOnlyList<StarLight> lights,float taper=0,float from=0,bool cut=false)
+    /// <summary>Find the nearest point of a long body for every pixel that it covers, in bodyNear and bodyAt.</summary>
+    /// <param name="thick">Half the thickness, from the distance to the thin end.</param>
+    (float[] Run,float[] Size,V[] Way) TraceBody(IReadOnlyList<V> line,Func<float,float> thick)
     {
-        line=Thin(line);
         int n=line.Count,wide=View.Width,high=View.Height;
-        if(n<2)return;
         bodyNear??=new float[wide*high];bodyAt??=new int[wide*high];
         Array.Fill(bodyNear,1e9f);
         (bodyX0,bodyX1,bodyY0,bodyY1)=(wide,-1,high,-1);
@@ -146,10 +139,7 @@ public partial class Room
             var d=line[Math.Min(n-1,i+1)]-line[Math.Max(0,i-1)];
             way[i]=d.LengthSquared()>.0001f?V.Normalize(d):V.UnitX;
         }
-        for(int i=0;i<n;i++){
-            float left=run[n-1]-run[i];
-            size[i]=StarBodyWidth*(taper>0?MathF.Min(1,.06f+MathF.Pow(left/taper,.75f)):1);
-        }
+        for(int i=0;i<n;i++)size[i]=thick(run[n-1]-run[i]);
         for(int i=0;i<n;i++){
             float r=size[i],cx=line[i].X-View.Left,cy=line[i].Y-View.Top;
             int x0=Math.Max(0,(int)(cx-r)),x1=Math.Min(wide-1,(int)(cx+r+1)),y0=Math.Max(0,(int)(cy-r)),y1=Math.Min(high-1,(int)(cy+r+1));
@@ -166,6 +156,21 @@ public partial class Room
                 }
             }
         }
+        return (run,size,way);
+    }
+    /// <summary>Varkun's body along any line: a hole in the shape of a snake, with the stars that he drank inside.</summary>
+    /// <param name="line">Points a few pixels apart, from the head to the tail.</param>
+    /// <param name="rim">0 is only a gap in the stars. 1 is every edge in frost.</param>
+    /// <param name="ice">How much of him is covered with ice, from 0 to 1.</param>
+    /// <param name="lights">The swallowed stars that lie on this line.</param>
+    /// <param name="taper">Length of the thin end, in pixels.</param>
+    /// <param name="from">Pixels of body before this line, so that two pieces match.</param>
+    void StarBody(IReadOnlyList<V> line,float rim,float ice,IReadOnlyList<StarLight> lights,float taper=0,float from=0,bool cut=false)
+    {
+        line=Thin(line);
+        if(line.Count<2)return;
+        int n=line.Count,wide=View.Width;
+        var (run,size,way)=TraceBody(line,left=>StarBodyWidth*(taper>0?MathF.Min(1,.06f+MathF.Pow(left/taper,.75f)):1));
         Color ink=Canvas.Ink("04040b"),deep=Canvas.Ink("0b0f22"),dusk=Canvas.Ink("191338"),high0=Canvas.Ink("e4f8ff"),low0=Canvas.Ink("4a86bc"),soft=Canvas.Ink("27477c"),far0=Canvas.Ink("131d3c");
         Color c1a3c68=Canvas.Ink("1a3c68"),c2c4c98=Canvas.Ink("2c4c98"),c2c6294=Canvas.Ink("2c6294"),c3c4a78=Canvas.Ink("3c4a78"),c4c8fbe=Canvas.Ink("4c8fbe"),c5a4038=Canvas.Ink("5a4038"),c6d80b4=Canvas.Ink("6d80b4"),c7ab0f0=Canvas.Ink("7ab0f0"),c8cc8e6=Canvas.Ink("8cc8e6"),ca8c4ff=Canvas.Ink("a8c4ff"),cb8a088=Canvas.Ink("b8a088"),cc05a20=Canvas.Ink("c05a20"),cd8f4ff=Canvas.Ink("d8f4ff"),cffc860=Canvas.Ink("ffc860"),cffd6a0=Canvas.Ink("ffd6a0"),cffffff=Canvas.Ink("ffffff");
         // Rows do not touch each other, so they can be shaded side by side.

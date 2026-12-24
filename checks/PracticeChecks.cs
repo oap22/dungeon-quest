@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
@@ -91,6 +92,60 @@ static class PracticeChecks
         Require(memory.Grudges.Count==2 && grudge.Counts.Sum()==taken,"each model keeps its own lessons");
         Play(strong,file.Levels[1].Brain);
         Require(memory.Grudges["Old Hollow|Sample|Strong"].Counts.Sum()>taken,"lessons go on in the next fight");
+        // A net with a memory of its own finds it again in the next fight, and only if it may learn.
+        foreach(string design in new[]{"recurrent","attention","council"}){
+            var model=BrainFile.Stored("Old Hollow",design);
+            Require(model!=null,"the game has the model "+design);
+            var level=model.Levels[^1];
+            var setup=new PracticeSetup{Model=model.Name,Level=level.Name};
+            string key="Old Hollow|"+model.Name+"|"+level.Name;
+            float[] Fight(bool learns)
+            {
+                var v=PracticeRoom.Start(setup with {Learns=learns},level.Brain,memory);
+                var start=((HollowTrial)v.Challenge).Mind.Brain.Remember();
+                Brawl(v,60);
+                PracticeRoom.Finish(v,setup with {Learns=learns},memory);
+                return start;
+            }
+            Require(Fight(false).All(x=>x==0) && !memory.Brains.ContainsKey(key),design+" keeps nothing when learning is off");
+            bool fresh=Fight(true).All(x=>x==0);
+            var kept=memory.Brains.GetValueOrDefault(key);
+            Require(fresh && kept?.Any(x=>x!=0)==true,design+" remembers its first fight");
+            memory=System.Text.Json.JsonSerializer.Deserialize<PracticeMemory>(System.Text.Json.JsonSerializer.Serialize(memory));
+            Require(Fight(true).SequenceEqual(kept),design+" finds its memory again");
+            Require(!memory.Brains[key].SequenceEqual(kept),design+" goes on learning in the next fight");
+            Require(Fight(false).All(x=>x==0),design+" starts fresh when learning is off");
+        }
+        // The bosses of the hidden dungeons keep their lessons in another place.
+        foreach(string name in Cunning.Choices.Keys){
+            var boss=PracticeRoom.Foes.Single(f=>f.Name==name);
+            var setup=PracticeRoom.Against(new(),boss);
+            foreach(bool learns in new[]{false,true}){
+                var v=PracticeRoom.Start(setup with {Learns=learns},null,memory);
+                Brawl(v,20);
+                PracticeRoom.Finish(v,setup with {Learns=learns},memory);
+                string key=PracticeRoom.Key(boss.Net,setup);
+                Require(memory.Grudges.TryGetValue(key,out var kept)==learns && (!learns || kept.Counts.Sum()>0),name+(learns?" keeps lessons":" learns nothing"));
+            }
+        }
+        // A small foe with a net listens to the picked model, on a road and by the river too, but only if the model is for its kind.
+        var small=PracticeRoom.Foes.Where(f=>f.Net?.Regular==true).ToArray();
+        Require(new[]{"Mill:4","River:1","River:3","River:5","River:6","mossroad","deepwood","grove/1"}.All(id=>small.Any(f=>f.Id==id)),"small foes offer models");
+        foreach(var foe in small)foreach(bool own in new[]{true,false}){
+            var stub=new WitChecks.Stub(Wit.West);
+            var setup=PracticeRoom.Against(new(),foe);
+            var v=Visit.PracticeAt(setup,foe,new(stub,false,false){Kind=own?foe.Net.Name:"Nobody"},null);
+            // It walks about unhurt and swings now and then, so that every kind gets to choose.
+            for(int i=0;i<60*40 && !v.PracticeWon && !v.PracticeLeft(foe.Id) && !(own && stub.Asked>0);i++){
+                v.Hero.ChangeHealth(9);
+                var way=v.Hero.Fight.Foes.Where(f=>f.Life>0).Select(f=>f.Enemy-v.Hero.Feet).FirstOrDefault();
+                v.Step(1f/60,way.Length()>60?Vector2.Normalize(way):default,i%30==0 && v.Line!="",attack:i%80==0,aim:way);
+            }
+            Require(stub.Asked>0==own,$"{foe.Name} {(own?"never asked its model":"asked a model of another kind")}");
+        }
+        // Every net that a foe registers can be picked somewhere.
+        foreach(var net in PracticeRoom.Learners.Values)Require(PracticeRoom.Foes.Any(f=>f.Net?.Name==net.Name),"no fight offers the net of "+net.Name);
+        Require(PracticeRoom.Find("Below") is {Id:"Below",Net:null},"the thing below has no net to pick");
         // The room writes the memory to a file.
         var again=System.Text.Json.JsonSerializer.Deserialize<PracticeMemory>(System.Text.Json.JsonSerializer.Serialize(memory));
         Require(again.Habits.SequenceEqual(memory.Habits) && again.Grudges["Old Hollow|Sample|Strong"].Valid(HollowTrial.Plan.Cells),"memory survives a file");

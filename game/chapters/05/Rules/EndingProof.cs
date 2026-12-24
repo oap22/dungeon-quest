@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
@@ -13,10 +14,17 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         if(!ok)throw new Exception($"{label}: {P.Area} {V.Map} {Feet} {V.Target} {V.Line} {V.Hero.Hearts} hp {V.Gear.Item(20)} {V.Scene}");
     }
     void Tick(Vector2 move=default,bool use=false,bool attack=false,bool guard=false,Vector2 aim=default)
-        =>V.Step(1f/60,move,use,attack:attack,guard:guard,aim:aim);
+    {
+        ticks++;
+        V.Step(1f/60,move,use,attack:attack,guard:guard,aim:aim);
+    }
+    int ticks;
+    internal float Elapsed=>ticks/60f;
+    bool fell;
     void Finish()
     {
         for(int i=0;i<2000 && V.Locked;i++){
+            if(V.Line==Visit.FallLine && !fell){fell=true;capture(V,"fall");}
             if(V.WalkingDream){
                 Tick(V.DreamFeet.Y>75?-Vector2.UnitY:Vector2.Zero,V.DreamFeet.Y<=75);
             }else Tick(use:V.Line!="");
@@ -129,11 +137,86 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         Meet(road.Horde,road.Battle,area);
         Need(P.SafeRoads.Contains(area),"safe street "+area);
     }
+    /// <summary>Sir Caelan shows his ground. The traveller reads the floor and nothing else.</summary>
+    void Dine(DinnerTrial t)
+    {
+        var battle=V.Hero.Fight;
+        var seen=new HashSet<string>();
+        void View(string what){if(seen.Add(what))capture(V,"Caelan-"+what);}
+        for(int i=0;i<60*300 && !battle.Cleared;i++){
+            Need(V.Hero.Fight==battle,"lost fight with Caelan");
+            if(V.Hero.Hearts<=1)V.Drink();
+            // The parts are as long as in play, but the traveller of this check may not fall.
+            if(V.Hero.Hearts<=1)V.Hero.ChangeHealth(3);
+            var pad=Footwork.Careful(V,t);
+            Tick(pad.Move,attack:pad.Attack,guard:pad.Guard,aim:pad.Aim);
+            if(t.Stroke is {} one){
+                string kind=(t.Hushing?"hush":one.Long>0?"strip":"arc")+"-"+t.Part+(t.Unseen?"-dark":"");
+                if(!one.Down && one.Progress>.6f)View(kind);
+                if(one.Down)View(kind+"-lands");
+            }
+            if(t.Noise is {Age:>.5f} && t.Hushing)View("noise");
+            if(t.Open && t.Time<1.2f)View("open-"+t.Now+"-"+t.Part);
+            if(t.Now==DinnerTrial.Turn.Hide && t.Time<.2f)View("smoke");
+            if(t.Now==DinnerTrial.Turn.Change && t.Time<1.3f)View("change-"+t.Part);
+            if(t.Now==DinnerTrial.Turn.Kindle && t.Kindled>.5f)View("kindles");
+        }
+        Need(battle.Cleared,"timeout with Caelan");
+        View("falls");
+        for(int i=0;i<2000 && V.Locked;i++)Tick(use:V.Line!="");
+        View("silence");
+        Finish();
+    }
+    /// <summary>Auren shows his ground too. A traveller who stands still loses, and the ritual ends in the room above.</summary>
+    void Remember(MemoryTrial t,int loseAt)
+    {
+        var battle=V.Hero.Fight;
+        int deaths=P.Deaths;
+        if(loseAt>0){
+            t.Skip(loseAt);
+            for(int j=0;j<60*120 && (!V.Locked || V.Line is "What drawing?" or "Has my mother come?");j++)Tick(use:V.Line!="");
+            Finish();
+            Need(P.Area=="keep/14" && P.RitualSeen && !P.Blessed && P.Deaths==deaths && V.Hero.Hearts>0,"ritual recovery "+loseAt);
+            Door('N');Use("Stranger");
+            Need(V.Challenge is MemoryTrial {Part:1,Peaceful:false},"ritual restart");
+            return;
+        }
+        var seen=new HashSet<string>();
+        void View(string what){if(seen.Add(what))capture(V,"Auren-"+what);}
+        for(int i=0;i<60*360 && !battle.Cleared;i++){
+            Need(V.Hero.Fight==battle && P.Deaths==deaths,"lost fight with Auren");
+            if(V.Hero.Hearts<=1)V.Drink();
+            // The parts are as long as in play, but the traveller of this check may not fall.
+            if(V.Hero.Hearts<=1)V.Hero.ChangeHealth(3);
+            if(t.Now==MemoryTrial.Turn.Meadow){
+                View("meadow");
+                if(V.Target=="Show drawing"){Use("Show drawing");continue;}
+            }
+            if(V.Line!=""){View("says-"+t.Part);Tick(use:true);continue;}
+            var pad=Footwork.Careful(V,t);
+            Tick(pad.Move,attack:pad.Attack,guard:pad.Guard,aim:pad.Aim);
+            foreach(var one in t.Marks){
+                if(!one.Shown)continue;
+                string kind=one.Kind+"-"+t.Part+(t.Floor==2?"-ceiling":"");
+                if(!one.Down && one.Progress>.7f)View(kind);
+                if(one.Time<-.08f)View(kind+"-lands");
+            }
+            if(t.Progress>.5f && t.Now is not (MemoryTrial.Turn.Rest or MemoryTrial.Turn.Strike or MemoryTrial.Turn.Wake or MemoryTrial.Turn.Go))View(t.Now+"-"+t.Part+(t.Now==MemoryTrial.Turn.Turning?"-"+t.Floor:""));
+            if(t.Now==MemoryTrial.Turn.Rest && t.ChildStep>=1)View("child");
+            if(t.Now==MemoryTrial.Turn.Ages && t.Ages[0].Step is >.4f and <.8f)View("steps-out");
+        }
+        Need(battle.Cleared,"timeout with Auren");
+        Finish();
+        View("gone");
+    }
     void Fight(int loseAt=0)
     {
         var battle=V.Hero.Fight;
-        if(V.Chamber.Enemy=="Caelan"){Equip("saber");Equip("greatshield");}
+        if(V.Challenge is DinnerTrial){Equip("saber");Equip("greatshield");}
+        else if(V.Challenge is MemoryTrial)Sword();
         else if(V.Challenge is RoyalTrial){Equip("saber");Equip("greatshield");}
+        // The greatshield is their reward.
+        else if(V.Challenge is TwinWardens)Equip("hammer");
         else if(V.Challenge is SecretTrial){Equip("rusty-sword");Equip("greatshield");}
         else Equip("hammer");
         int deaths=P.Deaths;
@@ -141,8 +224,8 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         if((V.Challenge as RoyalTrial)?.Horde is {} royal){Meet(royal,battle,V.Chamber.Enemy);Finish();return;}
         if((V.Challenge as OathTrial)?.Horde is {} city){Meet(city,battle,V.Chamber.Enemy);Finish();return;}
         if(V.Target is "Caelan" or "Stranger")Use(V.Target);
-        bool winding=false,impact=false;
-        int phase=-1;
+        if(V.Challenge is DinnerTrial dinner){Dine(dinner);return;}
+        if(V.Challenge is MemoryTrial king){Remember(king,loseAt);return;}
         var pupil=new BoutPlayer();
         for(int i=0;i<12000 && !battle.Cleared;i++){
             Need(P.Deaths==deaths && V.Hero.Fight==battle,"defeat or exit");
@@ -154,46 +237,23 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
                 continue;
             }
             var f=battle.Foes.Where(f=>f.Life>0).MinBy(f=>Vector2.Distance(f.Enemy,Feet));
-            if(V.Chamber.Enemy=="Castellan" && battle.Foes.Skip(1).Any(a=>a.Life>0))
-                f=battle.Foes.Skip(1).Where(a=>a.Life>0).MinBy(a=>Vector2.Distance(a.Enemy,Feet));
-            if(V.Chamber.Enemy is "Caelan" or "Auren" or "Castellan"){
-                bool warning=V.Challenge is RoyalTrial {Warning:>0} || f.Attack>1.65f;
-                if(!winding && warning){capture(V,V.Chamber.Enemy+"-windup");winding=true;}
-                if(winding && !warning && !impact){capture(V,V.Chamber.Enemy+"-impact");impact=true;}
-            }
             Vector2 goal=f.Enemy;
             bool attack=true,block=false;
             if(V.Challenge is RoyalTrial t){
-                if(loseAt>0 && t.Phase==loseAt && (loseAt!=2 || t.Broken)){
-                    for(int j=0;j<7200 && !V.Locked;j++)Tick();
-                    Finish();
-                    Need(P.Area=="keep/14" && P.RitualSeen && !P.Blessed && P.Deaths==deaths && V.Hero.Hearts>0,"ritual recovery "+loseAt);
-                    Door('N');Use("Stranger");
-                    Need(V.Challenge is RoyalTrial retry && retry.Phase==1,"ritual restart");
-                    return;
-                }
-                if(t.Phase!=phase){phase=t.Phase;capture(V,V.Chamber.Enemy+phase);}
                 if(t.Active){
                     goal=t.Focus;
                     if(goal.Y<99 && Feet.Y>109 && Math.Abs(Feet.X-240)<32)goal=new(293,114);
                     attack=false;
-                    if(t.Phase==3 || V.Chamber.Enemy=="Hammer")Equip("hammer");
+                    if(V.Chamber.Enemy=="Hammer")Equip("hammer");
                     if(V.Target!="" && Vector2.Distance(goal,Feet)<32){Use(V.Target);continue;}
-                }else if(t.King)Sword();
-                if(t.Warning>0){
-                    if(!t.Threat(Feet)){Tick();continue;}
-                    goal=t.Phase==1 || t.Phase==4 && t.Index%3==2?
-                        new(t.Mark.X<240?330:150,Feet.Y):new(Feet.X,t.Mark.Y<145?213:75);
-                    attack=false;
                 }
-                block=battle.Foes.Any(a=>a.Life>0 && a.Attack is >1.55f and <2.1f);
             }else if(V.Challenge is OathTrial oath){
                 if(oath.Lesson){
                     goal=OathTrial.Stones[OathTrial.Sequence[oath.Riddle]];
                     attack=false;
                     if(V.Target!="" && Vector2.Distance(goal,Feet)<32){Use(V.Target);continue;}
                 }
-                block=f.Attack is >1.22f and <2.05f || oath.Arc>0 && oath.Arc<.3f;
+                block=f.Attack is >1.22f and <2.05f;
             }
             if(V.Challenge is SecretTrial secret and not Bout){
                 // Step off the ring, then strike while the foe rests.

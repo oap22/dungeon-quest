@@ -3,7 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
 
-/// <summary>Model files load, sort by strength, and a broken one is refused.</summary>
+/// <summary>Model files load, sort by training, and a broken one is refused.</summary>
 static class BrainChecks
 {
     static void Require(bool ok,string message){if(!ok)throw new Exception("Brain check: "+message);}
@@ -51,8 +51,12 @@ static class BrainChecks
         string models=Path.Combine(folder.FullName,"game","models");
         int count=0;
         if(Directory.Exists(models))foreach(string path in Directory.GetFiles(models,"*.json",SearchOption.AllDirectories)){
-            try{BrainFile.Read(File.ReadAllText(path));count++;}
+            BrainFile model;
+            try{model=BrainFile.Read(File.ReadAllText(path));count++;}
             catch(InvalidDataException ex){throw new Exception($"Brain check: {Path.GetFileName(path)}: {ex.Message}");}
+            if(!PracticeRoom.Foes.Any(foe=>foe.Net?.Name==model.Enemy))throw new Exception($"Brain check: {model.Enemy} has a model, but it cannot be picked in the practice room");
+            if(model.Enemy==HollowTrial.Plan.Name)foreach(var level in model.Levels)HollowChecks.Fair($"{model.Name}, {level.Name}",level.Brain);
+            if(Array.Find(new[]{VarkunChecks.Fair,NerathChecks.Fair,AzharChecks.Fair,YlvaraChecks.Fair,CaelanChecks.Fair,AurenChecks.Fair},boss=>boss.Name==model.Enemy) is {} fair)foreach(var level in model.Levels)fair.Level($"{model.Name}, {level.Name}",level.Brain);
         }
         Console.WriteLine($"PASS model files load, sort and refuse damage. {count} in the game");
     }
