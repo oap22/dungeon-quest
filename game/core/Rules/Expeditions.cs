@@ -11,7 +11,20 @@ public sealed partial class Visit
     internal sealed record Site(string Name,string Door,Hall[] Rooms,Func<Visit,Trial> Create);
     static readonly Dictionary<string,Site> sites=new();
     static readonly Dictionary<string,(Site Site,Hall Hall)> chambers=new();
-    internal Hall Chamber=>Current!=null && chambers.TryGetValue(Progress.Area,out var pair)?pair.Hall:null;
+    internal Hall Chamber
+    {
+        get {
+            if(Map!=Place.Country)return null;
+            // Asked many times in every frame, nearly always about the same place.
+            if(!ReferenceEquals(lastArea,Progress.Area) || lastHall==null){
+                lastHall=chambers.TryGetValue(Progress.Area,out var pair)?pair.Hall:null;
+                lastArea=Progress.Area;
+            }
+            return lastHall;
+        }
+    }
+    string lastArea;
+    Hall lastHall;
     internal Site Temple=>chambers[Progress.Area].Site;
     static string Key(Site site,Hall hall)=>site.Door+"/"+Array.IndexOf(site.Rooms,hall);
     static void RegisterSite(int chapter,string name,string door,Func<Visit,Trial> create,params Hall[] rooms)
@@ -43,7 +56,7 @@ public sealed partial class Visit
     // The chart case holds the hook. Keep the original Anchor Court key for saved trident ownership.
     internal bool Tidehook=>Progress.Taken.Contains("undertow:Map") || Progress.Taken.Contains("undertow:Tidehook");
     internal bool Has(string item)=>Progress.Taken.Contains(Temple.Door+":"+item);
-    internal bool Available=>!Challenge.Sealed && Chamber.Object!="" && !Has(Chamber.Object) && (Hero.Fight.Cleared || Brambles);
+    internal bool Available=>!Challenge.Sealed && Chamber.Object!="" && (Hero.Fight.Cleared || Brambles) && !Has(Chamber.Object);
     internal sealed partial class Journey
     {
         /// <summary>Hidden rooms whose wall the traveller has burned open.</summary>
@@ -224,8 +237,7 @@ public sealed partial class Visit
             }
             if(Locked)return;
         }
-        Hero.GuardHeld=guard;
-        Hero.AimGuard(aim,Gear);
+        Hero.Hold(guard,aim,Gear);
         if(attack)Hero.Swing(Gear);
         float whole=Hero.Hearts;
         FightInHall(dt,input);

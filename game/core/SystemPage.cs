@@ -21,6 +21,7 @@ public partial class Room
         shake=Number("shake",2,0,2);
         flashes=Number("flashes",2,0,2);
         vibration=config.GetValue("play","vibration",true).AsBool();
+        lockOn=config.GetValue("play","lockOn",true).AsBool();
         guardPress=config.GetValue("play","guardPress",false).AsBool();
         if(!buttons.Read(deed=>config.GetValue("buttons",deed.ToString(),"").AsString()))buttons.Reset();
         // Older files hold "fullscreen=false" from the old default, not from a choice, so this key is new.
@@ -82,6 +83,7 @@ public partial class Room
         3=>new Setting[]{new("Display",()=>fullscreen?"Fullscreen":"Windowed",_=>fullscreen=!fullscreen)},
         5=>new Setting[]{
             new("Guard button",()=>guardPress?"Press once":"Hold",_=>{guardPress=!guardPress;guardRaised=false;},"Hold it, or press once to raise and lower."),
+            new("Lock on",()=>lockOn?"On":"Off",_=>lockOn=!lockOn,"The guard button turns you to the nearest foe."),
             new("Screen shake",()=>part[shake],by=>shake=Mathf.PosMod(shake+by,3)),
             new("Bright flashes",()=>part[flashes],by=>flashes=Mathf.PosMod(flashes+by,3),"Lightning and other white flashes."),
             new("Vibration",()=>vibration?"On":"Off",_=>vibration=!vibration),
@@ -183,6 +185,7 @@ public partial class Room
         config.SetValue("play","shake",shake);
         config.SetValue("play","flashes",flashes);
         config.SetValue("play","vibration",vibration);
+        config.SetValue("play","lockOn",lockOn);
         config.SetValue("play","guardPress",guardPress);
         foreach(Deed deed in Buttons.Deeds)config.SetValue("buttons",deed.ToString(),buttons.Write(deed));
         config.SetValue("play","windowed",!fullscreen);
