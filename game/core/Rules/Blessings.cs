@@ -5,8 +5,9 @@ public sealed partial class Visit
 {
     /// <summary>Guardians beaten before this fight. A memory keeps the count of its own time.</summary>
     internal int Rank=>MemoryRank>=0?MemoryRank:Progress.Victories.Length;
-    /// <summary>The victories decide the hearts, so a save can neither lose a blessing nor hold it twice.</summary>
-    internal int EarnedHearts=>StreetRun.StartHearts+Rank;
+    /// <summary>The victories decide the hearts, so a save can neither lose a blessing nor hold it twice.
+    /// Only the traveller's own three are left between the last fight and the last morning.</summary>
+    internal int EarnedHearts=>StreetRun.StartHearts+(Progress.Returned && Progress.Farewell<5 && !Memory?0:Rank);
 
     // Hearts that a big blow costs after 0 to 7 victories. A full traveller always falls to the third or fourth.
     static readonly float[] blows={1,1.5f,1.5f,2,2,2.5f,3,3.5f};

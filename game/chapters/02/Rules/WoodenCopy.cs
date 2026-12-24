@@ -102,8 +102,9 @@ internal sealed class WoodenCopy
     {
         var weapon=WeaponCombat.For(deed.Weapon);
         if(deed.Weapon=="starfall")return (145,.97f);
-        if(!deed.Special)return (weapon.Range+3,weapon.ArcCosine);
-        return deed.Weapon switch{"crescent"=>(62,-1),"thornlash"=>(72,.18f),"winter"=>(57,.24f),"maul"=>(56,.18f),
+        // Its whip is of wood and stops short. Nobody walks out of the whole length in time.
+        if(!deed.Special)return (Math.Min(weapon.Range,62)+3,weapon.ArcCosine);
+        return deed.Weapon switch{"crescent"=>(62,-1),"thornlash"=>(60,.45f),"winter"=>(57,.24f),"maul"=>(56,.18f),
             "trident"=>(95,.96f),"dawnbringer"=>(84,.95f),"fang"=>(76,.93f),"saber"=>(62,.9f),"rapier"=>(58,.93f),_=>(48,.45f)};
     }
     internal void Begin(Deed[] three)

@@ -142,8 +142,6 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     bool Spent=>tree.Life<=Math.Max(LastCopyLife,openedAt-PerOpening);
 
     void Begin(Turn what,float seconds){Now=what;Time=seconds;}
-    // A weapon rule changes the damage in one place only.
-    float Edge=>World.Gear.Item(Inventory.WeaponSlot)=="rusty-sword"?.5f:1;
 
     internal override void Tick(StreetRun hero,Inventory gear,float dt)
     {
@@ -158,6 +156,8 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
         Time-=dt;
         foreach(var one in seam)one.Flash=Math.Max(0,one.Flash-dt);
         tree.Flash=Math.Max(0,tree.Flash-dt);
+        // A blow pushes a body to free ground. These two are rooted.
+        tree.Enemy=Door;
         tree.Recoil=stitch.Recoil=default;
         if(Now==Turn.Look){
             Settle(dt);
@@ -203,15 +203,24 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
         }
     }
     /// <summary>Where the copy waits while the tree attacks: beside the door, on the side where the traveller is not.</summary>
-    Vector2 Perch=>new(World.Hero.Feet.X<240?296:184,124);
+    Vector2 Perch
+    {
+        get{
+            // It changes sides only when the traveller is clearly on the other one.
+            float side=World.Hero.Feet.X-240;
+            if(perch==0 || MathF.Abs(side)>24)perch=side<0?1:-1;
+            return new(240+56*perch,124);
+        }
+    }
+    int perch;
 
     // ---- The traveller's blade
     void Blades(StreetRun hero,Inventory gear)
     {
-        if(TrunkOpen)Strike(tree,Edge);
-        if(Copy?.Open==true)Strike(Copy.Wood,Edge);
+        if(TrunkOpen)Strike(tree);
+        if(Copy?.Open==true)Strike(Copy.Wood);
         else if(Copy is {Wood:{Life:>0,HitThisSwing:false}} solid && hero.Hits(solid.Body.Feet-hero.Feet,gear))solid.Turn();
-        if(stuck>=0)Strike(stitch,Edge);
+        if(stuck>=0)Strike(stitch);
         // Poison and thorns can do it too, so look at the life and not at the blow.
         if(stuck>=0 && stitch.Life<=0)Cut();
         if(!final)Life=tree.Life;

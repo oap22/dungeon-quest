@@ -50,9 +50,11 @@ public partial class Room
         float age=clock-hurtAt;
         int shake=age<HurtShake?(int)MathF.Round(MathF.Sin(age*70)*2*(1-age/HurtShake)):0;
         bool beat=hero.Low && hero.Hearts>0 && clock%.8f<.16f;
+        int strike=HeartBeat();
         var gift=visit.Rewards.Find(r=>r.Kind.StartsWith("life-"));
         for(int i=0;i<hero.MaxHearts;i++){
-            int x=View.Left+HudRim+i%HeartsInRow*HeartStep+shake,y=Head(HudRim)+i/HeartsInRow*HeartStep-(beat?1:0);
+            int x=View.Left+HudRim+i%HeartsInRow*HeartStep+shake,y=Head(HudRim)+i/HeartsInRow*HeartStep-(beat?1:strike);
+            if(strike>0)frame.Glow(x+5,y+5,11,11,Canvas.Ink("ff8a7a"),.55f);
             // A heart that fills up lifts a little.
             if(shownHearts<hero.Hearts && i==(int)shownHearts)y-=(int)MathF.Round(MathF.Sin(shownHearts%1*MathF.PI)*2);
             if(gift!=null && i==hero.MaxHearts-1){

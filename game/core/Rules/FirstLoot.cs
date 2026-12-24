@@ -49,7 +49,7 @@ public sealed partial class Visit
             else Fragments[i]=(at,time-dt,room);
         }
         for(int i=0;i<foes.Length;i++){
-            if((alive & 1<<i)==0 || foes[i].Life>0)continue;
+            if((alive & 1<<i)==0 || foes[i].Life>0 || foes[i].Walked)continue;
             var p=foes[i].Enemy;
             Fragments.Add((p,.48f,LootRoom));
             // A band on the mill road leaves its prize when the last of them falls.
