@@ -88,6 +88,7 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
         return false;
     }
     internal override bool Peaceful=>Kneeling || Lesson;
+    internal override void Begin()=>Kneeling=false;
     internal override bool SignatureAllowed(Foe foe)=>!Kneeling && !Lesson && Species!="Caelan" && (!Twins || First>=0);
     internal override void Start(bool cleared)
     {

@@ -155,6 +155,7 @@ public sealed partial class Visit
         }
         Progress.Health=Hero.Hearts;
         if(Hero.Hearts==0){
+            if(Practice!=null){Practice.Fell=true;return;}
             Progress.Deaths++;
             LoseDrops();
             // The vault stays empty once Mudbell is beaten. The Rootlings come back.

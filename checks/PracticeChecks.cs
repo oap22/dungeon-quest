@@ -1,0 +1,81 @@
+using System;
+using System.Linq;
+using System.Numerics;
+
+/// <summary>Every fight of the practice room starts, runs and ends without the story.</summary>
+static class PracticeChecks
+{
+    static void Require(bool ok,string message){if(!ok)throw new Exception("Practice check: "+message);}
+    /// <summary>Walks at the foes and swings. Says how the fight went.</summary>
+    static (int Hits,float Dealt) Brawl(Visit v,float seconds)
+    {
+        int hits=0;
+        float life=v.Hero.Fight.Foes.Sum(f=>f.Life),full=life;
+        for(int i=0;i<seconds*60 && !v.Practice.Fell && !v.PracticeWon;i++){
+            float before=v.Hero.Hearts;
+            var foe=v.Hero.Fight.Foes.Where(f=>f.Life>0).OrderBy(f=>Vector2.Distance(f.Enemy,v.Feet)).FirstOrDefault();
+            var way=foe==null?default:foe.Enemy-v.Feet;
+            v.Step(1f/60,way.Length()>26?Vector2.Normalize(way):default,i%30==0 && (v.Line!="" || v.RoomPrompt!=""),attack:v.Hero.SwingTime<=0,aim:way);
+            if(v.Hero.Hearts<before)hits++;
+            if(v.Hero.Fight!=null)life=v.Hero.Fight.Foes.Sum(f=>f.Life);
+        }
+        return (hits,v.PracticeWon?full:full-life);
+    }
+    internal static void Run()
+    {
+        var foes=PracticeRoom.Foes;
+        Require(foes.Select(f=>f.Id).Distinct().Count()==foes.Length && foes.All(f=>PracticeRoom.Groups.Contains(f.Group)),"each foe once");
+        foreach(string name in new[]{"Aldren","Everroot (old fight)","Varkun","Nerath","Azhar","Ylvara","Caelan","Auren"})Require(foes.Any(f=>f.Name==name && f.Group==PracticeRoom.Guardians),name+" is there");
+        foreach(var foe in foes){
+            var setup=PracticeRoom.Against(new(),foe);
+            for(int part=0;part<foe.Parts.Length;part++)foreach(int beaten in new[]{0,foe.Usual,foe.Most}.Distinct()){
+                var v=PracticeRoom.Start(setup with {Part=part,Beaten=beaten});
+                string where=$"{foe.Name}, part {part}, {beaten} beaten";
+                Require(!v.Locked && v.Hero.Fight is {Cleared:false} && !v.Practice.Fell,"a fight starts: "+where);
+                Require(v.Hero.Hearts==StreetRun.StartHearts+beaten,"full hearts: "+where);
+                var (hits,dealt)=Brawl(v,part==0 && beaten==foe.Usual?40:3);
+                if(part==0 && beaten==foe.Usual)Require(hits>0 || dealt>0,"someone gets hurt: "+where);
+            }
+            for(int n=1;n<foe.Crowd;n++)
+                Require(PracticeRoom.Start(setup with {Crowd=n}).Hero.Fight.Foes.Count(f=>f.Life>0)==n,$"{foe.Name}: {n} foes");
+        }
+        foreach(string weapon in Inventory.Weapons)foreach(string shield in PracticeRoom.Shields){
+            var v=PracticeRoom.Start(new(){Weapon=weapon,Shield=shield,Potions=PracticeRoom.MostPotions});
+            Require(v.Gear.Valid() && v.Gear.Item(Inventory.WeaponSlot)==weapon && v.Filled==PracticeRoom.MostPotions,weapon+" with "+shield);
+        }
+        for(int part=0;part<3;part++)Require(((RiverTrial)PracticeRoom.Start(new(){Part=part}).Challenge).Phase==part,"the Everroot starts at part "+(part+1));
+        Remembers();
+        Console.WriteLine($"PASS practice room: {foes.Length} fights start, hurt and end");
+    }
+    /// <summary>Lessons stay with their model and level, habits are shared, and a foe that may not learn does not.</summary>
+    static void Remembers()
+    {
+        var file=BrainFile.Read(BrainChecks.Sample().ToJsonString());
+        var memory=new PracticeMemory();
+        var strong=new PracticeSetup{Model=file.Name,Level="Strong"};
+        void Play(PracticeSetup setup,Brain brain)
+        {
+            var v=PracticeRoom.Start(setup,brain,memory);
+            Require(((RiverTrial)v.Challenge).Mind.Brain==(brain ?? ((RiverTrial)v.Challenge).Mind.Brain),"the picked net fights");
+            Brawl(v,60);
+            Require(v.Practice.Fell || v.PracticeWon,"the fight ends");
+            PracticeRoom.Finish(v,setup,memory);
+        }
+        Play(strong with {Learns=false},file.Levels[1].Brain);
+        Require(memory.Fights==1 && memory.Grudges.Count==0 && memory.Habits.All(h=>h==0),"no lessons when learning is off");
+        Play(strong,file.Levels[1].Brain);
+        var grudge=memory.Grudges["Everroot|Sample|Strong"];
+        int taken=grudge.Counts.Sum();
+        Require(taken>0 && memory.Habits.Any(h=>h!=0),"lessons and habits stay");
+        Play(new(){Level=PracticeRoom.Untrained},null);
+        Require(memory.Grudges.Count==2 && grudge.Counts.Sum()==taken,"each model keeps its own lessons");
+        Play(strong,file.Levels[1].Brain);
+        Require(memory.Grudges["Everroot|Sample|Strong"].Counts.Sum()>taken,"lessons go on in the next fight");
+        // The room writes the memory to a file.
+        var again=System.Text.Json.JsonSerializer.Deserialize<PracticeMemory>(System.Text.Json.JsonSerializer.Serialize(memory));
+        Require(again.Habits.SequenceEqual(memory.Habits) && again.Grudges["Everroot|Sample|Strong"].Valid(EverrootMind.Cells),"memory survives a file");
+        // Damage in a file never stops the room.
+        var odd=PracticeRoom.Fit(new(){Foe="nowhere",Weapon="spoon",Shield="door",Part=9,Beaten=99,Crowd=-4,Potions=80,Model=null});
+        Require(PracticeRoom.Start(odd).Hero.Fight!=null,"a strange setup still starts");
+    }
+}
