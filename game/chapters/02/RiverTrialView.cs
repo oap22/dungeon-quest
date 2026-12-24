@@ -89,6 +89,7 @@ public partial class Room
             }
         }
         var standing=Furniture();
+        bool briar=wood && visit.Chamber.Enemy=="Knight";
         if(t.Horde!=null)DrawHorde(t.Horde,(y,draw)=>standing.Add((y,draw)));
         else if(t.Pack!=null){
             foreach(var cloud in t.Pack.Clouds)DustCloud(cloud);
@@ -97,7 +98,9 @@ public partial class Room
         }else
         foreach(var foe in foes.OrderBy(f=>f.Enemy.Y)){
             int i=Array.IndexOf(foes,foe);
+            if(foe.Life<=0 && briar){standing.Add((foe.Enemy.Y,()=>BriarHusk(foe)));continue;}
             if(foe.Life<=0 || i==0 && t.Roots)continue;
+            if(briar){standing.Add((foe.Enemy.Y,()=>DrawBriarKnight(foe,t)));continue;}
             if(t.Serpent){
                 var tail=RiverTrial.Outlets[(t.Outlet+3)%4];
                 // Feed the tail out of the previous vent without snapping between lanes.
@@ -136,6 +139,7 @@ static partial class Bestiary
 {
     static partial void Elders()
     {
+        Woodsworn();
         Add("Sylvaran",344,144,58,(c,p)=>Everroot(c,p,false));
         Add("Sylvaran Late",344,144,58,(c,p)=>Everroot(c,p,true));
         Add("Sylvaran Free",344,144,58,(c,p)=>Tree(c,p,"1f4a38 347040 5a9c46 9ccb58 e4f08e","98f791",true));
