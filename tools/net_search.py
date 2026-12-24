@@ -9,8 +9,9 @@ WORKDIR needs a folder bin with a built checks project (dotnet build -c Release 
 QUEST_QUEUE_TOOL names train_queue.py, and QUEST_DOTNET the dotnet command. QUEST_BOSSES names the bosses, such as "azhar". Without it there are three. Every result also goes to WORKDIR/log.jsonl.
 
 How a change is judged: each recipe trains with the same new seeds as the best one so far, for each boss, and meets the same simulated players.
-The score is the share of fights won against skilled players, with one potion. A change must win by more than two standard errors over all bosses and seeds,
-first in a short test and again with new seeds, and must not lose against ordinary players. Each generation has new seeds and new players.
+The score is hits a minute on skilled players who keep moving, with one potion. One simulated player in six stops at some moment, and a boss beats most of those,
+so they do not count. A change must win by more than two standard errors over all bosses and seeds, first in a short test and again with new seeds.
+It must not lose hits on ordinary players who keep moving, or fights against the skilled ones. Each generation has new seeds and new players.
 The heat of the choice in the game (FoeMind.Heat) stays as it is: a lower one wins more but makes a foe easier to foresee, so that is for a person to choose.
 """
 import json, math, os, random, subprocess, sys, time
@@ -19,7 +20,7 @@ BOSSES = os.environ.get("QUEST_BOSSES", "azhar auren caelan").split()
 FIRST = dict(Kind="dense", Shape={"Hidden": 24}, Pool=6000, Round=1000, Rounds=2, Rate=.003, Fall=.6, Batch=16, Passes=4, Decay=0.0, Average=0.0,
              Forget=False, Curiosity=.35, LearnHeat=.07, SkillFrom=0.0, SkillTo=1.0)
 KNOBS = dict(
-    Pool=[600, 2000, 6000, 12000], Round=[500, 1000, 2000, 4000], Rounds=[1, 2, 4, 6], Rate=[.0003, .001, .003, .01], Fall=[.4, .6, .8, 1.0],
+    Pool=[600, 2000, 6000, 12000], Round=[500, 1000, 2000, 4000], Rounds=[1, 2, 4, 6], Rate=[.002, .003, .006, .01], Fall=[.4, .6, .8, 1.0],
     Batch=[4, 16, 64], Passes=[1, 2, 4, 8], Decay=[0.0, .003, .03], Average=[0.0, .99, .999], Forget=[False, True],
     Curiosity=[.1, .2, .35, .6], LearnHeat=[.02, .07, .2], SkillFrom=[0.0, .5, 1.0])
 NETS = [("linear", {}), ("dense", {"Hidden": 8}), ("dense", {"Hidden": 24}), ("dense", {"Hidden": 96}), ("dense", {"Hidden": 256}),
@@ -57,7 +58,7 @@ class Lab:
             f.write(json.dumps(dict(at=time.strftime("%F %T"), **row)) + "\n")
 
     def run(self, recipes, seeds, players, label):
-        """Trains and measures every recipe for each boss and seed. Returns {(name, boss, seed): (wins, ordinary wins, hits a minute)}."""
+        """Trains and measures every recipe for each boss and seed. Returns {(name, boss, seed): (score, hits on ordinary players, fights won, error of the score)}. All of them are about players who keep moving."""
         jobs = {}
         for recipe in recipes:
             for boss in BOSSES:
@@ -81,9 +82,10 @@ class Lab:
                     with open(stem + ".result") as f:
                         page = json.load(f)
                     skilled, ordinary = page["Pages"][0], page["Pages"][1]
-                    done[key] = (skilled["Wins"], ordinary["Wins"], skilled["Rate"])
-                    self.log(dict(stage=label, recipe=key[0], boss=key[1], seed=key[2], players=players, wins=skilled["Wins"], ordinary=ordinary["Wins"], hits=skilled["Rate"],
-                                  ordinary_hits=ordinary["Rate"], exam=page["Losses"][-1]["Exam"], mean=page["Losses"][-1]["Mean"], weights=page["Weights"], seconds=page["Seconds"]))
+                    moving, easy, still = skilled["Moving"], ordinary["Moving"], skilled["Stopping"]
+                    done[key] = (moving["Rate"], easy["Rate"], moving["Wins"], moving["Error"])
+                    self.log(dict(stage=label, recipe=key[0], boss=key[1], seed=key[2], players=players, hits=moving["Rate"], wins=moving["Wins"], ordinary_hits=easy["Rate"], ordinary_wins=easy["Wins"],
+                                  stopping_wins=still["Wins"], stopping_hits=still["Rate"], exam=page["Losses"][-1]["Exam"], mean=page["Losses"][-1]["Mean"], weights=page["Weights"], seconds=page["Seconds"]))
                 elif self.ended(stem):
                     # It broke or was stopped. That is a result too.
                     done[key] = None
@@ -121,8 +123,11 @@ def gain(results, one, other, seeds, field=0):
         m = sum(d) / len(d)
         means.append(m)
         errors.append(sum((x - m) ** 2 for x in d) / max(1, len(d) - 1) / len(d))
-    # With few seeds the spread is a poor guess, so it never counts as less than the noise of the fights themselves.
-    least = 2 * .15 * .85 / (3 * JUDGES) / len(seeds) / 2
+    # With few seeds the spread is a poor guess, so the score never counts as surer than half of the noise of the fights themselves.
+    least = 0
+    if field == 0:
+        noise = [r[3] ** 2 for k, r in results.items() if k[0] in (one, other) and k[2] in seeds and r]
+        least = 2 * sum(noise) / len(noise) / len(seeds) / 4
     return sum(means) / len(means), math.sqrt(sum(max(e, least) for e in errors)) / len(errors)
 
 
@@ -166,10 +171,10 @@ def climb(work):
             more = [100 + (g * (SHORT + LONG) + SHORT + i) % 500 for i in range(LONG)]
             again = lab.run([best] + good, more, players + JUDGES, f"g{g}b")
             # Only the second test decides: the first one picked the lucky ones.
-            tests = [(r, gain(again, name_of(r), mine, more), gain(again, name_of(r), mine, more, 1)) for r in good]
-            rows += [("again: " + name_of(r),) + a + o for r, a, o in tests]
+            tests = [(r,) + tuple(gain(again, name_of(r), mine, more, field) for field in (0, 1, 2)) for r in good]
+            rows += [("again: " + name_of(r),) + a + o + w for r, a, o, w in tests]
             # Three tries at 2.4 errors are about as strict as one at 2.
-            passed = [(a[0], i) for i, (r, a, o) in enumerate(tests) if a[0] > 2.4 * a[1] and o[0] > -2 * o[1]]
+            passed = [(a[0], i) for i, (r, a, o, w) in enumerate(tests) if a[0] > 2.4 * a[1] and o[0] >= -2 * o[1] and w[0] >= -2 * w[1]]
             if passed:
                 winner = tests[max(passed)[1]][0]
         s["tried"] = [] if winner else s["tried"] + [name_of(r) for r in picked]
@@ -179,7 +184,7 @@ def climb(work):
         lab.clear(g)
         print(f"generation {g}: {'kept ' + name_of(winner) if winner else 'no change'}", flush=True)
         for row in rows:
-            print("   " + row[0].ljust(50) + "  ".join(f"{100 * x:+.2f}" for x in row[1:]), flush=True)
+            print("   " + row[0].ljust(50) + "  ".join(f"{x:+.3f}" for x in row[1:]), flush=True)
 
 
 def confirm(work):
@@ -187,9 +192,9 @@ def confirm(work):
     seeds = list(range(700, 710))
     best, first = lab.state["best"], FIRST
     results = lab.run([best, first], seeds, FINAL_PLAYERS, f"final{lab.state['generation']}")
-    for field, what in ((0, "wins against skilled players"), (1, "wins against ordinary players")):
+    for field, what in ((0, "hits a minute on skilled players who move"), (1, "hits a minute on ordinary players who move"), (2, "share of fights won against skilled players who move")):
         m, e = gain(results, name_of(best), name_of(first), seeds, field)
-        print(f"{name_of(best)} against {name_of(first)}, {what}: {100 * m:+.2f} points +- {100 * e:.2f}")
+        print(f"{name_of(best)} against {name_of(first)}, {what}: {m:+.4f} +- {e:.4f}")
 
 
 def report(work):
@@ -197,7 +202,7 @@ def report(work):
     for step in lab.state["climb"]:
         print(f"generation {step['generation']} from {step['best']}: {'kept ' + step['winner'] if step['winner'] else 'no change'}")
         for row in step["rows"]:
-            print("   " + row[0].ljust(50) + "  ".join(f"{100 * x:+.2f}" for x in row[1:]))
+            print("   " + row[0].ljust(50) + "  ".join(f"{x:+.3f}" for x in row[1:]))
     print("best now:", name_of(lab.state["best"]))
 
 

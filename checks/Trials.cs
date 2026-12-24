@@ -87,16 +87,29 @@ static class Trials
     {
         internal int[] Hits;internal float[] Minutes;internal int[] Wins;
         internal double[] Share;
+        internal bool[] Stops;
         internal double Rate=>Hits.Sum()/(double)Minutes.Sum(m=>(double)m);
         internal double Error
         {
-            get{double rate=Rate;return Math.Sqrt(Hits.Zip(Minutes,(h,m)=>Math.Pow(h-rate*m,2)).Sum())/Minutes.Sum(m=>(double)m);}
+            get=>Off(Hits,Minutes);
+        }
+        static double Off(int[] hits,float[] minutes)
+        {
+            double rate=hits.Sum()/(double)minutes.Sum(m=>(double)m);return Math.Sqrt(hits.Zip(minutes,(h,m)=>Math.Pow(h-rate*m,2)).Sum())/minutes.Sum(m=>(double)m);
+        }
+        /// <summary>The players who keep moving, or those who stop at some moment. A boss beats most of the second kind, so one number for both says little.</summary>
+        internal object Part(bool stops)
+        {
+            var rows=Enumerable.Range(0,Hits.Length).Where(k=>Stops[k]==stops).ToArray();
+            if(rows.Length==0)return null;
+            var hits=rows.Select(k=>Hits[k]).ToArray();var minutes=rows.Select(k=>Minutes[k]).ToArray();
+            return new{Players=rows.Length,Wins=Math.Round(rows.Sum(k=>Wins[k])/(3.0*rows.Length),5),Rate=Math.Round(hits.Sum()/(double)minutes.Sum(m=>(double)m),4),Error=Math.Round(Off(hits,minutes),4)};
         }
     }
     static Score Judge(BossSchool.Pupil pupil,Func<Brain> make,Settings s,bool skilled,bool random=false,bool asleep=false)
     {
         FoeMind.Heat=s.PlayHeat;
-        var score=new Score{Hits=new int[s.Judges],Minutes=new float[s.Judges],Wins=new int[s.Judges]};
+        var score=new Score{Hits=new int[s.Judges],Minutes=new float[s.Judges],Wins=new int[s.Judges],Stops=Enumerable.Range(0,s.Judges).Select(k=>new BossSpar(s.JudgesFrom+k,skill:skilled?1:0).Stops).ToArray()};
         var picks=new long[pupil.Plan.Outputs];
         Parallel.For(0,s.Judges,k=>{
             int seed=s.JudgesFrom+k;
@@ -147,7 +160,7 @@ static class Trials
         return NetSchool.Open(file);
     }
     static object Page(string name,Score s,bool each=false)=>new{Name=name,Rate=Math.Round(s.Rate,4),Error=Math.Round(s.Error,4),
-        Wins=Math.Round(s.Wins.Sum()/(3.0*s.Wins.Length),4),Share=s.Share.Select(x=>Math.Round(x,3)),
+        Wins=Math.Round(s.Wins.Sum()/(3.0*s.Wins.Length),4),Share=s.Share.Select(x=>Math.Round(x,3)),Moving=s.Part(false),Stopping=s.Part(true),
         Hits=each?s.Hits:null,Minutes=each?s.Minutes.Select(m=>Math.Round(m,3)):null};
 
     internal static void Run(string file)
