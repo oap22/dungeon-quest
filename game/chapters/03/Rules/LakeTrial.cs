@@ -19,6 +19,11 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
     /// <summary>Half the width of a line of spikes, and the size of the ice that comes out of one footstep.</summary>
     internal const float LineWide=11,StepWide=15,HoleWide=40;
     internal const int MostHoles=5;
+    /// <summary>Half the width of the ground that a sliding hand takes, how far it goes on behind the traveller, and how wide it curls.</summary>
+    internal const float SlideWide=20;
+    const float SlideOn=72,CurlWide=64;
+    /// <summary>After a slide her arm always lies open, also over the broken ice, where a reach alone gives no opening.</summary>
+    internal const float SlidSeconds=2.8f;
     /// <summary>After so much harm in one opening she pulls away. A fast weapon needs as many openings as a slow one.</summary>
     const float MostWounds=7;
     /// <summary>A fire at a stone keeps this much ground warm.</summary>
@@ -26,7 +31,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
     /// <summary>The three places where she stands.</summary>
     internal static readonly Vector2[] Places={new(150,92),LakeIce.Stand,new(330,92)};
 
-    internal enum Turn { Wake, Rest, Reach, Spikes, Wind, Two, Trail, Stay, Mend, Air, Change, Look, Quiet }
+    internal enum Turn { Wake, Rest, Reach, Spikes, Wind, Two, Trail, Stay, Mend, Air, Slide, Change, Look, Quiet }
     internal Turn Now {get;private set;}
     /// <summary>Seconds until the end of this turn.</summary>
     internal float Time {get;private set;}
@@ -46,9 +51,37 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
         internal FoeMind.Move Lead,Hold,Gap;
         internal bool Shown=>Seek<=0;
         internal bool Down=>Shown && Time<=0;
+        internal bool Hit;
         internal float Progress=>Shown?1-Math.Max(0,Time)/Length:0;
     }
     internal readonly List<Blow> Blows=new();
+    /// <summary>The hand did not lift after a miss. It slides on under the ice, and the real hand comes after it on the same way.</summary>
+    internal sealed class Slip
+    {
+        /// <summary>The way of the hand, from the place of the miss.</summary>
+        internal Vector2[] Path;
+        internal Blow From;
+        internal bool Curls;
+        internal float Seek=SeekSeconds,Time,Length;
+        internal FoeMind.Move After,Hold;
+        internal bool Shown=>Seek<=0;
+        internal bool Down=>Shown && Time<=0;
+        internal float Progress=>Shown?1-Math.Max(0,Time)/Length:0;
+        /// <summary>The place so far along the way, from 0 to 1.</summary>
+        internal Vector2 Along(float part)
+        {
+            float all=0;
+            for(int i=1;i<Path.Length;i++)all+=Vector2.Distance(Path[i-1],Path[i]);
+            float left=all*Math.Clamp(part,0,1);
+            for(int i=1;i<Path.Length;i++){
+                float one=Vector2.Distance(Path[i-1],Path[i]);
+                if(left<=one && one>0)return Vector2.Lerp(Path[i-1],Path[i],left/one);
+                left-=one;
+            }
+            return Path[^1];
+        }
+    }
+    internal Slip Slide {get;private set;}
     /// <summary>One line of spikes, from her to the edge of the lake.</summary>
     internal sealed class Line
     {
@@ -70,6 +103,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
     internal sealed class Hole
     {
         internal Vector2 At;
+        internal Blow From;
         /// <summary>0 is open and 1 is closed again.</summary>
         internal float Mend;
     }
@@ -103,11 +137,13 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
     readonly BlowBook blows=new();
 
     // ---- The mind
-    internal const int HeadTurn=0,HeadLead=1,HeadGap=2,HeadPlace=3,HeadPause=4,HeadHold=5;
+    internal const int HeadTurn=0,HeadLead=1,HeadGap=2,HeadPlace=3,HeadPause=4,HeadHold=5,HeadAfter=6;
     /// <summary>Turn: all five, of which each part allows some. Lead: at the feet, a step to the west, a step to the east, or a step ahead.
     /// Gap: how soon the next blow of the same turn begins. Place: where she stands, near the traveller or far away.
-    /// Pause: how long she waits. Hold: how long the blow hangs over ground that is already marked. Some people step back too soon.</summary>
-    internal static readonly MindPlan Plan=new("Ylvara","ylvara",12,("Turn",5),("Lead",4),("Gap",3),("Place",3),("Pause",3),("Hold",3));
+    /// Pause: how long she waits. Hold: how long the blow hangs over ground that is already marked. Some people step back too soon.
+    /// After: when the last hand of a turn has missed, it rests, or it slides on straight through the traveller, or it curls and crosses their way.
+    /// Whoever runs on is caught by the first, and whoever turns aside by the second.</summary>
+    internal static readonly MindPlan Plan=new("Ylvara","ylvara",12,("Turn",5),("Lead",4),("Gap",3),("Place",3),("Pause",3),("Hold",3),("After",3));
     static readonly string[] turns={"Reach","Ice Spikes","White Wind","Two Hands","Own Steps"};
     static readonly int[][] offers={new[]{0,1},new[]{0,2,1},new[]{3,4}};
     public FoeMind Mind {get;private set;}
@@ -129,16 +165,20 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
         foreach(var one in Blows)if(one.Shown && !one.Down)yield return new(one,p=>LakeIce.Struck(p,one.At),one.Time);
         foreach(var one in Lines)if(!one.Down)yield return new(one,p=>Spiked(one,p),one.Time);
         foreach(var one in Trail)if(!one.Down)yield return new(one,p=>Frosted(one,p),one.Time);
+        if(Slide is {Shown:true,Down:false} slide)yield return new(slide,p=>Raked(slide,p),slide.Time);
         if(Gale is >0 and var gale)yield return new(Lit,Blown,gale);
     }
-    internal static bool Spiked(Line one,Vector2 p)
+    internal static bool Spiked(Line one,Vector2 p)=>Near(one.Path,p,LineWide);
+    static bool Near(Vector2[] path,Vector2 p,float wide)
     {
-        for(int i=1;i<one.Path.Length;i++){
-            var a=one.Path[i-1];var line=one.Path[i]-a;
-            if(Vector2.Distance(p,a+line*Math.Clamp(Vector2.Dot(p-a,line)/line.LengthSquared(),0,1))<LineWide)return true;
+        for(int i=1;i<path.Length;i++){
+            var a=path[i-1];var line=path[i]-a;
+            if(Vector2.Distance(p,a+line*Math.Clamp(Vector2.Dot(p-a,line)/line.LengthSquared(),0,1))<wide)return true;
         }
         return false;
     }
+    /// <summary>The ground of a sliding hand. Broken ice shows nothing, so the hand can't come up there.</summary>
+    internal bool Raked(Slip one,Vector2 p)=>p.Y>LakeIce.Shore && Near(one.Path,p,SlideWide) && !Holes.Exists(h=>Broken(h,p));
     internal static bool Frosted(Step one,Vector2 p){var d=p-one.At;d.Y/=.7f;return d.Length()<StepWide;}
     /// <summary>Where the wind comes from. She is there before it blows, and the shelter does not move.</summary>
     internal Vector2 Source=>goal;
@@ -217,7 +257,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
         // She has learned that people drink when she rests. The warnings stay as long as before.
         if(hero.Hearts>hearts+.9f && Now==Turn.Rest && MathF.Abs(Mind.Knows(Habit.Heals))>.2f)Time=Math.Min(Time,.1f);
         hearts=hero.Hearts;
-        StepBlows(hero,dt);StepLines(hero,dt);StepTrail(hero,dt);StepGale(hero,dt);
+        StepBlows(hero,dt);StepLines(hero,dt);StepTrail(hero,dt);StepSlide(hero,dt);StepGale(hero,dt);
         switch(Now){
             case Turn.Wake or Turn.Rest:
                 if(Time<=0)Choose();
@@ -228,6 +268,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
                 if(Time<=0){Holes.Clear();Begin(Turn.Rest,.3f);}
                 break;
             case Turn.Reach or Turn.Two:Reach(dt);break;
+            case Turn.Slide:break;
             case Turn.Spikes:Spikes(dt);break;
             case Turn.Trail:Follow(dt);break;
             case Turn.Mend:
@@ -235,7 +276,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
                 if(Time<=0){Holes.Clear();Shut();EndTurn();}
                 break;
             case Turn.Stay or Turn.Air:
-                if(Time<=0){Shut();Blows.Clear();EndTurn();}
+                if(Time<=0){Shut();Blows.Clear();Slide=null;EndTurn();}
                 break;
         }
     }
@@ -274,7 +315,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
         flesh.Life=Math.Max(flesh.Life,floors[Part]);
         // The next part begins when nothing is on its way.
         if(flesh.Life<=floors[Part] && Now is Turn.Rest or Turn.Stay or Turn.Mend && !Threats().Any()){
-            Shut();Blows.Clear();turn=null;
+            Shut();Blows.Clear();Slide=null;turn=null;
             Enter(Part+1);
             goal=LakeIce.Stand;
             Begin(Turn.Change,Part==3?2.4f:1.6f);
@@ -353,7 +394,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
             left--;
             next=SeekSeconds+GapTime(one.Gap);
         }
-        if(left>0 || Blows.Exists(b=>!b.Down))return;
+        if(left>0 || Blows.Exists(b=>!b.Down) || GoesOn())return;
         if(Part==1){
             // Her arm stays on the ice.
             var arm=Blows[^1];
@@ -366,6 +407,60 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
             Begin(Turn.Air,Math.Max(AirSeconds,far/StreetRun.Speed+1.8f));
         }else if(Holes.Count>=MostHoles)Mending();
         else{Blows.Clear();EndTurn();}
+    }
+    /// <summary>The last hand has missed. It may slide on. There is never a third blow.</summary>
+    bool GoesOn()
+    {
+        var last=Blows[^1];
+        if(last.Hit || Battle.Unseen)return false;
+        // A hand that lies far away or under the traveller has no way through them.
+        var straight=Way(last.At,false);var curl=Way(last.At,true);
+        bool Room(Vector2[] way)=>way!=null && Near(way,World.Hero.Feet,SlideWide) && !Holes.Exists(h=>h.From!=last && Broken(h,World.Hero.Feet));
+        if(!Room(straight) && !Room(curl))return false;
+        var after=Mind.Choose(HeadAfter,i=>i==0 || Room(i==1?straight:curl));
+        if(after.Pick==0){Mind.Result(after,0);return false;}
+        Slide=new(){From=last,Curls=after.Pick==2,After=after,Hold=Mind.Choose(HeadHold),Path=after.Pick==2?curl:straight};
+        Slide.Time=Slide.Length=(Part==3?LateBeat:Beat)*Haste+Slide.Hold.Pick*HoldStep;
+        Blows.RemoveAll(b=>b!=last);
+        // The hand is still under the ice there. It breaks through at the end of its way.
+        Holes.RemoveAll(h=>h.From==last);
+        Begin(Turn.Slide,0);
+        return true;
+    }
+    /// <summary>From the place of the miss through the traveller: straight on, or first to one side and then across.</summary>
+    Vector2[] Way(Vector2 from,bool curls)
+    {
+        var feet=Eye;
+        var gap=feet-from;
+        if(gap.Length() is <12 or >150)return null;
+        var on=Unit(gap);
+        if(!curls)return new[]{from,Inside(feet),Inside(feet+on*SlideOn)};
+        // The curl begins on the side with more ice, so that it has room.
+        var side=new Vector2(-on.Y,on.X);
+        if(Vector2.Distance(feet+side*CurlWide,Inside(feet+side*CurlWide))>Vector2.Distance(feet-side*CurlWide,Inside(feet-side*CurlWide)))side=-side;
+        return new[]{from,Inside(from+side*CurlWide*.8f+gap*.25f),Inside(feet+side*CurlWide*.75f),Inside(feet),Inside(feet-side*CurlWide)};
+    }
+    static Vector2 Inside(Vector2 p)=>new(Math.Clamp(p.X,Arena.Left+8,Arena.Right-8),Math.Clamp(p.Y,LakeIce.Shore+10,Arena.Bottom-4));
+    void StepSlide(StreetRun hero,float dt)
+    {
+        if(Slide is not {} one)return;
+        if(!one.Shown){
+            one.Seek-=dt;
+            if(Way(one.From.At,one.Curls) is {} way)one.Path=way;
+            return;
+        }
+        bool down=one.Down;
+        one.Time-=dt;
+        if(down || !one.Down)return;
+        bool hit=Raked(one,hero.Feet);
+        if(hit){Hit(hero.Feet-new Vector2(0,20));harmed=true;}
+        Mind.Result(one.After,hit?1:0);Mind.Result(one.Hold,hit?1:0);
+        // She reached too far. Now the arm lies there.
+        if(Part==3){Bare(Heart);Begin(Turn.Air,Math.Max(AirSeconds,Vector2.Distance(hero.Feet,Heart)/StreetRun.Speed+1.8f));return;}
+        var end=one.Path[^1];
+        if(Part==2 && Holes.Count<MostHoles && !Holes.Exists(h=>Vector2.Distance(h.At,end)<HoleWide))Holes.Add(new(){At=end});
+        Bare(end);
+        Begin(Turn.Stay,Math.Max(Part==2?SlidSeconds:StaySeconds,Vector2.Distance(hero.Feet,end)/StreetRun.Speed+1.8f));
     }
     /// <summary>She never strikes from ice that shows nothing.</summary>
     Vector2 Mark(Blow one)
@@ -391,13 +486,13 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
             bool down=one.Down;
             one.Time-=dt;
             if(down || !one.Down)continue;
-            bool hit=LakeIce.Struck(hero.Feet,one.At);
+            bool hit=one.Hit=LakeIce.Struck(hero.Feet,one.At);
             if(hit){Hit(one.At-new Vector2(0,20));harmed=true;}
             Mind.Note(Habit.StepSide,Math.Clamp((hero.Feet.X-one.At.X)/40,-1,1));
             Mind.Result(one.Lead,hit?1:0);Mind.Result(one.Hold,hit?1:0);Mind.Result(one.Gap,hit?1:0);
-            if(Part==2 && Holes.Count<MostHoles)Holes.Add(new(){At=one.At});
+            if(Part==2 && Holes.Count<MostHoles)Holes.Add(new(){At=one.At,From=one});
         }
-        if(Now is not (Turn.Reach or Turn.Two or Turn.Stay or Turn.Air))Blows.RemoveAll(b=>b.Time<-.4f);
+        if(Now is not (Turn.Reach or Turn.Two or Turn.Slide or Turn.Stay or Turn.Air))Blows.RemoveAll(b=>b.Time<-.4f);
     }
 
     // ---- The spikes
@@ -515,7 +610,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
     void Finish()
     {
         Shut();
-        Blows.Clear();Lines.Clear();Trail.Clear();Gale=null;left=0;
+        Blows.Clear();Slide=null;Lines.Clear();Trail.Clear();Gale=null;left=0;
         flesh.Life=.1f;
         turn=pause=place=null;
         // Nothing is there. The reflection stays for one more second.
