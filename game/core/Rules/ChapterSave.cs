@@ -137,6 +137,7 @@ public sealed partial class Visit
         v.ValidateChronicle();
         v.ValidateNight();
         v.ValidateNights();
+        v.ValidateBlessings();
         v.ValidateDepths();
         v.RestHero();
         if(v.Chamber!=null)v.EnterHall();

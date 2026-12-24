@@ -189,8 +189,9 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         if(foe.Life<=0 || knight && (Opening>0 || Healing))return;
         if(shaken[index]>0){shaken[index]-=dt;return;}
         if(foe.Attack<=0){
+            if(Battle.Unseen)return;
             // A stone in the way stops an arrow and a charge. Walk around it first.
-            if(delta.Length()<(ranged?210:knight?60:85)*World.Hero.Sight(World.Gear) && World.ClearWay(foe.Enemy,World.Hero.Feet)){
+            if(delta.Length()<(ranged?210:knight?60:85)*World.Hero.Sight(World.Gear) && World.ClearWay(foe.Enemy,World.Hero.Feet) && Battle.Starts(foe)){
                 directions[index]=dir;
                 foe.Attack=2.4f;
             }else{

@@ -68,7 +68,17 @@ public partial class Room
                 y-=since<.5f?3:since<.8f?1:0;
             }
             Heart(x,y,Math.Clamp(shownHearts-i,0,1),age<HurtFlash?Math.Clamp(hurtFrom-i,0,1):0);
+            KeptPart(x,y,i);
         }
+    }
+    /// <summary>Kept Memory: the health that can still come back shows pale, and blinks near the end.</summary>
+    void KeptPart(int x,int y,int index)
+    {
+        var gifts=visit.Hero.Gifts;
+        if(gifts.Wound<=0 || gifts.WoundTime<.8f && clock%.2f>=.1f)return;
+        int from=(int)(Math.Clamp(visit.Hero.Hearts-index,0,1)*11),to=(int)MathF.Ceiling(Math.Clamp(visit.Hero.Hearts+gifts.Wound-index,0,1)*11);
+        for(int row=0;row<heart.Length;row++)for(int j=from;j<to;j++)
+            if(heart[row][j] is not ('.' or 'k'))frame.Tint(x+j,y+row,Canvas.Ink("ffe9b8"),.75f);
     }
 
     static readonly string[] heart={

@@ -17,7 +17,7 @@ public sealed partial class Encounter
     bool Exposed(Foe foe)=>foe.Life>0 && !foe.Walked && !foe.Below && (SignatureAllowed==null || SignatureAllowed(foe));
     bool Lunged(Foe foe)=>foe.Life>0 && !foe.Walked && LungeOnly?.Invoke(foe)==true;
     /// <summary>Someone is near who cannot be seen.</summary>
-    internal bool Unseen(Vector2 feet)=>Array.Exists(Foes,f=>f.Below && Lunged(f) && Vector2.Distance(f.Enemy,feet)<130);
+    internal bool Lurks(Vector2 feet)=>Array.Exists(Foes,f=>f.Below && Lunged(f) && Vector2.Distance(f.Enemy,feet)<130);
     static float Tempered(StreetRun hero)=>1+.15f*Math.Clamp(hero.Upgrade,0,3);
 
     internal const float WhipTip=58,WhipClose=34;
@@ -73,8 +73,10 @@ public sealed partial class Encounter
     }
     void Wound(Foe foe,float damage)
     {
-        foe.Life=Math.Max(LifeFloor?.Invoke(foe)??0,foe.Life-damage);
+        float before=foe.Life;
+        foe.Life=Math.Max(LifeFloor?.Invoke(foe)??0,before-damage);
         foe.Flash=.16f;
+        if(before>0 && foe.Life<=0)Fell();
     }
 
     // A foe with a whole word on it stops fighting and leaves. While it walks, the fight's own rules see it as gone.
@@ -160,6 +162,7 @@ public sealed partial class Encounter
                 if(Exposed(foe) && Vector2.Distance(foe.Enemy,ember.At)<EmberReach){
                     foe.Burnt=true;
                     foe.Life=Math.Max(LifeFloor?.Invoke(foe)??0,foe.Life-.5f*dt);
+                    if(foe.Life<=0)Fell();
                 }
         }
         Embers.RemoveAll(e=>e.Left<=0);
@@ -209,10 +212,10 @@ public sealed partial class Encounter
             Wound(foe,echo.Damage);
             foe.Recoil=Vector2.Zero;
         }
-        if(Vector2.Distance(hero.Feet,echo.At)>EchoSelf || Impact>0 || hero.Hearts<=0)return;
+        if(Vector2.Distance(hero.Feet,echo.At)>EchoSelf || Impact>0 || hero.Hearts<=0 || hero.Gifts.Grace>0 || hero.Gifts.BreakIce())return;
         float angle=echo.Facing*MathF.PI/4;
         Blocked=false;
         Impact=ProtectionSeconds;
-        hero.ReceiveBlow(new Vector2(MathF.Cos(angle),MathF.Sin(angle))*24,false,.5f);
+        hero.ReceiveBlow(new Vector2(MathF.Cos(angle),MathF.Sin(angle))*24,false,hero.Gifts.Absorb(.5f));
     }
 }
