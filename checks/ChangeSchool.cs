@@ -3,12 +3,12 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 
-/// <summary>Does a boss learn somebody new? Each opponent fights it five times, and then somebody else fights it five times with the same memory.
+/// <summary>Does a boss learn somebody new? Each opponent fights it QUEST_BEFORE times (five without it), and then somebody else fights it five times with the same memory.
 /// QUEST_CHANGE is the number of opponents, QUEST_MODEL a model of the practice room (without it the net of the story),
 /// QUEST_FADE the fade in percent, QUEST_FIRST the first opponent and QUEST_OUT a file for the hits and seconds of every fight.</summary>
 static class ChangeSchool
 {
-    const int Fights=10,Change=5;
+    static readonly int Change=int.TryParse(Environment.GetEnvironmentVariable("QUEST_BEFORE"),out int before)?Math.Max(2,before):5,Fights=Change+5;
     internal static void Run(int people)
     {
         var pupil=BossSchool.Pick();
@@ -35,8 +35,8 @@ static class ChangeSchool
             // Adding 0.0 turns -0 into 0.
             Console.WriteLine($"  {name}: {ra:F2} and {rb:F2}, {Math.Round(rb/ra*100-100,1)+0.0:+0.0;-0.0;0.0} % +- {error:P1}");
         }
-        Row("the same opponent, fights 2 to 5",1,Change);
-        Row("somebody new, fights 6 to 10",Change,Fights);
+        Row($"the same opponent, fights 2 to {Change}",1,Change);
+        Row($"somebody new, fights {Change+1} to {Fights}",Change,Fights);
         if(Environment.GetEnvironmentVariable("QUEST_OUT") is {Length:>0} file)
             File.WriteAllLines(file,new[]{("none",none),("own",own)}.SelectMany(arm=>arm.Item2.SelectMany((b,k)=>b.Select((x,n)=>FormattableString.Invariant($"{arm.Item1},{k},{n},{x.Hits},{x.Seconds:F2},{(x.Won?1:0)}")))));
     }

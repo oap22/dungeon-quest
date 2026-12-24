@@ -46,7 +46,7 @@ Recurrent, attention and council remember how each attack ended. Recurrent and a
 
 ## Does it learn somebody new?
 
-`QUEST_CHANGE=400 QUEST_BOSS=varkun dotnet run -c Release --project checks` lets each opponent fight five times, and then somebody else fights five times against the same memory. It prints the hits a minute without and with lessons, for the same opponents. `QUEST_MODEL=dense-24` takes a model of the practice room in place of the net of the story, `QUEST_FADE=98` another fade, `QUEST_FIRST` other opponents, and `QUEST_OUT` names a file for every fight.
+`QUEST_CHANGE=400 QUEST_BOSS=varkun dotnet run -c Release --project checks` lets each opponent fight five times, and then somebody else fights five times against the same memory. It prints the hits a minute without and with lessons, for the same opponents. `QUEST_MODEL=dense-24` takes a model of the practice room in place of the net of the story, `QUEST_FADE=98` another fade, `QUEST_BEFORE=20` more fights before the change, `QUEST_FIRST` other opponents, and `QUEST_OUT` names a file for every fight.
 
 ## Many runs at once
 
