@@ -40,6 +40,7 @@ if(Environment.GetEnvironmentVariable("QUEST_BOUTS") is {Length:>0} only){if(onl
 if(Environment.GetEnvironmentVariable("QUEST_START") is {Length:>0} save){
     switch(Environment.GetEnvironmentVariable("QUEST_BOSS")){
         case "aldren":MillChecks.WriteStart(save);break;
+        case "road":FocusChecks.WriteStart(save);break;
         case "varkun":BossFair.WriteStart(VarkunChecks.Caldera(),save);break;
         case "nerath":BossFair.WriteStart(NerathChecks.Deep(),save);break;
         case "azhar":BossFair.WriteStart(AzharChecks.Tomb(),save);break;
@@ -70,7 +71,7 @@ if(parts<1 || part<1 || part>parts)throw new ArgumentException("QUEST_PART is a 
 var groups=new Action[]{
     WeaponChecks.Run,SceneryChecks.Run,CampaignSaveChecks.Run,SecretChecks.Run,()=>BoutChecks.Run(),
     ToadChecks.Run,WealdChecks.Run,WitChecks.Run,HordeChecks.Run,MillChecks.Run,
-    MillRoadChecks.Run,AldrenChecks.Run,ThirdChecks.Run,HallChecks.Run,BlessingChecks.Run,
+    MillRoadChecks.Run,FocusChecks.Run,AldrenChecks.Run,ThirdChecks.Run,HallChecks.Run,BlessingChecks.Run,
     GiftChecks.Run,HollowChecks.Run,VarkunChecks.Run,NerathChecks.Run,AzharChecks.Run,
     YlvaraChecks.Run,CaelanChecks.Run,AurenChecks.Run,BrainChecks.Run,DesignChecks.Run,
     PracticeChecks.Run,VillageChecks.Run,BelowChecks.Run,CopyChecks.Run,PeaksChecks.Run,

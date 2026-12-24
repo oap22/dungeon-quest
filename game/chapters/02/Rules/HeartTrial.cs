@@ -115,7 +115,7 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
     {
         var hero=World.Hero;
         var feet=hero.Feet;
-        float angle=hero.Facing*MathF.PI/4;
+        float angle=hero.Walks*MathF.PI/4;
         return new[]{(feet.X-240)/200,(feet.Y-170)/90,hero.Hearts/hero.MaxHearts*2-1,Part-2,Late?1:-1,Lights.Count(l=>!l.Gone)-2,
             hero.Moving?MathF.Cos(angle):0,hero.Moving?MathF.Sin(angle):0,Math.Clamp(since,0,4)/2-1,last/2.5f-1,
             Math.Min(1,HeartRing.Anvils.Min(a=>Vector2.Distance(a,feet))/60-1),hero.GuardHeld?1:-1};

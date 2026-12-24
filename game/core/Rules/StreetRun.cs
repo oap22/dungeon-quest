@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-public sealed class StreetRun
+public sealed partial class StreetRun
 {
     public Encounter Fight { get; private set; }
     public static StreetRun Dungeon() => new() { Fight = Encounter.Vault(), Feet = Encounter.Entrance };
@@ -416,10 +416,9 @@ public sealed class StreetRun
         Feet = feet;
         Moving = moving;
         Travel = travel;
-        GuardHeld = guard;
         heading = direction * Octant;
-        if (!Braced(gear)) Facing = direction;
-        AimGuard(aim, gear);
+        Hold(guard, aim, gear);
+        if (!Braced(gear) && Mark == null) Facing = direction;
         if (attack) Swing(gear);
         AdvancePose(dt, gear);
         if (queued && SwingTime == 0) Swing(gear);
@@ -428,6 +427,7 @@ public sealed class StreetRun
     internal void Rest(int direction)
     {
         CancelSwing();
+        DropMark();
         GuardHeld = Moving = false;
         BraceAmount = 0;
         Facing = direction;
@@ -468,7 +468,7 @@ public sealed class StreetRun
         if (held <= TapSeconds) return;
         Idle = 0;
         if (Fight?.PushTime > 0) return;
-        Move(braced ? dt * GuardSpeed : drawingBow ? dt * .62f : dt);
+        Move(braced ? dt * GuardSpeed : drawingBow ? dt * .62f : Mark != null ? dt * FocusSpeed : dt);
     }
 
     public void AimGuard(Vector2 stick, Inventory gear)
@@ -491,7 +491,7 @@ public sealed class StreetRun
         heading = held == 0 || arc > 3.5f * Octant
             ? target : Turn(heading, target, TurnRadiansPerSecond * dt);
         // Keep travel independent of guard, swing and reflection direction.
-        if (braced) return;
+        if (braced || Mark != null) return;
         poseAngle = held == 0 ? target : Turn(poseAngle, target, TurnRadiansPerSecond * dt);
         float octant = poseAngle / Octant;
         if (held == 0 || Math.Abs(Math.IEEERemainder(octant - Facing, 8)) > 0.58)

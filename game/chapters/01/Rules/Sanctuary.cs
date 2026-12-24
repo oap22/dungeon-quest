@@ -184,6 +184,8 @@ internal sealed class Sanctuary:IBossFight
         for(int i=0;i<6;i++)arms[i]=new Foe{Life=defeated?0:i<2?.5f:HandLife,Enemy=Poise(i),Below=true};
         room.Foes=arms;
         room.SignatureAllowed=foe=>Vulnerable && !foe.Below;
+        // A hand is marked while it fights, also before it can be hit. The four that hold the door are not.
+        room.Markable=foe=>!foe.Below || !Ending && Phase is not (Move.Wait or Move.Quiet or Move.Hold) && Fights(Array.IndexOf(arms,foe));
         // No weapon takes more than one life in one opening.
         room.LifeFloor=foe=>foe==arms[Fighter] && Fighter>1 && Phase!=Move.Hold?Math.Max(0,torn-1):0;
         room.Boundary=Ground;

@@ -135,8 +135,7 @@ public sealed partial class Visit
         }
         if(use && AtLift){Mill.Lift();Transfer(Map,Feet,Facing);return;}
         if(use && NearSpring)Progress.Spring=true;
-        Hero.GuardHeld=guard;
-        Hero.AimGuard(aim,Gear);
+        Hero.Hold(guard,aim,Gear);
         if(attack)Hero.Swing(Gear);
         float whole=Hero.Hearts;
         if(Mill.Room==5){Hero.Step(input,false,dt,Gear);Mark("Aldren",whole);}
