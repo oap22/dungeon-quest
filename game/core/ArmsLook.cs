@@ -15,7 +15,7 @@ public partial class Room
     // Name weapons after either word to draw only those.
     void ArmsLook(string folder,bool film,string[] chosen)
     {
-        const int wide=136,tall=112,across=15;
+        const int wide=Outfit.Width,tall=144,across=15;
         var watch=new System.Diagnostics.Stopwatch();
         int drawn=0;
         cx=cy=0;
@@ -47,7 +47,7 @@ public partial class Room
                         watch.Stop();
                         drawn++;
                         DrawSignature();
-                        var cell=new Rect2I(200-wide/2,150-74,wide,tall);
+                        var cell=new Rect2I(200-wide/2,150-90,wide,tall);
                         page.BlitRect(frame,cell,film?new((shot%across*4+d%4)*wide,(shot/across*2+d/4)*tall):new(d*wide,shot*tall));
                         shot++;
                         if(!film)tick--; // Two moments may share one tick.

@@ -11,7 +11,7 @@ public partial class Room
             Oval(240,146,13,7,"2f1a2a");Oval(240,145,11,6,"c08138");Oval(240,144,8,4,"fbd37e");Oval(239,143,4,2,"fffbc3");
             frame.Glow(240,145,52,36,Canvas.Ink("ffd27a"),t.Light>0?.7f:.3f);
             if(t.Chant>0){
-                Box(167,Foot(235),146,7,"371d3e");Box(169,Foot(237),(int)(142*t.Chant/4.5f),3,"d285ea");
+                Box(167,Foot(259),146,7,"371d3e");Box(169,Foot(261),(int)(142*t.Chant/4.5f),3,"d285ea");
                 for(int j=0;j<8;j++)Diamond(175+j*18,228,"ffb777");
             }
             // Before the first aim the target still lies at the origin.

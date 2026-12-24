@@ -54,7 +54,7 @@ public partial class Room
                 int a=Arena.Left+(int)((j*47+clock*98)%504),b=Arena.Top+(int)((j*19+clock*41)%264);
                 if(!t.Warm(new(a,b)))Box(a,b,5,1,"ebffff");
             }
-            Box(169,Foot(236),142,5,"182139");Box(170,Foot(237),(int)(140*(1-progress)),3,"9cf0ff");
+            Box(169,Foot(259),142,5,"182139");Box(170,Foot(260),(int)(140*(1-progress)),3,"9cf0ff");
         }
     }
 }

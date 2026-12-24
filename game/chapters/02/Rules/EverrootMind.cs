@@ -12,7 +12,7 @@ internal sealed partial class EverrootMind
     // Sprout: west or east. Grasp: under the feet, a step west, a step east.
     static readonly int[] first={0,2,6,8,11};
     internal const int Withhold=3;
-    internal const int States=8,Traits=Habit.Count,Hidden=24,Choices=11;
+    internal const int States=8,Traits=8,Hidden=24,Choices=11;
     const float Heat=.07f;
     /// <summary>Lessons are kept apart for a traveller in the west and in the east half of the room.</summary>
     internal const int Cells=Choices*2;
@@ -65,7 +65,7 @@ internal sealed partial class EverrootMind
         x[0]=(feet.X-240)/120;x[1]=(feet.Y-145)/60;x[2]=(trial.SafeX-242.5f)/112.5f;
         x[3]=hero.Hearts/hero.MaxHearts*2-1;x[4]=trial.Phase-1;x[5]=trial.Late?1:-1;
         x[6]=Vector2.Distance(feet,new(240,77))/80-1;x[7]=hero.Moving?MathF.Cos(hero.Facing*MathF.PI/4):0;
-        habits.CopyTo(x,States);
+        Array.Copy(habits,0,x,States,Traits);
         return x;
     }
     internal Move Choose(Head head,Func<int,bool> allowed=null)
