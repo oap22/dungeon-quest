@@ -6,6 +6,7 @@ static partial class Bestiary
     const string Velvet="1c1236 33225c 533a86 7a5cb0 ab92d8",Bonewhite="7a6a70 b0a29c dcd2c2 f6f0e0 ffffff";
     static partial void Keep()
     {
+        Remembered();
         Add("King's Guard",96,92,14,VeilGuard);
         Add("Binder",104,92,14,Binder);
         for(int i=0;i<3;i++){

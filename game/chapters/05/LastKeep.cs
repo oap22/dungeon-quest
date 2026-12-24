@@ -11,6 +11,7 @@ public partial class Room
     partial void FifthDetails()
     {
         if(visit.Challenge is not RoyalTrial t)return;
+        if(staged!=null){staged();return;}
         bool depths=visit.Chamber.Y<=-7;
         if(t.Phase==2 && !t.Broken){
             Stamp("meadow",-180,-175);
