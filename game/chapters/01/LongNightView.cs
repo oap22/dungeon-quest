@@ -216,7 +216,7 @@ public partial class Room
         float breath=MathF.Sin(clock*1.3f)*1.4f;
         for(int pair=2;pair>=0;pair--)for(int d=-1;d<=1;d+=2){
             var b=bend[pair];float sway=breath+MathF.Sin(clock*.9f+pair*2+d);
-            Bone(0,false,new(x+d*(18+pair*8),dy-24+pair*8,5.8f),new(x+d*b.Ex,dy+b.Ey+sway,5.2f),new(x+d*b.Fx,dy+b.Fy+sway,4.4f));
+            AldrenLimb(0,pair*2+(d>0?1:0),2,new(x+d*(18+pair*8),dy-24+pair*8,5.8f),new(x+d*b.Ex,dy+b.Ey+sway,5.2f),new(x+d*b.Fx,dy+b.Fy+sway,4.4f));
         }
         frame.BlendRect(doorway,new Rect2I(0,0,180,130),new(150+dx,-40+dy));
         frame.BlitRect(Beyond(home),new Rect2I(0,0,wide,high),new(DoorLeft+dx,DoorTop+dy));
@@ -235,8 +235,7 @@ public partial class Room
         frame.Glow(x,y+16,74,24,Canvas.Ink(light),home?.42f:.24f);
         for(int pair=2;pair>=0;pair--)for(int d=-1;d<=1;d+=2){
             var b=bend[pair];float sway=breath+MathF.Sin(clock*.9f+pair*2+d);
-            Bone(0,false,new(x+d*b.Fx,dy+b.Fy+sway,4.4f),new(x+d*((b.Fx+b.Hx)/2+3),dy+(b.Fy+b.Hy)/2+sway*.5f,3.9f),new(x+d*(b.Hx+4),dy+b.Hy,3.2f));
-            Knuckle(0,x+d*b.Fx,dy+b.Fy+sway,5,4.6f);
+            AldrenLimb(0,pair*2+(d>0?1:0),0,new(x+d*b.Fx,dy+b.Fy+sway,4.4f),new(x+d*((b.Fx+b.Hx)/2+3),dy+(b.Fy+b.Hy)/2+sway*.5f,3.9f),new(x+d*(b.Hx+4),dy+b.Hy,3.2f));
             AldrenFingers(new(pair*2+(d>0?1:0),default,0,Grip.Hold),new(x+d*b.Hx,dy+b.Hy),new(-d,.1f),0);
         }
     }
