@@ -429,6 +429,7 @@ static class HallChecks
         // Every shape leaves the doors, the object and the drops free.
         foreach(string area in Visit.Layouts.Keys){
             var room=Side(area);
+            if(area=="mines/7"){room["Progress"]["Visited"].AsArray().Add(area);room["Progress"]["Opened"]=new JsonArray(area);}
             room["Progress"]["Clears"]=new JsonArray(area);
             var v=Open(room);
             if(v.Challenge is RiverTrial)ClearMaze(v);

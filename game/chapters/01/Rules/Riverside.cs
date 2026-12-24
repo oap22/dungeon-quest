@@ -35,6 +35,14 @@ public sealed partial class Visit
     internal static readonly Vector2 RiverChest=RiverPoint(2150)+new Vector2(-86,0);
     internal bool BesideChest=>!Progress.RiverChest && Vector2.Distance(Feet,RiverChest)<28;
 
+    /// <summary>Puts a traveller just south of one band. The other bands are gone.</summary>
+    internal void MeetBand(int bank)
+    {
+        Map=Place.Riverside;
+        Progress.BankClears=(1<<MillBands)-1 & ~(1<<bank);
+        Feet=RiverPoint(banks[bank]+96);
+        EnterRiver();
+    }
     readonly MillFolk[] bands=new MillFolk[MillBands];
     Foe[] moth;
     /// <summary>The band on this stretch of the mill road, or null.</summary>
@@ -64,6 +72,8 @@ public sealed partial class Visit
         encounter.Shot=null;
         encounter.Gallery=false;
         encounter.Pattern=null;
+        encounter.KindOf=null;
+        encounter.Movable=null;
         if(riverBank<0 || (Progress.BankClears & 1<<riverBank)!=0)return;
         int y=banks[riverBank];
         if(riverBank==MothBank){
@@ -84,6 +94,8 @@ public sealed partial class Visit
         var folk=bands[riverBank]??=Gather(encounter,riverBank,y);
         encounter.Foes=folk.Foes;
         encounter.Pattern=folk.Tick;
+        encounter.KindOf=foe=>Array.Find(folk.Band,r=>r.Body==foe)?.Kind ?? "";
+        encounter.Movable=_=>true;
     }
     MillFolk Gather(Encounter encounter,int bank,int y)
     {
@@ -126,7 +138,9 @@ public sealed partial class Visit
         Progress.Health=Hero.Hearts;
         Follow(1-MathF.Exp(-dt*9));
         if(Hero.Hearts<=0){
+            if(Practice!=null){Practice.Fell=true;return;}
             Progress.Deaths++;
+            HoldGrudge();
             LoseDrops();
             // A beaten band stays beaten. Only the one that won still waits.
             Hero.ChangeHealth(Hero.MaxHearts);

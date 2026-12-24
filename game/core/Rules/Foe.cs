@@ -19,11 +19,24 @@ public sealed class Foe
     public int Poison;
     public float PoisonTime;
     public float SlowTime;
+    /// <summary>The Cut Name: the attack used last, the one held back, and for how long.</summary>
+    internal string LastAttack = "", Cut = "";
+    internal float CutTime;
+    /// <summary>Time that the second of two beats still shows.</summary>
+    internal float BeatTime;
+    /// <summary>Letters that the sting has cut. A whole word sends an ordinary foe away.</summary>
+    internal int Letters;
+    /// <summary>It has stopped fighting and is leaving. It drops nothing.</summary>
+    internal bool Walked;
+    internal Vector2 Away;
+    internal float WalkTime;
+    /// <summary>The maul's fire touched it. It can't heal.</summary>
+    internal bool Burnt;
     /// <summary>Under the ground or out of the way. Nobody bumps into it.</summary>
     internal bool Below;
 
     internal bool Valid(int maxLife) =>
-        Encounter.Inside(Enemy) == Enemy && Recoil.LengthSquared() <= 257 &&
+        Encounter.Inside(Enemy) == Enemy && Recoil.LengthSquared() <= 48 * 48 + 1 &&
         Facing is >= 0 and < 8 && Life >= 0 && Life <= maxLife && Poison is >= 0 and <= 3 && PoisonTime is >= 0 and <= 1 && SlowTime is >= 0 and <= 3 &&
         Attack >= 0 && Attack <= Encounter.Windup + Encounter.Recovery &&
         Flash is >= 0 and <= .16f;

@@ -46,7 +46,7 @@ internal sealed class MaskSewer(float x,float y,float life):Fiend("Binder",x,y,l
     {
         Mask=Math.Max(0,Mask-dt);
         if(Body.Attack>0 || Awake<0)return;
-        Patient??=Horde.Pack.Where(f=>f is MaskedGuard && f.Fell).MinBy(f=>Vector2.Distance(f.Body.Enemy,Body.Enemy));
+        Patient??=Horde.Pack.Where(f=>f is MaskedGuard && f.Fell && !f.Body.Walked).MinBy(f=>Vector2.Distance(f.Body.Enemy,Body.Enemy));
         // A blow stops the needle, and it has to begin again.
         if(Body.Flash>0)Sewn=0;
         if(Patient==null || Vector2.Distance(Patient.Body.Enemy,Body.Enemy)>30)return;

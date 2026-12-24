@@ -69,7 +69,7 @@ public partial class Room
             if(f.Attack>1.65f){
                 var target=Visit.FloorPoint(f.Enemy+t.Aim[i]*24);
                 if(t.Copy=="starfall")target=visit.Feet;
-                else Ring(target,t.Copy!=""?Math.Max(36,WeaponCombat.For(t.Copy).Range):i==1?72:i==2?55:41,"d88959");
+                else Ring(target,t.Copy!=""?t.CopyReach:i==1?72:i==2?55:41,"d88959");
                 Stroke(x,y,(int)target.X,(int)target.Y,2,"ffb85e");
             }
             Knight(f,t.Aim[i],false,t.Copy!="" || i==3,t.Copy!=""?"241733":"933d54",i==0?visit.Chamber.Enemy:"Guard");

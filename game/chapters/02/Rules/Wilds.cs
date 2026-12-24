@@ -110,7 +110,7 @@ internal sealed class Wilds
         hearts=hero.Hearts;
         foreach(var one in Pack){
             var f=one.Body;
-            f.Below=one.Buried;
+            f.Below=one.Buried || f.Walked;
             f.Flash=Math.Max(0,f.Flash-dt);
             f.SlowTime=Math.Max(0,f.SlowTime-dt);
             float whole=f.Life;
@@ -120,12 +120,14 @@ internal sealed class Wilds
                 if(!begun){begun=true;world.Learn(Habit.Waits,-1);}
             }
             if(f.Life<=0){
-                if(!one.Fell && one.Kind=="Sporecap")Clouds.Add(new(f.Enemy,DeathCloud,2));
+                if(!one.Fell && one.Kind=="Sporecap" && !f.Walked)Clouds.Add(new(f.Enemy,DeathCloud,2));
                 if(!one.Fell && one.Pick!=null)one.Wit.Result(one.Pick,0);
                 one.Fell=true;
+                if(f.Walked)one.Aim=f.Away;
                 continue;
             }
             if(one.Daze>0){one.Daze-=dt;f.Attack=0;continue;}
+            if(battle.Unseen && f.Attack<=0)continue;
             float pace=dt*(f.SlowTime>0?.5f:1);
             one.Rest=Math.Max(0,one.Rest-pace);
             switch(one.Kind){
@@ -135,7 +137,8 @@ internal sealed class Wilds
                 default:Draw(one,hero,pace);break;
             }
         }
-        Spread();
+        // Held Breath stops the clock: nobody moves, not even aside.
+        if(dt>0)Spread();
         bool choking=false;
         foreach(var cloud in Clouds){
             cloud.Age+=dt;
@@ -192,7 +195,7 @@ internal sealed class Wilds
         var gap=hero.Feet-f.Enemy;
         float far=gap.Length();
         if(f.Attack<=0){
-            if(far>190)return;
+            if(far>190*hero.Sight(gear))return;
             one.Aim=Unit(gap);
             int turn=Array.IndexOf(Pack,one)%2==0?1:-1;
             var side=new Vector2(one.Aim.Y,-one.Aim.X)*turn;
@@ -203,7 +206,7 @@ internal sealed class Wilds
                 else if(!last && far>140)Walk(one,steer(f.Enemy,hero.Feet),dt*50);
                 return;
             }
-            if(one.Rest<=0 && far<104 && !Taken(one) && sight(f.Enemy,hero.Feet)){Begin(one,hero);return;}
+            if(one.Rest<=0 && far<104 && !Taken(one) && sight(f.Enemy,hero.Feet) && battle.Starts(f)){Begin(one,hero);return;}
             float shift=-14*world.HabitOf(Habit.Distance);
             var way=far>92+shift?steer(f.Enemy,hero.Feet):far<62+shift?-one.Aim:Vector2.Zero;
             Walk(one,Unit(way+side*(far>120?.35f:.9f)),dt*66);
@@ -212,7 +215,7 @@ internal sealed class Wilds
         float old=Count(one,dt);
         if(f.Attack>Locked){
             one.Target=hero.Feet;
-            one.Aim=Unit(Wit.Spot(one.Pick,f.Enemy,hero.Feet)-f.Enemy);
+            one.Aim=Unit(Wit.Spot(one.Pick,f.Enemy,battle.Seen(hero.Feet))-f.Enemy);
         }else if(one.Striking){
             Walk(one,one.Aim,dt*215);
             if(Vector2.Distance(hero.Feet,f.Enemy)<22){one.Wit.Result(one.Pick,1);Bite(one,hero,gear);f.Attack=Spent;}
@@ -260,8 +263,8 @@ internal sealed class Wilds
             one.Copy.Wake(hero.Feet);
             return;
         }
-        if(far>150)return;
-        if(far<18 && one.Rest<=0 && !Taken(one)){one.Target=f.Enemy;f.Attack=one.Lead;}
+        if(far>150*hero.Sight(gear))return;
+        if(far<18 && one.Rest<=0 && !Taken(one) && battle.Starts(f)){one.Target=f.Enemy;f.Attack=one.Lead;}
         else if(far>=14){
             // Under a hall it digs straight on, below hedges and walls.
             if(rise!=null)f.Enemy=Visit.FloorPoint(f.Enemy+one.Aim*dt*74);
@@ -284,7 +287,7 @@ internal sealed class Wilds
             float old=Count(one,dt);
             if(old>Strike && f.Attack<=Strike)Clouds.Add(new(step(f.Enemy,f.Enemy+Drift(one)),PuffCloud,2.4f,one));
             if(f.Attack<=0)one.Rest=1.1f;
-        }else if((far<50 || hears) && one.Rest<=0 && !Taken(one))Begin(one,hero);
+        }else if((far<50 || hears) && one.Rest<=0 && !Taken(one) && battle.Starts(f))Begin(one,hero);
         else if(far is <170 and >30)Walk(one,steer(f.Enemy,hero.Feet),dt*30);
     }
     /// <summary>Dust that is let out to one side lands a step away from the sleeper.</summary>
@@ -301,7 +304,7 @@ internal sealed class Wilds
         bool archer=one.Kind=="Archer";
         if(f.Attack<=0){
             one.Aim=Unit(gap);
-            if(far<(archer?230:178) && one.Rest<=0 && battle.Shot==null && shooter==null && !Taken(one) && sight(f.Enemy,hero.Feet)){
+            if(far<(archer?230:178) && one.Rest<=0 && battle.Shot==null && shooter==null && !Taken(one) && sight(f.Enemy,hero.Feet) && battle.Starts(f)){
                 Begin(one,hero);
                 // An archer that waits holds its arrow until the shield goes down, but not forever.
                 if(one.Pick.Late && archer)one.Hold=1.9f;
@@ -317,7 +320,7 @@ internal sealed class Wilds
         }
         if(one.Pick.Late && archer && one.Hold is >0 and <1.5f && !hero.GuardHeld)one.Hold=0;
         float old=Count(one,dt);
-        if(f.Attack>Locked || one.Hold>.3f && one.Pick.Late && archer)one.Aim=Unit(Wit.Spot(one.Pick,f.Enemy,hero.Feet)-f.Enemy);
+        if(f.Attack>Locked || one.Hold>.3f && one.Pick.Late && archer)one.Aim=Unit(Wit.Spot(one.Pick,f.Enemy,battle.Seen(hero.Feet))-f.Enemy);
         if(old>Strike && f.Attack<=Strike && battle.Shot==null){
             battle.Shot=new Bolt{Position=step(f.Enemy,f.Enemy+one.Aim*14),Direction=one.Aim};
             one.Target=hero.Feet;
@@ -370,5 +373,8 @@ internal sealed class WealdBand:RoadBand
             foe=>Battle.Strike(foe,visit.Hero,visit.Gear,Wilds.Unit(foe.Enemy-visit.Hero.Feet)));
         Battle.Pattern=Wilds.Tick;
         Battle.SignatureAllowed=Wilds.Reachable;
+        Battle.LungeOnly=foe=>!Wilds.Reachable(foe);
+        Battle.Movable=_=>true;
+        Battle.KindOf=foe=>Array.Find(wild,w=>w.Body==foe)?.Kind ?? "";
     }
 }

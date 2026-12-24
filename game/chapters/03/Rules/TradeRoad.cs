@@ -31,6 +31,7 @@ public sealed partial class Visit
     }
     static partial void RegisterThird()
     {
+        PracticeRoom.Teach("Mad Sailor","Tidebound","Eel","Siren","Mummy","Sand Wraith","Tall One","Scarab","Great Scarab","Burrower","Troll","Wisp");
         RegisterPatrols();
         country["crossroads"]=country["crossroads"] with {North="junction"};
         country.Add("junction",new(3,"Sevenfold Junction",West:"saltroad",East:"caravan",North:"frostroad",South:"crossroads"));

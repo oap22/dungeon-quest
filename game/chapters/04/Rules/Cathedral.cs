@@ -5,6 +5,7 @@ public sealed partial class Visit
 {
     static partial void RegisterFourth()
     {
+        PracticeRoom.Teach("Watchman","Hound","Butler");
         CityFolk.Register();
         country.Add("walls",new(4,"Outer Walls",North:"market",South:"junction"));
         country.Add("market",new(4,"Abandoned Market","homes","sewers","hollow","walls"));
@@ -91,13 +92,19 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
         return false;
     }
     internal override bool Peaceful=>Kneeling || Lesson;
-    internal override bool SignatureAllowed(Foe foe)=>Horde!=null?Horde.Reachable(foe):!Kneeling && !Lesson && Species!="Caelan" && (!Twins || First>=0);
+    internal override void Begin()=>Kneeling=false;
+    internal override bool SignatureAllowed(Foe foe)=>Horde!=null?Horde.Reachable(foe):!Kneeling && !Lesson && (!Twins || First>=0);
+    bool Heavy(Foe foe)=>foe==Battle.Foes[0] && (Twins || Species=="Sentinel");
+    internal override bool LungeOnly(Foe foe)=>Horde!=null?Horde.Lunged(foe):Twins && First<0 && Heavy(foe);
+    internal override bool Movable(Foe foe)=>Horde!=null?Horde.Movable(foe):Species!="Caelan" && !Lesson && !Heavy(foe);
     internal override void Start(bool cleared)
     {
         if(cleared || Species=="")return;
         if(CityFolk.Hall(World.Chamber.Name) is {} folk){Horde=Horde.InHall(World,1,folk);return;}
         if(Lesson){Battle.Foes=new[]{new Foe{Enemy=new(-200,-200),Life=1}};return;}
         Kneeling=Species=="Caelan";
+        // His oath ends with a swing, never with a flame or a wave.
+        if(Kneeling)Battle.LifeFloor=_=>Swinging?0:.1f;
         int count=Kneeling?1:Species=="Sentinel"?3:2;
         Battle.Foes=new Foe[count];
         for(int i=0;i<count;i++)Battle.Foes[i]=new Foe{
@@ -135,27 +142,30 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
             var d=hero.Feet-f.Enemy;
             bool heavy=i==0 && !Shattered && (Twins || Species=="Sentinel");
             bool guard=heavy && First<0 && f.Attack<=0 && gear.Item(20)!="hammer";
-            if(!guard && Strike(f,WeaponCombat.For(gear.Item(20)).Damage,heavy?0:3) && f.Life==0){
+            if(!guard && Strike(f,1,heavy?0:3) && f.Life==0){
                 if(Battle.Cleared && Species!="Caelan")World.DropHeart(f.Enemy);
                 if(Twins && First<0){First=i;Battle.Foes[1-i].Attack=1.1f;}
                 continue;
             }
             if(f.Attack<=0){
-                if(d.Length()<(heavy?116:66)){
+                if(Battle.Unseen)continue;
+                if(d.Length()<(heavy?116:66) && Battle.Starts(f,"charge")){
                     Intent[i]=Unit(d);
                     f.Attack=Shattered?2.05f:Species=="Caelan"?2.4f:2.5f;
                     if(Species=="Caelan"){
                         Round++;
                         if(Echo){Mark=hero.Feet;Arc=1;}
                     }
-                }else f.Enemy=Visit.FloorPoint(f.Enemy+Unit(d)*dt*(First>=0?70:42));
+                }else if(Echo && Battle.Banned(f,"charge") && Battle.Starts(f,"echo")){
+                    Round++;Mark=hero.Feet;Arc=1;f.Attack=1.25f;
+                }else if(d.Length()>30)f.Enemy=Visit.FloorPoint(f.Enemy+Unit(d)*dt*(First>=0?70:42));
                 continue;
             }
             f.Attack=Math.Max(0,f.Attack-dt);
             if(f.Attack is <=1.65f and >1.28f){
                 f.Enemy=Visit.FloorPoint(f.Enemy+Intent[i]*dt*(heavy?232:96));
                 if(Twins && i==0 && First==-1 && Vector2.Distance(f.Enemy,Battle.Foes[1].Enemy)<25){
-                    Battle.Damage(Battle.Foes[1],Intent[i],1,16,true);
+                    Battle.Damage(Battle.Foes[1],Intent[i],1,16,true,mine:false);
                     if(Battle.Foes[1].Life==0)First=1;
                     f.Attack=1;
                 }else if(d.Length()<(heavy?30:40)){

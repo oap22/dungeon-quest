@@ -22,7 +22,7 @@ static partial class Bestiary
 {
     public record Kind(int Width,int Height,int Foot,int Girth,Action<Clay,Pose> Build,int Crown=0);
     public static readonly Dictionary<string,Kind> All=new();
-    static Bestiary(){Grove();River();Third();Road();Household();Keep();Elders();Secrets();Carvings();}
+    static Bestiary(){Grove();River();Third();Road();Household();Keep();Elders();Secrets();Carvings();Bones();}
     // Each chapter adds its own species. A build without the chapter skips them.
     static partial void River();
     static partial void Third();
@@ -31,6 +31,7 @@ static partial class Bestiary
     static partial void Keep();
     static partial void Elders();
     static partial void Carvings();
+    static partial void Bones();
     /// <param name="crown">Height of the head, for a creature that hangs from something.</param>
     static void Add(string name,int width,int height,int girth,Action<Clay,Pose> build,int crown=0)=>
         All[name]=new(width,height,height-10,girth,build,crown);

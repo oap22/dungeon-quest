@@ -30,6 +30,9 @@ static class HordeChecks
         var horde=Horde.InHall(v,1,pack);
         v.Hero.Fight.Pattern=horde.Tick;
         v.Hero.Fight.SignatureAllowed=horde.Reachable;
+        v.Hero.Fight.LungeOnly=horde.Lunged;
+        v.Hero.Fight.Movable=horde.Movable;
+        v.Hero.Fight.KindOf=horde.KindOf;
         Hearts(v);
         Yards.Add(v,horde);
         return (v,horde);
@@ -38,7 +41,7 @@ static class HordeChecks
     static float Hearts(Visit v){float hearts=v.Hero.Hearts;v.Hero.ChangeHealth(9);return v.Hero.MaxHearts-hearts;}
     internal static void Run()
     {
-        foreach(var (kind,make) in Kinds)Fair(kind,make);
+        foreach(var (kind,make) in Kinds){Fair(kind,make);Blessed(kind,make);}
         Habits();
         Console.WriteLine($"PASS {Kinds.Count} kinds warn, hit who stands still and miss who leaves the marked ground; tide, song, names, sand, ice, light, bell, chair, prints and masks keep their rules");
     }
@@ -86,6 +89,37 @@ static class HordeChecks
             before=now;
         }
         Need(hits<=Math.Max(1,blows/10),$"{kind} hits a careful traveller {hits} times in {blows} blows");
+    }
+    /// <summary>The blessings and the sting work on every kind.</summary>
+    static void Blessed(string kind,Func<Fiend> make)
+    {
+        foreach(var gift in new[]{Gift.Hush,Gift.HeldBreath,Gift.CutName}){
+            var (v,h)=Yard(null,make());
+            for(int i=0;i<60;i++)v.Step(1f/60,Vector2.Zero,false);
+            // Let a blow that has begun run out.
+            for(int i=0;i<600 && h.Pack[0].Body.Attack>0;i++)v.Step(1f/60,Vector2.Zero,false);
+            Hearts(v);
+            var foe=h.Pack[0].Body;
+            if(gift==Gift.CutName)foe.Cut="attack";
+            string from=Visit.Blessings.First(b=>b.Gift==gift).From;
+            v.Progress.Victories=v.Progress.Victories.Append(from).Distinct().ToArray();
+            v.Progress.Carried=new(){from};
+            v.Hero.Gifts.Pose(gift,v.Hero.Fight);
+            var at=foe.Enemy;
+            float seconds=gift switch{Gift.Hush=>Gifts.HushSeconds,Gift.CutName=>Gifts.CutSeconds*.7f,_=>.9f};
+            for(float t=0;t<seconds-.2f;t+=1f/60){
+                v.Step(1f/60,Vector2.Zero,false);
+                Need(foe.Attack<=0 && Hearts(v)==0,$"{kind} begins a blow under {gift}");
+                Need(gift!=Gift.HeldBreath || foe.Enemy==at,kind+" moves while the breath is held");
+            }
+        }
+        var (w,horde)=Yard(null,make());
+        var one=horde.Pack[0];
+        Need(kind.StartsWith(w.Hero.Fight.Kind(one.Body)),kind+" has no name for the weapons");
+        Need(w.Hero.Fight.Moves(one.Body)==one.Light,kind+" does not say if it can be thrown");
+        one.Body.Walked=true;one.Body.Away=Vector2.UnitX;one.Body.WalkTime=1;
+        for(int i=0;i<90;i++){w.Step(1f/60,Vector2.Zero,false);Need(one.Body.Attack<=0 && horde.Pack.Count==1,kind+" fights on while it walks away");}
+        Need(one.Body.Life<=0 && w.Hero.Fight.Cleared,kind+" never leaves");
     }
     static void Habits()
     {

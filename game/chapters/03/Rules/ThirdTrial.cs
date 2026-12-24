@@ -16,6 +16,10 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
     float Haste=>1-.07f*Tier;
     float Mercy=>1-.1f*Tier;
     internal override bool SignatureAllowed(Foe foe)=>Horde!=null?Horde.Reachable(foe):Sentinel?ShieldGone:Duel?Open:Azhar && foe!=Battle.Foes[0] || (foe==Arm?Sea==Tide.Exposed:!Boss || Window>0);
+    bool Court=>Azhar || Executioner;
+    internal override bool LungeOnly(Foe foe)=>Horde!=null?Horde.Lunged(foe):Court && Array.IndexOf(Battle.Foes,foe) is >0 and var i && Shielded(i);
+    internal override bool Movable(Foe foe)=>Horde!=null?Horde.Movable(foe):Court?foe!=Battle.Foes[0]:!Boss && !Duel && !Sentinel;
+    internal override string Kind(Foe foe)=>Horde!=null?Horde.KindOf(foe):Court && Array.IndexOf(Battle.Foes,foe) is >0 and var i?Role(i).ToString():Species;
     internal override string Prompt
     {
         get{
@@ -67,9 +71,9 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
         if(Azhar || Executioner){CourtStep(boss,dt);return;}
         // The Winter Knight still fights the plain way.
         var delta=World.Feet-boss.Enemy;var dir=Unit(delta);
-        Strike(boss,WeaponCombat.For(gear.Item(20)).Damage);
-        if(boss.Attack<=0&&delta.Length()<120)boss.Attack=1.8f;
+        Strike(boss);
+        if(boss.Attack<=0&&delta.Length()<120 && Battle.Starts(boss))boss.Attack=1.8f;
         if(boss.Attack>0){boss.Attack=Math.Max(0,boss.Attack-dt);if(delta.Length()<48 && boss.Attack is >.65f and <.72f)Hit(boss.Enemy);}
-        if(delta.Length()>54)boss.Enemy=Visit.FloorPoint(boss.Enemy+dir*dt*28);
+        if(delta.Length()>54 && !Battle.Unseen)boss.Enemy=Visit.FloorPoint(boss.Enemy+dir*dt*28);
     }
 }

@@ -67,7 +67,8 @@ internal sealed class UnseenHound(float x,float y,float life):Fiend("Hound",x,y,
     internal override Timing Blow=>new(1,.34f,1.15f);
     internal override Ground Cover=>new(global::Cover.Line,122,14);
     internal override bool Hidden=>Body.Attack<=0 || Warning;
-    internal override bool Wants(float far)=>far is >40 and <108;
+    // It may be close, too: one who corners it gets no peace.
+    internal override bool Wants(float far)=>far<108;
     internal override void Wander(float far,float dt)
     {
         if(Under)return;

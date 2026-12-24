@@ -57,6 +57,8 @@ internal abstract class Fiend
     internal virtual bool Bare=>!Hidden;
     /// <summary>It walks around things that stand in its way.</summary>
     internal virtual bool Moves=>true;
+    /// <summary>A strong blow or a whip can push and pull it.</summary>
+    internal virtual bool Light=>Moves;
     /// <summary>It can strike past things that stand in the way.</summary>
     internal virtual bool Through=>false;
     /// <summary>It needs no turn, because its blow does not depend on the others.</summary>
@@ -79,9 +81,11 @@ internal abstract class Fiend
     protected Visit World=>Horde.World;
     protected StreetRun Hero=>Horde.World.Hero;
     protected float Knows(int habit)=>Horde.World.HabitOf(habit);
-    protected Vector2 Gap=>Hero.Feet-Body.Enemy;
+    /// <summary>Where it believes the traveller is.</summary>
+    protected Vector2 Feet=>Horde.Eyes;
+    protected Vector2 Gap=>Feet-Body.Enemy;
     protected void Walk(Vector2 way,float speed,float dt)=>Body.Enemy=Horde.Step(Body.Enemy,Body.Enemy+way*speed*dt);
-    protected void Approach(float speed,float dt)=>Walk(Horde.Steer(Body.Enemy,Hero.Feet),speed,dt);
+    protected void Approach(float speed,float dt)=>Walk(Horde.Steer(Body.Enemy,Feet),speed,dt);
 
     /// <summary>Whether it wants to strike from here.</summary>
     internal abstract bool Wants(float far);
@@ -98,7 +102,7 @@ internal abstract class Fiend
     /// <summary>It has just been beaten.</summary>
     internal virtual void Beaten(){}
     /// <summary>The spot that a new blow aims at.</summary>
-    internal virtual Vector2 Seek()=>Wit.Spot(Pick,Body.Enemy,Hero.Feet);
+    internal virtual Vector2 Seek()=>Wit.Spot(Pick,Body.Enemy,Feet);
 
     /// <summary>Whether the blow covers this spot, with some room to spare.</summary>
     internal virtual bool Covers(Vector2 spot,float spare=0)
@@ -150,7 +154,7 @@ internal sealed class Horde
     /// <summary>Seconds since the fight began. Everything with a rhythm follows it.</summary>
     internal float Clock {get;private set;}
     bool begun;
-    float hearts,swing,lull,facing;
+    float swing,lull,facing;
     int chain;
 
     /// <param name="step">Move from one point to another as far as the ground allows.</param>
@@ -160,7 +164,6 @@ internal sealed class Horde
     {
         (World,Battle,Step,Steer,this.sight,this.together)=(world,battle,step,steer,sight,together);
         foreach(var one in pack)Add(one);
-        hearts=world.Hero.Hearts;
     }
     internal void Add(Fiend one)
     {
@@ -171,6 +174,11 @@ internal sealed class Horde
     }
     internal Fiend Of(Foe foe)=>Pack.Find(f=>f.Body==foe);
     internal bool Reachable(Foe foe)=>Of(foe)?.Bare==true;
+    /// <summary>A lunge reaches one that a blade cannot.</summary>
+    internal bool Lunged(Foe foe)=>Of(foe)?.Bare==false;
+    internal bool Movable(Foe foe)=>Of(foe)?.Light==true;
+    internal string KindOf(Foe foe)=>Of(foe)?.Kind ?? "";
+    internal Vector2 Eyes=>Battle.Seen(World.Hero.Feet);
     internal bool Threatens(Vector2 spot)=>Pack.Exists(f=>f.Body.Life>0 && f.Threatens(spot)) || Traces.Exists(t=>t.Age<t.Seconds && t.Holds(spot,7));
     bool Taken(Fiend but)=>!but.Alone && Pack.Count(f=>f!=but && !f.Alone && f.Body.Life>0 && f.Body.Attack>f.Blow.After)>=together;
     /// <summary>Whether something solid is within a step of this spot.</summary>
@@ -190,35 +198,43 @@ internal sealed class Horde
         for(int i=0;i<Pack.Count;i++){
             var one=Pack[i];
             var f=one.Body;
-            f.Below=one.Hidden;
+            f.Below=one.Hidden || f.Walked;
             f.Flash=Math.Max(0,f.Flash-dt);
             f.SlowTime=Math.Max(0,f.SlowTime-dt);
             if(f.Life>0 && one.Bare && Battle.Strike(f,hero,gear,Encounter.Unit(f.Enemy-hero.Feet)) && !begun){begun=true;World.Learn(Habit.Waits,-1);}
             if(f.Life<=0){
+                if(f.Walked)one.Aim=f.Away;
                 if(one.Fell)continue;
                 one.Fell=true;
                 one.Wit?.Result(one.Pick,0);
-                one.Beaten();
+                // One that walks away leaves nothing behind.
+                if(!f.Walked)one.Beaten();
                 continue;
             }
-            float far=Vector2.Distance(hero.Feet,f.Enemy);
+            // Held Breath stops them all where they are.
+            if(dt<=0)continue;
+            var feet=Eyes;
+            float far=Vector2.Distance(feet,f.Enemy);
             if(one.Awake<0){
-                if(far>one.Sight && f.Flash<=0)continue;
+                if((Battle.Unseen || far>one.Sight*hero.Sight(gear)) && f.Flash<=0)continue;
                 one.Awake=0;
             }
             float pace=dt*(f.SlowTime>0?.5f:1);
             one.Awake+=dt;
             one.Rest=Math.Max(0,one.Rest-pace);
+            // They wait for one they cannot see.
+            if(Battle.Unseen && f.Attack<=0)continue;
             one.Tick(pace);
             if(f.Attack>0)Act(one,hero,gear,pace);
-            else if(one.Rest<=0 && one.Wants(far) && !Taken(one) && (one.Through || sight(f.Enemy,hero.Feet)))Begin(one,hero);
+            else if(one.Rest<=0 && one.Wants(far) && !Taken(one) && (one.Through || sight(f.Enemy,feet)) && Battle.Starts(f))Begin(one,hero);
             else{
-                one.Aim=Encounter.Unit(hero.Feet-f.Enemy);
+                one.Aim=Encounter.Unit(feet-f.Enemy);
                 // Something solid in between stops every blow. Walk around it first.
-                if(one.Moves && far>24 && far<one.Sight && !sight(f.Enemy,hero.Feet))f.Enemy=Step(f.Enemy,f.Enemy+Steer(f.Enemy,hero.Feet)*40*pace);
+                if(one.Moves && far>24 && far<one.Sight && !sight(f.Enemy,feet))f.Enemy=Step(f.Enemy,f.Enemy+Steer(f.Enemy,feet)*40*pace);
                 else one.Wander(far,pace);
             }
         }
+        if(dt<=0)return;
         foreach(var trace in Traces){
             trace.Age+=dt;
             if(trace.Harmful && trace.Holds(hero.Feet) && Battle.Impact<=0)
@@ -226,7 +242,6 @@ internal sealed class Horde
         }
         Traces.RemoveAll(t=>t.Age>t.Seconds+.4f);
         Spread();
-        hearts=hero.Hearts;
     }
     void Begin(Fiend one,StreetRun hero)
     {
@@ -323,5 +338,8 @@ internal sealed class RoadHorde:RoadBand
         Horde=new(visit,Battle,(from,to)=>Horde.OnRoad(visit,from,to),(from,goal)=>Encounter.Unit(goal-from),(_,_)=>true,together,pack);
         Battle.Pattern=Horde.Tick;
         Battle.SignatureAllowed=Horde.Reachable;
+        Battle.LungeOnly=Horde.Lunged;
+        Battle.Movable=Horde.Movable;
+        Battle.KindOf=Horde.KindOf;
     }
 }

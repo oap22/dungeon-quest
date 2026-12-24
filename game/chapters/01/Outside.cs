@@ -183,12 +183,16 @@ public partial class Room
                 int stage=visit.Progress.Farewell;
                 if(stage>=4){
                     lift=(int)(17*Math.Max(0,Math.Sin(clock*4)));
-                    for(int j=0;j<20;j++){
+                    for(int j=0;j<20 && !visit.Progress.Rippled && visit.Scene!=Visit.Beat.Ripple || j<20 && visit.Credits;j++){
                         float t=(clock*1.3f+j*.073f)%1;
                         Box(472+(int)((j%2==0?1:-1)*t*39)-cx,251-(int)(t*(1-t)*68)-cy,2,2,"d3f3ff");
                     }
                 }
-                Person("Bram","02",453,254-(visit.Credits?lift:0));
+                bool wrong=visit.Progress.Rippled && !visit.Progress.Returned || visit.Scene==Visit.Beat.Ripple;
+                if(wrong)lift=0;
+                // In the last scene Bram is back at his door.
+                if(visit.Scene==Visit.Beat.Last)Person("Bram","02",540,211);
+                else Person("Bram","02",453,254-(visit.Credits?lift:0));
                 if(stage<=2 || stage==5){
                     // Bram's rain bucket: staves, two hoops and a bright surface.
                     int x=567-cx,y=239-cy;
@@ -207,8 +211,12 @@ public partial class Room
                     Box(472+(int)((i%2==0?1:-1)*t*39)-cx,251-(int)(t*(1-t)*52)-cy,2,2,"a4c7cb");
                 }
             }
-            if(visit.Feet.Y<254-lift)Hero();
-            if(!visit.Gathering)Person("Pip","08",pip,254-lift,visit.PuddleJoke?9:3);
+            bool played=visit.Progress.Blessed && PuddleScene();
+            if(!played && visit.Feet.Y<254-lift)Hero();
+            // At the very end Pip looks past the traveller, at the bridge.
+            bool past=visit.Scene==Visit.Beat.Last && visit.Time>Visit.DrawingTo;
+            if(!visit.Gathering)Person("Pip","08",pip,254-(visit.Scene==Visit.Beat.Last?0:lift),visit.PuddleJoke || past?9:3);
+            if(played){Overhead(bridge);return;}
             if(visit.Feet.Y>=254-lift)Hero();
         }else{
             PlantArt();
@@ -309,8 +317,8 @@ public partial class Room
             return;
         }
         if(visit.Progress.Still)return;
-        if(visit.Map==Visit.Place.Country && visit.Progress.Area is "greyhold" or "glacier" or "frostroad" or "watch" or "whitewood" or "frostpass" or "caverns" or "crystalabyss" or "tower"){
-            int flakes=visit.Progress.Taken.Contains("glacier:Relic of Winter")?121:434;
+        if(visit.Map==Visit.Place.Country && visit.Progress.Area is "greyhold" or "glacier" or "frostroad" or "watch" or "whitewood" or "frostpass" or "caverns" or "crystalabyss" or "tower" or "pass"){
+            int flakes=visit.Progress.Area=="pass"?190:visit.Progress.Taken.Contains("glacier:Relic of Winter")?121:434;
             for(int j=0;j<flakes;j++){
                 int y=Down(clock*(19+j%19)+j*83-cy);
                 int x=Across(clock*(7+j%13)+j*41-cx+7*Math.Sin(clock+j));

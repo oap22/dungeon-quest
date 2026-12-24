@@ -86,7 +86,7 @@ internal sealed class MillFolk
             if(f.Life<=0)continue;
             var gap=hero.Feet-f.Enemy;
             if(one.Awake<0){
-                if(gap.Length()>Sight(one.Kind) && f.Flash<=0)continue;
+                if((battle.Unseen || gap.Length()>Sight(one.Kind)) && f.Flash<=0)continue;
                 // One that wakes wakes the others.
                 foreach(var other in Band)other.Awake=Math.Max(0,other.Awake);
             }
@@ -97,7 +97,9 @@ internal sealed class MillFolk
             if(f.Attack>0)Act(one,hero,gear,pace);
             else Wander(one,gap,pace);
         }
-        if(Band[0].Kind=="Corn Doll")Dance(hero,gear,dt);
+        // Held Breath stops the clock: nobody moves, not even aside.
+        if(dt<=0){}
+        else if(Band[0].Kind=="Corn Doll")Dance(hero,gear,dt);
         else Spread();
         hearts=hero.Hearts;
     }
@@ -124,6 +126,7 @@ internal sealed class MillFolk
     void Wander(Reaper one,Vector2 gap,float dt)
     {
         var f=one.Body;
+        if(battle.Unseen)return;
         float far=gap.Length();
         one.Aim=Encounter.Unit(gap);
         var at=f.Enemy+gap;
@@ -133,12 +136,12 @@ internal sealed class MillFolk
                 // The head turns first. Then it walks.
                 if(one.Awake<.8f)return;
                 // It learns how close this traveller stands, and starts its swing from there.
-                if(free && far<34+8*Math.Max(0,world.HabitOf(Habit.Distance)))Begin(one,at);
+                if(free && far<34+8*Math.Max(0,world.HabitOf(Habit.Distance)) && battle.Starts(f))Begin(one,at);
                 else if(far>31)Walk(one,one.Aim,dt*47);
                 break;
             case "Neighbour":
                 if(one.Awake<.9f)return;
-                if(free && far<LongArm-12){Begin(one,at);one.Again=world.HabitOf(Habit.Waits)>.3f;}
+                if(free && far<LongArm-12 && battle.Starts(f)){Begin(one,at);one.Again=world.HabitOf(Habit.Waits)>.3f;}
                 // It lets a quick traveller come, and backs away.
                 else if(world.HabitOf(Habit.Waits)<-.3f && far<52)Walk(one,-one.Aim,dt*38);
                 else if(far>74)Walk(one,one.Aim,dt*36);
@@ -146,13 +149,13 @@ internal sealed class MillFolk
             case "Plough Horse":
                 float start=112+26*world.HabitOf(Habit.Distance);
                 if(one.Awake<.6f)return;
-                if(free && far<start+36)Begin(one,at);
+                if(free && far<start+36 && battle.Starts(f))Begin(one,at);
                 else if(far<start-34)Walk(one,-one.Aim,dt*42);
                 else if(far>start)Walk(one,one.Aim,dt*52);
                 break;
             case "Mower":
                 if(one.Awake<.7f)return;
-                if(free && far<ScytheFar-10)Begin(one,at);
+                if(free && far<ScytheFar-10 && battle.Starts(f))Begin(one,at);
                 else if(far>38)Walk(one,one.Aim,dt*41);
                 break;
         }
@@ -164,8 +167,8 @@ internal sealed class MillFolk
         var gap=hero.Feet-f.Enemy;
         // The aim follows for the first part of the warning. Then it is fixed, so a step aside works.
         if(one.Warning && one.Ready<(one.Kind=="Neighbour"?.6f:.5f)){
-            one.Target=hero.Feet;
-            one.Aim=Encounter.Unit((one.Kind=="Mower"?hero.Feet:Wit.Spot(one.Pick,f.Enemy,hero.Feet))-f.Enemy);
+            one.Target=battle.Seen(hero.Feet);
+            one.Aim=Encounter.Unit((one.Kind=="Mower"?one.Target:Wit.Spot(one.Pick,f.Enemy,one.Target))-f.Enemy);
         }
         f.Facing=((int)MathF.Round(MathF.Atan2(one.Aim.Y,one.Aim.X)*4/MathF.PI)+8)%8;
         // A late strike stops for a moment at the end of its warning, with the warning still in sight.
@@ -194,7 +197,7 @@ internal sealed class MillFolk
         if(f.Attack>0)return;
         one.Rest=one.Kind=="Plough Horse"?.7f:.45f;
         // It waves a second time at a traveller who waits.
-        if(one.Again && gap.Length()<LongArm-12){one.Again=false;Begin(one,hero.Feet);}
+        if(one.Again && gap.Length()<LongArm-12 && battle.Starts(f)){one.Again=false;Begin(one,hero.Feet);}
     }
     /// <summary>Whether a blow that is on its way could land on this spot. The checks and the practice players ask.</summary>
     internal bool Threatens(Vector2 spot)
@@ -250,12 +253,15 @@ internal sealed class MillFolk
         }
         // It learns when this traveller heals. The ring closes faster in that moment.
         float hurry=hearts>0 && hero.Hearts>hearts && world.HabitOf(Habit.Heals)>.2f?RingSize*.25f*world.HabitOf(Habit.Heals):0;
+        var feet=battle.Seen(hero.Feet);
+        // They let go when they cannot see the traveller.
+        if(battle.Unseen)Loose=Math.Max(Loose,.5f);
         if(Loose>0){
             Loose=Math.Max(0,Loose-dt);
-            Ring=hero.Feet;
+            Ring=feet;
             RingSize=RingWide;
         }else{
-            var drift=hero.Feet-Ring;
+            var drift=feet-Ring;
             Ring+=Encounter.Unit(drift)*Math.Min(drift.Length(),dt*58);
             // The ring closes only while the traveller is inside it.
             if(drift.Length()<RingSize)RingSize=Math.Max(RingTight,RingSize-dt*(RingWide-RingTight)/RingSeconds-hurry);
@@ -269,11 +275,12 @@ internal sealed class MillFolk
             var way=place-f.Enemy;
             float speed=(Loose>0?46:92)*(f.SlowTime>0?.5f:1);
             f.Enemy=battle.Constrain(f.Enemy+Encounter.Unit(way)*Math.Min(way.Length(),dt*speed));
-            up[i].Aim=Encounter.Unit(hero.Feet-f.Enemy);
+            up[i].Aim=Encounter.Unit(feet-f.Enemy);
         }
         if(Loose>0 || RingSize>RingTight || up.Min(r=>Vector2.Distance(r.Body.Enemy,hero.Feet))>36)return;
-        battle.ResolveHit(hero,gear,up.MinBy(r=>Vector2.Distance(r.Body.Enemy,hero.Feet)).Aim*-1,Encounter.AttackKind.Melee,.5f);
+        var near=up.MinBy(r=>Vector2.Distance(r.Body.Enemy,hero.Feet));
         Loose=1.7f;
+        if(battle.Starts(near.Body))battle.ResolveHit(hero,gear,near.Aim*-1,Encounter.AttackKind.Melee,.5f);
     }
 
     void Spread()
