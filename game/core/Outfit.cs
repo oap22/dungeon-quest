@@ -5,62 +5,68 @@ using System.Collections.Generic;
 /// <summary>Dress the original strips at their native scale. Rebuild only on gear changes.</summary>
 sealed class Outfit
 {
-    bool IsSword => worn.Weapon is "sword" or "rusty-sword";
-    public const int Width = 64; // Eight extra pixels per side for the blade.
+    /// <summary>One picture holds the 48 x 54 body with room for the longest weapon on every side.</summary>
+    public const int Width = 136, Height = 92, Margin = 44, Top = 24;
+    /// <summary>The row under the boots.</summary>
+    public const int Foot = Top + 47;
     readonly Dictionary<(int, bool, int), Image> strips = new();
     (string Weapon, string Shield, string Clothing) worn;
 
-    public (Image strip, int pose) Pose(StreetRun run, Inventory gear, Image[] idle, Image[] jog, float clock)
+    /// <summary>Draw the traveller as they stand now. The picture is reused by the next call.</summary>
+    public Image Pose(StreetRun run, Inventory gear, Image[] idle, Image[] jog, float clock)
     {
-        bool striking = run.SwingTime > 0 && gear.Item(Inventory.WeaponSlot) != "";
-        int d = striking ? run.SwingFacing : run.Facing;
+        Wear(gear);
+        string weapon = worn.Weapon;
+        var act = Acting(run, weapon);
+        bool striking = !act.Idle;
+        int d = act.Do switch { Act.Kind.Swing => run.SwingFacing, Act.Kind.Carry => run.Facing, _ => run.SpecialFacing };
         int pose = run.Moving ? (int)Math.Round(run.Travel / 1.5f) % 24 : (int)(clock * 12) % 48;
-        var source = run.Moving ? jog[d] : idle[d];
-        int brace = striking || gear.Item(Inventory.ShieldSlot) == "" ? 0 : Mathf.RoundToInt(run.BraceAmount * 3);
-        var strip = Strip(source, gear, d, run.Moving, brace);
-        if (run.Moving && brace > 0 && run.TravelDirection != d)
-        {
-            strip = GuardStep(jog, d, run.TravelDirection, pose, brace);
-            pose = 0;
-        }
-        if (striking)
-        {
-            float progress = run.SwingProgress;
-            if (run.Moving)
-            {
-                strip = Strike(idle, jog, d, true, pose, progress);
-                pose = 0;
-            }
-            else
-            {
-                strip = AttackStrip(idle, jog, d);
-                pose = Mathf.RoundToInt(progress * 23);
-            }
-        }
-        return (strip, pose);
+        int brace = striking || worn.Shield == "" ? 0 : Mathf.RoundToInt(run.BraceAmount * 3);
+        if (striking) return Strike(idle, jog, d, run.Moving, pose, act);
+        if (run.Moving && brace > 0 && run.TravelDirection != d) return GuardStep(jog, d, run.TravelDirection, pose, brace);
+        action.Fill(Colors.Transparent);
+        Stand(run.Moving ? jog[d] : idle[d], action, Vector2I.Zero, d, run.Moving, pose, brace);
+        Canvas.Forget(action);
+        return action;
     }
 
-    public Image Strip(Image original, Inventory gear, int facing, bool running, int brace = 0)
+    // An ordinary swing wins over the end of a signature move.
+    static Act Acting(StreetRun run, string weapon)
+    {
+        if (weapon == "") return Act.Carry;
+        if (run.SwingTime > 0) return new(Act.Kind.Swing, run.SwingProgress);
+        if (run.SpecialKind != weapon) return Act.Carry;
+        if (run.SpecialCharging) return new(Act.Kind.Charge, run.SpecialProgress);
+        return run.SpecialTime > 0 ? new(Act.Kind.Release, run.SpecialProgress) : Act.Carry;
+    }
+
+    void Wear(Inventory gear)
     {
         var selected = (gear.Item(Inventory.WeaponSlot), gear.Item(Inventory.ShieldSlot), gear.Item(Inventory.ClothingSlot));
-        if (selected != worn)
-        {
-            foreach (var strip in strips.Values) strip.Dispose();
-            strips.Clear();
-            foreach (var strip in strikes.Values) strip.Dispose();
-            strikes.Clear();
-            worn = selected;
-        }
-        if (strips.TryGetValue((facing, running, brace), out var cached)) return cached;
-        var result = Image.CreateEmpty(original.GetWidth() / 48 * Width, 54, false, Image.Format.Rgba8);
+        if (selected == worn) return;
+        foreach (var strip in strips.Values) strip.Dispose();
+        strips.Clear();
+        foreach (var strip in strikes.Values) strip.Dispose();
+        strikes.Clear();
+        worn = selected;
+    }
+
+    void Stand(Image source, Image target, Vector2I at, int facing, bool running, int pose, int brace)
+    {
         using var body = Image.CreateEmpty(48, 54, false, Image.Format.Rgba8);
-        for (int t = 0; t < original.GetWidth() / 48; t++)
-        {
-            body.BlitRect(original, new Rect2I(t * 48, 0, 48, 54), Vector2I.Zero);
-            Dress(body, facing);
-            if (brace > 0) Hunker(body, facing, brace);
-            DrawPose(result, body, facing, running, t, depth: brace);
-        }
+        body.BlitRect(source, new Rect2I(pose * 48, 0, 48, 54), Vector2I.Zero);
+        Dress(body, facing);
+        if (brace > 0) Hunker(body, facing, brace);
+        DrawPose(target, at, body, facing, running, pose, Act.Carry, brace);
+    }
+
+    /// <summary>Every pose of a walk or a rest side by side, for reviews and checks.</summary>
+    public Image Strip(Image original, Inventory gear, int facing, bool running, int brace = 0)
+    {
+        Wear(gear);
+        if (strips.TryGetValue((facing, running, brace), out var cached)) return cached;
+        var result = Image.CreateEmpty(original.GetWidth() / 48 * Width, Height, false, Image.Format.Rgba8);
+        for (int t = 0; t < original.GetWidth() / 48; t++) Stand(original, result, new(t * Width, 0), facing, running, t, brace);
         return strips[(facing, running, brace)] = result;
     }
 
@@ -77,7 +83,7 @@ sealed class Outfit
         Dress(body, facing);
         Hunker(body, facing, depth);
         action.Fill(Colors.Transparent);
-        DrawPose(action, body, facing, true, pose, depth: depth);
+        DrawPose(action, Vector2I.Zero, body, facing, true, pose, Act.Carry, depth);
         Canvas.Forget(action);
         return action;
     }
@@ -101,10 +107,10 @@ sealed class Outfit
                     body.SetPixel(x, y, Colors.Transparent);
             }
         action.Fill(Colors.Transparent);
-        action.BlendRect(body, new Rect2I(0, 0, 48, 54), new(8, 0));
+        action.BlendRect(body, new Rect2I(0, 0, 48, 54), new(Margin, Top));
         void Dot(int x, int y, string hex)
         {
-            if ((uint)(x + 8) < Width && (uint)y < 54) action.SetPixel(8 + x, y, Color.FromHtml(hex));
+            action.SetPixel(Margin + x, Top + y, Color.FromHtml(hex));
         }
         foreach (int side in new[] { -1, 1 })
         {
@@ -116,7 +122,7 @@ sealed class Outfit
                 Limb(shoulder, elbow, false, outline);
                 Limb(elbow, wrist, true, outline);
             }
-            GripArt.Paint(new(Mathf.RoundToInt(wrist.X), Mathf.RoundToInt(wrist.Y) - 1), Vector2.Up, Dot);
+            HeldArt.Fist(wrist + Vector2.Up, Dot);
         }
         Canvas.Forget(action);
         return action;
@@ -250,102 +256,32 @@ sealed class Outfit
                 }
         }
     }
-    // Offsets are authored in sprite space. Keep a bent elbow in profile
-    // and a high shoulder carry when the far wrist would disappear behind the cape.
-    static Vector2I CarryGrip(int d, bool axe, bool running, int t, Vector2 freeHand)
-    {
-        float cycle = running ? t * Mathf.Tau / 24 : 0;
-        int reach = running ? Mathf.RoundToInt(Mathf.Cos(cycle)) : 0;
-        int lift = running ? Mathf.RoundToInt(Mathf.Sin(cycle * 2)) : 0;
-        return d switch
-        {
-            0 => new((axe ? 39 : 35) + reach, (axe ? 26 : 22) + lift),
-            1 when axe => new(20 + reach, 26 + lift),
-            2 when !axe => new(16 + reach, 27 + lift),
-            4 => new((axe ? 9 : 12) - reach, 22 + lift),
-            5 when !axe => new(16 + reach, 23 + lift),
-            6 when !axe => new(29, 16 + lift),
-            5 => new(37 + reach, 16 + lift),
-            6 => new(32 + reach, 20 + lift),
-            7 => new(34 + reach, 20 + lift),
-            _ => new(Mathf.RoundToInt(freeHand.X), Mathf.RoundToInt(freeHand.Y))
-        };
-    }
-
-    public static Vector2 CuttingDirection(int facing, bool axe, bool running, int pose)
-    {
-        float pitch = running ? Mathf.Sin(pose * Mathf.Tau / 24 - .6f) * (axe ? .055f : .095f) : 0;
-        if (!axe && facing is 0 or 4) pitch = pitch * .65f + (facing == 0 ? -.15f : .15f);
-        if (!axe && facing == 2) pitch = .18f + .35f * pitch;
-        if (!axe && facing == 5) pitch = -.17f + .45f * pitch;
-        if (axe && facing == 0) pitch += .15f;
-        return Vector2.Right.Rotated(facing * Mathf.Pi / 4 + pitch);
-    }
-
-    static Vector2 CarryAxis(int d, bool axe, bool running, int pose)
-    {
-        var edge = CuttingDirection(d, axe, running, pose);
-        if (!axe) return edge;
-        // In profile the haft rises and the bevel points out. For the
-        // rear views a dedicated head below presents the cutting edge on top.
-        return d switch { 0 => edge.Rotated(-Mathf.Pi / 2), 1 or >= 5 => edge, _ => edge.Rotated(Mathf.Pi / 2) };
-    }
-
-    static float Lean(float t) => -2.5f * Mathf.SmoothStep(0, .26f, t)
-        + 6 * Mathf.SmoothStep(.26f, .49f, t) - 3.5f * Mathf.SmoothStep(.53f, .92f, t);
-
     readonly Dictionary<int, Image> strikes = new();
+    /// <summary>The standing swing in 24 frames, for reviews and checks.</summary>
     public Image AttackStrip(Image[] idle, Image[] jog, int d)
     {
         if (strikes.TryGetValue(d, out var cached)) return cached;
-        var result = Image.CreateEmpty(Width * 24, 54, false, Image.Format.Rgba8);
+        var result = Image.CreateEmpty(Width * 24, Height, false, Image.Format.Rgba8);
         for (int t = 0; t < 24; t++)
-            result.BlitRect(Strike(idle, jog, d, false, t, t / 23f), new Rect2I(0, 0, Width, 54), new(t * Width, 0));
+            result.BlitRect(Strike(idle, jog, d, false, t, t / 23f), new Rect2I(0, 0, Width, Height), new(t * Width, 0));
         return strikes[d] = result;
     }
 
-    readonly Image action = Image.CreateEmpty(Width, 54, false, Image.Format.Rgba8);
-    public Image Strike(Image[] idle, Image[] jog, int d, bool running, int pose, float progress)
-    {
-        if (IsSword) return SwordStrike(idle, jog, d, running, pose, progress);
-        // Hold the loaded shoulder and the follow-through. An axe spends
-        // longer loading and takes a shorter, heavier cut than a sword.
-        float load = worn.Weapon is "axe" or "hammer" ? .34f : .24f;
-        float finish = worn.Weapon is "axe" or "hammer" ? .58f : .55f;
-        progress = progress < load ? .29f * Mathf.SmoothStep(0, load, progress)
-            : progress < finish ? Mathf.Lerp(.30f, .60f, (progress - load) / (finish - load))
-            : progress < .73f ? .61f : Mathf.Lerp(.62f, 1, (progress - .73f) / .27f);
-        action.Fill(Colors.Transparent);
-        // Turn the upper body into the backswing and through the follow-through.
-        // Keep the moving gait continuous. At rest take a single bracing step.
-        int twist = progress switch { < .14f => 0, < .39f => 1, < .53f => 0, < .76f => -1, _ => 0 };
-        int shoulders = (d + twist + 8) % 8;
-        bool step = !running && progress is > .32f and < .77f;
-        int stride = running ? pose : Mathf.Clamp(Mathf.RoundToInt((progress - .32f) * 22), 0, 10);
-        using var body = Image.CreateEmpty(48, 54, false, Image.Format.Rgba8);
-        var legs = running || step ? jog[d] : idle[d];
-        body.BlitRect(legs, new Rect2I((running || step ? stride : pose) * 48, 30, 48, 24), new(0, 30));
-        var torso = running ? jog[shoulders] : idle[shoulders];
-        float lean = Lean(progress);
-        var shift = Vector2.Right.Rotated(d * Mathf.Pi / 4) * lean;
-        int drop = Mathf.RoundToInt(Math.Abs(lean) * .65f);
-        for (int y = 0; y < 30; y++)
-        {
-            int dx = Mathf.RoundToInt(shift.X * Mathf.Clamp((30 - y) / 12f, 0, 1));
-            int sourceY = Math.Max(0, y - Mathf.RoundToInt(drop * Mathf.Clamp((30 - y) / 12f, 0, 1)));
-            body.BlitRect(torso, new Rect2I(pose * 48, sourceY, 48, 1), new(dx, y));
-        }
-        Dress(body, d);
-        DrawPose(action, body, d, running, pose, progress);
-        Canvas.Forget(action);
-        return action;
-    }
+    readonly Image action = Image.CreateEmpty(Width, Height, false, Image.Format.Rgba8);
+    public Image Strike(Image[] idle, Image[] jog, int d, bool running, int pose, float progress) =>
+        Strike(idle, jog, d, running, pose, new Act(Act.Kind.Swing, progress));
 
-    Image SwordStrike(Image[] idle, Image[] jog, int d, bool running, int pose, float progress)
+    Image Strike(Image[] idle, Image[] jog, int d, bool running, int pose, Act act)
     {
         action.Fill(Colors.Transparent);
-        var poseKey = SwordPose.Sample(d, progress, Vector2.Zero, Vector2.Zero, 0);
-        int shoulders = (d + 8 + Mathf.RoundToInt(poseKey.Turn)) % 8;
+        var hold = WeaponRig.Sample(worn.Weapon, d, act, running, 0, Vector2.Zero);
+        // A full spin turns the whole body. The feet cross under it.
+        int view = Mathf.PosMod(d + Mathf.RoundToInt(WeaponRig.Spin(worn.Weapon, act) / (Mathf.Pi / 4)), 8);
+        // From behind the cloak hides the shoulders, and swapping it would tear the cloth.
+        int shoulders = view is 5 or 6 or 7 ? view : Mathf.PosMod(view + Mathf.RoundToInt(hold.Turn), 8);
+        float heading = d * Mathf.Pi / 4;
+        var shift = new Vector2(Mathf.Cos(heading) * hold.Lean, Mathf.Sin(heading) * hold.Lean * .5f);
+        if (hold.Lean > 0) shift.Y += hold.Lean * .4f;
         var source = running ? jog : idle;
         using var body = Image.CreateEmpty(48, 54, false, Image.Format.Rgba8);
         // Keep boots on their original contact pixels. Transfer the weight
@@ -353,13 +289,15 @@ sealed class Outfit
         for (int y = 0; y < 54; y++)
         {
             float weight = 1 - Mathf.SmoothStep(21, 40, y);
-            int dx = Mathf.RoundToInt(poseKey.Shift.X * weight);
-            int sy = Math.Max(0, y - Mathf.RoundToInt(poseKey.Shift.Y * weight));
-            int view = sy is >= 14 and < 29 ? shoulders : d;
+            int dx = Mathf.RoundToInt(shift.X * weight);
+            int sy = Mathf.Clamp(y - Mathf.RoundToInt(shift.Y * weight), 0, 53);
+            if (y - Mathf.RoundToInt(shift.Y * weight) < 0) continue;
             body.BlitRect(source[view], new Rect2I(pose * 48, sy, 48, 1), new(dx, y));
+            // Only the chest turns. The cape keeps hanging on its own side.
+            if (shoulders != view && sy is >= 14 and < 29) body.BlitRect(source[shoulders], new Rect2I(pose * 48 + 17, sy, 14, 1), new(17 + dx, y));
         }
-        Dress(body, d);
-        DrawPose(action, body, d, running, pose, progress);
+        Dress(body, view);
+        DrawPose(action, Vector2I.Zero, body, d, running, pose, act, 0);
         Canvas.Forget(action);
         return action;
     }
@@ -379,245 +317,103 @@ sealed class Outfit
         }
     }
 
-    void DrawPose(Image target, Image body, int d, bool running, int t, float progress = -1, int depth = 0)
+    // Pixels in front of and behind the body. The body is laid between them.
+    readonly Color[] front = new Color[Width * Height], back = new Color[Width * Height];
+
+    void DrawPose(Image target, Vector2I at, Image body, int d, bool running, int t, Act act, int depth)
     {
-        int origin = target == action ? 8 : t * Width + 8;
+        Array.Clear(front); Array.Clear(back);
         Vector2I At(Vector2 p) => new(Mathf.RoundToInt(p.X), Mathf.RoundToInt(p.Y));
         var hand = running ? new Hands(Grip(Right[d], t), Grip(Left[d], t)) : Rest[d];
-        var grip = CarryGrip(d, worn.Weapon is "axe" or "hammer", running, t, hand.Weapon);
-        var arm = At(hand.Shield);
+        var lead = Vector2.Right.Rotated(d * Mathf.Pi / 4);
+        var posture = Posture(body, d);
+        float phase = running ? t / 24f : t / 48f;
+        string weapon = worn.Weapon;
+        var hold = WeaponRig.Sample(weapon, d, act, running, phase, posture);
+        float heading = d * Mathf.Pi / 4 + WeaponRig.Spin(weapon, act);
+
         // A braced shield leads with the left forearm instead of dangling
         // from a free-running hand. Keep its boss directly over the fist.
-        var brace = new Vector2(24, 24) + Vector2.Right.Rotated(d * Mathf.Pi / 4) * 5
-            - Vector2.Down.Rotated(d * Mathf.Pi / 4) * 10;
-        arm = At(brace.Lerp(hand.Shield, .22f));
+        var brace = new Vector2(24, 24) + lead * 5 - lead.Rotated(Mathf.Pi / 2) * 10;
+        var arm = At(brace.Lerp(hand.Shield, .22f));
         if (d == 0) arm = new Vector2I(34, arm.Y + 9);
         if (d == 4) arm = new Vector2I(17, arm.Y - 2);
-        bool kite = (worn.Shield is "shield" or "rusty-shield") && worn.Weapon != "axe";
+        bool kite = worn.Shield is "shield" or "rusty-shield";
         if (kite) arm = KiteShield.Brace(d, arm);
         if (depth > 0)
         {
-            var lead = Vector2.Right.Rotated(d * Mathf.Pi / 4);
             if (d != 3) arm += At(new Vector2(lead.X * 1.6f - lead.Y * 1.65f, lead.Y * .25f - 1.5f) * depth);
-            grip += At(new Vector2(-lead.X, .7f) * depth);
-            if (d == 3)
-            {
-                // Keep the rim below the chin and the sword hand outside the crest.
-                arm = At(((Vector2)arm).Lerp(new Vector2(25, 24), depth / 3f));
-                if (IsSword) grip.X -= depth * 2;
-            }
+            // Keep the rim below the chin and the sword hand outside the crest.
+            else arm = At(((Vector2)arm).Lerp(new Vector2(25, 24), depth / 3f));
         }
-        bool swordSwing = progress >= 0 && IsSword;
-        var key = swordSwing ? SwordPose.Sample(d, progress, grip, arm, CarryAxis(d, false, running, t).Angle()) : default;
-        if (swordSwing)
+        else if (!act.Idle) arm += At(new Vector2(lead.X, lead.Y * .5f) * hold.Lean * .7f);
+
+        void Put(int x, int y, bool behind, string hex, float alpha = 1)
         {
-            grip = At(key.Fist);
-            arm = kite ? At(((Vector2)arm).Lerp(key.Guard, d is 0 or 1 ? .20f : .38f) + key.Shift * .4f) : At(key.Guard);
-        }
-        else if (progress >= 0)
-        {
-            var forward = Vector2.Right.Rotated(d * Mathf.Pi / 4);
-            arm += At(-forward * Lean(progress));
+            x += Margin; y += Top;
+            if ((uint)x >= Width || (uint)y >= Height) return;
+            var layer = behind ? back : front;
+            if (alpha < 1 && layer[y * Width + x].A >= alpha) return;
+            layer[y * Width + x] = new Color(Canvas.Ink(hex), alpha);
         }
 
-        // Clear the free hand at the outside of the silhouette when its
-        // replacement bends away. Retain the cloak and the belt underneath.
-        if (worn.Weapon != "" || worn.Shield != "")
-        {
-            for (int y = 21; y <= 29; y++) for (int x = 8; x < 41; x++)
-                {
-                    if (x >= 18 && x <= 30) continue;
-                    var pixel = body.GetPixel(x, y);
-                    if (pixel.A == 0 || Wool(pixel)) continue;
-                    var point = new Vector2(x, y);
-                    if ((worn.Weapon != "" && point.DistanceSquaredTo(hand.Weapon) < 15) ||
-                       (worn.Shield != "" && point.DistanceSquaredTo(hand.Shield) < 15))
-                        body.SetPixel(x, y, Colors.Transparent);
-                }
-        }
+        if (weapon != "") FreeHand(body, hand.Weapon);
+        if (worn.Shield != "" || hold.Both && weapon != "") FreeHand(body, hand.Shield);
 
-        void Dot(int x, int y, string hex)
+        // Draw the upper arm, forearm and cuff as one chain from the shoulder to the fist.
+        void Sleeve(bool right, Vector2 wrist, float wristDepth, bool? behind = null)
         {
-            if ((uint)(x + 8) < Width && (uint)y < 54) target.SetPixel(origin + x, y, Color.FromHtml(hex));
-        }
-        // Draw the upper arm, cuff and palm as one chain. The grip is shared
-        // by the weapon hilt and the closed fingers drawn over it.
-        void Sleeve(bool right, Vector2I wrist)
-        {
-            var forward = Vector2.Right.Rotated(d * Mathf.Pi / 4);
-            var outward = forward.Rotated(Mathf.Pi / 2) * (right ? 1 : -1);
-            var shoulder = new Vector2(24, 18) + outward * 4;
-            if (right && d is 5 or 6 or 7) shoulder = new Vector2(28, 18);
-            if (swordSwing) shoulder = new Vector2(24, 18) + key.Shift + outward.Rotated(key.Turn * Mathf.Pi / 4) * 5;
-            else if (progress >= 0) shoulder += forward * Lean(progress);
-            shoulder += new Vector2(forward.X * .85f, 1) * depth;
-            var elbow = shoulder.Lerp(wrist, .54f) + outward * 1.5f + new Vector2(0, 2);
-            if (right && d is 0 or 4 && progress < 0) elbow = new Vector2(d == 0 ? 26 : 20, 26);
-            if (right && d is 5 or 6 or 7 && progress < 0) elbow = new Vector2(33, 23);
-            // Outline the entire bent arm first. Stamping outlined dots
-            // in sequence erased the previous dot's fill along the forearm.
-            void Segment(Vector2 from, Vector2 to, bool cuff, bool outline)
-            {
-                int steps = Math.Max(1, Mathf.CeilToInt(from.DistanceTo(to)));
-                for (int i = 0; i <= steps; i++)
+            var shoulder = WeaponRig.Shoulder(right, heading, posture);
+            var from = new Vector2(shoulder.X, shoulder.Y);
+            var gap = wrist - from;
+            float reach = gap.Length(), bend = Mathf.Sqrt(Math.Max(0, 56 - reach * reach / 4));
+            var down = new Vector2(-gap.Y, gap.X) / Math.Max(1, reach);
+            // The elbow drops, and swings away from the chest when the arm hangs.
+            if (down.Y * 2 + down.X * Math.Sign(from.X - 24) < 0) down = -down;
+            var elbow = from + gap * .5f + down * Math.Min(bend, 5);
+            bool steel = worn.Clothing == "armor";
+            for (int pass = 0; pass < 2; pass++) for (int part = 0; part < 2; part++)
                 {
-                    var pt = At(from.Lerp(to, (float)i / steps));
-                    int radius = outline ? 2 : 1;
-                    for (int y = -radius; y <= radius; y++)
-                        for (int x = -radius; x <= radius; x++)
-                        {
-                            if (x * x + y * y > 5) continue;
-                            bool lit = Math.Abs(to.Y - from.Y) > Math.Abs(to.X - from.X) ? x < 0 : y < 0;
-                            string shade = outline ? "201724" :
-                                cuff ? lit ? "c98443" : "804027" :
-                                lit ? "805037" : "492935";
-                            // The mantle covers the upper sleeve. Keep the forearm
-                            // free to cross it when the hand rises for a strike.
-                            int px = pt.X + x, py = pt.Y + y;
-                            if (!cuff && py <= 21 && (uint)px < 48 && py >= 0)
+                    Vector2 a = part == 0 ? from : elbow, b = part == 0 ? elbow : wrist;
+                    int steps = Math.Max(1, Mathf.CeilToInt(a.DistanceTo(b)));
+                    for (int i = 0; i <= steps; i++)
+                    {
+                        float u = (float)i / steps;
+                        var pt = At(a.Lerp(b, u));
+                        bool far = behind ?? Mathf.Lerp(shoulder.Z, wristDepth, (part + u) / 2) < -1;
+                        int radius = pass == 0 ? 2 : 1;
+                        for (int y = -radius; y <= radius; y++) for (int x = -radius; x <= radius; x++)
                             {
-                                var cloth = body.GetPixel(px, py);
-                                bool cloak = Wool(cloth);
-                                bool tunic = cloth.G > cloth.R * 1.5f && cloth.B >= cloth.G;
-                                if (cloth.A > 0 && (cloak || tunic)) continue;
+                                if (pass == 0 ? x * x + y * y > 5 : x == 1 && y == 1) continue;
+                                int px = pt.X + x, py = pt.Y + y;
+                                // The mantle covers the upper sleeve. The forearm crosses over it.
+                                if (part == 0 && !far && (uint)px < 48 && (uint)py < 54 && Mantle(body.GetPixel(px, py))) continue;
+                                bool lit = x + y < 0, cuff = part == 1 && u > .55f;
+                                Put(px, py, far, pass == 0 ? HeldArt.Ink : steel ? lit ? "a5bfc8" : "5a7086" :
+                                    cuff ? lit ? "c98443" : "804027" : lit ? "805037" : "54303a");
                             }
-                            Dot(px, py, shade);
-                        }
+                    }
                 }
-            }
-            Segment(shoulder, elbow, false, true);
-            Segment(elbow, wrist, true, true);
-            Segment(shoulder, elbow, false, false);
-            Segment(elbow, wrist, true, false);
         }
-        void Weapon()
+        void ShieldLayer(bool behind)
         {
-            if (worn.Weapon == "") return;
-
-            bool axe = worn.Weapon is "axe" or "hammer" or "crescent" or "maul";
-            Vector2 axis = CarryAxis(d, axe, running, t);
-            if (swordSwing)
-            {
-                axis = Vector2.Right.Rotated(key.Angle);
-                float frame = progress * 23;
-                if (frame > 8 && frame < 15)
-                {
-                    // Trace the actual tip path, including the moving wrist.
-                    for (int i = 0; i < 48; i++)
-                    {
-                        float when = Mathf.Max(8, frame - i / 16f) / 23;
-                        var past = SwordPose.Sample(d, when, Vector2.Zero, Vector2.Zero, 0);
-                        var ray = Vector2.Right.Rotated(past.Angle);
-                        int end = 17 - Mathf.RoundToInt(3 * ray.Y * ray.Y);
-                        for (int r = end - 4 + i / 10; r <= end; r++)
-                        {
-                            var point = At(past.Fist + ray * r);
-                            Dot(point.X, point.Y, worn.Weapon == "rusty-sword"
-                                ? (r == end ? "f1dbb5" : i < 26 ? "cf9665" : "945440")
-                                : r == end ? "fff7ce" : i < 26 ? "d3edf2" : "85acc3");
-                        }
-                    }
-                }
-            }
-            else if (progress >= 0)
-            {
-                // Wind up for 30%, cut for 30%, then ease back to the live carry pose.
-                float weight = Mathf.SmoothStep(0, .30f, progress) * (1 - Mathf.SmoothStep(.60f, 1, progress));
-                float cut = Mathf.Clamp((progress - .30f) / .30f, 0, 1);
-                const float sign = -1;
-                float heading = d * Mathf.Pi / 4;
-                float span = axe ? .98f : 1.38f;
-                float sweep = heading + sign * Mathf.Lerp(-span, span, cut);
-                axis = Vector2.Right.Rotated(Mathf.LerpAngle(axis.Angle(), sweep, weight));
-                Vector2 center = new(24, 26);
-                var wrist = center + axis * 8 + Vector2.Right.Rotated(heading) * Lean(progress);
-                grip = At(((Vector2)grip).Lerp(wrist, weight));
-                // Taper the trail toward the previous blade position.
-                if (cut > 0 && cut < 1)
-                {
-                    for (int i = 0; i < 48; i++)
-                    {
-                        var ray = Vector2.Right.Rotated(sweep - sign * i * .022f);
-                        int tip = axe ? 23 : Mathf.RoundToInt(25 - 3 * ray.Y * ray.Y);
-                        for (int radius = tip - 3 + i / 12; radius <= tip; radius++)
-                        {
-                            var point = At(center + Vector2.Right.Rotated(heading) * Lean(progress) + ray * radius);
-                            Dot(point.X, point.Y, radius == tip ? "ffedb2" : i < 25 ? "fffce4" : "9db5ce");
-                        }
-                    }
-                }
-            }
-            Sleeve(true, grip);
-            Vector2 across = new(-axis.Y, axis.X);
-            // Project depth into the street plane. The near edge is lit from
-            // above-left in world space, including after a half-turn.
-            float depth = Math.Abs(axis.Y);
-            float lengthScale = axe ? 1 - .09f * depth : 1 - .23f * depth * depth;
-            int lightSide = across.X + across.Y < 0 ? 1 : -1;
-            // Sample every destination pixel so diagonal edges stay solid.
-            for (int y = -20; y <= 20; y++)
-                for (int x = -20; x <= 20; x++)
-                {
-                    Vector2 delta = new(x, y);
-                    float distance = delta.Dot(axis);
-                    int along = Mathf.RoundToInt(distance > 4 ? 4 + (distance - 4) / lengthScale : distance);
-                    int cross = Mathf.RoundToInt(delta.Dot(across));
-                    int edge = Math.Abs(cross);
-                    string color = null;
-                    if (along is >= -5 and <= 4 && edge <= 2)
-                        color = edge == 2 || along == -5 ? "191425" : along == -4 ? "ffc665" : cross < 0 ? "aa583a" : "633030";
-                    if (axe)
-                    {
-                        if (along is >= 2 and <= 16 && edge <= 1)
-                            color = edge == 1 ? "2c1920" : along is 3 or 5 or 9 ? "e9a44d" : "b55c30";
-                        bool carry = progress < .18f || progress > .83f;
-                        if (worn.Weapon=="hammer") color=ItemIcons.Hammer(along,cross) ?? color;
-                        else if (carry && d == 1) color = AxeHead.Southeast(along, cross) ?? color;
-                        else if (carry && d >= 5) color = AxeHead.Rear(along, cross) ?? color;
-                        else color = AxeHead.Pixel(along, carry && d == 0 ? cross : -cross) ?? color;
-                    }
-                    else
-                    {
-                        int radius = along >= 18 ? 0 : along >= 16 ? 1 : along >= 12 ? 2 : 3;
-                        int bevel = cross * lightSide;
-                        if (along is >= 4 and <= 18 && edge <= radius)
-                            color = edge == radius ? "171727" : bevel > 0 ? "ecffff" : bevel == 0 ?
-                                (along >= 13 ? "f6ffff" : "91bbce") : bevel == -1 ? "4e6b8f" : "7195ab";
-                        if (along is >= 2 and <= 5 && edge <= 5)
-                            color = edge == 5 || along is 2 or 5 ? "24172a" : along == 4 ? "ffdf83" : "b97135";
-                        if (along is 3 or 4 && edge <= 1) color = along == 4 ? "9affee" : "167693";
-                    }
-                    string blade = worn.Weapon switch { "winter"=>"95dfff", "saber"=>"8ffff0", "rapier"=>"fff1bd",
-                        "thornlash"=>"82d275", "briar"=>"a8dc8c", "fang"=>"c7f3ed", "sting"=>"b9db58", "starfall"=>"c4adff",
-                        "dawnbringer"=>"ffe178", "crescent"=>"ffb37c", "trident"=>"55dcf3", "maul"=>"c9d8e0", _=>"d7eef5" };
-                    if (along is >= 15 and <= 18 && edge <= 2 && worn.Weapon is "winter" or "saber" or "rapier" or "thornlash" or "briar" or "fang" or "sting" or "dawnbringer")
-                        color = edge==0?blade:edge==1?"211622":color;
-                    if (worn.Weapon == "trident" && along is 16 or 17 && edge <= 3) color=edge==2?"211622":blade;
-                    if (worn.Weapon == "starfall" && along is 14 or 15 && edge <= 4) color=edge==4?"211622":blade;
-                    if (worn.Weapon == "crescent" && along is 13 or 14 && edge <= 3) color=edge==3?"211622":blade;
-                    if (worn.Weapon == "maul" && along is >= 11 and <= 17 && edge <= 4) color=edge==4?"211622":along==14?"ff9744":blade;
-                    if (color != null && worn.Weapon == "rusty-sword" && along >= 2)
-                        color = RustyGear.Blade(along, cross, lightSide);
-                    if (along is 0 or 1 && edge <= 1) color = along == 1 ? "ed9956" : "8f4125";
-                    if (color != null) Dot(grip.X + x, grip.Y + y, color);
-                }
-            GripArt.Paint(grip, axis, Dot);
+            Sleeve(false, arm, 0, behind);
+            Shield(behind);
         }
-        void Shield()
+        void Shield(bool behind)
         {
-            if (worn.Shield == "") return;
+            void ShieldDot(int x, int y, string hex) => Put(x, y, behind, hex);
             if (kite)
             {
-                KiteShield.Paint(d, arm, key.Turn, Dot, worn.Shield == "rusty-shield");
+                KiteShield.Paint(d, arm, hold.Turn * .6f, ShieldDot, worn.Shield == "rusty-shield");
                 return;
             }
-            Sleeve(false, arm);
             bool round = worn.Shield == "buckler";
             bool great = worn.Shield == "greatshield";
             int w = great ? d is 2 or 6 ? 11:9 : d switch { 0 or 4 => 4, 2 or 6 => 8, _ => 6 };
-            int guardView = swordSwing ? (d + 8 + Mathf.RoundToInt(key.Turn)) % 8 : d;
-            bool back = worn.Weapon != "axe" && guardView is 5 or 6 or 7;
-            if (swordSwing) w = Mathf.Clamp(Mathf.RoundToInt(4 + 4 * Math.Abs(Mathf.Sin((d + key.Turn) * Mathf.Pi / 4))) - (round ? 1 : 0), 3, 8);
+            int guardView = Mathf.PosMod(d + Mathf.RoundToInt(hold.Turn), 8);
+            bool back = guardView is 5 or 6 or 7;
+            if (!act.Idle) w = Mathf.Clamp(Mathf.RoundToInt(4 + 4 * Math.Abs(Mathf.Sin((d + hold.Turn) * Mathf.Pi / 4))) - (round ? 1 : 0), 3, 8);
             int h = great ? 12 : round ? 6 : 9;
             if (round) w--;
             int cx = arm.X;
@@ -645,35 +441,249 @@ sealed class Outfit
                     if (edge == 1 && y is -5 or 2) c = "fff1bf";
                     if(worn.Shield=="sunmirror" && edge>=2)c=x<0?"fff4a7":y%2==0?"a5f5ef":"4ea4bd";
                     if(worn.Shield=="greatshield" && edge>=2 && crest<=4)c=crest==4?"22384a":crest==3?"dae7e9":"8299a7";
-                    Dot(cx + x - tilt * y / 5, arm.Y + y, c);
+                    ShieldDot(cx + x - tilt * y / 5, arm.Y + y, c);
                 }
             }
-            if(worn.Shield=="sunmirror") { Dot(cx,arm.Y-5,"ffffff"); Dot(cx+2,arm.Y-3,"fff5ae"); Dot(cx-2,arm.Y+2,"dbffff"); }
+            if(worn.Shield=="sunmirror") { ShieldDot(cx,arm.Y-5,"ffffff"); ShieldDot(cx+2,arm.Y-3,"fff5ae"); ShieldDot(cx-2,arm.Y+2,"dbffff"); }
         }
-        bool bladeBehind = progress is > .12f and < .88f ? d is 5 or 6 or 7 : d == 4 || d is 5 or 6 && IsSword;
-        bool shieldBehind = d is 0 or 6 or 7;
-        if (swordSwing && progress is > .13f and < .83f)
-        {
-            bladeBehind = grip.Y < 20 && d is 4 or 5 or 6 or 7;
-            shieldBehind = arm.Y < 20 || d is 0 or 6 or 7;
-        }
+
         // The left forearm stays on its anatomical side for the whole cut.
-        // Let the sword pass in front of a braced shield on the forward stroke.
-        if (kite)
+        bool shielded = worn.Shield != "";
+        bool shieldBehind = kite ? d is 0 or 1 or 6 or 7 : d is 0 or 6 or 7;
+        // A braced shield covers the sword hand from the southwest. A round one always rides in front.
+        bool shieldOver = !kite || d == 3 && depth > 0;
+        if (shielded && (kite || shieldBehind) && !(shieldOver && !shieldBehind)) ShieldLayer(shieldBehind);
+        if (weapon != "")
         {
-            shieldBehind = d is 0 or 1 or 6 or 7;
-            if (shieldBehind) Sleeve(false, arm);
+            if (!act.Idle) Trail(Put, d, act, running, phase, posture);
+            bool bow = WeaponRig.Bow(weapon);
+            // The far arm goes first, then the weapon, then the fists that hold it.
+            bool leftNear = hold.Left.Z > hold.Right.Z;
+            if (hold.Both && !leftNear) Sleeve(false, hold.Other, hold.Left.Z);
+            Sleeve(true, hold.Grip, hold.Right.Z);
+            if (hold.Both && leftNear) Sleeve(false, hold.Other, hold.Left.Z);
+            if (bow) DrawBow(Put, hold, act, heading, posture);
+            else if (WeaponRig.Whip(weapon)) DrawWhip(Put, hold, d, act, running, phase, posture);
+            else DrawBlade(Put, hold, d, act);
+            HeldArt.Fist(hold.Grip, (x, y, hex) => Put(x, y, hold.Right.Z < -1, hex));
+            if (hold.Both) HeldArt.Fist(hold.Other, (x, y, hex) => Put(x, y, hold.Left.Z < -1, hex));
         }
-        if (bladeBehind) Weapon();
-        if (shieldBehind) Shield();
-        target.BlendRect(body, new Rect2I(0, 0, 48, 54), new(origin, 0));
-        bool shieldInFront = !kite || (d == 3 && depth > 0);
-        if (kite && !shieldBehind) Sleeve(false, arm);
-        if (!shieldBehind && !shieldInFront) Shield();
-        if (!bladeBehind) Weapon();
-        if (!shieldBehind && shieldInFront) Shield();
-        // Pass the high northwest carry behind the hair, leaving the fist
-        // and lower guard visible over the shoulder.
-        if (d == 5 && worn.Weapon is "axe" or "hammer" && progress < 0) target.BlendRect(body, new Rect2I(10, 0, 17, 15), new(origin + 10, 0));
+        if (shielded && shieldOver && !shieldBehind) ShieldLayer(false);
+
+        void Lay(Color[] layer)
+        {
+            for (int i = 0; i < layer.Length; i++)
+            {
+                if (layer[i].A == 0) continue;
+                int x = at.X + i % Width, y = at.Y + i / Width;
+                target.SetPixel(x, y, layer[i].A < 1 && target.GetPixel(x, y) is { A: > 0 } under ? under.Lerp(new Color(layer[i], under.A), layer[i].A) : layer[i]);
+            }
+        }
+        Lay(back);
+        target.BlendRect(body, new Rect2I(0, 0, 48, 54), at + new Vector2I(Margin, Top));
+        Lay(front);
+    }
+
+    static bool Mantle(Color c) => c.A > 0 && (Wool(c) || c.G > c.R * 1.5f && c.B >= c.G);
+
+    // Where the head sits compared with the idle drawing. The arms follow it through every step and lean.
+    static readonly Vector2[] Heads = { new(25.3f, 1), new(23.5f, 1), new(23, 2), new(22.5f, 1), new(22.7f, 2), new(24.7f, 2), new(24.2f, 2), new(24.3f, 1) };
+    static Vector2 Posture(Image body, int d)
+    {
+        int top = -1, count = 0;
+        float sum = 0;
+        for (int y = 0; y < 54 && (top < 0 || y < top + 9); y++) for (int x = 0; x < 48; x++)
+            {
+                if (body.GetPixel(x, y).A == 0) continue;
+                if (top < 0) top = y;
+                sum += x; count++;
+            }
+        return count == 0 ? Vector2.Zero : new((sum / count - Heads[d].X) * .65f, top - Heads[d].Y);
+    }
+
+    // The painted hand goes away when the arm bends to hold something.
+    // Beside the body it is cut out. Over the jacket it turns to cloth.
+    static void FreeHand(Image body, Vector2 hand)
+    {
+        for (int y = 21; y <= 32; y++) for (int x = 6; x < 43; x++)
+            {
+                var pixel = body.GetPixel(x, y);
+                if (pixel.A == 0 || Wool(pixel) || new Vector2(x, y).DistanceSquaredTo(hand) >= 15) continue;
+                if (x < 18 || x > 30) body.SetPixel(x, y, Colors.Transparent);
+                else if (pixel.R > .7f && pixel.R > pixel.B * 1.3f) body.SetPixel(x, y, Color.FromHtml("4a2c30"));
+            }
+    }
+
+    delegate void Dot(int x, int y, bool behind, string hex, float alpha = 1);
+
+    // Which way the cutting edge points: forward at rest, along the cut in motion.
+    int Lead(int d, Act act, Vector2 axis)
+    {
+        var across = new Vector2(-axis.Y, axis.X);
+        if (act.Idle || WeaponRig.Points(worn.Weapon, act) || act.Do == Act.Kind.Swing && act.T is < .14f or > .9f)
+            return across.Dot(new(Mathf.Cos(d * Mathf.Pi / 4), Mathf.Sin(d * Mathf.Pi / 4) * .6f)) >= 0 ? 1 : -1;
+        Vector2 Cut(float t) { var v = WeaponRig.Sample(worn.Weapon, d, new(Act.Kind.Swing, t), false, 0, Vector2.Zero).Axis; return new(v.X, v.Y); }
+        return Cut(.40f).Cross(Cut(.55f)) >= 0 ? 1 : -1;
+    }
+
+    void DrawBlade(Dot put, Hold hold, int d, Act act)
+    {
+        string id = worn.Weapon;
+        var axis = new Vector2(hold.Axis.X, hold.Axis.Y);
+        // A weapon that points at the viewer keeps enough length to read.
+        float scale = Mathf.Clamp(axis.Length(), .5f, 1.06f);
+        axis = axis.LengthSquared() < .001f ? Vector2.Down : axis.Normalized();
+        var across = new Vector2(-axis.Y, axis.X);
+        int light = across.X + across.Y < 0 ? -1 : 1;
+        int side = HeldArt.Edged(id) ? Lead(d, act, axis) : light;
+        var (butt, tip) = HeldArt.Span(id);
+        const int R = 34, N = R * 2 + 1;
+        var ink = new string[N * N];
+        for (int y = 1; y < N - 1; y++) for (int x = 1; x < N - 1; x++)
+            {
+                Vector2 delta = new(x - R, y - R);
+                float a = delta.Dot(axis) / scale;
+                if (a < butt - 1 || a > tip + 1) continue;
+                float c = delta.Dot(across);
+                if (Math.Abs(c) < 11) ink[y * N + x] = HeldArt.At(id, a, c * side, light);
+            }
+        bool Solid(int i) => ink[i] != null && Canvas.Ink(ink[i]).Luminance > .16f;
+        var grip = new Vector2I(Mathf.RoundToInt(hold.Right.X), Mathf.RoundToInt(hold.Right.Y));
+        for (int y = 1; y < N - 1; y++) for (int x = 1; x < N - 1; x++)
+            {
+                int i = y * N + x;
+                string hex = ink[i] ?? (Solid(i - 1) || Solid(i + 1) || Solid(i - N) || Solid(i + N) ? HeldArt.Ink : null);
+                if (hex == null) continue;
+                float a = new Vector2(x - R, y - R).Dot(axis) / scale;
+                put(grip.X + x - R, grip.Y + y - R, hold.Along(a).Z < -1, hex);
+            }
+    }
+
+    // The path of the edge over the last moments, brightest at the blade.
+    void Trail(Dot put, int d, Act act, bool running, float phase, Vector2 posture)
+    {
+        if (WeaponRig.Bow(worn.Weapon) || WeaponRig.Whip(worn.Weapon) || act.Do == Act.Kind.Charge) return;
+        bool swing = act.Do == Act.Kind.Swing, spin = WeaponRig.Spin(worn.Weapon, act) != 0;
+        float from = swing ? .33f : 0, until = swing ? .80f : spin ? .62f : .42f;
+        if (act.T <= from || act.T >= until) return;
+        var (edge, wake) = HeldArt.Trail(worn.Weapon);
+        float tip = HeldArt.Span(worn.Weapon).Tip - 1, length = swing ? .20f : spin ? .16f : .14f;
+        if (WeaponRig.Points(worn.Weapon, act))
+        {
+            if (worn.Weapon == "rapier" && !swing) return; // The guard holds still.
+            // Two streaks run beside a thrust while it is out.
+            float fade = 1 - Mathf.Clamp((act.T - from) / (swing ? .32f : .3f), 0, 1);
+            var now = WeaponRig.Sample(worn.Weapon, d, act, running, phase, posture);
+            var beside = new Vector2(-now.Axis.Y, now.Axis.X).Normalized();
+            for (int k = -1; k <= 1; k += 2) for (float r = tip - 4 - 20 * fade; r < tip - 2 && fade > .1f; r += .6f)
+                {
+                    var p = now.Along(r);
+                    put(Mathf.RoundToInt(p.X + beside.X * 5 * k), Mathf.RoundToInt(p.Y + beside.Y * 5 * k), p.Z < -1, edge, .9f * fade);
+                }
+            return;
+        }
+        // The broad head of a hammer leaves a broad wake.
+        int wide = WeaponRig.Slams(worn.Weapon, act) && worn.Weapon != "winter" ? 6 : 0;
+        float heading = d * Mathf.Pi / 4;
+        var side = new Vector2(-Mathf.Sin(heading), Mathf.Cos(heading) * WeaponRig.Flat);
+        const int samples = 220;
+        for (int i = 0; i < samples; i++)
+        {
+            float age = i / (float)samples, when = act.T - age * length;
+            if (when < from) break;
+            var past = WeaponRig.Sample(worn.Weapon, d, act with { T = when }, running, phase, posture);
+            float deep = 7 * (1 - age);
+            for (float r = 0; r <= deep; r += .7f) for (int k = -wide; k <= wide; k++)
+                {
+                    if (Math.Abs(k) > wide * (1 - age * .6f)) continue;
+                    var p = past.Along(tip - r);
+                    put(Mathf.RoundToInt(p.X + side.X * k), Mathf.RoundToInt(p.Y + side.Y * k), wide > 0 || p.Z < -1, r < 1 ? edge : wake, (r < 1 ? .95f : .7f) * (1 - age * .75f));
+                }
+        }
+    }
+
+    static readonly string[] Vine = { "d3f58f", "7fc961", "3f8a4c" };
+    void DrawWhip(Dot put, Hold hold, int d, Act act, bool running, float phase, Vector2 posture)
+    {
+        DrawBlade(put, hold, d, act);
+        var line = new List<Vector3>();
+        float t = act.Do == Act.Kind.Release ? Math.Min(1, .30f + act.T * .8f) : act.T;
+        // The lash leaves its coil, cracks at full length, then gathers again.
+        float length = act.Idle ? 0 : 54 * Mathf.SmoothStep(.12f, .36f, t) * (1 - Mathf.SmoothStep(.70f, .92f, t));
+        if (length < 8)
+        {
+            var hang = hold.Along(-3);
+            for (int i = 0; i <= 40; i++)
+            {
+                float turn = i / 40f * Mathf.Tau * 2, r = 5.5f - i * .04f;
+                line.Add(new(hang.X + Mathf.Sin(turn) * r * .75f, hang.Y + 6 - Mathf.Cos(turn) * r + i * .03f, hang.Z));
+            }
+        }
+        else
+        {
+            // Each length of the lash repeats the motion of the hand a little later.
+            var at = hold.Along(5);
+            for (int i = 0; i < length; i++)
+            {
+                line.Add(at);
+                if (act.Do == Act.Kind.Release)
+                {
+                    // The vine shoots straight out and hauls its catch back.
+                    at += hold.Axis with { Y = hold.Axis.Y + .5f * (1 - act.T) * MathF.Sin(i * .3f - act.T * 30) };
+                    continue;
+                }
+                float late = Math.Max(.05f, t - .17f * i / 54f * (1 - Mathf.SmoothStep(.5f, .66f, t) * .5f));
+                var axis = WeaponRig.Sample(worn.Weapon, d, new(Act.Kind.Swing, late), running, phase, posture).Axis;
+                at += axis with { Y = axis.Y + .1f * MathF.Sin(i * .35f - t * 20) };
+            }
+        }
+        for (int pass = 0; pass < 2; pass++) for (int i = 0; i < line.Count; i++)
+            {
+                int x = Mathf.RoundToInt(line[i].X), y = Mathf.RoundToInt(line[i].Y);
+                bool thin = i > line.Count * .75f && !act.Idle, far = line[i].Z < -1;
+                if (pass == 0) { for (int k = -1; k <= 2; k++) { put(x + k, y, far, "1c2a20"); put(x, y + k, far, "1c2a20"); } }
+                else
+                {
+                    put(x, y, far, Vine[i % 6 == 0 ? 0 : 1]);
+                    if (!thin) put(x + 1, y + 1, far, Vine[2]);
+                    if (i % 7 == 3) put(x + (i % 2 == 0 ? 2 : -1), y - 1, far, Vine[0]);
+                }
+            }
+    }
+
+    void DrawBow(Dot put, Hold hold, Act act, float heading, Vector2 posture)
+    {
+        // The belly faces the target, so the tips bend back toward the archer.
+        var ahead = WeaponRig.Project(new(1, 0, 0), heading, Vector2.Zero) - WeaponRig.Project(Vector3.Zero, heading, Vector2.Zero);
+        float drawn = WeaponRig.Drawn(act);
+        Vector3 Limb(float s) => hold.Left + hold.Axis * (15 - drawn * 1.5f) * s - ahead * ((5 + drawn * 3) * s * s);
+        void Line(Vector3 a, Vector3 b, string hex, int thick, string rim)
+        {
+            int steps = Math.Max(1, Mathf.CeilToInt(a.DistanceTo(b) * 1.5f));
+            for (int pass = rim == null ? 1 : 0; pass < 2; pass++) for (int i = 0; i <= steps; i++)
+                {
+                    var p = a.Lerp(b, i / (float)steps);
+                    int x = Mathf.RoundToInt(p.X), y = Mathf.RoundToInt(p.Y);
+                    if (pass == 0) { for (int k = -1; k <= thick; k++) { put(x + k, y, p.Z < -1, rim); put(x, y + k, p.Z < -1, rim); } }
+                    else for (int k = 0; k < thick; k++) put(x + k, y, p.Z < -1, hex);
+                }
+        }
+        var nock = drawn > .05f ? hold.Right : (Limb(1) + Limb(-1)) / 2;
+        Line(Limb(1), nock, "e9e2ff", 1, null);
+        Line(nock, Limb(-1), "e9e2ff", 1, null);
+        for (int pass = 0; pass < 2; pass++) for (int i = -20; i <= 20; i++)
+            {
+                var p = Limb(i / 20f);
+                int x = Mathf.RoundToInt(p.X), y = Mathf.RoundToInt(p.Y), far = Math.Abs(i);
+                bool behind = p.Z < -1;
+                if (pass == 0) { for (int k = -1; k <= 2; k++) { put(x + k, y, behind, "211a3a"); put(x, y + k, behind, "211a3a"); } continue; }
+                string hex = far < 4 ? "ffcf6a" : far > 17 ? "f6ecff" : far > 10 ? "c4adff" : "7e68c8";
+                put(x, y, behind, hex); put(x + 1, y, behind, hex); put(x, y + 1, behind, far < 4 ? "c17c35" : "7e68c8");
+            }
+        if (act.Do != Act.Kind.Charge) return;
+        var head = hold.Left + ahead * 7;
+        Line(nock, head, act.T >= 1 ? "ffffff" : "e9d9b0", 1, "2a2038");
+        for (int k = -1; k <= 1; k++) for (int j = -1; j <= 1; j++)
+                if (k == 0 || j == 0) put(Mathf.RoundToInt(head.X) + k, Mathf.RoundToInt(head.Y) + j, head.Z < -1, act.T >= 1 ? "fff0bd" : "c4adff");
     }
 }
