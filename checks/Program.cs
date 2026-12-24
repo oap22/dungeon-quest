@@ -38,6 +38,7 @@ SecretChecks.Run();
 BoutChecks.Run();
 WealdChecks.Run();
 WitChecks.Run();
+HordeChecks.Run();
 MillChecks.Run();
 MillRoadChecks.Run();
 AldrenChecks.Run();
