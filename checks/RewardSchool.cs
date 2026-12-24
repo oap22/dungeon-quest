@@ -19,10 +19,14 @@ using System.Threading.Tasks;
 /// <param name="Back">Off for a shot that is sent back.</param>
 /// <param name="Half">Seconds after which credit has faded by half. 0: a choice answers only for what happens until its own attack ends.</param>
 /// <param name="Own">Extra weight on the result of the attack itself, beside the credit.</param>
+/// <param name="Blows">Without credit: each blow that lands before the next choice of the same kind, not only whether its own attack hit.</param>
+/// <param name="Open">Without credit: off for a full opening that the boss gives away in that time, and less for a smaller one.</param>
 /// <param name="Plain">1: no critic takes away what the moment itself was worth. That is how the nets learn today.</param>
-internal sealed record Pay(float Hit=0,float Hurt=0,float Taken=0,float Life=0,float Win=0,float Loss=0,float Time=0,float Back=0,float Half=0,float Own=0,float Plain=0)
+internal sealed record Pay(float Hit=0,float Hurt=0,float Taken=0,float Life=0,float Win=0,float Loss=0,float Time=0,float Back=0,float Half=0,float Own=0,float Plain=0,float Blows=0,float Open=0)
 {
-    internal static readonly string[] Names={"hit","hurt","taken","life","win","loss","time","back","half","own","plain"};
+    internal static readonly string[] Names={"hit","hurt","taken","life","win","loss","time","back","half","own","plain","blows","open"};
+    /// <summary>The share of its life that a boss loses in a full opening. Measured on the random fights.</summary>
+    internal float Full=1;
     internal static Pay Read(string text)
     {
         var x=new float[Names.Length];
@@ -32,7 +36,7 @@ internal sealed record Pay(float Hit=0,float Hurt=0,float Taken=0,float Life=0,f
             if(at<0 || pair.Length!=2)throw new ArgumentException("Unknown part of a reward: "+part);
             x[at]=float.Parse(pair[1],CultureInfo.InvariantCulture);
         }
-        return new(x[0],x[1],x[2],x[3],x[4],x[5],x[6],x[7],x[8],x[9],x[10]);
+        return new(x[0],x[1],x[2],x[3],x[4],x[5],x[6],x[7],x[8],x[9],x[10],x[11],x[12]);
     }
 }
 
@@ -127,6 +131,20 @@ static class RewardSchool
     // ---- From what happened to what each choice was worth
     /// <summary>A lesson: one choice, and the pay that it earned.</summary>
     internal struct Lesson { internal float[] Seen;internal int Head,Output;internal uint Open;internal float Worth; }
+    /// <summary>When the boss makes the same kind of choice again. Until then this one still counts.</summary>
+    static float Until(Tale tale,Choice one)
+    {
+        float next=tale.Seconds+1;
+        foreach(var other in tale.Choices)if(other.Head==one.Head && other.At>one.At+.001f)next=Math.Min(next,other.At);
+        return next;
+    }
+    static float Lost(Tale tale,Choice one,float until)=>tale.Wounds.Where(w=>w.At>=one.At && w.At<until).Sum(w=>w.Share);
+    /// <summary>A full opening: only one in twenty of the openings that were used at all costs the boss more.</summary>
+    static float FullOpening(Tale[][] pool)
+    {
+        var all=pool.Take(400).SelectMany(p=>p).SelectMany(t=>t.Choices.Select(c=>Lost(t,c,Until(t,c)))).Where(x=>x>0).Order().ToArray();
+        return all.Length==0?1:all[(int)(.95f*(all.Length-1))];
+    }
     internal static void Score(Tale tale,Pay pay,List<Lesson> to)
     {
         // Everything that pays or costs, in the order of time.
@@ -137,7 +155,8 @@ static class RewardSchool
         if(tale.End==0)bill.Add((tale.Seconds,-pay.Loss));
         foreach(var one in tale.Choices)if(one.Harm<0)bill.Add((one.End,-pay.Back));
         float fade=pay.Half>0?MathF.Log(2)/pay.Half:0;
-        foreach(var one in tale.Choices){
+        for(int n=0;n<tale.Choices.Count;n++){
+            var one=tale.Choices[n];
             float worth=0;
             if(pay.Half>0){
                 foreach(var (at,sum) in bill)if(at>=one.At-.001f)worth+=sum*MathF.Exp(-fade*(at-one.At));
@@ -151,6 +170,11 @@ static class RewardSchool
                 if(tale.End==1 && one.Harm>0 && tale.Seconds-one.End<.05f)worth+=pay.Win;
                 if(tale.End==0 && tale.Seconds-one.End<.05f)worth-=pay.Loss;
                 worth-=pay.Time*(one.End-one.At);
+                if(pay.Blows!=0 || pay.Open!=0){
+                    float until=Until(tale,one);
+                    foreach(var (at,_) in tale.Hits)if(at>=one.At && at<until)worth+=pay.Blows;
+                    worth-=pay.Open*Math.Min(1,Lost(tale,one,until)/pay.Full);
+                }
             }
             to.Add(new(){Seen=one.Seen,Head=one.Head,Output=one.Output,Open=one.Open,Worth=worth});
         }
@@ -246,6 +270,7 @@ static class RewardSchool
         var plan=pupil.Plan;
         int hidden=Number("QUEST_HIDDEN",24),rounds=Number("QUEST_ROUNDS",4),people=Number("QUEST_PEOPLE",1000),passes=Number("QUEST_PASSES",3),heads=plan.Heads.Length;
         float curious=Number("QUEST_CURIOSITY",25)/100f;
+        if(pay.Open!=0){pay=pay with{Full=FullOpening(pool)};Console.WriteLine($"a full opening costs {pay.Full:P1} of its life");}
         var net=Sprout(plan.Inputs,hidden,plan.Outputs,seed);
         var shelf=pool.ToList();
         float reached=0;
