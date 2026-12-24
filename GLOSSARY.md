@@ -28,7 +28,7 @@
 
 **Ylvara** was once protected by the citadel knights. People call her a dragon, because nobody can describe her. Above the ice of her lake only snow shows where she stands. Her reflection shows the rest.
 
-**Sir Caelan** is the First Knight, founder of the order and seventh guardian.
+**Sir Caelan** is the First Knight, founder of the order and seventh guardian. He keeps the tables set and the candles lit in the Cathedral, and he cannot stand noise.
 
 **Auren** is the hooded stranger, the mage and the Veiled King. Keep the connection hidden until the ritual.
 

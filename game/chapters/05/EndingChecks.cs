@@ -15,9 +15,11 @@ public partial class Room
             if(frame.SavePng(Path.Combine(directory,id+".png"))!=Error.Ok)throw new Exception(id);
         }
         if(artRoute)Visit.ArtViews(start,Capture);
-        var proof=new EndingProof(start,(game,id)=>{
+        EndingProof proof=null;
+        proof=new(start,(game,id)=>{
             visit=game;
             if(artRoute){
+                if(id.StartsWith("Caelan-"))clock=proof.Elapsed;
                 if(id=="descent"){
                     for(int phase=1;phase<=4;phase++)
                         new EndingProof(Visit.Resume(game.Save()),(_,_)=>{}).Retry(phase);
@@ -31,6 +33,13 @@ public partial class Room
                         if(i%6==0)Capture(game,"fall-"+i/6);else Render();
                     }
                     clock=before;
+                }
+                if(id=="Caelan-silence"){
+                    // The candle that he lit goes out first, then the last one.
+                    for(int i=1;i<=70;i++){
+                        clock+=.1f;
+                        if(i is 6 or 14 or 32 or 48 or 70)Capture(game,"Caelan-silence-"+i);else Render();
+                    }
                 }
                 if(id=="Auren3"){
                     var before=clock;
