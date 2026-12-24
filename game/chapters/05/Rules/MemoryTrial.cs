@@ -28,6 +28,8 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     const float Glide=165;
     /// <summary>After so much harm in one opening he pulls his robe shut. A fast weapon needs as many openings as a slow one.</summary>
     const float MostWounds=6;
+    /// <summary>What a full opening costs him when he judges an attack, in blows that hit. Without it he only counts blows, and he gives his life away for them.</summary>
+    const float OpeningCost=.3f;
 
     internal enum Turn { Stranger, Wake, Rest, Go, Pay, Seek, Strike, Tip, Turning, Cling, Meadow, Ages, Forget, Child, Quiet }
     internal Turn Now {get;private set;}
@@ -131,6 +133,8 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     readonly Foe flesh=new(){Below=true};
     int last=-1,row;
     float since=2,limit,beat,lowSide;
+    /// <summary>Blows that hit in this attack, and his life when it began.</summary>
+    int struck;float whole;
     bool harmed,swinging,paidLast;
     Vector2 goal,stood;Turn then;float thenTime;
     FoeMind.Move turn,pause,place;
@@ -360,7 +364,7 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     {
         // Nobody is there to attack.
         if(Battle.Unseen)return;
-        harmed=false;
+        harmed=false;struck=0;whole=flesh.Life;
         var mine=offers[Part-1];
         bool Mine(int pick)=>Array.IndexOf(mine,pick)>=0 && !Battle.Banned(turns[pick]);
         static bool Gives(int pick)=>pick is 0 or 3;
@@ -390,7 +394,7 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     void EndTurn()
     {
         Picture=-1;
-        Mind.Result(turn,harmed?1:0);
+        Mind.Result(turn,struck-OpeningCost*Math.Max(0,whole-flesh.Life)/MostWounds);
         Mind.Result(place,harmed?1:0);
         // The wait before an attack is judged by that attack.
         Mind.Result(pause,harmed?1:0);
@@ -606,7 +610,7 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
             if(one.Before is {Down:false} || one.Time>one.Set && one.Kind is not (What.Crash or What.Chair))Aim(one);
             if(down || !one.Down)continue;
             bool hit=one.Hit=one.Covers(hero.Feet);
-            if(hit){Hit(one.Kind is What.Blow or What.Fall or What.Chair?one.At:one.Kind==What.Crash?hero.Feet+new Vector2(20,0):one.At);harmed=true;}
+            if(hit){Hit(one.Kind is What.Blow or What.Fall or What.Chair?one.At:one.Kind==What.Crash?hero.Feet+new Vector2(20,0):one.At);harmed=true;struck++;}
             if(one.Aim!=null){
                 var way=Unit(one.At-At);
                 float side=one.Kind is What.Beam or What.Step?(hero.Feet-one.At).X*-one.Way.Y+(hero.Feet-one.At).Y*one.Way.X:Vector2.Dot(hero.Feet-one.At,new(-way.Y,way.X));
