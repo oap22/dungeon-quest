@@ -3,8 +3,9 @@ using System;
 
 public partial class Room
 {
-    partial void PaintHall(RiverPaint paint){if(visit.Challenge is RiverTrial)paint.Interior(visit);PaintThirdHall(paint);}
+    partial void PaintHall(RiverPaint paint){if(visit.Challenge is RiverTrial)paint.Interior(visit);PaintThirdHall(paint);PaintFourthHall(paint);}
     partial void PaintThirdHall(RiverPaint paint);
+    partial void PaintFourthHall(RiverPaint paint);
     // The fittings are part of the baked hall. Only water and sparks move.
     void RiverMotion(bool wood)
     {

@@ -13,6 +13,7 @@ public partial class Room
     {
         if(visit.Challenge is SecretTrial && visit.Temple.Door=="armory")DrawRelief();
         if(visit.Challenge is not OathTrial t)return;
+        if(staged!=null){staged();return;}
         DrawRelief();
         var hall=visit.Chamber;
         if(t.Lesson){
