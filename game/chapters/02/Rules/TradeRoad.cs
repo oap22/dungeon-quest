@@ -52,8 +52,8 @@ public sealed partial class Visit
             new(0,0,"Mine Lift"),
             new(0,-1,"Survey Office","Map","Slime"),
             new(0,-2,"The Anvil","Stonebreaker","Miner","Map","hammer"),
-            new(-1,-2,"Lower Smelter","Water release","Bat","Stonebreaker"),
-            new(1,-2,"Copper Press","Heavy switch","Beetle","Stonebreaker"),
+            new(-1,-2,"Lower Smelter","Water release","Star Eye","Stonebreaker"),
+            new(1,-2,"Copper Press","Heavy switch","Hollow Star","Stonebreaker"),
             new(0,-3,"Obsidian Bridge","Chain","Stonebound","Water release|Heavy switch"),
             new(0,-4,"Caldera","Relic of Flame","Varkun","Chain",Guardian:"Varkun"));
     }

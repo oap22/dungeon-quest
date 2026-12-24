@@ -226,7 +226,10 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
             }else{
                 use=Game.Target is "Ember Lantern" or "Burn the brambles";
                 block=Game.Gear.Item(21)!="" && foe.Attack is >1.15f and <1.94f || battle.Shot is {Reflected:false};
-                if(trial.Pack is {} pack){
+                if(trial.Horde is {} horde){
+                    block=battle.Shot is {Reflected:false};
+                    if(horde.Threatens(Feet)){goal=Feet+Aside(horde.Threatens,p=>Game.Ground(p)==p,foe.Enemy-Feet)*40;hit=false;}
+                }else if(trial.Pack is {} pack){
                     var wild=pack.Pack[Array.IndexOf(battle.Foes,foe)];
                     var dust=pack.Clouds.Find(c=>Vector2.Distance(c.At,Feet)<c.Radius+8);
                     hit=!wild.Buried;

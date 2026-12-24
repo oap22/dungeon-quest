@@ -448,8 +448,8 @@ static class HallChecks
         for(int i=0;i<30;i++)hall.Hero.Fight.Shot?.Advance(hall.Hero.Fight,hall.Hero,hall.Gear,Frame);
         Require(hall.Hero.Fight.Shot==null,"arrow flies through a shelf");
         Stones();
-        // Bigger groups fight in the Sanctum. The Foundry and the knight stay as they were.
-        foreach(var (area,count) in new[]{("grove/1",3),("grove/4",3),("grove/5",1),("grove/6",2),("grove/7",3),("mines/2",1)})
+        // Bigger groups fight in the Sanctum. The knight stays alone.
+        foreach(var (area,count) in new[]{("grove/1",3),("grove/4",3),("grove/5",1),("grove/6",2),("grove/7",3),("mines/2",2)})
             Require(Open(Hall(area)).Hero.Fight.Foes.Length==count,"group in "+area);
         Console.WriteLine("PASS Sanctum shapes, thorn labyrinth, shelves as cover and enemy groups");
     }
