@@ -32,6 +32,7 @@ if(Environment.GetEnvironmentVariable("QUEST_START") is {Length:>0} save){
         case "aldren":MillChecks.WriteStart(save);break;
         case "varkun":BossFair.WriteStart(VarkunChecks.Caldera(),save);break;
         case "nerath":BossFair.WriteStart(NerathChecks.Deep(),save);break;
+        case "azhar":BossFair.WriteStart(AzharChecks.Tomb(),save);break;
         default:HollowChecks.WriteStart(save);break;
     }
     return;
@@ -40,6 +41,7 @@ switch(Environment.GetEnvironmentVariable("QUEST_ONLY")){
     case "hollow":HollowChecks.Run();return;
     case "varkun":VarkunChecks.Run();return;
     case "nerath":NerathChecks.Run();return;
+    case "azhar":AzharChecks.Run();return;
 }
 if(Environment.GetEnvironmentVariable("QUEST_FOES") is string foes){
     FoeSchool.Train(foes,Environment.GetEnvironmentVariable("QUEST_OUT") ?? "game/models");
@@ -66,6 +68,7 @@ GiftChecks.Run();
 HollowChecks.Run();
 VarkunChecks.Run();
 NerathChecks.Run();
+AzharChecks.Run();
 BrainChecks.Run();
 DesignChecks.Run();
 PracticeChecks.Run();

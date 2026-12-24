@@ -24,7 +24,7 @@
 
 **Nerath** is the old face that leans over a grey, breathing chest beneath the Sunken Cathedral. His arms press the breath down. He looks at you only when it is held.
 
-**Azhar** is the beloved pharaoh of the Shattered Expanse, now the Eternal King.
+**Azhar** is the beloved king of the Shattered Expanse. He is too tall for his own tomb now, so he folds through its doors and reads the names of his dead.
 
 **Ylvara** is the last frost dragon, once protected by the citadel knights.
 

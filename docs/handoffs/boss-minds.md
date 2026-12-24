@@ -18,6 +18,7 @@ tools/train_boss.sh old-hollow          # writes game/models/old-hollow/standard
 tools/train_boss.sh old-hollow bigger   # writes another model beside it
 tools/train_boss.sh varkun
 tools/train_boss.sh nerath
+tools/train_boss.sh azhar
 ```
 
 The story uses `standard.json`. Without it the boss has a blank net: all its choices look equal, and only its lessons about the player change them.
@@ -61,6 +62,10 @@ Rules: `HeartTrial.cs` in `game/chapters/02/Rules`; the ground is in `HeartRing.
 ## Nerath
 
 Rules: `DeepTrial.cs` in `game/chapters/03/Rules`; the ground is in `DeepArms.cs`. He chooses five things: his next turn, how far beside the player he aims, which side the arm comes from, how long the breath is held, and how long he waits between turns. A hit scores +1, a miss 0. A held breath scores +1 when the player moves before it ends, so the net learns how long this player can stand still.
+
+## Azhar
+
+Rules: `TombTrial.cs` in `game/chapters/03/Rules`; the doors and the stones are in `TombDoors.cs`. He chooses six things: his next turn, which door he uses (the nearest to the player, another close one or a far one), how far beside the player he aims, whether his arm goes in near the player or farther off, how long he waits, and how long a blow hangs over marked ground before it falls. That last one can learn who steps back too soon. A hit scores +1, a miss 0. Reading a name scores +1 if the dead one who comes out hits the player before it lies down. When he knows how the player drinks, he does not wait after a drink. The warnings stay as long.
 
 ## Check a boss
 

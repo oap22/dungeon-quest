@@ -30,11 +30,12 @@ public sealed partial class Visit
         Advance();
     }
     /// <summary>A hall of the third chapter. Its minibosses have a fight of their own.</summary>
-    static Trial ThirdHall(Visit v)=>v.Chamber.Enemy switch{"Abyssal Lancer"=>new AbyssalLancer(v),"Commander Eirik"=>new CommanderEirik(v),"Golden Executioner"=>new GoldenExecutioner(v),"Nerath"=>new DeepTrial(v),_=>new ThirdTrial(v)};
+    static Trial ThirdHall(Visit v)=>v.Chamber.Enemy switch{"Abyssal Lancer"=>new AbyssalLancer(v),"Commander Eirik"=>new CommanderEirik(v),"Golden Executioner"=>new GoldenExecutioner(v),"Nerath"=>new DeepTrial(v),"Azhar"=>new TombTrial(v),_=>new ThirdTrial(v)};
     static partial void RegisterThird()
     {
         PracticeRoom.Teach("Mad Sailor","Tidebound","Eel","Siren","Mummy","Sand Wraith","Tall One","Scarab","Great Scarab","Burrower","Troll","Wisp");
         DeepTrial.Plan.Register("Nerath");
+        TombTrial.Plan.Register("Azhar");
         RegisterPatrols();
         CoastSights();
         ExpanseSights();

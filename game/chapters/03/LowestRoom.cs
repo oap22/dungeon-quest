@@ -108,5 +108,6 @@ public partial class Room
     partial void PaintThirdHall(RiverPaint paint)
     {
         if(visit.Temple.Door=="undertow" && visit.Chamber.Guardian=="Nerath")paint.LowestRoom();
+        if(visit.Temple.Door=="tomb" && visit.Chamber.Guardian=="Azhar")paint.NameWall();
     }
 }
