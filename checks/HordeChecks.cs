@@ -43,6 +43,13 @@ static class HordeChecks
         Habits();
         Console.WriteLine($"PASS {Kinds.Count} kinds warn, hit who stands still and miss who leaves the marked ground; tide, song, names, sand, ice, and the doors keep their rules");
     }
+    static bool Blocks(Vector2 gap,Vector2 way)
+    {
+        float along=Vector2.Dot(gap,way);
+        return along>0 && along<60 && (gap-way*along).Length()<21;
+    }
+    // Two ways to compute the same spot can differ in the last digit, and more so in a release build.
+    static bool Floor(Visit v,Vector2 spot)=>Vector2.Distance(v.Ground(spot),spot)<.1f;
     /// <summary>Walk off the ground that a blow is about to cover.</summary>
     static Vector2 Leave(Visit v,Horde horde)
     {
@@ -55,9 +62,9 @@ static class HordeChecks
         for(int far=8;far<=96;far+=8)for(int i=0;i<24;i++){
             float a=i*MathF.Tau/24;
             var way=new Vector2(MathF.Cos(a),MathF.Sin(a));
-            // Nobody runs through the creature itself.
-            if(horde.Pack.Exists(f=>Vector2.Distance(feet,f.Body.Enemy)<60 && Vector2.Dot(way,Vector2.Normalize(f.Body.Enemy-feet+new Vector2(.01f,0)))>.35f))continue;
-            if(!horde.Threatens(feet+way*far) && v.Ground(feet+way*far)==feet+way*far && v.Ground(feet+way*far/2)==feet+way*far/2)return way;
+            // Bodies are solid. Someone who walks into a creature stands still, so take a way past it.
+            if(horde.Pack.Exists(f=>Blocks(f.Body.Enemy-feet,way)))continue;
+            if(!horde.Threatens(feet+way*far) && Floor(v,feet+way*far) && Floor(v,feet+way*(far*.5f)))return way;
         }
         return Vector2.Zero;
     }
@@ -75,18 +82,22 @@ static class HordeChecks
         if(kind=="Frost Guard"){Need(harm==0,"a frozen guard strikes while it is seen");return;}
         Need(harm>0,kind+" never hits someone who stands still");
         Need(shortest is >.55f and <9,$"{kind} warned for {shortest:F2} s");
-        // Someone who watches the ground is safe nearly every time.
-        var (quick,pack)=Yard(null,make());
-        int hits=0,blows=0;
-        bool before=false;
-        for(int i=0;i<60*60;i++){
-            quick.Step(1f/60,Leave(quick,pack),false);
-            if(Hearts(quick)>0)hits++;
-            bool now=pack.Pack.Exists(f=>f.Striking);
-            if(now && !before)blows++;
-            before=now;
+        // Someone who watches the ground is safe nearly every time, wherever they stand first.
+        for(int start=0;start<60;start+=5){
+            var (quick,pack)=Yard(null,make());
+            float turn=start*2.4f;
+            for(int i=0;i<start*3;i++){quick.Step(1f/60,new Vector2(MathF.Cos(turn),MathF.Sin(turn)),false);Hearts(quick);}
+            int hits=0,blows=0;
+            bool before=false;
+            for(int i=0;i<60*60;i++){
+                quick.Step(1f/60,Leave(quick,pack),false);
+                if(Hearts(quick)>0)hits++;
+                bool now=pack.Pack.Exists(f=>f.Striking);
+                if(now && !before)blows++;
+                before=now;
+            }
+            Need(hits<=Math.Max(1,blows/10),$"{kind} hits a careful traveller {hits} times in {blows} blows, start {start}");
         }
-        Need(hits<=Math.Max(1,blows/10),$"{kind} hits a careful traveller {hits} times in {blows} blows");
     }
     /// <summary>The blessings and the sting work on every kind.</summary>
     static void Blessed(string kind,Func<Fiend> make)
