@@ -85,6 +85,7 @@ static class FocusChecks
         Hollow();
         Flying();
         Small();
+        Arms();
         Ways();
         Console.WriteLine("PASS lock-on: nearest, circle, flick, press again, two hands, hidden foes and the setting");
     }
@@ -190,6 +191,65 @@ static class FocusChecks
             Need(((RoyalTrial)visit.Challenge).Horde.Of(mark) is not HalfForgotten {Small:true},"the smallest Unwritten is marked");
         }
         Need(seen>300,"no Unwritten marked");
+    }
+    /// <summary>The last six weapons go where the mark is, also for a traveller who came from another side.</summary>
+    static void Arms()
+    {
+        foreach(string weapon in new[]{"sword","needle","rapier","dawnbringer","winter","starfall"})for(int i=0;i<8;i++){
+            float a=i*MathF.PI/4;
+            var way=new Vector2(MathF.Cos(a),MathF.Sin(a));
+            string what=weapon+" to side "+i;
+            (StreetRun Hero,Inventory Gear) Ready(float far)
+            {
+                var room=Room(weapon,true,way*far,-way*(far+30));
+                var fight=room.Hero.Fight;
+                fight.Pattern=(hero,gear,_)=>{foreach(var foe in fight.Foes)if(foe.Life>0)fight.Strike(foe,hero,gear,Vector2.Normalize(foe.Enemy-hero.Feet));};
+                fight.SignatureAllowed=_=>true;
+                // It walks away from the mark first, so only the mark can turn it.
+                Step(room,false,-way,default,6);
+                Step(room,true,default,default,3);
+                Need(Marked(room.Hero)==0 && room.Hero.Facing==i,"no mark for the "+what);
+                return room;
+            }
+            // The special, while the button is held. The sword and the needle have none.
+            var one=Ready(30);
+            var (target,other)=(one.Hero.Fight.Foes[0],one.Hero.Fight.Foes[1]);
+            target.Life=other.Life=30;
+            one.Hero.RegisterWeaponHit(weapon);
+            bool special=one.Hero.Special(one.Gear);
+            Need(special==weapon is not ("sword" or "needle"),"special with the "+what);
+            one.Hero.SpecialHeld=weapon is "starfall" or "winter";
+            Step(one,true,default,default,weapon=="rapier"?1:70);
+            one.Hero.SpecialHeld=false;
+            if(weapon=="rapier")one.Hero.Fight.ResolveHit(one.Hero,one.Gear,way,Encounter.AttackKind.Melee,.5f);
+            Step(one,true,default,default,4);
+            Need(!special || target.Life<30 && other.Life==30,$"the special misses: {what}, {target.Life} and {other.Life}");
+            if(weapon=="starfall"){
+                var hole=one.Hero.Fight.Holes[0].At-one.Hero.Feet;
+                Need(Vector2.Dot(Vector2.Normalize(hole),way)>.98f,"the hole opens beside the mark: "+what);
+                continue;
+            }
+            // The blows, and the step in the sword's third one.
+            one=Ready(30);
+            target=one.Hero.Fight.Foes[0];target.Life=30;
+            for(int blow=0;blow<3;blow++){
+                float life=target.Life;
+                var from=one.Hero.Feet;
+                target.Enemy=from+way*(blow==2 && weapon=="sword"?44:30);
+                one.Hero.Swing(one.Gear);
+                Step(one,true,default,default,45);
+                Need(target.Life<life,$"blow {blow+1} misses: {what}");
+                if(blow==2 && weapon=="sword")Need(Vector2.Dot(one.Hero.Feet-from,way)>8,"the thrust steps aside: "+what);
+            }
+        }
+        // Dawnbringer's light gives away who hides, so that one can be marked, and only for as long as it shows.
+        var room=Room("dawnbringer",true,new Vector2(50,0));
+        var hidden=room.Hero.Fight.Foes[0];
+        room.Hero.Fight.LungeOnly=_=>true;hidden.Below=true;
+        Step(room,true);Need(room.Hero.Mark==null,"one that hides is marked");
+        room.Hero.RegisterWeaponHit("dawnbringer");room.Hero.Special(room.Gear);
+        Step(room,true,default,default,3);Need(room.Hero.Mark==hidden,"the light shows one that cannot be marked");
+        Step(room,true,default,default,90);Need(room.Hero.Mark==null,"the mark outlasts the light");
     }
     static void Ways()
     {

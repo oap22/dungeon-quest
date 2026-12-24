@@ -3,7 +3,8 @@ using System;
 using static Godot.Mathf;
 
 /// <summary>What the traveller does with the weapon. T runs from 0 to 1.</summary>
-readonly record struct Act(Act.Kind Do, float T)
+/// <param name="Third">The third swing of the warrior sword, which is a thrust.</param>
+readonly record struct Act(Act.Kind Do, float T, bool Third = false)
 {
     public enum Kind { Carry, Swing, Charge, Release }
     public static readonly Act Carry = new(Kind.Carry, 0);
@@ -43,7 +44,7 @@ static class WeaponRig
         "winter" => new(Move.Sweep, Move.Slam, -5),
         "trident" => new(Move.Thrust, Move.Thrust, 9, true),
         "rapier" => new(Move.Stab, Move.Guard, 0),
-        "sting" => new(Move.Stab, Move.Stab, 0),
+        "sting" or "needle" => new(Move.Stab, Move.Stab, 0),
         "saber" or "fang" => new(Move.Cut, Move.Stab, 0),
         "dawnbringer" => new(Move.Cut, Move.Stab, 0),
         "thornlash" => new(Move.Lash, Move.Stab, 0),
@@ -52,8 +53,9 @@ static class WeaponRig
     public static bool Bow(string id) => id == "starfall";
     public static bool Whip(string id) => id == "thornlash";
     /// <summary>A point leads these attacks, so no edge has to turn into the cut.</summary>
-    public static bool Points(string id, Act act) => (act.Do == Act.Kind.Swing ? For(id).Swing : For(id).Signature) is Move.Stab or Move.Thrust or Move.Guard;
-    public static bool Slams(string id, Act act) => (act.Do == Act.Kind.Swing ? For(id).Swing : For(id).Signature) == Move.Slam;
+    static Move Now(string id, Act act) => act.Third ? Move.Stab : act.Do == Act.Kind.Swing ? For(id).Swing : For(id).Signature;
+    public static bool Points(string id, Act act) => Now(id, act) is Move.Stab or Move.Thrust or Move.Guard;
+    public static bool Slams(string id, Act act) => Now(id, act) == Move.Slam;
     public static bool Slams(string id) => For(id).Swing == Move.Slam;
 
     readonly record struct Key(float T, float Yaw, float Rise, float F, float R, float U, float Lean, float Turn);
@@ -101,7 +103,7 @@ static class WeaponRig
         yaw = rest.Yaw; rise = rest.Rise;
         var place = new Vector3(rest.F, rest.R, rest.U);
         if (style.Long) { rise -= d is 0 or 4 ? 14 : 4; place.Z -= 2; }
-        if (id == "rapier" && d is 0 or 4) rise += 26;
+        if (id is "rapier" or "needle" && d is 0 or 4) rise += 26;
         if (Whip(id)) rise = 24;
         // The weight of the weapon trails each step. At rest it moves with the breath.
         float cycle = phase * Tau;
@@ -140,7 +142,7 @@ static class WeaponRig
         float lean = 0, turn = 0;
         if (!act.Idle)
         {
-            var move = act.Do == Act.Kind.Swing ? style.Swing : style.Signature;
+            var move = Now(id, act);
             var keys = move switch { Move.Sweep => Sweep, Move.Slam => Slam, Move.Thrust => Thrust, Move.Stab => Stab, Move.Guard => Guard, _ => Cut };
             int side = move is Move.Cut or Move.Sweep or Move.Lash ? Side(facing) : 1;
             float away = Away(heading), t = SwingTime(act);

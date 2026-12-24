@@ -17,6 +17,7 @@ public partial class Room
         HeldArt.Notches=visit.Progress.Deaths;
         HeldArt.Tide=held && visit.Hero.BreathOut;
         HeldArt.Heat=visit.Hero.WeaponHeat;
+        HeldArt.Light=visit.Hero.Radiance;
     }
 
     /// <summary>Part of an oval on the ground, drawn as light.</summary>
@@ -61,6 +62,8 @@ public partial class Room
         var hero=visit.Hero;
         if(hero.Fight is not {} fight)return;
         var (x,y)=stage;
+        IceLight(fight);
+        BladeLight(fight,x,y);
         string weapon=visit.Gear.Item(Inventory.WeaponSlot);
         foreach(var wave in fight.Surges){
             var (u,v)=Staged(wave.At);

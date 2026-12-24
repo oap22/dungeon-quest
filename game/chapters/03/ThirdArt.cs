@@ -37,6 +37,7 @@ public partial class Room
         string door=visit.Temple.Door;
         bool coast=door=="undertow",desert=door=="tomb";
         SanctuaryStone(coast,desert);
+        DrawWindows();
         FarAnswers();
         var foes=visit.Hero.Fight.Foes;
         if(coast)CathedralDetails(trial);

@@ -8,8 +8,9 @@ public sealed partial class Encounter
     internal Func<Foe, bool> Unnoticed;
     /// <summary>Replaces the usual rule for a foe whose parts can be seen before they can be hit.</summary>
     internal Func<Foe, bool> Markable;
+    /// <summary>One that hides can be marked for as long as Dawnbringer's light shows it.</summary>
     internal bool CanMark(Foe foe) => foe.Life > 0 && !foe.Walked && foe.Enemy.X >= 0 &&
-        (Markable?.Invoke(foe) ?? !foe.Below) && Unnoticed?.Invoke(foe) != true;
+        (Markable?.Invoke(foe) ?? (!foe.Below || foe.Shown > 0)) && Unnoticed?.Invoke(foe) != true;
 }
 
 // Lock-on. Holding the guard button turns the traveller to one foe. A weapon for two hands still cannot block.

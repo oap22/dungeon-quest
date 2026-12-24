@@ -56,6 +56,7 @@ public partial class Room
             else ThirdBoutHall(bout,new(bossHall));
         }
         frame.Blend(bossHall);
+        DrawWindows();
         switch(bout){
             case RatKing king:DrawRatKing(king);break;
             case SirVeyron veyron:DrawVeyron(veyron);break;

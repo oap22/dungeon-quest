@@ -216,6 +216,12 @@ public partial class Room
             // At the very end Pip looks past the traveller, at the bridge.
             bool past=visit.Scene==Visit.Beat.Last && visit.Time>Visit.DrawingTo;
             if(!visit.Gathering)Person("Pip","08",pip,254-(visit.Scene==Visit.Beat.Last?0:lift),visit.PuddleJoke || past?9:3);
+            if(visit.Line==Visit.GuessWho){
+                // A paper mask on a stick, with the hair of the traveller.
+                int mx=pip-cx,my=254-lift-cy-33;
+                Oval(mx,my,7,8,"3a2a30");Oval(mx,my,6,7,"f2e6cc");Box(mx-5,my-7,11,3,"7a4630");
+                foreach(int side in new[]{-3,2})Box(mx+side,my-1,2,2,"241c2c");Box(mx-2,my+3,5,1,"b0504a");Box(mx+5,my+5,1,9,"8a5a44");
+            }
             if(played){Overhead(bridge);return;}
             if(visit.Feet.Y>=254-lift)Hero();
         }else{

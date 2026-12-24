@@ -73,6 +73,8 @@ public sealed partial class Visit
         ["Glowcap"]=new("Glowcap","It lights the grotto.","star"),
         ["Broken bridge"]=new("Broken bridge","The planks hold again.","gear"),
         ["Rat King's Rapier"]=new("Rat King's Rapier","A new weapon.","rapier",FindKind.Item),
+        // The lost ballroom
+        ["King's Needle"]=new("King's Needle","A new weapon.","needle",FindKind.Item),
         // Court of Thorns
         ["Lantern flower"]=new("Lantern flower","It opens the Briar Court.","star"),
         ["Root lever"]=new("Root lever","The roots let go of the lantern flower.","gear"),

@@ -32,6 +32,23 @@ public sealed class Foe
     internal float WalkTime;
     /// <summary>The maul's fire touched it. It can't heal.</summary>
     internal bool Burnt;
+    /// <summary>Hits of cold so far, and the seconds that are left in the ice.</summary>
+    internal int Frost;
+    internal float Frozen;
+    /// <summary>It came out of the ice by itself, and it hurries.</summary>
+    internal float Rush;
+    /// <summary>The ice just broke.</summary>
+    internal float Shards;
+    /// <summary>It died in the ice. The others never learn what it saw.</summary>
+    internal bool Dreamless;
+    /// <summary>A hole in its shield or armour. Blows go straight through.</summary>
+    internal bool Pierced;
+    /// <summary>Seconds that Dawnbringer still shows it. It can be hit, wherever it hides.</summary>
+    internal float Shown;
+    /// <summary>The needle hit it cleanly a moment ago.</summary>
+    internal float Pricked;
+    /// <summary>It lost its mask and sat down. It drops nothing.</summary>
+    internal bool Sat;
     /// <summary>Under the ground or out of the way. Nobody bumps into it.</summary>
     internal bool Below;
 

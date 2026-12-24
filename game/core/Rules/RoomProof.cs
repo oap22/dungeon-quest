@@ -98,7 +98,10 @@ public sealed partial class Visit
         v.Quest=true;v.Scene=Beat.Free;v.EquipLoan(true);
         v.Gear.Slots[Inventory.WeaponSlot]=weapon;
         v.Progress.Area=area;v.Progress.Visited.Add(area);
-        v.EnterHall();
+        if(Haunts.ContainsKey(area)){
+            v.Feet=District.Center;v.Progress.Traded=true;
+            v.EnterPatrol();
+        }else v.EnterHall();
         return v;
     }
 }

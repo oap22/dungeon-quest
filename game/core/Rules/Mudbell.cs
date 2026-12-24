@@ -79,9 +79,10 @@ internal sealed class BellToad
         bool wounded=Body.Life<life;
         life=Body.Life;
         if(life<=0 || dt<=0)return;
-        float step=dt*(Body.SlowTime>0?.5f:1);
-        Body.SlowTime=Math.Max(0,Body.SlowTime-dt);
+        float step=battle.Pace(Body,dt);
         T+=step;
+        // A small one in the ice repeats nothing.
+        for(int i=1;i<battle.Foes.Length;i++)if(battle.Foes[i].Frozen>0)Blows.RemoveAll(b=>!b.Landed && b.Kind=="echo"+i);
         // The one rule of this fight: strike the bell before it rings.
         if(wounded && Full){
             Blows.RemoveAll(b=>!b.Landed);
@@ -158,7 +159,7 @@ internal sealed class BellToad
         int i=0;
         foreach(var foe in Small){
             i++;
-            if(foe.Life<=0)continue;
+            if(foe.Life<=0 || foe.Frozen>0)continue;
             Mark(new(){At=Hops[i-1].T>0?Hops[i-1].To:foe.Enemy,Size=kind=="ring"?EchoSize:EchoSize-8,Warn=.65f+i*.32f,Damage=.5f,Kind="echo"+i});
         }
     }
@@ -167,10 +168,10 @@ internal sealed class BellToad
         int i=-1;
         foreach(var foe in Small){
             i++;
-            if(foe.Life<=0)continue;
+            if(foe.Life<=0 || foe.Frozen>0)continue;
             var hop=Hops[i];
             if(hop.T>0){
-                hop.T=Math.Max(0,hop.T-dt*2.1f);
+                hop.T=Math.Max(0,hop.T-battle.Pace(foe,dt)*2.1f);
                 foe.Enemy=Encounter.Inside(Vector2.Lerp(hop.To,hop.From,hop.T));
                 Hops[i]=hop;
                 continue;

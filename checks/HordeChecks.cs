@@ -41,9 +41,9 @@ static class HordeChecks
     static float Hearts(Visit v){float hearts=v.Hero.Hearts;v.Hero.ChangeHealth(9);return v.Hero.MaxHearts-hearts;}
     internal static void Run()
     {
-        foreach(var (kind,make) in Kinds){Fair(kind,make);Blessed(kind,make);}
+        foreach(var (kind,make) in Kinds){Fair(kind,make);Blessed(kind,make);Cold(kind,make);}
         Habits();
-        Console.WriteLine($"PASS {Kinds.Count} kinds warn, hit who stands still and miss who leaves the marked ground; tide, song, names, sand, ice, light, bell, chair, prints and masks keep their rules");
+        Console.WriteLine($"PASS {Kinds.Count} kinds warn, hit who stands still and miss who leaves the marked ground; tide, song, names, sand, ice, light, bell, chair, prints and masks keep their rules; ice holds them all");
     }
     static bool Blocks(Vector2 gap,Vector2 way)
     {
@@ -99,6 +99,29 @@ static class HordeChecks
                 before=now;
             }
             Need(hits<=Math.Max(1,blows/10),$"{kind} hits a careful traveller {hits} times in {blows} blows, start {start}");
+        }
+    }
+    /// <summary>Ice holds every kind, also in the middle of a blow, and a death in it teaches nothing.</summary>
+    static void Cold(string kind,Func<Fiend> make)
+    {
+        foreach(bool ice in new[]{false,true}){
+            var stub=new WitChecks.Stub(Wit.At);
+            var (v,h)=Yard(new(stub,false,true),make());
+            // The frozen guard only comes for someone who looks away.
+            if(kind=="Frost Guard")v.Step(1f/60,Vector2.UnitY,false);
+            for(int i=0;i<1200 && !h.Pack[0].Warning;i++){v.Step(1f/60,Vector2.Zero,false);Hearts(v);}
+            var foe=h.Pack[0].Body;
+            Need(h.Pack[0].Warning,kind+" never begins a blow");
+            if(ice){
+                foe.Frozen=2;
+                var (at,blow)=(foe.Enemy,foe.Attack);
+                for(int i=0;i<90;i++)v.Step(1f/60,Vector2.Zero,false);
+                Need(foe.Enemy==at && foe.Attack==blow && Hearts(v)==0,kind+" fights on in the ice");
+            }
+            int heard=stub.Closed;
+            foe.Life=0;
+            v.Step(1f/60,Vector2.Zero,false);
+            Need(stub.Closed==heard+(ice || h.Pack[0].Pick==null?0:1),kind+" learns the wrong thing from its death");
         }
     }
     /// <summary>The blessings and the sting work on every kind.</summary>

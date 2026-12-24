@@ -67,7 +67,7 @@ public partial class Room
             }
             foreach(int y in new[]{39,54}){Box(224,y-1,33,5,"100c16");Box(224,y,33,3,"5f5c6c");Box(224,y,33,1,"c5c2cc");}
         }
-        if(visit.AtLift)Prompt("Ride lift outside",Foot(249));
+        if(visit.AtLift && visit.Target=="")Prompt("Ride lift outside",Foot(249));
     }
 
     // The coffer hangs from the winch until all three wheels run, then rides down to its plate.
