@@ -11,29 +11,40 @@ using System.Threading.Tasks;
 /// <param name="Landed">It has come down.</param>
 readonly record struct Combo(object Key,bool Follows,bool Landed);
 
-/// <summary>What a boss with a follow-up must show, the same for all of them. A new boss needs one BossSuite and one line in All.
+/// <summary>What a boss with a follow-up must show, the same for all of them. A new boss needs one static field called Suite in its own checks.
 /// Run (every check run, or QUEST_ONLY=suites) asks if the follow-up is fair. Prove (QUEST_PROVE=azhar, some minutes) asks if the boss is good:
 /// every choice is used, none wins by itself, and the net beats random choices and the boss as it was before.</summary>
 /// <param name="Key">The name in BossSchool.Pupils, in game/models and in checks/before.</param>
 /// <param name="Read">The combination that runs now, or null.</param>
 sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
 {
-    internal static readonly BossSuite[] All={AzharChecks.Suite,CaelanChecks.Near,CaelanChecks.Far};
+    /// <summary>Every static field called Suite in the checks. A new boss does not change this file, so branches for different bosses do not meet here.</summary>
+    internal static readonly BossSuite[] All=typeof(BossSuite).Assembly.GetTypes().OrderBy(t=>t.Name,StringComparer.Ordinal)
+        .Select(t=>t.GetField("Suite",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public)?.GetValue(null)).OfType<BossSuite>().ToArray();
     internal static BossSuite Get(string key)=>Array.Find(All,s=>s.Key==key) ?? throw new ArgumentException("No suite for "+key+". Known: "+string.Join(", ",All.Select(s=>s.Key)));
-    internal static void RunAll(){foreach(var suite in All)suite.Run();}
+    internal static void RunAll()
+    {
+        if(All.Length==0)throw new Exception("No boss suite was found");
+        foreach(var suite in All)suite.Run();
+    }
 
     /// <summary>The outputs that say "go on" and "stop" after the first blow.</summary>
     internal required int Go {get;init;}
     internal required int Stop {get;init;}
     /// <summary>The parts of the fight that have the combination.</summary>
     internal int[] Parts {get;init;}=new[]{1,2,3};
+    /// <summary>For a boss whose move does not follow a miss: its own checks, in the place of Watch and Stubborn. They must ask for the same things: the full warning, still ground, an end and an opening.
+    /// A boss whose follow-up comes after a miss never uses this.</summary>
+    internal Action Fairly {get;init;}
+    /// <summary>For a boss whose net has no answer that says "stop": switches the new move on and off.</summary>
+    internal Action<bool> Switch {get;init;}
     /// <summary>The follow-up may not move any more for this long before it lands.</summary>
     internal float Still {get;init;}=.6f;
     /// <summary>After the follow-up the boss can be wounded within Wait seconds, and for Open seconds in all.</summary>
     internal float Wait {get;init;}=1;
     internal float Open {get;init;}=1.5f;
-    /// <summary>The player has already taken all the life that one opening gives, so it may end early. Not every boss has such a limit.</summary>
-    internal Func<IBossFight,bool> Spent {get;init;}=_=>false;
+    /// <summary>For a boss whose opening ends as soon as a blow of the traveller lands: what is left of its life. Such a blow counts as a full opening.</summary>
+    internal Func<IBossFight,float> Life {get;init;}
     /// <summary>The model in game/models that Prove measures.</summary>
     internal string Model {get;init;}="dense-24";
     /// <summary>The least share of its question that each answer gets, and the most fights that one forced answer may win against skilled and ordinary players.</summary>
@@ -88,6 +99,7 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
         bool followed=false,firstHurt=false;
         int follows=0,hits=0;
         string drawn=null;
+        float life=0;
         for(int i=0;i<60*90 && t.Alive && t.Part==part;i++){
             float now=i/60f,before=v.Hero.Hearts;
             if(spar==null){var pad=Footwork.Careful(v,t);v.Step(1f/60,pad.Move,false,guard:pad.Guard,aim:pad.Aim);}
@@ -109,7 +121,7 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
                     landed=now;firstHurt=struck;
                     if(one.Follows){
                         Require(now-since>=Fair.Least-.02f,$"a follow-up in part {part} was marked for only {now-since:F2} s");
-                        ended=now;followed=true;open=0;
+                        ended=now;followed=true;open=0;life=Life?.Invoke(t) ?? 0;
                         if(struck)hits++;
                     }
                 }
@@ -122,9 +134,9 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
             }
             if(followed){
                 if(t.Target!=null)open+=1/60f;
+                if(Life!=null && open>0 && Life(t)<life)open=Open;
                 Require(open>0 || now-ended<Wait,$"no opening within {Wait} s after a follow-up in part {part}");
-                if(open>0 && Spent(t))followed=false;
-                else if(open>=Open || now-ended>Wait+Open*2){
+                if(open>=Open || now-ended>Wait+Open*2){
                     Require(open>=Open,$"only {open:F2} s to strike after a follow-up in part {part}");
                     followed=false;
                 }
@@ -153,6 +165,8 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
     }
     internal void Run()
     {
+        // The obstacles are the same question for every boss.
+        if(Fairly!=null){Fairly();PathChecks.Boss(Fair.Name);return;}
         // Player 0 is the careful one. The others have habits, delays and mistakes.
         var rows=BossFair.Together(Parts.Length*2*8,n=>Watch(Parts[n/16],n/8%2==1,true,n%8));
         for(int k=0;k<Parts.Length;k++)Require(rows[(k*16)..(k*16+16)].Sum(r=>r.Follows)>=10,$"part {Parts[k]} has almost no follow-ups");
@@ -209,7 +223,10 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
         Brain main=null;
         foreach(bool skilled in new[]{true,false}){
             string who=skilled?"skilled":"ordinary";
-            Page chance=Meet(blank,People,people,skilled,true),was=Meet(before,People,people,skilled);
+            Page chance=Meet(blank,People,people,skilled,true);
+            Switch?.Invoke(false);
+            Page was;
+            try{was=Meet(before,People,people,skilled);}finally{Switch?.Invoke(true);}
             Console.WriteLine($"{who}: random choices win {chance.Rate:P1}, {chance.Hits:F2} hits/min. {Fair.Name} before wins {was.Rate:P1}, {was.Hits:F2} hits/min");
             var rates=new List<double>();
             foreach(string file in files){

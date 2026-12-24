@@ -11,8 +11,9 @@ static class CaelanChecks
     internal static Visit Door(string weapon,bool late)=>BossFair.Open(Oath(),weapon,late?new[]{"Aldren","Sylvaran","Varkun","Nerath","Azhar","Ylvara"}:new[]{"Aldren","Sylvaran","Varkun"});
     internal static readonly BossFair Fair=new("Caelan",Door,new[]{"Charge","Long Swing","One Candle","Waiting Sword","Turned Blade","Hush","Hard Swing","Hard Cut"},1.1f){Tell=t=>((DinnerTrial)t).Now.ToString()};
     static readonly int again=DinnerTrial.Plan.First(DinnerTrial.HeadAgain);
-    /// <summary>His turn with the near cut and with the far cut, each with the same questions. See BossSuite.</summary>
-    internal static readonly BossSuite Near=new(Fair,"caelan",t=>((DinnerTrial)t).Stroke is {} one?new(one,one.Turned,one.Down):null){Go=again+1,Stop=again,Parts=new[]{1,2},Spent=t=>((DinnerTrial)t).Spent},Far=Near with{Go=again+2};
+    /// <summary>His turn with the near cut and with the far cut, each with the same questions. See BossSuite.
+    /// An opening may end early only after the traveller has taken all the life that one opening gives, or has broken a plate.</summary>
+    internal static readonly BossSuite Suite=new(Fair,"caelan",t=>((DinnerTrial)t).Stroke is {} one?new(one,one.Turned,one.Down):null){Go=again+1,Stop=again,Parts=new[]{1,2},Life=t=>((DinnerTrial)t).Spent || ((DinnerTrial)t).Hushing?0:1},Far=Suite with{Go=again+2};
     static void Require(bool ok,string message){if(!ok)throw new Exception("Caelan check: "+message);}
     /// <summary>Plays with these hands until the test is over or the time is up.</summary>
     static bool Until(Visit v,DinnerTrial t,float seconds,Func<bool> done,Func<Pad,Pad> hands=null)
@@ -166,6 +167,7 @@ static class CaelanChecks
         Noise();
         Falls();
         Turns();
+        Far.Run();
         Fair.Run();
     }
 }

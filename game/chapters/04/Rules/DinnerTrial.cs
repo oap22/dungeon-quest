@@ -275,7 +275,7 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
 
     /// <summary>He raised his shield, because this opening has already cost him all that one opening can.</summary>
     internal bool Spent {get;private set;}
-    void Bare(){if(flesh.Below)(limit,Spent)=(flesh.Life-MostWounds,false);flesh.Below=false;flesh.Enemy=At;flesh.Recoil=default;}
+    void Bare(){if(flesh.Below)limit=flesh.Life-MostWounds;flesh.Below=false;flesh.Enemy=At;flesh.Recoil=default;}
     void Shut(){flesh.Below=true;flesh.Poison=0;}
 
     // ---- The traveller's blade
@@ -456,7 +456,7 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
         if(Part<3 && !Hushing){one.Hold=Mind.Choose(HeadHold);more=one.Hold.Pick*HoldStep;}
         one.Time=one.Length=warning+more;one.Set=set+more;
         Aim(one);
-        Stroke=one;
+        Stroke=one;Spent=false;
     }
     void Aim(Mark one)
     {
