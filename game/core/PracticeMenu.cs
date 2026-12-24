@@ -203,8 +203,7 @@ public partial class Room
         if(settle==0){
             if(!visit.Locked)fought+=dt;
             if(visit.Hero.Hearts<before-.01f)wounds++;
-            bool left=visit.Map==Visit.Place.Country && visit.Progress.Area!=setup.Foe;
-            if(left){Stage();choosing=true;verdict="You walked away.";pickRow=Rows().IndexOf(Pick.Fight);return;}
+            if(visit.PracticeLeft(setup.Foe)){Stage();choosing=true;verdict="You walked away.";pickRow=Rows().IndexOf(Pick.Fight);return;}
             if(!fell && !won)return;
         }
         settle+=dt;

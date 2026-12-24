@@ -21,7 +21,7 @@ internal sealed record PracticeFight(Brain Brain,bool Guesses,bool Learns)
 internal sealed record Learner(string Name,int Inputs,int Outputs,int Cells);
 
 /// <summary>One fight that can be picked.</summary>
-/// <param name="Id">A hall such as grove/8, a road such as mossroad, or a mill room such as Mill:5.</param>
+/// <param name="Id">A hall such as grove/8, a road such as mossroad, a mill room such as Mill:5, or a band by the river such as River:3.</param>
 /// <param name="Crowd">How many foes stand there, when they fight as a group that can be made smaller. Otherwise 1.</param>
 /// <param name="Parts">The moments at which the fight can start.</param>
 /// <param name="Usual">Guardians beaten at the point of the story where this foe waits.</param>
@@ -134,7 +134,10 @@ public sealed partial class Visit
     static readonly string[] StoryOrder={"Aldren","Sylvaran","Varkun","Nerath","Azhar","Ylvara","Caelan"};
 
     /// <summary>True when every foe of the practice fight is beaten.</summary>
-    internal bool PracticeWon=>Practice is {Fell:false} && (Hero.Fight?.Cleared==true || Map==Place.Country && Progress.SafeRoads.Contains(Progress.Area));
+    internal bool PracticeWon=>Practice is {Fell:false} && (Map==Place.Riverside?Progress.BankClears==(1<<MillBands)-1:
+        Hero.Fight?.Cleared==true || Map==Place.Country && Progress.SafeRoads.Contains(Progress.Area));
+    /// <summary>The traveller has walked off without a result.</summary>
+    internal bool PracticeLeft(string foe)=>Map==Place.Riverside?Folk==null:Map==Place.Country && Progress.Area!=foe;
 
     internal static PracticeFoe[] PracticeFoes()
     {
@@ -142,7 +145,12 @@ public sealed partial class Visit
             new("Mill:5",PracticeRoom.Guardians,"Aldren",null,1,new[]{"Part 1: one hand","Part 2: the door opens a crack","Part 3: he holds the door"},0,0,"sword",true),
             new("Mill:2",PracticeRoom.Champions,"Mudbell",null,1,PracticeRoom.Thirds[..1],0,7,"sword"),
             new("Mill:3",PracticeRoom.Small,"Gloamwing",null,1,PracticeRoom.Thirds[..1],0,7,"sword"),
-            new("Mill:4",PracticeRoom.Small,"Rootlings (mill cellar)",null,2,PracticeRoom.Thirds[..1],0,7,"sword")};
+            new("Mill:4",PracticeRoom.Small,"Rootling (mill cellar)",null,1,PracticeRoom.Thirds[..1],0,7,"sword",true),
+            new("River:1",PracticeRoom.Small,"Strawmen",null,2,PracticeRoom.Thirds[..1],0,7,"sword",true),
+            new("River:3",PracticeRoom.Small,"Neighbour",null,1,PracticeRoom.Thirds[..1],0,7,"sword",true),
+            new("River:4",PracticeRoom.Small,"Corn dolls",null,5,PracticeRoom.Thirds[..1],0,7,"sword",true),
+            new("River:5",PracticeRoom.Small,"Plough horse",null,1,PracticeRoom.Thirds[..1],0,7,"sword",true),
+            new("River:6",PracticeRoom.Small,"Mower",null,1,PracticeRoom.Thirds[..1],0,7,"sword",true)};
         foreach(var (id,(site,hall)) in chambers){
             if(hall.Enemy=="")continue;
             var draft=new PracticeFoe(id,"",hall.Enemy,null,1,PracticeRoom.Thirds[..1],1,7,"sword");
@@ -187,7 +195,8 @@ public sealed partial class Visit
         remember?.Invoke(p);
         v.Hero.MaxHearts=v.EarnedHearts;
         v.Hero.ChangeHealth(v.Hero.MaxHearts);
-        if(mill){
+        if(foe.Id.StartsWith("River:"))v.MeetBand(int.Parse(foe.Id[6..]));
+        else if(mill){
             v.Map=Place.Mill;
             int room=int.Parse(foe.Id[5..]),x=room==5?240:124,y=room==5?211:153;
             for(int i=1;i<200 && !MillRoute.OnFloor(room,x,y,true);i++)x=240+(i%2==0?i/2:-i/2-1);

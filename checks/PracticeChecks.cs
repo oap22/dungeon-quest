@@ -13,8 +13,8 @@ static class PracticeChecks
         float life=v.Hero.Fight.Foes.Sum(f=>f.Life),full=life;
         for(int i=0;i<seconds*60 && !v.Practice.Fell && !v.PracticeWon;i++){
             float before=v.Hero.Hearts;
-            var foe=v.Hero.Fight.Foes.Where(f=>f.Life>0).OrderBy(f=>Vector2.Distance(f.Enemy,v.Feet)).FirstOrDefault();
-            var way=foe==null?default:foe.Enemy-v.Feet;
+            var foe=v.Hero.Fight.Foes.Where(f=>f.Life>0).OrderBy(f=>Vector2.Distance(f.Enemy,v.Hero.Feet)).FirstOrDefault();
+            var way=foe==null?default:foe.Enemy-v.Hero.Feet;
             v.Step(1f/60,way.Length()>26?Vector2.Normalize(way):default,i%30==0 && (v.Line!="" || v.RoomPrompt!=""),attack:v.Hero.SwingTime<=0,aim:way);
             if(v.Hero.Hearts<before)hits++;
             if(v.Hero.Fight!=null)life=v.Hero.Fight.Foes.Sum(f=>f.Life);
@@ -38,6 +38,16 @@ static class PracticeChecks
             }
             for(int n=1;n<foe.Crowd;n++)
                 Require(PracticeRoom.Start(setup with {Crowd=n}).Hero.Fight.Foes.Count(f=>f.Life>0)==n,$"{foe.Name}: {n} foes");
+        }
+        // Walking away from a band by the river ends the fight. It is not a win.
+        foreach(var foe in foes.Where(f=>f.Id.StartsWith("River:"))){
+            var v=PracticeRoom.Start(PracticeRoom.Against(new(),foe));
+            Require(!v.PracticeLeft(foe.Id),"at the start nobody has left: "+foe.Name);
+            for(int i=0;i<900 && !v.PracticeLeft(foe.Id);i++){
+                v.Hero.ChangeHealth(v.Hero.MaxHearts);
+                v.Step(1f/60,Encounter.Unit(Visit.RiverPoint(v.Feet.Y+20)-v.Feet),false);
+            }
+            Require(v.PracticeLeft(foe.Id) && !v.PracticeWon,"one can walk away: "+foe.Name);
         }
         foreach(string weapon in Inventory.Weapons)foreach(string shield in PracticeRoom.Shields){
             var v=PracticeRoom.Start(new(){Weapon=weapon,Shield=shield,Potions=PracticeRoom.MostPotions});
