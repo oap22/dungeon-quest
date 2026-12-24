@@ -159,7 +159,7 @@ public partial class Room : SatchelScreen
         clock+=dt;
         morningClock=visit.Progress.Farewell==5?morningClock+dt:0;
         if(playtest==null && practice==null)Checkpoint(dt);
-        Score();Weather(dt);
+        Score();Weather(dt);Knocking();
         Render();
         if(practice!=null)DrawRival();
         screen.Update(frame.Image);

@@ -77,7 +77,7 @@ public partial class Room
     {
         var rows=new List<Pick>{Pick.Group,Pick.Foe,Pick.Model};
         if(Rival.Net!=null)rows.Add(Pick.Level);
-        if(Rival.Net!=null)rows.Add(Pick.Learns);
+        if(Rival.Learns)rows.Add(Pick.Learns);
         if(Rival.Parts.Length>1)rows.Add(Pick.Part);
         if(Rival.Most>0)rows.Add(Pick.Beaten);
         if(Rival.Crowd>1)rows.Add(Pick.Crowd);
@@ -230,7 +230,7 @@ public partial class Room
         Pick.Foe=>("Enemy",Rival.Name),
         Pick.Model=>("Model",Rival.Net==null?"No net yet: fixed rules":setup.Model),
         Pick.Level=>("Level",setup.Level==PracticeRoom.Untrained?"Untrained: picks at random":setup.Level),
-        Pick.Learns=>("Learns from you",setup.Learns?"Yes, and remembers":"No"),
+        Pick.Learns=>(Rival.Net==null?"Knows your habits":"Learns from you",setup.Learns?"Yes, and remembers":"No"),
         Pick.Part=>("Start at",Rival.Parts[setup.Part]),
         Pick.Beaten=>("Guardians beaten",$"{setup.Beaten} ({StreetRun.StartHearts+setup.Beaten} hearts)"),
         Pick.Crowd=>("How many",setup.Crowd==0?$"All {Rival.Crowd}":setup.Crowd.ToString()),

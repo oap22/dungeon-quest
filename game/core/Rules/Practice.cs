@@ -27,7 +27,11 @@ internal sealed record Learner(string Name,int Inputs,int Outputs,int Cells);
 /// <param name="Usual">Guardians beaten at the point of the story where this foe waits.</param>
 /// <param name="Most">The largest number of guardians that can be beaten before this fight.</param>
 /// <param name="Weapon">The weapon to start with. A few foes only fall to one.</param>
-internal sealed record PracticeFoe(string Id,string Group,string Name,Learner Net,int Crowd,string[] Parts,int Usual,int Most,string Weapon);
+/// <param name="Reads">A foe without a net that still uses the habits of the player.</param>
+internal sealed record PracticeFoe(string Id,string Group,string Name,Learner Net,int Crowd,string[] Parts,int Usual,int Most,string Weapon,bool Reads=false)
+{
+    internal bool Learns=>Reads || Net!=null;
+}
 
 /// <summary>What the player picked.</summary>
 internal sealed record PracticeSetup
@@ -135,7 +139,7 @@ public sealed partial class Visit
     internal static PracticeFoe[] PracticeFoes()
     {
         var list=new List<PracticeFoe>{
-            new("Mill:5",PracticeRoom.Guardians,"Aldren",null,1,new[]{"The start","Half of his life left"},0,0,"sword"),
+            new("Mill:5",PracticeRoom.Guardians,"Aldren",null,1,new[]{"Part 1: one hand","Part 2: the door opens a crack","Part 3: he holds the door"},0,0,"sword",true),
             new("Mill:2",PracticeRoom.Champions,"Mudbell",null,1,PracticeRoom.Thirds[..1],0,7,"sword"),
             new("Mill:3",PracticeRoom.Small,"Gloamwing",null,1,PracticeRoom.Thirds[..1],0,7,"sword"),
             new("Mill:4",PracticeRoom.Small,"Rootlings (mill cellar)",null,2,PracticeRoom.Thirds[..1],0,7,"sword")};
@@ -189,7 +193,7 @@ public sealed partial class Visit
             for(int i=1;i<200 && !MillRoute.OnFloor(room,x,y,true);i++)x=240+(i%2==0?i/2:-i/2-1);
             v.Mill.Restore(new(room,x,y,111,72,true));
             v.EnterMillRoom();
-            if(setup.Part>0 && v.Shrine!=null)v.Shrine.Stag.Life=Sanctuary.Life/2f;
+            if(setup.Part>0)v.Shrine?.Skip(setup.Part+1);
         }else{
             v.Map=Place.Country;
             p.Area=foe.Id;
