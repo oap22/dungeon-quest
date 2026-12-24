@@ -83,7 +83,8 @@ public partial class Room
         float near=dark?0:rest?46:visit.Gear.Item(20)=="saber"?320:118;
         for(int i=0;i<shyPeople.Length;i++){
             var one=shyPeople[i];
-            if(one.Area!=area){shyAway[i]=0;continue;}
+            // Aldren's open door stands in front of the west window of the gardens.
+            if(one.Area!=area || area=="gardens" && one.X==318 && visit.Progress.SevenDream){shyAway[i]=0;continue;}
             float far=new Vector2(visit.Feet.X-one.X,(visit.Feet.Y-Math.Max(one.Foot,190))*1.3f).Length();
             bool hide=far<near && !answer;
             float was=shyAway[i];
