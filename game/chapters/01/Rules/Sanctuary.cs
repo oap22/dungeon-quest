@@ -135,6 +135,8 @@ internal sealed class Sanctuary
         room.SignatureAllowed=foe=>Vulnerable && !foe.Below;
         // A hand is marked while it fights, also before it can be hit. The four that hold the door are not.
         room.Markable=foe=>!foe.Below || !Ending && Phase is not (Move.Wait or Move.Quiet or Move.Hold) && Fights(Array.IndexOf(arms,foe));
+        // No weapon takes more than one life in one opening.
+        room.LifeFloor=foe=>foe==arms[Fighter] && Fighter>1 && Phase!=Move.Hold?Math.Max(0,torn-1):0;
         room.Boundary=Ground;
         room.Pattern=Step;
         palm=Poise(Fighter);height=Raised;
@@ -356,7 +358,10 @@ internal sealed class Sanctuary
             if(arm.Below || arm.HitThisSwing || !Reaches(arm.Enemy,PalmRadius))continue;
             arm.HitThisSwing=true;
             var away=arm.Enemy-hero.Feet;
-            room.Damage(arm,away.LengthSquared()<1?Vector2.UnitY:Vector2.Normalize(away),gear.Item(Inventory.WeaponSlot)=="rusty-sword"?.5f:1,0,false);
+            away=away.LengthSquared()<1?Vector2.UnitY:Vector2.Normalize(away);
+            string weapon=gear.Item(Inventory.WeaponSlot);
+            room.Damage(arm,away,room.Blow(hero,weapon,arm),0,false);
+            room.Landed(arm,hero,weapon,away,true);
             return;
         }
         if(Glance>0 || arms.Any(a=>a.HitThisSwing))return;

@@ -54,7 +54,10 @@ internal sealed class Patrol:RoadBand
             Boundary=visit.RoadPoint,
             Foes=Pack.Select(m=>m.Body).ToArray(),Pattern=Update,
             Unnoticed=foe=>Array.Exists(Pack,m=>m.Body==foe && m.Hidden),
-            SignatureAllowed=foe=>Array.Exists(Pack,m=>m.Body==foe && !m.Hidden)
+            SignatureAllowed=foe=>Array.Exists(Pack,m=>m.Body==foe && !m.Hidden),
+            LungeOnly=foe=>Array.Exists(Pack,m=>m.Body==foe && m.Hidden),
+            Movable=_=>true,
+            KindOf=foe=>Array.Find(Pack,m=>m.Body==foe)?.Type.ToString() ?? ""
         };
     }
     static Vector2 Unit(Vector2 v)=>v.LengthSquared()>.001f?Vector2.Normalize(v):Vector2.UnitX;
@@ -90,6 +93,7 @@ internal sealed class Patrol:RoadBand
             f.Flash=Math.Max(0,f.Flash-dt);
             f.SlowTime=Math.Max(0,f.SlowTime-dt);
             var delta=hero.Feet-f.Enemy;
+            f.Below=m.Hidden;
             if(m.Hidden){
                 m.Submerged=Math.Max(0,m.Submerged-dt);
                 Travel(m,m.Target,dt*110);
@@ -113,7 +117,7 @@ internal sealed class Patrol:RoadBand
                 continue;
             }
             m.Recovery=Math.Max(0,m.Recovery-dt);
-            if(m.Recovery>0 || delta.Length()>182)continue;
+            if(m.Recovery>0 || delta.Length()>182*hero.Sight(gear))continue;
             if(m.Type==Kind.Eel && !Pool(hero.Feet))continue;
             if(delta.Length()<=m.Range || m.Type==Kind.Eel){
                 m.Warning=(m.Plunge?.86f:m.Type==Kind.Troll?1.1f:.68f)-.03f*(visit.Fallen-3);

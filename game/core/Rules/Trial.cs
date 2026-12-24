@@ -16,12 +16,19 @@ internal abstract class Trial(Visit visit)
     internal virtual bool SortsFurniture=>false;
     internal virtual bool Allows(Visit.Hall next)=>true;
     internal virtual bool SignatureAllowed(Foe foe)=>foe.Enemy.X>=0 && Species!=World.Chamber.Guardian;
+    /// <summary>A shield or the dark protects this foe from everything but a lunge.</summary>
+    internal virtual bool LungeOnly(Foe foe)=>false;
+    /// <summary>Ordinary foes can be thrown, pulled and sent away. Guardians can't.</summary>
+    internal virtual bool Movable(Foe foe)=>false;
+    internal virtual string Kind(Foe foe)=>Species;
     internal virtual void Collected(){}
     /// <summary>The traveller has fallen. A shot can do that after the last tick of the trial.</summary>
     internal virtual void Defeated(){}
     internal virtual bool Use()=>false;
     internal abstract void Start(bool cleared);
     internal abstract void Tick(StreetRun hero,Inventory gear,float dt);
+    /// <summary>A swing is landing now. A guardian falls only to a swing, so its last scene always plays.</summary>
+    protected bool Swinging {get;private set;}
     protected static Vector2 Unit(Vector2 delta)=>delta.LengthSquared()<.01f?Vector2.UnitY:Vector2.Normalize(delta);
     /// <summary>A damage of 1 is a big blow. A major boss makes every blow of the fight heavier.</summary>
     protected void Hit(Vector2 source,float damage=1)=>Battle.ResolveHit(World.Hero,World.Gear,
@@ -30,15 +37,18 @@ internal abstract class Trial(Visit visit)
     {
         if(Battle.Shot==null)Battle.Shot=new Bolt{Position=source,Direction=Unit(target-source)};
     }
-    protected bool Strike(Foe foe,float damage,float push=0)
+    /// <param name="scale">1 is the full damage of the weapon in hand.</param>
+    protected bool Strike(Foe foe,float scale=1,float push=0)
     {
         var d=foe.Enemy-World.Hero.Feet;
         if(foe.Life<=0 || foe.HitThisSwing || !World.Hero.Hits(d,World.Gear))return false;
         foe.HitThisSwing=true;
         string weapon=World.Gear.Item(20);
-        World.Hero.RegisterWeaponHit(weapon);
-        if(weapon=="sting" && SignatureAllowed(foe))foe.Poison=Math.Min(3,foe.Poison+1);
-        Battle.Damage(foe,Unit(d),damage*(1+.15f*World.Hero.Upgrade),push,false);
+        bool thrown=weapon=="axe" && Movable(foe);
+        Swinging=true;
+        Battle.Damage(foe,Unit(d),Battle.Blow(World.Hero,weapon,foe)*scale,thrown?0:push,false);
+        Battle.Landed(foe,World.Hero,weapon,Unit(d),thrown);
+        Swinging=false;
         return true;
     }
 }

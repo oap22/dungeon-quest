@@ -40,6 +40,7 @@ public sealed partial class Visit
         Progress.Health=Hero.Hearts;
         if(Hero.Hearts<=0){
             Progress.Deaths++;
+            HoldGrudge();
             LoseDrops();
             RestAtInn();
             Revival=3;

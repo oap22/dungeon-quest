@@ -60,7 +60,8 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
         Observe();
     }
     void Finish(){for(int i=0;i<1800&&Game.Locked;i++)Tick(use:Game.Line.Length>0);Need(!Game.Locked,"transition timeout");try{Game=Visit.Resume(Game.Save());}catch(Exception e){throw new Exception($"reload failed at {Game.Map}/{P.Area} {Game.Feet}, door {Game.Current?.Name}, chamber {Game.Chamber?.Name}: {e.Message}",e);}}
-    void Walk(float x,float y){for(int i=0;i<900;i++){var d=new Vector2(x,y)-Game.Feet;if(d.Length()<1.4f)return;Tick(Game.Steer(Game.Feet,new(x,y)));if(Game.Locked){Finish();return;}}Need(false,$"walk {x},{y}");}
+    // A short stop now and then: a turning traveller can circle a point forever.
+    void Walk(float x,float y){for(int i=0;i<900;i++){var d=new Vector2(x,y)-Game.Feet;if(d.Length()<1.4f)return;Tick(d.Length()<5 && i%60>54?default:Game.Steer(Game.Feet,new(x,y)));if(Game.Locked){Finish();return;}}Need(false,$"walk {x},{y}");}
     void PatrolCheck()
     {
         var patrol=Game.RoadFight;

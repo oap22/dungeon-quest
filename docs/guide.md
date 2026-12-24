@@ -42,6 +42,8 @@ Run `./Playtest.command` to fight the Everroot again and again. Add `late` for t
 
 A guardian remembers you between fights. Add `fresh` to make it forget. Your story saves are not touched. Notes on each fight are in `fights.txt` in `.local/playtest` or `.local/playtest-aldren`.
 
+Run `./LastFight.command` to play the last fight and the ending. Add `1` for the walk in, `2` for your reflection or `3` for the seven hearts. It saves nothing.
+
 ## Try lock-on
 
 Run `./Lockon.command` and pick Continue. You start on the mill road, just before the first strawman, with a sword and a shield. To try it with a weapon for two hands, load Slot I. It starts in the mines with the hammer. Your story saves are not touched.

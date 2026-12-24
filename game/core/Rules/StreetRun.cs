@@ -61,6 +61,37 @@ public sealed partial class StreetRun
     public bool SpecialCharging => specialCharging;
     float weaponHeat;
     public int Radiance { get; private set; }
+
+    // A slow count that always runs. The hammer listens for a beat, and the trident breathes like the tide.
+    float pulse;
+    internal const float BeatSeconds = 1, BeatWindow = .16f, BreathSeconds = 4;
+    /// <summary>From 0 at one beat to 1 at the next.</summary>
+    internal float Beat => pulse % BeatSeconds / BeatSeconds;
+    /// <summary>The tide breathes out for four seconds, then in for four.</summary>
+    internal static bool Exhales(float time) => time % (2 * BreathSeconds) < BreathSeconds;
+    internal bool BreathOut => Exhales(pulse);
+    /// <summary>This swing began on the beat.</summary>
+    internal bool OnBeat { get; private set; }
+    internal bool HasLanded { get; private set; } = true;
+    /// <summary>True once per swing, in the step in which the weapon arrives.</summary>
+    internal bool Lands(string weapon)
+    {
+        if (HasLanded || SwingTime <= 0 || 23 * SwingProgress < (weapon is "axe" or "hammer" ? 10 : 8)) return false;
+        return HasLanded = true;
+    }
+    /// <summary>Seconds without a step.</summary>
+    internal float StillTime { get; private set; }
+    /// <summary>What waiting did for the current swing of Corsair's Fang.</summary>
+    internal float Patience { get; private set; } = 1;
+    /// <summary>Kinds that have killed the traveller.</summary>
+    internal System.Collections.Generic.HashSet<string> Grudges;
+    float answerTime, tangled;
+    internal bool Tangled => tangled > 0;
+    internal void Tangle() => tangled = .5f;
+    internal void OpenAnswer() => answerTime = 1.2f;
+    internal float ConsumeAnswer() { float times = answerTime > 0 ? 2 : 1; answerTime = 0; return times; }
+    /// <summary>The maul gives light, so foes notice its owner from farther away.</summary>
+    internal float Sight(Inventory gear) => gear?.Item(Inventory.WeaponSlot) == "maul" ? 1.35f : 1;
     public float SpecialProgress => specialCharging
         ? Math.Clamp(SpecialCharge / Math.Max(.01f,WeaponCombat.For(SpecialKind).ChargeSeconds),0,1)
         : SpecialTime <= 0 ? 0 : 1 - SpecialTime / Math.Max(.01f, WeaponCombat.For(SpecialKind).SpecialSeconds);
@@ -123,7 +154,7 @@ public sealed partial class StreetRun
     public void Swing(Inventory gear)
     {
         string weapon = gear.Item(Inventory.WeaponSlot);
-        if (Hearts == 0 || Won || weapon == "") return;
+        if (Hearts == 0 || Won || weapon == "" || Tangled) return;
         if(weapon=="starfall"){Special(gear);return;}
         if (SwingTime > 0)
         {
@@ -136,6 +167,10 @@ public sealed partial class StreetRun
         if (Fight != null) foreach (var crab in Fight.Foes) crab.HitThisSwing = false;
         SwingFacing = Facing;
         SwingTime = SwingDuration;
+        HasLanded = false;
+        OnBeat = Math.Min(Beat, 1 - Beat) * BeatSeconds <= BeatWindow;
+        Patience = StillTime >= 2 ? 3 : StillTime >= 1 ? 2 : 1;
+        StillTime = 0;
         // The Briar Blade throws a thorn with every second swing.
         if (weapon == "briar" && ++slashes % 2 == 0) Fight?.Throw(this);
     }
@@ -149,7 +184,7 @@ public sealed partial class StreetRun
     /// <summary>Starts the equipped weapon's signature action when it is ready.</summary>
     internal bool Special(Inventory gear)
     {
-        if (gear == null || Hearts <= 0 || Won || SpecialCooldown > 0 || specialCharging) return false;
+        if (gear == null || Hearts <= 0 || Won || SpecialCooldown > 0 || specialCharging || Tangled) return false;
         string weapon = gear.Item(Inventory.WeaponSlot);
         var profile = WeaponCombat.For(weapon);
         if (!WeaponCombat.IsKnown(weapon) || profile.SpecialSeconds <= 0) return false;
@@ -292,6 +327,10 @@ public sealed partial class StreetRun
         SwingTime = SwingTime <= dt + .00001f ? 0 : SwingTime - dt;
         SpecialCooldown = Math.Max(0, SpecialCooldown - dt);
         riposteTime=Math.Max(0,riposteTime-dt);
+        answerTime=Math.Max(0,answerTime-dt);
+        tangled=Math.Max(0,tangled-dt);
+        pulse=(pulse+dt)%(2*BreathSeconds);
+        StillTime=Moving?0:StillTime+dt;
         if(specialCharging)
         {
             if(SpecialHeld)SpecialCharge=Math.Min(WeaponCombat.For(SpecialKind).ChargeSeconds,SpecialCharge+dt);

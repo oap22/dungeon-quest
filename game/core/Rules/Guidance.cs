@@ -39,6 +39,7 @@ public sealed partial class Visit
     internal Aim Goal
     {
         get {
+            if(Progress.Rippled && !Progress.Returned)return new("The one in the puddle did not move. It is still down there.");
             if(Progress.Blessed || !Quest)return default;
             if(!Armed)return new("There is a mill up the river. The road starts north of the green.");
             if(!AldrenFallen)return new("The old mill stands upstream, up the north road from the market.");

@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Numerics;
 
@@ -15,6 +16,163 @@ static class WeaponChecks
     }
     static void Tick(StreetRun h,Inventory g,int count,bool specialHeld)
     {h.SpecialHeld=specialHeld;for(int i=0;i<count;i++)h.Step(Vector2.Zero,false,1f/60,g);}
+
+    /// <summary>A foe that stands still, with the campaign's gates around it.</summary>
+    static (StreetRun Hero,Inventory Gear,Foe Target) Still(string weapon,float distance,params Foe[] others)
+    {
+        var(h,g,t)=Setup(weapon,distance);
+        var fight=h.Fight;
+        fight.Foes=[t,..others];
+        fight.Pattern=(hero,gear,_)=>{foreach(var foe in fight.Foes)if(foe.Life>0)fight.Strike(foe,hero,gear,Vector2.Normalize(foe.Enemy-hero.Feet));};
+        fight.SignatureAllowed=_=>true;fight.Movable=_=>true;
+        return(h,g,t);
+    }
+    static float Near(float value)=>MathF.Round(value,3);
+    static void Arms()
+    {
+        // Rusty sword: weak, but not against a kind that has killed you.
+        var(h,g,t)=Still("rusty-sword",28);
+        h.Fight.KindOf=_=>"Briarwolf";
+        h.Swing(g);Tick(h,g,25,false);Check(t.Life==11.5f,"rusty cut");
+        h.Grudges=new(){"Briarwolf"};
+        h.Swing(g);Tick(h,g,25,false);Check(t.Life==10.25f,"a kind that killed you");
+
+        // Fang: patience pays once.
+        foreach(var (wait,hit) in new[]{(10,1f),(65,2f),(125,3f)}){
+            (h,g,t)=Still("fang",28);
+            Tick(h,g,wait,false);h.Swing(g);Tick(h,g,25,false);
+            Check(t.Life==12-hit,"patience "+wait);
+            t.Enemy=h.Feet+new Vector2(28,0);h.Swing(g);Tick(h,g,25,false);
+            Check(t.Life==11-hit,"patience is spent");
+        }
+        (h,g,t)=Still("fang",60);
+        Tick(h,g,125,false);
+        for(int i=0;i<8;i++)h.Step(Vector2.UnitX,false,1f/60,g);
+        Check(h.StillTime<.1f,"a step starts the wait again");
+
+        // Thornlash: strong at the tip, weak up close.
+        foreach(var (far,hit) in new[]{(28f,.325f),(45f,.65f),(80f,1.04f)}){
+            (h,g,t)=Still("thornlash",far);
+            h.Swing(g);Tick(h,g,30,false);
+            Check(Near(12-t.Life)==hit,"whip at "+far);
+        }
+        (h,g,t)=Still("thornlash",80);t.Life=3;
+        h.Special(g);Tick(h,g,1,false);
+        Check(Vector2.Distance(t.Enemy,h.Feet)<34 && h.Tangled,"a small foe comes to you");
+        h.Swing(g);Check(h.SwingTime==0,"the whip holds on");
+        Tick(h,g,32,false);h.Swing(g);Check(h.SwingTime>0,"the whip lets go");
+        (h,g,t)=Still("thornlash",80);h.Fight.Movable=_=>false;
+        var stood=t.Enemy;h.Special(g);Tick(h,g,1,false);
+        Check(t.Enemy==stood && Vector2.Distance(t.Enemy,h.Feet)<34,"you go to a big one");
+
+        // Axe: throws, and a crash hurts both.
+        var wall=new Foe{Life=6};
+        (h,g,t)=Still("axe",28,wall);wall.Enemy=h.Feet+new Vector2(70,0);
+        h.Swing(g);Tick(h,g,45,false);
+        Check(Near(t.Life)==9.75f && wall.Life==5.5f,"a crash hurts both");
+        (h,g,t)=Still("axe",28);h.Fight.KindOf=_=>"Rootling";
+        h.Swing(g);Tick(h,g,45,false);
+        Check(Near(t.Life)==9.375f && t.Enemy.X-h.Feet.X>65,"wood splits and flies");
+        (h,g,t)=Still("axe",28);h.Fight.Movable=_=>false;
+        stood=t.Enemy;h.Swing(g);Tick(h,g,45,false);
+        Check(t.Life==10.25f && Vector2.Distance(t.Enemy,stood)<1,"a guardian is not thrown");
+
+        // Hammer: on the beat it pulls, off the beat it doesn't.
+        foreach(bool beat in new[]{true,false}){
+            var far=new Foe{Life=6};
+            (h,g,t)=Still("hammer",28,far);far.Enemy=h.Feet+new Vector2(-10,60);
+            Tick(h,g,beat?60:30,false);h.Swing(g);
+            Check(h.OnBeat==beat,"beat window");
+            Tick(h,g,45,false);
+            Check(far.Life==(beat?4:6) && t.Life==10,"pull on beat "+beat);
+        }
+
+        // Maul: full heat hurts, the burst lets it out and leaves fire.
+        (h,g,t)=Still("maul",70);
+        for(int i=0;i<5;i++)h.RegisterWeaponHit("maul");
+        Tick(h,g,250,false);Check(h.Hearts==2.5f,"full heat burns you");
+        Tick(h,g,3000,false);Check(h.Hearts==.5f,"heat never takes the last half heart");
+        t.Enemy=h.Feet+new Vector2(40,0);
+        t.Life=30;h.Special(g);Tick(h,g,2,false);
+        Check(t.Life<=20 && t.Burnt && h.WeaponHeat==0 && h.Fight.Embers.Count==1,"heat burst");
+        t.Enemy=h.Feet+new Vector2(40,0);
+        float before=t.Life;Tick(h,g,60,false);Check(t.Life<before-.4f,"the ground burns");
+        Tick(h,g,120,false);Check(h.Fight.Embers.Count==0,"the fire goes out");
+
+        // Trident: a wave on the breath out, nothing on the breath in.
+        foreach(bool breath in new[]{true,false}){
+            (h,g,t)=Still("trident",95);
+            Tick(h,g,breath?10:260,false);
+            float x=t.Enemy.X;
+            h.Swing(g);Tick(h,g,60,false);
+            Check(t.Life==(breath?11.5f:12) && t.Enemy.X-x>25==breath,"wave on the breath "+breath);
+        }
+
+        // Crescent: the second cut comes back, also for you.
+        (h,g,t)=Still("crescent",30);
+        h.Swing(g);Tick(h,g,30,false);Check(t.Life==10.5f && h.Fight.Echoes.Count==1,"first cut");
+        Tick(h,g,40,false);Check(t.Life==9.5f && h.Hearts==2.5f,"second cut hits both");
+        (h,g,t)=Still("crescent",30);
+        h.Swing(g);Tick(h,g,20,false);
+        for(int i=0;i<50;i++)h.Step(-Vector2.UnitX,false,1f/60,g);
+        Check(t.Life==9.5f && h.Hearts==3,"step away from your own swing");
+
+        // Saber: the lunge finds what nothing else can touch.
+        (h,g,t)=Still("saber",25);h.Fight.SignatureAllowed=_=>false;h.Fight.LungeOnly=_=>true;
+        h.Special(g);Tick(h,g,1,false);Check(t.Life==11.25f,"lunge past a guard");
+        (h,g,t)=Still("saber",25);g.Slots[Inventory.ShieldSlot]="greatshield";h.GuardHeld=true;
+        h.Fight.ResolveHit(h,g,Vector2.UnitX,Encounter.AttackKind.Melee,1);
+        Tick(h,g,4,false);t.Enemy=h.Feet+new Vector2(25,0);h.Special(g);Tick(h,g,1,false);
+        Check(t.Life==10.5f,"answer after a block");
+
+        // Sting: five letters, and it walks away.
+        (h,g,t)=Still("sting",18);t.Life=60;
+        for(int i=0;i<5;i++){Check(!t.Walked,"unfinished word");t.Enemy=h.Feet+new Vector2(18,0);h.Swing(g);Tick(h,g,20,false);}
+        Check(t.Walked && t.Life>0 && !h.Fight.Cleared,"it stops and leaves");
+        float left=t.Life;stood=t.Enemy;
+        h.Swing(g);Tick(h,g,60,false);Check(t.Life==left && Vector2.Distance(t.Enemy,stood)>20,"nothing touches it");
+        Tick(h,g,120,false);Check(h.Fight.Cleared,"it is gone");
+        (h,g,t)=Still("sting",18);t.Life=60;h.Fight.Movable=_=>false;
+        for(int i=0;i<7;i++){t.Enemy=h.Feet+new Vector2(18,0);h.Swing(g);Tick(h,g,20,false);}
+        Check(!t.Walked && t.Poison==3,"a guardian only bleeds");
+        Console.WriteLine("PASS what each weapon does beyond its damage");
+    }
+
+    /// <summary>Every weapon in every fight of the campaign. Nobody leaves the room, and no guardian is thrown or sent away.</summary>
+    static void EveryHall()
+    {
+        var weak=new System.Collections.Concurrent.ConcurrentBag<string>();
+        var rooms=Visit.FightRooms();
+        int fights=0;
+        System.Threading.Tasks.Parallel.ForEach(rooms,area=>{
+            foreach(var weapon in WeaponCombat.All){
+                var v=Visit.Trialled(area,weapon.Id);
+                var fight=v.Hero.Fight;
+                if(v.Challenge.Peaceful || fight.Cleared)continue;
+                System.Threading.Interlocked.Increment(ref fights);
+                float hurt=0;
+                bool guardian=v.Chamber.Guardian!="";
+                for(int i=0;i<900 && v.Hero.Fight==fight && !fight.Cleared && !v.Locked;i++){
+                    v.Hero.ChangeHealth(9);
+                    var foe=fight.Foes.Where(f=>f.Life>0 && !f.Walked).MinBy(f=>Vector2.Distance(f.Enemy,v.Feet));
+                    var d=foe==null?Vector2.Zero:foe.Enemy-v.Feet;
+                    float before=fight.Foes.Sum(f=>f.Life);
+                    v.Hero.SpecialHeld=i%200 is >150 and <195;
+                    if(i%200==151)v.Hero.Special(v.Gear);
+                    v.Step(1f/60,d.Length()>24?Vector2.Normalize(d):default,i%97==0,attack:i%34==0);
+                    hurt+=Math.Max(0,before-fight.Foes.Sum(f=>f.Life));
+                    foreach(var f in fight.Foes){
+                        Check(float.IsFinite(f.Enemy.X+f.Enemy.Y+f.Life),weapon.Id+" broke a foe in "+area);
+                        Check(!guardian || f!=fight.Foes[0] || !f.Walked,weapon.Id+" sent a guardian away in "+area);
+                    }
+                    if(v.Progress.Area==area && !v.Transitioning)Check(v.Feet.X is >=Arena.Left and <=Arena.Right && v.Feet.Y is >=Arena.Top and <=Arena.Bottom,weapon.Id+" left the room in "+area+" at "+v.Feet);
+                }
+                if(hurt==0)weak.Add(area+" "+v.Chamber.Enemy+" "+weapon.Id);
+            }
+        });
+        if(Environment.GetEnvironmentVariable("QUEST_WEAK")!=null)foreach(string line in weak.Order())Console.WriteLine(line);
+        Console.WriteLine($"PASS {fights} fights, every weapon in every room");
+    }
 
     internal static void Run()
     {
@@ -75,6 +233,8 @@ static class WeaponChecks
         var gated=Setup("dawnbringer",25);gated.Hero.Fight.SignatureAllowed=_=>false;
         gated.Hero.RegisterWeaponHit("dawnbringer");Check(gated.Hero.Special(gated.Gear),"gated action starts");Tick(gated.Hero,gated.Gear,1,false);
         Check(gated.Target.Life==12,"guardian callback blocks signature damage");
+        Arms();
+        EveryHall();
         Console.WriteLine("PASS weapon profiles, charges, signature effects, poison, riposte and upgrades");
     }
 }

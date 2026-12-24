@@ -6,7 +6,7 @@ using System.Collections.Generic;
 sealed class Outfit
 {
     /// <summary>One picture holds the 48 x 54 body with room for the longest weapon on every side.</summary>
-    public const int Width = 136, Height = 92, Margin = 44, Top = 24;
+    public const int Width = 196, Height = 138, Margin = 74, Top = 54;
     /// <summary>The row under the boots.</summary>
     public const int Foot = Top + 47;
     readonly Dictionary<(int, bool, int), Image> strips = new();
@@ -609,7 +609,7 @@ sealed class Outfit
         var line = new List<Vector3>();
         float t = act.Do == Act.Kind.Release ? Math.Min(1, .30f + act.T * .8f) : act.T;
         // The lash leaves its coil, cracks at full length, then gathers again.
-        float length = act.Idle ? 0 : 54 * Mathf.SmoothStep(.12f, .36f, t) * (1 - Mathf.SmoothStep(.70f, .92f, t));
+        float length = act.Idle ? 0 : 78 * Mathf.SmoothStep(.12f, .36f, t) * (1 - Mathf.SmoothStep(.70f, .92f, t));
         if (length < 8)
         {
             var hang = hold.Along(-3);
@@ -632,7 +632,7 @@ sealed class Outfit
                     at += hold.Axis with { Y = hold.Axis.Y + .5f * (1 - act.T) * MathF.Sin(i * .3f - act.T * 30) };
                     continue;
                 }
-                float late = Math.Max(.05f, t - .17f * i / 54f * (1 - Mathf.SmoothStep(.5f, .66f, t) * .5f));
+                float late = Math.Max(.05f, t - .17f * i / 78f * (1 - Mathf.SmoothStep(.5f, .66f, t) * .5f));
                 var axis = WeaponRig.Sample(worn.Weapon, d, new(Act.Kind.Swing, late), running, phase, posture).Axis;
                 at += axis with { Y = axis.Y + .1f * MathF.Sin(i * .35f - t * 20) };
             }

@@ -8,7 +8,7 @@ public sealed partial class Encounter
     internal Func<Foe, bool> Unnoticed;
     /// <summary>Replaces the usual rule for a foe whose parts can be seen before they can be hit.</summary>
     internal Func<Foe, bool> Markable;
-    internal bool CanMark(Foe foe) => foe.Life > 0 && foe.Enemy.X >= 0 &&
+    internal bool CanMark(Foe foe) => foe.Life > 0 && !foe.Walked && foe.Enemy.X >= 0 &&
         (Markable?.Invoke(foe) ?? !foe.Below) && Unnoticed?.Invoke(foe) != true;
 }
 
