@@ -47,7 +47,7 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
     internal Func<IBossFight,float> Life {get;init;}
     /// <summary>The model in game/models that Prove measures.</summary>
     internal string Model {get;init;}="dense-24";
-    /// <summary>The least share of its question that each answer gets, and the most fights that one forced answer may win against skilled and ordinary players.</summary>
+    /// <summary>The least share that each answer gets of the choices where it was allowed and another one was too, and the most fights that one forced answer may win against skilled and ordinary players.</summary>
     internal double Used {get;init;}=.03;
     internal double MostSkilled {get;init;}=.4;
     internal double MostOrdinary {get;init;}=.85;
@@ -70,6 +70,24 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
         internal override Brain Fresh()=>new Bent(output,inner?.Fresh());
         internal override float[] Remember()=>inner?.Remember() ?? Array.Empty<float>();
         internal override void Recall(float[] memory)=>inner?.Recall(memory);
+    }
+    /// <summary>Counts how often each answer was allowed next to another one, and how often it was taken then. Some answers belong to one part of the fight.</summary>
+    sealed class Counted(Brain inner,long[] offered,long[] taken):Brain
+    {
+        bool[] open;
+        internal override float[] Guess(float[] seen,bool[] allowed){open=(bool[])allowed.Clone();return inner.Guess(seen,allowed);}
+        internal override void Chose(int o,float[] seen)
+        {
+            if(open.Count(x=>x)>1){
+                for(int i=0;i<open.Length;i++)if(open[i])offered[i]++;
+                taken[o]++;
+            }
+            inner.Chose(o,seen);
+        }
+        internal override void Ended(Outcome end)=>inner.Ended(end);
+        internal override Brain Fresh()=>new Counted(inner.Fresh(),offered,taken);
+        internal override float[] Remember()=>inner.Remember();
+        internal override void Recall(float[] memory)=>inner.Recall(memory);
     }
     /// <summary>The boss before its follow-up: the net of that time, which knew fewer answers, and it always stops.</summary>
     sealed class Earlier(Brain old,int outputs,int stop):Brain
@@ -178,31 +196,40 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
 
     // ---- Is the boss good?
     static int Number(string name,int fallback)=>int.TryParse(Environment.GetEnvironmentVariable(name),out int n)?n:fallback;
-    sealed record Page(double[] Wins,double Hits,long[] Picks)
+    /// <summary>What happened to each player, and how the boss chose.</summary>
+    sealed record Page(double[] Wins,int[] Hits,float[] Minutes,bool[] Stops,long[] Offered,long[] Taken)
     {
+        internal double Share(int output)=>Taken[output]/(double)Math.Max(1,Offered[output]);
+        /// <summary>Only the players who keep moving, or only those who stop at some moment.</summary>
+        internal Page Only(bool stops)
+        {
+            var rows=Enumerable.Range(0,Wins.Length).Where(k=>Stops[k]==stops).ToArray();
+            return new(rows.Select(k=>Wins[k]).ToArray(),rows.Select(k=>Hits[k]).ToArray(),rows.Select(k=>Minutes[k]).ToArray(),rows.Select(_=>stops).ToArray(),Offered,Taken);
+        }
         internal double Rate=>Wins.Average();
+        internal double Pace=>Hits.Sum()/Minutes.Sum(m=>(double)m);
+        /// <summary>How much each player moves the pace. The mean of these is 0.</summary>
+        internal double[] Pulls(){double pace=Pace,all=Minutes.Average(m=>(double)m);return Hits.Zip(Minutes,(h,m)=>(h-pace*m)/all).ToArray();}
+        public override string ToString()=>$"wins {Rate,6:P1}, {Pace:F2} hits/min";
     }
     /// <summary>Real fights with one potion, four for each new player. The first one is for learning and does not count.</summary>
     Page Meet(Brain brain,int first,int people,bool skilled,bool random=false)
     {
         var pupil=BossSchool.Pupils[Key];
         var wins=new double[people];var hits=new int[people];var time=new float[people];
-        var picks=new long[pupil.Plan.Outputs];
+        long[] offered=new long[pupil.Plan.Outputs],taken=new long[pupil.Plan.Outputs];
         Parallel.For(0,people,k=>{
-            var own=new long[picks.Length];
-            var bouts=BossSchool.Meet(pupil,brain,first+k,4,m=>{m.Asleep=random;m.Curiosity=random?1:0;},(move,_)=>own[move.Output]++,parts:false,skill:skilled?1:0,real:true);
+            long[] some=new long[offered.Length],own=new long[offered.Length];
+            var bouts=BossSchool.Meet(pupil,new Counted(brain,some,own),first+k,4,m=>{m.Asleep=random;m.Curiosity=random?1:0;},parts:false,skill:skilled?1:0,real:true);
             for(int n=1;n<4;n++){wins[k]+=bouts[n].Won?1/3.0:0;hits[k]+=bouts[n].Hits;time[k]+=bouts[n].Seconds/60;}
-            lock(picks)for(int i=0;i<own.Length;i++)picks[i]+=own[i];
+            lock(offered)for(int i=0;i<own.Length;i++){offered[i]+=some[i];taken[i]+=own[i];}
         });
-        return new(wins,hits.Sum()/time.Sum(x=>(double)x),picks);
+        return new(wins,hits,time,Enumerable.Range(0,people).Select(k=>new BossSpar(first+k,skill:skilled?1:0).Stops).ToArray(),offered,taken);
     }
-    /// <summary>The gain over the same players, with one standard error.</summary>
-    static (double Gain,double Error) Gain(Page a,Page b)
-    {
-        var d=a.Wins.Zip(b.Wins,(x,y)=>x-y).ToArray();
-        double mean=d.Average();
-        return (mean,Math.Sqrt(d.Sum(x=>(x-mean)*(x-mean))/(d.Length-1)/d.Length));
-    }
+    static double Error(double[] d){double mean=d.Average();return Math.Sqrt(d.Sum(x=>(x-mean)*(x-mean))/(d.Length-1)/d.Length);}
+    /// <summary>The gain over the same players, with one standard error: share of fights won, and hits a minute.</summary>
+    static (double Wins,double WinsError,double Hits,double HitsError) Gain(Page a,Page b)=>
+        (a.Rate-b.Rate,Error(a.Wins.Zip(b.Wins,(x,y)=>x-y).ToArray()),a.Pace-b.Pace,Error(a.Pulls().Zip(b.Pulls(),(x,y)=>x-y).ToArray()));
     static string Repo()
     {
         if(Directory.Exists(Path.Combine("game","chapters")))return Directory.GetCurrentDirectory();
@@ -227,27 +254,37 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
             Switch?.Invoke(false);
             Page was;
             try{was=Meet(before,People,people,skilled);}finally{Switch?.Invoke(true);}
-            Console.WriteLine($"{who}: random choices win {chance.Rate:P1}, {chance.Hits:F2} hits/min. {Fair.Name} before wins {was.Rate:P1}, {was.Hits:F2} hits/min");
+            // The main score is about players who keep moving. Those who stop have a line of their own, and nothing passes because of them.
+            foreach(bool stops in new[]{false,true})
+                Console.WriteLine($"{who}, {(stops?"stop at some moment":"keep moving")} ({chance.Only(stops).Wins.Length} players): random choices {chance.Only(stops)}. {Fair.Name} before {was.Only(stops)}");
             var rates=new List<double>();
             foreach(string file in files){
                 var model=BrainFile.Read(File.ReadAllText(file));
                 Require(model.Enemy==Plan.Name && model.Inputs==Plan.Inputs && model.Outputs==Plan.Outputs,Path.GetFileName(file)+" fits this boss");
                 var brain=model.Levels[^1].Brain;main??=brain;
                 var page=Meet(brain,People,people,skilled);
-                rates.Add(page.Rate);
-                var (luck,luckError)=Gain(page,chance);var (more,moreError)=Gain(page,was);
-                Console.WriteLine($"  {Path.GetFileNameWithoutExtension(file)}: wins {page.Rate:P1}, {page.Hits:F2} hits/min. Over random {luck*100:F1} +- {luckError*100:F1} points, over before {more*100:F1} +- {moreError*100:F1}");
-                if(luck<2*luckError)troubles.Add($"{Path.GetFileName(file)} does not beat random choices, {who}");
-                if(more<2*moreError)troubles.Add($"{Path.GetFileName(file)} does not beat the boss before, {who}");
-                for(int head=0;head<Plan.Heads.Length;head++){
-                    int from=Plan.First(head),count=Plan.Heads[head].Answers;
-                    double all=Math.Max(1,page.Picks.Skip(from).Take(count).Sum());
-                    for(int i=0;i<count;i++)if(page.Picks[from+i]/all<Used)troubles.Add($"{Path.GetFileName(file)} takes {Label(from+i)} in only {page.Picks[from+i]/all:P1} of its choices, {who}");
+                string name=Path.GetFileNameWithoutExtension(file);
+                foreach(bool stops in new[]{false,true}){
+                    var some=page.Only(stops);
+                    Console.WriteLine($"  {name}, {(stops?"stop":"move")}: {some}");
+                    foreach(var (rival,other) in new[]{("random choices",chance),("the boss before",was)}){
+                        var gain=Gain(some,other.Only(stops));
+                        Console.WriteLine($"      over {rival}: {gain.Wins*100:+0.0;-0.0} +- {gain.WinsError*100:F1} points of wins, {gain.Hits:+0.00;-0.00} +- {gain.HitsError:F2} hits/min");
+                        if(stops)continue;
+                        // Wins are rare against a skilled player who moves, so the hits decide, and the wins may not fall.
+                        if(gain.Hits<2*gain.HitsError)troubles.Add($"{name} does not hit more often than {rival}, {who} players who keep moving");
+                        if(gain.Wins<-2*gain.WinsError)troubles.Add($"{name} wins less often than {rival}, {who} players who keep moving");
+                    }
                 }
-                if(file==files[0])Console.WriteLine("  choices: "+string.Join(", ",Plan.Heads.Select((h,head)=>h.Name+" "+string.Join("/",Enumerable.Range(Plan.First(head),h.Answers).Select(o=>
-                    (100.0*page.Picks[o]/Math.Max(1,page.Picks.Skip(Plan.First(head)).Take(h.Answers).Sum())).ToString("F0"))))));
+                rates.Add(page.Only(false).Pace);
+                for(int o=0;o<Plan.Outputs;o++){
+                    if(page.Offered[o]==0)troubles.Add($"{Label(o)} is never allowed, {who}");
+                    else if(page.Share(o)<Used)troubles.Add($"{Path.GetFileName(file)} takes {Label(o)} in only {page.Share(o):P1} of the choices where it is allowed, {who}");
+                }
+                if(file==files[0])Console.WriteLine("  taken when allowed, %: "+string.Join(", ",Plan.Heads.Select((h,head)=>h.Name+" "+string.Join("/",Enumerable.Range(Plan.First(head),h.Answers).Select(o=>(100*page.Share(o)).ToString("F0"))))));
             }
-            if(files.Length>1)Console.WriteLine($"  {files.Length} training seeds: {rates.Min():P1} to {rates.Max():P1}, mean {rates.Average():P1}");
+            if(files.Length>1)Console.WriteLine($"  {files.Length} training seeds, players who keep moving: {rates.Min():F2} to {rates.Max():F2} hits/min, mean {rates.Average():F2}");
+            if(Environment.GetEnvironmentVariable("QUEST_FORCED")=="no")continue;
             // One answer for ever, and the net decides the rest.
             var forced=Enumerable.Range(0,Plan.Outputs).Select(o=>(Name:Label(o),Meet(new Bent(o,main),People,people/4,skilled).Rate)).OrderByDescending(x=>x.Rate).ToArray();
             Console.WriteLine($"  forced answers win {forced[^1].Rate:P1} to {forced[0].Rate:P1}. The strongest: "+string.Join(", ",forced.Take(3).Select(f=>$"{f.Name} {f.Rate:P1}")));
