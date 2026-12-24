@@ -31,6 +31,7 @@ if(Environment.GetEnvironmentVariable("QUEST_FOES") is string foes){
     return;
 }
 if(Environment.GetEnvironmentVariable("QUEST_REWARDS") is {Length:>0} rewards){RewardSchool.Run(rewards);return;}
+if(Environment.GetEnvironmentVariable("QUEST_TIMING") is {Length:>0} timing){TimingSchool.Train(timing,Environment.GetEnvironmentVariable("QUEST_OUT") ?? throw new ArgumentException("QUEST_OUT names a folder for the runs"));return;}
 if(Environment.GetEnvironmentVariable("QUEST_GATHER") is {Length:>0} pool){NetSchool.Pool(pool);return;}
 if(Environment.GetEnvironmentVariable("QUEST_PUBLISH") is {Length:>0} runs){NetSchool.Publish(runs);return;}
 if(Environment.GetEnvironmentVariable("QUEST_DESIGN") is {Length:>0} design){NetSchool.Train(design);return;}
@@ -60,6 +61,7 @@ switch(Environment.GetEnvironmentVariable("QUEST_ONLY")){
     case "ylvara":YlvaraChecks.Run();return;
     case "caelan":CaelanChecks.Run();return;
     case "auren":AurenChecks.Run();return;
+    case "poise":PoiseChecks.Run();return;
 }
 if(Environment.GetEnvironmentVariable("QUEST_BELOW")=="yes"){BelowChecks.Run();return;}
 if(Environment.GetEnvironmentVariable("QUEST_PLACES")=="yes"){ExpanseChecks.Run();ReachChecks.Run();SupperChecks.Run();CastleChecks.Run();return;}
@@ -72,6 +74,7 @@ ToadChecks.Run();
 WealdChecks.Run();
 WitChecks.Run();
 HordeChecks.Run();
+PoiseChecks.Run();
 MillChecks.Run();
 MillRoadChecks.Run();
 AldrenChecks.Run();
