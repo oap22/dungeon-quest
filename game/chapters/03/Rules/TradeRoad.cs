@@ -33,6 +33,7 @@ public sealed partial class Visit
     {
         RegisterPatrols();
         CoastSights();
+        ReachSights();
         country["crossroads"]=country["crossroads"] with {North="junction"};
         country.Add("junction",new(3,"Sevenfold Junction",West:"saltroad",East:"caravan",North:"frostroad",South:"crossroads"));
         country.Add("saltroad",new(3,"Windward Cliffs",East:"junction",West:"salthaven"));

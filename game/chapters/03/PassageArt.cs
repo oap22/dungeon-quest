@@ -6,6 +6,7 @@ public partial class Room
     {
         var area=visit.Progress.Area;
         if(visit.Current.Chapter!=3)return;
+        DarkIce();
         ThirdWeather(area);
         int t=(int)(visit.Time*50);
         CoastLife(area);
@@ -25,6 +26,7 @@ public partial class Room
                 if(weak)Oval(x,y,1+(int)(visit.Fracture*24),1+(int)(visit.Fracture*17),"163352");
             }
         }
+        OverIce();
         if(area=="frostpass"){
             foreach(int y in Visit.Shelters){
                 int x=341-cx,b=y-cy;

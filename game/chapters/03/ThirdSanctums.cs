@@ -9,9 +9,11 @@ public partial class Room
     void SanctuaryStone(bool sea,bool sand)
     {
         var room=visit.Chamber;
-        if(thirdHall!=room.Name){
-            thirdHall=room.Name;
-            thirdMasonry=new ThirdHall(room,sea,sand).Paint(visit.Current);
+        bool open=!sea && !sand && visit.LakeClear;
+        string state=room.Name+open;
+        if(thirdHall!=state){
+            thirdHall=state;
+            thirdMasonry=new ThirdHall(room,sea,sand,open).Paint(visit.Current);
         }
         // Door bars and locks are dynamic and already rendered by DrawHall.
         void Copy(int x,int y,int right,int bottom)=>frame.BlitRect(thirdMasonry,new(x,y,right-x,bottom-y),new(x,y));
@@ -47,16 +49,16 @@ public partial class Room
 /// <summary>One guardian hall, baked for the whole window. Walls stand on the edges of the walkable floor.</summary>
 internal sealed partial class ThirdHall:ThirdForm
 {
-    readonly bool sea,sand;
+    readonly bool sea,sand,open;
     readonly Visit.Hall room;
     readonly Random random;
     readonly string[] stone,wall;
     readonly string trim,glint,edge;
     const int Left=Arena.Left,Right=Arena.Right,Top=Arena.Top,Bottom=Arena.Bottom;
 
-    internal ThirdHall(Visit.Hall room,bool sea,bool sand):base(new Canvas())
+    internal ThirdHall(Visit.Hall room,bool sea,bool sand,bool open):base(new Canvas())
     {
-        this.room=room;this.sea=sea;this.sand=sand;
+        this.room=room;this.sea=sea;this.sand=sand;this.open=open;
         random=new Random(73*room.X+311*room.Y);
         // Joint, shadow, two middles, light, glint.
         stone=(sea?"152833 1f3742 28444d 2d4c54 3b626a 4d7b7f":sand?"331f2a 4a2e34 5b3b3a 664240 80543f a06a49":"1a2540 283854 33455f 3a4f6a 4e6884 6d8ca6").Split(' ');
@@ -79,6 +81,7 @@ internal sealed partial class ThirdHall:ThirdForm
         South();
         Edges();
         if(sea)Pews();
+        if(!sea && !sand)FloorWindow();
         Light();
         Frames(doors);
         return sheet;

@@ -93,7 +93,7 @@ public partial class Room
 {
     void PeaksStands(string area,Action<int,Action> stand)
     {
-        foreach(var one in Visit.Sights)if(one.Area==area && one.Art!=""){
+        foreach(var one in Visit.Sights)if(one.Area==area && one.Art!="" && one.Stands(visit)){
             int x=(int)one.At.X,y=(int)one.At.Y;
             stand(y,()=>Person(one.Name,one.Art,x,y));
         }
