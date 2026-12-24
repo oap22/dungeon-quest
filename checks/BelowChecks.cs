@@ -26,8 +26,6 @@ static class BelowChecks
             for(int i=0;i<60*70 && v.Under;i++){
                 play.Act();
                 if(v.Deep?.Blow is not {} b || b==last || b.False)continue;
-                // Ground that follows the feet counts from the moment it stands still.
-                if(b.Follow!=null && b.Time<b.Warn-Blow.Set)continue;
                 last=b;strikes++;
                 Need(b.Warn>=Below.LeastWarning,$"{b.Kind} lands too soon");
                 if(b.Kind==Blow.Form.Still)continue;
@@ -38,7 +36,7 @@ static class BelowChecks
                 }
                 float far=Way(v,b);
                 // Walking pace, after a moment to look.
-                Need(far<=((b.Follow!=null?Blow.Set:b.Warn)-BelowProof.Reaction)*StreetRun.Speed*.92f,$"no way out of {b.Kind} from {v.Feet}: {far:F0} px in {b.Warn:F2} s, shape {v.Deep.Shape}");
+                Need(far<=(b.Warn-BelowProof.Reaction)*StreetRun.Speed*.92f,$"no way out of {b.Kind} from {v.Feet}: {far:F0} px in {b.Warn:F2} s, shape {v.Deep.Shape}");
             }
         }
 
