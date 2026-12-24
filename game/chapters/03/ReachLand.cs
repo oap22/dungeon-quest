@@ -4,7 +4,7 @@ using Godot;
 using V=System.Numerics.Vector2;
 
 /// <summary>What lies under the ice. Each picture shows another part of the same body, because it is never all there.</summary>
-static class UnderIce
+static class BelowIce
 {
     const int W=Visit.District.Width,H=Visit.District.Height;
     static float Capsule(float x,float y,float ax,float ay,float bx,float by,float r)
@@ -158,7 +158,7 @@ public partial class Room
         string area=visit.Progress.Area;
         // There is no lake bed in the caverns, only rock.
         int place=visit.LakeClear?-1:visit.ShapePlace;
-        frame.BlendRect(UnderIce.Picture(area,ice,place),new(cx+View.Left,cy+View.Top,View.Width,View.Height),new(View.Left,View.Top));
+        frame.BlendRect(BelowIce.Picture(area,ice,place),new(cx+View.Left,cy+View.Top,View.Width,View.Height),new(View.Left,View.Top));
         if(heardPlace!=place){
             // The ice groans a moment after. By then it is over.
             if(heardPlace>=0 && place>=0 && !titleActive){
@@ -191,7 +191,7 @@ public partial class Room
         if(!visit.OnDarkIce || section is not FracturedLands {Ice:{} ice})return;
         int x=(int)visit.Feet.X-cx,y=(int)visit.Feet.Y-cy;
         if(visit.Holds(Visit.IceLens) && visit.Hero.Fight is not {Cleared:false}){
-            var under=UnderIce.Picture(visit.Progress.Area,ice,visit.LakeClear?-1:visit.ShapePlace);
+            var under=BelowIce.Picture(visit.Progress.Area,ice,visit.LakeClear?-1:visit.ShapePlace);
             for(int j=-24;j<=24;j++)for(int i=-34;i<=34;i++){
                 float r=i*i/1156f+j*j/576f;
                 if(r>1)continue;

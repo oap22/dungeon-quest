@@ -79,9 +79,9 @@ public sealed partial class Visit
             v=>v.LakeClear?"There is a big smooth place at the bottom of the lake, like the bed of a dog.":"The shape under the ice comes closer when nobody looks.");
         Person("Torvald","14","greyhold",470,324,(v,again)=>v.Progress.Blessed?new[]{"Apples! On a tree! I had to ask what they were."}:
             v.LakeClear?new[]{"I dreamed last night. I am eighty-one, and I never had a dream before. Nobody here did.","I was lying on something very big, and it was turning over."}:
-            again?new[]{"She said that whatever is frozen can't dream. I always thought she meant the potatoes."}:
-            new[]{"My grandmother saw summer. Then the winter came, in one night, in June. The dragon made it, she said. On purpose.","People threw stones at the sky. My grandmother didn't. She put on her coat, and she said thank you."},
-            v=>v.LakeClear?"Nobody in Greyhold ever had a dream until now.":"Torvald's grandmother said that the dragon made the winter on purpose. Whatever is frozen can't dream.");
+            again?new[]{"She said that whatever is frozen can't dream. We always thought she meant the potatoes."}:
+            new[]{"In my family we have told this for three hundred years. We had summer here. Then the winter came, in one night, in June. The dragon made it. On purpose.","People threw stones at the sky. One woman didn't. She put on her coat, and she said thank you. We come from her."},
+            v=>v.LakeClear?"Nobody in Greyhold ever had a dream until now.":"Torvald's family tells that the dragon made the winter on purpose. Whatever is frozen can't dream.");
         Thing("House with no door","greyhold",531,196,24,(v,again)=>new[]{"There is a step, and a mat, and a wall. No door. I walk around the house. No door.",
             v.LakeClear?"The mat is wet. Someone has wiped their feet.":"There is a light on inside. Everyone I ask says: \"What house?\""},
             v=>"A house in Greyhold has a step and a mat, but no door.");
