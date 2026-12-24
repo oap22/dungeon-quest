@@ -58,7 +58,7 @@ public partial class Room
             // System@5,1 opens the sixth row of that page. A second number of 2 waits for a button.
             string[] opened=word.Split(':');
             paused=Enum.TryParse<Page>(opened[0],out var menu);
-            if(paused){BackExtra();cursor=relic=systemRow=(int)(at?.X??0)%systemRows.Length;openness=1;boardY=0;page=Page.Saves;SelectPage(menu);
+            if(paused){BackExtra();systemRow=(int)(at?.X??0)%systemRows.Length;relic=(int)(at?.X??0)%RelicPlaces;openness=1;boardY=0;page=Page.Saves;SelectPage(menu);
                 if(menu==Page.Gear){cursor=(int)(at?.X??0);placing=at?.Y==1;}
                 else if(at?.Y>0){EnterSystem();if(at?.Y==2)waiting=WaitSeconds;}
                 at=null;word=opened.Length>1?opened[1]:"Green";}
