@@ -20,7 +20,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
     internal const float LineWide=11,StepWide=15,HoleWide=40;
     internal const int MostHoles=5;
     /// <summary>Half the width of the ground that a sliding hand takes, how far it goes on behind the traveller, and how wide it curls.</summary>
-    internal const float SlideWide=20;
+    internal const float SlideWide=24;
     const float SlideOn=72,CurlWide=64;
     /// <summary>After a slide her arm always lies open, also over the broken ice, where a reach alone gives no opening.</summary>
     internal const float SlidSeconds=2.8f;
@@ -62,7 +62,8 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
         internal Vector2[] Path;
         internal Blow From;
         internal bool Curls;
-        internal float Seek=SeekSeconds,Time,Length;
+        /// <summary>The hand is already under the ice, so it finds its way sooner than a new one.</summary>
+        internal float Seek=.25f,Time,Length;
         internal FoeMind.Move After,Hold;
         internal bool Shown=>Seek<=0;
         internal bool Down=>Shown && Time<=0;
@@ -123,7 +124,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
     internal float Snow {get;private set;}=1;
     internal float Bend {get;private set;}
     internal bool Open=>!flesh.Below;
-    /// <summary>The traveller has done all the harm that one opening allows, so she pulled away early.</summary>
+    /// <summary>The traveller has done all the harm that one opening or one part allows, so she pulled away early.</summary>
     internal bool Driven {get;private set;}
     internal Vector2 Flesh=>flesh.Enemy;
     internal bool Hurt=>flesh.Flash>0;
@@ -322,6 +323,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
         flesh.Life=Math.Max(flesh.Life,floors[Part]);
         // The next part begins when nothing is on its way.
         if(flesh.Life<=floors[Part] && Now is Turn.Rest or Turn.Stay or Turn.Mend && !Threats().Any()){
+            if(Open)Driven=true;
             Shut();Blows.Clear();Slide=null;turn=null;
             Enter(Part+1);
             goal=LakeIce.Stand;
