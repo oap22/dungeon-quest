@@ -9,7 +9,7 @@ public sealed partial class Visit
         PracticeRoom.Teach("King's Guard","Binder","Unwritten","Horror");
         country["royal"]=country["royal"] with {East="keep"};
         country.Add("keep",new(5,"The Seven Statues",West:"royal"));
-        RegisterSite(5,"Castle of the Veil","keep",v=>new RoyalTrial(v),
+        RegisterSite(5,"Castle of the Veil","keep",FifthHall,
             new(0,0,"Gilded Vestibule"),
             new(0,-1,"Gallery of Eyes","Map","King's Guard"),
             new(-1,-1,"Armory","West key","Binder","Map"),
@@ -27,6 +27,9 @@ public sealed partial class Visit
             new(0,-9,"Final Descent","Rest at the seal",Requires:"Seven lights"),
             new(0,-10,"The Dream Chamber","Return the relics","Auren","Rest at the seal"));
     }
+
+    static Trial FifthHall(Visit v)=>v.Chamber.Enemy switch{
+        "Perfect Knight"=>new PerfectKnight(v),"Castellan"=>new Castellan(v),_=>new RoyalTrial(v)};
 
     internal void Reveal()
     {

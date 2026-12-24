@@ -12,6 +12,8 @@ public partial class Room
     partial void FourthDetails()
     {
         if(visit.Challenge is SecretTrial && visit.Temple.Door=="armory")DrawRelief();
+        // BoutView draws the two wardens on top of the hall.
+        if(visit.Challenge is TwinWardens)DrawRelief();
         if(visit.Challenge is not OathTrial t)return;
         DrawRelief();
         var hall=visit.Chamber;
@@ -44,12 +46,12 @@ public partial class Room
         for(int i=0;i<party.Length;i++){
             var f=party[i];if(f.Life<=0)continue;
             int x=(int)f.Enemy.X,y=(int)f.Enemy.Y;
-            bool heavy=i==0 && !t.Shattered && hall.Enemy is "Twins" or "Sentinel";
+            bool heavy=i==0 && !t.Shattered && hall.Enemy=="Sentinel";
             if(f.Attack>1.65f){
                 var end=f.Enemy+t.Intent[i]*(heavy?86:36);
                 Stroke(x,y,(int)end.X,(int)end.Y,2,"ffc87c");
             }
-            Knight(f,t.Intent[i],t.Kneeling,(heavy && t.First<0) || hall.Guardian=="Caelan" && !t.Shattered,i==1?"88394f":"354b79",hall.Enemy);
+            Knight(f,t.Intent[i],t.Kneeling,heavy || hall.Guardian=="Caelan" && !t.Shattered,i==1?"88394f":"354b79",hall.Enemy);
         }
         if(hall.Guardian=="Caelan" && party.Length!=0 && party[0].Life>0){
             BossBar(party[0].Life/12,t.Shattered?"e0b669":"ca425a",party[0].Flash>0);
