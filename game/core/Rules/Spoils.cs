@@ -23,7 +23,7 @@ public sealed partial class Visit
     }
     internal const int HoardGold=3,MostFoes=10;
     static readonly Dictionary<string,Vector2> hoards=new(){["grove/3"]=new(372,108),["mines/2"]=new(372,108),
-        ["grove/9"]=new(420,120),["grove/13"]=new(240,112)};
+        ["grove/9"]=new(420,120),["grove/13"]=new(240,112),["mines/7"]=new(420,206)};
     internal Vector2? HoardAt=>Chamber!=null && hoards.TryGetValue(Progress.Area,out var at)?at:null;
     internal bool HoardOpen=>Progress.Hoards.Contains(Progress.Area);
     internal bool AtHoard=>HoardAt is Vector2 at && !HoardOpen && Hero.Fight.Cleared && Vector2.Distance(Feet,at)<38;

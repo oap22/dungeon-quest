@@ -231,7 +231,7 @@ static class GiftChecks
             {
                 var f=new Floor(Gift.None,1);
                 var band=kind=="Corn Doll"?Enumerable.Range(0,5).Select(i=>(kind,new Vector2(150+i*10,120),9f)).ToArray():new[]{(kind,new Vector2(200,100),9f)};
-                var folk=new MillFolk(f.Fight,_=>0,(_,_)=>{},band);
+                var folk=new MillFolk(Visit.Resume(HallChecks.Fresh().ToJsonString()),f.Fight,band);
                 f.Fight.Foes=folk.Foes;f.Fight.Pattern=folk.Tick;
                 return (f,folk);
             }
