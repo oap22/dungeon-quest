@@ -43,7 +43,7 @@ public partial class Room : SatchelScreen
         MeasureFont(); PreparePortraits();
         screen=ShowFrame();
         var proof=OS.GetEnvironment("QUEST_CHAPTER_TEST");
-        saveRoot=ProjectSettings.GlobalizePath("user://");
+        saveRoot=OS.GetEnvironment("QUEST_SAVES") is {Length:>0} apart?apart:ProjectSettings.GlobalizePath("user://");
         if(OS.GetEnvironment("QUEST_LOOK") is {Length:>0} look){
             try{Look(look);}catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
             return;

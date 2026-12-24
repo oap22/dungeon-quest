@@ -54,7 +54,7 @@ public partial class Room
             float shape=inward?MathF.Sin(MathF.PI*t/.55f):t<1.35f?MathF.Sin(MathF.PI*MathF.Pow((t-.55f)/.8f,.6f)):0;
             float cut=inward?.42f:.2f;
             a+=(white-a)*cut;b+=(a-b)*(inward?.12f:.05f);
-            samples[i]=(a-b)*shape*(inward?.34f:.6f);
+            samples[i]=(a-b)*shape*(inward?.8f:1.5f);
         }
         return Loop(samples);
     }

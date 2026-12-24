@@ -123,14 +123,15 @@ public partial class Room
         var at=FirstFight.Light(i);
         int x=DarkX+(int)at.X,y=135+(int)at.Y;
         float flicker=glow*(.85f+.15f*MathF.Sin(clock*(2.1f+i*.3f)+i*2));
-        frame.Glow(x,y,17,13,Canvas.Ink("ff9a3c"),.55f*flicker);
+        frame.Glow(x,y,26,20,Canvas.Ink("ff9a3c"),.8f*flicker);
+        for(int j=-2;j<=2;j++)for(int k=-2;k<=2;k++)if(k*k+j*j<=5)frame.Tint(x+k,y+j,Canvas.Ink("f08a30"),.8f*flicker);
         frame.Tint(x-1,y,Canvas.Ink("ffb648"),flicker);frame.Tint(x+1,y,Canvas.Ink("ffb648"),flicker);
         frame.Tint(x,y-1,Canvas.Ink("ffb648"),flicker);frame.Tint(x,y+1,Canvas.Ink("ff8a30"),flicker);
         frame.Tint(x,y,Canvas.Ink("fff0c0"),flicker);
         // Its own small mark on the wet stone.
-        for(int j=0;j<9;j++){
+        for(int j=0;j<11;j++){
             int sway=(int)MathF.Round(1.4f*MathF.Sin(j*1.9f+darkRain*5+i));
-            frame.Tint(x+sway,y+9+j*2,Canvas.Ink("e08a3c"),.42f*flicker*(1-j/9f));
+            for(int k=-1;k<=1;k++)frame.Tint(x+sway+k,y+9+j*2,Canvas.Ink("e08a3c"),(k==0?.6f:.25f)*flicker*(1-j/11f));
         }
     }
     void Reflection(FirstFight v,int px,int py)
