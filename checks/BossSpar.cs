@@ -13,6 +13,9 @@ sealed class BossSpar
     internal float Patience=9;
     /// <summary>How long after it stepped out of marked ground it trusts that ground again, even if the blow has not come yet.</summary>
     internal float Back=9;
+    /// <summary>One in six stops at some moment, and stands still until a later one. Half of those strike what comes close.</summary>
+    internal float Halt=float.MaxValue,Go=float.MaxValue;
+    internal bool Strikes;
     readonly Dictionary<object,float> held=new(),left=new();
     readonly HashSet<object> trusted=new();
     readonly Random random;
@@ -33,7 +36,8 @@ sealed class BossSpar
         Reflex=random.Next(2)==0?0:R(.4f,1);Early=R(.35f,.7f);Leap=R(.1f,.35f);Down=random.Next(2)*2-1;
         Patience=random.Next(3)==0?9:R(.7f,3.2f);
         Back=random.Next(2)==0?9:R(.6f,1.5f);
-        if(plain)(Reflex,Patience,Back)=(0,9,9);
+        if(random.Next(6)==0){Halt=R(0,300);Go=Halt+R(20,240);Strikes=random.Next(2)==0;}
+        if(plain)(Reflex,Patience,Back,Halt)=(0,9,9,float.MaxValue);
     }
     /// <summary>One frame.</summary>
     internal void Step(Visit v,IBossFight fight)
@@ -45,6 +49,12 @@ sealed class BossSpar
         if(v.Hero.Hearts<=DrinkAt)v.Hero.ChangeHealth(9);
         var feet=v.Hero.Feet;
         var battle=v.Hero.Fight;
+        if(clock>=Halt && clock<Go){
+            var toward=(fight.Target ?? fight.Post)-feet;
+            bool hit=Strikes && fight.Target!=null && v.Hero.SwingTime<=0 && toward.Length()<Math.Max(24,WeaponCombat.For(v.Gear.Item(Inventory.WeaponSlot)).Range-6);
+            v.Step(dt,hit?toward*.001f:default,false,attack:hit,aim:toward);
+            return;
+        }
         var seen=new List<(Threat Threat,bool Guard,float Side)>();
         foreach(var threat in fight.Threats()){
             if(!read.TryGetValue(threat.Key,out var note))

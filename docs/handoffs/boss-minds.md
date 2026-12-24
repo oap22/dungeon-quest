@@ -48,7 +48,7 @@ Recurrent, attention and council remember how each attack ended. Recurrent and a
 
 Before a long run, compare random choices, the net without memory, and the net with memory. If memory adds nothing, look at the opponents first. An opponent who always reads the ground before it moves has no personal weakness. Half of the opponents in `BossSpar` therefore have a reflex: a short dash to their usual side, before they look. Then they need a new look. This is a guess about people. Only a playtest can confirm it.
 
-Some opponents must stand still, and some of those must strike back. Without them the nets aimed beside everybody, and standing still became safe. The checks for Mudbell and for the pack in the deepwood found that.
+Some opponents must stand still, and some of those must strike back. Without them the nets aimed beside everybody, and standing still became safe. The checks for Mudbell and for the pack in the deepwood found that. For the main bosses, one practice player in six stops at some moment and stands still for 20 seconds to 4 minutes. `BossFair.Level` checks every level of every model against a player who always stands still, and against one who moves for four fights and then stops. It takes the blessings off, because The Hush hides a player who stands still on purpose.
 
 ## Regular enemies and hidden bosses
 
