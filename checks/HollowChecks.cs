@@ -137,7 +137,7 @@ static class HollowChecks
         again=Visit.Resume(old.ToJsonString());
         var full=again.Progress.Grudges[name];
         float before=full.Shift(0);
-        for(int i=0;i<120;i++)full.Learn(2,0,-.5f);
+        for(int i=0;i<300;i++)full.Learn(2,0,-.5f);
         Require(before>.39f && full.Shift(0)<-.3f && Visit.Resume(again.Save()).Progress.Grudges[name].Counts.SequenceEqual(full.Counts),"an old save that was full learns again");
         // A net with a memory of its own keeps it too.
         MindPlan plan=HollowTrial.Plan;
@@ -179,10 +179,10 @@ static class HollowChecks
         var one=Grudge.Fresh(4);
         for(int i=0;i<200;i++)one.Learn(2,i%2,i%2==0?.6f:-.4f);
         Require(one.Shift(0)>.3f && one.Shift(1)<-.2f,"lessons move a choice");
-        for(int i=0;i<60;i++)one.Learn(2,i%2,i%2==0?-.4f:.6f);
-        Require(one.Shift(0)<0 && one.Shift(1)>0,"60 new lessons beat 200 old ones");
+        for(int i=0;i<120;i++)one.Learn(2,i%2,i%2==0?-.4f:.6f);
+        Require(one.Shift(0)<0 && one.Shift(1)>0,"120 new lessons beat 200 old ones");
         float far=one.Counts[0];
-        for(int i=0;i<100;i++)one.Learn(2,3,0);
+        for(int i=0;i<300;i++)one.Learn(2,3,0);
         Require(one.Counts[0]<far*.1f && Math.Abs(one.Shift(0))<.05f,"a choice that is not tried goes back to the net's guess");
         for(int i=0;i<3000;i++)one.Learn(2,i%4,i%3==0?1:-2);
         Require(one.Lessons[2]==Grudge.Most && one.Valid(4),"many lessons still fit in a save");

@@ -46,7 +46,7 @@ Recurrent, attention and council remember how each attack ended. Recurrent and a
 
 ## Does it learn somebody new?
 
-`QUEST_CHANGE=400 QUEST_BOSS=varkun dotnet run -c Release --project checks` lets each opponent fight five times, and then somebody else fights five times against the same memory. It prints the hits a minute without and with lessons, for the same opponents. `QUEST_MODEL=dense-24` takes a model of the practice room in place of the net of the story, `QUEST_FADE=98` another fade, `QUEST_BEFORE=20` more fights before the change, `QUEST_FIRST` other opponents, and `QUEST_OUT` names a file for every fight.
+`QUEST_CHANGE=400 QUEST_BOSS=varkun dotnet run -c Release --project checks` lets each opponent fight five times, and then somebody else fights five times against the same memory. It prints the hits a minute without and with lessons, for the same opponents. `QUEST_MODEL=dense-24` takes a model of the practice room in place of the net of the story, `QUEST_FADE=98` another fade, `QUEST_BEFORE=20` more fights before the change, `QUEST_REAL=1` real fights with one potion, `QUEST_FIRST` other opponents, and `QUEST_OUT` names a file for every fight.
 
 ## Many runs at once
 
@@ -74,7 +74,7 @@ Some opponents must stand still, and some of those must strike back. Without the
 
 - A choice may change where, which or in what order. It may never shorten a warning or make two hits that cannot both be avoided.
 - Marked ground may follow the player at first. It stands still before the blow, and from then on its edge flashes.
-- The lessons of one chapter move a score by at most .4. A foe never stops learning: each new lesson leaves 97 % of all older ones (`Grudge.Fade`), so a lesson counts half after 23 more. Before this a foe took 120 lessons in a chapter and then stayed as it was. A save from that time still loads, and its lessons fade too.
+- The lessons of one chapter move a score by at most .4. A foe never stops learning: each new lesson leaves 99 % of all older ones (`Grudge.Fade`), so a lesson counts half after 69 more. Before this a foe took 120 lessons in a chapter and then stayed as it was. A save from that time still loads, and its lessons fade too.
 - A foe may not learn in the practice room with `Learns` off.
 
 Someone who does not walk at all during an aimed attack gets the next one at their feet. `FoeMind.Choose` does this for each question that is called `Lead`, whose first answer must be the feet. It changes no input, answer or score. After one walk the net chooses again. Without it, a boss who learned to aim beside a player could go on doing so for a while after that player stops.

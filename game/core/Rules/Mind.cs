@@ -97,9 +97,9 @@ internal sealed class Grudge
 {
     /// <summary>How far the lessons of one chapter can move the expected harm of a choice.</summary>
     internal const float ReachPerSection=.4f;
-    /// <summary>How much of each lesson is left after the next one. At .97 a lesson counts half after 23 more, and all of them
-    /// together never count for more than 34. The training tool measures other values.</summary>
-    internal static float Fade=.97f;
+    /// <summary>How much of each lesson is left after the next one. At .99 a lesson counts half after 69 more, and all of them
+    /// together never count for more than 100. The training tool measures other values.</summary>
+    internal static float Fade=.99f;
     /// <summary>The net's own guess counts as this many lessons. The training tool measures other values.</summary>
     internal static float Trust=4;
     /// <summary>The number of lessons taken in one chapter goes no higher than this. The foe still learns.</summary>
