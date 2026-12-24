@@ -40,6 +40,8 @@ static class BossSchool
             var v=pupil.Door(late);
             if(memory!=null){v.Progress.Grudges[pupil.Plan.Name]=memory;v.Progress.Habits=habits;v.Progress.Recalled=recalled;v.Progress.Deaths=n;v.EnterHall();v.Hero.ChangeHealth(9);}
             var fight=(IBossFight)v.Challenge;
+            // Nobody here talks to a boss who waits for a word.
+            if(v.Challenge.Peaceful)v.Challenge.Begin();
             // Every part of the fight gets lessons, also from opponents who would never reach it.
             if(parts && sink!=null && (seed/2+n)%3 is int part and >0)fight.Skip(part+1);
             var mind=fight.Mind;
