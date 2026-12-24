@@ -85,8 +85,8 @@ internal static class PracticeRoom
     }
     /// <summary>The net of the first foe in this fight that has one.</summary>
     internal static Learner In(Encounter fight)=>fight.Foes.Select(f=>Learners.GetValueOrDefault(fight.Kind(f))).FirstOrDefault(net=>net!=null);
-    /// <summary>Names to show. The Everroot is a test bench: when a new fight takes its hall, drop its line here and in Learners.</summary>
-    internal static readonly Dictionary<string,string> Names=new(){["Sylvaran"]="Everroot (old fight)"};
+    /// <summary>Names to show, where a save uses another one.</summary>
+    internal static readonly Dictionary<string,string> Names=new(){["Sylvaran"]="Old Hollow"};
     internal static readonly string[] Thirds={"The start","Two thirds of its life left","One third of its life left"};
 
     static PracticeFoe[] foes;

@@ -30,7 +30,7 @@ public partial class Room
     Visit Afresh(Visit.Journey memory)
     {
         var next=Visit.Resume(start);
-        if(memory!=null)(next.Progress.Grudges,next.Progress.Habits,next.Progress.Deaths)=(memory.Grudges,memory.Habits,memory.Deaths);
+        if(memory!=null)(next.Progress.Grudges,next.Progress.Recalled,next.Progress.Habits,next.Progress.Deaths)=(memory.Grudges,memory.Recalled,memory.Habits,memory.Deaths);
         return next;
     }
     void NextBout(Visit.Journey memory)
@@ -41,7 +41,11 @@ public partial class Room
         if(OS.GetEnvironment("QUEST_LATE")=="1")visit.Progress.Victories=visit.Progress.Victories.Append("Varkun").ToArray();
         // Aldren waits in the mill. The other guardians stand in halls.
         if(visit.Shrine==null)visit.EnterHall();
-        else if(OS.GetEnvironment("QUEST_PART") is "2" or "3")visit.Shrine.Skip(int.Parse(OS.GetEnvironment("QUEST_PART")));
+        if(OS.GetEnvironment("QUEST_PART") is "2" or "3"){
+            int part=int.Parse(OS.GetEnvironment("QUEST_PART"));
+            visit.Shrine?.Skip(part);
+            (visit.Challenge as IBossFight)?.Skip(part);
+        }
         visit.Hero.ChangeHealth(visit.Hero.MaxHearts);
         mill=null;lastArea=-1;
         bout++;
