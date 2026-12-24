@@ -185,7 +185,7 @@ public sealed partial class Visit
             new("River:5",PracticeRoom.Small,"Plough horse",null,1,PracticeRoom.Thirds[..1],0,7,"sword",true),
             new("River:6",PracticeRoom.Small,"Mower",null,1,PracticeRoom.Thirds[..1],0,7,"sword",true)};
         if(HasDepths)list.Add(new("Below",PracticeRoom.Guardians,"The thing below",null,1,new[]{"The walk in","Your reflection","The seven hearts"},7,7,"sword",true));
-        list=list.ConvertAll(foe=>foe with {Net=PracticeAt(new PracticeSetup(),foe,new(null,false,false),null) is {Hero.Fight:{}} v?PracticeRoom.In(v):null});
+        list=list.ConvertAll(foe=>foe with {Net=PracticeAt(new PracticeSetup(),foe,new(null,false,false),null) is {Hero.Fight:{}} v?PracticeRoom.In(v,foe.Name):null});
         foreach(var (id,(site,hall)) in chambers){
             if(hall.Enemy=="")continue;
             var draft=new PracticeFoe(id,"",hall.Enemy,null,1,PracticeRoom.Thirds[..1],1,7,"sword");

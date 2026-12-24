@@ -7,7 +7,8 @@ internal sealed class LongReach
 {
     internal enum Stage { Lie, Line, Strike, Landed }
     internal const float HalfWidth=13,Lock=.45f;
-    const float Speed=330,Past=28,Shortest=52;
+    internal const float Speed=330;
+    const float Past=28,Shortest=52;
     internal Stage Now {get;private set;}
     internal readonly Vector2 From;
     internal Vector2 To {get;private set;}
