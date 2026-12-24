@@ -91,6 +91,8 @@ public sealed partial class Visit
         var v=Trialled(area,pull?"sword":weapon);
         if(pull){v.Progress.Clears.Add(area);foreach(var foe in v.Hero.Fight.Foes)foe.Life=0;v.Feet=NeedleWall+new Vector2(0,60);v.Hero.ChapterPose(v.Feet,6,false,0,0,v.Gear,false,default,false);}
         if(Inventory.TwoHanded(weapon))v.Gear.Slots[Inventory.ShieldSlot]="";
+        // Only an armed traveller is drawn with a weapon.
+        v.Progress.Traded=true;
         v.Hero.MaxHearts=6;v.Hero.ChangeHealth(6);
         v.Potion=true;v.Pack("potion");
         v.Follow(1);

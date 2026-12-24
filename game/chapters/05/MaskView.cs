@@ -29,6 +29,13 @@ public partial class Room
     }
     partial void FifthBody(Fiend one,Horde horde,ref bool drawn)
     {
+        if(one is HalfForgotten && visit.Hero.Shows(one.Body.Enemy)){
+            // The light remembers their colors.
+            drawn=true;
+            frame.Glow((int)one.Body.Enemy.X-cx,(int)one.Body.Enemy.Y-cy-20,34,34,Canvas.Ink("ffe178"),.35f*DawnLeft);
+            Beast(one.Art.Replace("Unwritten","Written"),one.Body,HordePose(one),one.Aim.X>=0?1:-1,one.Lift);
+            return;
+        }
         if(one is not BehindPaper wall)return;
         drawn=true;
         int side=wall.Aim.X>=0?1:-1;

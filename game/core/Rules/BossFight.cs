@@ -48,13 +48,19 @@ internal static class Footwork
     {
         bool Bad(Vector2 p)=>danger(p) || danger(p+new Vector2(5,0)) || danger(p-new Vector2(5,0)) || danger(p+new Vector2(0,5)) || danger(p-new Vector2(0,5));
         bool Free(Vector2 p)=>Vector2.Distance(ground(p),p)<=.5f;
+        // A first step into a wall goes nowhere, however little of it is in the way. A traveller moves on one axis at a time.
+        bool Starts(Vector2 way)
+        {
+            Vector2 x=feet+new Vector2(way.X*2,0),y=feet+new Vector2(0,way.Y*2);
+            return MathF.Abs(way.X)>.2f && ground(x)==x || MathF.Abs(way.Y)>.2f && ground(y)==y;
+        }
         if(Bad(feet)){
             Vector2 best=default;float least=float.MaxValue;
             // A small safe place far away hides between sixteen directions.
             foreach(int ways in new[]{16,64}){
                 // How far each way was looked at, and whether something ends it: a wall, or another blow that comes first.
                 var seen=new (float Wall,float Blow,bool Ends)[ways];
-                Array.Fill(seen,(2,6,false));
+                for(int i=0;i<ways;i++){float a=i*MathF.Tau/ways;seen[i]=(2,6,!Starts(new(MathF.Cos(a),MathF.Sin(a))));}
                 for(float far=8;far<=(ways==16?150:290) && far<least+70;far+=8)for(int i=0;i<ways;i++){
                     if(seen[i].Ends)continue;
                     float a=i*MathF.Tau/ways;

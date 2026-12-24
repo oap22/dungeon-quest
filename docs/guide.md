@@ -70,6 +70,7 @@ With Godot mono 4.5.1 and .NET 8 in runtime, run from the repository root.
 source env.sh
 dotnet build game
 dotnet run --project checks
+# Or in parts at the same time: QUEST_PART="1/3" dotnet run --project checks, then 2/3 and 3/3.
 python3 tools/package.py --check
 tools/prove.sh shots/chapter
 QUEST_TITLE_TEST=yes ./Play.command --headless --quit-after 3
