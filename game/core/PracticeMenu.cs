@@ -271,7 +271,7 @@ public partial class Room
         }
         // What the picked model is, and how strong it was in training.
         int note=View.Bottom-(modelTrouble==""?52:64);
-        void Say(string text){foreach(string line in Fold(text,PickWide-14)){Label(line,PickLeft,note,"faint");note+=12;}}
+        void Say(string text){foreach(string line in Fold(text,PickWide-14)){Label(line,PickLeft,note);note+=12;}}
         if(modelTrouble!="")Say(modelTrouble);
         if(Rival.Net!=null){
             if(setup.Level==PracticeRoom.Untrained)Say("It has learned nothing. Compare the others with this one.");
@@ -304,12 +304,12 @@ public partial class Room
         }
         if(line!="")yield return line;
     }
-    /// <summary>During the fight, a small line says who stands there.</summary>
+    /// <summary>During the fight, a small line under the place name says who stands there.</summary>
     void DrawRival()
     {
         string text=Rival.Net==null?Rival.Name:$"{Rival.Name}: {setup.Model}, {setup.Level}";
         int x=View.Right-Width(text)-10;
-        Box(x-4,View.Bottom-20,Width(text)+8,14,"1c1525");
-        Label(text,x,View.Bottom-17,"gold");
+        Box(x-4,View.Top+26,Width(text)+8,14,"1c1525");
+        Label(text,x,View.Top+29,"gold");
     }
 }
