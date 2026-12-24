@@ -180,7 +180,7 @@ public partial class Room
         lastToll=toll;
         if(toll<0 || titleActive)return;
         if(coastBell==null){
-            coastBell=new AudioStreamPlayer();AddChild(coastBell);
+            coastBell=new AudioStreamPlayer{Bus="Effects"};AddChild(coastBell);
             bellSound=OneShot(1.4f,s=>{Ring(s,0,392,.2f,3.4f);Ring(s,0,394.5f,.12f,3);});
         }
         coastBell.Stream=bellSound;coastBell.PitchScale=visit.Progress.Area=="quarter"?1:2;

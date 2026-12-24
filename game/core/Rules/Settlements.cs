@@ -45,7 +45,7 @@ public sealed partial class Visit
                 }else Say(Local,"They put this lamp out, and took the ladder away. Nobody in town will say why. But boats are lost out there! With a hook I could climb, and with a flame I could light it. The cathedral is north of here.");
                 break;
             case "Finn":
-                Say(Local,Progress.Lighthouse?"Three crews saw your light and came home. I was one of them. Thank you.":Progress.Taken.Contains("undertow:Relic of the Tides")?"The water is gone! We can walk to the bakery again.":"Hear the bell? Get on a roof! The sea comes in all at once, up to the upstairs windows. It comes from the old cathedral. Wait until it goes out, then go north.");
+                Say(Local,Progress.Lighthouse?"Three crews saw your light and came home. I was one of them. Thank you.":Progress.Taken.Contains("undertow:Relic of the Tides")?"The water stays where it is now! We can walk to the bakery again, any time we like.":"Hear the bell? Get on a roof! The sea comes in all at once, up to the upstairs windows. It comes from the old cathedral. Wait until it goes out, then go north.");
                 break;
             case "Maren":
                 if(Holds("name plates"))Say(Local,"My name, on a chair? No. I have never been down there. ...I do dream about it. I sit very still, and look out.");
