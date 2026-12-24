@@ -47,8 +47,27 @@ static class YlvaraChecks
             Require(area<.5f*(Arena.Right-Arena.Left)*(Arena.Bottom-LakeIce.Shore),"half of the lake stays whole");
         }
     }
+    /// <summary>When she has bent down to the cracks, they are gone, also when a blade drove her off.</summary>
+    static void Mended()
+    {
+        foreach(string weapon in new[]{"sword","sting"}){
+            var v=Door(weapon,false);
+            var t=(LakeTrial)v.Challenge;
+            t.Skip(2);
+            bool bent=false;int times=0;
+            for(int i=0;i<60*120 && t.Part==2;i++){
+                var pad=Footwork.Careful(v,t);
+                v.Step(1f/60,pad.Move,false,attack:pad.Attack,aim:pad.Aim);v.Hero.ChangeHealth(9);
+                bool now=t.Now==LakeTrial.Turn.Mend;
+                if(bent && !now && t.Part==2){times++;Require(t.Holes.Count==0,"closed cracks are gone");}
+                bent=now;
+            }
+            Require(times>0,"she closes the cracks");
+        }
+    }
     internal static void Run()
     {
+        Mended();
         Shelter();
         Clear();
         Fair.Run();
