@@ -135,7 +135,8 @@ internal static class PracticeRoom
     {
         setup=Fit(setup);
         var foe=Find(setup.Foe);
-        brain=brain?.Fresh();
+        // The net of the game can have a memory too.
+        brain=(brain ?? (foe.Net!=null && MindPlan.All.TryGetValue(foe.Net.Name,out var plan)?plan.Standard:null))?.Fresh();
         var fight=new PracticeFight(brain,setup.Level==Untrained,setup.Learns,
             setup.Blessing==StoryGifts?null:Named(setup.Blessing)|Named(setup.Second)){Kind=foe.Net?.Name};
         return Visit.PracticeAt(setup,foe,fight,p=>{
