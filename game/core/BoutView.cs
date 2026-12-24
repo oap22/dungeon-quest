@@ -46,6 +46,7 @@ public partial class Room
             else if(bout is SirVeyron)MasteryHall(new(bossHall));
             else if(bout is Rosethorn)BriarCourt(new(bossHall));
             else if(bout is IronColossus)SunForge(new(bossHall));
+            else if(bout is SilasBlackwake)DrownedDeck(new(bossHall));
         }
         frame.Blend(bossHall);
         switch(bout){
@@ -53,6 +54,7 @@ public partial class Room
             case SirVeyron veyron:DrawVeyron(veyron);break;
             case Rosethorn queen:DrawRosethorn(queen);break;
             case IronColossus machine:DrawColossus(machine);break;
+            case SilasBlackwake captain:DrawSilas(captain);break;
         }
         if(!bout.Beaten)BossBar(bout.Life/bout.FullLife,bout.Open?"f6ce60":"c34257",bout.Body.Flash>0);
         if(!bout.Beaten && bout.Body.Flash>0)nearer.Add(()=>Burst((int)bout.At.X,(int)bout.At.Y-30,bout.Body.Flash/.16f,bout.Body.HeavyHit));

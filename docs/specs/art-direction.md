@@ -47,6 +47,7 @@ Each boss of a hidden dungeon gets its own body, hall and fight. [Bout.cs](../..
 - [Sir Veyron](../../game/core/SirVeyronArt.cs): an old teacher with five weapons and a clean hall. The only wrong thing is the crack in the pale wall. He never looks at it, and the game never explains it.
 - [Rosethorn](../../game/core/RosethornArt.cs): a porcelain mask that needs a flower to be somebody. Each flower holds its own night sky, because the forest above has no stars. At the end the mask sleeps on a grave without a name.
 - [Iron Colossus](../../game/core/IronColossusArt.cs): the lamps around the sun are its life. The line from the eye and the glow on the floor always point at the same place. When the machine is cold, the sun still looks at you, and that is not an attack.
+- [Silas Blackwake](../../game/core/SilasArt.cs): nothing on him moves while he waits. One star over his hat for each step of the wait. There is no sea around the ship and none under the deck, only sky.
 
 Hidden dungeons keep the older creatures under their own names. Settled enemies do not grow pink horns later in the game.
 

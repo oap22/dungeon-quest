@@ -43,7 +43,7 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
 {
     internal static Bout For(Visit v,string door)=>v.Chamber.Enemy switch{
         "Rat King"=>new RatKing(v),"Sir Veyron"=>new SirVeyron(v),
-        "Rosethorn"=>new Rosethorn(v),"Iron Colossus"=>new IronColossus(v),_=>null};
+        "Rosethorn"=>new Rosethorn(v),"Iron Colossus"=>new IronColossus(v),"Silas Blackwake"=>new SilasBlackwake(v),_=>null};
 
     protected Foe Me=>Battle.Foes[0];
     /// <summary>The body, for the drawing.</summary>
@@ -115,13 +115,19 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     internal virtual (Vector2 At,Vector2 Half)? Bulk=>null;
     /// <summary>Behind this line stands scenery. Nobody walks there.</summary>
     internal virtual float Shore=>Arena.Top;
+    /// <summary>More places where nobody walks: a mast, a hole.</summary>
+    internal virtual IReadOnlyList<(Vector2 At,Vector2 Half)> Blocks=>Array.Empty<(Vector2,Vector2)>();
     Vector2 Around(Vector2 p)
     {
+        foreach(var block in Blocks)p=Outside(p,block);
         p.Y=Math.Max(p.Y,Shore);
-        if(Bulk is not {} body)return World.Ground(p);
+        return World.Ground(Bulk is {} body?Outside(p,body):p);
+    }
+    static Vector2 Outside(Vector2 p,(Vector2 At,Vector2 Half) body)
+    {
         var d=(p-body.At)/body.Half;
         if(d.LengthSquared()<1)p=body.At+(d.Length()<.05f?Vector2.UnitY:Vector2.Normalize(d))*body.Half*1.001f;
-        return World.Ground(p);
+        return p;
     }
     protected abstract void Arrive();
     protected abstract void Act(StreetRun hero,float dt);

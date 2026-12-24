@@ -7,7 +7,7 @@ static class BoutChecks
 {
     const float Frame=1f/60;
     static void Require(bool ok,string what){if(!ok)throw new Exception("Boss check: "+what);}
-    internal static readonly (string Area,string Name)[] Rooms={("burrow/6","Rat King"),("armory/7","Sir Veyron"),("thorncourt/5","Rosethorn"),("crucible/5","Iron Colossus")};
+    internal static readonly (string Area,string Name)[] Rooms={("burrow/6","Rat King"),("armory/7","Sir Veyron"),("thorncourt/5","Rosethorn"),("crucible/5","Iron Colossus"),("blackwake/5","Silas Blackwake")};
     static string Tally(string name,System.Collections.Generic.IEnumerable<(bool Won,float Time,int Hits)> all)
     {
         var list=all.ToArray();

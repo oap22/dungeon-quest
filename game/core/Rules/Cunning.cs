@@ -23,7 +23,7 @@ internal sealed class Cunning
 {
     internal const int States=6,Inputs=States+Habit.Count,Hidden=16;
     /// <summary>Moves of each boss. The number is part of the save, so a new move goes at the end.</summary>
-    internal static readonly Dictionary<string,int> Choices=new(){["Rat King"]=10,["Sir Veyron"]=15,["Rosethorn"]=9,["Iron Colossus"]=9};
+    internal static readonly Dictionary<string,int> Choices=new(){["Rat King"]=10,["Sir Veyron"]=15,["Rosethorn"]=9,["Iron Colossus"]=9,["Silas Blackwake"]=15};
     /// <summary>One net for each boss. The training tool replaces them.</summary>
     internal static readonly ConcurrentDictionary<string,Mind> Nets=new();
     const float Heat=.11f;
