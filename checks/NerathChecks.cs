@@ -38,7 +38,7 @@ static class NerathChecks
         var free=new HashSet<int>();
         // The travellers wait in different places, also next to the walls.
         var places=new Vector2[]{new(240,206),new(60,200),new(420,200),new(240,262),new(90,262),new(400,150),new(150,214)};
-        foreach(bool late in new[]{false,true})foreach(int part in new[]{2,3})foreach(int side in Enumerable.Range(0,4))foreach(var place in places)foreach(string way in new[]{"out","stay","never"}){
+        foreach(bool late in new[]{false,true})foreach(int part in new[]{2,3})foreach(int side in Enumerable.Range(0,4))foreach(var place in places)foreach(string way in new[]{"out","stay","never","break"}){
             var v=Door("sword",late);
             var t=(DeepTrial)v.Challenge;
             t.Skip(part);t.Mind.Brain=new Wants(held,grasp+(way=="never"?0:1),gap+side);
@@ -47,7 +47,7 @@ static class NerathChecks
             for(int i=0;i<60*16 && t.Alive;i++){
                 float now=i/60f,before=v.Hero.Hearts;
                 // Nobody else is on the way while he looks.
-                var pad=t.Now==DeepTrial.Turn.Held?default:way=="stay" && t.Grip!=null?default:way!="stay" && t.Threats().Any()?Footwork.Careful(v,t):
+                var pad=way=="break" && t.Counting?new Pad(new(place.X<240?1:-1,0)):t.Now==DeepTrial.Turn.Held?default:way=="stay" && t.Grip!=null?default:way!="stay" && t.Threats().Any()?Footwork.Careful(v,t):
                     new Pad(Vector2.Distance(v.Feet,place)<4?default:Vector2.Normalize(place-v.Feet));
                 var turn=t.Now;
                 if(t.Counting)stood=v.Feet;
@@ -82,7 +82,7 @@ static class NerathChecks
                 }
                 old=grip;
             }
-            Require(way=="never" || opened>0,$"no grasp in part {part} at {place}, side {side}");
+            Require(way is "never" or "break" || opened>0,$"no grasp in part {part} at {place}, side {side}");
         }
         Require(caught>0 && free.Count==4,"every side can be the free one");
         // A save from before he had these answers keeps its lessons.

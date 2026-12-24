@@ -38,7 +38,7 @@ public partial class Room
             if(reach>0){int side=one.Arm.Left?-1:1;Sorted(one.At.Y,()=>DeepArm(DeepArms.Across(side,one.At.Y,reach,clock),side<0?1:-1));}
         }
         foreach(var one in t.Presses)if(one.Down)PressBurst(one.At,-one.Time/.7f);
-        if(t.Grip is {Down:true} shut)foreach(var spot in shut.Spots)PressBurst(spot,-shut.Time/.7f);
+        if(t.Grip is {Down:true} shut)foreach(var spot in shut.Falls)PressBurst(spot,-shut.Time/.7f);
         if(t.Bite is {Down:true} bit)PressBurst(bit.At,-bit.Time/.7f);
         if(t.Slam is {} slam){
             // An arm comes down on whatever moved.

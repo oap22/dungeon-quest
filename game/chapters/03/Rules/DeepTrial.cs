@@ -23,7 +23,7 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
     /// <summary>A long breath that nobody disturbs costs him: his arms lie open for longer, and the score of that choice goes down.</summary>
     internal const float TiredSeconds=.5f,TiredScore=.25f;
     /// <summary>Who stood through a whole breath has shown him a place. His arms can fall there and close every side but one.</summary>
-    internal const float GraspWarning=1.45f,GraspStep=50;
+    internal const float GraspWarning=1.45f,GraspStep=50,GraspCorner=38;
     /// <summary>Arms that closed on nothing lie open for longer, and the score of that choice goes down.</summary>
     internal const float EmptySeconds=.4f,EmptyScore=.2f;
     /// <summary>A step this small is forgiven while the breath is held.</summary>
@@ -72,8 +72,11 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
     /// <summary>All the arms that are left, on their way to the place where the traveller held still. It never follows anybody.</summary>
     internal sealed class Clutch
     {
-        /// <summary>The first place is where the traveller stood. Each of the others closes one side.</summary>
-        internal Vector2[] Spots;internal Arm[] Arms;internal float Time,Length;internal FoeMind.Move Try,Gap;
+        /// <summary>Where the arms fall: on the place where the traveller stood, and on each side that they close.</summary>
+        internal Vector2[] Falls;
+        /// <summary>All the ground that they hit: the falls, and the corner between two closed sides.</summary>
+        internal Vector2[] Spots;
+        internal Arm[] Arms;internal float Time,Length;internal FoeMind.Move Try,Gap;
         internal bool Down=>Time<=0;
         internal float Progress=>1-Math.Max(0,Time)/Length;
         internal bool Covers(Vector2 p)=>Array.Exists(Spots,s=>Vector2.Distance(p,s)<DeepArms.Press);
@@ -512,11 +515,12 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
         int back=gap.Pick^1,across=gap.Pick<2?2:0;
         var arms=Whole6.OrderBy(a=>DeepArms.Roots[a.Index].X).ToArray();
         // The side across from the gap is closed first, in case few arms are left.
-        var spots=new[]{Anchor}.Concat(new[]{back,across,across+1}.Select(i=>Visit.FloorPoint(Anchor+sides[i]*GraspStep))).Take(arms.Length).ToArray();
+        var closed=new[]{back,across,across+1}.Take(arms.Length-1).ToArray();
         // Arms from the west take the places in the west, so they do not cross.
-        var order=spots.OrderBy(p=>p.X).ToArray();
+        var falls=closed.Select(i=>sides[i]*GraspStep).Append(default).Select(d=>Visit.FloorPoint(Anchor+d)).OrderBy(p=>p.X).ToArray();
+        var corners=closed.Skip(1).Select(i=>Visit.FloorPoint(Anchor+(sides[back]+sides[i])*GraspCorner));
         float warning=GraspWarning*Haste;
-        Grip=new(){Spots=order,Arms=arms,Try=pick,Gap=gap,Time=warning,Length=warning};
+        Grip=new(){Falls=falls,Spots=falls.Concat(corners).ToArray(),Arms=arms,Try=pick,Gap=gap,Time=warning,Length=warning};
         foreach(var arm in arms)arm.Pose=Pose.Raised;
         Begin(Turn.Grasp,warning);
         return true;
@@ -529,7 +533,7 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
             var arm=grip.Arms[i];
             if(arm.Pose==Pose.Gone)continue;
             arm.Lift=grip.Time<.14f?Math.Max(0,grip.Time)/.14f:Math.Min(1,(grip.Length-grip.Time)/.45f);
-            arm.Tip=Vector2.Lerp(DeepArms.Rests[arm.Index],grip.Spots[i],Math.Min(1,(grip.Length-grip.Time)/.5f));
+            arm.Tip=Vector2.Lerp(DeepArms.Rests[arm.Index],grip.Falls[i],Math.Min(1,(grip.Length-grip.Time)/.5f));
         }
         if(!grip.Down)return;
         bool hit=grip.Covers(hero.Feet);
