@@ -54,7 +54,7 @@ public sealed partial class Visit
             else if(Progress.RegionMap)entries.Add("The drawbridge stands east of the Willowbrook market.");
             if(Tidehook)entries.Add("A coiled Tidehook lay inside the cathedral chart case.");
             if(Progress.Lighthouse)entries.Add("Three lights answered Iris from the bay.");
-            if(Progress.Spring)entries.Add("The white stag left the Relic of Spring.");
+            if(Progress.Spring)entries.Add("Aldren let go of the door. The Relic of Spring lay on the step.");
             if(AldrenFallen)entries.Add("The mill turns again. The wheat is full of grain.");
             if(MetPip)entries.Add("A child by the inn said that I came back. I have never been here.");
             if(Progress.InsigniaReturned)entries.Add("Hilda remembered every soldier of Eirik's company.");

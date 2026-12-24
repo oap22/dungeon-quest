@@ -259,10 +259,11 @@ public partial class Room
     }
 
     Canvas doorway;
-    /// <summary>The door that he holds shut. Open runs from 0, shut, over 1, a crack, to 2, one finger wide.</summary>
-    void AldrenDoor(float open,float knock)
+    // The opening between the two stones of the frame, in stage coordinates.
+    const int DoorLeft=182,DoorRight=298,DoorTop=-37,DoorFoot=74;
+    void BuildDoorway()
     {
-        const int left=182,right=298,top=-37,foot=74;
+        const int left=DoorLeft,right=DoorRight,top=DoorTop,foot=DoorFoot;
         if(doorway==null){
             doorway=new Canvas(180,130,0,0);
             void Fill(int x,int y,int w,int h,string ink)=>doorway.FillRect(new Rect2I(x-150,y+40,w,h),Canvas.Ink(ink));
@@ -292,6 +293,12 @@ public partial class Room
                 for(int i=0;i<9;i++)Fill(left+4+i*13,y+2,2,2,"8c98ac");
             }
         }
+    }
+    /// <summary>The door that he holds shut. Open runs from 0, shut, over 1, a crack, to 2, one finger wide.</summary>
+    void AldrenDoor(float open,float knock)
+    {
+        const int left=DoorLeft,top=DoorTop,foot=DoorFoot;
+        BuildDoorway();
         int shake=knock>.05f?(int)MathF.Round(MathF.Sin(clock*60)*knock*2):0;
         frame.BlendRect(doorway,new Rect2I(0,0,180,130),new(150+shake,-40));
         // Something on the other side leans on it.
