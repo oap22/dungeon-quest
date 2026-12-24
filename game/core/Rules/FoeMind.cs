@@ -11,6 +11,8 @@ using System.Numerics;
 /// <param name="Heads">The questions it answers, each with its number of answers.</param>
 internal sealed record MindPlan(string Name,string Folder,int States,params (string Name,int Answers)[] Heads)
 {
+    /// <summary>The only habits that this foe sees, or null for all of them.</summary>
+    internal int[] Knows {get;init;}
     /// <summary>Every foe that thinks. Each chapter adds its own.</summary>
     internal static readonly Dictionary<string,MindPlan> All=new();
     /// <param name="enemy">The enemy name of its hall. The practice room offers its models there.</param>
@@ -90,7 +92,7 @@ internal sealed class FoeMind
         Stir((int)(feet.X*64));Stir((int)(feet.Y*64));Stir(head);
         var state=look();
         if(state.Length!=Plan.States)throw new InvalidOperationException(Plan.Name+" sees another number of things than its plan says");
-        var seen=state.Concat(habits).ToArray();
+        var seen=state.Concat(habits.Select((h,i)=>Plan.Knows==null || Array.IndexOf(Plan.Knows,i)>=0?h:0)).ToArray();
         int from=Plan.First(head),count=Plan.Heads[head].Answers;
         var open=new bool[Plan.Outputs];
         for(int i=0;i<count;i++)open[from+i]=allowed?.Invoke(i)!=false;

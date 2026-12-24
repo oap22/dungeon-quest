@@ -1,10 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
 /// <summary>Aldren holds a door shut with six long hands and never turns round.
 /// Part 1: one hand fights. Part 2: two hands take turns and the door stands open a crack. Part 3: he only holds the door.</summary>
-internal sealed class Sanctuary
+internal sealed class Sanctuary:IBossFight
 {
     // Bow, Farewell, Release and Quiet are the ending. Hold is part 3, and it lasts until the traveller strikes.
     internal enum Move { Wait, Rest, Reach, Stuck, Sweep, Caught, Pull, Buried, Break, Crack, Settle, Hold, Bow, Farewell, Release, Quiet }
@@ -44,7 +45,7 @@ internal sealed class Sanctuary
     internal Swath? Dust {get;private set;}
     internal Shade? Shadow {get;private set;}
 
-    internal int Part=>Broken>=4?3:Broken>=2?2:1;
+    public int Part=>Broken>=4?3:Broken>=2?2:1;
     int Broken=>Enumerable.Range(2,4).Count(i=>arms[i].Life<=0);
     internal bool Vulnerable=>Phase is Move.Stuck or Move.Caught or Move.Buried or Move.Hold;
     /// <summary>0 is shut, 1 is open by a crack, 2 is open by one finger.</summary>
@@ -65,7 +66,9 @@ internal sealed class Sanctuary
     LongReach reach;
     Vector2 palm;
     float height;
-    int way,post,last=-1;
+    int way,post,last=-1,before=-1;
+    // Each warning is a new thing to look at.
+    object warning=new();
     bool swung;
     float torn;
     /// <summary>For checks: the moves in the order they came.</summary>
@@ -125,9 +128,57 @@ internal sealed class Sanctuary
     }
     bool HandPasses(Vector2 p)=>Encounter.Inside(p)==p && !Enumerable.Range(0,4).Any(i=>!Fallen[i] && Vector2.Distance(p,Pillars[i])<22);
 
-    internal Sanctuary(Encounter encounter,bool defeated,float[] habits=null,int seed=0)
+    /// <summary>His small net. It chooses only while the door is open, among moves that are all fair. It knows one thing about the traveller: the side they step to.
+    /// Turn: a plain reach, a false one, a sweep or a pillar. Cover: the second line of a false reach goes to the feet, or a step to the usual side.
+    /// Side: the sweep goes to the usual side, or to the other one.</summary>
+    internal static readonly MindPlan Plan=new("Aldren","aldren",8,("Turn",4),("Cover",2),("Side",2)){Knows=new[]{Habit.DodgeSide}};
+    internal const int HeadTurn=0,HeadCover=1,HeadSide=2;
+    static readonly string[] names={"Reach","False Reach","Sweep","Pillar Pull"};
+    public FoeMind Mind {get;}
+    FoeMind.Move turn,cover,side;
+    float[] Look()
+    {
+        var feet=traveller.Feet;
+        float angle=traveller.TravelDirection*MathF.PI/4;
+        return new[]{(feet.X-240)/160,(feet.Y-165)/50,traveller.Hearts/traveller.MaxHearts*2-1,traveller.Moving?MathF.Cos(angle):0,traveller.Moving?MathF.Sin(angle):0,
+            Fallen.Count(f=>f)/2f-1,Side(Fighter),last/1.5f-1};
+    }
+    StreetRun traveller;
+    /// <summary>One question for the net. Without a visit there is no net, and the dice answer.</summary>
+    int Ask(int head,Func<int,bool> allowed,out FoeMind.Move move)
+    {
+        move=Mind?.Choose(head,allowed);
+        if(move!=null)return move.Pick;
+        var open=Enumerable.Range(0,Plan.Heads[head].Answers).Where(allowed).ToArray();
+        return open[dice.Next(open.Length)];
+    }
+    /// <summary>The attack is over, and the net hears how it ended.</summary>
+    void Learned(bool hit)
+    {
+        foreach(var one in new[]{turn,cover,side})if(one!=null)Mind.Result(one,hit?1:0);
+        turn=cover=side=null;
+    }
+
+    // ---- What a simulated player reads
+    public bool Alive=>!Ending && Phase!=Move.Quiet;
+    public Vector2 Post=>new(240,178);
+    public Vector2? Target=>arms.Where(a=>!a.Below).Select(a=>(Vector2?)a.Enemy).MinBy(p=>Vector2.Distance(p.Value,traveller?.Feet ?? Post));
+    public IEnumerable<Threat> Threats()
+    {
+        if(Phase==Move.Reach && reach is {Open:false,Struck:false} r)
+            yield return new(warning,p=>LongReach.Gap(p,r.Palm,r.To)<LongReach.HalfWidth+2,(1-r.Progress)*Warning+Vector2.Distance(traveller.Feet,r.Palm)/LongReach.Speed);
+        if(Dust is {} d && !swung){
+            float from=Time>0?d.X0:palm.X-way*Wide;
+            yield return new(warning,p=>(p.X-from)*way>-2 && (d.X1-p.X)*way>-2,Time+Math.Max(0,(traveller.Feet.X-palm.X)*way-Wide)/SweepSpeed);
+        }
+        if(Shadow is {} s)yield return new(warning,p=>new Vector2(p.X-s.Center.X,(p.Y-s.Center.Y)/Shade.Flat).Length()<s.Radius+2,Time);
+    }
+
+    internal Sanctuary(Encounter encounter,bool defeated,float[] habits=null,int seed=0,Visit visit=null)
     {
         room=encounter;
+        traveller=visit?.Hero;
+        if(visit!=null && !defeated)Mind=new(visit,Plan,Look);
         this.habits=habits??new float[Habit.Count];
         dice=new Random(seed*7919+17);
         for(int i=0;i<6;i++)arms[i]=new Foe{Life=defeated?0:i<2?.5f:HandLife,Enemy=Poise(i),Below=true};
@@ -142,7 +193,7 @@ internal sealed class Sanctuary
         Begin(defeated?Move.Quiet:Move.Wait,1.6f);
     }
     /// <summary>For checks and art review: start later in the fight.</summary>
-    internal void Skip(int part)
+    public void Skip(int part)
     {
         for(int i=2;i<6;i++)if(part==3 || part==2 && i>3)arms[i].Life=0;
         if(part==2){Take(2);Begin(Move.Crack,CrackSeconds);}
@@ -162,11 +213,35 @@ internal sealed class Sanctuary
     void Take(int arm){Fighter=arm;palm=Poise(arm);height=Raised;}
     void Choose(StreetRun hero)
     {
-        // Every attack comes round. The same one never comes twice, except a plain reach in part 1.
-        var bag=Part==1?new[]{0,0,2}:new[]{0,1,2,3};
-        bag=bag.OrderBy(_=>dice.Next()).OrderBy(m=>m==last && Part==2).ToArray();
-        foreach(int m in bag)if(m==last && m==2?false:Try(m,hero)){last=m;return;}
-        Try(0,hero);last=0;
+        var feet=hero.Feet;
+        bool Can(int m)=>!arms.Any(a=>room.Banned(a,names[m])) && (m!=2 || Sweeps(feet).Any()) && (m!=3 || Nearest(feet)>=0);
+        int next;
+        if(Part==1){
+            // Two plain reaches for each sweep, and never two sweeps in a row. The net has nothing to say yet.
+            var bag=new[]{0,0,2}.Where(m=>Can(m) && (m!=2 || last!=2)).ToArray();
+            // With the plain reach cut away he pulls a pillar early, so he does not stand idle.
+            next=bag.Length>0?bag[dice.Next(bag.Length)]:Can(3) && last!=3?3:-1;
+        }else{
+            // Neither of the last two attacks comes again while there is another one. So all of them come round.
+            Func<int,bool> allowed=m=>Can(m) && m!=last && m!=before;
+            if(!Enumerable.Range(0,4).Any(allowed))allowed=m=>Can(m) && m!=last;
+            if(!Enumerable.Range(0,4).Any(allowed))allowed=Can;
+            next=Enumerable.Range(0,4).Any(allowed)?Ask(HeadTurn,allowed,out turn):-1;
+        }
+        // A pause counts as a turn, so after it the same attack may come again.
+        if(next<0){(before,last)=(last,-1);Begin(Move.Rest,.5f);return;}
+        (before,last)=(last,next);
+        // Whichever hand is cut, it is his attack that loses its name.
+        foreach(var arm in arms)room.Used(arm,names[next]);
+        Do(next,feet);
+    }
+    int Nearest(Vector2 feet)=>Enumerable.Range(0,4).Where(i=>!Fallen[i] && Vector2.Distance(Pillars[i],feet)<120)
+        .OrderBy(i=>Vector2.Distance(Pillars[i],feet)).DefaultIfEmpty(-1).First();
+    /// <summary>The ways that a sweep can go now. The usual side of this traveller comes first.</summary>
+    IEnumerable<int> Sweeps(Vector2 feet)
+    {
+        int first=MathF.Abs(Habitual)>.3f?Math.Sign(Habitual):Side(Fighter);
+        return new[]{first,-first}.Where(to=>Fair(Swathe(to),feet.X));
     }
     /// <summary>Where a line begins: by the body, or further out when a pillar hides the traveller. So no corner is safe for ever.</summary>
     Vector2 Start(Vector2 feet)
@@ -183,36 +258,32 @@ internal sealed class Sanctuary
         return near;
     }
     float Habitual=>Part==1?0:habits[Habit.DodgeSide];
-    bool Try(int move,StreetRun hero)
+    void Do(int move,Vector2 feet)
     {
-        var feet=hero.Feet;
+        warning=new();
         switch(move){
             case 0 or 1:
                 // He goes to the side the traveller likes, more often when the habit is strong.
-                Lean=move==1 && dice.NextDouble()<Math.Abs(Habitual)?Math.Sign(Habitual)*34:0;
+                Lean=move==1 && MathF.Abs(Habitual)>.1f && Ask(HeadCover,_=>true,out cover)==1?Math.Sign(Habitual)*34:0;
                 reach=new(Start(feet),feet,HandPasses,Warning,move==1,Lean);
                 Begin(Move.Reach,0);
                 Seen?.Invoke(move==1?"false reach":"reach");
-                return true;
+                break;
             case 2:
-                int first=MathF.Abs(Habitual)>.3f?Math.Sign(Habitual):Side(Fighter);
-                foreach(int side in new[]{first,-first})if(Swathe(side) is var swath && Fair(swath,feet.X)){
-                    way=side;Dust=swath;swung=false;
-                    Begin(Move.Sweep,Warning);
-                    Seen?.Invoke("sweep");
-                    return true;
-                }
-                return false;
+                var ways=Sweeps(feet).ToArray();
+                way=ways[ways.Length>1 && Part==2?Ask(HeadSide,_=>true,out side):0];
+                Dust=Swathe(way);swung=false;
+                Begin(Move.Sweep,Warning);
+                Seen?.Invoke("sweep");
+                break;
             default:
-                post=Enumerable.Range(0,4).Where(i=>!Fallen[i] && Vector2.Distance(Pillars[i],feet)<120)
-                    .OrderBy(i=>Vector2.Distance(Pillars[i],feet)).DefaultIfEmpty(-1).First();
-                if(post<0)return false;
+                post=Nearest(feet);
                 var toward=feet-Pillars[post];
                 float far=Math.Min(44,toward.Length());
                 Shadow=new(Pillars[post]+Vector2.Normalize(toward)*far,36,0);
                 Begin(Move.Pull,Warning);
                 Seen?.Invoke("pillar pull");
-                return true;
+                break;
         }
     }
     const float SweepSpeed=230,Wide=14;
@@ -231,6 +302,7 @@ internal sealed class Sanctuary
 
     void Step(StreetRun hero,Inventory gear,float dt)
     {
+        traveller=hero;
         Time=Math.Max(0,Time-dt);
         CrashTime=Math.Max(0,CrashTime-dt);
         Glance=Math.Max(0,Glance-dt);
@@ -278,7 +350,11 @@ internal sealed class Sanctuary
                 if(hit)Hurt(reach.From);
                 if(reach.Now!=LongReach.Stage.Landed)break;
                 // He learns from the first part on, but uses it only when the door is open.
-                if(reach.Stepped is float step && Math.Abs(step)>10)Habit.Note(habits,Habit.DodgeSide,Math.Clamp(step/24,-1,1));
+                if(reach.Stepped is float step && Math.Abs(step)>10){
+                    float usual=Math.Clamp(step/24,-1,1);
+                    if(Mind!=null)Mind.Note(Habit.DodgeSide,usual);else Habit.Note(habits,Habit.DodgeSide,usual);
+                }
+                Learned(reach.Struck);
                 Begin(Move.Stuck,Opening);
                 break;
             case Move.Sweep:
@@ -289,7 +365,9 @@ internal sealed class Sanctuary
                 palm=Glide(palm,Pillars[post]+new Vector2(-Side(post)*13,2),dt*260);height=Math.Min(height+dt*60,24);
                 Shadow=shade with{Progress=1-Time/Warning};
                 if(Time>0)break;
-                if(shade.Covers(hero.Feet))Hurt(Pillars[post]);
+                bool under=shade.Covers(hero.Feet);
+                if(under)Hurt(Pillars[post]);
+                Learned(under);
                 Fallen[post]=true;Struck=post;CrashTime=CrashSeconds;Shadow=null;
                 palm=Pillars[post];height=0;
                 Begin(Move.Buried,Opening);
@@ -311,7 +389,7 @@ internal sealed class Sanctuary
     }
     /// <summary>One full wound in one opening. Then the hand tears itself free.</summary>
     bool Wounded=>Phase is Move.Stuck or Move.Caught or Move.Buried && arms[Fighter].Life<=torn-1;
-    void Clear(){Dust=null;Shadow=null;reach=null;}
+    void Clear(){Dust=null;Shadow=null;reach=null;turn=cover=side=null;}
     void Sweep(StreetRun hero,float dt,Action<Vector2> hurt)
     {
         var swath=Dust.Value;
@@ -329,6 +407,7 @@ internal sealed class Sanctuary
         if(!swung && Math.Abs(hero.Feet.X-palm.X)<Wide){swung=true;hurt(new(palm.X-way*30,hero.Feet.Y));}
         if(palm.X!=end)return;
         Dust=null;
+        Learned(swung);
         Begin(Move.Caught,Opening);
     }
     void Withdraw(float dt){palm=Glide(palm,Poise(Fighter),dt*240);height=Math.Min(Raised,height+dt*70);}

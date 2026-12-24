@@ -43,7 +43,7 @@ sealed class BossSpar
         clock+=dt;
         // It always has a potion left, so a practice fight shows many attacks.
         if(v.Hero.Hearts<=DrinkAt)v.Hero.ChangeHealth(9);
-        var feet=v.Feet;
+        var feet=v.Hero.Feet;
         var battle=v.Hero.Fight;
         var seen=new List<(Threat Threat,bool Guard,float Side)>();
         foreach(var threat in fight.Threats()){
