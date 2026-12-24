@@ -221,6 +221,13 @@ static class WeaponChecks
         for(int i=0;i<90;i++)h.Step(Vector2.UnitX,false,1f/60,g);
         Check(h.Feet.X<hole.X,"nobody walks into a hole");
 
+        // The blessings count at a window too.
+        (h,g,t)=Still("starfall",300,new Foe{Life=12,Enemy=new(0,0)});h.Fight.Icy=true;h.Gifts.Carried=Gift.HeldBreath;Shoot(h,g,true);
+        t.Enemy=h.Fight.Holes[0].At;Tick(h,g,2,false);Check(t.Life==0 && h.Gifts.Stopped>0,"Held Breath knows a foe that falls in");
+        (h,g,t)=Still("starfall",300);h.Fight.Icy=true;h.Gifts.Carried=Gift.StillHeart;Tick(h,g,(int)(Gifts.IceSeconds*60)+9,false);Shoot(h,g,true);hole=h.Fight.Holes[0].At;
+        while(Vector2.Distance(h.Feet,hole)>30)h.Step(Vector2.UnitX,false,1f/60,g);
+        Tick(h,g,320,false);Check(h.Fight.Holes[0].Broken && h.Hearts==3 && !h.Gifts.Ice,"Still Heart takes the cold water");
+
         // A hole in a shield.
         (h,g,t)=Still("starfall",60);h.Fight.SignatureAllowed=_=>false;h.Fight.Armoured=_=>true;
         h.Fight.Pattern=(_,_,_)=>{};

@@ -64,8 +64,9 @@ internal sealed partial class ThirdTrial
             if(king.Life<=2 && CourtPhase==0){CourtPhase=1;Raise(3);Raise(4);Reserve=0;}
             var d=feet-king.Enemy;
             if(king.Attack<=0){
-                if(d.Length()>51)king.Enemy+=Unit(d)*dt*33;
-                else king.Attack=1.55f;
+                if(Battle.Unseen){}
+                else if(d.Length()>51)king.Enemy+=Unit(d)*dt*33;
+                else if(Battle.Starts(king))king.Attack=1.55f;
             }else{
                 king.Attack=Math.Max(0,king.Attack-dt);
                 if(king.Attack==0){
@@ -120,10 +121,10 @@ internal sealed partial class ThirdTrial
             if(f.Life<=0 || Light>0 || f.Frozen>0)continue;
             float pace=Battle.Pace(f,dt);
             if(role==Retainer.Priest){priest=true;continue;}
-            if(d.Length()>32)f.Enemy=Visit.FloorPoint(f.Enemy+Unit(d)*pace*(guard?21:33));
+            if(d.Length()>32 && !Battle.Unseen)f.Enemy=Visit.FloorPoint(f.Enemy+Unit(d)*pace*(guard?21:33));
             f.Attack=Math.Max(0,f.Attack-pace);
             if(f.Attack<=0){
-                if(d.Length()<38)Hit(f.Enemy,.5f);
+                if(d.Length()<38 && Battle.Starts(f))Hit(f.Enemy,.5f);
                 f.Attack=2.1f+(i%3)*.35f;
             }
         }

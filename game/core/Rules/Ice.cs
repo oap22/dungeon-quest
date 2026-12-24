@@ -99,15 +99,18 @@ public sealed partial class Encounter
                 if(!Exposed(foe) || !Moves(foe) || Floats?.Invoke(foe)==true || Apart(foe.Enemy,hole.At)>=hole.Radius)continue;
                 foe.Enemy=hole.At;
                 foe.Life=0;
+                Fell();
                 hole.Splash=.7f;
             }
             // Away from it, the stars come back.
             hole.Near=Apart(hero.Feet,hole.At)<HoleReach?hole.Near+dt:Math.Max(0,hole.Near-dt);
             if(hole.Near<HoleSeconds)continue;
             hole.Near=0;hole.Broken=true;hole.Splash=.7f;
+            // Blessings help here as they do against a blow.
+            if(hero.Gifts.Grace>0 || hero.Gifts.BreakIce())continue;
             var away=hero.Feet-hole.At;
             Blocked=false;Impact=ProtectionSeconds;
-            hero.ReceiveBlow((away.LengthSquared()<.01f?Vector2.UnitY:Vector2.Normalize(away))*50,false,1);
+            hero.ReceiveBlow((away.LengthSquared()<.01f?Vector2.UnitY:Vector2.Normalize(away))*50,false,hero.Gifts.Absorb(1));
         }
     }
     bool OverHole(Vector2 p,Vector2 from)=>Icy && Holes.Exists(h=>Apart(p,h.At)<h.Radius && Apart(p,h.At)<Apart(from,h.At));

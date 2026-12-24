@@ -70,8 +70,8 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
         Strike(boss);
         if(boss.Frozen>0)return;
         dt=Battle.Pace(boss,dt);
-        if(boss.Attack<=0&&delta.Length()<120)boss.Attack=1.8f;
+        if(boss.Attack<=0&&delta.Length()<120 && Battle.Starts(boss))boss.Attack=1.8f;
         if(boss.Attack>0){boss.Attack=Math.Max(0,boss.Attack-dt);if(delta.Length()<48 && boss.Attack is >.65f and <.72f)Hit(boss.Enemy);}
-        if(delta.Length()>54)boss.Enemy=Visit.FloorPoint(boss.Enemy+dir*dt*28);
+        if(delta.Length()>54 && !Battle.Unseen)boss.Enemy=Visit.FloorPoint(boss.Enemy+dir*dt*28);
     }
 }

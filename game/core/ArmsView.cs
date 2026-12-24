@@ -102,7 +102,7 @@ public partial class Room
                 Box(x+(int)(MathF.Sin(i*2.3f+clock*2)*13),y-8-(int)(rise*34),rise<.6f?2:1,rise<.6f?2:1,rise<.35f?"fff3a8":rise<.7f?"ffa23c":"c44a24");
             }
         }
-        if(weapon=="saber" && fight.Unseen(hero.Feet))
+        if(weapon=="saber" && fight.Lurks(hero.Feet))
             // It hums for somebody that you can't see.
             for(int i=0;i<3;i++){
                 float ring=(clock*1.1f+i/3f)%1;

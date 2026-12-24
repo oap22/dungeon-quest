@@ -59,6 +59,23 @@ static class BelowChecks
         Need(idle.Progress.Deaths>deaths,"standing still wins");
         Need(idle.Deep.Now==Below.Part.You && idle.Hero.MaxHearts==10,"a fall leaves the part");
 
+        // It starts nothing against a traveller it cannot see, and it lacks a strike whose name is cut.
+        var gift=Visit.AtDepth(1);
+        for(int i=0;i<60;i++)gift.Step(1f/60,Vector2.Zero,false);
+        Need(gift.Deep.Blow==null,"too early a strike");
+        gift.Hero.Gifts.Pose(Gift.Hush,gift.Hero.Fight);
+        for(int i=0;i<60*5;i++){gift.Step(1f/60,Vector2.Zero,false);Need(gift.Deep.Blow==null,"it strikes what it cannot see");}
+        gift=Visit.AtDepth(1);
+        gift.Hero.Gifts.Carried=Gift.None;
+        var names=new HashSet<string>();
+        for(int i=0;i<60*20;i++){
+            gift.Deep.You.Cut="cut";gift.Deep.You.CutTime=9;
+            gift.Hero.ChangeHealth(9);
+            gift.Step(1f/60,Encounter.Unit(gift.Deep.You.Enemy-gift.Feet),false);
+            if(gift.Deep.You.LastAttack!="")names.Add(gift.Deep.You.LastAttack);
+        }
+        Need(names.Count>0 && !names.Contains("cut"),"a cut name comes back too soon");
+
         // A save in the fight opens beside the puddle and keeps the part.
         var save=Visit.AtDepth(2);
         Need(save.CanSave && save.Progress.Depth==2,"no save in the fight");

@@ -140,21 +140,24 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
             if(f.Frozen>0)continue;
             float pace=Battle.Pace(f,dt);
             if(f.Attack<=0){
-                if(d.Length()<(heavy?116:66)){
+                if(Battle.Unseen)continue;
+                if(d.Length()<(heavy?116:66) && Battle.Starts(f,"charge")){
                     Intent[i]=Unit(d);
                     f.Attack=Shattered?2.05f:Species=="Caelan"?2.4f:2.5f;
                     if(Species=="Caelan"){
                         Round++;
                         if(Echo){Mark=hero.Feet;Arc=1;}
                     }
-                }else f.Enemy=Visit.FloorPoint(f.Enemy+Unit(d)*pace*(First>=0?70:42));
+                }else if(Echo && Battle.Banned(f,"charge") && Battle.Starts(f,"echo")){
+                    Round++;Mark=hero.Feet;Arc=1;f.Attack=1.25f;
+                }else if(d.Length()>30)f.Enemy=Visit.FloorPoint(f.Enemy+Unit(d)*pace*(First>=0?70:42));
                 continue;
             }
             f.Attack=Math.Max(0,f.Attack-pace);
             if(f.Attack is <=1.65f and >1.28f){
                 f.Enemy=Visit.FloorPoint(f.Enemy+Intent[i]*pace*(heavy?232:96));
                 if(Twins && i==0 && First==-1 && Vector2.Distance(f.Enemy,Battle.Foes[1].Enemy)<25){
-                    Battle.Damage(Battle.Foes[1],Intent[i],1,16,true);
+                    Battle.Damage(Battle.Foes[1],Intent[i],1,16,true,mine:false);
                     if(Battle.Foes[1].Life==0)First=1;
                     f.Attack=1;
                 }else if(d.Length()<(heavy?30:40)){
