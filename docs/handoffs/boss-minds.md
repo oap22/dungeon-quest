@@ -113,7 +113,7 @@ Her follow-up is the seventh choice. When the last hand of a turn has missed, it
 
 ## Sir Caelan
 
-Rules: `DinnerTrial.cs` in `game/chapters/04/Rules`; the tables, plates and candles are in `SetTables.cs`. He chooses six things: his next turn, where he aims (at the feet, or a step to one side), which candle he puts out (the nearest, the second or the farthest), on which side he waits in the dark, how long he waits, and how long a blow hangs over ground that is already marked. A hit scores +1, a miss 0. In the third part he stops fighting like the player, so he uses no net and learns nothing there: two hard swings take turns. A blade that goes through a plate always brings him. That is a rule, not a choice of the net, and it teaches him nothing.
+Rules: `DinnerTrial.cs` in `game/chapters/04/Rules`; the tables, plates and candles are in `SetTables.cs`. He chooses seven things: his next turn, where he aims (at the feet, or a step to one side), which candle he puts out (the nearest, the second or the farthest), on which side he waits in the dark, how long he waits, how long a blow hangs over ground that is already marked, and what he does when the last blow of an attack misses: he stops, or he turns on his heel with a near cut or a far cut. The near cut is for a player who stays close: the way out is behind his back or away from him. The far cut is for a player who backs off: the way out is toward him. After a turn he is always open, also in the second part. While he turns, the player can walk through him. Without that, a player who stood right against him was trapped. A hit scores +1, a miss 0. In the third part he stops fighting like the player, so he uses no net and learns nothing there: two hard swings take turns. A blade that goes through a plate always brings him. That is a rule, not a choice of the net, and it teaches him nothing.
 
 ## Auren
 
@@ -153,3 +153,7 @@ Ordinary players who keep moving have another rule. Against them the net must st
 Players who stop have a line of their own, and nothing passes or fails because of them. The best players may never stop, and then that line says "nobody".
 
 `QUEST_PEOPLE` changes the number of players. `QUEST_FORCED=no` leaves out the forced answers. `QUEST_MODELS=a.json:b.json` measures the nets of several training seeds, and each one must pass. The players of `QUEST_PROVE` start at 1,100 million. Never train, search or tune with them.
+
+Caelan has two follow-ups, so he has two suites. `CaelanChecks.Suite` is the near cut and runs with the others. `CaelanChecks.Far` is the far cut and runs with his own checks. An opening may be shorter for two reasons only: the player has already taken all the life that one opening gives, or has broken a plate, which always brings him.
+
+`QUEST_CLIMB=1000 dotnet run -c Release --project checks` compares Caelan without the turn, with his own choice, and with only near or only far cuts. `QUEST_NET` names round files of the medium dense net.

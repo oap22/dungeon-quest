@@ -10,12 +10,12 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
     // The numbers of the fight. All of them are first numbers: a playtest may change them.
     const float FirstLife=20,SecondLife=22,ThirdLife=19,Whole=FirstLife+SecondLife+ThirdLife;
     static readonly float[] floors={0,SecondLife+ThirdLife,ThirdLife,0};
-    const float ChargeWarn=1.3f,NextWarn=1.15f,SwingWarn=1.25f,DarkWarn=1.45f,WaitWarn=1.4f,HardWarn=1.65f,HushWarn=1.2f;
+    const float ChargeWarn=1.3f,NextWarn=1.15f,SwingWarn=1.25f,DarkWarn=1.45f,WaitWarn=1.4f,HardWarn=1.65f,HushWarn=1.2f,TurnedWarn=1.35f;
     /// <summary>Marked ground follows the traveller at first. For this long before the blow it stands still.</summary>
     const float LineSet=.75f,ArcSet=.8f;
     const float HoldStep=.3f,StepLead=24;
-    internal const float RestSeconds=2.3f,ReachSeconds=2.8f,LooksSeconds=2.5f,ListenSeconds=1.3f,HideSeconds=.55f;
-    internal const float LineWide=17,CutWide=23,Swing=68,WaitSwing=86,HardSwing=88;
+    internal const float RestSeconds=2.3f,ReachSeconds=2.8f,LooksSeconds=2.5f,ListenSeconds=1.3f,TurnedSeconds=1.6f,HideSeconds=.55f;
+    internal const float LineWide=17,CutWide=23,Swing=68,WaitSwing=86,HardSwing=88,NearCut=100,FarCut=140,FarSafe=36;
     const float Pace=92,Hurry=205;
     /// <summary>After so much harm in one opening he raises his shield. A fast weapon needs as many openings as a slow one.</summary>
     const float MostWounds=6;
@@ -40,11 +40,18 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
         internal float Cosine;
         internal float Time,Length,Set;
         internal FoeMind.Move Lead,Side,Hold;
+        /// <summary>Ground this close to him is quiet: 0, or the inside of a far cut.</summary>
+        internal float Inner;
+        /// <summary>He missed, and turned on his heel.</summary>
+        internal bool Turned;
+        internal FoeMind.Move Again;
+        internal bool Missed;
         internal bool Down=>Time<=0;
         internal float Progress=>Time>Set?.75f*(Length-Time)/Math.Max(.01f,Length-Set):.75f+.25f*(1-Math.Max(0,Time)/Set);
         internal bool Covers(Vector2 p)
         {
             var d=p-From;
+            if(d.Length()<Inner)return false;
             if(Long<=0)return d.Length()<Wide && (d.Length()<18 || Vector2.Dot(Vector2.Normalize(d),Way)>Cosine);
             float along=Vector2.Dot(d,Way);
             return along>-10 && along<Long+12 && MathF.Abs(d.X*Way.Y-d.Y*Way.X)<Wide;
@@ -84,11 +91,13 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
     readonly BlowBook blows=new();
 
     // ---- The mind
-    internal const int HeadTurn=0,HeadLead=1,HeadCandle=2,HeadSide=3,HeadPause=4,HeadHold=5;
+    internal const int HeadTurn=0,HeadLead=1,HeadCandle=2,HeadSide=3,HeadPause=4,HeadHold=5,HeadAgain=6;
     /// <summary>Turn: all four, of which each part allows some. Lead: at the feet, or a step to one side or the other.
     /// Candle: the light next to the traveller, the second one or the one that is farthest away. Side: he waits in the west or in the east.
-    /// Pause: how long he waits. Hold: how long a blow hangs over ground that no longer moves. In the last part he uses none of this.</summary>
-    internal static readonly MindPlan Plan=new("Caelan","caelan",12,("Turn",4),("Lead",3),("Candle",3),("Side",2),("Pause",3),("Hold",3));
+    /// Pause: how long he waits. Hold: how long a blow hangs over ground that no longer moves.
+    /// Again: after the last blow of an attack missed he stops, or he turns on his heel with a near cut or a far cut.
+    /// In the last part he uses none of this.</summary>
+    internal static readonly MindPlan Plan=new("Caelan","caelan",12,("Turn",4),("Lead",3),("Candle",3),("Side",2),("Pause",3),("Hold",3),("Again",3));
     static readonly string[] turns={"Charge","Long Swing","One Candle","Waiting Sword"};
     static readonly string[] hard={"Hard Swing","Hard Cut"};
     static readonly int[][] offers={new[]{0,1},new[]{2,3,0}};
@@ -127,7 +136,8 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
     {
         // Nobody walks over a dinner table.
         Battle.Boundary=p=>SetTables.Beside(new(p.X,Math.Max(p.Y,SetTables.WallFoot+3)));
-        Battle.Solid=p=>SetTables.Blocks(p) || Alive && !Unseen && Now!=Turn.Kindle && new Vector2((p.X-At.X)/13,(p.Y-At.Y)/7).LengthSquared()<1;
+        // While he turns, the traveller can slip past him to the quiet ground behind his back.
+        Battle.Solid=p=>SetTables.Blocks(p) || Alive && !Unseen && Now!=Turn.Kindle && Stroke is not {Turned:true} && new Vector2((p.X-At.X)/13,(p.Y-At.Y)/7).LengthSquared()<1;
         if(cleared){Now=Turn.Quiet;Part=3;Array.Clear(Lit);return;}
         // His oath ends with a swing, never with a flame or a wave.
         Battle.LifeFloor=_=>Swinging?0:.1f;
@@ -263,6 +273,8 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
         return new(p.X+(p.X<240?34:-34),p.Y<150?124:219);
     }
 
+    /// <summary>He raised his shield, because this opening has already cost him all that one opening can.</summary>
+    internal bool Spent {get;private set;}
     void Bare(){if(flesh.Below)limit=flesh.Life-MostWounds;flesh.Below=false;flesh.Enemy=At;flesh.Recoil=default;}
     void Shut(){flesh.Below=true;flesh.Poison=0;}
 
@@ -271,7 +283,7 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
     {
         if(Open){
             Strike(flesh);
-            if(flesh.Life<=limit && flesh.Life>0){Shut();Time=Math.Min(Time,.3f);}
+            if(flesh.Life<=limit && flesh.Life>0){Spent=true;Shut();Time=Math.Min(Time,.3f);}
         }
         if(Part==3){
             if(flesh.Life<=0)Finish();
@@ -304,7 +316,10 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
             Begin(Turn.Near,0);
         }
     }
-    void Forget(Mark one){if(one!=null){Mind.Result(one.Lead,0);Mind.Result(one.Hold,0);Mind.Result(one.Side,0);}}
+    void Forget(Mark one)
+    {
+        if(one!=null)foreach(var move in new[]{one.Lead,one.Hold,one.Side,one.Again})Mind.Result(move,0);
+    }
 
     // ---- What comes next
     void Choose()
@@ -441,7 +456,7 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
         if(Part<3 && !Hushing){one.Hold=Mind.Choose(HeadHold);more=one.Hold.Pick*HoldStep;}
         one.Time=one.Length=warning+more;one.Set=set+more;
         Aim(one);
-        Stroke=one;
+        Stroke=one;Spent=false;
     }
     void Aim(Mark one)
     {
@@ -464,7 +479,9 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
         if(!down && one.Down){
             bool hit=one.Covers(hero.Feet);
             if(hit){Hit(one.From);harmed=true;}
-            if(Part<3 && !Hushing){
+            one.Missed=!hit;
+            if(one.Turned){Mind.Result(one.Again,hit?1:0);Mind.Result(one.Hold,hit?1:0);}
+            else if(Part<3 && !Hushing){
                 var d=hero.Feet-one.From;
                 float off=d.X*-one.Way.Y+d.Y*one.Way.X;
                 if(MathF.Abs(off)>8)Mind.Note(Habit.StepSide,off/30);
@@ -476,10 +493,27 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
         if(one.Time>-.32f)return;
         Stroke=null;
         if(Hushing){Hushing=false;Bare();Begin(Turn.Listen,ListenSeconds);return;}
+        if(TurnRound(one))return;
         if(--left>0){patience=1.2f;Begin(Turn.Near,0);return;}
         if(Part==3){strikes++;Bare();Begin(Turn.Looks,LooksSeconds);}
-        else if(Part==1){Bare();Begin(Turn.Tired,RestSeconds);}
+        else if(Part==1 || one.Turned){Bare();Begin(Turn.Tired,Part==1?RestSeconds:TurnedSeconds);}
         else EndTurn();
+    }
+
+    /// <summary>He missed. He hears which way the traveller stepped, turns on his heel, and his sword goes round with a full warning.
+    /// A near cut is for those who stay close: the way out is behind his back, or away from him. A far cut is for those who back off: the way out is toward him.
+    /// Only the last blow of an attack can lead to a turn, and nothing follows it: he is open, in both parts.</summary>
+    bool TurnRound(Mark first)
+    {
+        var feet=Eye;
+        float far=Vector2.Distance(feet,At);
+        if(left>1 || Part==3 || first.Turned || !first.Missed || far>FarCut || Battle.Unseen || Battle.Banned("Turned Blade"))return false;
+        var again=Mind.Choose(HeadAgain,i=>i!=1 || far<NearCut);
+        if(again.Pick==0){Mind.Result(again,0);return false;}
+        Battle.Used("Turned Blade");
+        Face(feet);
+        Set(new(){From=At,Wide=again.Pick==1?NearCut:FarCut,Inner=again.Pick==1?0:FarSafe,Cosine=-.3f,Turned=true,Again=again},TurnedWarn,ArcSet);
+        return true;
     }
 
     // ---- The end

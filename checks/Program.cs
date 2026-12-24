@@ -38,6 +38,7 @@ if(Environment.GetEnvironmentVariable("QUEST_PUBLISH") is {Length:>0} runs){NetS
 if(Environment.GetEnvironmentVariable("QUEST_DESIGN") is {Length:>0} design){NetSchool.Train(design);return;}
 if(Environment.GetEnvironmentVariable("QUEST_ONLY")=="designs"){DesignChecks.Run();return;}
 if(Environment.GetEnvironmentVariable("QUEST_TRAIN") is {Length:>0} weights){BossSchool.Train(weights);return;}
+if(int.TryParse(Environment.GetEnvironmentVariable("QUEST_CLIMB"),out int climbers)){CaelanClimb.Run(climbers);return;}
 if(Environment.GetEnvironmentVariable("QUEST_PROVE") is {Length:>0} proven){BossSuite.Get(proven).Prove();return;}
 if(Environment.GetEnvironmentVariable("QUEST_ARENA") is {Length:>0} arena){BossSchool.Arena(BossSchool.Pick(),int.Parse(arena));return;}
 if(Environment.GetEnvironmentVariable("QUEST_BOUTS") is {Length:>0} only){if(only=="Mudbell"){Visit.Trialled("burrow/6","sword");ToadChecks.Run();return;}BoutChecks.Run(only=="1"?"":only);return;}

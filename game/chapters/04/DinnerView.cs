@@ -77,6 +77,8 @@ public partial class Room
         int walk=(int)(clock*(t.Hushing?13:8))%8,idle=(int)(clock*2)%2;
         if(!t.Alive || t.Kneeling)return new(0,Bestiary.Kneels);
         if(t.Now==DinnerTrial.Turn.Kindle)return t.Kindled<=0?new(t.Moving?walk:idle,Bestiary.Unguarded):t.Kindled>1.35f?new(0,Bestiary.Kneels):new(1,Bestiary.Kindles);
+        // Before he turns he only listens, with his back to the traveller.
+        if(t.Stroke is {Turned:true,Progress:<.35f})return new(idle,Bestiary.Listens);
         if(t.Stroke is {} one)return new(one.Down?11:one.Progress<.35f?8:one.Progress<.7f?9:10,t.Hushing && !one.Down && one.Progress<.5f?Bestiary.Hurries:Bestiary.Unguarded);
         return t.Now switch{
             DinnerTrial.Turn.Reach=>t.Lights?new(1,Bestiary.Kindles):new((int)(clock*3)%3,Bestiary.Snuffs),
