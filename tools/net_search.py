@@ -11,16 +11,17 @@ QUEST_QUEUE_TOOL names train_queue.py, and QUEST_DOTNET the dotnet command. Ever
 How a change is judged: each recipe trains with the same new seeds as the best one so far, for each boss, and meets the same simulated players.
 The score is the share of fights won against skilled players, with one potion. A change must win by more than two standard errors over all bosses and seeds,
 first in a short test and again with new seeds, and must not lose against ordinary players. Each generation has new seeds and new players.
+The heat of the choice in the game (FoeMind.Heat) stays as it is: a lower one wins more but makes a foe easier to foresee, so that is for a person to choose.
 """
 import json, math, os, random, subprocess, sys, time
 
 BOSSES = ["azhar", "auren", "caelan"]
 FIRST = dict(Kind="dense", Shape={"Hidden": 24}, Pool=6000, Round=1000, Rounds=2, Rate=.003, Fall=.6, Batch=16, Passes=4, Decay=0.0, Average=0.0,
-             Forget=False, Curiosity=.35, LearnHeat=.07, PlayHeat=.07, SkillFrom=0.0, SkillTo=1.0)
+             Forget=False, Curiosity=.35, LearnHeat=.07, SkillFrom=0.0, SkillTo=1.0)
 KNOBS = dict(
     Pool=[600, 2000, 6000, 12000], Round=[500, 1000, 2000, 4000], Rounds=[1, 2, 4, 6], Rate=[.0003, .001, .003, .01], Fall=[.4, .6, .8, 1.0],
     Batch=[4, 16, 64], Passes=[1, 2, 4, 8], Decay=[0.0, .003, .03], Average=[0.0, .99, .999], Forget=[False, True],
-    Curiosity=[.1, .2, .35, .6], LearnHeat=[.02, .07, .2], PlayHeat=[.01, .03, .07, .12], SkillFrom=[0.0, .5, 1.0])
+    Curiosity=[.1, .2, .35, .6], LearnHeat=[.02, .07, .2], SkillFrom=[0.0, .5, 1.0])
 NETS = [("linear", {}), ("dense", {"Hidden": 8}), ("dense", {"Hidden": 24}), ("dense", {"Hidden": 96}), ("dense", {"Hidden": 256}),
         ("deep", {"Hidden": 48, "Second": 48}), ("split", {"Hidden": 12}), ("experts", {"Experts": 4, "Hidden": 12}), ("ensemble", {"Members": 6, "Hidden": 16}),
         ("recurrent", {"Memory": 24, "Hidden": 24}), ("recurrent", {"Memory": 48, "Hidden": 48}),
