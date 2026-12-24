@@ -6,20 +6,20 @@ using V=System.Numerics.Vector2;
 static partial class Bestiary
 {
     const string SeaCoat="0b0c20 1a2046 2f3a72 5361a4 96a4dc",CoatOld="0a0b1a 15183a 262e5c 414c86 6f7cb4",Weed="0c2630 1c484e 357674 68b0a2 b8ecd2",
-        Drowned="21404c 48747c 7fb0ac b8dcd0 ecfff4",SeaBrass="331f18 74461f b87c30 e6b655 fff0a8",Pearl="2e5566 5e93a0 9fd6d2 dcf8ee ffffff",Plume="3a0f1c 74202a b5403a e27a54 ffc08a";
+        Drowned="21404c 48747c 7fb0ac b8dcd0 ecfff4",SeaBrass="331f18 74461f b87c30 e6b655 fff0a8",Pearl="2e5566 5e93a0 9fd6d2 dcf8ee ffffff",HatPlume="3a0f1c 74202a b5403a e27a54 ffc08a";
     internal readonly record struct SilasPose(float HandX=25,float HandY=-46,float Blade=.95f,float OffX=-25,float OffY=-42,float Lean=0,float Drop=0,float Sway=0,int Hat=0,bool Asleep=false,int Glow=0);
-    static int Folds(float u,float v)=>MathF.Cos(u*.62f+v*.03f)>.62f?1:MathF.Cos(u*.62f+v*.03f)<-.55f?-1:0;
+    static int CoatFolds(float u,float v)=>MathF.Cos(u*.62f+v*.03f)>.62f?1:MathF.Cos(u*.62f+v*.03f)<-.55f?-1:0;
     internal static void Silas(Clay c,SilasPose p)
     {
         float l=p.Lean,y=p.Drop,s=p.Sway;
         // The coat has no feet under it, only wet rags that never touch the deck.
         for(int i=-5;i<=5;i++)c.Spike(i%2==0?CoatOld:SeaCoat,i*5+l*.1f,-10,MathF.PI/2+s*.1f*MathF.Sin(i*1.3f)+i*.03f,12+(i*i*7%6),7,1);
-        c.Plate(CoatOld,1,Folds,-13+l*.8f,-66+y,13+l*.8f,-66+y,27,-9,20,-4,0,-8,-20,-4,-27,-9);
+        c.Plate(CoatOld,1,CoatFolds,-13+l*.8f,-66+y,13+l*.8f,-66+y,27,-9,20,-4,0,-8,-20,-4,-27,-9);
         Arm(-1,p.OffX,p.OffY);
         // Front panels, with the lining between them.
         c.Plate(Weed,0,-5+l*.6f,-54+y,5+l*.6f,-54+y,9,-8,-9,-8);
-        c.Plate(SeaCoat,2,Folds,-15+l*.8f,-70+y,-1+l*.8f,-70+y,-4+l*.3f,-36,-8,-7,-25,-7,-19+l*.4f,-38);
-        c.Plate(SeaCoat,2,Folds,1+l*.8f,-70+y,15+l*.8f,-70+y,19+l*.4f,-38,25,-7,8,-7,4+l*.3f,-36);
+        c.Plate(SeaCoat,2,CoatFolds,-15+l*.8f,-70+y,-1+l*.8f,-70+y,-4+l*.3f,-36,-8,-7,-25,-7,-19+l*.4f,-38);
+        c.Plate(SeaCoat,2,CoatFolds,1+l*.8f,-70+y,15+l*.8f,-70+y,19+l*.4f,-38,25,-7,8,-7,4+l*.3f,-36);
         for(int d=-1;d<=1;d+=2){
             c.Line(d*(1.5f+l*.0f)+l*.7f,-66+y,d*5+l*.25f,-34,"e6b655");c.Line(d*5+l*.25f,-34,d*8.5f,-8,"b87c30");
             for(int i=0;i<6;i++){float t=i/5f;float bx=d*(5.5f+t*6)+l*(.7f-t*.6f),by=-62+y*(1-t)+t*48;c.Ball(bx,by,1.7f,1.7f,SeaBrass);c.Dot(bx-1,by-1,1,1,"fff0a8");}
@@ -90,7 +90,7 @@ static partial class Bestiary
         c.Plate(SeaCoat,2,(u,v)=>(int)MathF.Floor(u*.5f+40)%5==0?-1:0,x-12,y-3,x+11,y-3,x+14,y-19,x+4,y-22,x-6,y-20,x-14,y-22);
         c.Plate(SeaBrass,2,x-13,y-4,x+12,y-4,x+12,y-9,x-13,y-9);
         c.Ball(x,y-7,4.4f,4.4f,Pearl);c.Dot(x-2,y-8,2,2,"0b0c20");c.Dot(x+1,y-8,2,2,"0b0c20");c.Dot(x-1,y-5,3,1,"0b0c20");
-        c.Tube(Plume,(u,v)=>(int)(u*22)%3==0?-1:v>0?-1:0,x+9,y-9,2,x+20,y-24,5,x+33,y-27,4,x+41,y-20,1);
+        c.Tube(HatPlume,(u,v)=>(int)(u*22)%3==0?-1:v>0?-1:0,x+9,y-9,2,x+20,y-24,5,x+33,y-27,4,x+41,y-20,1);
         c.Line(x+10,y-10,x+20,y-24,"ffc08a");c.Line(x+20,y-24,x+34,y-27,"ffc08a");
     }
     /// <param name="a">The way that the point flies.</param>

@@ -17,7 +17,7 @@ public sealed partial class Visit
         country.Add("library",new(4,"Grand Library",West:"hollow"));
         country.Add("royal",new(4,"Royal District",North:"gardens",South:"hollow"));
         country.Add("gardens",new(4,"Royal Gardens",South:"royal"));
-        RegisterSite(4,"Cathedral of the Oath","gardens",v=>new OathTrial(v),
+        RegisterSite(4,"Cathedral of the Oath","gardens",v=>v.Chamber.Enemy=="Twins"?new TwinWardens(v):new OathTrial(v),
             new(0,0,"Cathedral Gates"),
             new(0,-1,"Hall of Records","Map","Watchmen"),
             new(0,-2,"Central Nave",Requires:"Map"),
@@ -64,11 +64,9 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
     internal int Riddle,Round;
     internal bool Kneeling,Shattered;
     internal bool Echo=>Species=="Caelan" && !Shattered && Battle.Foes.Length>0 && Battle.Foes[0].Life is >0 and <=7.8f;
-    internal bool Twins=>Species=="Twins";
     internal bool Lesson=>Species is "Glass" or "Wind";
     internal Vector2 Mark;
     internal readonly Vector2[] Intent=new Vector2[3];
-    internal int First=-1;
     int Stone=>Array.FindIndex(Stones,p=>Vector2.Distance(World.Feet,p)<33);
     internal override string Prompt{
         get{
@@ -94,9 +92,9 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
     }
     internal override bool Peaceful=>Kneeling || Lesson;
     internal override void Begin()=>Kneeling=false;
-    internal override bool SignatureAllowed(Foe foe)=>Horde!=null?Horde.Reachable(foe):!Kneeling && !Lesson && (!Twins || First>=0);
-    bool Heavy(Foe foe)=>foe==Battle.Foes[0] && (Twins || Species=="Sentinel");
-    internal override bool LungeOnly(Foe foe)=>Horde!=null?Horde.Lunged(foe):Twins && First<0 && Heavy(foe);
+    internal override bool SignatureAllowed(Foe foe)=>Horde!=null?Horde.Reachable(foe):!Kneeling && !Lesson;
+    bool Heavy(Foe foe)=>foe==Battle.Foes[0] && Species=="Sentinel";
+    internal override bool LungeOnly(Foe foe)=>Horde!=null && Horde.Lunged(foe);
     internal override bool Movable(Foe foe)=>Horde!=null?Horde.Movable(foe):Species!="Caelan" && !Lesson && !Heavy(foe);
     internal override void Start(bool cleared)
     {
@@ -110,7 +108,7 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
         Battle.Foes=new Foe[count];
         for(int i=0;i<count;i++)Battle.Foes[i]=new Foe{
             Enemy=new(count==1?240:i==0?176:i==1?304:240,i==2?78:109),
-            Life=Kneeling?12:Twins?4:Species=="Sentinel" && i==0?4:1.5f};
+            Life=Kneeling?12:Species=="Sentinel" && i==0?4:1.5f};
     }
 
     internal override void Tick(StreetRun hero,Inventory gear,float dt)
@@ -141,11 +139,10 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
             if(f.Life<=0)continue;
             f.Flash=Math.Max(0,f.Flash-dt);
             var d=hero.Feet-f.Enemy;
-            bool heavy=i==0 && !Shattered && (Twins || Species=="Sentinel");
-            bool guard=heavy && First<0 && f.Attack<=0 && gear.Item(20)!="hammer";
+            bool heavy=i==0 && !Shattered && Species=="Sentinel";
+            bool guard=heavy && f.Attack<=0 && gear.Item(20)!="hammer";
             if(!guard && Strike(f,1,heavy?0:3) && f.Life==0){
                 if(Battle.Cleared && Species!="Caelan")World.DropHeart(f.Enemy);
-                if(Twins && First<0){First=i;Battle.Foes[1-i].Attack=1.1f;}
                 continue;
             }
             if(f.Attack<=0){
@@ -159,17 +156,13 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
                     }
                 }else if(Echo && Battle.Banned(f,"charge") && Battle.Starts(f,"echo")){
                     Round++;Mark=hero.Feet;Arc=1;f.Attack=1.25f;
-                }else if(d.Length()>30)f.Enemy=Visit.FloorPoint(f.Enemy+Unit(d)*dt*(First>=0?70:42));
+                }else if(d.Length()>30)f.Enemy=Visit.FloorPoint(f.Enemy+Unit(d)*dt*42);
                 continue;
             }
             f.Attack=Math.Max(0,f.Attack-dt);
             if(f.Attack is <=1.65f and >1.28f){
                 f.Enemy=Visit.FloorPoint(f.Enemy+Intent[i]*dt*(heavy?232:96));
-                if(Twins && i==0 && First==-1 && Vector2.Distance(f.Enemy,Battle.Foes[1].Enemy)<25){
-                    Battle.Damage(Battle.Foes[1],Intent[i],1,16,true,mine:false);
-                    if(Battle.Foes[1].Life==0)First=1;
-                    f.Attack=1;
-                }else if(d.Length()<(heavy?30:40)){
+                if(d.Length()<(heavy?30:40)){
                     Hit(f.Enemy);f.Attack=1.25f;
                 }
             }
