@@ -99,6 +99,33 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
             return true;
         });
     }
+    /// <summary>However clever a net is, a careful traveller must be able to answer it, and standing still must not be safe from it.</summary>
+    internal void Level(string name,Brain brain)
+    {
+        foreach(float lost in Together(2,n=>{
+            float total=0;
+            const int fights=4;
+            // The same traveller comes back, so the net and the lessons know it better each time.
+            Visit before=null;
+            var mind=brain.Fresh();
+            for(int i=0;i<fights;i++){
+                var v=Door("sword",n==1);
+                if(before!=null)(v.Progress.Grudges,v.Progress.Habits)=(before.Progress.Grudges,before.Progress.Habits);
+                v.Progress.Deaths=i;v.EnterHall();v.Hero.ChangeHealth(9);
+                ((IBossFight)v.Challenge).Mind.Brain=mind;
+                var (seconds,one,part)=Fight(v,Footwork.Careful);
+                Require(part==3 && seconds<240,$"a careful traveller does not finish against {name}");
+                total+=one;before=v;
+            }
+            return total/fights;
+        }))Require(lost<Careful,$"a careful traveller loses {lost:F1} hearts to {name}");
+        for(int part=1;part<=3;part++){
+            var v=Door("sword",false);
+            ((IBossFight)v.Challenge).Mind.Brain=brain.Fresh();
+            float still=Fight(v,(_,_)=>default,part,60).Lost;
+            Require(still>=5,$"standing still in part {part} costs only {still:F1} against {name}");
+        }
+    }
     /// <summary>What it learns goes into the save and stops at the cap.</summary>
     void Remembers()
     {
