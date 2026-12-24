@@ -93,7 +93,11 @@ Rules: `HeartTrial.cs` in `game/chapters/02/Rules`; the ground is in `HeartRing.
 
 ## Nerath
 
-Rules: `DeepTrial.cs` in `game/chapters/03/Rules`; the ground is in `DeepArms.cs`. He chooses five things: his next turn, how far beside the player he aims, which side the arm comes from, how long the breath is held, and how long he waits between turns. A hit scores +1, a miss 0. A held breath scores +1 when the player moves before it ends, so the net learns how long this player can stand still. When the player does not move, a long breath costs him: his arms lie open for longer, and the choice scores up to -0.5. So a short breath is best against a patient player.
+Rules: `DeepTrial.cs` in `game/chapters/03/Rules`; the ground is in `DeepArms.cs`. He chooses seven things: his next turn, how far beside the player he aims, which side the arm comes from, how long the breath is held, how long he waits between turns, and the two questions of the grasp. A hit scores +1, a miss 0. A held breath scores +1 when the player moves before it ends, so the net learns how long this player can stand still. When the player does not move, a long breath costs him: his arms lie open for longer, and the choice scores up to -0.5. So a short breath is best against a patient player.
+
+The grasp: when nobody moved during a held breath, he knows where the player stood. He may press on the chest as before (score 0), or bring all his arms down on that place. The arms close every side but one, with the corners between them, and he chooses which side stays free. In the third part two arms are left, so they close only one side. The marked ground never follows the player, and the warning is 1.45 s (1.25 s late in the story). Then the arms go back to the chest, and he lies open there as after every breath, for as long as always. A hit scores +1, a miss 0. There is no grasp after a breath that the player broke.
+
+In the suite below the grasp is a follow-up, but it comes after a held breath that nobody broke, not after a miss. There the breath lands when he begins to count. `NerathChecks.Grasp` checks that a player who was hit in the breath gets no grasp, and that one side always leads out.
 
 ## Azhar
 
