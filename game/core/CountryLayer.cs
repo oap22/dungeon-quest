@@ -10,6 +10,7 @@ public abstract partial class CountryLayer : Node2D
 public partial class Room
 {
     partial void DrawPassage();
+    partial void KeepStands(Action<int,Action> stand);
     partial void WealdLife(string area);
     partial void Stairway(string area);
     partial void HollowEyes();
@@ -98,6 +99,7 @@ public partial class Room
             Stroke(x,y-40,x+14,y-31,5,"e6c590");Oval(x+15,y-25,5,6,"cead77");Box(x+10,y-21,10,10,"bd935c");
         });
         if(visit.Local!="")Stand(285,()=>Person(visit.Local,visit.Local switch{"Maren"=>"03","Zahra"=>"05","Iris"=>"12","Freya"=>"06","Rowan"=>"17",_=>"07"},498,285));
+        if(district.Chapter==5)KeepStands(Stand);
         standing.Sort((a,b)=>a.Y.CompareTo(b.Y));
         foreach(var (y,draw) in standing)if(y<=visit.Feet.Y)draw();
         DrawPassage();

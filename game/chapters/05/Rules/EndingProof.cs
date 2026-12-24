@@ -14,9 +14,11 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
     }
     void Tick(Vector2 move=default,bool use=false,bool attack=false,bool guard=false,Vector2 aim=default)
         =>V.Step(1f/60,move,use,attack:attack,guard:guard,aim:aim);
+    bool fell;
     void Finish()
     {
         for(int i=0;i<2000 && V.Locked;i++){
+            if(V.Line==Visit.FallLine && !fell){fell=true;capture(V,"fall");}
             if(V.WalkingDream){
                 Tick(V.DreamFeet.Y>75?-Vector2.UnitY:Vector2.Zero,V.DreamFeet.Y<=75);
             }else Tick(use:V.Line!="");
