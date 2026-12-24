@@ -1,0 +1,84 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+
+/// <summary>A wooden copy of the traveller. It does what the traveller does, half a second late.
+/// A copied swing lands where the traveller stood, so step aside after each swing.</summary>
+internal sealed class Mimic(Foe body,Func<Vector2,Vector2,Vector2> step)
+{
+    internal const float Late=.5f,Strike=.14f,After=.42f,Reach=40,Width=13,Notice=112;
+    const float Creep=24,Close=31;
+    internal readonly Foe Body=body;
+    readonly Queue<(float Due,Vector2 Way)> seen=new();
+    float clock,swing;
+    Vector2 last,stood;
+    /// <summary>Set once when a copied swing is over: how far the traveller stepped east of the place it aimed at.</summary>
+    internal float? Stepped;
+    bool awake;
+    internal Vector2 Aim {get;private set;}=Vector2.UnitX;
+    /// <summary>The side that it means to step to: -1 west, 0 or 1 east. The head turns there first.</summary>
+    internal int Lean {get;private set;}
+    internal bool Awake=>awake;
+    internal bool Warning=>Body.Attack>Strike+After;
+    internal bool Striking=>Body.Attack is >After and <=Strike+After;
+    /// <summary>How far the copied arm is raised, from 0 to 1.</summary>
+    internal float Raised=>Warning?1-(Body.Attack-Strike-After)/Late:0;
+
+    /// <param name="side">The side that this traveller steps to: -1 west, 1 east, 0 unknown. A copy that knows it is not late.</param>
+    internal void Tick(Encounter battle,StreetRun hero,Inventory gear,float dt,float side=0)
+    {
+        var gap=hero.Feet-Body.Enemy;
+        if(!awake){
+            last=hero.Feet;
+            if(gap.Length()>Notice && Body.Flash<=0)return;
+            awake=true;
+        }
+        clock+=dt;
+        seen.Enqueue((clock+Late,hero.Feet-last));
+        last=hero.Feet;
+        var toward=Encounter.Unit(gap);
+        // Copy the steps. A mirror walks to you when you walk to it.
+        var way=Vector2.Zero;
+        while(seen.Count>0 && seen.Peek().Due<=clock){
+            var old=seen.Dequeue().Way;
+            way+=old-2*Vector2.Dot(old,toward)*toward;
+        }
+        bool fresh=hero.SwingTime>0 && hero.SwingTime>swing;
+        swing=hero.SwingTime;
+        if(Body.Attack>0){
+            float before=Body.Attack;
+            Body.Attack=Math.Max(0,before-dt);
+            if(before>After && Body.Attack<=After)Stepped=hero.Feet.X-stood.X;
+            if(Warning){
+                Move(way);
+                return;
+            }
+            if(before>Strike+After && Lean!=0){
+                // It knows where this traveller goes after a swing.
+                var across=new Vector2(-Aim.Y,Aim.X)*(Aim.Y>0?-Lean:Lean);
+                Body.Enemy=step(Body.Enemy,Body.Enemy+across*18);
+                Aim=Encounter.Unit(Aim+across*.45f);
+            }
+            float along=Vector2.Dot(gap,Aim),off=Math.Abs(gap.X*Aim.Y-gap.Y*Aim.X);
+            if(Striking && along>0 && along<Reach && off<Width){
+                battle.ResolveHit(hero,gear,-toward,Encounter.AttackKind.Melee,.5f);
+                Body.Attack=After;
+                Stepped=null;
+            }
+            return;
+        }
+        Lean=0;
+        if(fresh && gap.Length()<Notice){
+            Aim=toward;
+            stood=hero.Feet;
+            Lean=side>.25f?1:side<-.25f?-1:0;
+            Body.Attack=Late+Strike+After;
+            return;
+        }
+        Move(way+(gap.Length()>Close?toward*Creep*dt:Vector2.Zero));
+    }
+    void Move(Vector2 way)
+    {
+        if(way!=Vector2.Zero)Body.Enemy=step(Body.Enemy,Body.Enemy+way*(Body.SlowTime>0?.5f:1));
+    }
+}
