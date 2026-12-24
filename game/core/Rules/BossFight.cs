@@ -20,8 +20,18 @@ internal interface IBossFight
     Vector2? Target {get;}
     /// <summary>A good place to wait.</summary>
     Vector2 Post {get;}
+    /// <summary>The next place to walk to, where something large stands in the way.</summary>
+    Vector2 Path(Vector2 from,Vector2 to)=>to;
     /// <summary>Start later in the fight, for checks and playtests.</summary>
     void Skip(int part);
+}
+
+public sealed partial class Visit
+{
+    /// <summary>The boss of this place, if a simulated player can read it. Aldren stands in the mill, and the others in halls.</summary>
+    internal IBossFight Boss=>Map==Place.Mill?Shrine:Challenge as IBossFight;
+    /// <summary>Starts the fight of this place again.</summary>
+    internal void MeetAgain(){if(Map==Place.Mill)EnterMillRoom();else EnterHall();}
 }
 
 /// <summary>What a player does in one frame.</summary>
@@ -77,7 +87,7 @@ internal static class Footwork
     /// <summary>One frame of a careful player who reads every warning.</summary>
     internal static Pad Careful(Visit v,IBossFight fight)
     {
-        var feet=v.Feet;
+        var feet=v.Hero.Feet;
         var threats=fight.Threats().ToArray();
         var battle=v.Hero.Fight;
         // Steps that a body in the way would stop are no way out.
@@ -86,7 +96,8 @@ internal static class Footwork
         bool Lands(Vector2 p,float time)=>Array.Exists(threats,t=>MathF.Abs(t.In-time)<.12f && t.Covers(p));
         float reach=Math.Max(24,WeaponCombat.For(v.Gear.Item(Inventory.WeaponSlot)).Range-6);
         var goal=fight.Target ?? fight.Post;
-        var move=Way(feet,goal,fight.Target==null?6:Math.Min(26,reach),Danger,Ground,pace:Pace(v),lands:Lands);
+        var step=fight.Path(feet,goal);
+        var move=Way(feet,step,step!=goal?1:fight.Target==null?6:Math.Min(26,reach),Danger,Ground,pace:Pace(v),lands:Lands);
         var aim=goal-feet;
         // A long weapon reaches from far away, so leaving in time comes before another swing.
         bool safe=!Array.Exists(threats,t=>t.In<.7f && t.Covers(feet));

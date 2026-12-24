@@ -16,15 +16,14 @@ public partial class Room
         }
     }
     // Weapons pivot at the gauntlet. Never move the boot shadow off the simulation point.
-    void Knight(Foe f,V aim,bool kneeling,bool shield,string cloth,string role)
+    void Knight(Foe f,V aim,bool shield,string cloth,string role)
     {
         int x=(int)f.Enemy.X,y=(int)f.Enemy.Y;
-        bool lord=role=="Caelan";
         bool charge=f.Attack>1.65f,cut=f.Attack is <=1.65f and >1.22f;
-        int b=y+(kneeling?10:charge?-3:cut?3:0);
+        int b=y+(charge?-3:cut?3:0);
         string steel=f.Flash>0?"fffee1":role=="Molten Sentinel"?"e57538":"9baabc";
         const string dark="171525",edge="efbd69";
-        Loom(x,y,lord?18:14,60);
+        Loom(x,y,14,60);
         // Broad sabatons stay planted while the body above them moves.
         for(int d=-1;d<=1;d+=2){
             int a=x+8*d;
@@ -35,7 +34,7 @@ public partial class Room
         }
         int wave=(int)(Math.Sin(clock*4)*3);
         for(int i=0;i<26;i++){
-            int r=10+i*(lord?10:6)/26,a=x-r+wave*i/26;
+            int r=10+i*6/26,a=x-r+wave*i/26;
             Box(a,b-33+i,2*r,1,dark);
             Box(a+2,b-33+i,2*r-4,1,i==24?edge:cloth);
             if(i==24)continue;
@@ -54,24 +53,17 @@ public partial class Room
         Box(x-8,b-42,17,6,dark);Box(x-1,b-50,3,16,edge);
         for(int d=-1;d<=1;d+=2){
             Box(x+d*4-1,b-40,3,2,charge?"ff5e3c":"ffdf93");
-            int a=x+d*(lord?14:11);
+            int a=x+d*11;
             Oval(a,b-29,7,7,dark);Oval(a,b-30,6,5,"545b6d");
             Box(a-4,b-34,8,2,steel);Box(a-5,b-29,11,2,edge);
-            if(lord || role=="Thornbound"){
+            if(role=="Thornbound"){
                 Stroke(a,b-33,a+d*6,b-43,4,dark);
-                Stroke(a,b-34,a+d*6,b-43,2,role=="Thornbound"?"81b778":edge);
-            }
-        }
-        if(lord){
-            for(int j=0;j<12;j++){
-                int a=x+j*2,h=b-51-j*(11-j)/6+wave*j/12;
-                Box(a,h,3,7,dark);Box(a,h,2,5,role=="Caelan"?"5ba3c0":"c74748");
-                Box(a,h,2,1,edge);
+                Stroke(a,b-34,a+d*6,b-43,2,"81b778");
             }
         }
         int gx=x-15,gy=b-17;
         V dir=cut?aim:charge?new(-.85f,-.53f):new(-.26f,-.96f);
-        int u=gx+(int)(dir.X*(lord?43:32)),v=gy+(int)(dir.Y*(lord?43:32));
+        int u=gx+(int)(dir.X*32),v=gy+(int)(dir.Y*32);
         Stroke(gx,gy,u,v,6,dark);
         if(role=="Binder" || role=="Horror"){
             Stroke(gx,gy,u,v,2,edge);Oval(u,v,7,7,dark);Oval(u,v,5,5,"9c6ec5");

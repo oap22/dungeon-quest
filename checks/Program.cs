@@ -39,16 +39,21 @@ if(Environment.GetEnvironmentVariable("QUEST_START") is {Length:>0} save){
         case "nerath":BossFair.WriteStart(NerathChecks.Deep(),save);break;
         case "azhar":BossFair.WriteStart(AzharChecks.Tomb(),save);break;
         case "ylvara":BossFair.WriteStart(YlvaraChecks.Lake(),save);break;
+        case "caelan":BossFair.WriteStart(CaelanChecks.Oath(),save);break;
+        case "auren":BossFair.WriteStart(AurenChecks.Dream(),save);break;
         default:HollowChecks.WriteStart(save);break;
     }
     return;
 }
 switch(Environment.GetEnvironmentVariable("QUEST_ONLY")){
+    case "aldren":AldrenChecks.Run();return;
     case "hollow":HollowChecks.Run();return;
     case "varkun":VarkunChecks.Run();return;
     case "nerath":NerathChecks.Run();return;
     case "azhar":AzharChecks.Run();return;
     case "ylvara":YlvaraChecks.Run();return;
+    case "caelan":CaelanChecks.Run();return;
+    case "auren":AurenChecks.Run();return;
 }
 if(Environment.GetEnvironmentVariable("QUEST_BELOW")=="yes"){BelowChecks.Run();return;}
 if(Environment.GetEnvironmentVariable("QUEST_PLACES")=="yes"){ExpanseChecks.Run();ReachChecks.Run();SupperChecks.Run();CastleChecks.Run();return;}
@@ -73,6 +78,8 @@ VarkunChecks.Run();
 NerathChecks.Run();
 AzharChecks.Run();
 YlvaraChecks.Run();
+CaelanChecks.Run();
+AurenChecks.Run();
 BrainChecks.Run();
 DesignChecks.Run();
 PracticeChecks.Run();
