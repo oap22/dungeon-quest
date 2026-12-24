@@ -84,13 +84,13 @@ internal static class PracticeRoom
     internal const int MostPotions=3;
     /// <summary>Foes with a net, by the enemy name of their hall. Each chapter adds its own.</summary>
     internal static readonly Dictionary<string,Learner> Learners=Cunning.Choices.ToDictionary(c=>c.Key,
-        c=>new Learner(c.Key,Cunning.Inputs,c.Value,c.Value*2,Learner.Blank));
+        c=>new Learner(c.Key,Cunning.Inputs,c.Value,c.Value*2,BrainFile.Stored(c.Key)?.About ?? Learner.Blank));
     /// <summary>Regular enemies share one shape of net. They keep no Grudge, only the habits of the traveller.</summary>
     internal static void Teach(params string[] kinds)
     {
-        foreach(string kind in kinds)Learners.Add(kind,new(kind,Wit.Inputs,Wit.Outputs,1,"This foe has no trained net yet. Your habits decide."));
+        foreach(string kind in kinds)Learners.Add(kind,new(kind,Wit.Inputs,Wit.Outputs,1,BrainFile.Stored(kind)?.About ?? "This foe has no trained net. Your habits decide."));
     }
-    static PracticeRoom()=>Teach("Strawman","Neighbour","Plough Horse","Mower");
+    static PracticeRoom()=>Teach("Strawman","Neighbour","Plough Horse","Mower","Mudbell");
     /// <summary>The net that decides in this fight: that of its leader, or of the first foe that has one.
     /// An old fight can hold a foe with the name of a new one and no net.</summary>
     internal static Learner In(Visit v,string leader="")=>v.Hero.Fight.Foes.Select(v.Hero.Fight.Kind).Prepend(leader)

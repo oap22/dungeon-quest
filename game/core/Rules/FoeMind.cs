@@ -27,7 +27,7 @@ internal sealed record MindPlan(string Name,string Folder,int States,params (str
     internal int Cells=>Outputs*2;
     internal int First(int head)=>Heads.Take(head).Sum(h=>h.Answers);
     Brain standard;
-    /// <summary>The model that the story uses: the strongest level of standard.json. Without a file every answer looks equally good.</summary>
+    /// <summary>The model that the story uses: the most trained level of standard.json. Without a file every answer looks equally good.</summary>
     internal Brain Standard
     {
         get => standard ??= Load("standard") is {} file?file.Levels[^1].Brain:new Dense(new Mind(Inputs,8,Outputs));
