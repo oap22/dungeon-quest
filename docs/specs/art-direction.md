@@ -55,6 +55,9 @@ Each boss of a hidden dungeon gets its own body, hall and fight. [Bout.cs](../..
 - [Abyssal Lancer](../../game/chapters/03/LancerArt.cs): a diver in brass and lead who hangs on a line in the fog. The hook goes through the helmet. Behind the fog something holds the line, and the room shows one eye of it. It never attacks and has no name.
 - [Commander Eirik](../../game/chapters/03/EirikArt.cs): a knight with silver wings on the collar, frozen at the last post, with old arrows in his back. First he fights somebody that nobody else can see. Behind him his soldiers stand in the ice, and one block holds only the shape of a man.
 - [Golden Executioner](../../game/chapters/03/ExecutionerArt.cs): a giant with a gold mask and no face, only one bright line. The wall behind him holds name plates, and some have been cut blank. Every cut hangs in the air as gold lines before it comes back. Behind the mask there is nothing.
+- [Twin Wardens](../../game/core/WardenArt.cs): Aldric has the shield and Lyra has the saber. They have one shadow between them, with hands and eyes. When one falls, the shadow still shows two.
+- [Perfect Knight](../../game/core/GlassArt.cs): your reflection in new glass gear, with no face. Where a piece breaks off there is only night sky. It looks like glass and gear, so that it doesn't blur with the last boss.
+- [Castellan](../../game/core/CastellanArt.cs): a tall coat with no head. A small black star hangs above the collar and bends its own light. A spear, an axe and a shield go round it.
 - [Astraea](../../game/core/AstraeaArt.cs): cut stone, never soft. Each thread runs from a star to a peg in the floor. A hole without its star is dark. After the fight she is whole again and back at work, and she does not look at you.
 
 Hidden dungeons keep the older creatures under their own names. Settled enemies do not grow pink horns later in the game.

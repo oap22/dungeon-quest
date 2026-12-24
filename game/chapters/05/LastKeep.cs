@@ -10,6 +10,8 @@ public partial class Room
 {
     partial void FifthDetails()
     {
+        // BoutView draws the boss on top of the hall.
+        if(visit.Challenge is PerfectKnight)DrawRelief();
         if(visit.Challenge is not RoyalTrial t)return;
         bool depths=visit.Chamber.Y<=-7;
         if(t.Phase==2 && !t.Broken){
@@ -18,6 +20,7 @@ public partial class Room
             return;
         }
         DrawRelief();
+        HostThings();
         if(depths){
             for(int i=0;i<28;i++){
                 int x=65+i*89%350,y=232-(int)((clock*23+i*37)%170);
@@ -61,18 +64,6 @@ public partial class Room
                 }
                 BossBar(foes[0].Life/20,"e3a048",foes[0].Flash>0);
             }
-            return;
-        }
-        for(int i=0;i<foes.Length;i++){
-            var f=foes[i];if(f.Life<=0 || f.Enemy.X<0)continue;
-            int x=(int)f.Enemy.X,y=(int)f.Enemy.Y;
-            if(f.Attack>1.65f){
-                var target=Visit.FloorPoint(f.Enemy+t.Aim[i]*24);
-                if(t.Copy=="starfall")target=visit.Feet;
-                else Ring(target,t.Copy!=""?t.CopyReach:i==1?72:i==2?55:41,"d88959");
-                Stroke(x,y,(int)target.X,(int)target.Y,2,"ffb85e");
-            }
-            Knight(f,t.Aim[i],false,t.Copy!="" || i==3,t.Copy!=""?"241733":"933d54",i==0?visit.Chamber.Enemy:"Guard");
         }
     }
 

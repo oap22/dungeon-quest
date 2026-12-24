@@ -16,8 +16,13 @@ public sealed partial class Visit
     /// <param name="Tell">The lines. "Name|line" is said by that name, and a plain line by the traveller. True means heard before.</param>
     /// <param name="Art">The walking picture of a person. Empty for a thing.</param>
     /// <param name="Note">What the journal keeps, or an empty line.</param>
+    /// <param name="There">Whether it answers now. A person who does not answer still stands there.</param>
+    /// <param name="Here">Whether it is there at all. Somebody who comes and goes stands beside the road and never blocks it.</param>
     internal sealed record Sight(string Name,string Area,Vector2 At,float Reach,Func<Visit,bool,string[]> Tell,string Art="",
-        Func<Visit,string> Note=null,Func<Visit,bool> There=null);
+        Func<Visit,string> Note=null,Func<Visit,bool> There=null,Func<Visit,bool> Here=null)
+    {
+        internal bool Stands(Visit visit)=>Here?.Invoke(visit)!=false;
+    }
     internal static readonly List<Sight> Sights=new();
     /// <summary>A small thing that lies on the road or in a hall until somebody takes it.</summary>
     internal sealed record Oddment(string Name,string Area,Vector2 At,string[] Lines,string Note);
@@ -31,7 +36,7 @@ public sealed partial class Visit
         float near=float.MaxValue;
         foreach(var one in Sights){
             float far=one.Area==Progress.Area?Vector2.Distance(Feet,one.At):float.MaxValue;
-            if(far<one.Reach && far<near && one.There?.Invoke(this)!=false){best=one;near=far;}
+            if(far<one.Reach && far<near && one.There?.Invoke(this)!=false && one.Stands(this)){best=one;near=far;}
         }
         return best;
     }

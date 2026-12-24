@@ -19,10 +19,10 @@ public partial class Room
     void Knight(Foe f,V aim,bool kneeling,bool shield,string cloth,string role)
     {
         int x=(int)f.Enemy.X,y=(int)f.Enemy.Y;
-        bool lord=role is "Caelan" or "Castellan";
+        bool lord=role=="Caelan";
         bool charge=f.Attack>1.65f,cut=f.Attack is <=1.65f and >1.22f;
         int b=y+(kneeling?10:charge?-3:cut?3:0);
-        string steel=f.Flash>0?"fffee1":role=="Perfect Knight"?"a1e2e6":role=="Molten Sentinel"?"e57538":"9baabc";
+        string steel=f.Flash>0?"fffee1":role=="Molten Sentinel"?"e57538":"9baabc";
         const string dark="171525",edge="efbd69";
         Loom(x,y,lord?18:14,60);
         // Broad sabatons stay planted while the body above them moves.
@@ -62,7 +62,7 @@ public partial class Room
                 Stroke(a,b-34,a+d*6,b-43,2,role=="Thornbound"?"81b778":edge);
             }
         }
-        if(lord || role=="Twins"){
+        if(lord){
             for(int j=0;j<12;j++){
                 int a=x+j*2,h=b-51-j*(11-j)/6+wave*j/12;
                 Box(a,h,3,7,dark);Box(a,h,2,5,role=="Caelan"?"5ba3c0":"c74748");

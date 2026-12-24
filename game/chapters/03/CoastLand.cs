@@ -171,6 +171,12 @@ public partial class Room
     int lastToll=-1;
     partial void SeaBreath(ref float breath)
     {
+        // The room breathes with the chest, and all sound stops when it does.
+        if(!titleActive && visit.Chamber!=null && visit.Challenge is DeepTrial t){
+            breath=t.Holding?0:.1f+.4f*MathF.Abs(t.Flow);
+            if(t.Holding)breathLevel=0;
+            return;
+        }
         if(visit.Breathes)breath=MathF.Max(breath,visit.Wind<0?.16f*-visit.Wind:.42f*visit.Wind);
     }
     void Toll()
@@ -201,6 +207,8 @@ public partial class Room
     partial void FarStands(string area,Action<int,Action> stand)
     {
         if(visit.Current.Chapter!=3)return;
+        ExpanseStands(area,stand);
+        ReachStands(area,stand);
         if(area=="quarter")SeaInStreet();
         if(area=="shoals"){
             if(visit.Breathes)WetPrints();
@@ -263,6 +271,8 @@ public partial class Room
     }
     partial void FarOddity(string name,int x,int y)
     {
+        if(ExpanseOddity(name,x,y))return;
+        if(ReachOddity(name,x,y))return;
         if(name==Visit.TideBell){
             frame.Contact(x,y,7,3,.5f);
             Box(x-7,y-24,3,25,"241c22");Box(x-6,y-23,1,23,"a0765c");Box(x-7,y-25,12,3,"241c22");Box(x-6,y-24,10,1,"a0765c");

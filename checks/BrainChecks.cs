@@ -51,8 +51,10 @@ static class BrainChecks
         string models=Path.Combine(folder.FullName,"game","models");
         int count=0;
         if(Directory.Exists(models))foreach(string path in Directory.GetFiles(models,"*.json",SearchOption.AllDirectories)){
-            try{BrainFile.Read(File.ReadAllText(path));count++;}
+            BrainFile model;
+            try{model=BrainFile.Read(File.ReadAllText(path));count++;}
             catch(InvalidDataException ex){throw new Exception($"Brain check: {Path.GetFileName(path)}: {ex.Message}");}
+            if(model.Enemy==HollowTrial.Plan.Name)foreach(var level in model.Levels)HollowChecks.Fair($"{model.Name}, {level.Name}",level.Brain);
         }
         Console.WriteLine($"PASS model files load, sort and refuse damage. {count} in the game");
     }

@@ -7,7 +7,7 @@ internal partial class Stonework
     internal static Image City(Visit visit,Image tree)
     {
         var area=visit.Progress.Area;
-        var s=new Stonework(new(820,520),visit.Current.Name.Length*139,visit.Progress.Blessed){tree=tree};
+        var s=new Stonework(new(820,520),visit.Current.Name.Length*139,visit.Progress.Blessed){tree=tree,dark=visit.CandlesOut && visit.Current.Chapter==4};
         s.Roads(visit.Current,area);
         s.District(area);
         if(visit.Current.East=="keep")s.CastleGate(visit.Progress.CastleOpen);

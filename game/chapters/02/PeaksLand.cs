@@ -93,7 +93,7 @@ public partial class Room
 {
     void PeaksStands(string area,Action<int,Action> stand)
     {
-        foreach(var one in Visit.Sights)if(one.Area==area && one.Art!=""){
+        foreach(var one in Visit.Sights)if(one.Area==area && one.Art!="" && one.Stands(visit)){
             int x=(int)one.At.X,y=(int)one.At.Y;
             stand(y,()=>Person(one.Name,one.Art,x,y));
         }
@@ -138,6 +138,7 @@ public partial class Room
     }
     partial void FarStands(string area,Action<int,Action> stand);
     partial void FarOddity(string name,int x,int y);
+    partial void CordAnswers();
     void Oddity(string name,int x,int y)
     {
         float beat=Beat();
@@ -196,6 +197,7 @@ public partial class Room
     float stoneTime;
     void StoneAnswers(float dt)
     {
+        CordAnswers();
         float pull=visit.StonePull;
         stoneTime+=dt/(visit.BeatSeconds*(1-.72f*pull));
         if(pull<=0 || visit.Hero.Fight is {Cleared:false})return;

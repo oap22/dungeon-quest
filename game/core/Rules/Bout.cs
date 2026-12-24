@@ -48,13 +48,15 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
         "Rat King"=>new RatKing(v),"Sir Veyron"=>new SirVeyron(v),
         "Rosethorn"=>new Rosethorn(v),"Iron Colossus"=>new IronColossus(v),"Silas Blackwake"=>new SilasBlackwake(v),"Astraea"=>new Astraea(v),"Khepra"=>new Khepra(v),_=>null};
 
-    protected Foe Me=>Battle.Foes[0];
+    /// <summary>The foe that the fight is about now. A pair changes it when one of them falls.</summary>
+    private protected virtual int Front=>0;
+    protected Foe Me=>Battle.Foes[Front];
     /// <summary>The body, for the drawing.</summary>
     internal Encounter Fight=>Battle;
-    internal Foe Body=>Battle.Foes[0];
+    internal Foe Body=>Battle.Foes[Front];
     internal Vector2 At=>Me.Enemy;
     internal abstract float FullLife {get;}
-    internal float Life=>Me.Life;
+    internal virtual float Life=>Me.Life;
     internal bool Beaten=>Me.Life<=0;
     /// <summary>Seconds of this fight, and seconds since its end.</summary>
     internal float Clock {get;private set;}
@@ -93,7 +95,7 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
             float a=i*MathF.Tau/16;
             var p=from+new Vector2(MathF.Cos(a),MathF.Sin(a))*ring*9;
             if(Battle.Constrain(p)!=p || Threat(p) || Vector2.Distance(p,Me.Enemy)<22 || Crosses(from,p))continue;
-            float cost=ring*9+(p.X<8 || p.X>472 || p.Y<34 || p.Y>262?14:0)+Vector2.Distance(p,Me.Enemy)*.15f;
+            float cost=ring*9+(p.X<8 || p.X>472 || p.Y<34 || p.Y>262?14:0)+Vector2.Distance(p,Me.Enemy)*.15f+(Around(Vector2.Lerp(from,p,.5f))!=Vector2.Lerp(from,p,.5f)?60:0);
             if(cost<near){near=cost;best=p;}
         }
         return best;

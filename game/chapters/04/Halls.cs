@@ -7,14 +7,17 @@ public partial class Room
     string reliefKey;
     void DrawRelief()
     {
-        string key=visit.Progress.Area+(visit.Progress.Blessed?"-dawn":"");
+        bool unlit=AllDark;
+        string key=visit.Progress.Area+(visit.Progress.Blessed?"-dawn":unlit?"-dark":"");
         if(key!=reliefKey){
-            relief=Stonework.Hall(visit);
+            relief=Stonework.Hall(visit,unlit);
             reliefKey=key;
         }
         frame.Blend(relief);
+        int lit=Sconce();
         bool cold=visit.Current.Chapter==5 && visit.Chamber.Y<=-4 && !visit.Progress.Blessed;
         foreach(var (x,y) in Stonework.Sconces){
+            if(lit--<=0)break;
             int beat=(int)(clock*9+x+y*3)%4,h=7+beat%3;
             Box(x-2,y-h+2,5,h,cold?"6a5fd8":"e8742e");Box(x-1,y-h+(beat==1?0:1),3,h,cold?"a9b4ff":"ffb347");
             Box(x,y-h/2,1,h/2+1,"fff5c4");
@@ -29,11 +32,15 @@ public partial class Room
 
 internal partial class Stonework
 {
+    // The castle of chapter 5 draws these. Without it, the hall stays plain.
+    partial void Pictures(bool gallery);
+    partial void SkyBelow();
+    partial void NoFloor();
     internal static readonly (int X,int Y)[] Sconces={(-27,24),(-27,200),(507,24),(507,200)};
-    internal static Canvas Hall(Visit visit)
+    internal static Canvas Hall(Visit visit,bool unlit=false)
     {
         var h=visit.Chamber;
-        var s=new Stonework(new(),132+h.X*7+h.Y*89,visit.Progress.Blessed);
+        var s=new Stonework(new(),132+h.X*7+h.Y*89,visit.Progress.Blessed){dark=unlit};
         s.Interior(visit);
         return s.c;
     }
@@ -83,6 +90,7 @@ internal partial class Stonework
         }
         foreach(var (x,y) in Sconces){
             Rect(x-4,y+3,9,3,Ink);Rect(x-3,y+3,7,2,Brass);Rect(x-1,y+5,3,6,Ink);Rect(x,y+5,1,5,Gold);
+            if(dark)continue;
             int side=x<240?1:-1,fire=crypt && !dawn?0x8f86ff:0xffa044;
             Glow(x,y,30,32,fire,.5);Glow(x+side*16,y+38,74,40,fire,.8);Glow(x+side*10,y+38,120,66,fire,.34);
         }
@@ -233,6 +241,7 @@ internal partial class Stonework
         else if(h.Name=="Ballroom"){
             foreach(int s in new[]{-1,1})for(int k=0;k<3;k++)Ellipse(240+s*140,146,76-k*16,62-k*14,k==1?Brass:Tone(Brass,-26),2);
         }else if(h.Name=="Observatory"){
+            SkyBelow();
             for(int i=0;i<4;i++){
                 int r=46+34*i;
                 Ellipse(240,146,r,(int)(r*.66),i%2==0?0x9c8a72:0x6d6474,2);
@@ -261,7 +270,8 @@ internal partial class Stonework
             }
             Glow(x,y,30,30,dawn?0xffd890:0x9d7be0,.5);
         }
-        if(h.Name=="The Dream Chamber")for(int i=0;i<7;i++){
+        if(h.Name=="The Dream Chamber")NoFloor();
+        if(h.Name=="The Dream Chamber")for(int i=1;i<7;i++){
             // Roots of the broken seal
             double a=i*Math.Tau/7;
             int x=240+(int)(136*Math.Sin(a)),y=146-(int)(71*Math.Cos(a));
@@ -411,7 +421,14 @@ internal partial class Stonework
                     }
                     three=new[]{four[1],four[2]};
                     break;
-                case "Gallery of Eyes": case "Observatory": case "Laboratory": case "Ballroom":
+                case "Gilded Vestibule": case "Gallery of Eyes":
+                    if(side==1)Pictures(h.Name=="Gallery of Eyes");
+                    shafts=false;break;
+                case "Ballroom":
+                    // Nothing on the wall. The guests are above it.
+                    foreach(int x in new[]{a+30,a+170})Rect(x-24,2,49,1,Brass);
+                    shafts=false;break;
+                case "Observatory": case "Laboratory":
                     foreach(int x in three){Wheel(x,-17,18,h.Name=="Observatory"?12:7,pane);Reflect(x,pane);if(!dawn)Glow(x,-17,30,28,pane,.4);}
                     break;
                 case "Trial of Wisdom": case "Trial of Resolve": case "Cathedral Gates":
