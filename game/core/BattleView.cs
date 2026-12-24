@@ -94,37 +94,24 @@ public partial class Room
         if(!flash)Box(170,y+3,fill,1,"ffe2a0");
         foreach(int x in new[]{166,314}){Diamond(x,y+4,"130d1c");Diamond(x,y+3,"eab568");Box(x,y+2,1,1,"fff3c8");}
     }
-    /// <summary>A cutting arc that opens along the swing and thins behind the blade.</summary>
-    void Slash(int x,int y)
+    /// <summary>Dust where a heavy weapon lands. The blade draws its own trail in Outfit.</summary>
+    void Landing(int x,int y)
     {
         var hero=visit.Hero;
         string weapon=visit.Gear.Item(Inventory.WeaponSlot);
         if(hero.SwingTime<=0 || weapon is "" or "starfall")return;
-        float t=(hero.SwingProgress-.35f)/.36f;
-        if(t is <0 or >=1)return;
         var blade=WeaponCombat.For(weapon);
-        float head=hero.SwingFacing*MathF.PI/4,half=Math.Min(1.25f,MathF.Acos(blade.ArcCosine)+.12f);
-        float reach=Math.Clamp(blade.Range*.8f,24,46);
-        // The edge arrives early, then the tail catches up with it.
-        float tip=Math.Min(1,t*2.1f),tail=Math.Clamp((t-.3f)/.7f,0,1);
-        bool heavy=blade.Damage>=1.35f || weapon=="axe";
-        string rim=weapon switch{"winter"=>"a7eaff","thornlash"=>"b9ee8a","sting"=>"d9f28a","dawnbringer" or "maul"=>"ffd977",
-            "rusty-sword"=>"e9b98a",_=>"cfe9f4"};
-        // Swords cut downward to the east and the other way round everywhere else.
-        int turn=hero.SwingFacing==0 && weapon is "sword" or "rusty-sword"?1:-1;
-        int steps=(int)(half*2*reach*1.3f);
-        for(int i=0;i<=steps;i++){
-            float s=i/(float)steps;
-            if(s<tail || s>tip)continue;
-            float a=head+turn*half*(2*s-1),along=(s-tail)/Math.Max(.01f,tip-tail);
-            int thick=(int)MathF.Round((heavy?7:5)*MathF.Sin(MathF.PI*MathF.Pow(along,1.6f))*(1-t*.55f));
-            float c=MathF.Cos(a),v=MathF.Sin(a)*.82f;
-            for(int j=0;j<=thick;j++){
-                int u=x+(int)MathF.Round(c*(reach-j)),w=y-20+(int)MathF.Round(v*(reach-j));
-                frame.Tint(u,w,Canvas.Ink(j==0?"fffdf0":rim),j==0?1:j<=thick/2?.8f:.42f);
-            }
+        float t=(hero.SwingProgress-.5f)/.4f;
+        if(!WeaponRig.Slams(weapon) || t is <0 or >=1)return;
+        float head=hero.SwingFacing*MathF.PI/4,reach=Math.Clamp(blade.Range*.8f,24,46);
+        int u=x+(int)(MathF.Cos(head)*reach),v=y+(int)(MathF.Sin(head)*reach*.6f);
+        Dust(u,v,t,0);
+        // The ground cracks outward across the width that the blow covers.
+        float half=MathF.Acos(blade.ArcCosine),r=reach*(.75f+.3f*t);
+        for(float a=-half;a<=half;a+=.02f){
+            if(((int)(a*18)&3)==0)continue;
+            frame.Tint(x+(int)(MathF.Cos(head+a)*r),y+(int)(MathF.Sin(head+a)*r*.6f),Canvas.Ink(weapon=="maul"?"ffb04a":"fff3c8"),.8f*(1-t));
         }
-        if(heavy && t>.35f)Dust(x+(int)(MathF.Cos(head)*reach),y+(int)(MathF.Sin(head)*reach*.6f),(t-.35f)/.65f,0);
     }
     void DrawShot(Bolt shot,int ox=0,int oy=0)
     {

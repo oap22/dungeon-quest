@@ -19,6 +19,7 @@ public partial class Room
         string save=File.ReadAllText(OS.GetEnvironment("QUEST_LOOK_SAVE"));
         if(words[1]=="roster"){visit=Visit.Resume(save);Roster(words[0]);GetTree().Quit();return;}
         if(words[1]=="wardrobe"){Wardrobe(words[0]);GetTree().Quit();return;}
+        if(words[1] is "arms" or "armsfilm"){ArmsLook(words[0],words[1]=="armsfilm",words[2..]);GetTree().Quit();return;}
         var sheet=new Canvas(View.Width*2,View.Height*((words.Length)/2));
         for(int i=1;i<words.Length;i++){
             string word=words[i],label=null;

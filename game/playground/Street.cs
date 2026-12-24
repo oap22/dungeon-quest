@@ -228,7 +228,9 @@ public partial class Street : SatchelScreen
             for (int i = Math.Max(0, x - r); i <= Math.Min(479, x + r); i++)
                 frame.SetPixel(i, y + j, frame.GetPixel(i, y + j).Darkened(.56f));
         }
-        frame.BlendRect(strip, new Rect2I(pose * width, row * 54, width, 54), new Vector2I(x - width / 2, y - 47));
+        bool dressed = width == Outfit.Width;
+        int height = dressed ? Outfit.Height : 54;
+        frame.BlendRect(strip, new Rect2I(pose * width, row * height, width, height), new Vector2I(x - width / 2, y - (dressed ? Outfit.Foot : 47)));
     }
     void Props()
     {
@@ -264,7 +266,7 @@ public partial class Street : SatchelScreen
     }
     void CaptureSouthwest(string output)
     {
-        using var sheet = Image.CreateEmpty(64 * 6, 54 * 4, false, Image.Format.Rgba8);
+        using var sheet = Image.CreateEmpty(Outfit.Width * 6, Outfit.Height * 4, false, Image.Format.Rgba8);
         sheet.Fill(Color.FromHtml("302d42"));
         for (int row = 0; row < 4; row++)
         {
@@ -275,10 +277,10 @@ public partial class Street : SatchelScreen
             {
                 bool moving = col >= 2;
                 var strip = outfit.Strip(moving ? jog[3] : idle[3], items, 3, moving, col == 0 ? 0 : 3);
-                sheet.BlendRect(strip, new Rect2I(Math.Max(0, col - 2) * 6 * 64, 0, 64, 54), new(col * 64, row * 54));
+                sheet.BlendRect(strip, new Rect2I(Math.Max(0, col - 2) * 6 * Outfit.Width, 0, Outfit.Width, Outfit.Height), new(col * Outfit.Width, row * Outfit.Height));
             }
         }
-        sheet.Resize(1152, 648, Image.Interpolation.Nearest);
+        sheet.Resize(sheet.GetWidth() * 3, sheet.GetHeight() * 3, Image.Interpolation.Nearest);
         sheet.SavePng(System.IO.Path.Combine(output, "Southwest.png"));
     }
 

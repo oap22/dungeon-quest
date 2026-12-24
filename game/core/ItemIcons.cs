@@ -204,12 +204,26 @@ public static class ItemIcons
         ["dawnbringer"] = ["fffbd6", "ffe178", "e09b3c", "955530"]
     };
 
-    static void PaintWeapon(string id, System.Action<int, int, string> dot)
+    static readonly string[] gold = ["fff0b0", "ffcf6a", "c17c35", "744029"], wood = ["e0a05c", "a86539", "6f3b2c", "482630"];
+    // a runs up the weapon, c runs across it. Negative c faces the light.
+    static string Tone(string[] ramp, float c, float half) => ramp[(int)System.Math.Clamp((c / half + 1) * 2, 0, 3)];
+
+    /// <summary>The colour of a weapon at a point, or null outside it. The bag and the hand share it.</summary>
+    /// <param name="butt">Where the shaft ends. A held two-handed weapon has a longer shaft than its icon.</param>
+    internal static string Weapon(string id, float a, float c, float butt = -5.6f)
     {
         var metal = Heads[id];
-        string[] gold = ["fff0b0", "ffcf6a", "c17c35", "744029"], wood = ["e0a05c", "a86539", "6f3b2c", "482630"];
-        // a runs up the weapon, c runs across it. Negative c faces the light.
-        string Tone(string[] ramp, float c, float half) => ramp[(int)System.Math.Clamp((c / half + 1) * 2, 0, 3)];
+        float side = System.Math.Abs(c);
+        bool onehand = id is "saber" or "fang" or "sting";
+        float haft = id switch { "trident" => 10, "crescent" => 12, "maul" => 11, "starfall" => -9, "winter" => 5, _ => 3.6f };
+        string ink = null;
+        if (a > butt && a < haft && side < 1.5f) ink = (int)(a - butt + 3.4f) % 3 == 0 && a < 4 ? wood[3] : Tone(wood, c, 1.5f);
+        if (a > butt - 1 && a < butt + 1.4f && side < 1.7f && haft > 0) ink = Tone(gold, c, 1.7f);
+        if ((onehand || id == "winter") && a is >= 2.6f and < 4.8f && side < (onehand ? 4 : 5.6f)) ink = Tone(gold, c, 4);
+        ink = Head(a, c) ?? ink;
+        if (id is "saber" or "winter" && a is >= 2.6f and < 4.6f && side < 1.2f) ink = "5fe6d8";
+        return ink;
+
         string Head(float a, float c)
         {
             float side = System.Math.Abs(c), bend;
@@ -258,19 +272,12 @@ public static class ItemIcons
                     return a is >= 5 and < 22 && side < bend ? side < .8f ? "ffffff" : Tone(metal, c, bend) : null;
             }
         }
-        bool onehand = id is "saber" or "fang" or "sting";
-        float haft = id switch { "trident" => 10, "crescent" => 12, "maul" => 11, "starfall" => -9, "winter" => 5, _ => 3.6f };
+    }
+
+    static void PaintWeapon(string id, System.Action<int, int, string> dot)
+    {
         for (int y = 1; y < 23; y++) for (int x = 1; x < 23; x++)
-            {
-                float a = (x - y) * .707f + 8, c = (x + y - 23) * .707f, side = System.Math.Abs(c);
-                string ink = null;
-                if (a > -5.6f && a < haft && side < 1.5f) ink = (int)(a + 9) % 3 == 0 && a < 4 ? wood[3] : Tone(wood, c, 1.5f);
-                if (a is > -6.6f and < -4.2f && side < 1.7f && haft > 0) ink = Tone(gold, c, 1.7f);
-                if ((onehand || id == "winter") && a is >= 2.6f and < 4.8f && side < (onehand ? 4 : 5.6f)) ink = Tone(gold, c, 4);
-                ink = Head(a, c) ?? ink;
-                if (id is "saber" or "winter" && a is >= 2.6f and < 4.6f && side < 1.2f) ink = "5fe6d8";
-                dot(x, y, ink);
-            }
+                dot(x, y, Weapon(id, (x - y) * .707f + 8, (x + y - 23) * .707f));
     }
 
     // Lit face, body, shade and foot of each relic stone.

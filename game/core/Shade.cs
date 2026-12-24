@@ -32,7 +32,7 @@ public sealed partial class Canvas
     /// <param name="feet">Row of the cell that touches the ground.</param>
     /// <param name="amount">Darkness at the feet. The far end is lighter.</param>
     /// <param name="length">Shadow length as a part of the sprite height.</param>
-    public void Cast(Image source,Rect2I crop,Vector2I at,int feet,float amount=.38f,float length=.58f)
+    public void Cast(Image source,Rect2I crop,Vector2I at,int feet,float amount=.38f,float length=.58f,int solid=128)
     {
         var sheet=Read(source);
         int width=source.GetWidth(),reach=(int)(feet*length);
@@ -42,7 +42,7 @@ public sealed partial class Canvas
             int shift=(int)(row*1.15f);
             float ink=amount*(1-.45f*row/reach);
             for(int i=0;i<crop.Size.X;i++){
-                if(sheet[from*width+crop.Position.X+i]>>24<128)continue;
+                if(sheet[from*width+crop.Position.X+i]>>24<solid)continue;
                 int to=At(at.X+i+shift,at.Y+feet-1+row/2);
                 if(to>=0 && (row%2==0))pixels[to]=Dim(pixels[to],ink);
             }
