@@ -109,5 +109,6 @@ public partial class Room
     {
         if(visit.Temple.Door=="undertow" && visit.Chamber.Guardian=="Nerath")paint.LowestRoom();
         if(visit.Temple.Door=="tomb" && visit.Chamber.Guardian=="Azhar")paint.NameWall();
+        if(visit.Temple.Door=="glacier" && visit.Chamber.Guardian=="Ylvara")paint.LakeHall();
     }
 }
