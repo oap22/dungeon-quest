@@ -71,6 +71,8 @@ internal sealed class MillFolk
         dolls=Band.Length;
         Ring=Band[0].Body.Enemy;
     }
+    /// <summary>A strawman looks like any other until it turns its head.</summary>
+    internal bool Asleep(Foe foe)=>Array.Exists(Band,r=>r.Body==foe && r.Awake<0);
     internal Foe[] Foes=>Band.Select(r=>r.Body).ToArray();
     // One of them strikes at a time, so each warning can be read.
     bool Taken(Reaper but)=>Array.Exists(Band,r=>r!=but && r.Body.Life>0 && r.Body.Attack>r.Blow.After);
