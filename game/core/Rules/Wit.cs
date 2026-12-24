@@ -42,8 +42,9 @@ internal sealed class Wit
         (this.world,this.kind)=(world,kind);
         open=new bool[Outputs];
         foreach(int output in outputs.Length==0?new[]{At,West,East,Late}:outputs)open[output]=true;
-        brain=world.Practice?.Brain ?? Brains.GetValueOrDefault(kind);
-        if(brain!=null){brain=brain.Fresh();}
+        // A picked net belongs to one kind. Without a name it is for everyone, as in the school.
+        brain=(world.Practice is {} fight && (fight.Kind==null || fight.Kind==kind)?fight.Brain:null) ?? Brains.GetValueOrDefault(kind);
+        brain=brain?.Fresh();
         Curiosity=world.Practice?.Guesses==true?1:0;
     }
     // The dice take the traveller's own steps, so two fights differ and a replay of one fight does not.
