@@ -2,13 +2,12 @@ using System;
 using System.Collections.Generic;
 
 /// <summary>A small neural net. One hidden layer reads the fight. Each output is the harm that one choice should do.
-/// The weights are shared and never change in play. A foe keeps its own drift on the last layer.</summary>
+/// The weights are shared and never change in play. What a foe learns in play is in its Grudge.</summary>
 internal sealed class Mind
 {
     internal readonly int Inputs,Hidden,Outputs;
     internal readonly float[] Weights;
     int Trunk=>Hidden*(Inputs+1);
-    internal int LastLayer=>Outputs*(Hidden+1);
     internal Mind(int inputs,int hidden,int outputs,float[] weights=null)
     {
         (Inputs,Hidden,Outputs)=(inputs,hidden,outputs);
@@ -45,12 +44,11 @@ internal sealed class Mind
         }
         return hidden;
     }
-    internal float Value(float[] hidden,int output,float[] drift=null)
+    internal float Value(float[] hidden,int output)
     {
-        int row=output*(Hidden+1);
-        float W(int i)=>Weights[Trunk+row+i]+(drift==null?0:drift[row+i]);
-        float sum=W(Hidden);
-        for(int j=0;j<Hidden;j++)sum+=W(j)*hidden[j];
+        int row=Trunk+output*(Hidden+1);
+        float sum=Weights[row+Hidden];
+        for(int j=0;j<Hidden;j++)sum+=Weights[row+j]*hidden[j];
         return sum;
     }
     /// <summary>One step of learning on the whole net. Only the training tool calls this.</summary>
@@ -68,18 +66,6 @@ internal sealed class Mind
         Weights[row+Hidden]-=rate*error;
         return error*error;
     }
-    /// <summary>One lesson in play. It moves only the drift, and the drift never gets longer than the reach.</summary>
-    internal void Learn(float[] hidden,int output,float target,float[] drift,float rate,float reach)
-    {
-        float error=Value(hidden,output,drift)-target;
-        int row=output*(Hidden+1);
-        for(int j=0;j<Hidden;j++)drift[row+j]-=rate*error*hidden[j];
-        drift[row+Hidden]-=rate*error;
-        float length=0;
-        foreach(float d in drift)length+=d*d;
-        length=MathF.Sqrt(length);
-        if(length>reach)for(int i=0;i<drift.Length;i++)drift[i]*=reach/length;
-    }
 }
 
 /// <summary>How this traveller fights. Every foe with a mind reads the same profile, and every one adds to it.
@@ -93,23 +79,47 @@ internal static class Habit
     internal static bool Valid(float[] habits)=>habits is {Length:Count} && Array.TrueForAll(habits,h=>h is >=-1 and <=1);
 }
 
-/// <summary>What one foe has learned from its own attacks. It belongs to the save.</summary>
+/// <summary>What one foe has learned from its own attacks. It belongs to the save.
+/// For each choice in each situation it counts how much more harm was done than the net expected.
+/// One surprise moves the foe a little. The same surprise many times moves it far.</summary>
 internal sealed class Grudge
 {
     /// <summary>A foe takes at most this many lessons in one chapter. After that it stays as it is.</summary>
     internal const int LessonsPerSection=120;
-    internal const float ReachPerSection=.6f;
-    public float[] Drift {get;set;}=Array.Empty<float>();
+    /// <summary>How far the lessons of one chapter can move the expected harm of a choice.</summary>
+    internal const float ReachPerSection=.4f;
+    /// <summary>The net's own guess counts as this many lessons. The training tool measures other values.</summary>
+    internal static float Trust=4;
+    // No attack does more harm than 1 or less than -2, so one surprise is never larger than this.
+    const float Largest=3;
+    public int[] Counts {get;set;}=Array.Empty<int>();
+    public float[] Surprise {get;set;}=Array.Empty<float>();
     /// <summary>Lessons taken, by chapter.</summary>
     public Dictionary<int,int> Lessons {get;set;}=new();
+    internal static Grudge Fresh(int cells)=>new(){Counts=new int[cells],Surprise=new float[cells]};
     internal bool CanLearn(int section)=>Lessons.GetValueOrDefault(section)<LessonsPerSection;
     internal float Reach=>ReachPerSection*Lessons.Count;
-    internal bool Valid(int drift)
+    /// <summary>What the lessons add to the net's guess.</summary>
+    internal float Shift(int cell)=>Math.Clamp(Surprise[cell]/(Counts[cell]+Trust),-Reach,Reach);
+    internal void Learn(int section,int cell,float surprise)
     {
-        if(Drift==null || Lessons==null || Drift.Length!=drift)return false;
-        foreach(var (section,count) in Lessons)if(section is <1 or >5 || count is <1 or >LessonsPerSection)return false;
-        float length=0;
-        foreach(float d in Drift)length+=d*d;
-        return float.IsFinite(length) && MathF.Sqrt(length)<=Reach+.001f;
+        if(!CanLearn(section))return;
+        Lessons[section]=Lessons.GetValueOrDefault(section)+1;
+        Counts[cell]++;
+        Surprise[cell]+=Math.Clamp(surprise,-Largest,Largest);
+    }
+    internal bool Valid(int cells)
+    {
+        if(Counts==null || Surprise==null || Lessons==null || Counts.Length!=cells || Surprise.Length!=cells)return false;
+        int taken=0,counted=0;
+        foreach(var (section,count) in Lessons){
+            if(section is <1 or >5 || count is <1 or >LessonsPerSection)return false;
+            taken+=count;
+        }
+        for(int i=0;i<cells;i++){
+            if(Counts[i]<0 || Counts[i]>taken || !(Math.Abs(Surprise[i])<=Counts[i]*Largest+.001f))return false;
+            counted+=Counts[i];
+        }
+        return counted==taken;
     }
 }

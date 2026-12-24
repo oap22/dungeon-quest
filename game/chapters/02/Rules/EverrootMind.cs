@@ -14,17 +14,17 @@ internal sealed partial class EverrootMind
     internal const int Withhold=3;
     internal const int States=8,Traits=Habit.Count,Hidden=24,Choices=11;
     const float Heat=.07f;
-    /// <summary>How big one lesson is. The training tool measures other sizes.</summary>
-    internal static float Rate=.015f;
+    /// <summary>Lessons are kept apart for a traveller in the west and in the east half of the room.</summary>
+    internal const int Cells=Choices*2;
     /// <summary>The trained net. Only the training tool replaces it.</summary>
     internal static Mind Base=Mind.Read(States+Traits,Hidden,Choices,Born);
 
-    internal sealed class Move { internal Head Head;internal int Pick;internal float[] Seen,Hidden;internal Vector2 From; }
+    internal sealed class Move { internal Head Head;internal int Pick;internal float[] Seen;internal float Expected;internal int Cell;internal Vector2 From; }
     /// <summary>For the training tool: receives every choice with its result.</summary>
     internal Action<Move,float> Sink;
     /// <summary>For the training tool: how often the tree tries a random choice.</summary>
     internal float Curiosity;
-    /// <summary>For checks and training: remember nothing, or note habits but leave the last layer alone.</summary>
+    /// <summary>For checks and training: remember nothing, or note habits but take no lessons.</summary>
     internal bool Asleep,Fixed;
 
     readonly Visit world;
@@ -40,7 +40,7 @@ internal sealed partial class EverrootMind
         (world,trial)=(visit,river);
         section=visit.Current.Chapter;
         if(!visit.Progress.Grudges.TryGetValue("Everroot",out grudge))
-            visit.Progress.Grudges["Everroot"]=grudge=new(){Drift=new float[Base.LastLayer]};
+            visit.Progress.Grudges["Everroot"]=grudge=Grudge.Fresh(Cells);
         habits=visit.Progress.Habits;
         dice=2166136261;
         Stir(visit.Progress.Deaths);
@@ -51,7 +51,7 @@ internal sealed partial class EverrootMind
         if(!Habit.Valid(journey.Habits))throw new InvalidDataException("Invalid habits");
         if(journey.Grudges==null)throw new InvalidDataException("Invalid memory of a guardian");
         foreach(var (name,one) in journey.Grudges)
-            if(name!="Everroot" || one==null || !one.Valid(Base.LastLayer))throw new InvalidDataException("Invalid memory of a guardian");
+            if(name!="Everroot" || one==null || !one.Valid(Cells))throw new InvalidDataException("Invalid memory of a guardian");
     }
     // The dice take the traveller's own steps, so two fights differ and a replay of one fight does not.
     void Stir(int value){dice=(dice^(uint)value)*16777619;}
@@ -75,14 +75,16 @@ internal sealed partial class EverrootMind
         var hidden=Base.Features(seen);
         int from=first[(int)head],count=first[(int)head+1]-from;
         var weight=new float[count];
+        var guess=new float[count];
+        int Cell(int output)=>output*2+(world.Hero.Feet.X<240?0:1);
         float sum=0,best=float.MinValue;
-        for(int i=0;i<count;i++)if(allowed?.Invoke(i)!=false)best=Math.Max(best,weight[i]=Base.Value(hidden,from+i,grudge.Drift));
-        bool guess=Curiosity>0 && Roll()<Curiosity;
-        for(int i=0;i<count;i++)sum+=weight[i]=allowed?.Invoke(i)==false?0:guess?1:MathF.Exp((weight[i]-best)/Heat);
+        for(int i=0;i<count;i++)if(allowed?.Invoke(i)!=false)best=Math.Max(best,weight[i]=(guess[i]=Base.Value(hidden,from+i))+grudge.Shift(Cell(from+i)));
+        bool wild=Curiosity>0 && Roll()<Curiosity;
+        for(int i=0;i<count;i++)sum+=weight[i]=allowed?.Invoke(i)==false?0:wild?1:MathF.Exp((weight[i]-best)/Heat);
         float roll=Roll()*sum;
         int pick=Array.FindLastIndex(weight,w=>w>0);
         for(int i=0;i<count;i++)if((roll-=weight[i])<0){pick=i;break;}
-        return new(){Head=head,Pick=pick,Seen=seen,Hidden=hidden,From=world.Hero.Feet};
+        return new(){Head=head,Pick=pick,Seen=seen,Expected=guess[pick],Cell=Cell(from+pick),From=world.Hero.Feet};
     }
     /// <summary>The attack is over. Harm is 1 for a blow, 0 for a miss, and -2 for a shot sent back, which holds the mouth open.</summary>
     internal void Result(Move move,float harm,float quick=0,bool guarded=false,bool cut=false)
@@ -91,10 +93,7 @@ internal sealed partial class EverrootMind
         Sink?.Invoke(move,harm);
         // An attack never made teaches nothing.
         if(Asleep || move.Head==Head.Shot && move.Pick==Withhold)return;
-        if(!Fixed && grudge.CanLearn(section)){
-            grudge.Lessons[section]=grudge.Lessons.GetValueOrDefault(section)+1;
-            Base.Learn(move.Hidden,Output(move),harm,grudge.Drift,Rate,grudge.Reach);
-        }
+        if(!Fixed)grudge.Learn(section,move.Cell,harm-move.Expected);
         float side=Math.Clamp((world.Hero.Feet.X-move.From.X)/24,-1,1);
         Note(Habit.Distance,Vector2.Distance(move.From,new(240,77))/80-1);
         switch(move.Head){
@@ -107,4 +106,9 @@ internal sealed partial class EverrootMind
     void Note(int habit,float value)=>Habit.Note(habits,habit,Math.Clamp(value,-1,1));
     /// <summary>The traveller drank with this share of life left.</summary>
     internal void Drank(float share){if(!Asleep)Note(Habit.Heals,share*2-1);}
+}
+
+public sealed partial class Visit
+{
+    partial void ValidateMinds()=>EverrootMind.Validate(Progress);
 }

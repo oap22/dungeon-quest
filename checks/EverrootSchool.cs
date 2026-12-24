@@ -110,17 +110,22 @@ static class EverrootSchool
                 $"fight {n+1}: {all.Sum(b=>(double)b[n].Hits)/all.Sum(b=>(double)b[n].Seconds)*60,5:F2} hits/min, {all.Average(b=>b[n].Seconds):F0} s, kills {all.Average(b=>b[n].Won?1.0:0):P0}")));
         }
         EverrootMind.Base=trained;
-        // How big should one lesson be? The same opponents meet the tree eight times.
+        // How much should the net trust its own guess? The same opponents meet the tree eight times.
         if(Number("QUEST_SWEEP",0)==0)return;
-        float usual=EverrootMind.Rate;
-        foreach(bool stranger in new[]{false,true})foreach(float rate in new[]{0,.015f,.04f,.1f}){
-            EverrootMind.Rate=rate;
+        float usual=Grudge.Trust;
+        var plain=new double[people];
+        foreach(bool stranger in new[]{false,true})foreach(float trust in new[]{0f,2,4,8,16}){
+            // 0 stands for no lessons at all.
+            Grudge.Trust=trust==0?usual:trust;
             var all=new Bout[people][];
-            Parallel.For(0,people,k=>all[k]=Meet(910_000_000+k,8,m=>{},null,stranger));
+            Parallel.For(0,people,k=>all[k]=Meet(930_000_000+k,8,m=>m.Fixed=trust==0,null,stranger));
             var score=all.Select(b=>b.Skip(1).Sum(x=>(double)x.Hits)/b.Skip(1).Sum(x=>(double)x.Seconds)*60).ToArray();
-            double mean=score.Average(),error=Math.Sqrt(score.Average(x=>(x-mean)*(x-mean))/people);
-            Console.WriteLine($"{(stranger?"strangers":"known kind"),-10} lesson {rate,-5}"+string.Join(" ",Enumerable.Range(0,8).Select(n=>$"{all.Sum(b=>(double)b[n].Hits)/all.Sum(b=>(double)b[n].Seconds)*60,6:F2}"))+$"   per opponent {mean:F2} +- {error:F2}");
+            // The same opponent with and without lessons, so the luck of the opponent drops out.
+            if(trust==0)plain=score;
+            var gain=score.Zip(plain,(a,b)=>a-b).ToArray();
+            double mean=gain.Average(),error=Math.Sqrt(gain.Average(x=>(x-mean)*(x-mean))/people);
+            Console.WriteLine($"{(stranger?"strangers":"known kind"),-10} {(trust==0?"no lessons":"trust "+trust),-10}"+string.Join(" ",Enumerable.Range(0,8).Select(n=>$"{all.Sum(b=>(double)b[n].Hits)/all.Sum(b=>(double)b[n].Seconds)*60,6:F2}"))+$"   per opponent {score.Average():F2}, gain {mean:F2} +- {error:F2}");
         }
-        EverrootMind.Rate=usual;
+        Grudge.Trust=usual;
     }
 }

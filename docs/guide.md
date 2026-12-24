@@ -25,6 +25,10 @@ In the Journal, click a row or press Enter or A to open it. Scroll with the mous
 
 Save between scenes. Load Game offers three manual saves, quicksave, area checkpoints and autosave. New Game replaces the autosave after arrival and replaces each checkpoint when you enter its area. The first write over an original Chapter One slot keeps a .v1.bak copy alongside it. Older builds cannot load campaign v2 saves. Practice saves are separate.
 
+## Playtest the Everroot
+
+Run `./Playtest.command` to fight the Everroot again and again. It remembers you between fights. Add `late` for the harder fight or `fresh` to make it forget. Your story saves are not touched. Notes on each fight are in `.local/playtest/fights.txt`.
+
 ## Developer checks
 
 ### Build a cumulative Mac playable

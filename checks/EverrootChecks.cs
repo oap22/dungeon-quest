@@ -17,6 +17,17 @@ static class EverrootChecks
         v.Hero.ChangeHealth(9);
         return v;
     }
+    /// <summary>The save that Playtest.command starts from: a sword, a shield and one potion at the Everroot's door.</summary>
+    internal static void WriteStart(string file)
+    {
+        var state=JsonNode.Parse(Crown("sword",false).Save());
+        // The potion was bought with one of the three coins.
+        state["Coins"]=2;state["Potion"]=true;
+        state["Items"][Array.FindIndex(state["Items"].AsArray().ToArray(),item=>item==null)]="potion";
+        string save=state.ToJsonString();
+        Visit.Resume(save);
+        System.IO.File.WriteAllText(file,save);
+    }
     static (float Seconds,float Lost,int Deepest) Fight(string weapon,bool late,Action<Visit,RiverTrial> player)
     {
         var v=Crown(weapon,late);
@@ -44,20 +55,22 @@ static class EverrootChecks
         for(int i=0;i<Grudge.LessonsPerSection*2;i++)mind.Result(mind.Choose(EverrootMind.Head.Grasp),i%2);
         var grudge=v.Progress.Grudges["Everroot"];
         Require(grudge.Lessons[v.Current.Chapter]==Grudge.LessonsPerSection,"the cap on lessons");
-        Require(grudge.Drift.Any(d=>d!=0) && Math.Sqrt(grudge.Drift.Sum(d=>d*d))<=Grudge.ReachPerSection+.001f,"the cap on drift");
-        var full=(float[])grudge.Drift.Clone();
+        var shifts=Enumerable.Range(0,EverrootMind.Cells).Select(grudge.Shift).ToArray();
+        Require(shifts.Any(s=>s!=0) && shifts.All(s=>Math.Abs(s)<=Grudge.ReachPerSection),"the cap on reach");
+        var full=(float[])grudge.Surprise.Clone();
         mind.Result(mind.Choose(EverrootMind.Head.Grasp),0);
-        Require(grudge.Drift.SequenceEqual(full),"a full chapter teaches nothing more");
+        Require(grudge.Surprise.SequenceEqual(full),"a full chapter teaches nothing more");
         Require(EverrootMind.Base.Weights.SequenceEqual(trained),"play never changes the trained net");
         string save=v.Save();
         var again=Visit.Resume(save);
-        Require(again.Progress.Grudges["Everroot"].Drift.SequenceEqual(grudge.Drift) && again.Progress.Habits.SequenceEqual(v.Progress.Habits),"memory survives a save");
+        Require(again.Progress.Grudges["Everroot"].Surprise.SequenceEqual(grudge.Surprise) && again.Progress.Habits.SequenceEqual(v.Progress.Habits),"memory survives a save");
         var old=JsonNode.Parse(save).AsObject();
         old["Progress"].AsObject().Remove("Grudges");old["Progress"].AsObject().Remove("Habits");
         Visit.Resume(old.ToJsonString());
-        foreach(string forged in new[]{"Drift","Habits","Lessons"}){
+        foreach(string forged in new[]{"Surprise","Counts","Habits","Lessons"}){
             var bad=JsonNode.Parse(save);
-            if(forged=="Drift")bad["Progress"]["Grudges"]["Everroot"]["Drift"][0]=9;
+            if(forged=="Surprise")bad["Progress"]["Grudges"]["Everroot"]["Surprise"][0]=999;
+            if(forged=="Counts")bad["Progress"]["Grudges"]["Everroot"]["Counts"][0]=99;
             if(forged=="Habits")bad["Progress"]["Habits"][0]=9;
             if(forged=="Lessons")bad["Progress"]["Grudges"]["Everroot"]["Lessons"]["2"]=9999;
             bool refused=false;
