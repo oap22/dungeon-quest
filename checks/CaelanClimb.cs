@@ -43,9 +43,11 @@ static class CaelanClimb
             Brain net=file==""?new Dense(new Mind(plan.Inputs,8,plan.Outputs)):Read(file);
             Console.WriteLine(file==""?"blank net":file);
             var old=new System.Collections.Generic.Dictionary<(float,bool),(double[] Wins,double Pace,double[] Pulls)>();
+            // A habit gives one answer to one question for ever, and the net answers the rest.
+            var habits=plan.Heads.SelectMany((h,head)=>Enumerable.Range(0,h.Answers).Select(a=>($"habit {h.Name} {a}",(Brain)new Without(net,Enumerable.Range(plan.First(head),h.Answers).Where(o=>o!=plan.First(head)+a).ToArray()))));
             foreach(var (name,brain) in new (string,Brain)[]{("before: never turns",new Without(net,again+1,again+2)),("turns, his choice",net),
-                ("always cuts near",new Without(net,again,again+2)),("always cuts far",new Without(net,again,again+1))}){
-                // QUEST_ROWS picks some of these rows, such as before,step.
+                ("always cuts near",new Without(net,again,again+2)),("always cuts far",new Without(net,again,again+1))}.Concat(Environment.GetEnvironmentVariable("QUEST_ROWS")?.Contains("habit")==true?habits:[])){
+                // QUEST_ROWS picks some of these rows, such as before,near. The habits are many, so they run only when asked for: choice,habit.
                 if(Environment.GetEnvironmentVariable("QUEST_ROWS") is {Length:>0} only && !only.Split(',').Any(name.Contains))continue;
                 foreach(float skill in Environment.GetEnvironmentVariable("QUEST_SKILL")=="100-100"?new[]{1f}:new[]{0f,1f}){
                     var all=new BossSchool.Bout[people][];
@@ -58,6 +60,7 @@ static class CaelanClimb
                     });
                     // Players who stop at some moment lose most fights to any boss, so they have a line of their own.
                     foreach(bool stops in new[]{false,true}){
+                        if(stops && skill>=1)continue; // A fully skilled player never stops.
                         var rows=Enumerable.Range(0,people).Where(k=>new BossSpar(first+k,skill:skill).Stops==stops).ToArray();
                         // One player's four fights belong together, so the error comes from the players.
                         var wins=rows.Select(k=>all[k].Average(x=>x.Won?100.0:0)).ToArray();
