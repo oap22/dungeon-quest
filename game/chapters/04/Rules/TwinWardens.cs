@@ -36,6 +36,8 @@ internal sealed class TwinWardens(Visit visit):Bout(visit,"gardens")
     bool Bare(int i)=>i==Lyra || Alone==Aldric || State==Do.Crash || State==Do.Rest && Who==Aldric;
     internal override bool Hurtable=>State!=Do.Cross;
     internal override bool Open=>State==Do.Crash || State==Do.Rest && Who==Front;
+    // Only Lyra is quick. Aldric carries the great shield.
+    private protected override bool Nimble=>Front==Lyra;
     internal override bool Lantern=>false;
     internal override bool Allows(Visit.Hall next)=>true;
     internal override bool Movable(Foe foe)=>false;
@@ -62,13 +64,13 @@ internal sealed class TwinWardens(Visit visit):Bout(visit,"gardens")
         bool over=T>=Lasts;
         var him=Battle.Foes[Aldric];
         for(int i=0;i<2;i++)if(i!=Front)Battle.Foes[i].Flash=Math.Max(0,Battle.Foes[i].Flash-dt);
-        if(Front!=Aldric && him.Life>0 && Bare(Aldric))Strike(him,1,0);
+        if(Front!=Aldric && him.Life>0 && (Bare(Aldric) || him.Pierced && Hurtable))Strike(him,1,0);
         Walks[0]=Walks[1]=false;
         for(int i=0;i<2;i++)if(Alone<0 && Battle.Foes[i].Life<=0){Down(i);return;}
         switch(State){
             case Do.Stand:
                 Stations(dt);
-                if(over && Quiet && Sees)Decide();
+                if(Moment(over && Quiet && Sees,dt))Decide();
                 break;
             case Do.Run:case Do.Lunge:Dash(hero);break;
             case Do.Swung:if(over){Note(hero);Enter(Do.Rest,2.1f);}break;
@@ -97,7 +99,7 @@ internal sealed class TwinWardens(Visit visit):Bout(visit,"gardens")
     {
         for(int i=0;i<2;i++)if(Battle.Foes[i].Life>0)Turn(i,Target);
         // They stand still before a blow, so the traveller can see the line between them.
-        if(!Sees || T>Lasts*.8f)return;
+        if(!Sees || Stepping || T>Lasts*.8f)return;
         if(Alone>=0){
             var gap=Target-At;float far=gap.Length();
             if(far>96)Step(Alone,Target,Alone==Lyra?64:44,dt);else if(far<58)Step(Alone,At-gap,40,dt);

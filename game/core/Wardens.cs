@@ -22,6 +22,7 @@ public partial class Room
         if(foe!=null && foe!=visit.Hero.Fight.Foes[0])name=name switch{"Rat King"=>"Rat","Khepra"=>"Scorpion","Astraea"=>"Spider",_=>name};
         if(foe==null){Pedestal(name,pose,side,x,y,0,flash);return;}
         if(visit.Challenge is SecretTrial && !thrust)pose=Pose.At(clock+x*.01f,foe.Attack>SecretTrial.Impact?Math.Clamp((SecretTrial.Windup-foe.Attack)/(SecretTrial.Windup-SecretTrial.Impact),.05f,1):0,0);
+        if(name=="Rat" && visit.Challenge is SecretTrial {Bow:>.05f} court){name="Rat Bow";pose=new(court.Bow>.8f?0:pose.Frame&7,Math.Clamp((int)MathF.Ceiling(court.Bow*3),1,3));}
         Beast(name,foe,pose,side,name=="Lantern Wisp"?6:name=="Pale Wing"?14:0,visit.Challenge is SecretTrial);
     }
     static string Warden(string hue,bool crown)

@@ -34,7 +34,7 @@ sealed class Outfit
     static Act Acting(StreetRun run, string weapon)
     {
         if (weapon == "") return Act.Carry;
-        if (run.SwingTime > 0) return new(Act.Kind.Swing, run.SwingProgress);
+        if (run.SwingTime > 0) return new(Act.Kind.Swing, run.SwingProgress, run.Thrusts(weapon));
         if (run.SpecialKind != weapon) return Act.Carry;
         if (run.SpecialCharging) return new(Act.Kind.Charge, run.SpecialProgress);
         return run.SpecialTime > 0 ? new(Act.Kind.Release, run.SpecialProgress) : Act.Carry;
@@ -571,11 +571,16 @@ sealed class Outfit
         if (WeaponRig.Points(worn.Weapon, act))
         {
             if (worn.Weapon == "rapier" && !swing) return; // The guard holds still.
-            // Two streaks run beside a thrust while it is out.
+            // Two streaks run beside a thrust while it is out. The third swing of the sword leaves a long bright line.
             float fade = 1 - Mathf.Clamp((act.T - from) / (swing ? .32f : .3f), 0, 1);
             var now = WeaponRig.Sample(worn.Weapon, d, act, running, phase, posture);
             var beside = new Vector2(-now.Axis.Y, now.Axis.X).Normalized();
-            for (int k = -1; k <= 1; k += 2) for (float r = tip - 4 - 20 * fade; r < tip - 2 && fade > .1f; r += .6f)
+            if (act.Third) for (float r = tip - 6; r < tip + 17 * fade && fade > .08f; r += .5f)
+                {
+                    var p = now.Along(r);
+                    for (int k = -1; k <= 1; k++) put(Mathf.RoundToInt(p.X + beside.X * k), Mathf.RoundToInt(p.Y + beside.Y * k), p.Z < -1, k == 0 ? "ffffff" : edge, (k == 0 ? 1 : .6f) * Math.Min(1, fade * 1.6f));
+                }
+            for (int k = -1; k <= 1; k += 2) for (float r = tip - 4 - (act.Third ? 34 : 20) * fade; r < tip - 2 && fade > .1f; r += .6f)
                 {
                     var p = now.Along(r);
                     put(Mathf.RoundToInt(p.X + beside.X * 5 * k), Mathf.RoundToInt(p.Y + beside.Y * 5 * k), p.Z < -1, edge, .9f * fade);

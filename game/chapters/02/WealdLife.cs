@@ -133,7 +133,7 @@ public partial class Room
         }
         // A sleeper lies quite still. A watcher sits and does not blink.
         float beat=one.Asleep || one.Watcher && foe.Attack<=0?0:clock+foe.Enemy.X*.01f;
-        Beast(body,foe,Pose.At(beat,ready,hit,Math.Clamp(visit.Fallen-2,0,2)),side);
+        Beast(body,foe,Pose.At(beat,ready,hit,Math.Clamp(visit.Fallen-2,0,2)),side,Hop(one.Poise));
         int crown=y-Model(body,new(0),side).Crown;
         if(one.Daze>0){Stunned(x,crown-4);return;}
         // The words are almost right.

@@ -435,6 +435,12 @@ public partial class Room
         var row=new List<(float Y,Action Draw)>{(visit.Feet.Y,()=>{
             frame.Glow(hx,hy-8,58,40,Canvas.Ink("ffc27a"),.24f);
             DrawEquipped(hx,hy);
+            if(deep.OwnFace<=0)return;
+            // The needle went into the face of the likeness, and nothing came off. The traveller feels for their own.
+            int way=visit.Hero.Facing is 3 or 4 or 5?-1:1;
+            float up=Math.Clamp(Math.Min(Below.FaceSeconds-deep.OwnFace,deep.OwnFace)*6,0,1);
+            int fx=hx+way*(int)(9-5*up),fy=hy-23-(int)(12*up);
+            Stroke(hx+way*7,hy-24,fx,fy+2,4,"171320");Stroke(hx+way*7,hy-24,fx,fy+2,2,"8a4a3c");HeldArt.Fist(new(fx,fy),(x,y,hex)=>Box(x,y,1,1,hex));
         })};
         if(give)for(int i=0;i<Below.Count;i++){int k=i;row.Add((Below.Station(k).Y,()=>Statue(deep,k)));}
         if(deep.YouStands || deep.Now==Below.Part.Asleep)row.Add((deep.You.Enemy.Y,()=>Likeness(deep)));

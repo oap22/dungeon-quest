@@ -126,6 +126,13 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
     public Vector2 Post
     {
         get{
+            if(Part==2 && Now==Turn.Squeeze && Next!=null){
+                // The star runs to the side that closes, so a good player waits in front of it.
+                Span<float> shut=stackalloc float[4];
+                shut[Side]=1;
+                var at=HeartRing.At(middles[Side],shut);
+                return at+Vector2.Normalize(new Vector2(240,172)-at)*44;
+            }
             if(Part<3)return new(240,178);
             if(!Sparks && Now!=Turn.Freeze)return new(240,196);
             // Behind the nearest anvil that is not in front of his teeth.
@@ -133,6 +140,31 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
             return HeartRing.Anvils.Where(a=>Vector2.Distance(a,mouth)>80).Select(a=>a+new Vector2(0,3)+Vector2.Normalize(a-mouth)*27)
                 .MinBy(p=>Vector2.DistanceSquared(p,World.Hero.Feet));
         }
+    }
+    /// <summary>The way to a place, or to the side of an anvil that stands between.</summary>
+    public Vector2 Path(Vector2 from,Vector2 to)
+    {
+        if(Now==Turn.Dive && Time<=0 && Target==to){
+            // He is a wall that slides. Run along him to the ground beside the star, a little ahead of it.
+            var run=Vector2.Normalize(To-From);
+            var across=new Vector2(-run.Y,run.X);
+            float side=Vector2.Dot(from-From,across)<0?-1:1;
+            var beside=to+run*4+across*side*(HeartRing.Body+.5f);
+            if(MathF.Abs(Vector2.Dot(from-to,run))>6 && Floor(beside)==beside)to=beside;
+        }
+        foreach(var anvil in HeartRing.Anvils){
+            // Seen in the measure of the anvil, its foot is a circle of size 1.
+            var foot=anvil+new Vector2(0,2);
+            Vector2 a=(from-foot)/AnvilSize,b=(to-foot)/AnvilSize,line=b-a;
+            // Whoever wants the anvil itself walks up to it.
+            if(line.LengthSquared()<.0001f || b.Length()<1.1f)continue;
+            var near=a+line*Math.Clamp(-Vector2.Dot(a,line)/line.LengthSquared(),0,1);
+            if(near.Length()>=1.04f)continue;
+            var side=Vector2.Normalize(new Vector2(-line.Y,line.X));
+            if(Vector2.Dot(side,near)<0)side=-side;
+            return foot+side*2*AnvilSize;
+        }
+        return to;
     }
     public IEnumerable<Threat> Threats()
     {
@@ -144,12 +176,13 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
     }
 
     // ---- The floor
+    static readonly Vector2 AnvilSize=new(21,15);
     /// <summary>Nobody walks into the sky below the heart, or through an anvil.</summary>
     internal static Vector2 Floor(Vector2 p)
     {
         p=Visit.FloorPoint(p);
         foreach(var anvil in HeartRing.Anvils){
-            var size=new Vector2(21,15);
+            var size=AnvilSize;
             var d=(p-anvil-new Vector2(0,2))/size;
             if(d.LengthSquared()>=1)continue;
             p=anvil+new Vector2(0,2)+(d.LengthSquared()<.0001f?Vector2.UnitY:Vector2.Normalize(d))*1.002f*size;

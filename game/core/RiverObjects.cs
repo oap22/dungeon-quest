@@ -36,6 +36,8 @@ public partial class Room
         frame.Glow(240,y,24,22,Canvas.Ink("ffe2a0"),.3f);
         string icon=visit.Chamber.Gear!="" && find.Kind!=Visit.FindKind.Boon?visit.Chamber.Gear:find.Icon;
         ItemIcons.Draw(frame,icon,240,y);
+        // The king left in a hurry. His piece of cheese is still on the point.
+        if(icon=="rapier"){Box(246,y-13,9,7,"241c2b");for(int i=0;i<5;i++)Box(247,y-12+i,3+i,1,i==0?"fff4b4":"fbd766");Box(248,y-9,2,1,"c47a24");Box(251,y-8,1,1,"c47a24");}
     }
 
     void Flames(int x,int y,int width,int height)

@@ -70,13 +70,15 @@ Every weapon supports upgrades through the finale. One weapon, one outfit and on
 | Executioner’s Crescent | 2 | Golden Executioner | Very wide axe arc, charged spin and long recovery |
 | Winter’s Edge | 2 | Eirik | Heavy alternating diagonal swings, charged frost wave slows susceptible targets |
 | Lyra’s Saber | 1 | Twin Wardens | Fast narrow low-damage strikes and charged lunge |
-| Rat King’s Rapier | 1 | Forgotten Burrow | Fast precise thrusts. Riposte counters melee with a perfectly timed attack |
+| Rat King’s Rapier | 1 | Forgotten Burrow | Fast precise thrusts. Hold it up to answer a blow: the answer is as big as the blow, from 2 to 4. No answer to a grab. Waiting for nothing leaves you open. Rats bow to it until you hit one |
+| King’s Needle | 1 | Lost ballroom, in the wall after the fight | Long and very narrow. Double damage before a foe begins its attack, and a clean hit takes a mask off. A wound makes the hand shake for three seconds. A miss leaves you open |
+| Warrior Sword | 1 | Oswin, for the rusty pair | Cut, cut, thrust. The thrust does half as much again and goes one step forward. Foes learn to step back from it |
 | Thornlash | 1 | Court of Thorns | Long low-damage sweeps. Entangle restrains or pulls small enemies and reaches fragile objects across gaps |
 | Furnace Maul | 2 | Crucible | Slow heavy overhead. Overheat banks heat on hits and releases a circular fiery blast |
 | Corsair’s Fang | 1 | Blackwake | Alternating curved cuts. Phantom Step dashes through an enemy with a slash and cooldown. Respect walls |
 | Sting of Khepra | 1 | Scorpion God’s Den | Very short, fast stabs. Consecutive hits build capped poison, including on bosses |
 | Starfall | 2 | Crystal Abyss | Hold to draw with slower movement, release to fire regenerating magical arrows. Charged Prismatic Arrow splits on impact |
-| Dawnbringer | 1 | Forgotten Armory | Balanced three-hit sequence. Radiant Edge builds on clean hits, resets on damage and releases a travelling crescent. Full charge glows like the blessing |
+| Dawnbringer | 1 | Forgotten Armory | Each hit saves one light, up to three. The special lets them all out, and for one second it shows whoever hides nearby. A wound puts the light out. Light also works on a quiet street |
 
 Buckler and oak shield follow the original damage fractions. Sunmirror redirects continuous beams and reveals illusions, with less physical protection than oak. Warden’s Greatshield gives strong frontal defense and knockback resistance at lower guard speed. Caelan’s armor is balanced and optional. Keep the traveller’s chosen appearance through the ending.
 

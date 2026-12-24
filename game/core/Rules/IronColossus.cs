@@ -47,7 +47,7 @@ internal sealed class IronColossus(Visit visit):Bout(visit,"crucible")
         if(State is not (Do.Look or Do.Open or Do.Blink))Eye+=(Target-Eye)*Math.Min(1,dt*3);
         switch(State){
             case Do.Wake:case Do.Lose:if(over)Enter(Do.Wait,.3f);break;
-            case Do.Wait:if(over && Quiet && Sees)Decide(hero);break;
+            case Do.Wait:if(Moment(over && Quiet && Sees,dt))Decide(hero);break;
             case Do.Open:if(over){Enter(Do.Look,Angry?2.6f:2.1f);burned=Eye;}break;
             case Do.Look:
                 var gap=Target-Eye;

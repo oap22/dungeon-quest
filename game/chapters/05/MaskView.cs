@@ -29,6 +29,13 @@ public partial class Room
     }
     partial void FifthBody(Fiend one,Horde horde,ref bool drawn)
     {
+        if(one is HalfForgotten && visit.Hero.Shows(one.Body.Enemy)){
+            // The light remembers their colors.
+            drawn=true;
+            frame.Glow((int)one.Body.Enemy.X-cx,(int)one.Body.Enemy.Y-cy-20,34,34,Canvas.Ink("ffe178"),.35f*DawnLeft);
+            Beast(one.Art.Replace("Unwritten","Written"),one.Body,HordePose(one),one.Aim.X>=0?1:-1,one.Lift);
+            return;
+        }
         if(one is not BehindPaper wall)return;
         drawn=true;
         int side=wall.Aim.X>=0?1:-1;
@@ -49,11 +56,25 @@ public partial class Room
     /// <summary>A guard without its mask sits down and waits. Nobody is in there.</summary>
     partial void FifthRest(Fiend one)
     {
-        if(one is not MaskedGuard)return;
+        if(one is not MaskedGuard guard)return;
         var kind=Bestiary.All["King's Guard"];
-        int x=(int)one.Body.Enemy.X-cx,y=(int)one.Body.Enemy.Y-cy,sunk=15;
+        int x=(int)one.Body.Enemy.X-cx,y=(int)one.Body.Enemy.Y-cy,sunk=(int)(15*Math.Clamp((guard.Sits-MaskedGuard.TouchSeconds)*3,0,1));
+        if(!one.Body.Sat)sunk=15;
         frame.Contact(x,y,15,5,.5f);
         frame.BlendRect(Model("King's Guard",new(0,1),one.Aim.X>=0?1:-1).Body,new(0,0,kind.Width,kind.Foot-sunk),new(x-kind.Width/2,y-kind.Foot+sunk));
+        if(sunk<15){
+            // Both hands go up to the place where the mask was.
+            float up=Math.Clamp(guard.Sits*3,0,1);
+            foreach(int way in new[]{-1,1}){
+                int hx=x+way*(int)(11-7*up),hy=y-22-(int)(17*up);
+                Stroke(x+way*9,y-26,hx,hy,4,"150e28");Stroke(x+way*9,y-26,hx,hy,2,"533a86");Oval(hx,hy,3,3,"150e28");Oval(hx,hy,2,2,"dcd2c2");
+            }
+        }
+        if(one.Body.Sat && sunk>7){Stroke(x-24,y+7,x-3,y+9,3,"140f1e");Stroke(x-24,y+7,x-3,y+9,1,"d6e6e2");Box(x-8,y+6,2,6,"e0a451");}
+        if(guard.Broken){
+            foreach(var (a,b,w) in new[]{(8,6,4),(15,3,5),(20,8,3),(13,9,3)}){Box(x+a-1,y+b-1,w+2,4,"5a4a55");Box(x+a,y+b-1,w,2,"f6f0e0");}
+            return;
+        }
         // The mask lies in front of it.
         Oval(x+14,y+5,5,3,"7a6a70");Oval(x+14,y+4,5,3,"f6f0e0");Box(x+11,y+3,2,1,"120b1c");Box(x+16,y+3,2,1,"120b1c");
     }

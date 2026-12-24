@@ -20,6 +20,8 @@ internal sealed class Wild(string kind,Foe body)
     /// <summary>A rootling that stands up copies the traveller.</summary>
     internal Mimic Copy;
     internal Wit Wit;
+    /// <summary>When it strikes and when it steps away. A rootling copies the traveller instead, and a watcher does neither.</summary>
+    internal Poise Poise;
     internal Wit.Choice Pick;
     /// <summary>Seconds that a late strike still holds its warning.</summary>
     internal float Hold;
@@ -72,6 +74,8 @@ internal sealed class Wilds
         Pack=pack.ToArray();
         foreach(var one in Pack)one.Wit=one.Kind=="Rootling"?new(world,one.Kind,Wit.At,Wit.West,Wit.East):new(world,one.Kind);
         if(Pack.Count(w=>w.Kind=="Briarwolf")>1)Pack.Last(w=>w.Kind=="Briarwolf").Watcher=true;
+        // A sleeper and a log have no feet for a quick step. They only choose the moment.
+        foreach(var one in Pack)if(one.Kind!="Rootling" && !one.Watcher)one.Poise=new(world,one.Kind,one.Kind is "Briarwolf" or "Archer",step);
         battle.Unnoticed=foe=>Array.Exists(Pack,w=>w.Body==foe && w.Asleep);
         hearts=world.Hero.Hearts;
     }
@@ -113,27 +117,32 @@ internal sealed class Wilds
             var f=one.Body;
             f.Below=one.Buried || f.Walked;
             f.Flash=Math.Max(0,f.Flash-dt);
-            f.SlowTime=Math.Max(0,f.SlowTime-dt);
             float whole=f.Life;
             if(f.Life>0 && !one.Buried)blade(f);
+            one.Poise?.Look(f.Life,one.MaxLife,dt);
             if(f.Life<whole){
                 one.Asleep=false;
                 if(!begun){begun=true;world.Learn(Habit.Waits,-1);}
             }
             if(f.Life<=0){
                 if(!one.Fell && one.Kind=="Sporecap" && !f.Walked)Clouds.Add(new(f.Enemy,DeathCloud,2));
-                if(!one.Fell && one.Pick!=null)one.Wit.Result(one.Pick,0);
+                // A death in the ice teaches nothing.
+                if(!one.Fell && one.Pick!=null && !f.Dreamless && f.Frozen<=0)one.Wit.Result(one.Pick,0);
                 one.Fell=true;
                 if(f.Walked)one.Aim=f.Away;
                 continue;
             }
-            if(one.Daze>0){one.Daze-=dt;f.Attack=0;continue;}
-            if(battle.Unseen && f.Attack<=0)continue;
-            float pace=dt*(f.SlowTime>0?.5f:1);
+            if(one.Daze>0 || f.Frozen>0 || battle.Unseen && f.Attack<=0){
+                if(one.Daze>0){one.Daze-=dt;f.Attack=0;}
+                // A copy that stood still doesn't catch up on the steps that it missed.
+                one.Copy?.Wake(hero.Feet);
+                continue;
+            }
+            float pace=battle.Pace(f,dt);
             one.Rest=Math.Max(0,one.Rest-pace);
             switch(one.Kind){
                 case "Briarwolf":Prowl(one,hero,gear,pace);break;
-                case "Rootling":Burrow(one,hero,gear,pace);break;
+                case "Rootling":Burrow(one,hero,gear,pace,dt);break;
                 case "Sporecap":Creep(one,hero,pace,drank);break;
                 default:Draw(one,hero,pace);break;
             }
@@ -154,12 +163,18 @@ internal sealed class Wilds
         breath=choking?breath+dt:Math.Max(0,breath-dt*2);
         if(breath>.5f && battle.Impact<=0){
             var from=Clouds.Where(c=>c.Harmful).MinBy(c=>Vector2.DistanceSquared(c.At,hero.Feet));
-            if(from!=null){from.Hurt=true;battle.ResolveHit(hero,gear,Unit(from.At-hero.Feet),Encounter.AttackKind.Melee,.5f);}
+            if(from!=null){from.Hurt=true;float had=hero.Hearts;battle.ResolveHit(hero,gear,Unit(from.At-hero.Feet),Encounter.AttackKind.Melee,.5f);if(hero.Hearts<had)from.From?.Poise?.Hit();}
             breath=0;
         }
     }
-    void Bite(Wild one,StreetRun hero,Inventory gear)=>
+    void Bite(Wild one,StreetRun hero,Inventory gear)
+    {
+        float had=hero.Hearts;
         battle.ResolveHit(hero,gear,Unit(one.Body.Enemy-hero.Feet),Encounter.AttackKind.Melee,.5f);
+        if(hero.Hearts<had)one.Poise?.Hit();
+    }
+    /// <summary>It may strike now. Does it?</summary>
+    bool Moment(Wild one,bool can,float dt)=>one.Poise.Between(one.Body,can,one.Body.Life/one.MaxLife,dt) && battle.Starts(one.Body);
     void Walk(Wild one,Vector2 way,float far)=>one.Body.Enemy=step(one.Body.Enemy,one.Body.Enemy+way*far);
 
     /// <summary>Begin an attack: choose how, and note what the traveller shows.</summary>
@@ -200,6 +215,13 @@ internal sealed class Wilds
             one.Aim=Unit(gap);
             int turn=Array.IndexOf(Pack,one)%2==0?1:-1;
             var side=new Vector2(one.Aim.Y,-one.Aim.X)*turn;
+            bool seen=sight(f.Enemy,hero.Feet);
+            if(!one.Watcher){
+                if(Moment(one,one.Rest<=0 && far<104 && seen && !Taken(one),dt)){Begin(one,hero);return;}
+                if(one.Poise.Stepping>0)return;
+            }
+            // Nobody circles behind a wall. It comes around first.
+            if(!seen){Walk(one,steer(f.Enemy,hero.Feet),dt*(one.Watcher?50:66));return;}
             if(one.Watcher){
                 // It sits at the edge of the fight. Alone, it lets you come.
                 bool last=!Array.Exists(Pack,w=>w!=one && w.Kind==one.Kind && w.Body.Life>0);
@@ -207,7 +229,6 @@ internal sealed class Wilds
                 else if(!last && far>140)Walk(one,steer(f.Enemy,hero.Feet),dt*50);
                 return;
             }
-            if(one.Rest<=0 && far<104 && !Taken(one) && sight(f.Enemy,hero.Feet) && battle.Starts(f)){Begin(one,hero);return;}
             float shift=-14*world.HabitOf(Habit.Distance);
             var way=far>92+shift?steer(f.Enemy,hero.Feet):far<62+shift?-one.Aim:Vector2.Zero;
             Walk(one,Unit(way+side*(far>120?.35f:.9f)),dt*66);
@@ -226,12 +247,12 @@ internal sealed class Wilds
     }
 
     // A rootling tunnels to the hero's feet and knocks. Then it stands up as a late copy of the traveller.
-    void Burrow(Wild one,StreetRun hero,Inventory gear,float dt)
+    void Burrow(Wild one,StreetRun hero,Inventory gear,float dt,float clock)
     {
         var f=one.Body;
         if(one.Copy!=null){
             bool free=!Array.Exists(Pack,w=>w!=one && w.Body.Life>0 && w.Copy?.Warning==true);
-            one.Copy.Tick(battle,hero,gear,dt,()=>{
+            one.Copy.Tick(battle,hero,gear,clock,()=>{
                 one.Pick=one.Wit.Choose(f,f.Life/one.MaxLife);
                 return one.Pick.Output==Wit.West?-1:one.Pick.Output==Wit.East?1:0;
             },free);
@@ -260,7 +281,7 @@ internal sealed class Wilds
             // It has climbed out. Give the traveller a moment to see who stands there.
             one.Above-=dt;
             if(one.Above>0)return;
-            one.Copy=new(f,(from,to)=>step(from,to));
+            one.Copy=new(f,step,steer,sight);
             one.Copy.Wake(hero.Feet);
             return;
         }
@@ -288,7 +309,7 @@ internal sealed class Wilds
             float old=Count(one,dt);
             if(old>Strike && f.Attack<=Strike)Clouds.Add(new(step(f.Enemy,f.Enemy+Drift(one)),PuffCloud,2.4f,one));
             if(f.Attack<=0)one.Rest=1.1f;
-        }else if((far<50 || hears) && one.Rest<=0 && !Taken(one) && battle.Starts(f))Begin(one,hero);
+        }else if(Moment(one,(far<50 || hears) && one.Rest<=0 && !Taken(one),dt))Begin(one,hero);
         else if(far is <170 and >30)Walk(one,steer(f.Enemy,hero.Feet),dt*30);
     }
     /// <summary>Dust that is let out to one side lands a step away from the sleeper.</summary>
@@ -305,15 +326,17 @@ internal sealed class Wilds
         bool archer=one.Kind=="Archer";
         if(f.Attack<=0){
             one.Aim=Unit(gap);
-            if(far<(archer?230:178) && one.Rest<=0 && battle.Shot==null && shooter==null && !Taken(one) && sight(f.Enemy,hero.Feet) && battle.Starts(f)){
+            if(Moment(one,far<(archer?230:178) && one.Rest<=0 && battle.Shot==null && shooter==null && !Taken(one) && sight(f.Enemy,hero.Feet),dt)){
                 Begin(one,hero);
                 // An archer that waits holds its arrow until the shield goes down, but not forever.
                 if(one.Pick.Late && archer)one.Hold=1.9f;
                 return;
             }
+            if(one.Poise.Stepping>0)return;
             int turn=Array.IndexOf(Pack,one)%2==0?1:-1;
             var side=new Vector2(one.Aim.Y,-one.Aim.X)*turn;
-            if(archer){
+            if(archer && !sight(f.Enemy,hero.Feet))Walk(one,steer(f.Enemy,hero.Feet),dt*42);
+            else if(archer){
                 var way=far<88?-one.Aim:far>170?steer(f.Enemy,hero.Feet):Vector2.Zero;
                 Walk(one,Unit(way+side*.6f),dt*42);
             }else if(world.HabitOf(Habit.Guards)>.3f && one.Rest>.2f)Walk(one,side,dt*70); // It hops away from a shot that comes back.
@@ -339,6 +362,7 @@ internal sealed class Wilds
             return;
         }
         bool hit=!returned && hero.Hearts<hearts-.01f;
+        if(hit)shooter.Poise?.Hit();
         shooter.Wit.Result(loosed,hit?1:returned?-2:0,returned || guarded);
         world.Learn(Habit.Guards,returned || guarded?1:-1);
         if(!hit && !returned && !guarded)world.Learn(Habit.DodgeSide,Vector2.Dot(hero.Feet-shooter.Target,Wit.Across(shooter.Aim))/24);
@@ -367,10 +391,8 @@ internal sealed class WealdBand:RoadBand
     internal WealdBand(Visit visit,params (string Kind,int X,int Y,float Life)[] pack)
     {
         var wild=pack.Select(p=>new Wild(p.Kind,new Foe{Enemy=new(p.X,p.Y),Life=p.Life})).ToArray();
-        Vector2 Step(Vector2 from,Vector2 to)=>visit.Current.Open(to)?to:visit.Current.Open(new(to.X,from.Y))?new(to.X,from.Y):
-            visit.Current.Open(new(from.X,to.Y))?new(from.X,to.Y):from;
         Battle=new Encounter{Boundary=visit.RoadPoint,Foes=wild.Select(w=>w.Body).ToArray()};
-        Wilds=new(visit,Battle,wild,Step,(from,goal)=>Wilds.Unit(goal-from),(_,_)=>true,
+        Wilds=new(visit,Battle,wild,visit.RoadStep,visit.RoadSteer,visit.RoadSight,
             foe=>Battle.Strike(foe,visit.Hero,visit.Gear,Wilds.Unit(foe.Enemy-visit.Hero.Feet)));
         Battle.Pattern=Wilds.Tick;
         Battle.SignatureAllowed=Wilds.Reachable;

@@ -12,6 +12,7 @@ public partial class Room
         // What the held breath stops, the drawing stops too.
         GreyChest(t.Breath,t.Holding || t.Reeling);
         ChestAir(t.Flow);
+        DrawWindows();
         foreach(var (y,draw) in Furniture())Sorted(y,draw);
         if(!t.Alive){
             // Nobody holds it down now.

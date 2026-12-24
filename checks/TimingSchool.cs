@@ -12,17 +12,22 @@ sealed class Fencer
 {
     static readonly string[] blades={"sword","sword","briar","axe","hammer","saber","rapier","sting","trident","crescent","winter"};
     readonly Random random;
-    readonly float react,habit,pause,bluff,charge,away,freeze;
-    readonly int side,chain;
+    // Skill rolls its own dice, so a player without it does the same as ever.
+    readonly Random wits;
+    readonly float react,habit,pause,bluff,charge,away,freeze,misread=.07f,rethinks;
+    readonly int chain;
     readonly bool still,patient;
+    int side;
+    float hearts;
     internal readonly string Weapon;
     float lag,step,wait,hold;
     int left;
     bool seen,frozen,feint;
     Vector2 way;
-    internal Fencer(int seed)
+    /// <param name="skill">0 is anyone. Up to 1 it sees sooner, misreads and freezes less, bluffs more, waits for openings and changes its side after a hit. It keeps some habits, because people do.</param>
+    internal Fencer(int seed,float skill=0)
     {
-        random=new(seed);
+        random=new(seed);wits=new(seed^0x7a11);
         react=R(.12f,.4f);habit=R(.5f,1);side=random.Next(2)*2-1;
         pause=R(.05f,1.1f);chain=random.Next(1,5);bluff=random.Next(3)==0?R(.2f,.6f):0;
         charge=random.Next(2)==0?R(.2f,.8f):0;away=random.Next(2)==0?R(48,75):R(26,34);
@@ -30,6 +35,13 @@ sealed class Fencer
         still=random.Next(8)==0;patient=random.Next(3)==0;freeze=random.Next(4)==0?R(.3f,1):0;
         Weapon=blades[random.Next(blades.Length)];
         left=chain;
+        if(skill<=0)return;
+        react=MathF.Max(.14f,react*(1-.55f*skill));misread*=1-.9f*skill;freeze*=1-skill;
+        // Nobody good stands still for a whole fight.
+        if(wits.NextDouble()<skill)still=false;
+        if(wits.NextDouble()<.6f*skill)patient=true;
+        if(bluff<=0 && wits.NextDouble()<.5f*skill)bluff=.2f+.4f*(float)wits.NextDouble();
+        rethinks=.6f*skill;
     }
     float R(float a,float b)=>a+(b-a)*(float)random.NextDouble();
     internal void Arm(Visit v)
@@ -37,20 +49,26 @@ sealed class Fencer
         v.Gear.Slots[Inventory.WeaponSlot]=Weapon;
         if(Inventory.TwoHanded(Weapon))v.Gear.Slots[Inventory.ShieldSlot]=null;
     }
-    internal void Step(Visit v,Func<Vector2,bool> threat,Func<Foe,bool> open)
+    /// <param name="refuge">The way out of a large blow. Without it a step to the side is enough.</param>
+    /// <param name="errand">Something else that it must strike first.</param>
+    /// <param name="around">It walks around what stands in the hall.</param>
+    internal void Step(Visit v,Func<Vector2,bool> threat,Func<Foe,bool> open,Func<Vector2,Vector2> refuge=null,Func<Vector2,Vector2?> errand=null,bool around=false)
     {
         const float dt=1f/60;
+        if(rethinks>0 && v.Hero.Hearts<hearts-.01f && wits.NextDouble()<rethinks)side=-side;
+        hearts=v.Hero.Hearts;
         var feet=v.Hero.Feet;
         var foe=v.Hero.Fight.Foes.Where(f=>f.Life>0).OrderBy(f=>f.Below).ThenBy(f=>Vector2.Distance(f.Enemy,feet)).FirstOrDefault();
         if(foe==null){v.Step(dt,default,false);return;}
-        var gap=foe.Enemy-feet;
+        var job=errand?.Invoke(feet);
+        var gap=(job ?? foe.Enemy)-feet;
         float far=gap.Length();
         var to=Encounter.Unit(gap);
         var profile=WeaponCombat.For(Weapon);
         float reach=Math.Max(24,profile.Range-5);
         bool danger=threat(feet);
         if(danger && !seen){
-            lag=react+(random.NextDouble()<.07?.5f:0);
+            lag=react+(random.NextDouble()<misread?.5f:0);
             frozen=random.NextDouble()<freeze;
             way=Wit.Across(to)*(random.NextDouble()<habit?side:-side);
             step=.34f;
@@ -66,11 +84,12 @@ sealed class Fencer
         }
         if(!still && !frozen && (danger || step>0 && step<.34f) && lag<=0){
             step-=dt;
+            if(refuge!=null && danger)way=Encounter.Unit(refuge(feet)-feet);
             if(!v.Hero.CanStand(feet+way*10))way=-way;
             v.Step(dt,way,false,aim:gap);
             return;
         }
-        bool turn=wait<=0 && !foe.Below && (!patient || open(foe) || wait<-2.5f);
+        bool turn=wait<=0 && (job!=null || !foe.Below) && (!patient || job!=null || open(foe) || wait<-2.5f);
         bool hit=false;
         if(turn && far<reach && v.Hero.SwingTime<=0){
             if(left==chain && random.NextDouble()<bluff){feint=true;wait=.35f;}
@@ -84,7 +103,7 @@ sealed class Fencer
         }
         // It comes in for its turn, and stays at its own distance between two turns.
         float keep=turn?Math.Min(reach-6,30):away;
-        var walk=still?default:far>keep+3?to:far<keep-8?-to:default;
+        var walk=still?default:far>90 && around?v.Steer(feet,feet+gap):far>keep+3?to:far<keep-8?-to:default;
         if(feint && wait>0)walk=-to;else feint=false;
         v.Step(dt,walk,false,attack:hit,aim:gap);
     }
@@ -114,56 +133,92 @@ static class TimingSchool
     {
         internal float Score=>(Hits*Reward.Now.Hit+Life*Reward.Now.Wound+Won*Reward.Now.Win+Steps*Reward.Now.Step+Seconds*Reward.Now.Second)/Fights;
     }
-    internal static readonly string[] Kinds=HordeChecks.Kinds.Keys.Where(k=>!k.StartsWith("Mad Sailor ")).Where(k=>HordeChecks.Kinds[k]().Choices.Length>0).Order().ToArray();
+    internal static readonly string[] Kinds=Hordes().Concat(new[]{"Briarwolf","Archer","Sporecap","Spitter","Strawman","Neighbour","Plough Horse","Mower","Mudbell"}).Concat(BoutChecks.Rooms.Select(r=>r.Name)).ToArray();
+    static IEnumerable<string> Hordes()=>HordeChecks.Kinds.Keys.Where(k=>!k.StartsWith("Mad Sailor ")).Where(k=>HordeChecks.Kinds[k]().Choices.Length>0).Order();
     /// <summary>A fight that nobody has won after this time ends without a winner.</summary>
-    const float Longest=60;
+    static float Longest(string kind)=>Boss(kind)?120:60;
+    static bool Boss(string kind)=>Array.Exists(BoutChecks.Rooms,r=>r.Name==kind);
     const int Fights=5;
 
-    internal static (List<Lesson> Lessons,Night Night) Meet(string kind,int seed,Brain brain,float curiosity,bool learn)
+    /// <summary>One enemy that chooses its moment.</summary>
+    /// <param name="Busy">It strikes, or it rests after a blow.</param>
+    internal sealed record Chooser(Poise Poise,Action<int> Shake,Func<bool> Alive,Func<bool> Busy,Func<Vector2> At);
+    /// <summary>One fight against one kind, whatever part of the game it comes from.</summary>
+    internal sealed record Ring(Visit Visit,Chooser[] Pack,Func<bool> Over,Action<Fencer> Play);
+    internal static Ring Enter(string kind,string weapon,int seed)
+    {
+        var practice=new PracticeFight(null,false,true);
+        if(Boss(kind)){
+            var hall=Visit.Trialled(BoutChecks.Rooms.First(r=>r.Name==kind).Area,weapon);
+            // The dice of a boss begin with the falls of the traveller.
+            hall.Progress.Deaths=seed;hall.Practice=practice;hall.EnterHall();
+            var bout=(Bout)hall.Challenge;
+            if(bout is CommanderEirik man){man.Begin();man.Body.Life=man.FullLife/2;}
+            return new(hall,new[]{new Chooser(bout.Poise,_=>{},()=>!bout.Beaten,()=>bout.Open || bout.Blows.Exists(b=>!b.Landed),()=>bout.At)},()=>bout.Beaten,
+                p=>p.Step(hall,at=>bout.Threat(at),_=>bout.Open && bout.Hurtable,bout.Refuge,at=>bout.Open && bout.Hurtable?null:bout.Errand(at),true));
+        }
+        var v=FoeSchool.Rooms[kind](practice);
+        Chooser One(Foe body,Poise poise,Wit wit)=>new(poise,wit.Shake,()=>body.Life>0,()=>body.Attack>0,()=>body.Enemy);
+        Ring Of(IEnumerable<Chooser> pack,Func<Vector2,bool> threat,Func<Foe,bool> open)=>new(v,pack.ToArray(),()=>v.Hero.Fight.Cleared || v.Transitioning,p=>p.Step(v,threat,open,v.Folk==null?null:from=>Free(v,threat,from),around:v.Folk==null && !HordeChecks.Yards.TryGetValue(v,out _)));
+        if(HordeChecks.Yards.TryGetValue(v,out var horde))
+            return Of(horde.Pack.Where(f=>f.Kind==kind && f.Poise!=null).Select(f=>One(f.Body,f.Poise,f.Wit)),horde.Threatens,f=>horde.Of(f)?.Open==true);
+        if(v.Toad is {} toad)return new(v,new[]{new Chooser(toad.Poise,toad.Mind.Shake,()=>toad.Body.Life>0,()=>toad.State!=BellToad.Do.Rest,()=>toad.Body.Enemy)},()=>toad.Body.Life<=0,
+            // A person strikes the full throat, and runs from the ring only when it is late.
+            p=>p.Step(v,at=>toad.Threat(at) && !(toad.State==BellToad.Do.Swell && toad.Part<.75f),f=>f==toad.Body && (toad.Open || toad.Full),around:true));
+        if(v.Folk is {} folk)return Of(folk.Band.Where(r=>r.Kind==kind).Select(r=>One(r.Body,r.Poise,r.Wit)),folk.Threatens,f=>Array.Exists(folk.Band,r=>r.Body==f && r.Open));
+        var wild=((RiverTrial)v.Challenge).Pack;
+        bool Shot(Vector2 at)=>v.Hero.Fight.Shot is {Reflected:false} b && Vector2.Dot(at-b.Position,b.Direction)>0 && Math.Abs(Vector2.Dot(at-b.Position,Wit.Across(b.Direction)))<18;
+        return Of(wild.Pack.Where(w=>w.Kind==kind && w.Poise!=null).Select(w=>One(w.Body,w.Poise,w.Wit)),at=>wild.Threatens(at) || Shot(at),f=>f.Attack>0 && f.Attack<=Wilds.Spent);
+    }
+
+    /// <summary>The nearest place that is safe. A step to the side does not help against a scythe: go in under it, or out.</summary>
+    static Vector2 Free(Visit v,Func<Vector2,bool> threat,Vector2 from)
+    {
+        for(int far=8;far<=56;far+=8)for(int i=0;i<12;i++){
+            var p=from+new Vector2(MathF.Cos(i*MathF.Tau/12),MathF.Sin(i*MathF.Tau/12))*far;
+            if(!threat(p) && v.Hero.CanStand(p))return p;
+        }
+        return from;
+    }
+
+    internal static (List<Lesson> Lessons,Night Night) Meet(string kind,int seed,Brain brain,float curiosity,bool learn,float skill=0)
     {
         var worth=Reward.Now;
-        var player=new Fencer(seed);
+        var player=new Fencer(seed,skill);
         var lessons=new List<Lesson>();
-        var habits=new float[Habit.Count];
+        float[] habits=new float[Habit.Count],own=new float[Habit.Count];
         float hits=0,life=0,steps=0,strikes=0,seconds=0;
         int won=0;
         for(int fight=0;fight<Fights;fight++){
-            var v=FoeSchool.Rooms[kind](new PracticeFight(null,false,true));
+            var ring=Enter(kind,player.Weapon,seed%100_000*Fights+fight);
+            var v=ring.Visit;
             player.Arm(v);
             v.Hero.ChangeHealth(9);
+            // The enemies keep what they know about this player. Sir Veyron has his own memory.
             habits.CopyTo(v.Progress.Habits,0);habits=v.Progress.Habits;
-            var horde=HordeChecks.Yards.TryGetValue(v,out var h)?h:throw new InvalidOperationException(kind+" has no yard");
-            var pack=horde.Pack.Where(f=>f.Kind==kind && f.Poise!=null).ToArray();
-            var books=new List<(Fiend One,List<Poise.Decision> Picks,List<(float Time,float Worth)> Felt)>();
-            foreach(var one in pack){
+            own.CopyTo(v.Progress.VeyronKnows,0);own=v.Progress.VeyronKnows;
+            var books=new List<(Chooser One,List<Poise.Decision> Picks,List<(float Time,float Worth)> Felt)>();
+            foreach(var one in ring.Pack){
                 var book=(One:one,Picks:new List<Poise.Decision>(),Felt:new List<(float Time,float Worth)>());books.Add(book);
-                one.Poise.Curiosity=curiosity;one.Poise.Shake(seed*31+fight);one.Wit.Shake(seed*17+fight);
+                one.Poise.Curiosity=curiosity;one.Poise.Shake(seed*31+fight);one.Shake(seed*17+fight);
                 if(!learn)continue;
                 one.Poise.Sink=book.Picks.Add;
                 one.Poise.Felt=(t,what,much)=>book.Felt.Add((t,much*(what==Poise.Event.Hit?worth.Hit:what==Poise.Event.Wound?worth.Wound:worth.Step)));
             }
-            // Counted from the bodies, so that a fight without a net is measured in the same way.
-            var struck=new bool[pack.Length];
-            var before=new float[pack.Length];
             bool fell=false;
             int i=0;
-            for(;i<60*Longest && !fell && !v.Hero.Fight.Cleared;i++){
-                player.Step(v,horde.Threatens,foe=>horde.Of(foe)?.Open==true);
-                for(int k=0;k<pack.Length;k++){
-                    if(pack[k].Body.Attack>before[k])strikes++;
-                    before[k]=pack[k].Body.Attack;
-                    if(pack[k].Struck && !struck[k])hits++;
-                    struck[k]=pack[k].Struck;
-                }
+            for(;i<60*Longest(kind) && !fell && !ring.Over();i++){
+                ring.Play(player);
                 fell=v.Hero.Hearts<=0 || v.Practice.Fell;
             }
             if(fell)won++;
             seconds+=i/60f;
-            steps+=pack.Sum(f=>f.Poise.Steps);
-            life+=pack.Average(f=>1-Math.Max(0,f.Body.Life)/f.MaxLife);
+            // The enemy counts these with and without a net, in the same way.
+            foreach(var one in ring.Pack){steps+=one.Poise.Steps;hits+=one.Poise.Hits;strikes+=one.Poise.Strikes;}
+            life+=ring.Pack.Average(f=>f.Poise.Lost);
             foreach(var (one,picks,felt) in books){
                 // The one who still stands when the player falls has won.
-                if(fell && one.Body.Life>0)felt.Add((one.Poise.Clock,worth.Win));
+                if(fell && one.Alive())felt.Add((one.Poise.Clock,worth.Win));
                 // What happens between two decisions belongs to the first one. The trainer carries later things back to it.
                 float Fade(float t)=>MathF.Pow(.5f,t/worth.Half);
                 int from=0;
@@ -180,11 +235,20 @@ static class TimingSchool
     }
     static int Setting(string name,int normal)=>int.TryParse(Environment.GetEnvironmentVariable(name),out int n)?n:normal;
     static float Error(float[] x){float mean=x.Average();return MathF.Sqrt(x.Sum(v=>(v-mean)*(v-mean))/Math.Max(1,x.Length-1)/x.Length);}
-    internal static Night[] Exam(string kind,Brain brain,int people,int from,float curiosity=0)
+    /// <summary>How good the practice players are: QUEST_SKILL is a range in percent, such as 0-100. Each one has its own place in it. Without it all have skill 0.</summary>
+    static readonly string able=Environment.GetEnvironmentVariable("QUEST_SKILL");
+    internal static float Skill(int seed)
+    {
+        if(string.IsNullOrEmpty(able))return 0;
+        var ends=Array.ConvertAll(able.Split('-'),t=>int.Parse(t)/100f);
+        if(ends.Length!=2 || ends[0]<0 || ends[1]>1 || ends[0]>ends[1])throw new ArgumentException("QUEST_SKILL is a range such as 0-100");
+        return ends[0]+(ends[1]-ends[0])*(float)new Random(seed^0x51ce).NextDouble();
+    }
+    internal static Night[] Exam(string kind,Brain brain,int people,int from,float curiosity=0,float skill=0)
     {
         var all=new Night[people];
         Poise.Brains[kind]=brain;
-        Parallel.For(0,people,i=>all[i]=Meet(kind,from+i,brain,curiosity,false).Night);
+        Parallel.For(0,people,i=>all[i]=Meet(kind,from+i,brain,curiosity,false,skill).Night);
         return all;
     }
     internal static string Say(Night[] n)
@@ -193,6 +257,7 @@ static class TimingSchool
         float minutes=n.Sum(x=>x.Seconds)/60;
         return $"score {M(x=>x.Score):F2} ± {Error(n.Select(x=>x.Score).ToArray()):F2} a fight, wins {100*M(x=>(float)x.Won/x.Fights):F1} ± {100*Error(n.Select(x=>(float)x.Won/x.Fights).ToArray()):F1} %, {M(x=>x.Seconds/x.Fights):F0} s, hits {M(x=>x.Hits/x.Fights):F2}, steps {M(x=>x.Steps/x.Fights):F2}, strikes {n.Sum(x=>x.Strikes)/minutes:F1} a minute";
     }
+    static JsonObject With(this JsonObject page,string name,JsonNode value){if(value!=null)page[name]=value;return page;}
     static Dense Copy(Mind net)=>new(Mind.Read(net.Inputs,net.Hidden,net.Outputs,net.Write()));
 
     /// <summary>Adam on the numbers of one small net.</summary>
@@ -267,7 +332,7 @@ static class TimingSchool
                 var books=new (List<Lesson> Lessons,Night Night)[people];
                 var now=Copy(actor);
                 Poise.Brains[kind]=now;
-                Parallel.For(0,people,i=>books[i]=Meet(kind,1+seed*1_000_000+round*people+i,now,0,true));
+                Parallel.For(0,people,i=>books[i]=Meet(kind,1+seed*1_000_000+round*people+i,now,0,true,Skill(1+seed*1_000_000+round*people+i)));
                 var all=books.SelectMany(b=>b.Lessons).ToArray();
                 // Better or worse than the critic expected, with later surprises fading back.
                 var value=new float[all.Length];var more=new float[all.Length];var goal=new float[all.Length];var old=new float[all.Length];
@@ -319,8 +384,16 @@ static class TimingSchool
             var gain=own.Zip(plain,(a,b)=>a.Score-b.Score).ToArray();
             var won=own.Zip(plain,(a,b)=>100f*(a.Won-b.Won)/a.Fights).ToArray();
             Console.WriteLine($"{kind}, seed {seed}, {Reward.Now}\n  without: {Say(plain)}\n  net:     {Say(own)}\n  gain {gain.Average():+0.00;-0.00} ± {Error(gain):F2} score, {won.Average():+0.0;-0.0} ± {Error(won):F1} % wins");
+            // The exam above is always against ordinary players, so all runs can be compared. Runs with skilled ones also face the best.
+            JsonNode hard=null;
+            if(!string.IsNullOrEmpty(able)){
+                var bare=Exam(kind,null,exam,40_000_000,0,1);var best=Exam(kind,Copy(actor),exam,40_000_000,0,1);
+                var more=best.Zip(bare,(a,b)=>100f*(a.Won-b.Won)/a.Fights).ToArray();
+                Console.WriteLine($"  against the best players\n  without: {Say(bare)}\n  net:     {Say(best)}\n  gain {more.Average():+0.0;-0.0} ± {Error(more):F1} % wins");
+                hard=new JsonObject{["Skill"]=able,["Score"]=best.Average(n=>n.Score),["Wins"]=best.Average(n=>(float)n.Won/n.Fights),["WinsWithout"]=bare.Average(n=>(float)n.Won/n.Fights)};
+            }
             File.WriteAllText(path,new JsonObject{["Hidden"]=hidden,["Fights"]=rounds*people*Fights,["Reward"]=Reward.Now.ToString(),["Score"]=own.Average(n=>n.Score),["Wins"]=own.Average(n=>(float)n.Won/n.Fights),
-                ["WinsWithout"]=plain.Average(n=>(float)n.Won/n.Fights),["Weights"]=actor.Write()}.ToJsonString());
+                ["WinsWithout"]=plain.Average(n=>(float)n.Won/n.Fights),["Weights"]=actor.Write()}.With("Best",hard).ToJsonString());
         }
     }
 }

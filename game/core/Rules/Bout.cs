@@ -74,11 +74,23 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     internal float CryAge {get;private set;}
     internal float CryFor {get;private set;}
     internal float Dizzy {get;private set;}
+    /// <summary>No blow throws a boss, and no ice holds it.</summary>
+    internal override bool Movable(Foe foe)=>false;
     /// <summary>1 when the boss faces east.</summary>
     internal int Side {get;private protected set;}=1;
     private protected Cunning Wit;
     /// <summary>For the training tool.</summary>
     internal Cunning Mind=>Wit;
+    /// <summary>When it begins a move, and when it steps away from a blade.</summary>
+    internal Poise Poise {get;private set;}
+    /// <summary>Whether it is quick enough for a step to the side. Great, rooted and slow ones are not.</summary>
+    private protected virtual bool Nimble=>false;
+    /// <summary>The place where its feet end up when it moves there.</summary>
+    private protected virtual Vector2 Foothold(Vector2 to)=>World.Ground(Beside(to));
+    /// <summary>It may begin a move now. Does it? Ask in each frame in which it walks freely.</summary>
+    private protected bool Moment(bool can,float dt)=>Poise.Between(Me,can,Life/FullLife,dt,Nimble && Hurtable);
+    /// <summary>It is in the middle of a step, so it does not walk.</summary>
+    private protected bool Stepping=>Poise.Stepping>0;
     /// <summary>The last move hit the traveller.</summary>
     private protected bool Landed;
     float swing;
@@ -177,6 +189,7 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
         Battle.Foes=new[]{new Foe{Life=cleared?0:FullLife,Enemy=new(240,96)}};
         if(cleared){After=99;return;}
         Wit=new(World,Species);
+        Poise=new(World,Species,true,(_,to)=>Foothold(to),Wit.Habits);
         Arrive();
     }
     private protected override void Startle()
@@ -208,12 +221,12 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
             // A strike outside an opening does half the harm.
             if(Strike(Me,Open?1:.5f,1))Wounded();
             else if(Me.Life<before)Wounded();
-            if(Beaten)return;
+            if(Beaten){Poise.Look(0,FullLife,dt);return;}
         }
+        Poise.Look(Life,FullLife,dt);
         // While its breath is held it stands like a statue, and only blades reach it.
         if(dt<=0)return;
-        float step=dt*(Me.SlowTime>0?.5f:1);
-        Me.SlowTime=Math.Max(0,Me.SlowTime-dt);
+        float step=Battle.Pace(Me,dt);
         if(Dizzy>0){Dizzy-=dt;return;}
         foreach(var blow in Blows.ToArray()){
             if(!blow.Landed){
@@ -225,16 +238,16 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
             // A blow hits once, when it lands or while its ground still burns.
             if(blow.Struck || blow.Age>blow.Live || blow.Kind=="path" || !blow.Holds(hero.Feet))continue;
             blow.Struck=true;
-            Wound(blow.Shape==Danger.Form.Disc && Vector2.Distance(blow.At,hero.Feet)>4?blow.At:Me.Enemy,blow.Damage);
+            Wound(blow.Shape==Danger.Form.Disc && Vector2.Distance(blow.At,hero.Feet)>4?blow.At:Me.Enemy,blow.Damage,blow.Kind=="claw");
         }
         Act(hero,step);
     }
     protected virtual void Fall(Danger blow){}
-    private protected void Wound(Vector2 source,float damage=1)
+    private protected void Wound(Vector2 source,float damage=1,bool grab=false)
     {
         float before=World.Hero.Hearts;
-        Hit(source,damage);
-        if(World.Hero.Hearts<before)Landed=true;
+        Hit(source,damage,grab);
+        if(World.Hero.Hearts<before){Landed=true;Poise.Hit();}
     }
     /// <summary>Where the boss believes the traveller is. The Hush can hide the true place.</summary>
     private protected Vector2 Target=>Battle.Seen(World.Hero.Feet);
@@ -258,8 +271,28 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     {
         var gap=goal-Me.Enemy;
         if(gap.Length()<=stop)return true;
-        Me.Enemy=World.Ground(Me.Enemy+World.Steer(Me.Enemy,goal)*Math.Min(gap.Length(),speed*dt));
+        Me.Enemy=World.Ground(Beside(Me.Enemy+Route(goal)*Math.Min(gap.Length(),speed*dt)));
         return false;
+    }
+    Trail route;
+    int solid;
+    /// <summary>The way that the boss walks to a place: around a mast or a mirror, not through it.</summary>
+    private protected Vector2 Route(Vector2 goal)
+    {
+        if(Blocks.Count==0)return World.Steer(At,goal);
+        if(route==null || solid!=Blocks.Count){
+            solid=Blocks.Count;
+            bool Open(Vector2 p,float room)=>Visit.FloorPoint(p)==p && Blocks.All(b=>((p-b.At)/(b.Half+new Vector2(room))).LengthSquared()>=1);
+            route=new(new(Arena.Left,Arena.Top),new(Arena.Right,Arena.Bottom),p=>!Open(p,3),
+                (a,b,margin)=>{float room=Open(a,margin+.5f) && Open(b,margin+.5f)?margin:0;return Trail.Free(p=>Open(p,room),a,b,0);});
+        }
+        return route.Way(At,goal) ?? World.Steer(At,goal);
+    }
+    /// <summary>A step ends beside a mast or a mirror. A leap may still land behind it, and the boss walks out from there.</summary>
+    private protected Vector2 Beside(Vector2 p)
+    {
+        foreach(var block in Blocks)if(((At-block.At)/block.Half).LengthSquared()>=1)p=Outside(p,block);
+        return p;
     }
     /// <summary>The far end of a straight run from one place through another, to the wall.</summary>
     private protected static Vector2 Through(Vector2 from,Vector2 over,float longest=600)

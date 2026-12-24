@@ -33,6 +33,7 @@ internal sealed class RatKing(Visit visit):Bout(visit,"burrow")
 
     internal override bool Open=>State is Do.Crash or Do.Stuck or Do.Search or Do.Eat || Dizzy>0;
     internal override bool Hurtable=>State!=Do.Roll;
+    private protected override bool Nimble=>true;
     bool Angry=>Me.Life<=FullLife/2;
     void Enter(Do state,float lasts){State=state;T=0;Lasts=lasts;}
     protected override void Arrive()
@@ -55,9 +56,8 @@ internal sealed class RatKing(Visit visit):Bout(visit,"burrow")
                 var gap=Target-At;
                 // He waddles around the traveller and keeps a table's length away.
                 var way=gap.Length()>120?World.Steer(At,Target):gap.Length()<70?-Unit(gap):new Vector2(-gap.Y,gap.X)/Math.Max(1,gap.Length());
-                Me.Enemy=World.Ground(At+way*dt*46);
-                Travel+=dt*46;
-                if(over && Sees)Decide(hero);
+                if(!Stepping){Me.Enemy=World.Ground(At+way*dt*46);Travel+=dt*46;}
+                if(Moment(over && Sees,dt))Decide(hero);
                 break;
             case Do.Tuck:if(over){Enter(Do.Roll,9);from=At;Landed=false;}break;
             case Do.Bow:if(over){Enter(Do.Charge,9);from=At;Landed=false;}break;

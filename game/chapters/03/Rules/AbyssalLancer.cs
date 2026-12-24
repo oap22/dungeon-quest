@@ -55,10 +55,10 @@ internal sealed class AbyssalLancer(Visit visit):Bout(visit,"undertow")
                 Face(Target);
                 var gap=Target-At;
                 // The line drags him along. His feet do nothing.
-                if(Sees && gap.Length()>84)Me.Enemy=Low(At+World.Steer(At,Target)*dt*34);
+                if(Sees && gap.Length()>84)Me.Enemy=Low(Beside(At+Route(Target)*dt*34));
                 if(!hero.BreathOut){spent=false;break;}
                 // He waits for a breath out that is long enough for a whole move.
-                if(over && !spent && Quiet && Sees && hero.BreathLeft>(Hungry?3.4f:2.4f))Decide();
+                if(Moment(over && !spent && Quiet && Sees && hero.BreathLeft>(Hungry?3.4f:2.4f),dt))Decide();
                 break;
             case Do.Aim:
                 if(!over)break;

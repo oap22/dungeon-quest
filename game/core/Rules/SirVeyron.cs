@@ -27,6 +27,7 @@ internal sealed class SirVeyron(Visit visit):Bout(visit,"armory")
     // The shield covers him until he has struck.
     internal bool Guarded=>Weapon==Arm.Sword && (State is Do.Close or Do.Wind) && Dizzy<=0;
     internal override bool Hurtable=>!Guarded;
+    private protected override bool Nimble=>true;
     internal float Rang {get;private set;}
     readonly bool[] used=new bool[5];
     int lead,series;
@@ -40,7 +41,7 @@ internal sealed class SirVeyron(Visit visit):Bout(visit,"armory")
     protected override void Arrive()
     {
         Enter(Do.Greet,2.4f);used[0]=true;
-        Say(World.Gear.Item(Inventory.ClothingSlot)=="armor"?"I remember when that armor was far too large for him.":
+        Say(World.Gear.Item(Inventory.WeaponSlot)=="rapier"?"She always let me go first.":World.Gear.Item(Inventory.ClothingSlot)=="armor"?"I remember when that armor was far too large for him.":
             World.Progress.Rivals.TryGetValue("Sir Veyron",out var old) && old.Lessons.Count>0?"Again.":"Good. You came to practice.",2.4f);
     }
     protected override void Wounded()
@@ -61,8 +62,8 @@ internal sealed class SirVeyron(Visit visit):Bout(visit,"armory")
             case Do.Close:
                 Face(Target);
                 float range=Range(Weapon),gap=Vector2.Distance(At,Target);
-                if(gap>range){Walk(Target,Weapon==Arm.Hands?104:78,dt,range);Travel+=dt*78;}
-                if((gap<=range+4 && T>.35f || over) && Sees)Strike(hero);
+                if(gap>range && !Stepping){Walk(Target,Weapon==Arm.Hands?104:78,dt,range);Travel+=dt*78;}
+                if(Moment((gap<=range+4 && T>.35f || over) && Sees,dt))Strike(hero);
                 break;
             case Do.Wind:if(over)Enter(Do.Swing,Weapon==Arm.Hands?.2f:.26f);break;
             case Do.Swing:
@@ -161,5 +162,11 @@ internal sealed class SirVeyron(Visit visit):Bout(visit,"armory")
         Wit.Note(Habit.Distance,Vector2.Distance(before,At)/90-1);
     }
     protected override void Fell(){Enter(Do.Kneel,3);Say("The boy was right about you.",3.4f);}
-    protected override void Aftermath(float dt)=>T+=dt;
+    // He laughs, and he does not look at the wall behind him.
+    protected override void Aftermath(float dt)
+    {
+        T+=dt;
+        if(After>3.8f && After-dt<=3.8f)Say("Ha! Take it. Light it when you feel alone.",3);
+        if(After>7 && After-dt<=7)Say("You won't like it.",2.6f);
+    }
 }

@@ -58,7 +58,7 @@ internal sealed class GoldenExecutioner(Visit visit):Bout(visit,"tomb")
                 // The long axe is no good at close range, so he makes room.
                 else if(Sees && Vector2.Distance(At,Target)<56){Me.Enemy=Low(At-Unit(Target-At)*dt*30);Travel+=dt*30;}
                 if(!Called && Me.Life<=FullLife/2 && Quiet){Call();break;}
-                if(over && Quiet && Sees)Decide();
+                if(Moment(over && Quiet && Sees,dt))Decide();
                 break;
             case Do.Drag:
                 if(!over)break;
@@ -150,13 +150,16 @@ internal sealed class GoldenExecutioner(Visit visit):Bout(visit,"tomb")
             guard.Flash=Math.Max(0,guard.Flash-dt);Sand[i]+=dt;
             if(guard.Life<=0)continue;
             if(Strike(guard,1,4) && guard.Life<=0){Drop(guard);continue;}
+            // In the ice he drops the blow that he had marked.
+            if(guard.Frozen>0){if(stabs[i]!=null)Blows.Remove(stabs[i]);stabs[i]=null;continue;}
+            float pace=Battle.Pace(guard,dt);
             if(stabs[i] is {} stab){if(stab.Landed){stabs[i]=null;rest[i]=2.4f+i*.7f;}continue;}
-            rest[i]-=dt;
+            rest[i]-=pace;
             if(!Sees)continue;
             var gap=Target-guard.Enemy;
             // One stands on each side of the traveller. That is where the line will be.
             var post=Target+new Vector2(i==0?-40:40,-8);
-            if(Vector2.Distance(guard.Enemy,post)>6)guard.Enemy=Visit.FloorPoint(guard.Enemy+Unit(post-guard.Enemy)*dt*38);
+            if(Vector2.Distance(guard.Enemy,post)>6)guard.Enemy=Visit.FloorPoint(guard.Enemy+Unit(post-guard.Enemy)*pace*38);
             if(rest[i]>0 || gap.Length()>62 || !Quiet || State is not (Do.Stride or Do.Rest) || !Battle.Starts(guard,"Stab"))continue;
             stabs[i]=Mark(new(){Shape=Danger.Form.Lane,At=guard.Enemy,To=guard.Enemy+Unit(gap)*62,Size=8,Warn=.9f,Damage=.5f,Kind="stab"});
         }

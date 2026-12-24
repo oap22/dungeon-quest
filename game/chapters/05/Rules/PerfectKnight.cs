@@ -32,13 +32,14 @@ internal sealed class PerfectKnight(Visit visit):Bout(visit,"")
     int lead,last=-1,again;
     Danger lane;
     WeaponCombat.Profile Arm=>WeaponCombat.For(Weapon);
-    internal Way Hits=>Weapon switch{"trident" or "rapier"=>Way.Thrust,"thornlash"=>Way.Whip,"starfall"=>Way.Bow,_=>Way.Cut};
+    internal Way Hits=>Weapon switch{"trident" or "rapier" or "needle"=>Way.Thrust,"thornlash"=>Way.Whip,"starfall"=>Way.Bow,_=>Way.Cut};
     // It is larger than life, and so is its reach.
     internal float Reach=>Hits switch{Way.Whip=>150,Way.Bow=>620,Way.Thrust=>Arm.Range+66,_=>Arm.Range+36};
     float Warn=>Math.Clamp(.72f+Arm.SwingSeconds*.95f,.95f,1.3f);
     internal bool Guards=>Gone==0 && Shielded && State==Do.Stand;
     internal override bool Hurtable=>State is not (Do.Glass or Do.Step or Do.Fade) && !Guards;
     internal override bool Open=>State is Do.Rest or Do.Crack;
+    private protected override bool Nimble=>true;
     internal override bool Lantern=>false;
     internal override bool Allows(Visit.Hall next)=>true;
     internal override bool Movable(Foe foe)=>false;
@@ -66,7 +67,7 @@ internal sealed class PerfectKnight(Visit visit):Bout(visit,"")
             case Do.Step:if(over)Enter(Do.Stand,.6f);break;
             case Do.Stand:
                 Pace(dt);
-                if(over && Quiet && Sees)Decide();
+                if(Moment(over && Quiet && Sees,dt))Decide();
                 break;
             case Do.Fade:
                 if(!over)break;
@@ -102,7 +103,7 @@ internal sealed class PerfectKnight(Visit visit):Bout(visit,"")
     void Pace(float dt)
     {
         Face(Target);
-        if(!Sees)return;
+        if(!Sees || Stepping)return;
         var gap=Target-At;float far=gap.Length();
         float want=Hits switch{Way.Bow=>190,Way.Whip=>112,Way.Thrust=>74,_=>54};
         if(far>want+12)Walks=!Walk(Target,58,dt);

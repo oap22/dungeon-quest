@@ -10,46 +10,53 @@ static class PoiseChecks
     internal static void Run()
     {
         int kinds=0;
-        foreach(string kind in TimingSchool.Kinds){Steps(kind);kinds++;}
+        foreach(string kind in TimingSchool.Kinds){string n=Steps(kind);kinds++;if(Environment.GetEnvironmentVariable("QUEST_WHY")=="1")Console.WriteLine($"  {kind}: {n}");}
         Late();
         Console.WriteLine($"PASS {kinds} kinds choose their moment: a step at most every {Poise.Rests:F0} s, none in a blow or an opening, on free ground, and a blade is seen {Poise.Reaction:F1} s late");
     }
-    static void Steps(string kind)
+    static readonly string[] quick={"Briarwolf","Archer","Mad Sailor","Scarab","Star Eye","Watchman","King's Guard","Rat King","Sir Veyron","Commander Eirik","Twins","Perfect Knight"};
+    static string Steps(string kind)
     {
         // Every decision is random, so all that a net could ever do comes up.
+        int all=0,strikes=0;
         for(int seed=0;seed<4;seed++){
-            var v=FoeSchool.Rooms[kind](new PracticeFight(null,false,true));
-            Need(HordeChecks.Yards.TryGetValue(v,out var horde),kind+" has no yard");
-            foreach(var one in horde.Pack)if(one.Poise!=null){one.Poise.Curiosity=1;one.Poise.Shake(seed);}
             var player=new Fencer(seed);
-            var last=new Dictionary<Fiend,float>();
-            var count=new Dictionary<Fiend,int>();
-            for(int i=0;i<60*30 && !v.Hero.Fight.Cleared;i++){
-                var before=horde.Pack.ToDictionary(f=>f,f=>(f.Body.Attack,f.Body.Enemy));
-                if(v.Hero.Hearts<2)v.Hero.ChangeHealth(9);
-                player.Step(v,horde.Threatens,foe=>horde.Of(foe)?.Open==true);
-                foreach(var one in horde.Pack.Where(f=>f.Poise!=null && before.ContainsKey(f))){
-                    int steps=one.Poise.Steps-count.GetValueOrDefault(one);
-                    count[one]=one.Poise.Steps;
-                    if(steps>0){
-                        Need(one.Steps,kind+" steps away, but it is not one of those who can");
-                        Need(before[one].Attack<=0,kind+" steps away during its blow or its opening");
-                        Need(!last.TryGetValue(one,out float then) || i/60f-then>=Poise.Rests-.02f,kind+" steps again too soon");
-                        last[one]=i/60f;
+            var ring=TimingSchool.Enter(kind,player.Weapon,seed);
+            var v=ring.Visit;
+            player.Arm(v);
+            var pack=ring.Pack;
+            Need(pack.Length>0,kind+" chooses nothing");
+            foreach(var one in pack){one.Poise.Curiosity=1;one.Poise.Shake(seed);}
+            var last=new float[pack.Length];Array.Fill(last,-9);
+            var count=new int[pack.Length];
+            for(int i=0;i<60*40 && !ring.Over();i++){
+                var busy=Array.ConvertAll(pack,f=>f.Busy());
+                v.Hero.ChangeHealth(9);
+                ring.Play(player);
+                for(int k=0;k<pack.Length;k++){
+                    var one=pack[k];
+                    if(one.Poise.Steps>count[k]){
+                        Need(Array.IndexOf(quick,kind)>=0,kind+" steps away, but it is not one of those who can");
+                        Need(!busy[k],kind+" steps away during its blow or its opening");
+                        Need(i/60f-last[k]>=Poise.Rests-.02f,kind+" steps again too soon");
+                        last[k]=i/60f;count[k]=one.Poise.Steps;all++;
                     }
-                    if(one.Poise.Stepping>0)Need(one.Body.Attack<=0 && Vector2.Distance(v.Ground(one.Body.Enemy),one.Body.Enemy)<.1f,kind+" steps into something solid");
+                    if(one.Poise.Stepping>0)Need(!one.Busy() && Vector2.Distance(v.Hero.Fight.Constrain(one.At()),one.At())<.1f,kind+" steps into something solid");
                 }
             }
-            if(kind=="King's Guard")Need(count.Values.Sum()>0,"a guard never steps");
+            strikes+=pack.Sum(f=>f.Poise.Strikes);
         }
+        Need(strikes>0,kind+" never strikes");
+        Need(all>0==Array.IndexOf(quick,kind)>=0,$"{kind} took {all} steps");
         // Without a net nothing is new.
         Poise.Brains.TryGetValue(kind,out var net);
         Poise.Brains[kind]=null;
-        var plain=FoeSchool.Rooms[kind](new PracticeFight(null,false,true));
-        HordeChecks.Yards.TryGetValue(plain,out var old);
-        for(int i=0;i<600;i++)plain.Step(1f/60,default,false);
-        Need(old.Pack.TrueForAll(f=>f.Poise==null || f.Poise.Steps==0),kind+" steps without a net");
-        Poise.Brains[kind]=net;
+        var plain=TimingSchool.Enter(kind,"sword",1);
+        var still=new Fencer(1);
+        for(int i=0;i<600 && !plain.Over();i++)plain.Play(still);
+        Need(plain.Pack.All(f=>f.Poise.Steps==0),kind+" steps without a net");
+        if(net==null)Poise.Brains.TryRemove(kind,out _);else Poise.Brains[kind]=net;
+        return $"{all} steps, {strikes} strikes";
     }
     static void Late()
     {

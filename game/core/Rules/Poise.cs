@@ -78,9 +78,10 @@ internal sealed class Poise
     readonly Brain brain;
     readonly bool steps;
     readonly Func<Vector2,Vector2,Vector2> step;
+    readonly float[] habits;
     readonly Dice dice=new();
     float clock,think,held,rest,life=-1,swung=9;
-    bool could;
+    bool could,asked;
     int now=Strike;
     Vector2 way,before;
     /// <summary>Seconds that are left of the step.</summary>
@@ -89,27 +90,36 @@ internal sealed class Poise
     internal float Hop=>Stepping>0?MathF.Sin(MathF.PI*(1-Stepping/StrideSeconds)):0;
     /// <summary>Steps taken. The checks read it.</summary>
     internal int Steps {get;private set;}
+    /// <summary>Blows begun, blows that hurt the traveller, and the part of its life that it has lost. The training tool reads them.</summary>
+    internal int Strikes {get;private set;}
+    internal int Hits {get;private set;}
+    internal float Lost {get;private set;}
 
     /// <param name="steps">Whether this kind can step away. Large, rooted and slow ones can't.</param>
     /// <param name="step">Move from one point to another as far as the ground allows.</param>
-    internal Poise(Visit world,string kind,bool steps,Func<Vector2,Vector2,Vector2> step)
+    /// <param name="habits">What it knows about the traveller. Without it, what every foe knows.</param>
+    internal Poise(Visit world,string kind,bool steps,Func<Vector2,Vector2,Vector2> step,float[] habits=null)
     {
-        (this.world,this.steps,this.step)=(world,steps,step);
+        (this.world,this.steps,this.step,this.habits)=(world,steps,step,habits);
         brain=Trained(kind)?.Fresh();
     }
     internal void Shake(int seed)=>dice.Shake(seed);
     bool Idle=>brain==null && Curiosity<=0;
 
     /// <summary>Every moment, whatever it does: look at the traveller, and feel wounds.</summary>
+    /// <param name="left">Its life now.</param>
     /// <param name="whole">Its life when it is unhurt.</param>
-    internal void Look(Foe foe,float whole,float dt)
+    internal void Look(float left,float whole,float dt)
     {
-        if(Idle)return;
         clock+=dt;
+        left=Math.Max(0,left);
+        if(life>=0 && left<life){Lost+=(life-left)/whole;Felt?.Invoke(clock,Event.Wound,(life-left)/whole);}
+        life=left;
+        if(Idle)return;
         rest=Math.Max(0,rest-dt);
         swung+=dt;
-        if(life>=0 && foe.Life<life)Felt?.Invoke(clock,Event.Wound,(life-foe.Life)/whole);
-        life=foe.Life;
+        // A light or a blow that stops it also ends its step.
+        if(dt>0){if(!asked)Stepping=0;asked=false;}
         var hero=world.Hero;
         late.Enqueue(new(clock,hero.SwingTime>0,hero.SwingTime>0?hero.SwingProgress:0,hero.SpecialCharging?hero.SpecialProgress:0,hero.SpecialTime>0));
         while(late.Count>0 && late.Peek().Time<=clock-Reaction){
@@ -118,8 +128,8 @@ internal sealed class Poise
             seen=next;
         }
     }
-    /// <summary>A blow of its own has landed.</summary>
-    internal void Hit()=>Felt?.Invoke(clock,Event.Hit,1);
+    /// <summary>A blow of its own has hurt the traveller. One that a shield stops does not count.</summary>
+    internal void Hit(){Hits++;Felt?.Invoke(clock,Event.Hit,1);}
 
     /// <summary>How far it can go this way before something solid stops it, up to one step.</summary>
     float Room(Vector2 from,Vector2 way)
@@ -130,9 +140,19 @@ internal sealed class Poise
     /// <summary>One moment between two blows. True if it begins a blow now. While Stepping is above 0 it moves, and does nothing else.</summary>
     /// <param name="can">It could strike now.</param>
     /// <param name="share">The part of its life that is left.</param>
-    internal bool Between(Foe foe,bool can,float share,float dt)
+    /// <param name="bare">A weapon can hurt it now. Behind a shield it has no reason to step away.</param>
+    internal bool Between(Foe foe,bool can,float share,float dt,bool bare=true)
+    {
+        // While its time stands still it decides nothing.
+        if(!Idle && dt<=0)return false;
+        bool begins=Decide(foe,can,share,dt,bare);
+        if(begins)Strikes++;
+        return begins;
+    }
+    bool Decide(Foe foe,bool can,float share,float dt,bool bare)
     {
         if(Idle)return can;
+        asked=true;
         if(Stepping>0){
             foe.Enemy=step(foe.Enemy,foe.Enemy+way*(Stride/StrideSeconds*Math.Min(dt,Stepping)));
             Stepping=Math.Max(0,Stepping-dt);
@@ -148,7 +168,7 @@ internal sealed class Poise
         var gap=feet-foe.Enemy;
         var aim=Encounter.Unit(gap);
         var across=Wit.Across(aim);
-        bool free=steps && rest<=0 && gap.Length()<Near;
+        bool free=steps && bare && rest<=0 && gap.Length()<Near;
         float west=0,east=0,back=0;
         if(free){west=Room(foe.Enemy,-across);east=Room(foe.Enemy,across);back=Room(foe.Enemy,-aim);}
         var open=new[]{can,!can || held<Patience,west>=16,east>=16,back>=16};
@@ -175,10 +195,10 @@ internal sealed class Poise
     {
         var hero=world.Hero;
         var weapon=WeaponCombat.For(world.Gear.Item(Inventory.WeaponSlot));
-        float face=hero.Facing*MathF.PI/4;
+        float face=hero.Walks*MathF.PI/4;
         var x=new float[Inputs];
         x[0]=gap.X/100;x[1]=gap.Y/100;x[2]=gap.Length()/50-1;
-        // Whether the traveller comes closer or goes away, and whether they face this way.
+        // Whether the traveller comes closer or goes away, and whether they last walked this way. Lock-on turns the face, so the face says nothing.
         x[3]=before==default?0:Math.Clamp(-Vector2.Dot(world.Hero.Feet-before,aim)/(StreetRun.Speed*Every),-1,1);
         x[4]=-Vector2.Dot(new(MathF.Cos(face),MathF.Sin(face)),aim);
         x[5]=seen.Swinging?1:0;x[6]=seen.Progress;x[7]=seen.Charge;x[8]=seen.Special?1:0;
@@ -188,7 +208,7 @@ internal sealed class Poise
         x[13]=hero.Hearts/hero.MaxHearts*2-1;x[14]=share*2-1;
         x[15]=can?1:-1;x[16]=held/Patience;
         x[17]=west/Stride;x[18]=east/Stride;x[19]=back/Stride;
-        world.Progress.Habits.CopyTo(x,States);
+        (habits ?? world.Progress.Habits).CopyTo(x,States);
         return x;
     }
 }

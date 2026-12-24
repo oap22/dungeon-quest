@@ -91,7 +91,7 @@ internal sealed class Castellan(Visit visit):Bout(visit,"")
             case Do.Stand:
                 Face(Target);
                 Me.Enemy+=(home-Me.Enemy)*Math.Min(1,dt*1.6f);
-                if(over && Quiet && Sees && Arms.Any(a=>a.Hold==Hold.Orbit))Decide();
+                if(Moment(over && Quiet && Sees && Arms.Any(a=>a.Hold==Hold.Orbit),dt))Decide();
                 break;
             case Do.Spear:case Do.Axe:case Do.Shield:
                 Carry(hero,Arms[(int)State-1]);
