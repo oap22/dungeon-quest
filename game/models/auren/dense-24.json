@@ -3,7 +3,7 @@
   "Enemy": "Auren",
   "Name": "Dense, medium",
   "Kind": "dense",
-  "About": "One hidden layer of 24. Trained on players who keep moving. The score of a turn also counts the openings it gives away.",
+  "About": "One hidden layer of 24. Trained on players who keep moving. Openings it gives away cost points.",
   "Inputs": 25,
   "Outputs": 21,
   "Shape": {
