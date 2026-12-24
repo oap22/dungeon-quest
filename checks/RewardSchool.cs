@@ -72,14 +72,17 @@ static class RewardSchool
         }
         internal uint Mask(float[] seen){open.Remove(seen,out uint mask);return mask;}
     }
+    /// <summary>QUEST_MOVING=1: nobody stops in the middle of a training fight. The judges keep everybody, and the tables count both groups.</summary>
+    static readonly bool Moving=Environment.GetEnvironmentVariable("QUEST_MOVING")=="1";
     static int Number(string name,int fallback)=>int.TryParse(Environment.GetEnvironmentVariable(name),out int n)?n:fallback;
 
     /// <summary>Real fights: one potion, until somebody falls or four minutes pass. The boss remembers the habits between them.</summary>
     /// <param name="skip">Two fights in three start in a later part, so that every part gets lessons.</param>
-    internal static Tale[] Meet(BossSchool.Pupil pupil,Brain brain,int seed,int fights,float curiosity,bool skip,float skill,bool lessons,bool plain=false,bool asleep=false)
+    internal static Tale[] Meet(BossSchool.Pupil pupil,Brain brain,int seed,int fights,float curiosity,bool skip,float skill,bool lessons,bool plain=false,bool asleep=false,bool moving=false)
     {
         const float dt=1f/60;
         var player=new BossSpar(seed,plain,skill);
+        if(moving)player.Halt=float.MaxValue;
         bool late=seed%2==1;
         Grudge memory=null;float[] habits=null;
         var tales=new Tale[fights];
@@ -251,7 +254,7 @@ static class RewardSchool
                 var now=new Dense(new Mind(plan.Inputs,hidden,plan.Outputs,(float[])net.Weights.Clone()));
                 var own=new Tale[people][];
                 int from=seed*1_000_000+500_000+(round-1)*people;
-                Parallel.For(0,people,k=>own[k]=Meet(pupil,now,from+k,3,curious,true,Skill(from+k),false));
+                Parallel.For(0,people,k=>own[k]=Meet(pupil,now,from+k,3,curious,true,Skill(from+k),false,moving:Moving));
                 shelf.AddRange(own);
                 // What followed a choice depends on how the boss went on, so the oldest random fights leave first.
                 if(pay.Half>0)shelf.RemoveRange(0,Math.Min(people,pool.Length/rounds));
@@ -304,6 +307,14 @@ static class RewardSchool
         });
         return rows;
     }
+    /// <summary>Which simulated players stand still at some time: "880000000 300" prints seed, boss fight, small fight at skill 0, small fight at skill 1.
+    /// A win against somebody who stands still says little, so the tables also count the others alone.</summary>
+    internal static void Traits(string text)
+    {
+        var part=text.Split(' ').Select(int.Parse).ToArray();
+        for(int seed=part[0];seed<part[0]+part[1];seed++)
+            Console.WriteLine($"{seed},{(new BossSpar(seed).Halt<float.MaxValue?1:0)},{(new Fencer(seed).Stands?1:0)},{(new Fencer(seed,1).Stands?1:0)}");
+    }
     static readonly string[] Marks={"won","lost","hits","seconds","life","quiet","shut","longest"};
     static string Pack(Mind net){var b=new byte[net.Weights.Length*4];Buffer.BlockCopy(net.Weights,0,b,0,b.Length);return Convert.ToBase64String(b);}
 
@@ -322,7 +333,7 @@ static class RewardSchool
             var blank=new Dense(new Mind(pupil.Plan.Inputs,8,pupil.Plan.Outputs));
             var clock=System.Diagnostics.Stopwatch.StartNew();
             var pool=new Tale[many][];
-            Parallel.For(0,many,k=>pool[k]=Meet(pupil,blank,seed*1_000_000+k,3,1,true,Skill(seed*1_000_000+k),false));
+            Parallel.For(0,many,k=>pool[k]=Meet(pupil,blank,seed*1_000_000+k,3,1,true,Skill(seed*1_000_000+k),false,moving:Moving));
             Console.WriteLine($"{boss} seed {seed}: pool of {many*3} fights, {pool.Sum(p=>p.Sum(t=>t.Choices.Count))} choices, the boss won {pool.Average(p=>p.Average(t=>t.End==1?1.0:0)):P0}, life lost in the fights it lost {pool.SelectMany(p=>p).Where(t=>t.End==0).Average(t=>t.Wounds.Sum(w=>w.Share)):F2}, {clock.Elapsed.TotalSeconds:F0} s");
             // Today's score, trained the way it is trained today, says how open the choices of all others must be.
             string mark=Path.Combine(folder,$"{boss}.open.{seed}");

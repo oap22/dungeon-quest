@@ -32,6 +32,7 @@ if(Environment.GetEnvironmentVariable("QUEST_FOES") is string foes){
     return;
 }
 if(Environment.GetEnvironmentVariable("QUEST_REWARDS") is {Length:>0} rewards){RewardSchool.Run(rewards);return;}
+if(Environment.GetEnvironmentVariable("QUEST_TRAITS") is {Length:>0} traits){RewardSchool.Traits(traits);return;}
 if(Environment.GetEnvironmentVariable("QUEST_JUDGE") is {Length:>0} nights){RewardSchool.JudgeTiming(nights);return;}
 if(Environment.GetEnvironmentVariable("QUEST_TIMING") is {Length:>0} timing){TimingSchool.Train(timing,Environment.GetEnvironmentVariable("QUEST_OUT") ?? throw new ArgumentException("QUEST_OUT names a folder for the runs"));return;}
 if(Environment.GetEnvironmentVariable("QUEST_GATHER") is {Length:>0} pool){NetSchool.Pool(pool);return;}

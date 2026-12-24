@@ -14,9 +14,11 @@ sealed class Fencer
     readonly Random random;
     // Skill rolls its own dice, so a player without it does the same as ever.
     readonly Random wits;
-    readonly float react,habit,pause,bluff,charge,away,freeze,misread=.07f,rethinks;
+    readonly float react,habit,pause,bluff,charge,away,misread=.07f,rethinks;
+    float freeze;
     readonly int chain;
-    readonly bool still,patient;
+    readonly bool patient;
+    bool still;
     int side;
     float hearts;
     internal readonly string Weapon;
@@ -24,6 +26,10 @@ sealed class Fencer
     int left;
     bool seen,frozen,feint;
     Vector2 way;
+    /// <summary>It stays where it is for the whole fight, or it often freezes in front of a blow.</summary>
+    internal bool Stands=>still || freeze>.05f;
+    /// <summary>The same player, but it never stands still and never freezes.</summary>
+    internal void KeepMoving(){still=false;freeze=0;}
     /// <param name="skill">0 is anyone. Up to 1 it sees sooner, misreads and freezes less, bluffs more, waits for openings and changes its side after a hit. It keeps some habits, because people do.</param>
     internal Fencer(int seed,float skill=0)
     {
@@ -185,6 +191,7 @@ static class TimingSchool
     {
         var worth=Reward.Now;
         var player=new Fencer(seed,skill);
+        if(learn && moving)player.KeepMoving();
         var lessons=new List<Lesson>();
         float[] habits=new float[Habit.Count],own=new float[Habit.Count];
         float hits=0,life=0,steps=0,strikes=0,seconds=0;
@@ -235,6 +242,8 @@ static class TimingSchool
     }
     static int Setting(string name,int normal)=>int.TryParse(Environment.GetEnvironmentVariable(name),out int n)?n:normal;
     static float Error(float[] x){float mean=x.Average();return MathF.Sqrt(x.Sum(v=>(v-mean)*(v-mean))/Math.Max(1,x.Length-1)/x.Length);}
+    /// <summary>QUEST_MOVING=1: nobody stands still in training. The exams keep everybody.</summary>
+    static readonly bool moving=Environment.GetEnvironmentVariable("QUEST_MOVING")=="1";
     /// <summary>How good the practice players are: QUEST_SKILL is a range in percent, such as 0-100. Each one has its own place in it. Without it all have skill 0.</summary>
     static readonly string able=Environment.GetEnvironmentVariable("QUEST_SKILL");
     internal static float Skill(int seed)
