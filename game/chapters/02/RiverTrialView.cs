@@ -7,6 +7,7 @@ public partial class Room
     int wyrmSide=1;
     partial void RiverDetails()
     {
+        if(visit.Challenge is HollowTrial hollow){RiverMotion(true);HollowScene(hollow);return;}
         if(visit.Challenge is not RiverTrial t)return;
         bool wood=visit.Temple.Door=="grove";
         RiverMotion(wood);
@@ -28,7 +29,7 @@ public partial class Room
                     }
             }
         }
-        if(t.Alive && (t.Roots || t.Serpent) && t.Clock<t.Warning+.25f){
+        if(t.Alive && t.Serpent && t.Clock<t.Warning+.25f){
             // Sample the actual hit test along the boundary, including the safe strip.
             for(int x=Arena.Left;x<=Arena.Right;x+=3)for(int y=Arena.Top;y<=Arena.Bottom;y+=3){
                 if(!t.Threat(new V(x,y)))continue;
@@ -42,28 +43,15 @@ public partial class Room
                 int lean=scatter.Next(-5,6),length=scatter.Next(6,15);
                 if(y>Arena.Bottom || !t.Threat(new V(x,y)))continue;
                 bool rise=t.Clock>=t.Warning;
-                string core=t.Serpent?t.Late?"ff89ea":"ff8537":"dcbc65";
+                string core=t.Late?"ff89ea":"ff8537";
                 if(!rise){
                     Stroke(x-4,y+1,x,y-2,1,core);
                     Stroke(x,y-2,x+4,y,1,core);
-                    if(t.Roots)Box(x-1,y-5,2,4,"b2d05a");
                     continue;
                 }
                 frame.Contact(x+1,y,6,3,.45f);
                 float up=(t.Clock-t.Warning)/.25f;
-                frame.BlendRect(Model(t.Roots?"Root Spike":t.Late?"Late Flame":"Flame",new(up<.2f?0:up<.7f?2:1,(lean+5)%3),1).Body,new(0,0,28,40),new(x-14,y-30));
-            }
-        }
-        if(t.Alive && t.Grasping){
-            // The ring is the exact ground that the roots are about to seize.
-            bool rise=t.Grab<=RiverTrial.GraspRise;
-            int x=(int)t.Grasp.X,y=(int)t.Grasp.Y;
-            Ring(t.Grasp,RiverTrial.GraspReach,rise?"fff2a4":"ffb950");
-            for(int i=0;i<7;i++){
-                float a=i*MathF.Tau/6;
-                int u=i==6?x:x+(int)(15*MathF.Cos(a)),v=i==6?y:y+(int)(15*MathF.Sin(a));
-                if(rise)frame.BlendRect(Model("Root Spike",new(1,i%3),1).Body,new(0,0,28,40),new(u-14,v-30));
-                else {Stroke(u-4,v+1,u,v-2,1,"dcbc65");Stroke(u,v-2,u+4,v,1,"dcbc65");}
+                frame.BlendRect(Model(t.Late?"Late Flame":"Flame",new(up<.2f?0:up<.7f?2:1,(lean+5)%3),1).Body,new(0,0,28,40),new(x-14,y-30));
             }
         }
         if(t.Lit){
@@ -74,29 +62,19 @@ public partial class Room
                 Box((int)(visit.Feet.X+(20+35*reach)*Math.Sin(i*.157+clock)),(int)(visit.Feet.Y+(13+22*reach)*Math.Cos(i*.157+clock)),2,2,"ffe482");
         }
         var foes=visit.Hero.Fight.Foes;
-        if(t.Roots){
-            var pose=!t.Alive?new Pose((int)(clock*3)%8):t.Opening>0?new Pose((int)(clock*6)%8,1):
-                t.Clock<t.Warning?Pose.At(clock,t.Clock/t.Warning,0,2+(int)(clock*3)%8):t.Clock<t.Warning+.4f?new Pose(t.Clock<t.Warning+.25f?11:12):new Pose((int)(clock*3)%8);
-            if(t.Alive)Beast(t.Late?"Sylvaran Late":"Sylvaran",foes[0],pose,1,0,false);
-            else Pedestal("Sylvaran Free",pose,1,240,77);
-            if(t.Opening>0 && t.Alive){
-                frame.Glow(240,54,46,34,Canvas.Ink("ffb347"),.45f);
-                for(int i=0;i<12;i++)Box(227+i*7%26,60-(int)(t.Clock*24+i*5)%24,i%3==0?2:1,2,i%2==0?"ffd768":"ff9a3c");
-            }
-            if(!t.Alive)for(int i=0;i<14;i++){
-                float fall=(clock*.16f+i*.137f)%1;
-                Box(130+i*53%220+(int)(6*Math.Sin(clock*2+i)),10+(int)(fall*74),2,1,i%3==0?"ffeb97":"b8dc6a");
-            }
-        }
         var standing=Furniture();
-        if(t.Pack!=null){
+        bool briar=wood && visit.Chamber.Enemy=="Knight";
+        if(t.Horde!=null)DrawHorde(t.Horde,(y,draw)=>standing.Add((y,draw)));
+        else if(t.Pack!=null){
             foreach(var cloud in t.Pack.Clouds)DustCloud(cloud);
             foreach(var one in t.Pack.Pack)SpringLine(one);
             foreach(var one in t.Pack.Pack)if(one.Body.Life>0)standing.Add((one.Body.Enemy.Y,()=>WildCreature(one)));
         }else
         foreach(var foe in foes.OrderBy(f=>f.Enemy.Y)){
             int i=Array.IndexOf(foes,foe);
-            if(foe.Life<=0 || i==0 && t.Roots)continue;
+            if(foe.Life<=0 && briar){standing.Add((foe.Enemy.Y,()=>BriarHusk(foe)));continue;}
+            if(foe.Life<=0)continue;
+            if(briar){standing.Add((foe.Enemy.Y,()=>DrawBriarKnight(foe,t)));continue;}
             if(t.Serpent){
                 var tail=RiverTrial.Outlets[(t.Outlet+3)%4];
                 // Feed the tail out of the previous vent without snapping between lanes.
@@ -121,12 +99,12 @@ public partial class Room
                     Beast("Varkun"+kind,foe,pose,wyrmSide,0,false);
                     if(t.Opening<=0)frame.Glow((int)foe.Enemy.X+wyrmSide*16,(int)foe.Enemy.Y-28,26,18,Canvas.Ink(t.Late?"d85cff":"ff7a2c"),.3f);
                 });
-            }else standing.Add((foe.Enemy.Y,()=>RiverCreature(foe,t.Roots?i==1?"Rootling":"Spitter":visit.Chamber.Enemy,t)));
+            }else standing.Add((foe.Enemy.Y,()=>RiverCreature(foe,visit.Chamber.Enemy,t)));
         }
         if(wood)Coverings(standing);
         foreach(var (y,draw) in standing.OrderBy(thing=>thing.Y))Sorted(y,draw);
-        if(t.Alive && (t.Roots || t.Serpent)){
-            BossBar(foes[0].Life/(t.Roots?RiverTrial.TreeLife:6),t.Opening>0?"f6ce60":"c34257",foes[0].Flash>0);
+        if(t.Alive && t.Serpent){
+            BossBar(foes[0].Life/6,t.Opening>0?"f6ce60":"c34257",foes[0].Flash>0);
         }
     }
 }
@@ -135,16 +113,14 @@ static partial class Bestiary
 {
     static partial void Elders()
     {
-        Add("Sylvaran",344,144,58,(c,p)=>Everroot(c,p,false));
-        Add("Sylvaran Late",344,144,58,(c,p)=>Everroot(c,p,true));
-        Add("Sylvaran Free",344,144,58,(c,p)=>Tree(c,p,"1f4a38 347040 5a9c46 9ccb58 e4f08e","98f791",true));
+        Woodsworn();
+        Add("Old Hollow",360,140,40,OldHollow);
         const string slag="1c1626 34283c 57435a 857083 c3aeb4",cold="1c3a5c 336a94 5fa8c8 a4e0ee f2ffff";
         foreach(var (name,hide,glow,eye) in new[]{("",slag,Ember,"ffd35c"),(" Late",slag,"4a1a5c 8a2f9c c94fd0 f28be8 ffdcff","ffd0ff"),(" Cold",cold,Ice,"ffffff")}){
             Add("Varkun"+name,140,112,26,(c,p)=>Wyrm(c,p,hide,glow,eye));
             Add("Coil"+name,64,56,17,(c,p)=>Coil(c,p,hide,glow));
         }
         Add("Vent",64,52,1,Vent);
-        Add("Root Spike",28,40,5,Feeler);
         Add("Flame",28,40,5,(c,p)=>Flame(c,p,Ember,"ffe28a fff0b0 fff8cc fffbe0 ffffff"));
         Add("Late Flame",28,40,5,(c,p)=>Flame(c,p,"4a1a5c 8a2f9c c94fd0 f28be8 ffdcff","ffc8f4 ffdcf8 ffeafc fff6ff ffffff"));
     }
@@ -174,85 +150,6 @@ static partial class Bestiary
             float a=(i+.5f)*MathF.Tau/8;
             c.Ball(MathF.Cos(a)*22,o+MathF.Sin(a)*15,1.7f,1.7f,Brass);
         }
-    }
-    static void Tree(Clay c,Pose p,string leaf,string eye,bool free)
-    {
-        string bark=free?"3a2a2c 5e4334 8a6440 b98d57 e6c587":"2c1b27 4e2d30 7a4634 ab6b42 dca063";
-        bool open=p.Rank==1;
-        float sway=p.Step*1.5f,gape=free?0:open?1:p.Hit>0?.8f:.35f*p.Wind,raise=p.Wind-1.1f*p.Hit;
-        Func<float,float,int> skin=(u,v)=>(int)MathF.Floor(v*4+MathF.Sin(u*9)*.7f+30)%3==0?-1:0,dark=(u,v)=>skin(u,v)-1;
-        void Clump(float x,float y,float rx,float ry,int far)
-        {
-            for(int i=0;i<9;i++){
-                float a=i*MathF.Tau/9+x;
-                c.Leaf(x+MathF.Cos(a)*rx*.8f,y+MathF.Sin(a)*ry*.75f,a+.5f,7+i%3*2,leaf);
-            }
-            // Tufts climb from the shaded underside to the lit top.
-            c.Ball(x,y,rx,ry,leaf,0,(u,v)=>-1-far);
-            c.Soft=true;
-            for(int i=0;i<22;i++){
-                float a=i*2.4f+x*.1f,r=MathF.Sqrt((i%11+1)/11f)*.85f,u=MathF.Cos(a)*r,v=MathF.Sin(a)*r;
-                int tier=(v<-.25f?1:v>.35f?-1:0)+(u<-.4f?1:u>.5f?-1:0);
-                c.Ball(x+u*rx,y+v*ry,5.2f-i%3*.8f,3.6f-i%2*.6f,leaf,.3f,(m,n)=>Math.Clamp(tier,-1,1)-far);
-            }
-            c.Soft=false;
-        }
-        // Hanging boughs carry the crown behind the face.
-        for(int d=-1;d<=1;d+=2){
-            float lift=-3*raise+sway*d;
-            c.Tube(bark,dark,d*12,-58,8,d*44,-74+lift*.4f,6,d*84,-68+lift,4,d*122,-50+lift*1.4f,2);
-            c.Tube(bark,dark,d*50,-74+lift*.4f,4,d*66,-86+lift,2.4f,d*88,-92+lift,1.4f);
-            Clump(d*112,-60+lift*1.4f,21,12,1);Clump(d*88,-78+lift,24,15,0);Clump(d*58,-86+lift*.7f,24,16,0);
-        }
-        Clump(-28,-97+sway*.5f,24,15,0);Clump(28,-97-sway*.5f,24,15,1);Clump(0,-97,24,13,0);
-        // Roots grip the floor.
-        for(int d=-1;d<=1;d+=2)for(int i=3;i>=0;i--)
-            c.Tube(bark,i>1?dark:skin,d*(9+i*2),-17,8-i,d*(20+i*9),-9-i*2,5.5f-i*.7f,d*(34+i*13),-5+i%2*3-i*2,3,d*(46+i*15),-1-i*3+i%2*4,1);
-        c.Tube(bark,(u,v)=>(int)MathF.Floor(v*7+MathF.Sin(u*11)*.8f+30)%4==0?-1:0,0,-21,23,0,-34,22,0,-58,25,0,-78,17);
-        c.Soft=true;
-        for(int i=-3;i<=3;i++)c.Tube(bark,skin,i*6,-22+Math.Abs(i)*2,5,i*10,-9,5,i*15,-3+(3-Math.Abs(i))*.7f,3.2f,i*21,2-Math.Abs(i)*.6f,1.2f);
-        c.Soft=false;
-        // Arms with long claws rise before the ground breaks.
-        for(int d=-1;d<=1;d+=2){
-            float ex=d*(50+4*raise),ey=-42-10*raise+sway,hx=d*(58-4*raise+(free?-6:0)),hy=-16-46*Math.Max(0,raise)+sway+Math.Max(0,-raise)*8;
-            c.Tube(bark,skin,d*20,-58,7,(d*20+ex)/2,-58+(-raise*4),6,ex,ey,5,hx,hy,4.2f);
-            float way=raise>.1f?-1.57f:1.57f;
-            for(int j=-1;j<=1;j++)c.Spike(bark,hx,hy,way+j*.45f,15,4.5f,2+j*d);
-            c.Leaf(ex,ey-4,-1.57f+d*.7f,10,leaf);c.Leaf(ex-d*8,ey-6,-1.57f-d*.4f,9,leaf);
-        }
-        // The mouth is a split in the trunk.
-        const string gut="1a0d18 29131f 3c1b26 552a2c 74403a",fire="b5401f f07c26 ffb441 ffe07c fffbd4";
-        float my=-27,mw=11+2*gape,mh=3+9*gape;
-        if(free){c.Line(-9,my,-4,my+3,"2c1b27");c.Line(-4,my+3,4,my+3,"2c1b27");c.Line(4,my+3,9,my,"2c1b27");}
-        else{
-            c.Ball(0,my,mw,mh,gut);
-            if(open)c.Ball(0,my+1,mw-3.5f,mh-3.5f,fire);
-            for(int i=-2;i<=2;i++){
-                c.Spike(Bone,i*4.4f,my-mh*.9f+Math.Abs(i)*mh*.12f,1.57f,3+3.5f*gape,3.2f);
-                if(i%2!=0 || gape>.5f)c.Spike(Bone,i*4.2f+1,my+mh*.9f-Math.Abs(i)*mh*.12f,-1.57f,3+3*gape,3);
-            }
-            c.Tube(bark,skin,-mw-1,my-mh*.7f,2.4f,0,my-mh-2,3.2f,mw+1,my-mh*.7f,2.4f);
-            c.Tube(bark,skin,-mw,my+mh*.6f,2,0,my+mh+2,3,mw,my+mh*.6f,2);
-        }
-        c.Tube(bark,skin,-1,-60,3.4f,0,-50,4.2f,0,-43,5);
-        for(int d=-1;d<=1;d+=2){
-            c.Ball(d*12,-49,7.5f,5.5f,gut);
-            if(free){c.Line(d*8,-48,d*12,-46,eye);c.Line(d*12,-46,d*16,-48,eye);}
-            else{
-                float glow=p.Wind>.5f||p.Hit>0||open?1:0;
-                for(int j=0;j<4+glow;j++)for(int k=0;k<7-j;k++)c.Dot(d*(9+k),-50+j-k*.35f,1,1,j==1&&k is 2 or 3?"fffbe0":eye);
-            }
-            // Heavy brows end in antlers of dead wood.
-            float frown=free?0:3;
-            c.Tube(bark,skin,d*3,-55+frown,3.6f,d*13,-58,4,d*24,-64,3.4f);
-            c.Tube(bark,null,d*20,-64,4,d*32,-80,3,d*30,-92+sway*.4f,2,d*38,-101+sway*.6f,.9f);
-            c.Tube(bark,null,d*31,-79,2.6f,d*44,-86,1.8f,d*52,-98+sway*.6f,.8f);
-            c.Tube(bark,null,d*15,-72,3,d*17,-88,2,d*12,-99,.8f);
-            for(int j=0;j<3;j++)c.Leaf(d*(32+j*8),-90-j*4+sway*.5f,-1.57f+d*(.3f+j*.4f),9,leaf);
-        }
-        string jewel=free?"1d5a4c 2f8a69 5fcb91 a6f2bd f2fff0":eye=="d98eff"?"3c1a5c 6c33a0 a85fe0 dca0ff fff0ff":"7a3a1c b8641f f0a030 ffd66a fffbd4";
-        c.Ball(0,-68,5,6.5f,jewel);
-        if(free)for(int i=0;i<9;i++)c.Ball(-100+i*25,-86-Math.Abs(i%4-2)*7,2.2f,2.2f,"a04a7a d078a0 f0a0bc ffd0d8 ffffff");
     }
     static void Coil(Clay c,Pose p,string hide,string glow)
     {

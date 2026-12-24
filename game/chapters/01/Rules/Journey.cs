@@ -25,6 +25,8 @@ public sealed partial class Visit
         public int Deaths {get;set;}
         /// <summary>What guardians have learned about this traveller, by name.</summary>
         public System.Collections.Generic.Dictionary<string,Grudge> Grudges {get;set;}=new();
+        /// <summary>What a net with a memory of its own keeps between fights, by foe.</summary>
+        public System.Collections.Generic.Dictionary<string,float[]> Recalled {get;set;}=new();
         /// <summary>How the traveller fights. All foes share it. See Habit.</summary>
         public float[] Habits {get=>habits;set=>habits=Habit.Grown(value);}
         float[] habits=new float[Habit.Count];
@@ -77,7 +79,8 @@ public sealed partial class Visit
         if(Mill.Room==5)Shrine=new Sanctuary(battle,AldrenFallen && !Memory,Progress.Habits,Progress.Deaths);
         else if(battle!=null){
             if(Mill.Room==3)battle.FlightSeed=471;
-            Copy=null;
+            Copy=null;Toad=null;
+            if(Mill.Room==2){Toad=new(this,battle);battle.Pattern=Toad.Tick;battle.SignatureAllowed=Toad.Reachable;battle.Solid=Toad.Covers;}
             if(Mill.Room==4){
                 Copy=new(battle.Foes[0],(_,to)=>Encounter.Inside(to));
                 copyWit=new(this,"Rootling",Wit.At,Wit.West,Wit.East);
@@ -94,6 +97,8 @@ public sealed partial class Visit
         Hero.EnterEncounter(battle,start,Mill.Y<150?2:6);
     }
 
+    /// <summary>Mudbell and the two that repeat it.</summary>
+    internal BellToad Toad {get;private set;}
     /// <summary>The one Rootling in the mill. It came before its forest.</summary>
     internal Mimic Copy {get;private set;}
     Wit copyWit;

@@ -165,54 +165,47 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         Check(gear.Equip(Array.IndexOf(gear.Slots,item)),"equip "+item);
         if(!Inventory.TwoHanded(item) && gear.Item(21)=="")Check(gear.Equip(Array.IndexOf(gear.Slots,P.Traded?"shield":"rusty-shield")),"raise shield");
     }
-    /// <summary>One frame against the Everroot by a player who reads every warning.</summary>
-    internal static void FaceEverroot(Visit v,RiverTrial t)
+    /// <summary>A guardian that can be read like any other fight: walk, watch the floor, strike when something shines.</summary>
+    void Duel(IBossFight fight)
     {
-        var battle=v.Hero.Fight;
-        var tree=battle.Foes[0];
-        Vector2 feet=v.Feet,goal=new(t.SafeX,104),aim=tree.Enemy-feet;
-        bool strike=false,guard=battle.Shot is {Reflected:false};
-        if(guard)aim=-battle.Shot.Direction;
-        // A rootling draws back before it jumps in a straight line. Step out of the line.
-        var root=battle.Foes[1];
-        var from=feet-root.Enemy;
-        var line=t.Aim(1);
-        float side=line.X*from.Y-line.Y*from.X;
-        bool jump=root.Life>0 && root.Attack>1.15f && from.Length()<115 && Vector2.Dot(from,line)>-10 && Math.Abs(side)<30;
-        bool seized=t.Grab>RiverTrial.GraspRise && Vector2.Distance(feet,t.Grasp)<RiverTrial.GraspReach+4;
-        if(seized || jump)guard=false;
-        if(t.Clock<t.Warning+.03f){}
-        else if(seized){
-            // Leave the ring by the nearer side, and keep clear of the trunk above.
-            var away=feet-t.Grasp;
-            if(Math.Abs(away.X)<4)away.X=t.Grasp.X<240?6:-6;
-            goal=v.Ground(feet+Wilds.Unit(away+new Vector2(0,feet.Y<110?16:0))*40);
+        string area=P.Area;
+        int deaths=P.Deaths;
+        var battle=Game.Hero.Fight;
+        View("encounter");
+        int part=0;
+        for(int i=0;i<60*400 && fight.Alive;i++){
+            Check(deaths==P.Deaths && P.Area==area,"defeat or exit");
+            if(Game.Hero.Hearts<=1.75f)Game.Drink();
+            var act=Footwork.Careful(Game,fight);
+            Tick(act.Move,attack:act.Attack,guard:act.Guard,aim:act.Aim);
+            if(fight.Part!=part){part=fight.Part;capture(Game,Game.Chamber.Enemy+Game.Rank+"-part-"+part);}
+            if(fight is HollowTrial t){
+                if(t.Loops.Any(l=>l.State==Stitch.Dust && l.Progress>.6f))View("dust-"+t.Part);
+                if(t.Stuck!=null)View("stuck-"+t.Part);
+                if(t.Band is {Progress:>.5f})View(t.Sweeping?"swept-"+t.Part:"sweep-"+t.Part);
+                if(t.Now==HollowTrial.Turn.Carve && t.Shown>.4f)View("carve-"+t.Part);
+                if(t.Copy?.Threat is {Progress:>.6f})View("copy-"+t.Part+"-"+t.Copy.Blow);
+                if(t.TrunkOpen)View("open-"+t.Part);
+                if(t.Chips.Any(c=>c.Progress>.6f))View("chips-"+t.Part);
+                if(t.Chips.Any(c=>c.Down))View("splinters-"+t.Part);
+                if(t.Now==HollowTrial.Turn.Look)View("look");
+            }
         }
-        else if(jump)goal=v.Ground(feet+new Vector2(-line.Y,line.X)*(side<0?-30:30));
-        else{
-            var add=battle.Foes.Skip(1).Where(f=>f.Life>0).OrderBy(f=>Vector2.Distance(f.Enemy,feet)).FirstOrDefault();
-            var foe=t.Opening>0 && (add==null || Vector2.Distance(add.Enemy,feet)>34)?tree:add;
-            if(foe!=null){goal=foe.Enemy;strike=Vector2.Distance(goal,feet)<34;}
-        }
-        // Come out from behind the trunk first.
-        if(!strike && feet.Y<92 && Math.Abs(feet.X-240)<27 && ((goal.X-240)*(feet.X-240)<=0 || goal.Y>feet.Y+8))
-            goal=feet+new Vector2(goal.X<240?-40:40,feet.Y<77?-4:12);
-        var way=goal-feet;
-        if(guard)v.Step(1f/60,default,false,guard:true,aim:aim);
-        else if(strike && v.Hero.SwingTime<=0)v.Step(1f/60,way*.001f,false,attack:true,aim:way);
-        else v.Step(1f/60,way.Length()>(strike?25:3)?Vector2.Normalize(way):default,false,aim:aim);
+        View("cleared");
+        Check(battle.Cleared && deaths==P.Deaths && P.Area==area,"combat");
+        Finish();
     }
     void Win()
     {
+        if(Game.Challenge is IBossFight fight){Duel(fight);return;}
         string area=P.Area;
         var trial=(RiverTrial)Game.Challenge;
         var battle=Game.Hero.Fight;
         int deaths=P.Deaths;
         View("encounter");
-        if(trial.Roots || trial.Serpent)capture(Game,Game.Chamber.Enemy+trial.Rank);
+        if(trial.Serpent)capture(Game,Game.Chamber.Enemy+trial.Rank);
         for(int i=0;i<5400 && !battle.Cleared;i++){
             Check(deaths==P.Deaths && P.Area==area,"defeat or exit");
-            if(Game.Hero.Hearts<=1.25f && trial.Roots)Game.Drink();
             var foe=battle.Foes.Where(f=>f.Life>0).MinBy(f=>Vector2.Distance(f.Enemy,Feet));
             Vector2 goal=foe.Enemy;
             bool use=false,hit=true,block=false;
@@ -226,7 +219,10 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
             }else{
                 use=Game.Target is "Ember Lantern" or "Burn the brambles";
                 block=Game.Gear.Item(21)!="" && foe.Attack is >1.15f and <1.94f || battle.Shot is {Reflected:false};
-                if(trial.Pack is {} pack){
+                if(trial.Horde is {} horde){
+                    block=battle.Shot is {Reflected:false};
+                    if(horde.Threatens(Feet)){goal=Feet+Aside(horde.Threatens,p=>Game.Ground(p)==p,foe.Enemy-Feet)*40;hit=false;}
+                }else if(trial.Pack is {} pack){
                     var wild=pack.Pack[Array.IndexOf(battle.Foes,foe)];
                     var dust=pack.Clouds.Find(c=>Vector2.Distance(c.At,Feet)<c.Radius+8);
                     hit=!wild.Buried;
@@ -240,23 +236,20 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
             var delta=goal-Feet;
             bool reach=hit && delta.Length()<34;
             var move=delta.Length()> (hit?25:4)?Game.Steer(Feet,goal):Vector2.Zero;
-            if(trial.Roots)FaceEverroot(Game,trial);
-            else if(reach && Game.Hero.SwingTime==0 && !block){
+            if(reach && Game.Hero.SwingTime==0 && !block){
                 Tick(guard:true,aim:delta);
                 if(Game.Gear.Item(21)=="")Tick(Vector2.Normalize(delta));
                 Tick(attack:true);
             }else Tick(move,use,false,block,battle.Shot is {Reflected:false} bolt?-bolt.Direction:foe.Enemy-Feet);
-            if(trial.Roots || trial.Serpent){
+            if(trial.Serpent){
                 if(trial.Clock>=trial.Warning && trial.Clock<trial.Warning+.18f)View("strike");
                 if(trial.Opening>0)View("opening");
                 if(i%15==0 && trial.Cycle==0)View("cycle-"+i);
                 if(trial.Cycle==1)View("repeat");
-                if(trial.Grasping)View(trial.Grab>RiverTrial.GraspRise?"grasp-tell":"grasp");
-                if(trial.Phase>0 && trial.Clock>trial.Warning*.7f)View("part-"+(trial.Phase+1)+"-burst-"+(trial.Wave+1));
             }else if(trial.Recharge is >5 and <5.6f)View("lantern");
             else if(foe.Attack>1.65f)View("tell");
             else if(foe.Attack>1.1f)View("strike");
-            if((i==60 || i==105) && (trial.Roots || trial.Serpent))
+            if((i==60 || i==105) && (trial.Serpent))
                 capture(Game,Game.Chamber.Enemy+trial.Rank+(i==60?"-tell":"-impact"));
         }
         View("cleared");
