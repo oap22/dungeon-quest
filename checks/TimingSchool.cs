@@ -12,17 +12,22 @@ sealed class Fencer
 {
     static readonly string[] blades={"sword","sword","briar","axe","hammer","saber","rapier","sting","trident","crescent","winter"};
     readonly Random random;
-    readonly float react,habit,pause,bluff,charge,away,freeze;
-    readonly int side,chain;
+    // Skill rolls its own dice, so a player without it does the same as ever.
+    readonly Random wits;
+    readonly float react,habit,pause,bluff,charge,away,freeze,misread=.07f,rethinks;
+    readonly int chain;
     readonly bool still,patient;
+    int side;
+    float hearts;
     internal readonly string Weapon;
     float lag,step,wait,hold;
     int left;
     bool seen,frozen,feint;
     Vector2 way;
-    internal Fencer(int seed)
+    /// <param name="skill">0 is anyone. Up to 1 it sees sooner, misreads and freezes less, bluffs more, waits for openings and changes its side after a hit. It keeps some habits, because people do.</param>
+    internal Fencer(int seed,float skill=0)
     {
-        random=new(seed);
+        random=new(seed);wits=new(seed^0x7a11);
         react=R(.12f,.4f);habit=R(.5f,1);side=random.Next(2)*2-1;
         pause=R(.05f,1.1f);chain=random.Next(1,5);bluff=random.Next(3)==0?R(.2f,.6f):0;
         charge=random.Next(2)==0?R(.2f,.8f):0;away=random.Next(2)==0?R(48,75):R(26,34);
@@ -30,6 +35,13 @@ sealed class Fencer
         still=random.Next(8)==0;patient=random.Next(3)==0;freeze=random.Next(4)==0?R(.3f,1):0;
         Weapon=blades[random.Next(blades.Length)];
         left=chain;
+        if(skill<=0)return;
+        react=MathF.Max(.14f,react*(1-.55f*skill));misread*=1-.9f*skill;freeze*=1-skill;
+        // Nobody good stands still for a whole fight.
+        if(wits.NextDouble()<skill)still=false;
+        if(wits.NextDouble()<.6f*skill)patient=true;
+        if(bluff<=0 && wits.NextDouble()<.5f*skill)bluff=.2f+.4f*(float)wits.NextDouble();
+        rethinks=.6f*skill;
     }
     float R(float a,float b)=>a+(b-a)*(float)random.NextDouble();
     internal void Arm(Visit v)
@@ -40,6 +52,8 @@ sealed class Fencer
     internal void Step(Visit v,Func<Vector2,bool> threat,Func<Foe,bool> open)
     {
         const float dt=1f/60;
+        if(rethinks>0 && v.Hero.Hearts<hearts-.01f && wits.NextDouble()<rethinks)side=-side;
+        hearts=v.Hero.Hearts;
         var feet=v.Hero.Feet;
         var foe=v.Hero.Fight.Foes.Where(f=>f.Life>0).OrderBy(f=>f.Below).ThenBy(f=>Vector2.Distance(f.Enemy,feet)).FirstOrDefault();
         if(foe==null){v.Step(dt,default,false);return;}
@@ -50,7 +64,7 @@ sealed class Fencer
         float reach=Math.Max(24,profile.Range-5);
         bool danger=threat(feet);
         if(danger && !seen){
-            lag=react+(random.NextDouble()<.07?.5f:0);
+            lag=react+(random.NextDouble()<misread?.5f:0);
             frozen=random.NextDouble()<freeze;
             way=Wit.Across(to)*(random.NextDouble()<habit?side:-side);
             step=.34f;
@@ -119,10 +133,10 @@ static class TimingSchool
     const float Longest=60;
     const int Fights=5;
 
-    internal static (List<Lesson> Lessons,Night Night) Meet(string kind,int seed,Brain brain,float curiosity,bool learn)
+    internal static (List<Lesson> Lessons,Night Night) Meet(string kind,int seed,Brain brain,float curiosity,bool learn,float skill=0)
     {
         var worth=Reward.Now;
-        var player=new Fencer(seed);
+        var player=new Fencer(seed,skill);
         var lessons=new List<Lesson>();
         var habits=new float[Habit.Count];
         float hits=0,life=0,steps=0,strikes=0,seconds=0;
@@ -180,11 +194,20 @@ static class TimingSchool
     }
     static int Setting(string name,int normal)=>int.TryParse(Environment.GetEnvironmentVariable(name),out int n)?n:normal;
     static float Error(float[] x){float mean=x.Average();return MathF.Sqrt(x.Sum(v=>(v-mean)*(v-mean))/Math.Max(1,x.Length-1)/x.Length);}
-    internal static Night[] Exam(string kind,Brain brain,int people,int from,float curiosity=0)
+    /// <summary>How good the practice players are: QUEST_SKILL is a range in percent, such as 0-100. Each one has its own place in it. Without it all have skill 0.</summary>
+    static readonly string able=Environment.GetEnvironmentVariable("QUEST_SKILL");
+    internal static float Skill(int seed)
+    {
+        if(string.IsNullOrEmpty(able))return 0;
+        var ends=Array.ConvertAll(able.Split('-'),t=>int.Parse(t)/100f);
+        if(ends.Length!=2 || ends[0]<0 || ends[1]>1 || ends[0]>ends[1])throw new ArgumentException("QUEST_SKILL is a range such as 0-100");
+        return ends[0]+(ends[1]-ends[0])*(float)new Random(seed^0x51ce).NextDouble();
+    }
+    internal static Night[] Exam(string kind,Brain brain,int people,int from,float curiosity=0,float skill=0)
     {
         var all=new Night[people];
         Poise.Brains[kind]=brain;
-        Parallel.For(0,people,i=>all[i]=Meet(kind,from+i,brain,curiosity,false).Night);
+        Parallel.For(0,people,i=>all[i]=Meet(kind,from+i,brain,curiosity,false,skill).Night);
         return all;
     }
     internal static string Say(Night[] n)
@@ -193,6 +216,7 @@ static class TimingSchool
         float minutes=n.Sum(x=>x.Seconds)/60;
         return $"score {M(x=>x.Score):F2} ± {Error(n.Select(x=>x.Score).ToArray()):F2} a fight, wins {100*M(x=>(float)x.Won/x.Fights):F1} ± {100*Error(n.Select(x=>(float)x.Won/x.Fights).ToArray()):F1} %, {M(x=>x.Seconds/x.Fights):F0} s, hits {M(x=>x.Hits/x.Fights):F2}, steps {M(x=>x.Steps/x.Fights):F2}, strikes {n.Sum(x=>x.Strikes)/minutes:F1} a minute";
     }
+    static JsonObject With(this JsonObject page,string name,JsonNode value){if(value!=null)page[name]=value;return page;}
     static Dense Copy(Mind net)=>new(Mind.Read(net.Inputs,net.Hidden,net.Outputs,net.Write()));
 
     /// <summary>Adam on the numbers of one small net.</summary>
@@ -267,7 +291,7 @@ static class TimingSchool
                 var books=new (List<Lesson> Lessons,Night Night)[people];
                 var now=Copy(actor);
                 Poise.Brains[kind]=now;
-                Parallel.For(0,people,i=>books[i]=Meet(kind,1+seed*1_000_000+round*people+i,now,0,true));
+                Parallel.For(0,people,i=>books[i]=Meet(kind,1+seed*1_000_000+round*people+i,now,0,true,Skill(1+seed*1_000_000+round*people+i)));
                 var all=books.SelectMany(b=>b.Lessons).ToArray();
                 // Better or worse than the critic expected, with later surprises fading back.
                 var value=new float[all.Length];var more=new float[all.Length];var goal=new float[all.Length];var old=new float[all.Length];
@@ -319,8 +343,16 @@ static class TimingSchool
             var gain=own.Zip(plain,(a,b)=>a.Score-b.Score).ToArray();
             var won=own.Zip(plain,(a,b)=>100f*(a.Won-b.Won)/a.Fights).ToArray();
             Console.WriteLine($"{kind}, seed {seed}, {Reward.Now}\n  without: {Say(plain)}\n  net:     {Say(own)}\n  gain {gain.Average():+0.00;-0.00} ± {Error(gain):F2} score, {won.Average():+0.0;-0.0} ± {Error(won):F1} % wins");
+            // The exam above is always against ordinary players, so all runs can be compared. Runs with skilled ones also face the best.
+            JsonNode hard=null;
+            if(!string.IsNullOrEmpty(able)){
+                var bare=Exam(kind,null,exam,40_000_000,0,1);var best=Exam(kind,Copy(actor),exam,40_000_000,0,1);
+                var more=best.Zip(bare,(a,b)=>100f*(a.Won-b.Won)/a.Fights).ToArray();
+                Console.WriteLine($"  against the best players\n  without: {Say(bare)}\n  net:     {Say(best)}\n  gain {more.Average():+0.0;-0.0} ± {Error(more):F1} % wins");
+                hard=new JsonObject{["Skill"]=able,["Score"]=best.Average(n=>n.Score),["Wins"]=best.Average(n=>(float)n.Won/n.Fights),["WinsWithout"]=bare.Average(n=>(float)n.Won/n.Fights)};
+            }
             File.WriteAllText(path,new JsonObject{["Hidden"]=hidden,["Fights"]=rounds*people*Fights,["Reward"]=Reward.Now.ToString(),["Score"]=own.Average(n=>n.Score),["Wins"]=own.Average(n=>(float)n.Won/n.Fights),
-                ["WinsWithout"]=plain.Average(n=>(float)n.Won/n.Fights),["Weights"]=actor.Write()}.ToJsonString());
+                ["WinsWithout"]=plain.Average(n=>(float)n.Won/n.Fights),["Weights"]=actor.Write()}.With("Best",hard).ToJsonString());
         }
     }
 }
