@@ -47,11 +47,19 @@ internal sealed class Wit
         Curiosity=world.Practice?.Guesses==true?1:0;
     }
     // The dice take the traveller's own steps, so two fights differ and a replay of one fight does not.
-    float Roll(){dice^=dice<<13;dice^=dice>>17;dice^=dice<<5;return dice/4294967296f;}
-    void Stir(float value){dice=(dice^(uint)(int)(value*64))*16777619;if(dice==0)dice=1;}
+    float Roll()
+    {
+        dice+=0x9E3779B9;
+        uint z=dice;
+        z=(z^z>>16)*0x21F0AAAD;
+        z=(z^z>>15)*0x735A2D97;
+        z^=z>>15;
+        return (z>>8)/16777216f;
+    }
+    void Stir(float value){dice=(dice^(uint)(int)(value*64))*16777619;}
 
     /// <summary>Another start for the dice. The trainer gives each fight its own.</summary>
-    internal void Shake(int seed)=>Stir(seed);
+    internal void Shake(int seed)=>dice=(dice^(uint)seed)*16777619;
 
     float[] Look(Foe foe,float share)
     {

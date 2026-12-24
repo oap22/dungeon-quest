@@ -26,6 +26,7 @@ static class WitChecks
     }
     internal static void Run()
     {
+        Dice();
         Aims();
         Shapes();
         // Every kind asks its brain, and every attack comes to an end that the brain hears of.
@@ -43,6 +44,21 @@ static class WitChecks
         for(int i=0;i<600;i++){still.Hero.ChangeHealth(9);still.Step(1f/60,Vector2.Zero,false);}
         Need(still.Progress.Habits.All(h=>h==0),"a practice fight without lessons changes the habits");
         Console.WriteLine("PASS regular enemies choose through one net shape, a side step aim misses a still hero, late strikes warn longer, one wolf only watches, dust blanks the map");
+    }
+    // With no reason to prefer a choice, every choice is as likely, for small and for large seeds.
+    static void Dice()
+    {
+        var (v,t)=Hall("grove/1",Wit.Outputs);
+        var foe=t.Pack.Pack[0].Body;
+        foreach(int from in new[]{0,279_000_000}){
+            var count=new int[Wit.Outputs];
+            for(int seed=0;seed<4000;seed++){
+                var wit=new Wit(v,"Briarwolf",new[]{Wit.At,Wit.West,Wit.East,Wit.Late});
+                wit.Shake(from+seed);
+                count[wit.Choose(foe,1).Output]++;
+            }
+            Need(count.All(n=>n is >880 and <1120),$"uneven choices from seed {from}: "+string.Join(" ",count));
+        }
     }
     // A strike to the side misses a hero who stands still. A strike at the hero hits.
     static void Aims()
