@@ -24,6 +24,11 @@ static class NerathChecks
     }
     internal static Visit Door(string weapon,bool late)=>BossFair.Open(Deep(),weapon,late?new[]{"Aldren","Sylvaran","Varkun","Azhar","Ylvara"}:new[]{"Aldren","Sylvaran","Varkun"});
     internal static readonly BossFair Fair=new("Nerath",Door,new[]{"Press","Sweep","Held Breath","Ink","Beak"},1.1f){Tell=t=>((DeepTrial)t).Now.ToString()};
+    /// <summary>The first blow is the held breath: it lands when he begins to count. The grasp follows a whole breath, and not a miss.
+    /// Who breaks the breath is hit later than it lands, so Grasp below checks that nobody who was hit gets a grasp.</summary>
+    internal static readonly BossSuite Suite=new(Fair,"nerath",t=>t is not DeepTrial deep?null:
+        deep.Grip is {} grip?new(grip,true,grip.Down):deep.Watched is {} breath?new(breath,false,deep.Counting):null){
+        Go=DeepTrial.Plan.First(DeepTrial.HeadGrasp)+1,Stop=DeepTrial.Plan.First(DeepTrial.HeadGrasp),Parts=new[]{2,3},Still=1.2f,After="a breath that nobody broke",Beaten=t=>((DeepTrial)t).Reeling};
     /// <summary>Always gives these answers, and finds all others equally good.</summary>
     sealed class Wants(params int[] outputs):Brain
     {

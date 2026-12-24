@@ -82,6 +82,8 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
         internal bool Covers(Vector2 p)=>Array.Exists(Spots,s=>Vector2.Distance(p,s)<DeepArms.Press);
     }
     internal Clutch Grip {get;private set;}
+    /// <summary>The key of the held breath in Threats, while it lasts.</summary>
+    internal object Watched=>Now==Turn.Held?turn:null;
     /// <summary>The side that the grasp leaves free: west, east, north or south.</summary>
     internal int GapSide=>Grip?.Gap.Pick ?? -1;
 
