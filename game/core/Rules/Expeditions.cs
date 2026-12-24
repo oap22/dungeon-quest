@@ -220,6 +220,7 @@ public sealed partial class Visit
             if(!Challenge.Use()){
                 if(AtHoard)OpenHoard();
                 else if(AtObject && (Available || Reusable))Collect();
+                else SetDown();
             }
             if(Locked)return;
         }
