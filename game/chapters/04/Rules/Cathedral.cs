@@ -92,7 +92,7 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
         return false;
     }
     internal override bool Peaceful=>Kneeling || Lesson;
-    internal override void SkipTalk()=>Kneeling=false;
+    internal override void Begin()=>Kneeling=false;
     internal override bool SignatureAllowed(Foe foe)=>Horde!=null?Horde.Reachable(foe):!Kneeling && !Lesson && (!Twins || First>=0);
     bool Heavy(Foe foe)=>foe==Battle.Foes[0] && (Twins || Species=="Sentinel");
     internal override bool LungeOnly(Foe foe)=>Horde!=null?Horde.Lunged(foe):Twins && First<0 && Heavy(foe);

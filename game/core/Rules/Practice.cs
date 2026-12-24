@@ -248,7 +248,7 @@ public sealed partial class Visit
             if(own.Hall!=null){
                 v.Feet=new(240,215);
                 v.EnterHall();
-                v.Challenge.SkipTalk();
+                v.Challenge.Begin();
                 if(setup.Part>0)v.Challenge.SkipTo(setup.Part);
             }else{
                 v.Feet=District.Center;

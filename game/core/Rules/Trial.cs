@@ -32,7 +32,7 @@ internal abstract class Trial(Visit visit)
     /// <summary>Starts at one of the Parts. The first is 0.</summary>
     internal virtual void SkipTo(int part){foreach(var foe in Battle.Foes)foe.Life*=1-part/3f;}
     /// <summary>Skips what is said before the fight.</summary>
-    internal virtual void SkipTalk(){}
+    internal virtual void Begin(){}
     /// <summary>The traveller has fallen. A shot can do that after the last tick of the trial.</summary>
     internal virtual void Defeated(){}
     internal virtual bool Use()=>false;
