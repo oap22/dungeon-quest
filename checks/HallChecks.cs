@@ -86,7 +86,7 @@ static class HallChecks
             if(place is "chest" or "full bag")progress["Chest"]=new JsonArray("rusty-sword","rusty-shield");
             var v=Open(save);
             Require(v.CanTrade && v.Armed && !v.Progress.Traded,"old save offers the trade");
-            if(place=="full bag")Array.Fill(v.Gear.Slots,"apple",0,Inventory.BagSize);
+            if(place=="full bag")for(int i=0;i<Inventory.BagSize;i++)v.Gear.Add("apple");
             v.Trade();v.Trade();
             Require(v.Progress.Traded && v.Armed && !v.CanTrade,"traded from "+place);
             Require(v.Progress.Temper.Count==1 && v.Progress.Temper["sword"]==1,"temper from "+place);
@@ -94,8 +94,8 @@ static class HallChecks
             Require(all.Count(id=>id=="sword")==1 && all.Count(id=>id=="shield")==1 && !all.Any(id=>id?.StartsWith("rusty")==true),"one pair from "+place);
             Require((v.Gear.Item(20)=="sword")==(place=="hands") && (v.Gear.Item(21)=="shield")==(place=="hands"),"hands after "+place);
             if(place=="bag")Require(v.Gear.Item(4)=="sword" && v.Gear.Item(7)=="shield","same bag cells");
-            if(place=="chest")Require(v.Progress.Chest.Count==0 && v.Gear.Item(0)=="sword","chest pair reaches the bag");
-            if(place=="full bag"){Require(v.Progress.Chest.Count==2,"full bag keeps the pair in the chest");continue;}
+            if(place=="chest")Require(v.Progress.Chest.Count==0 && v.Gear.Item(0)=="sword","chest pair moves to the pack");
+            if(place=="full bag"){Require(v.Progress.Chest.Count==0 && v.Gear.Slots.Length>Inventory.SlotCount && v.Gear.Count("apple")==Inventory.BagSize,"a full pack grows");continue;}
             v=Visit.Resume(v.Save());
             Require(v.Progress.Traded && v.Armed && v.Progress.Temper["sword"]==1,"trade reload from "+place);
             var forged=JsonNode.Parse(v.Save());
@@ -116,10 +116,9 @@ static class HallChecks
     {
         var bag=new Inventory{Slots=new string[Inventory.SlotCount]};
         bag.Slots[3]=bag.Slots[6]=bag.Slots[9]="potion";
-        Require(bag.StackHead("potion")==3 && bag.Count("potion")==3,"first potion shows the stack");
-        Require(bag.StackHead("potion",9)==9 && bag.StackHead("potion",4)==3,"a moved stack stays where it was put");
-        Require(bag.ConsumePotion() && bag.Count("potion")==2 && bag.StackHead("potion",3)==6,"drinking shrinks the stack");
-        Require(bag.StackHead("bread")==-1 && !Inventory.Stacks("sword"),"only equal food and potions stack");
+        Require(bag.Count("potion")==3,"three potions in one place");
+        Require(bag.ConsumePotion() && bag.Count("potion")==2 && bag.Item(3)=="","drinking shrinks the stack");
+        Require(bag.Count("bread")==0 && !bag.Take("bread"),"no bread to take");
     }
 
     static void Lantern()

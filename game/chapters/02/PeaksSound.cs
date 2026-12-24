@@ -45,7 +45,7 @@ public partial class Room
         lastBeat=beat;
         if(!follows || titleActive)return;
         if(beatVoice==null){
-            beatVoice=new AudioStreamPlayer();pickVoice=new AudioStreamPlayer();AddChild(beatVoice);AddChild(pickVoice);
+            beatVoice=new AudioStreamPlayer{Bus="Effects"};pickVoice=new AudioStreamPlayer{Bus="Effects"};AddChild(beatVoice);AddChild(pickVoice);
             beatSound=OneShot(.95f,s=>{Thump(s,0,.62f);Thump(s,.3f,.36f);});
             lonePick=OneShot(1.2f,s=>Ring(s,.62f,1180,.13f,16));
             // Twelve picks fall together, more or less. One comes after them.
