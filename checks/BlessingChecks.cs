@@ -42,7 +42,7 @@ static class BlessingChecks
         var v=Open(Crown());
         Require(v.Hero.MaxHearts==4,"an old save receives its hearts");
         v.Hero.ChangeHealth(9);
-        Require(FirstWound(v)==2,"the roots of the second guardian cost two hearts");
+        Require(FirstWound(v)==1.5f,"the needle of the second guardian costs a heart and a half");
         Require(FirstWound(Open(HallChecks.Hall("grove/1")))==.5f,"a wolf bites as before");
 
         v=Open(Crown());
