@@ -32,7 +32,7 @@ internal sealed partial class ThirdTrial
     }
     bool UsePuzzle()
     {
-        if(!Puzzle || Released)return false;
+        if(!Puzzle || Released || PuzzlePrompt=="")return false;
         if(PuzzlePrompt=="Turn mirror"){
             int index=Nearby(Lenses[0])?0:1;
             Turned[index]=!Turned[index];

@@ -33,6 +33,7 @@ public sealed partial class Visit
     {
         RegisterPatrols();
         CoastSights();
+        ExpanseSights();
         country["crossroads"]=country["crossroads"] with {North="junction"};
         country.Add("junction",new(3,"Sevenfold Junction",West:"saltroad",East:"caravan",North:"frostroad",South:"crossroads"));
         country.Add("saltroad",new(3,"Windward Cliffs",East:"junction",West:"salthaven"));
@@ -66,7 +67,9 @@ public sealed partial class Visit
             new(0,0,"Tomb Gate"),new(0,-1,"Caravan Ledger","Map","Sand Wraith"),
             new(-1,-1,"Hall of Mirrors","Sunmirror","Mummy","Map",Gear:"sunmirror"),new(1,-1,"Cistern","Open Cistern","Golden Executioner","Map",Gear:"crescent"),
             new(0,-2,"Royal Passage","Glyph of Seven","Sand Wraith","Sunmirror|Open Cistern"),
-            new(0,-3,"Azhar's Rest","Relic of Memory","Azhar","Glyph of Seven",Guardian:"Azhar"));
+            new(0,-3,"Azhar's Rest","Relic of Memory","Azhar","Glyph of Seven",Guardian:"Azhar"),
+            // The wall in front of this room has lost its name. Cut it again and it is a door.
+            new(1,-2,"The Older City",Walls:"NSE",Secret:true));
         RegisterSite(3,"Frozen Citadel","glacier",v=>new ThirdTrial(v),
             new(0,0,"Ice Gate"),new(0,-1,"Frozen Guardhouse","Map","Frostling"),
             new(-1,-1,"Broken Causeway","Frostwalker Greaves","Commander Eirik","Map",Gear:"winter"),new(1,-1,"Warm Watch","Ember Brazier","Frostling","Map"),

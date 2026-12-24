@@ -31,6 +31,7 @@ if(Environment.GetEnvironmentVariable("QUEST_FOES") is string foes){
     return;
 }
 if(Environment.GetEnvironmentVariable("QUEST_BELOW")=="yes"){BelowChecks.Run();return;}
+if(Environment.GetEnvironmentVariable("QUEST_EXPANSE")=="yes"){ExpanseChecks.Run();return;}
 WeaponChecks.Run();
 SceneryChecks.Run();
 CampaignSaveChecks.Run();
@@ -53,6 +54,7 @@ BelowChecks.Run();
 CopyChecks.Run();
 PeaksChecks.Run();
 CoastChecks.Run();
+ExpanseChecks.Run();
 void Check(bool ok) { if (!ok) throw new Exception("Movement check failed"); }
 for (int i = 0; i < 8; i++)
 {

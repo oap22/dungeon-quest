@@ -57,7 +57,8 @@ public sealed partial class Visit
                     Say("Traveller","King Azhar.");
                     Say(Local,"Is that his name?");
                 }
-                else{Say(Local,"That's King Azhar. He gave a child his last water. Now his tomb is open, and our wells are dry. It's north, across the Glass Dunes.");Progress.Historian=true;}
+                else{Say(Local,"That's King Azhar. He gave a child his last water. Now his tomb is open, and our wells are dry. It's north, across the Glass Dunes.");
+                    Say(Local,"He cut my name into the gate when I was born. All of our names. He said a name that is cut in stone can't be eaten. Odd word, isn't it? Eaten.");Progress.Historian=true;}
                 break;
             case "Freya":Say(Local,Progress.Blessed?"The storm is over. The herd came back!":"The storm comes from the dragon in the Frozen Citadel. Go west to Mirror Lake, then north up the mountain.");break;
             case "Miner":Say(Local,Progress.Taken.Contains("mines:Relic of Flame")?"The fire is out. We're going back to work in the mines!":"Something in the Old Mines is on fire, and it's getting worse. Ironhaven is east of here. The mines are just north of it.");break;
