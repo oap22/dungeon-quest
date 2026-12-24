@@ -2,18 +2,20 @@ using System;
 
 public partial class Room
 {
-    void RestoredGuardian()
+    /// <summary>The lights over the lake when she has gone. There are others in them, and they hang upside down.</summary>
+    void LakeLights()
     {
         int beat=(int)(clock*6)%thirdAurora.Length;
         thirdAurora[beat]??=Aurora(beat*MathF.Tau/thirdAurora.Length);
-        frame.BlendRect(thirdAurora[beat],new(Arena.Left,0,Arena.Right-Arena.Left,96),new(Arena.Left,0));
+        frame.BlendRect(thirdAurora[beat],new(Arena.Left,0,Arena.Right-Arena.Left,96),new(Arena.Left,-52));
         for(int j=0;j<4;j++){
-            int x=40+(int)((clock*26+110*j)%400),y=66+j*9+(int)(Math.Sin(clock+j)*12),h=(int)(9*Math.Sin(clock*4+j));
-            frame.Contact(x+10,y+46,9,3,.25f);
-            Stroke(x-12,y-h,x,y,4,"2f5878");Stroke(x,y,x+12,y-h,4,"2f5878");
-            Stroke(x-12,y-h-1,x,y-1,2,"f2ffff");Stroke(x,y-1,x+12,y-h-1,2,"b9dbea");
-            Oval(x,y,6,3,"2f5878");Oval(x-1,y-1,5,2,"fffadd");Box(x+5,y-1,3,1,"f0b04c");
-            Stroke(x-9,y+2,x-4,y+1,1,"a6e6ed");
+            float x=70+(clock*3+113*j)%340,y=-34+j*5+2*MathF.Sin(clock*.5f+j);
+            for(int k=0;k<32;k++){
+                // A dress above, one long neck below it, and a small head.
+                float w=k<8?4-k*.3f:k<13?1.2f:k<18?1.9f:k<27?.8f:1.6f;
+                for(float i=-w;i<=w;i++)frame.Tint((int)(x+i+MathF.Sin(clock*.7f+k*.12f+j)),(int)y+k,Canvas.Ink("f0fdff"),.55f*(1-MathF.Abs(i)/(w+1)));
+            }
+            foreach(int d in new[]{-1,1})for(int k=0;k<17;k++)frame.Tint((int)(x+d*(2+k*.7f)),(int)(y+14+k*.8f+2*MathF.Sin(clock+k*.3f)),Canvas.Ink("d8f6ff"),.4f-k*.018f);
         }
     }
     readonly Canvas[] thirdAurora=new Canvas[48];

@@ -19,6 +19,7 @@ tools/train_boss.sh old-hollow bigger   # writes another model beside it
 tools/train_boss.sh varkun
 tools/train_boss.sh nerath
 tools/train_boss.sh azhar
+tools/train_boss.sh ylvara
 ```
 
 The story uses `standard.json`. Without it the boss has a blank net: all its choices look equal, and only its lessons about the player change them.
@@ -66,6 +67,10 @@ Rules: `DeepTrial.cs` in `game/chapters/03/Rules`; the ground is in `DeepArms.cs
 ## Azhar
 
 Rules: `TombTrial.cs` in `game/chapters/03/Rules`; the doors and the stones are in `TombDoors.cs`. He chooses six things: his next turn, which door he uses (the nearest to the player, another close one or a far one), how far beside the player he aims, whether his arm goes in near the player or farther off, how long he waits, and how long a blow hangs over marked ground before it falls. That last one can learn who steps back too soon. A hit scores +1, a miss 0. Reading a name scores +1 if the dead one who comes out hits the player before it lies down. When he knows how the player drinks, he does not wait after a drink. The warnings stay as long.
+
+## Ylvara
+
+Rules: `LakeTrial.cs` in `game/chapters/03/Rules`; the ground is in `LakeIce.cs`. She chooses six things: her next turn, where she aims (at the feet, a step to one side, or a step ahead), how soon the next blow begins, where on the lake she stands (near the player or far away), how long she waits, and how long a blow hangs over ground that is already marked. A hit scores +1, a miss 0. She learns which way a player leaves when the ice shows a strike, and where they look for shelter from the wind. There is always time to reach one shelter.
 
 ## Check a boss
 
