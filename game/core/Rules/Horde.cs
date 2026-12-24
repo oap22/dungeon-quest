@@ -57,6 +57,8 @@ internal abstract class Fiend
     internal virtual bool Bare=>!Hidden;
     /// <summary>It walks around things that stand in its way.</summary>
     internal virtual bool Moves=>true;
+    /// <summary>It can strike past things that stand in the way.</summary>
+    internal virtual bool Through=>false;
     /// <summary>It needs no turn, because its blow does not depend on the others.</summary>
     internal virtual bool Alone=>false;
     internal virtual float LateBy=>Wit.Hold;
@@ -209,7 +211,7 @@ internal sealed class Horde
             one.Rest=Math.Max(0,one.Rest-pace);
             one.Tick(pace);
             if(f.Attack>0)Act(one,hero,gear,pace);
-            else if(one.Rest<=0 && one.Wants(far) && !Taken(one) && sight(f.Enemy,hero.Feet))Begin(one,hero);
+            else if(one.Rest<=0 && one.Wants(far) && !Taken(one) && (one.Through || sight(f.Enemy,hero.Feet)))Begin(one,hero);
             else{
                 one.Aim=Encounter.Unit(hero.Feet-f.Enemy);
                 // Something solid in between stops every blow. Walk around it first.
@@ -317,6 +319,7 @@ internal sealed class RoadHorde:RoadBand
     internal RoadHorde(Visit visit,int together,params Fiend[] pack)
     {
         Battle=new Encounter{Boundary=visit.RoadPoint,Foes=Array.Empty<Foe>()};
+        foreach(var one in pack)one.Body.Enemy=visit.RoadPoint(one.Body.Enemy);
         Horde=new(visit,Battle,(from,to)=>Horde.OnRoad(visit,from,to),(from,goal)=>Encounter.Unit(goal-from),(_,_)=>true,together,pack);
         Battle.Pattern=Horde.Tick;
         Battle.SignatureAllowed=Horde.Reachable;

@@ -5,7 +5,10 @@ public partial class Room
     partial void DrawPassage()
     {
         var area=visit.Progress.Area;
-        if(visit.Current.Chapter!=3)return;
+        if(visit.Current.Chapter!=3){
+            if(visit.RoadFight is {} street)DrawHorde(street.Horde,Sorted);
+            return;
+        }
         ThirdWeather(area);
         int t=(int)(visit.Time*50);
         if(area=="quarter" && !visit.Progress.Taken.Contains("undertow:Relic of the Tides")){

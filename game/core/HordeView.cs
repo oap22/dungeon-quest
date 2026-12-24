@@ -17,13 +17,27 @@ public partial class Room
             HordeGround(one);
             PeakGround(one,horde);ThirdGround(one,horde);FourthGround(one,horde);FifthGround(one,horde);
         }
-        foreach(var one in horde.Pack)if(one.Body.Life>0)place(one.Body.Enemy.Y,()=>HordeCreature(one,horde));
+        foreach(var one in horde.Pack){
+            if(one.Body.Life>0)place(one.Body.Enemy.Y,()=>HordeCreature(one,horde));
+            else place(one.Body.Enemy.Y-1,()=>FifthRest(one));
+            // What one of them does to your eyes lies over everything.
+            place(9999,()=>FifthVeil(one));
+        }
+    }
+    /// <summary>The same in a hall that has no other things to sort.</summary>
+    void DrawPack(Horde horde)
+    {
+        var standing=new List<(float Y,Action Draw)>();
+        DrawHorde(horde,(y,draw)=>standing.Add((y,draw)));
+        foreach(var (y,draw) in standing.OrderBy(thing=>thing.Y))Sorted(y,draw);
     }
     // Each chapter draws what only its own creatures have.
     partial void PeakGround(Fiend one,Horde horde);
     partial void ThirdGround(Fiend one,Horde horde);
     partial void FourthGround(Fiend one,Horde horde);
     partial void FifthGround(Fiend one,Horde horde);
+    partial void FifthRest(Fiend one);
+    partial void FifthVeil(Fiend one);
     /// <summary>A chapter can draw one of its creatures by itself.</summary>
     partial void ThirdBody(Fiend one,Horde horde,ref bool drawn);
     partial void FourthBody(Fiend one,Horde horde,ref bool drawn);

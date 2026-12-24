@@ -4,6 +4,8 @@ using System.Numerics;
 
 internal sealed class RoyalTrial(Visit visit):Trial(visit)
 {
+    /// <summary>The regular enemies of this hall.</summary>
+    internal Horde Horde {get;private set;}
     internal bool King=>Species=="Auren";
     internal bool Circuit=>Species is "Hammer" or "Mirror" or "Stars" or "Pedestals";
     internal int Phase,Index;
@@ -42,7 +44,7 @@ internal sealed class RoyalTrial(Visit visit):Trial(visit)
 
     internal override bool Peaceful=>Circuit || King && Phase==0;
     internal override bool Allows(Visit.Hall next)=>!King || Phase==0 || Battle.Cleared;
-    internal override bool SignatureAllowed(Foe foe)=>!King && !Circuit && (Species!="Castellan" || foe!=Battle.Foes[0] || Battle.Foes.Skip(1).All(f=>f.Life<=0));
+    internal override bool SignatureAllowed(Foe foe)=>Horde!=null?Horde.Reachable(foe):!King && !Circuit && (Species!="Castellan" || foe!=Battle.Foes[0] || Battle.Foes.Skip(1).All(f=>f.Life<=0));
     internal override void Collected()
     {
         if(King)World.Release();
@@ -54,9 +56,10 @@ internal sealed class RoyalTrial(Visit visit):Trial(visit)
     internal override void Start(bool cleared)
     {
         if(cleared || Species=="")return;
+        if(MaskFolk.Hall(World.Chamber.Name) is {} folk){Horde=Horde.InHall(World,1,folk);return;}
         if(Circuit){Battle.Foes=new[]{new Foe{Life=1,Enemy=new(-200,-200)}};return;}
         if(Species=="Perfect Knight")Copy=World.Gear.Item(20);
-        int n=Species switch{"Castellan"=>4,"Unwritten"=>3,"King's Guard"=>2,_=>1};
+        int n=Species switch{"Castellan"=>4,_=>1};
         Battle.Foes=Enumerable.Range(0,n).Select(i=>new Foe{Enemy=i switch{
             0=>new(240,102),1=>new(153,143),2=>new(327,143),_=>new(240,171)},
             Life=King?20:Copy!=""?6:Species=="Castellan" && i==0?4:2}).ToArray();
@@ -65,6 +68,11 @@ internal sealed class RoyalTrial(Visit visit):Trial(visit)
     {
         if(Circuit || Battle.Cleared || King && Phase==0)return;
         Time+=dt;
+        if(Horde!=null){
+            Horde.Tick(hero,gear,dt);
+            if(Battle.Cleared)World.DropHeart(Battle.Foes[0].Enemy);
+            return;
+        }
         if(King){Ritual(hero,gear,dt);return;}
         for(int i=0;i<Battle.Foes.Length;i++){
             var f=Battle.Foes[i];
@@ -78,14 +86,14 @@ internal sealed class RoyalTrial(Visit visit):Trial(visit)
             var d=hero.Feet-f.Enemy;
             float reach=Copy!=""?Math.Max(36,WeaponCombat.For(Copy).Range):i==1?72:i==2?55:41;
             if(f.Attack<=0){
-                if(d.Length()<reach+22 || Species=="Binder"){
+                if(d.Length()<reach+22){
                     Aim[i]=Unit(d);f.Attack=2.7f;
                 }else f.Enemy=Visit.FloorPoint(f.Enemy+Unit(d)*dt*46);
             }else{
                 float last=f.Attack;
                 f.Attack=Math.Max(0,f.Attack-dt);
                 if(last>1.65f && f.Attack<=1.65f){
-                    if(Species=="Binder" || Copy=="starfall")Shoot(f.Enemy,hero.Feet);
+                    if(Copy=="starfall")Shoot(f.Enemy,hero.Feet);
                     else{
                         f.Enemy=Visit.FloorPoint(f.Enemy+Aim[i]*24);
                         if(Vector2.Distance(hero.Feet,f.Enemy)<reach)Hit(f.Enemy);

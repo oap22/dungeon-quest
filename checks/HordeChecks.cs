@@ -16,7 +16,9 @@ static class HordeChecks
         ["Tidebound"]=()=>new Tidewalker(240,95,4),["Eel"]=()=>new FogSwimmer(240,95,3),["Siren"]=()=>new Songstress(240,150,3),
         ["Mummy"]=()=>new NamedDead(240,95,5),["Sand Wraith"]=()=>new SandMason(240,95,5),["Tall One"]=()=>new Doorway(240,95,6),
         ["Scarab"]=()=>new Scraper(240,95,1),["Great Scarab"]=()=>new GreatScraper(240,95,4),
-        ["Frost Guard"]=()=>new Statue(240,95,3),["Burrower"]=()=>new Tunneler(240,95,3),["Troll"]=()=>new Mender(240,95,5),["Wisp"]=()=>new UnderIce(240,95,2)
+        ["Frost Guard"]=()=>new Statue(240,95,3),["Burrower"]=()=>new Tunneler(240,95,3),["Troll"]=()=>new Mender(240,95,5),["Wisp"]=()=>new UnderIce(240,95,2),
+        ["Watchman"]=()=>new Watchman(240,180,3),["Hound"]=()=>new UnseenHound(240,135,3),["King's Guard"]=()=>new MaskedGuard(240,95,3),
+        ["Binder"]=()=>new MaskSewer(240,95,4),["Unwritten"]=()=>new HalfForgotten(240,95,3,0),["Horror"]=()=>new BehindPaper(240,4)
     };
     static void Need(bool ok,string what){if(!ok)throw new Exception("Horde check: "+what);}
     static readonly string hall=HallChecks.Hall("mines/1").ToJsonString();
@@ -38,7 +40,7 @@ static class HordeChecks
     {
         foreach(var (kind,make) in Kinds)Fair(kind,make);
         Habits();
-        Console.WriteLine($"PASS {Kinds.Count} kinds warn, hit who stands still and miss who leaves the marked ground; tide, song, names, sand, ice and light keep their rules");
+        Console.WriteLine($"PASS {Kinds.Count} kinds warn, hit who stands still and miss who leaves the marked ground; tide, song, names, sand, ice, light, bell, chair, prints and masks keep their rules");
     }
     /// <summary>Walk off the ground that a blow is about to cover.</summary>
     static Vector2 Leave(Visit v,Horde horde)
@@ -110,6 +112,39 @@ static class HordeChecks
         Need(dead.Names==4 && !dead.Wild,"a new mummy is wild");
         dead.Body.Life=1;
         Need(dead.Names==0 && dead.Wild && dead.Blow.Warn>.6f,"a mummy without names is calm");
+        // Watchmen sleep until somebody comes near, and then all of them turn. The third ring wakes them too.
+        (v,h)=Yard(null,new Watchman(100,60,3),new Watchman(380,60,3));
+        Run(v,5,()=>Need(h.Pack.TrueForAll(f=>f.Awake<0),"a watchman turns for nobody"));
+        h.Pack[0].Body.Enemy=v.Feet-new Vector2(0,50);
+        Run(v,1);
+        Need(h.Pack.TrueForAll(f=>f.Awake>=0),"one watchman turns alone");
+        (v,h)=Yard(null,new BellRinger(240,120,3),new Watchman(100,60,3));
+        var ringer=(BellRinger)h.Pack[0];
+        Run(v,20,()=>Need(ringer.Rings>=3 || h.Pack[1].Awake<0,"a watchman hears the first ring"));
+        Need(ringer.Rings==3 && h.Pack[1].Awake>=0,"nobody hears the bell");
+        // The butler hears only noise. He brings the chair, and then the watchmen come.
+        (v,h)=Yard(null,new Butler(240,60,5));
+        Run(v,15,()=>Need(h.Pack[0].Body.Attack<=0,"the butler finds someone who is quiet"));
+        bool sat=false;
+        for(int i=0;i<60*20 && !sat;i++){v.Step(1f/60,i/20%2==0?Vector2.UnitX:-Vector2.UnitX,false);Hearts(v);sat=((Butler)h.Pack[0]).Seated>0;}
+        Need(sat && h.Pack.Exists(f=>f is Watchman),"the butler does not hear a noisy traveller");
+        // The hound leaves prints, and nobody can hit it between two jumps.
+        (v,h)=Yard(null,new UnseenHound(240,135,3));
+        bool prints=false;
+        Run(v,15,()=>{var hound=(UnseenHound)h.Pack[0];prints|=hound.Prints.Count>2;Need(hound.Bare==(hound.Striking || hound.Open),"the hound can be hit while it hides");});
+        Need(prints,"no prints");
+        // The binder gives a guard a new mask. Without a binder a guard stays down.
+        (v,h)=Yard(null,new MaskSewer(240,95,4),new MaskedGuard(170,130,2));
+        h.Pack[1].Body.Life=0;
+        bool again=false;
+        Run(v,15,()=>again|=h.Pack[1].Body.Life>0);
+        Need(again,"the binder leaves a guard without a mask");
+        // Nobody can hit the forgotten ones before they strike, and the smallest one leaves with the others.
+        (v,h)=Yard(null,new HalfForgotten(200,95,3,0),new HalfForgotten(280,95,2,2));
+        Run(v,15,()=>Need(h.Pack[1].Body.Attack<=0 && !h.Pack[1].Bare && h.Pack[0].Bare==(h.Pack[0].Striking || h.Pack[0].Open),"a forgotten one breaks its rule"));
+        h.Pack[0].Body.Life=0;
+        Run(v,.2f);
+        Need(h.Pack[1].Body.Life<=0,"the smallest one stays alone");
         // The sand leaves a wall behind the traveller.
         (v,h)=Yard(null,new SandMason(240,190,5));
         bool wall=false;
