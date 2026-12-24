@@ -3,7 +3,7 @@ using System.Numerics;
 
 public sealed partial class Visit
 {
-    internal bool GuestInBooth=>!Quest || Progress.Spring && !Progress.FirstDream;
+    internal bool GuestInBooth=>Progress.Spring && !Progress.FirstDream;
     internal bool Unfolded {get;private set;}
     internal bool Dreaming=>Scene is Beat.FirstDream or Beat.SecondDream;
 
@@ -18,11 +18,11 @@ public sealed partial class Visit
         if(FloodConversation(target))return true;
         switch(target){
             case "Farmer":
-                Say("Farmer","Look at all this grain! The wheat is healthy again.");
+                Say("Farmer","Look at all this grain! Every head is full.");
                 Say("Farmer","I sent three carts to Nella this morning. Thank you.");
                 break;
             case "Wheat":case "Corn":
-                Say("Traveller","The water is clear. The wheat is full of grain.");
+                Say("Traveller","The heads are heavy. They are full of grain.");
                 break;
             case "Nella" when Map==Place.Green:
                 Say("Nella","Fresh bread, traveller! We have plenty now.");
@@ -41,7 +41,7 @@ public sealed partial class Visit
                 break;
             case "Stranger" when Progress.Spring:
                 Say("Stranger","One of seven. Although I imagine the people here have long forgotten what they are.");
-                Say("Traveller","The water is clear. Why is it still raining?");
+                Say("Traveller","The wheat is full again. Why is it still raining?");
                 Say("Stranger","A failed harvest and a spell gathering over the kingdom. Two troubles, with different ends.");
                 pages.Enqueue(()=>{Unfolded=true;Advance();});
                 Say("Stranger","Seven relics will open the castle. Then you can stop the mage.");

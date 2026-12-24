@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-// Oswin takes his rusty loan back and hands over a sound pair.
+// Oswin takes the rusty pair from the mud and hands over a sound one.
 public sealed partial class Visit
 {
     internal sealed partial class Journey
@@ -25,7 +25,7 @@ public sealed partial class Visit
     }
     void OfferTrade()
     {
-        Say("Oswin","My brother made these too. They have the same mark as the rusty ones.");
+        Say("Oswin","Corben made these too. They have the same mark as the rusty ones.");
         Say("Oswin","This sword hits twice as hard. The shield stops almost everything.");
         pages.Enqueue(()=>{Trade();Advance();});
     }

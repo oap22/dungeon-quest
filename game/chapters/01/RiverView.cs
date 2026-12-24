@@ -4,6 +4,7 @@ using System;
 public partial class Room
 {
     Canvas riverbed;
+    bool riverHungry;
     readonly System.Collections.Generic.List<(int X,int Y,string Key)> bankTrees=new();
     const int RiverMargin=290,RiverWidth=1120,Falls=1190;
     static int Bend(int y)=>(int)Visit.RiverCenter(y);
@@ -332,8 +333,14 @@ public partial class Room
             Dab(g,x+2,y-9,4,2,"4a2f2b");Tuft(g,x-3,y+3,Hash(y,83));
         }
         // Tilled rows run beside the fence. Each plant shades the next furrow.
+        // In the famine the tall wheat beside the river leans over the fence, up the river.
+        if(riverHungry)for(int y=2330;y<end;y+=6)for(int x=Bend(y)-126-Hash(y,84)%5;x>left-20;x-=3+Hash(x&1023,y)%2){
+            int s=Hash((x+500)*3,y);
+            Stalk(g,x,y+s%4,46+s%13,13+s%8,s,.06f);
+        }
         for(int y=left+8;y<end;y+=y<500?9:11){
             bool grain=y<500;
+            if(!grain && riverHungry)continue;
             if(!grain && y<2320)continue;
             int bend=Bend(y),pitch=grain?7:17;
             for(int x=bend-136-(grain?0:Hash(y,84)%17);x>left-8;x-=pitch){
@@ -398,7 +405,7 @@ public partial class Room
 
     void DrawRiver()
     {
-        riverbed??=Riverbed();
+        if(riverbed==null || riverHungry!=visit.Starving){riverHungry=visit.Starving;riverbed=Riverbed();}
         frame.BlitRect(riverbed,new(cx+View.Left,cy+View.Top,View.Width,View.Height),Canvas.Window.Position);
         WaterLight();
         foreach(var tree in bankTrees)
