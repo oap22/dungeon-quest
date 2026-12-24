@@ -56,7 +56,7 @@ public sealed partial class Visit
     // The chart case holds the hook. Keep the original Anchor Court key for saved trident ownership.
     internal bool Tidehook=>Progress.Taken.Contains("undertow:Map") || Progress.Taken.Contains("undertow:Tidehook");
     internal bool Has(string item)=>Progress.Taken.Contains(Temple.Door+":"+item);
-    internal bool Available=>!Challenge.Sealed && Chamber.Object!="" && !Has(Chamber.Object) && (Calm || Brambles);
+    internal bool Available=>!Challenge.Sealed && Chamber.Object!="" && (Calm || Brambles) && !Has(Chamber.Object);
     /// <summary>Nobody in this hall wants to fight.</summary>
     internal bool Calm=>Hero.Fight.Cleared || Challenge.Yields;
     internal sealed partial class Journey
