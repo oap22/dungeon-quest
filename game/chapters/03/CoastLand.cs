@@ -171,6 +171,12 @@ public partial class Room
     int lastToll=-1;
     partial void SeaBreath(ref float breath)
     {
+        // The room breathes with the chest, and all sound stops when it does.
+        if(!titleActive && visit.Chamber!=null && visit.Challenge is DeepTrial t){
+            breath=t.Holding?0:.1f+.4f*MathF.Abs(t.Flow);
+            if(t.Holding)breathLevel=0;
+            return;
+        }
         if(visit.Breathes)breath=MathF.Max(breath,visit.Wind<0?.16f*-visit.Wind:.42f*visit.Wind);
     }
     void Toll()

@@ -23,10 +23,19 @@ if(Environment.GetEnvironmentVariable("QUEST_TRAIN") is {Length:>0} weights){Bos
 if(Environment.GetEnvironmentVariable("QUEST_ARENA") is {Length:>0} arena){BossSchool.Arena(BossSchool.Pick(),int.Parse(arena));return;}
 if(Environment.GetEnvironmentVariable("QUEST_BOUTS") is {Length:>0} only){if(only=="Mudbell"){Visit.Trialled("burrow/6","sword");ToadChecks.Run();return;}BoutChecks.Run(only=="1"?"":only);return;}
 if(Environment.GetEnvironmentVariable("QUEST_START") is {Length:>0} save){
-    if(Environment.GetEnvironmentVariable("QUEST_BOSS")=="aldren")MillChecks.WriteStart(save);else HollowChecks.WriteStart(save);
+    switch(Environment.GetEnvironmentVariable("QUEST_BOSS")){
+        case "aldren":MillChecks.WriteStart(save);break;
+        case "varkun":BossFair.WriteStart(VarkunChecks.Caldera(),save);break;
+        case "nerath":BossFair.WriteStart(NerathChecks.Deep(),save);break;
+        default:HollowChecks.WriteStart(save);break;
+    }
     return;
 }
-if(Environment.GetEnvironmentVariable("QUEST_ONLY")=="hollow"){HollowChecks.Run();return;}
+switch(Environment.GetEnvironmentVariable("QUEST_ONLY")){
+    case "hollow":HollowChecks.Run();return;
+    case "varkun":VarkunChecks.Run();return;
+    case "nerath":NerathChecks.Run();return;
+}
 if(Environment.GetEnvironmentVariable("QUEST_FOES") is string foes){
     FoeSchool.Train(foes,Environment.GetEnvironmentVariable("QUEST_OUT") ?? "game/models");
     return;
@@ -50,6 +59,8 @@ HallChecks.Run();
 BlessingChecks.Run();
 GiftChecks.Run();
 HollowChecks.Run();
+VarkunChecks.Run();
+NerathChecks.Run();
 BrainChecks.Run();
 PracticeChecks.Run();
 VillageChecks.Run();

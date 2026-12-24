@@ -12,17 +12,15 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
     Visit.Journey P=>Game.Progress;
     void Need(bool ok,string message){if(!ok)throw new Exception($"Chapter III {message}: {P.Area} {Game.Feet} {Game.Target}");}
     readonly System.Collections.Generic.HashSet<string> views=new();
+    void Once(string name){if(capture!=null && views.Add(name))capture(Game,"View-"+name);}
     void Observe()
     {
         if(capture==null || Game.Locked || Game.Current?.Chapter!=3)return;
-        void Once(string name){
-            if(views.Add(name))capture(Game,"View-"+name);
-        }
         if(Game.Chamber!=null){
             string room=Game.Chamber.Name;
             Once(room);
             if(Game.Challenge is ThirdTrial t && t.Boss && !Game.Hero.Fight.Cleared){
-                if(t.Nerath && t.Sea==ThirdTrial.Tide.Slam || t.Ylvara && t.Move==ThirdTrial.Frost.Bite){
+                if(t.Ylvara && t.Move==ThirdTrial.Frost.Bite){
                     if(t.Clock>t.Duration-.02f)Once(room+"-contact");
                     else if(t.Clock>t.Duration*.6f)Once(room+"-prepare");
                 }
@@ -30,7 +28,6 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
                     Once(room+(t.Clock>1.93f?"-contact":"-prepare"));
                 if(t.Ylvara && t.Move==ThirdTrial.Frost.Dive)Once("flight-"+(int)(t.Clock*10));
                 if(t.Ylvara && t.Move==ThirdTrial.Frost.Sweep && t.Clock<.025f ||
-                   t.Nerath && t.Sea==ThirdTrial.Tide.Sweep && t.Clock<.025f ||
                    t.Azhar && t.Light<=0 && t.Clock is >=1.95f and <1.98f)Once(room+"-impact");
             }
             if(Game.Hero.Fight is {Cleared:false} battle){
@@ -91,6 +88,42 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
     // The run that traded with Oswin carries the warrior pair.
     void Equip(string item){if(P.Traded && item.StartsWith("rusty-"))item=item[6..];int slot=Array.IndexOf(Game.Gear.Slots,item);if(slot<0||Inventory.Worn(slot))return;if(Inventory.TwoHanded(item)&&Game.Gear.Item(21)!="")Game.Gear.Equip(21);Game.Gear.Equip(slot);}
     void Rest(){capture?.Invoke(Game,P.Area);var gate=Visit.InnGate(P.Area);Walk(gate.X,gate.Y);Need(Game.Target=="Inn","inn");int day=P.Day;Tick(use:true);Need(Game.Speaker=="Innkeeper","innkeeper");Tick(use:true);Finish();Need(P.Day==day+1 && Game.Hero.Hearts==Game.Hero.MaxHearts && Game.Current.Open(Game.Feet),"a night at the inn");}
+    /// <summary>A guardian that shows its ground. The traveller reads the floor and nothing else.</summary>
+    void Duel(IBossFight fight)
+    {
+        var battle=Game.Hero.Fight;
+        string name=Game.Chamber.Enemy;
+        bool hooked=false;
+        void View(string what)=>Once(name+"-"+what);
+        View("encounter");
+        for(int i=0;i<60*300 && !battle.Cleared;i++){
+            Need(Game.Hero.Fight==battle,"lost fight with "+name);
+            if(Game.Hero.Hearts<=1)Game.Drink();
+            // The parts are as long as in play, but the traveller of this check may not fall.
+            if(Game.Hero.Hearts<=1)Game.Hero.ChangeHealth(3);
+            bool hook=Game.Target=="Grapple";
+            hooked|=hook;
+            var pad=Footwork.Careful(Game,fight);
+            Tick(pad.Move,use:hook,attack:pad.Attack,guard:pad.Guard,aim:pad.Aim);
+            if(fight is DeepTrial t){
+                if(t.Presses.Exists(p=>!p.Down && p.Progress>.6f))View("raise-"+t.Part);
+                if(t.Presses.Exists(p=>p.Down))View("press-"+t.Part);
+                if(t.Sweeps.Exists(p=>!p.Down && p.Progress>.6f))View("clear-"+t.Part);
+                if(t.Sweeps.Exists(p=>p.Down))View("sweep-"+t.Part);
+                if(t.Silence>.9f)View("held-"+t.Part);
+                if(t.Now==DeepTrial.Turn.Out && t.Time<1.6f)View("out-"+t.Part);
+                if(t.Pools.Exists(p=>!p.Down && p.Progress>.6f))View("ink");
+                if(t.Pools.Exists(p=>p.Down))View("pools");
+                if(t.Bite is {Down:false,Progress:>.6f})View("feelers");
+                if(t.Bite is {Time:<-.1f})View("bite");
+                if(t.Now==DeepTrial.Turn.Change)View("change-"+t.Part);
+                if(t.Reeling && t.Time<1.5f)View("look");
+            }
+        }
+        if(fight is DeepTrial)Need(hooked,"hook to an arm");
+        View("cleared");
+        Need(battle.Cleared,"timeout "+string.Join(',',battle.Foes.Select(f=>f.Life)));Finish();
+    }
     /// <summary>A miniboss with a fight of its own. One run uses the tools, and the other wins without them. Only the light wakes Eirik, so both runs need it.</summary>
     void Duel(Bout bout)
     {
@@ -115,6 +148,7 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
     void Fight()
     {
         Equip("rusty-sword");Equip("rusty-shield");
+        if(Game.Challenge is IBossFight guardian){Duel(guardian);return;}
         var battle=Game.Hero.Fight;
         if(Game.Challenge is Bout bout){Duel(bout);return;}
         var t=(ThirdTrial)Game.Challenge;
@@ -123,8 +157,7 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
         if(!t.Boss && Game.Chamber.Gear=="")Equip("hammer");
         if(t.Azhar)Equip("hammer");
         int court=0,waiting=-1;bool raised=false;
-        if(t.Nerath)Equip("trident");
-        int flights=0;bool anchored=false;
+        int flights=0;
         if(t.Ylvara)Equip("winter");
         float entered=Game.Hero.Hearts;string enemy=Game.Chamber.Enemy;
         for(int i=0;i<7200 && !battle.Cleared;i++){
@@ -141,32 +174,6 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
             if(t.Sentinel && t.Clock>=.55f && t.Clock<2.9f){
                 var sidestep=t.Target.Y>145?-Vector2.UnitY:Vector2.UnitY;
                 Tick(Math.Abs(Game.Feet.Y-t.Target.Y)<62?sidestep:default);
-                continue;
-            }
-            if(t.Nerath && t.Sea!=ThirdTrial.Tide.Head){
-                var p=Game.Feet;
-                if(t.Sea==ThirdTrial.Tide.Hook){Tick(use:true);continue;}
-                if(t.Sea==ThirdTrial.Tide.Grapple){Tick();continue;}
-                if(t.Sea==ThirdTrial.Tide.Exposed){
-                    var arm=t.Arm.Enemy-p;
-                    if(arm.Length()<32 && Game.Hero.SwingTime==0){
-                        Tick(Vector2.Normalize(arm));Tick(attack:true);
-                    }else Tick(arm.Length()>25?Vector2.Normalize(arm):default);
-                    continue;
-                }
-                if(t.Sea is ThirdTrial.Tide.Rising or ThirdTrial.Tide.Flood){
-                    var toPost=ThirdTrial.Posts[t.Post]-p;
-                    if(t.Prompt=="Anchor"){Tick(use:true);anchored=true;continue;}
-                    if(t.Sea==ThirdTrial.Tide.Flood){
-                        Need(!t.Wet(p) && anchored,"flood shelter");
-                        if(t.Clock<.02f)capture?.Invoke(Game,"Tide-"+t.Tier);
-                    }
-                    Tick(toPost.Length()>10?Vector2.Normalize(toPost):default);
-                    continue;
-                }
-                var safe=t.Sea==ThirdTrial.Tide.Sweep?new Vector2(p.X,t.Target.Y<145?214:74):
-                    new Vector2(t.Target.X<240?385:95,p.Y);
-                if(t.UnderArm(p))Tick(Vector2.Normalize(safe-p));else Tick();
                 continue;
             }
             if(t.Ylvara && t.Move!=ThirdTrial.Frost.Exhausted){
@@ -227,7 +234,6 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
             }else Tick(delta.Length()>24?Vector2.Normalize(delta):default,use:act && Game.Target!="",guard:block,aim:aim);
         }
         if(t.Azhar)Need(court==7 && (allowChant?raised && !t.Interrupted:t.Interrupted),"resurrection outcome");
-        if(t.Nerath)Need(anchored && t.HighWater,"tide and hook");
         if(t.Ylvara)Need(flights==7 && t.Waves==2+t.Tier,"winter phases");
         Need(battle.Cleared,"timeout "+string.Join(',',battle.Foes.Select(f=>f.Life)));Finish();
     }

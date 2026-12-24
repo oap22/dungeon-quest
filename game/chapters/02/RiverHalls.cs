@@ -3,7 +3,8 @@ using System;
 
 public partial class Room
 {
-    partial void PaintHall(RiverPaint paint){if(visit.Challenge is RiverTrial or HollowTrial)paint.Interior(visit);}
+    partial void PaintHall(RiverPaint paint){if(visit.Challenge is RiverTrial or HollowTrial or HeartTrial)paint.Interior(visit);PaintThirdHall(paint);}
+    partial void PaintThirdHall(RiverPaint paint);
     // The fittings are part of the baked hall. Only water and sparks move.
     void RiverMotion(bool wood)
     {
@@ -102,7 +103,7 @@ internal sealed partial class RiverPaint
         bool wood=visit.Temple.Door=="grove",active=visit.Has(hall.Object),still=visit.Hero.Fight.Cleared;
         var s=HallStone.For(visit);
         if(room is "Mine Lift" or "Survey Office" or "Archive" or "Silent Threshold")Deck(wood?0x4f463b:0x54433f);
-        if(room is "Atrium" or "Hall of Offerings" or "Western Shrine" or "Caldera" or "Crown of Roots"){
+        if(room is "Atrium" or "Hall of Offerings" or "Western Shrine" or "Crown of Roots"){
             for(int i=0;i<720;i++){
                 double a=i*Math.PI/360;
                 int x=240+(int)(Math.Cos(a)*88),y=145+(int)(Math.Sin(a)*62);
@@ -212,18 +213,10 @@ internal sealed partial class RiverPaint
                     int tip=x<240?x+24:x-6;Rect(tip,y+1,5,3,0x2a2535);Rect(tip,y+5,3,3,0x2a2535);
                 }
                 break;
-            case "Caldera":
-                foreach(int x in Bays)Hearth(x,still?0x4b9fb4:0xf0602a,still);
-                Channels(still?0x4a93a8:0xf0702c);
-                // Old heat has split the floor near the walls.
-                foreach(var (x,y,d) in new[]{(30,T+44,1),(452,T+40,-1),(28,B-40,1),(450,B-36,-1)}){
-                    int u=x,v=y;
-                    for(int i=0;i<34;i++){Rect(u,v,3,2,Shade(s.Floor,-60));Rect(u,v,2,1,still?0x3f5f70:0xe0602c);u+=d;if(i%3==0)v+=Next(3)-1;}
-                }
-                break;
+            case "Caldera":StarForge(still);break;
         }
         // Lamps hang on the piers and light the wall and the floor below them.
-        foreach(int x in new[]{L+12,86,394,R-12})if(room!="Hanging Gardens" || x is 86 or 394){Lamp(x,Crown+19);Wash(x,T+10,30,16,Gold,.13);}
+        foreach(int x in new[]{L+12,86,394,R-12})if(room!="Caldera" && (room!="Hanging Gardens" || x is 86 or 394)){Lamp(x,Crown+19);Wash(x,T+10,30,16,Gold,.13);}
         // A recessed ring marks where the hall's object stands. Room draws the object itself.
         if(hall.Object is not ("" or "Thorns") && (still || visit.Furnished)){
             Ground(243,134,39,14,.4);
