@@ -197,7 +197,7 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
             Tick(pad.Move,attack:pad.Attack,guard:pad.Guard,aim:pad.Aim);
             foreach(var one in t.Marks){
                 if(!one.Shown)continue;
-                string kind=one.Kind+"-"+t.Part;
+                string kind=one.Kind+"-"+t.Part+(t.Floor==2?"-ceiling":"");
                 if(!one.Down && one.Progress>.7f)View(kind);
                 if(one.Time<-.08f)View(kind+"-lands");
             }

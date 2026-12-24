@@ -202,7 +202,7 @@ public partial class Room
             // Behind the frame only what fits in it can be seen. The upper half leans out first.
             bool inside=Math.Abs(u-picture.X)<=w&&v>=picture.Y-h&&v<=low;
             if(progress<.35f&&!inside)continue;
-            if(progress<.7f&&v>low&&y>kind.Foot-22)continue;
+            if(progress<.7f&&v>low&&y>kind.Foot-(kind.Foot<100?6:22))continue;
             // Paint runs off him as he comes.
             if(Speck(x>>1,y>>1)>.45f+progress)c=c.Lerp(Canvas.Ink("b48ec4"),.45f);
             frame.SetPixel(u,v,c);
