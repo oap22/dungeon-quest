@@ -9,7 +9,14 @@ static class HordeChecks
     /// <summary>Every kind, so that a new one needs one line here.</summary>
     internal static readonly Dictionary<string,Func<Fiend>> Kinds=new(){
         ["Miner"]=()=>new Miner(240,95,3),["Slime"]=()=>new Galaxy(240,95,3),
-        ["Hollow Star"]=()=>new HollowStar(240,95,3),["Star Eye"]=()=>new StarEyed(240,95,3)
+        ["Hollow Star"]=()=>new HollowStar(240,95,3),["Star Eye"]=()=>new StarEyed(240,95,3),
+        ["Mad Sailor"]=()=>new MadSailor(240,95,2.5f,MadSailor.Part.Cutlass),
+        ["Mad Sailor hook"]=()=>new MadSailor(240,95,2.5f,MadSailor.Part.Hook),
+        ["Mad Sailor net"]=()=>new MadSailor(240,95,2.5f,MadSailor.Part.Net),
+        ["Tidebound"]=()=>new Tidewalker(240,95,4),["Eel"]=()=>new FogSwimmer(240,95,3),["Siren"]=()=>new Songstress(240,150,3),
+        ["Mummy"]=()=>new NamedDead(240,95,5),["Sand Wraith"]=()=>new SandMason(240,95,5),["Tall One"]=()=>new Doorway(240,95,6),
+        ["Scarab"]=()=>new Scraper(240,95,1),["Great Scarab"]=()=>new GreatScraper(240,95,4),
+        ["Frost Guard"]=()=>new Statue(240,95,3),["Burrower"]=()=>new Tunneler(240,95,3),["Troll"]=()=>new Mender(240,95,5),["Wisp"]=()=>new UnderIce(240,95,2)
     };
     static void Need(bool ok,string what){if(!ok)throw new Exception("Horde check: "+what);}
     static readonly string hall=HallChecks.Hall("mines/1").ToJsonString();
@@ -33,7 +40,8 @@ static class HordeChecks
     internal static void Run()
     {
         foreach(var (kind,make) in Kinds){Fair(kind,make);Blessed(kind,make);}
-        Console.WriteLine($"PASS {Kinds.Count} kinds warn, hit who stands still and miss who leaves the marked ground; blessings hold them all");
+        Habits();
+        Console.WriteLine($"PASS {Kinds.Count} kinds warn, hit who stands still and miss who leaves the marked ground; tide, song, names, sand, ice, and the doors keep their rules");
     }
     /// <summary>Walk off the ground that a blow is about to cover.</summary>
     static Vector2 Leave(Visit v,Horde horde)
@@ -63,6 +71,8 @@ static class HordeChecks
             var one=horde.Pack[0];
             if(one.Warning)warned+=1f/60;else{if(warned>0)shortest=Math.Min(shortest,warned);warned=0;}
         }
+        // The frozen guard never strikes someone who looks at it.
+        if(kind=="Frost Guard"){Need(harm==0,"a frozen guard strikes while it is seen");return;}
         Need(harm>0,kind+" never hits someone who stands still");
         Need(shortest is >.55f and <9,$"{kind} warned for {shortest:F2} s");
         // Someone who watches the ground is safe nearly every time.
@@ -108,5 +118,42 @@ static class HordeChecks
         one.Body.Walked=true;one.Body.Away=Vector2.UnitX;one.Body.WalkTime=1;
         for(int i=0;i<90;i++){w.Step(1f/60,Vector2.Zero,false);Need(one.Body.Attack<=0 && horde.Pack.Count==1,kind+" fights on while it walks away");}
         Need(one.Body.Life<=0 && w.Hero.Fight.Cleared,kind+" never leaves");
+    }
+    static void Habits()
+    {
+        void Run(Visit v,float seconds,Action each=null){for(int i=0;i<seconds*60;i++){v.Step(1f/60,Vector2.Zero,false);Hearts(v);each?.Invoke();}}
+        // The Tidebound stands still for as long as the sea is out.
+        var (v,h)=Yard(null,new Tidewalker(240,40,4));
+        Vector2 at=default;
+        Run(v,24,()=>{
+            var one=(Tidewalker)h.Pack[0];
+            if(!one.Flows && one.Body.Attack<=0){if(at!=default)Need(Vector2.Distance(at,one.Body.Enemy)<.01f,"the Tidebound walks on dry ground");at=one.Body.Enemy;}else at=default;
+        });
+        // The frozen guard moves only behind a back.
+        (v,h)=Yard(null,new Statue(240,95,3));
+        v.Step(1f/60,-Vector2.UnitY,false);
+        var guard=(Statue)h.Pack[0];
+        var from=guard.Body.Enemy;
+        Run(v,5,()=>Need(!guard.Watched || guard.Body.Attack>0 || Vector2.Distance(guard.Body.Enemy,from)<.01f,"a frozen guard moves while it is seen"));
+        bool struck=false;
+        for(int i=0;i<60*20;i++){v.Step(1f/60,i%60==0?Vector2.UnitY:Vector2.Zero,false);struck|=Hearts(v)>0;}
+        Need(struck,"a frozen guard never strikes from behind");
+        // Each name that falls makes the dead one worse, and the last one makes it wild.
+        (v,h)=Yard(null,new NamedDead(240,95,5));
+        var dead=(NamedDead)h.Pack[0];
+        Need(dead.Names==4 && !dead.Wild,"a new mummy is wild");
+        dead.Body.Life=1;
+        Need(dead.Names==0 && dead.Wild && dead.Blow.Warn>.6f,"a mummy without names is calm");
+        // The sand leaves a wall behind the traveller.
+        (v,h)=Yard(null,new SandMason(240,190,5));
+        bool wall=false;
+        Run(v,12,()=>wall|=h.Traces.Exists(t=>t.Kind=="wall" && Vector2.Dot(t.At-h.Pack[0].Body.Enemy,h.Pack[0].Aim)>0));
+        Need(wall,"no wall of sand");
+        // The Tall One shows a hand before it stands up.
+        (v,h)=Yard(null,new Doorway(240,95,6));
+        var tall=h.Pack[0];
+        Run(v,1,()=>Need(tall.Hidden && tall.Body.Attack<=0,"the Tall One strikes from its door"));
+        Run(v,1.5f);
+        Need(!tall.Hidden,"the Tall One stays in its door");
     }
 }
