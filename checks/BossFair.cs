@@ -188,7 +188,7 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
         }
     }
     /// <summary>Plays several fights at the same time, one on each core. Each fight has a visit of its own.</summary>
-    static T[] Together<T>(int count,Func<int,T> fight)
+    internal static T[] Together<T>(int count,Func<int,T> fight)
     {
         try{return Enumerable.Range(0,count).AsParallel().AsOrdered().WithMergeOptions(ParallelMergeOptions.FullyBuffered).Select(fight).ToArray();}
         catch(AggregateException e){throw e.InnerExceptions[0];}

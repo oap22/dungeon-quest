@@ -12,6 +12,19 @@ static class AurenChecks
     static readonly string[] seven={"Aldren","Sylvaran","Varkun","Nerath","Azhar","Ylvara","Caelan"};
     internal static Visit Door(string weapon,bool late)=>BossFair.Open(Dream(),weapon,seven);
     internal static readonly BossFair Fair=new("Auren",Door,new[]{"Great Blow","Hand of Light","Falling Chairs","The Turn","Red Step","Bright Fall"},1.2f){Tell=t=>((MemoryTrial)t).Now.ToString()};
+    /// <summary>The light that he takes back, there and back again. Both strokes are one follow-up, and it lands with the second one. Back() looks at each stroke by itself.
+    /// In part 3 he only does it after the youngest one has asked, and nobody who only watches gets that far.</summary>
+    internal static readonly BossSuite Suite=new(Fair,"auren",Running){
+        Go=MemoryTrial.Plan.First(MemoryTrial.HeadAgain)+2,Stop=MemoryTrial.Plan.First(MemoryTrial.HeadAgain),Parts=new[]{1,2},
+        // This opening ends early for somebody who has already struck three times in it. Whoever does not strike has the full time, and Back() checks that.
+        Open=1.2f};
+    static Combo? Running(IBossFight fight)
+    {
+        var marks=((MemoryTrial)fight).Marks;
+        // For a moment after the miss the light only burns in the floor. Nothing is marked yet.
+        if(marks.Exists(m=>m.Kind==MemoryTrial.What.Back && m.Shown)){var swing=marks.FindLast(m=>m.Kind==MemoryTrial.What.Back);return new(swing,true,swing.Down);}
+        return marks.FindLast(m=>m.Kind==MemoryTrial.What.Beam && m.Shown) is {} beam?new(beam,false,beam.Down):null;
+    }
     static void Require(bool ok,string message){if(!ok)throw new Exception("Auren check: "+message);}
     /// <summary>Plays whole fights and looks at everything that must hold from the first moment to the last.</summary>
     static void Whole()
