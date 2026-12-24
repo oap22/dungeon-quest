@@ -72,6 +72,8 @@ public sealed partial class Visit
         encounter.Shot=null;
         encounter.Gallery=false;
         encounter.Pattern=null;
+        encounter.KindOf=null;
+        encounter.Movable=null;
         if(riverBank<0 || (Progress.BankClears & 1<<riverBank)!=0)return;
         int y=banks[riverBank];
         if(riverBank==MothBank){
@@ -92,6 +94,8 @@ public sealed partial class Visit
         var folk=bands[riverBank]??=Gather(encounter,riverBank,y);
         encounter.Foes=folk.Foes;
         encounter.Pattern=folk.Tick;
+        encounter.KindOf=foe=>Array.Find(folk.Band,r=>r.Body==foe)?.Kind ?? "";
+        encounter.Movable=_=>true;
     }
     MillFolk Gather(Encounter encounter,int bank,int y)
     {
@@ -140,6 +144,7 @@ public sealed partial class Visit
         if(Hero.Hearts<=0){
             if(Practice!=null){Practice.Fell=true;return;}
             Progress.Deaths++;
+            HoldGrudge();
             LoseDrops();
             // A beaten band stays beaten. Only the one that won still waits.
             Hero.ChangeHealth(Hero.MaxHearts);

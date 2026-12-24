@@ -170,6 +170,7 @@ public sealed partial class Visit
             return;
         }
         if(!Locked && talk && AtForge){Forge();return;}
+        Hero.Grudges=Progress.Killers;
         Hero.Upgrade=Progress.Temper.GetValueOrDefault(Gear.Item(20));
         Revival=Math.Max(0,Revival-dt);
         if(WalkingDream){WalkDream(input,dt,talk);return;}

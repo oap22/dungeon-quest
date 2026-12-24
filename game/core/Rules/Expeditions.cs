@@ -142,7 +142,8 @@ public sealed partial class Visit
         .Concat(Progress.Taken.Contains("gardens:Wardens' arms")?new[]{"greatshield"}:Array.Empty<string>())
         .Concat(Progress.AdventurerCloak?new[]{"adventurer"}:Array.Empty<string>())
         .Concat(Progress.Axe?new[]{"axe"}:Array.Empty<string>())
-        .Concat(Progress.Armor?new[]{"armor"}:Array.Empty<string>());
+        .Concat(Progress.Armor?new[]{"armor"}:Array.Empty<string>())
+        .Concat(Progress.BladeBack?new[]{"rusty-sword"}:Array.Empty<string>());
 
     void ValidateTemples()
     {
@@ -186,6 +187,9 @@ public sealed partial class Visit
         Challenge.Start(Progress.Clears.Contains(Progress.Area));
         battle.Pattern=Challenge.Tick;
         battle.SignatureAllowed=Challenge.SignatureAllowed;
+        battle.LungeOnly=Challenge.LungeOnly;
+        battle.Movable=Challenge.Movable;
+        battle.KindOf=Challenge.Kind;
         // A trial can bring its own floor. The furniture stands on it all the same.
         if(battle.Boundary is {} floor && floor!=Ground)battle.Boundary=p=>floor(Ground(floor(p)));
         // An older save may stand where something solid is now.
@@ -205,7 +209,10 @@ public sealed partial class Visit
         return Challenge.Allows(next) && Unlocked(next) && (Hero.Fight.Cleared || next.Y>Chamber.Y || Math.Abs(next.X)<Math.Abs(Chamber.X));
     }
 
-    internal void DropHeart(Vector2 p)=>heart=p;
+    internal void DropHeart(Vector2 p)
+    {
+        if(!Array.Exists(Hero.Fight.Foes,f=>f.Walked && f.Enemy==p))heart=p;
+    }
     partial void RitualLoss(ref bool handled);
     void StepHall(float dt,Vector2 input,bool talk,bool attack,bool guard,Vector2 aim)
     {
@@ -245,6 +252,7 @@ public sealed partial class Visit
             if(!handled)RitualLoss(ref handled);
             if(handled)return;
             Progress.Deaths++;
+            HoldGrudge();
             var site=Temple;
             Progress.Clears.RemoveWhere(key=>chambers[key].Site==site && chambers[key].Hall.Guardian=="" &&
                 !Miniboss(site,chambers[key].Hall));

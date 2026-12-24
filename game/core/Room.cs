@@ -181,12 +181,15 @@ public partial class Room : SatchelScreen
     }
     void DrawEquipped(int x,int y)
     {
+        stage=(x,y);
+        WakeWeapon();
         // Pose also puts on the clothes that Raise wears.
         var figure=outfit.Pose(visit.Hero,visit.Gear,idle,jog,clock);
         // A traveller who stands still holds the find up in both hands. A step or a swing ends the pose.
         if(visit.Rewards.Find(gift=>gift.Raised) is {} find && !visit.Hero.Moving && visit.Hero.SwingTime<=0 && !visit.Hero.Braced(visit.Gear))
             figure=outfit.Raise(idle,(int)(clock*12)%48,Math.Clamp(find.Age*4,0,1));
         DrawRewards(x,y,false);
+        ArmsGround();
         Figure(figure,new(0,0,Outfit.Width,Outfit.Height),x,y,foot:Outfit.Foot);
         Landing(x,y);
         ThornFlight(x,y);
@@ -248,7 +251,14 @@ public partial class Room : SatchelScreen
         else if(visit.Map==Visit.Place.Dark)DrawDark();
         else if(visit.Map==Visit.Place.Road)DrawRoad();
         else Outdoors(visit.Map==Visit.Place.Bridge);
-        if(visit.Hero.Fight!=null && visit.Vision==null)DrawSignature();
+        if(visit.Hero.Fight!=null && visit.Vision==null){
+            // The weapon's light is placed on the screen, not on the map.
+            int ox=cx,oy=cy;
+            cx=cy=0;
+            DrawSignature();
+            ArmsLight();
+            cx=ox;cy=oy;
+        }
         if(visit.Map==Visit.Place.Country && visit.Progress.Area=="keep/14"){
             int x=134,y=137;
             Oval(x,y,21,7,"251d28");Box(x-13,y-19,26,19,"764234");

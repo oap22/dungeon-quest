@@ -41,6 +41,7 @@ public sealed partial class Visit
         if(Hero.Hearts<=0){
             if(Practice!=null){Practice.Fell=true;return;}
             Progress.Deaths++;
+            HoldGrudge();
             LoseDrops();
             RestAtInn();
             Revival=3;
