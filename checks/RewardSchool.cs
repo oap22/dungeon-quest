@@ -360,13 +360,17 @@ static class RewardSchool
             var files=Directory.GetDirectories(folder).Order().SelectMany(d=>Directory.Exists(Path.Combine(d,BrainFile.Folder(kind)))?Directory.GetFiles(Path.Combine(d,BrainFile.Folder(kind)),"seed*.json").Order():Enumerable.Empty<string>()).ToArray();
             void Judged(string name,Brain brain,string reward)
             {
-                string file=Path.Combine(to,$"{BrainFile.Folder(kind)}.{name}.json");
-                if(File.Exists(file))return;
-                var all=TimingSchool.Exam(kind,brain,people,from);
+              // Ordinary players first, then the most skilled ones.
+              foreach(int skill in new[]{0,1}){
+                string file=Path.Combine(to,skill==0?"anyone":"best",$"{BrainFile.Folder(kind)}.{name}.json");
+                if(File.Exists(file))continue;
+                Directory.CreateDirectory(Path.GetDirectoryName(file));
+                var all=TimingSchool.Exam(kind,brain,people,from+skill*1_000_000,0,skill);
                 File.WriteAllText(file,JsonSerializer.Serialize(new{Kind=kind,Name=name,Reward=reward,First=from,Marks=new[]{"won","fights","hits","life","steps","strikes","seconds"},
                     Rows=all.Select(n=>new float[]{n.Won,n.Fights,n.Hits,n.Life,n.Steps,n.Strikes,n.Seconds})}));
                 float minutes=all.Sum(n=>n.Seconds)/60,fights=all.Sum(n=>(float)n.Fights);
-                Console.WriteLine($"{kind} | {name} | won {all.Sum(n=>n.Won)/fights:P1} | hits {all.Sum(n=>n.Hits)/minutes:F1}/min | strikes {all.Sum(n=>n.Strikes)/minutes:F1}/min | {minutes*60/fights:F1} s | life lost {all.Sum(n=>n.Life)/fights:P0} | steps {all.Sum(n=>n.Steps)/minutes:F1}/min");
+                Console.WriteLine($"{kind} | {name} | {(skill==0?"anyone":"best")} | won {all.Sum(n=>n.Won)/fights:P1} | hits {all.Sum(n=>n.Hits)/minutes:F1}/min | strikes {all.Sum(n=>n.Strikes)/minutes:F1}/min | {minutes*60/fights:F1} s | life lost {all.Sum(n=>n.Life)/fights:P0} | steps {all.Sum(n=>n.Steps)/minutes:F1}/min");
+              }
             }
             if(files.Length>0)Judged("rule",null,"");
             foreach(string f in files){
