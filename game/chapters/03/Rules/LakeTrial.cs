@@ -98,7 +98,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
     int left,last=-1,row;
     float next,since=2,still,hearts,limit,length;
     Vector2 goal=LakeIce.Stand,footstep;
-    bool harmed,swinging,hurried;
+    bool harmed,swinging;
     FoeMind.Move turn,pause,place,galeHold,trailHold;
     readonly BlowBook blows=new();
 
@@ -232,7 +232,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
             case Turn.Trail:Follow(dt);break;
             case Turn.Mend:
                 foreach(var hole in Holes)hole.Mend=Math.Max(hole.Mend,1-Math.Max(0,Time)/length);
-                if(Time<=0){if(!hurried)Holes.Clear();Shut();EndTurn();}
+                if(Time<=0){Holes.Clear();Shut();EndTurn();}
                 break;
             case Turn.Stay or Turn.Air:
                 if(Time<=0){Shut();Blows.Clear();EndTurn();}
@@ -255,7 +255,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
     Vector2 Bent=>Stand+new Vector2(-32,-6);
     /// <summary>The empty air above the reflection.</summary>
     Vector2 Heart=>Stand;
-    void Bare(Vector2 at){if(flesh.Below)limit=flesh.Life-MostWounds;flesh.Below=false;hurried=false;flesh.Enemy=Battle.Constrain(at);flesh.Recoil=default;}
+    void Bare(Vector2 at){if(flesh.Below)limit=flesh.Life-MostWounds;flesh.Below=false;flesh.Enemy=Battle.Constrain(at);flesh.Recoil=default;}
     void Shut(){flesh.Below=true;flesh.Poison=0;}
 
     // ---- The traveller's blade
@@ -265,7 +265,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
             float before=flesh.Life;
             Strike(flesh);
             if(flesh.Life<before && Part==3)Felt=true;
-            if(flesh.Life<=limit && flesh.Life>0){Shut();Time=Math.Min(Time,.35f);hurried=true;}
+            if(flesh.Life<=limit && flesh.Life>0){Shut();Time=Math.Min(Time,.35f);}
         }
         if(Part==3){
             if(flesh.Life<=0)Finish();
