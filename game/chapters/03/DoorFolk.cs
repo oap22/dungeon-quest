@@ -6,8 +6,8 @@ static partial class Bestiary
     static void Doors()
     {
         Add("Tall One",176,164,15,TallOne);
-        Add("Scarab",60,44,11,Scarab);
-        Add("Great Scarab",116,84,24,(c,p)=>{c.Scale=2;Scarab(c,p);});
+        Add("Scarab",60,44,11,ScarabBody);
+        Add("Great Scarab",116,84,24,(c,p)=>{c.Scale=2;ScarabBody(c,p);});
         Add("Name Ball",56,56,18,NameBall);
     }
     const string Ivory="4a3c44 85756f c0b09a e8dcc0 fffaea",IvoryFar="33293a 5f5258 8d7f78 b8aa94 ddd0b8";
@@ -70,7 +70,7 @@ static partial class Bestiary
         if(h==0)Arm(-1);
     }
     /// <summary>A beetle in blue and gold. It eats names off the walls.</summary>
-    static void Scarab(Clay c,Pose p)
+    static void ScarabBody(Clay c,Pose p)
     {
         const string wing="0e2a3c 145062 1d7f88 46b8b0 a8f0dc",gold="5a3420 94612a d29a3c f4cc64 fff2b8",red="3e1220 742028 b0382e dc6440 f7a878",blue="14204a 20377c 3258b0 5f8fdc b4d8ff";
         float w=p.Wind,h=p.Hit,y=-10.5f-p.Breath*.4f-1.5f*w,x=-3*w+5*h;
