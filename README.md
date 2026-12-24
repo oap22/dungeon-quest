@@ -10,12 +10,14 @@ Dungeon Quest is a solo, top-down action RPG and a reinforcement learning enviro
 
 | Goal | Read |
 | --- | --- |
+| Know what we are making and why | [Mission](MISSION.md) |
 | Implement the story and optional adventures (spoilers) | [Campaign spec](docs/specs/2026-12-21-campaign-loop.md) · [Implementation handoff](docs/handoffs/campaign.md) |
 | Build the first minigame | [Engineering handoff](docs/handoffs/build.md) · [Playground spec](docs/specs/playground.md) |
 | Review the traveller | [Traveller animations and Godot instructions](docs/art/traveller/README.md) |
 | Develop the look of the game | [Art handoff](docs/handoffs/art.md) · [Art direction and enemy coverage](docs/specs/art-direction.md) |
 | Understand the full campaign, systems and research rules | [Design decisions, including spoilers](docs/specs/2026-12-20-dungeon-quest.md) |
-| Work in the repo | [Agent and worktree instructions](AGENTS.md) |
+| Work in the repo | [Rules for agents](AGENTS.md) |
+| Check work before a merge | [How to verify work](VERIFY.md) |
 
 ## Folders
 
