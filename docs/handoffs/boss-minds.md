@@ -44,6 +44,12 @@ Recurrent, attention and council remember how each attack ended. Recurrent and a
 
 `QUEST_HEAT=3` measures with a heat of .03 in place of the .07 in `FoeMind`.
 
+## Many runs at once
+
+`tools/train_queue.py` is one queue for all training on a machine. `serve` starts the runs, `add OWNER NAME --cores 4 -- COMMAND` puts one in the list, and the top of the file explains the rest. Owners take turns.
+
+`tools/gpu_school.py CHECKS.dll BOSS WORKDIR` trains all designs, seeds and learning rates together on a graphics card. It needs Python with PyTorch and CUDA. C# still does every fight, through `checks/FightJobs.cs`, so there is one copy of the rules. Run it with `--test` first: it gives random nets to both sides and compares every answer. The graphics card only does the learning, so it helps most for attention, recurrent, council and ensemble, and when many nets train together. A build with the corrected `Council.Observe` needs `--council-own`.
+
 ## Practice opponents
 
 Before a long run, compare random choices, the net without memory, and the net with memory. If memory adds nothing, look at the opponents first. An opponent who always reads the ground before it moves has no personal weakness. Half of the opponents in `BossSpar` therefore have a reflex: a short dash to their usual side, before they look. Then they need a new look. This is a guess about people. Only a playtest can confirm it.
