@@ -124,6 +124,16 @@ static class HollowChecks
             Require(again.Progress.Recalled[name][0]==Grudge.LessonsPerSection,"a net's own memory is saved, up to the cap");
             again.EnterHall();
             Require(((HollowTrial)again.Challenge).Mind.Brain.Remember()[0]==Grudge.LessonsPerSection,"a net finds its memory again");
+            // Attention starts with an empty memory that grows, so its length changes from fight to fight.
+            var shape=NetSchool.Plans(plan).First(p=>p.Kind=="attention").Shape;
+            var past=Design.Make("attention",plan.Inputs,plan.Outputs,shape);
+            plan.Standard=new NetBrain(past,NetSchool.Start("test",past,1));
+            v=Crown("sword",false);
+            mind=((HollowTrial)v.Challenge).Mind;
+            for(int i=0;i<3;i++)mind.Result(mind.Choose(HollowTrial.HeadLoop),1);
+            again=Visit.Resume(v.Save());
+            again.EnterHall();
+            Require(((HollowTrial)again.Challenge).Mind.Brain.Remember() is {Length:>0} grew && grew.SequenceEqual(mind.Brain.Remember()),"a memory that grows is found again");
         }finally{plan.Standard=usual;}
         foreach(string forged in new[]{"Surprise","Counts","Habits","Lessons"}){
             var bad=JsonNode.Parse(save);
