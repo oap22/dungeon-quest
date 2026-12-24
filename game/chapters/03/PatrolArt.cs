@@ -7,6 +7,7 @@ static partial class Bestiary
 {
     static partial void Road()
     {
+        Doors();
         Add("Brineclaw",84,60,17,Crab);
         Add("Sailor",96,84,13,(c,p)=>MadSailor(c,p,0));
         Add("Sailor Harpoon",104,96,13,(c,p)=>MadSailor(c,p,1));
