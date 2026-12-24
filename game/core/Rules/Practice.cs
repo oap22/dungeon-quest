@@ -19,7 +19,8 @@ internal sealed record PracticeFight(Brain Brain,bool Guesses,bool Learns,Gift? 
 
 /// <summary>A foe with a net. Its models are in game/models, with this name in them.</summary>
 /// <param name="Cells">Size of its Grudge.</param>
-internal sealed record Learner(string Name,int Inputs,int Outputs,int Cells);
+/// <param name="About">What the net in the game is.</param>
+internal sealed record Learner(string Name,int Inputs,int Outputs,int Cells,string About="The small net that the story uses.");
 
 /// <summary>One fight that can be picked.</summary>
 /// <param name="Id">A hall such as grove/8, a road such as mossroad, a mill room such as Mill:5, a band by the river such as River:3, or Below for the last fight.</param>
@@ -59,6 +60,8 @@ internal sealed class PracticeMemory
 {
     public int Fights {get;set;}
     public float[] Habits {get;set;}=new float[Habit.Count];
+    /// <summary>Sir Veyron found these out by himself.</summary>
+    public float[] VeyronKnows {get;set;}=new float[Habit.Count];
     public Dictionary<string,Grudge> Grudges {get;set;}=new();
     public Dictionary<string,float[]> Brains {get;set;}=new();
 }
@@ -75,7 +78,8 @@ internal static class PracticeRoom
     internal static readonly string[] Shields={"","rusty-shield","buckler","shield","greatshield","sunmirror"};
     internal const int MostPotions=3;
     /// <summary>Foes with a net, by the enemy name of their hall. Each chapter adds its own.</summary>
-    internal static readonly Dictionary<string,Learner> Learners=new();
+    internal static readonly Dictionary<string,Learner> Learners=Cunning.Choices.ToDictionary(c=>c.Key,
+        c=>new Learner(c.Key,Cunning.Inputs,c.Value,c.Value*2,"This net has no training yet. The habits and the lessons decide."));
     /// <summary>Names to show. The Everroot is a test bench: when a new fight takes its hall, drop its line here and in Learners.</summary>
     internal static readonly Dictionary<string,string> Names=new(){["Sylvaran"]="Everroot (old fight)"};
     internal static readonly string[] Thirds={"The start","Two thirds of its life left","One third of its life left"};
@@ -83,6 +87,8 @@ internal static class PracticeRoom
     static PracticeFoe[] foes;
     internal static PracticeFoe[] Foes=>foes??=Visit.PracticeFoes();
     internal static PracticeFoe Find(string id)=>Array.Find(Foes,f=>f.Id==id) ?? Foes[0];
+    /// <summary>Where the save keeps the lessons of this foe.</summary>
+    static Dictionary<string,Grudge> Lessons(Visit.Journey p,Learner net)=>Cunning.Choices.ContainsKey(net.Name)?p.Rivals:p.Grudges;
     internal static string Key(Learner net,PracticeSetup s)=>net.Name+"|"+s.Model+"|"+s.Level;
 
     /// <summary>Keeps a setup inside what its foe offers. Files and older versions can hold anything.</summary>
@@ -119,9 +125,10 @@ internal static class PracticeRoom
             p.Deaths=memory.Fights;
             if(!setup.Learns)return;
             if(Habit.Valid(memory.Habits))p.Habits=(float[])memory.Habits.Clone();
+            if(Habit.Valid(memory.VeyronKnows))p.VeyronKnows=(float[])memory.VeyronKnows.Clone();
             if(foe.Net==null)return;
             string key=Key(foe.Net,setup);
-            if(memory.Grudges.TryGetValue(key,out var grudge) && grudge?.Valid(foe.Net.Cells)==true)p.Grudges[foe.Net.Name]=grudge;
+            if(memory.Grudges.TryGetValue(key,out var grudge) && grudge?.Valid(foe.Net.Cells)==true)Lessons(p,foe.Net)[foe.Net.Name]=grudge;
             if(brain!=null && memory.Brains.TryGetValue(key,out var kept) && kept!=null)brain.Recall(kept);
         });
     }
@@ -131,9 +138,10 @@ internal static class PracticeRoom
         memory.Fights++;
         if(!setup.Learns)return;
         memory.Habits=(float[])v.Progress.Habits.Clone();
+        memory.VeyronKnows=(float[])v.Progress.VeyronKnows.Clone();
         if(Find(setup.Foe).Net is not {} net)return;
         string key=Key(net,setup);
-        if(v.Progress.Grudges.TryGetValue(net.Name,out var grudge))memory.Grudges[key]=grudge;
+        if(Lessons(v.Progress,net).TryGetValue(net.Name,out var grudge))memory.Grudges[key]=grudge;
         if(v.Practice.Brain?.Remember() is {Length:>0} kept)memory.Brains[key]=kept;
     }
 }

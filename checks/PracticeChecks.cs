@@ -91,6 +91,18 @@ static class PracticeChecks
         Require(memory.Grudges.Count==2 && grudge.Counts.Sum()==taken,"each model keeps its own lessons");
         Play(strong,file.Levels[1].Brain);
         Require(memory.Grudges["Everroot|Sample|Strong"].Counts.Sum()>taken,"lessons go on in the next fight");
+        // The bosses of the hidden dungeons keep their lessons in another place.
+        foreach(string name in Cunning.Choices.Keys){
+            var boss=PracticeRoom.Foes.Single(f=>f.Name==name);
+            var setup=PracticeRoom.Against(new(),boss);
+            foreach(bool learns in new[]{false,true}){
+                var v=PracticeRoom.Start(setup with {Learns=learns},null,memory);
+                Brawl(v,20);
+                PracticeRoom.Finish(v,setup with {Learns=learns},memory);
+                string key=PracticeRoom.Key(boss.Net,setup);
+                Require(memory.Grudges.TryGetValue(key,out var kept)==learns && (!learns || kept.Counts.Sum()>0),name+(learns?" keeps lessons":" learns nothing"));
+            }
+        }
         // The room writes the memory to a file.
         var again=System.Text.Json.JsonSerializer.Deserialize<PracticeMemory>(System.Text.Json.JsonSerializer.Serialize(memory));
         Require(again.Habits.SequenceEqual(memory.Habits) && again.Grudges["Everroot|Sample|Strong"].Valid(EverrootMind.Cells),"memory survives a file");
