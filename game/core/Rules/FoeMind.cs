@@ -27,7 +27,7 @@ internal sealed record MindPlan(string Name,string Folder,int States,params (str
     internal int Cells=>Outputs*2;
     internal int First(int head)=>Heads.Take(head).Sum(h=>h.Answers);
     Brain standard;
-    /// <summary>The model that the story uses: the strongest level of standard.json. Without a file every answer looks equally good.</summary>
+    /// <summary>The model that the story uses: the most trained level of standard.json. Without a file every answer looks equally good.</summary>
     internal Brain Standard
     {
         get => standard ??= Load("standard") is {} file?file.Levels[^1].Brain:new Dense(new Mind(Inputs,8,Outputs));
@@ -72,7 +72,8 @@ internal sealed class FoeMind
         habits=visit.Progress.Habits;
         Stir(visit.Progress.Deaths);
         foreach(int count in Grudge.Lessons.Values)Stir(count);
-        Brain=(visit.Practice?.Brain ?? plan.Standard).Fresh();
+        // The practice room brings its own copy, with what it remembers, and saves that same one after the fight.
+        Brain=visit.Practice?.Brain ?? plan.Standard.Fresh();
         if(visit.Practice is not {} practice){
             // Another kind of net may have written this. Then it starts fresh. The length says nothing: some memories grow.
             if(visit.Progress.Recalled.TryGetValue(plan.Name,out var kept))Brain.Recall(kept);

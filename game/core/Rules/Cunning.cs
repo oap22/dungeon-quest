@@ -18,14 +18,15 @@ public sealed partial class Visit
 
 /// <summary>How the boss of a hidden dungeon picks its next move. A net guesses the harm of each move, and the lessons of
 /// this traveller go on top. Only fair moves are on the list, so it can become smarter but never cheap.</summary>
-/// <remarks>The nets are not trained yet. Without weights each guess is 0, and only the habits and the lessons decide.</remarks>
+/// <remarks>Without a trained net each guess is 0, and only the habits and the lessons decide.</remarks>
 internal sealed class Cunning
 {
     internal const int States=6,Inputs=States+Habit.Count,Hidden=16;
     /// <summary>Moves of each boss. The number is part of the save, so a new move goes at the end.</summary>
     internal static readonly Dictionary<string,int> Choices=new(){["Rat King"]=10,["Sir Veyron"]=15,["Rosethorn"]=9,["Iron Colossus"]=9,["Silas Blackwake"]=15,["Astraea"]=9,["Khepra"]=9,["Abyssal Lancer"]=9,["Commander Eirik"]=9,["Golden Executioner"]=9,["Twins"]=9,["Perfect Knight"]=9,["Castellan"]=9};
-    /// <summary>One net for each boss. The training tool replaces them.</summary>
-    internal static readonly ConcurrentDictionary<string,Mind> Nets=new();
+    /// <summary>One net for each boss: the most trained level of game/models/(boss)/standard.json. Without that file every guess is 0. The training tool puts others here.</summary>
+    internal static readonly ConcurrentDictionary<string,Brain> Nets=new();
+    static Brain Trained(string name)=>Nets.GetOrAdd(name,_=>BrainFile.Standard(name,Inputs,Choices[name]) ?? new Dense(new(Inputs,Hidden,Choices[name])));
     const float Heat=.11f;
 
     readonly Visit world;
@@ -48,7 +49,7 @@ internal sealed class Cunning
     internal Cunning(Visit visit,string name)
     {
         world=visit;section=visit.Current.Chapter;choices=Choices[name];
-        Brain=visit.Practice?.Brain ?? new Dense(Nets.GetOrAdd(name,_=>new(Inputs,Hidden,choices)));
+        Brain=visit.Practice?.Brain ?? Trained(name);
         wild=visit.Practice?.Guesses==true;asleep=visit.Practice?.Learns==false;
         if(!visit.Progress.Rivals.TryGetValue(name,out grudge))visit.Progress.Rivals[name]=grudge=Grudge.Fresh(choices*2);
         Habits=name=="Sir Veyron"?visit.Progress.VeyronKnows:visit.Progress.Habits;

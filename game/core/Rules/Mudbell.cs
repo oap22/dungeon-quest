@@ -32,6 +32,8 @@ internal sealed class BellToad
     readonly Encounter battle;
     readonly Visit world;
     readonly Wit wit;
+    /// <summary>For the training tool.</summary>
+    internal Wit Mind=>wit;
     Wit.Choice choice;
     int last=-1,before=-1;
     float life;
