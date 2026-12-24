@@ -43,6 +43,11 @@ def born(pid):
         return None
 
 
+def alive(r):
+    """A run that ended before its start time was read has none, and counts as ended."""
+    return r["born"] is not None and born(r["pid"]) == r["born"]
+
+
 def group_time(groups):
     """Processor ticks used so far by all processes of these process groups."""
     total = 0
@@ -112,7 +117,7 @@ def stop(ids):
         r = db.execute("select * from runs where id=?", (i,)).fetchone()
         if r is None:
             print(i, "is not in the queue"); continue
-        if r["state"] == "running" and born(r["pid"]) == r["born"]:
+        if r["state"] == "running" and alive(r):
             os.killpg(r["pid"], signal.SIGTERM)
         if r["state"] in ("running", "waiting"):
             db.execute("update runs set state='stopped', ended=? where id=?", (time.time(), i))
@@ -148,7 +153,7 @@ def serve():
         for p in list(children.values()):
             p.poll()
         for r in db.execute("select * from runs where state='running'").fetchall():
-            if born(r["pid"]) == r["born"]:
+            if alive(r):
                 continue
             try:
                 with open(f"{HOME}/logs/{r['id']}.code") as f:

@@ -323,6 +323,21 @@ def test(args, info, pool):
     print("PASS the GPU and the game give the same answers")
 
 
+def same_settings(args):
+    """One folder holds one experiment, because its pools and finished runs are used again. The names of runs only tell design, rate, passes and batch."""
+    file = args.work + "/settings.json"
+    now = dict(boss=args.boss, **{k: v for k, v in sorted(os.environ.items()) if k.startswith("QUEST_") and k not in ("QUEST_RUN", "QUEST_QUEUE", "QUEST_THREADS", "QUEST_BUILT")})
+    # A test only shares the pools, so it says nothing about the training.
+    if not args.test: now.update(rounds=args.rounds, people=args.people, curiosity=args.curiosity, judges=args.judges, council_own=args.council_own)
+    old = json.load(open(file)) if os.path.exists(file) else {}
+    if not old and (os.listdir(args.work + "/pools") or os.path.exists(args.work + "/runs")):
+        sys.exit(f"{args.work} has fights or runs but no settings.json, so nobody knows how they were made. Use a new folder")
+    keys = {k for k in {*old, *now} if (k in old and k in now) or k.startswith("QUEST_")} if old else set()
+    wrong = [f"{k} was {old.get(k)} and is now {now.get(k)}" for k in sorted(keys) if old.get(k) != now.get(k)]
+    if wrong: sys.exit(f"{args.work} belongs to an experiment with other settings: {'; '.join(wrong)}. Use a new folder")
+    with open(file, "w") as f: json.dump({**old, **now}, f)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("checks"); p.add_argument("boss"); p.add_argument("work")
@@ -336,6 +351,7 @@ def main():
     COUNCIL_OWN = args.council_own
     args.work, args.checks = os.path.abspath(args.work), os.path.abspath(args.checks)
     os.makedirs(args.work + "/pools", exist_ok=True)
+    same_settings(args)
     clock = {"learning": 0., "fights": 0., "reading": 0.}
     def timed(what, job):
         begin = time.time(); r = job(); torch.cuda.synchronize(); clock[what] += time.time() - begin; return r
