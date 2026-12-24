@@ -456,7 +456,7 @@ public partial class Room
         frame.Vignette(.38f);
         if(deep.VoiceTime>0){
             float t=Math.Min(deep.VoiceTime,2.6f-deep.VoiceTime);
-            if(t>.15f)Label(deep.Voice,240-Width(deep.Voice)/2+(int)(2*MathF.Sin(clock*3)),Head(62),t>.5f?"type":"faint");
+            if(t>.15f)Label(deep.Voice,240-Width(deep.Voice)/2+(int)(2*MathF.Sin(clock*3)),give?Foot(235):Head(62),t>.5f?"type":"faint");
         }
         if(!walk && deep.Now!=Below.Part.Asleep)DrawHealth();
         if(deep.YouStands && deep.Time>.8f)BossBar(deep.You.Life/(give?Below.GiveLife:Below.YouLife),"8f7fe0",deep.You.Flash>0);

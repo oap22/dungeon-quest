@@ -924,7 +924,7 @@ public partial class Room
                 Check(reading && noteLimit>0,"long journal");
                 Mouse(190,110,MouseButton.WheelDown);
                 Check(notePage==1,"wheel scroll");
-                for(int i=0;i<20;i++)Button(JoyButton.DpadDown);
+                for(int i=0;i<=noteLimit;i++)Button(JoyButton.DpadDown);
                 Check(notePage==noteLimit,"last journal line");Shot("ui-notes-end");
                 PressKey(Key.Escape);Check(!reading && paused,"keyboard back");
                 Button(JoyButton.Start);

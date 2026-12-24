@@ -184,7 +184,7 @@ public partial class Room : SatchelScreen
             figure=outfit.Raise(idle,(int)(clock*12)%48,Math.Clamp(find.Age*4,0,1));
         DrawRewards(x,y,false);
         ArmsGround();
-        Figure(figure,new(0,0,Outfit.Width,Outfit.Height),x,y,foot:Outfit.Foot);
+        Traveller(figure,x,y);
         Landing(x,y);
         ThornFlight(x,y);
         DrawRewards(x,y,true);
@@ -247,6 +247,7 @@ public partial class Room : SatchelScreen
         else if(visit.Map==Visit.Place.Road)DrawRoad();
         else Outdoors(visit.Map==Visit.Place.Bridge);
         if(visit.Hero.Fight!=null && visit.Vision==null){
+            DrawGifts();
             // The weapon's light is placed on the screen, not on the map.
             int ox=cx,oy=cy;
             cx=cy=0;

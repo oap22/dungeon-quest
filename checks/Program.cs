@@ -37,6 +37,7 @@ AldrenChecks.Run();
 ThirdChecks.Run();
 HallChecks.Run();
 BlessingChecks.Run();
+GiftChecks.Run();
 EverrootChecks.Run();
 VillageChecks.Run();
 BelowChecks.Run();

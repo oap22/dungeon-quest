@@ -21,6 +21,7 @@ public sealed partial class Visit
     void Bless(string guardian)
     {
         if(Memory)return;
+        Carry(guardian);
         blessing=guardian;
         blessingWait=BlessingPause;
     }
@@ -35,8 +36,13 @@ public sealed partial class Visit
         ShowBlessing(blessing);
         blessing="";
     }
-    internal void ShowBlessing(string guardian)=>
-        Rewards.Add(new(BlessingIcon(guardian),1,0,"Life Blessing",guardian+" gives you one more heart."));
+    internal void ShowBlessing(string guardian)
+    {
+        if(guardian!="Auren")Rewards.Add(new(BlessingIcon(guardian),1,0,"Life Blessing",guardian+" gives you one more heart."));
+        if(Array.Find(Blessings,b=>b.From==guardian) is not {} gift)return;
+        Rewards.Add(new(BlessingIcon(guardian),1,0,gift.Name,gift.Effect));
+        if(ChoosesBlessings)Rewards.Add(new(BlessingIcon(guardian),1,0,$"You carry {CarryLimit} blessings","Change them at an inn."));
+    }
     /// <summary>The stone in the heart has the color of the guardian's relic.</summary>
     internal static string BlessingIcon(string guardian)=>"life-"+guardian switch{
         "Aldren"=>"spring","Sylvaran"=>"growth","Varkun"=>"flame","Nerath"=>"tides",

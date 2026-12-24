@@ -90,7 +90,9 @@ internal sealed partial class ThirdTrial
     void SentinelStep(Foe f,float dt)
     {
         if(ShieldGone)Strike(f);
-        if(Clock<.55f)Target=World.Hero.Feet;
+        // The anchor waits while there is nobody to see, or no name for the throw.
+        if(Clock<=dt && !Battle.Starts(f)){Clock=0;return;}
+        if(Clock<.55f)Target=Battle.Seen(World.Hero.Feet);
         if(Clock>1.35f && Nearby(AnchorTip,16))Hit(f.Enemy);
         if(Clock>=3.2f)Clock=0;
     }
