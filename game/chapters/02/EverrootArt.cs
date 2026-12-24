@@ -15,6 +15,8 @@ static partial class Bestiary
         string iris=late?"3a1460 6c2ca4 a957e4 dc9cff ffe6ff":"17402e 2c7048 5bb05c a8e46c f0ffb8";
         bool open=p.Rank==1;
         float raise=p.Wind-1.1f*p.Hit,gape=open?1:p.Hit>0?.7f:.3f*p.Wind,sway=p.Step,turn=p.Lift;
+        // A windup carries the idle sway in ranks 2 to 9, so the roots keep moving while the arms rise.
+        if(p.Rank>=2){sway=MathF.Sin((p.Rank-2)*MathF.Tau/8);turn=MathF.Cos((p.Rank-2)*MathF.Tau/8);}
         // How far the lids stand apart. The great eye rolls shut when the mouth falls open.
         float stare=open?.3f:p.Hit>0||p.Wind>.9f?1:.72f+.25f*p.Wind;
         int Ridge(float u,float v)=>(int)MathF.Floor(v*4+MathF.Sin(u*9)*.8f+30)%3==0?-1:0;

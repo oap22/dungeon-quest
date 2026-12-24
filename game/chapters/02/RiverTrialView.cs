@@ -74,7 +74,7 @@ public partial class Room
         var foes=visit.Hero.Fight.Foes;
         if(t.Roots){
             var pose=!t.Alive?new Pose((int)(clock*3)%8):t.Opening>0?new Pose((int)(clock*6)%8,1):
-                t.Clock<t.Warning?Pose.At(clock,t.Clock/t.Warning,0):t.Clock<t.Warning+.4f?new Pose(t.Clock<t.Warning+.25f?11:12):new Pose((int)(clock*3)%8);
+                t.Clock<t.Warning?Pose.At(clock,t.Clock/t.Warning,0,2+(int)(clock*3)%8):t.Clock<t.Warning+.4f?new Pose(t.Clock<t.Warning+.25f?11:12):new Pose((int)(clock*3)%8);
             if(t.Alive)Beast(t.Late?"Sylvaran Late":"Sylvaran",foes[0],pose,1,0,false);
             else Pedestal("Sylvaran Free",pose,1,240,77);
             if(t.Opening>0 && t.Alive){
