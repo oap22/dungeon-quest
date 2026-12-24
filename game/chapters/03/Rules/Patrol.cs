@@ -53,6 +53,7 @@ internal sealed class Patrol:RoadBand
         Battle=new Encounter{
             Boundary=visit.RoadPoint,
             Foes=Pack.Select(m=>m.Body).ToArray(),Pattern=Update,
+            Unnoticed=foe=>Array.Exists(Pack,m=>m.Body==foe && m.Hidden),
             SignatureAllowed=foe=>Array.Exists(Pack,m=>m.Body==foe && !m.Hidden)
         };
     }

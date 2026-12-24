@@ -3,7 +3,7 @@ using System.Numerics;
 
 // Fixed-room combat. Times are seconds, positions are ground pixels.
 // All mutable fields belong to the save so a loaded attack cannot hit twice.
-public sealed class Encounter
+public sealed partial class Encounter
 {
     public static readonly Vector2 Entrance = new(124, 153);
     public static Vector2 Inside(Vector2 p) => Vector2.Clamp(p, new(32, 83), new(448, 223));

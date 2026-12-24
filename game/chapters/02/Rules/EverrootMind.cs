@@ -64,7 +64,7 @@ internal sealed partial class EverrootMind
         var x=new float[States+Traits];
         x[0]=(feet.X-240)/120;x[1]=(feet.Y-145)/60;x[2]=(trial.SafeX-242.5f)/112.5f;
         x[3]=hero.Hearts/hero.MaxHearts*2-1;x[4]=trial.Phase-1;x[5]=trial.Late?1:-1;
-        x[6]=Vector2.Distance(feet,new(240,77))/80-1;x[7]=hero.Moving?MathF.Cos(hero.Facing*MathF.PI/4):0;
+        x[6]=Vector2.Distance(feet,new(240,77))/80-1;x[7]=hero.Moving?MathF.Cos(hero.Walks*MathF.PI/4):0;
         Array.Copy(habits,0,x,States,Traits);
         return x;
     }

@@ -8,7 +8,8 @@ Open Play.command on Apple Silicon macOS. Choose New Game, or Continue to resume
 | Act, talk, choose | E or Enter | A |
 | Sword | Space or left click | B or RT |
 | Special move, hold and release to charge | R | Y |
-| Guard with a shield | Hold Shift or right click | Hold LT and aim with the right stick |
+| Guard with a shield, and face the nearest foe | Hold Shift or right click | Hold LT |
+| Change the foe you face | Press guard again | Push the right stick toward it, or press LT again |
 | Heal | H | X |
 | Quick weapons | 1, 2, 3, 4 | D-pad |
 | Weapon before or after, among the four | Q or F | LB or RB |
@@ -16,6 +17,8 @@ Open Play.command on Apple Silicon macOS. Choose New Game, or Continue to resume
 | Open or close the pack | I, Tab or Escape | Menu |
 
 You can change every button on the System page, under Controls. Pick a place, then press the new button. If another action had it, the two actions change places. The signs in the game show your own buttons for the device you touched last. Escape always opens and closes the pack.
+
+While you hold guard, you face the nearest foe and four gold corners mark it. Walk around it and your eyes stay on it. This also works with a weapon for two hands, which still cannot block. If no other foe stands where you push the right stick, the stick turns your shield by hand. A foe that hides gets no mark. Lock on can be turned off on the System page, under Comfort.
 
 In the pack:
 
@@ -29,7 +32,7 @@ In the pack:
 
 The pages are Gear, Relics, Map, Journal and System. Every item has its own place, and a dark place is something you have not found. The pack has no limit. Things from the inn chest of an older save move into it. A two-handed weapon puts your shield away, and your next one-handed weapon brings it back.
 
-In the Journal, open a row and scroll with the mouse wheel, the arrows or the D-pad. Left and Right move a page at a time. The System page has saves, sound levels, the screen, the controls, comfort settings (guard by one press, screen shake, bright flashes, vibration, stick dead zone) and the way back to the title.
+In the Journal, open a row and scroll with the mouse wheel, the arrows or the D-pad. Left and Right move a page at a time. The System page has saves, sound levels, the screen, the controls, comfort settings (guard by one press, lock on, screen shake, bright flashes, vibration, stick dead zone) and the way back to the title.
 
 Save between scenes. Load Game offers three manual saves, quicksave, area checkpoints and autosave. New Game replaces the autosave after arrival and replaces each checkpoint when you enter its area. The first write over an original Chapter One slot keeps a .v1.bak copy alongside it. Older builds cannot load campaign v2 saves. Practice saves are separate.
 
@@ -38,6 +41,10 @@ Save between scenes. Load Game offers three manual saves, quicksave, area checkp
 Run `./Playtest.command` to fight the Everroot again and again. Add `late` for the harder fight. Run `./Playtest.command aldren` for the man at the door in the mill. Add `door` to start at his second part or `hold` for the third.
 
 A guardian remembers you between fights. Add `fresh` to make it forget. Your story saves are not touched. Notes on each fight are in `fights.txt` in `.local/playtest` or `.local/playtest-aldren`.
+
+## Try lock-on
+
+Run `./Lockon.command` and pick Continue. You start on the mill road, just before the first strawman, with a sword and a shield. To try it with a weapon for two hands, load Slot I. It starts in the mines with the hammer. Your story saves are not touched.
 
 ## Developer checks
 

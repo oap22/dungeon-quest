@@ -133,6 +133,8 @@ internal sealed class Sanctuary
         for(int i=0;i<6;i++)arms[i]=new Foe{Life=defeated?0:i<2?.5f:HandLife,Enemy=Poise(i),Below=true};
         room.Foes=arms;
         room.SignatureAllowed=foe=>Vulnerable && !foe.Below;
+        // A hand is marked while it fights, also before it can be hit. The four that hold the door are not.
+        room.Markable=foe=>!foe.Below || !Ending && Phase is not (Move.Wait or Move.Quiet or Move.Hold) && Fights(Array.IndexOf(arms,foe));
         room.Boundary=Ground;
         room.Pattern=Step;
         palm=Poise(Fighter);height=Raised;

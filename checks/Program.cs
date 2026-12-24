@@ -22,7 +22,11 @@ if(Environment.GetEnvironmentVariable("QUEST_END") is string path){
 if(Environment.GetEnvironmentVariable("QUEST_TRAIN") is {Length:>0} weights){EverrootSchool.Train(weights);return;}
 if(Environment.GetEnvironmentVariable("QUEST_ARENA") is {Length:>0} arena){EverrootSchool.Arena(int.Parse(arena));return;}
 if(Environment.GetEnvironmentVariable("QUEST_START") is {Length:>0} save){
-    if(Environment.GetEnvironmentVariable("QUEST_BOSS")=="aldren")MillChecks.WriteStart(save);else EverrootChecks.WriteStart(save);
+    switch(Environment.GetEnvironmentVariable("QUEST_BOSS")){
+        case "aldren":MillChecks.WriteStart(save);break;
+        case "road":FocusChecks.WriteStart(save);break;
+        default:EverrootChecks.WriteStart(save);break;
+    }
     return;
 }
 WeaponChecks.Run();
@@ -32,6 +36,7 @@ SecretChecks.Run();
 WealdChecks.Run();
 MillChecks.Run();
 MillRoadChecks.Run();
+FocusChecks.Run();
 AldrenChecks.Run();
 ThirdChecks.Run();
 HallChecks.Run();

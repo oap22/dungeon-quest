@@ -216,8 +216,7 @@ public sealed partial class Visit
             }
             if(Locked)return;
         }
-        Hero.GuardHeld=guard;
-        Hero.AimGuard(aim,Gear);
+        Hero.Hold(guard,aim,Gear);
         if(attack)Hero.Swing(Gear);
         FightInHall(dt,input);
         Feet=Hero.Feet;

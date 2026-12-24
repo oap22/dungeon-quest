@@ -190,7 +190,7 @@ public sealed partial class Visit
             Feet=Hero.Feet;
             if(Hero.Fight.PushTime>0)input=Vector2.Zero;
         }
-        Explore(dt,input,talk,select,Hero.Braced(Gear)?StreetRun.GuardSpeed:1);
+        Explore(dt,input,talk,select,Hero.Pace(Gear));
         bool mill=Map==Place.Mill;
         if(Scene==Beat.Sleep && Moving){
             Hero.ChapterPose(Feet,Array.IndexOf(Directions,Facing),true,Distance,dt,Gear,false,default,false);

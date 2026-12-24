@@ -4,7 +4,7 @@ using System.Numerics;
 
 static class MillRoadChecks
 {
-    static string Save(float y)
+    internal static string Save(float y)
     {
         var start=HallChecks.Fresh();
         start["Place"]=(int)Visit.Place.Riverside;start["X"]=Visit.RiverPoint(y).X;start["Y"]=y;

@@ -84,6 +84,7 @@ public sealed partial class Visit
         var folk=bands[riverBank]??=Gather(encounter,riverBank,y);
         encounter.Foes=folk.Foes;
         encounter.Pattern=folk.Tick;
+        encounter.Unnoticed=folk.Asleep;
     }
     MillFolk Gather(Encounter encounter,int bank,int y)
     {
@@ -110,8 +111,7 @@ public sealed partial class Visit
             Spray=2.5f;
             GainHeart();
         }
-        Hero.GuardHeld=guard;
-        Hero.AimGuard(aim,Gear);
+        Hero.Hold(guard,aim,Gear);
         if(attack)Hero.Swing(Gear);
         FightWithLoot(input,dt,riverBank>MothBank?RoadLoot+riverBank:riverBank*4);
         Feet=Hero.Feet;
