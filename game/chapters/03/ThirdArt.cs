@@ -17,6 +17,7 @@ public partial class Room
     partial void ThirdDetails()
     {
         if(visit.Challenge is not ThirdTrial trial)return;
+        if(staged!=null){staged();return;}
         string door=visit.Temple.Door;
         bool coast=door=="undertow",desert=door=="tomb";
         SanctuaryStone(coast,desert);
