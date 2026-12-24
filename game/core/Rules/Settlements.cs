@@ -35,17 +35,21 @@ public sealed partial class Visit
                     "I remember now. We made a promise. I think we swore to protect the dragon.":"Our old guards stood with their backs to the citadel. They looked out, not in. Strange, isn't it?");
                 break;
             case "Iris":
-                if(Progress.Lighthouse)Say(Local,"The lighthouse works! Ships can find their way home now.");
+                if(Progress.Lighthouse)Say(Local,"I count from up here, every night. It has not stopped yet. It just goes on.");
                 else if(Progress.Taken.Contains("grove:Ember Lantern") && Tidehook){
                     Say(Local,"You have a hook and a flame! Pull me up, and I'll light the lamp.");
                     Say(Local,"Look! Three boats in the bay. They can see us!");
+                    if(!Progress.Taken.Contains("undertow:Relic of the Tides"))Say(Local,"The wind is going out. A hundred and ninety-nine. Two hundred. Two hundred and one. ...It isn't stopping.");
+                    Say("Traveller","Far out, past the boats, something turns to the light.");
                     Progress.Lighthouse=true;
-                }else Say(Local,"The lighthouse is dark, and the ladder is gone. I need a hook to climb and a flame to light it. The cathedral is north of here.");
+                }else Say(Local,"They put this lamp out, and took the ladder away. Nobody in town will say why. But boats are lost out there! With a hook I could climb, and with a flame I could light it. The cathedral is north of here.");
                 break;
             case "Finn":
-                Say(Local,Progress.Lighthouse?"Three crews saw your light and came home. I was one of them. Thank you.":Progress.Taken.Contains("undertow:Relic of the Tides")?"The water is gone! We can walk to the bakery again.":"The sea is up to our upstairs windows. It comes from the old cathedral. Go north, over the causeway.");
+                Say(Local,Progress.Lighthouse?"Three crews saw your light and came home. I was one of them. Thank you.":Progress.Taken.Contains("undertow:Relic of the Tides")?"The water is gone! We can walk to the bakery again.":"Hear the bell? Get on a roof! The sea comes in all at once, up to the upstairs windows. It comes from the old cathedral. Wait until it goes out, then go north.");
                 break;
-            case "Maren":Say(Local,Progress.Lighthouse?"Finn saw the lighthouse. He brought three boats home.":Progress.Taken.Contains("undertow:Relic of the Tides")?"The sea went back down. I can see my front door again!":"The sea rises every day. It started when the old cathedral sank. Go north, through the Flooded Quarter.");break;
+            case "Maren":
+                if(Holds("name plates"))Say(Local,"My name, on a chair? No. I have never been down there. ...I do dream about it. I sit very still, and look out.");
+                Say(Local,Progress.Lighthouse?"Finn came home, with three boats. I know I should be happy. Father walks around the house at night, and closes the curtains.":Progress.Taken.Contains("undertow:Relic of the Tides")?"The sea went back down. I can see my front door again!":"Father put the lamp out. He said, do not let it see the house. Now the sea goes out too far, and comes in all at once. It started when the old cathedral sank. Go north, through the Flooded Quarter.");break;
             case "Zahra":
                 if(Progress.Blessed)Say(Local,"King Azhar. I remember him now. I can write his name again.");
                 else if(Array.IndexOf(Progress.Victories,"Azhar")>=0){
