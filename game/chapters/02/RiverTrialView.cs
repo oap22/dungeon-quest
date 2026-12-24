@@ -135,6 +135,7 @@ static partial class Bestiary
     static partial void Elders()
     {
         Add("Old Hollow",360,140,40,OldHollow);
+        StarSwallower();
         Add("Sylvaran",344,144,58,(c,p)=>Everroot(c,p,false));
         Add("Sylvaran Late",344,144,58,(c,p)=>Everroot(c,p,true));
         Add("Sylvaran Free",344,144,58,(c,p)=>Tree(c,p,"1f4a38 347040 5a9c46 9ccb58 e4f08e","98f791",true));
