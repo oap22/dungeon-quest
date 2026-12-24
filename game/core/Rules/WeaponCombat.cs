@@ -23,7 +23,8 @@ public static class WeaponCombat
         new("fang",1,1,39,.55f,.30f,.8f,"Phantom step"),
         new("sting",1,.65f,25,.82f,.20f,.65f,"Poison"),
         new("starfall",2,1.5f,0,1,.4f,.8f,"Prismatic arrow",true,1f),
-        new("dawnbringer",1,1.1f,40,.58f,.32f,.75f,"Radiant edge")
+        new("dawnbringer",1,1.1f,40,.58f,.32f,.75f,"Radiant edge"),
+        new("needle",1,.8f,58,.96f,.5f,0,"")
     };
     public static Profile For(string id)
     {

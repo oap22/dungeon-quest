@@ -5,7 +5,9 @@ static partial class Bestiary
     static partial void River()
     {
         Add("Briarwolf",100,76,18,Briarwolf);
-        Add("Rat",92,64,16,Rat);
+        Add("Rat",92,64,16,(c,p)=>Rat(c,p,0));
+        // For whoever holds the rapier. The rank says how low.
+        Add("Rat Bow",92,64,16,(c,p)=>Rat(c,p with{Rank=0},p.Rank/3f));
         Add("Spider",92,60,16,Spider);
         Add("Snake",92,84,14,(c,p)=>Serpent(c,p,"3d2440 6b3a4c 9a5a4e cf9355 f6d58a",Brass,"d6ff7a",false));
         Add("Spitter",92,80,15,Stump);
@@ -95,15 +97,16 @@ static partial class Bestiary
         Horns(c,p,hx-1,hy-5);
     }
 
-    static void Rat(Clay c,Pose p)
+    static void Rat(Clay c,Pose p,float bow)
     {
         const string fur="2c2230 51404a 7c6463 ab8d7a dac3a0",pink="6b3a44 a35f5f d08d7d f0bda0 ffe6cc";
-        float push=-5*p.Wind+8*p.Hit,rise=4*p.Hit,step=p.Step*3,bob=p.Breath-rise,rear=7*p.Wind;
-        float hx=15+push,hy=-14+bob-rear;
+        float push=-5*p.Wind+8*p.Hit,rise=4*p.Hit,step=p.Step*3,bob=p.Breath-rise,rear=7*p.Wind-9*bow;
+        float hx=15+push+3*bow,hy=-14+bob-rear;
         c.Tube(pink,(u,v)=>(int)(u*22)%2==0?-1:0,-15,-8+bob,2.6f,-25,-3-rise,2,-32,-5-p.Step*2,1.5f,-40,-13-p.Step*3-4*p.Wind,.9f);
         void Paw(float x,float y,float foot,float up,bool hind,bool far)
         {
             Func<float,float,int> mark=far?Far:Fell;
+            if(!hind)foot+=9*bow;
             c.Soft=!far;
             c.Tube(fur,mark,x,y,hind?6:3.4f,(x+foot)/2+(hind?3:-1),y*.45f-up,hind?4:2.4f,foot,-2-up,1.8f);
             c.Soft=false;
@@ -124,7 +127,7 @@ static partial class Bestiary
         c.Ball(hx+15,hy+2.5f,1.8f,1.6f,pink);
         c.Dot(hx+12,hy+5,2,3,"fff5d3");
         for(int i=-1;i<=1;i++)c.Line(hx+11,hy+3,hx+5+i,hy+7+i*2,"dac3a0");
-        c.Eye(hx+3,hy-1,"ff5a4a");
+        if(bow>.5f)c.Dot(hx+2,hy-1,3,1,"2c2230");else c.Eye(hx+3,hy-1,"ff5a4a");
         Horns(c,p,hx,hy-6);
     }
 

@@ -62,7 +62,7 @@ internal sealed class TwinWardens(Visit visit):Bout(visit,"gardens")
         bool over=T>=Lasts;
         var him=Battle.Foes[Aldric];
         for(int i=0;i<2;i++)if(i!=Front)Battle.Foes[i].Flash=Math.Max(0,Battle.Foes[i].Flash-dt);
-        if(Front!=Aldric && him.Life>0 && Bare(Aldric))Strike(him,1,0);
+        if(Front!=Aldric && him.Life>0 && (Bare(Aldric) || him.Pierced && Hurtable))Strike(him,1,0);
         Walks[0]=Walks[1]=false;
         for(int i=0;i<2;i++)if(Alone<0 && Battle.Foes[i].Life<=0){Down(i);return;}
         switch(State){

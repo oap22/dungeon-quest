@@ -85,7 +85,8 @@ public sealed partial class Visit
             case "Farmer":Say("Farmer","Look at the wheat. Every stalk is full.");break;
             case "Oswin":
                 Say("Oswin","I remember now. I did sell you that sword. You came in out of the rain, and you bought it.");
-                Say("Traveller",Progress.OriginalBlade?"And that sword finished it.":"It got me up the river.");break;
+                Say("Traveller",Progress.OriginalBlade?"And that sword finished it.":"It got me up the river.");
+                AskForTheRustyOne();break;
             default:return false;
         }
         Advance();return true;

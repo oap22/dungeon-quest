@@ -82,7 +82,7 @@ public sealed partial class Encounter
             float gap = Vector2.DistanceSquared(p, crab.Enemy);
             if (crab.Life > 0 && !crab.Below && gap < 20 * 20 && gap <= Vector2.DistanceSquared(from, crab.Enemy)) return false;
         }
-        return true;
+        return !OverHole(p, from);
     }
 
     internal static Vector2 Unit(Vector2 v) => v.LengthSquared() > .001f ? Vector2.Normalize(v) : Vector2.UnitX;
@@ -98,11 +98,13 @@ public sealed partial class Encounter
         // Held Breath stops the enemies, not the traveller.
         float theirs = StepGifts(hero, gear, dt);
         TickPoison(dt);
+        StepFrost(dt);
         ResolveSignature(hero, gear);
         FlyThorns(dt);
         WieldArms(hero, gear, dt);
         RunPattern(hero, gear, theirs);
         StepWalkers(dt);
+        StepHoles(hero, dt);
         if (Cleared) Shot = null;
         Shot?.Advance(this, hero, gear, Shot.Reflected ? dt : theirs);
         if (!Original && Pattern==null) Separate(hero.Feet);
@@ -136,7 +138,7 @@ public sealed partial class Encounter
                 {
                     if (spent || foe.Life <= 0 || foe.Below || foe.Walked || Vector2.DistanceSquared(thorn.At, foe.Enemy) > 15 * 15) continue;
                     // A guarded foe stops the thorn without a wound.
-                    if (SignatureAllowed == null || SignatureAllowed(foe)) Damage(foe, thorn.Way, thorn.Damage, 4, false);
+                    if (Exposed(foe)) Damage(foe, thorn.Way, thorn.Damage, 4, false);
                     spent = true;
                 }
             }
@@ -167,7 +169,9 @@ public sealed partial class Encounter
         float charge=hero.SpecialCharge;
         var profile=WeaponCombat.For(weapon);
         int heat=weapon=="maul"?Math.Max(1,(int)MathF.Ceiling(hero.ConsumeWeaponHeat())):0;
-        int radiance=weapon=="dawnbringer"?Math.Max(1,hero.ConsumeRadiance()):0;
+        int stored=weapon=="dawnbringer"?hero.ConsumeRadiance():0,radiance=weapon=="dawnbringer"?Math.Max(1,stored):0;
+        // Only light that was saved can show who hides here.
+        if(stored>0)Illuminate(hero);
         bool full=profile.Charged?charge>=profile.ChargeSeconds:heat==5||radiance==3;
         Vector2 dashStart=hero.Feet,dashFrom=hero.Feet;
         if(weapon is "fang" or "saber")dashFrom=dashStart+hero.Dash(direction,weapon=="fang"?52:32);
@@ -207,14 +211,17 @@ public sealed partial class Encounter
                 grabbed=true;
             }
             if(weapon=="sting"){foe.Flash=.16f;Landed(foe,hero,weapon,direction,false);continue;}
+            if(foe.Frozen>0)damage*=2;
             Damage(foe,direction,damage,weapon=="thornlash"?0:weapon is "crescent" or "maul"?14:5,weapon is "crescent" or "maul");
+            Shatter(foe);
             if (weapon=="winter")foe.SlowTime=Math.Max(foe.SlowTime,2.5f);
         }
         if(grabbed)hero.Tangle();
         if(weapon=="maul")Embers.Add(new(){At=dashFrom});
         if(weapon=="starfall"&&charge>=WeaponCombat.For(weapon).ChargeSeconds)
             for(int i=-1;i<=1;i+=2) foreach(var foe in Foes)
-            {var d=foe.Enemy-dashFrom; if(foe.Life>0&&!foe.Walked&&d.Length()<=145&&InArc(d,(facing+i+8)%8,.94f)&& (SignatureAllowed==null||SignatureAllowed(foe)))Damage(foe,direction,WeaponCombat.Damage(weapon,hero.Upgrade)*.45f,0,false);}
+            {var d=foe.Enemy-dashFrom; if(foe.Life>0&&!foe.Walked&&d.Length()<=145&&InArc(d,(facing+i+8)%8,.94f)&&Exposed(foe))Damage(foe,direction,WeaponCombat.Damage(weapon,hero.Upgrade)*.45f,0,false);}
+        if(weapon=="starfall"&&charge>=WeaponCombat.For(weapon).ChargeSeconds)OpenWindow(dashFrom,facing);
     }
 
     static float DistanceToSegment(Vector2 p,Vector2 a,Vector2 b)
@@ -280,8 +287,7 @@ public sealed partial class Encounter
 
     void UpdateFoe(Foe foe, StreetRun hero, Inventory gear, float dt)
     {
-        foe.SlowTime=Math.Max(0,foe.SlowTime-dt);
-        float speed = (IsBoss(foe) || Foes.Length == 1 ? 49 : 63) * (foe.SlowTime>0?.5f:1f);
+        float speed = IsBoss(foe) || Foes.Length == 1 ? 49 : 63;
         foe.Flash = Math.Max(0, foe.Flash - dt);
         if (foe.Life == 0) return;
         var delta = foe.Enemy - hero.Feet;
@@ -294,6 +300,8 @@ public sealed partial class Encounter
             distance = delta.Length();
         }
 
+        if (foe.Frozen > 0) return;
+        dt = Pace(foe, dt);
         if (Gallery)
         {
             FlyAndFire(foe, hero.Feet, dt);
@@ -357,15 +365,17 @@ public sealed partial class Encounter
     internal enum AttackKind { Melee, Projectile }
 
     // towardSource points from the hero to the attacker or incoming shot.
-    internal bool ResolveHit(StreetRun hero, Inventory gear, Vector2 towardSource, AttackKind kind, float hearts)
+    internal bool ResolveHit(StreetRun hero, Inventory gear, Vector2 towardSource, AttackKind kind, float hearts, bool grab = false)
     {
         // An enemy that stands frozen cannot hurt, and Growth gives a moment to get away.
         if (hero.Gifts.Stopped > 0 || hero.Gifts.Grace > 0) return false;
-        if(kind==AttackKind.Melee&&hero.ConsumeRiposte())
+        // Nobody can answer a hand that closes.
+        if(kind==AttackKind.Melee&&!grab&&hero.ConsumeRiposte())
         {
             Foe target=null;float nearest=float.MaxValue;
             foreach(var foe in Foes){float d=Vector2.DistanceSquared(foe.Enemy,hero.Feet);if(foe.Life>0&&!foe.Walked&&(SignatureAllowed==null||SignatureAllowed(foe))&&d<nearest&&InArc(foe.Enemy-hero.Feet,hero.SpecialFacing,.5f)){target=foe;nearest=d;}}
-            if(target!=null)Damage(target,Vector2.Normalize(target.Enemy-hero.Feet),WeaponCombat.Damage("rapier",hero.Upgrade)*2,8,false);
+            Answer=Reply(hearts);AnswerAge=0;AnswerAt=target?.Enemy;
+            if(target!=null)Damage(target,Unit(target.Enemy-hero.Feet),Answer*Tempered(hero),8,Answer>=4);
             return true;
         }
         if (Impact > 0 || hero.Hearts == 0) return false;

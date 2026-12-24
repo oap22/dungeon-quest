@@ -12,7 +12,7 @@ static partial class Bestiary
     internal static int GlassRank(int state,int gone,bool shield)=>state+((1<<Math.Clamp(gone,0,4))-1|(shield?0:NoShield));
     const string Pane="24406a 5680ac 96c0dc d6eefa ffffff",PaneFar="182c4e 3a5e88 6c98bc a4cce4 d8f0fc",Chrome="1e2a4a 5a6e94 a4b8d0 e4eef8 ffffff",
         RosePane="4a1c4c 8a4878 c890b4 f0ccde ffffff",RoseFar="32143a 623460 98688e c89cba ecd4e4",Halo="6a4a5c a88a80 dcc8a4 f8ecc8 ffffff",Sky="03030a 05060f 090b1a 101630 1c2850";
-    static readonly string[] GlassArms={"sword","rusty-sword","briar","axe","hammer","trident","crescent","winter","saber","rapier","thornlash","maul","fang","sting","starfall","dawnbringer"};
+    static readonly string[] GlassArms={"sword","rusty-sword","briar","axe","hammer","trident","crescent","winter","saber","rapier","thornlash","maul","fang","sting","starfall","dawnbringer","needle"};
     static void Glass()
     {
         foreach(string arm in GlassArms)All["Glass "+arm]=new(190,150,128,14,(c,p)=>GlassKnight(c,p,arm));
@@ -151,6 +151,7 @@ static partial class Bestiary
             case "crescent":Haft(-16,30);c.Plate(Pane,2,Run,At(18,-2,14,-16,20,-26,33,-29,45,-22,34,-22,27,-15,30,-2));break;
             case "saber":Haft(-6,4);Saber(c,gx,gy,a,44);Guard(4);break;
             case "rapier":Blade(50,1.3f,4.5f);break;
+            case "needle":Blade(62,1,1.6f);break;
             case "fang":Blade(30,3,4);break;
             case "sting":Blade(22,2,3.4f);break;
             case "winter":Blade(56,4,9);break;

@@ -8,12 +8,15 @@ static class PracticeChecks
 {
     static void Require(bool ok,string message){if(!ok)throw new Exception("Practice check: "+message);}
     /// <summary>Walks at the foes and swings. Says how the fight went.</summary>
-    static (int Hits,float Dealt) Brawl(Visit v,float seconds)
+    /// <param name="lasts">Nobody falls, so there is time for lessons.</param>
+    static (int Hits,float Dealt) Brawl(Visit v,float seconds,bool lasts=false)
     {
         int hits=0;
         float life=v.Hero.Fight.Foes.Sum(f=>f.Life),full=life;
         for(int i=0;i<seconds*60 && !v.Practice.Fell && !v.PracticeWon;i++){
             float before=v.Hero.Hearts;
+            if(lasts)v.Hero.ChangeHealth(9);
+            if(lasts && v.Hero.Fight.Foes.Sum(f=>f.Life)<full/2)foreach(var one in v.Hero.Fight.Foes)one.Life=full/v.Hero.Fight.Foes.Length;
             var foe=v.Hero.Fight.Foes.Where(f=>f.Life>0).OrderBy(f=>Vector2.Distance(f.Enemy,v.Hero.Feet)).FirstOrDefault();
             var way=foe==null?default:foe.Enemy-v.Hero.Feet;
             v.Step(1f/60,way.Length()>26?Vector2.Normalize(way):default,i%30==0 && (v.Line!="" || v.RoomPrompt!=""),attack:v.Hero.SwingTime<=0,aim:way);
@@ -122,7 +125,7 @@ static class PracticeChecks
             var setup=PracticeRoom.Against(new(),boss);
             foreach(bool learns in new[]{false,true}){
                 var v=PracticeRoom.Start(setup with {Learns=learns},null,memory);
-                Brawl(v,20);
+                Brawl(v,20,true);
                 PracticeRoom.Finish(v,setup with {Learns=learns},memory);
                 string key=PracticeRoom.Key(boss.Net,setup);
                 Require(memory.Grudges.TryGetValue(key,out var kept)==learns && (!learns || kept.Counts.Sum()>0),name+(learns?" keeps lessons":" learns nothing"));
