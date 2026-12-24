@@ -16,6 +16,8 @@ Owen selected camera study C (approximately 70° down from horizontal). Match th
 
 ## Cosmic horror pass · Everroot and Rowan approved, rules still open
 
+Old Hollow has since taken the place of the Everroot in the game. The lines below keep the old name where they tell what was approved then.
+
 Owen asked on 2026-12-23 for a more Lovecraftian game with revamped assets and the same story. The rules below are Claude's proposal, tried on the Everroot and Rowan. Owen approved those two pieces on 2026-12-24. The rules stay open until Owen rules on them, and the hall below still needs Owen's review.
 
 1. **Familiar first, wrong second.** Keep the old silhouette and break one rule of nature in it. The Everroot is still a tree, but roots grow where the crown was, and eyes grow in the bark.
@@ -25,9 +27,9 @@ Owen asked on 2026-12-23 for a more Lovecraftian game with revamped assets and t
 5. **The true form stays gentle.** The freed Everroot keeps its green crown and closed, smiling eyes, so the short glimpse after the fight still hurts.
 6. **People stay people.** Show the strain in posture, skin and one odd detail. Rowan must still look like someone who would help.
 
-Sources: [EverrootArt.cs](../../game/chapters/02/EverrootArt.cs) and sheet 17 of the [townsfolk](../art/townsfolk/town15/README.md). Cell sizes and foot points did not change.
+Sources: [OldHollowArt.cs](../../game/chapters/02/OldHollowArt.cs) and sheet 17 of the [townsfolk](../art/townsfolk/town15/README.md). Cell sizes and foot points did not change.
 
-The Everroot's hall follows the same rules in [CrownHall.cs](../../game/chapters/02/CrownHall.cs). Eyes in the windows and walls follow the player, and they shut while his mouth is open. Veins stay close to the floor tone so amber lines stay clear. Once he is free the hall is a garden again. Walls, doors and warnings did not change.
+Old Hollow's hall is a village carved in wood, in [CarvedVillage.cs](../../game/chapters/02/CarvedVillage.cs). Its floor stays calm so that amber lines stay clear.
 
 ### Settled enemies · 2026-12-24
 
@@ -48,6 +50,7 @@ Each boss of a hidden dungeon gets its own body, hall and fight. [Bout.cs](../..
 - [Rosethorn](../../game/core/RosethornArt.cs): a porcelain mask that needs a flower to be somebody. Each flower holds its own night sky, because the forest above has no stars. At the end the mask sleeps on a grave without a name.
 - [Iron Colossus](../../game/core/IronColossusArt.cs): the lamps around the sun are its life. The line from the eye and the glow on the floor always point at the same place. When the machine is cold, the sun still looks at you, and that is not an attack.
 - [Silas Blackwake](../../game/core/SilasArt.cs): nothing on him moves while he waits. One star over his hat for each step of the wait. There is no sea around the ship and none under the deck, only sky.
+- [Mudbell](../../game/core/MudbellArt.cs): a toad as large as a cart, in mud that the old vault now holds. The full throat turns to bell metal. Its mouth holds a night sky, and the stars go out before the tongue comes.
 - [Khepra](../../game/core/KhepraArt.cs): gold plates over a purple-black body, and pale blue light where blood should be. The crowns have grown into the shell. Broken parts turn to grey stone and the sand takes them. The stars over the open roof draw its shape.
 - [Astraea](../../game/core/AstraeaArt.cs): cut stone, never soft. Each thread runs from a star to a peg in the floor. A hole without its star is dark. After the fight she is whole again and back at work, and she does not look at you.
 
