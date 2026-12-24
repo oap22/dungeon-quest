@@ -74,7 +74,7 @@ internal class SecretTrial(Visit visit,string door):Trial(visit)
     internal bool Striking(int index)=>Battle.Foes[index].Attack is >Rested and <=Impact;
     internal bool Dazed(int index)=>dazed[index]>0;
     internal float Recharge {get;private protected set;}
-    internal bool Lantern=>World.Progress.Taken.Contains("grove:Ember Lantern");
+    internal virtual bool Lantern=>World.Progress.Taken.Contains("grove:Ember Lantern");
     internal override void Tick(StreetRun hero,Inventory gear,float dt)
     {
         clock+=dt;
