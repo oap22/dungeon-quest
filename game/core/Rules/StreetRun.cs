@@ -57,6 +57,8 @@ public sealed class StreetRun
     public string SpecialKind { get; private set; } = "";
     bool specialPending;
     bool specialCharging;
+    /// <summary>A charged signature is held and has not been released.</summary>
+    public bool SpecialCharging => specialCharging;
     float weaponHeat;
     public int Radiance { get; private set; }
     public float SpecialProgress => specialCharging

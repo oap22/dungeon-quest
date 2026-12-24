@@ -148,15 +148,15 @@ public partial class Street
     readonly Outfit outfit = new();
     void DrawHero()
     {
-        var (strip, pose) = outfit.Pose(run, gear, idle, jog, run.Clock);
+        var figure = outfit.Pose(run, gear, idle, jog, run.Clock);
         if (run.Fight?.Impact > 0 && run.Hearts > 0)
         {
             // Tint a single copied cell so cached gear and the ground never flash.
-            using var cell = strip.GetRegion(new Rect2I(pose * Outfit.Width, 0, Outfit.Width, 54));
+            using var cell = figure.GetRegion(new Rect2I(0, 0, Outfit.Width, Outfit.Height));
             float remaining = run.Fight.Impact / Encounter.ProtectionSeconds;
             float pulse = .34f + .16f * Mathf.Cos(remaining * 4 * Mathf.Pi);
             var light = Color.FromHtml(run.Fight.Blocked ? "ceefff" : "ffdfbc");
-            for (int y = 0; y < 54; y++)
+            for (int y = 0; y < Outfit.Height; y++)
                 for (int x = 0; x < Outfit.Width; x++)
                 {
                     var pixel = cell.GetPixel(x, y);
@@ -166,6 +166,6 @@ public partial class Street
                 }
             Actor(cell, 0, run.Feet, width: Outfit.Width);
         }
-        else Actor(strip, pose, run.Feet, width: Outfit.Width);
+        else Actor(figure, 0, run.Feet, width: Outfit.Width);
     }
 }

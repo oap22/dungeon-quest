@@ -326,13 +326,13 @@ public partial class Room
         Finish();Leave();
         Check(visit.Armed && visit.Heard.Last()==Visit.Lead.Chart,"gear");
         // Compare identical foot pivots, from carry through recovery and brace.
-        using(var review=Image.CreateEmpty(7*64,8*54,false,Image.Format.Rgba8)){
+        using(var review=Image.CreateEmpty(7*Outfit.Width,8*Outfit.Height,false,Image.Format.Rgba8)){
             review.Fill(Color.FromHtml("30384a"));
             var standard=new Inventory();
             standard.Equip(1);
             for(int d=0;d<8;d++){
                 void Cell(Image strip,int pose,int column) =>
-                    review.BlendRect(strip,new(pose*64,0,64,54),new(column*64,d*54));
+                    review.BlendRect(strip,new(pose*Outfit.Width,0,Outfit.Width,Outfit.Height),new(column*Outfit.Width,d*Outfit.Height));
                 Cell(outfit.Strip(idle[d],standard,d,false),0,0);
                 Cell(outfit.Strip(idle[d],Items,d,false),0,1);
                 var cut=outfit.AttackStrip(idle,jog,d);

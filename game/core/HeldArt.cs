@@ -1,0 +1,85 @@
+using Godot;
+using System;
+
+/// <summary>Weapons at the size of the traveller. The relics share their shapes with the bag icons.</summary>
+/// <remarks>a is measured up the shaft from the right fist, c across it. Negative c faces the light.</remarks>
+static class HeldArt
+{
+    public const string Ink = "171320";
+    /// <summary>The ends of the weapon, measured from the right fist.</summary>
+    public static (float Butt, float Tip) Span(string id) => id switch
+    {
+        "axe" => (-13, 22), "hammer" => (-13, 23), "maul" => (-13, 23), "crescent" => (-13, 24), "trident" => (-11, 27),
+        "winter" => (-10, 26), "rapier" => (-4, 25), "sting" => (-4, 16), "thornlash" => (-5, 5), _ => (-5, 23)
+    };
+    /// <summary>These weapons cut with one side, so they roll in the hand to lead with it.</summary>
+    public static bool Edged(string id) => id is "axe" or "saber" or "fang" or "sting";
+
+    public static string At(string id, float a, float c, int light)
+    {
+        switch (id)
+        {
+            case "sword" or "rusty-sword":
+                if (a is > -5 and < 2 && Math.Abs(c) < 1.4f) return a < -3.4f ? "ffc665" : c < 0 ? "aa583a" : "633030";
+                if (id == "rusty-sword") return Rusted(a, c * 1.15f);
+                return Sword(a, c);
+            case "axe":
+                return AxeHead.Pixel(Mathf.RoundToInt(a - 3), Mathf.RoundToInt(c)) ?? Shaft(a, c, 18);
+            case "hammer":
+                return ItemIcons.Hammer(Mathf.RoundToInt(a - 3), Mathf.RoundToInt(c)) ?? Shaft(a, c, 14);
+            case "maul": return ItemIcons.Weapon(id, a - 3, c, -15);
+            case "crescent": return ItemIcons.Weapon(id, a - 3, c, -15);
+            case "trident": return ItemIcons.Weapon(id, a - 5.5f, c, -15.5f);
+            case "winter": return a < 4 ? ItemIcons.Weapon(id, a, c, -9) : ItemIcons.Weapon(id, 4 + (a - 4) * .82f, c);
+            case "rapier": return ItemIcons.Weapon(id, a < 4 ? a : 4 + (a - 4) * .86f, c);
+            case "sting": return ItemIcons.Weapon(id, a < 3 ? a : 3 + (a - 3) * 1.4f, c * 1.2f);
+            case "thornlash": return a is > -5 and < 5 && Math.Abs(c) < 1.4f ? Mathf.PosMod(a, 3) < 1 ? "245540" : c < 0 ? "a86539" : "6f3b2c" : null;
+            default: return ItemIcons.Weapon(id, a, c);
+        }
+    }
+    static string Shaft(float a, float c, float top)
+    {
+        if (a <= -13 || a >= top || Math.Abs(c) >= 1.5f) return null;
+        if (a < -11) return "ffc665";
+        // Leather wraps mark the two grips.
+        if (a is > -3 and < 3 or > -11 and < -6) return Mathf.PosMod(a, 2) < 1 ? "4a2928" : "7a4632";
+        return c < 0 ? "c98046" : "8a4c30";
+    }
+    static string Rusted(float a, float c)
+    {
+        // RustyGear paints any point, so the outline is cut here. Its marks run from 2 to 18.
+        int along = Mathf.RoundToInt(2 + (a - 2) * .78f), cross = Mathf.RoundToInt(c);
+        int half = along <= 5 ? 5 : along >= 18 ? 0 : along >= 16 ? 1 : along >= 12 ? 2 : 3;
+        return along is >= 2 and <= 18 && Math.Abs(cross) <= half ? RustyGear.Blade(along, cross, -1) : null;
+    }
+    static string Sword(float a, float c)
+    {
+        float side = Math.Abs(c);
+        if (a is >= 2 and < 4.4f && side < 5) return a < 3 ? "b97135" : side < 1.2f ? "9affee" : "ffdf83";
+        float half = a > 18.5f ? (23.4f - a) * .52f : 2.4f;
+        if (a < 4 || a > 23 || side > half) return null;
+        return c < -.6f ? "ecffff" : c < .7f ? a > 16 ? "d8f2f8" : "91bbce" : c < 1.6f ? "7195ab" : "4e6b8f";
+    }
+
+    // A small closed fist. The thumb lies toward the blade.
+    static readonly string[] Knuckles = { " hl ", "hlml", "lmmd", " dd " };
+    public static void Fist(Vector2 grip, Action<int, int, string> dot)
+    {
+        int x = Mathf.RoundToInt(grip.X - .5f), y = Mathf.RoundToInt(grip.Y - .5f);
+        for (int j = -2; j < 4; j++) for (int i = -2; i < 4; i++)
+                if (i is > -2 and < 3 || j is > -2 and < 3)
+                    if (!(i is -2 or 3 && j is -1 or 2) && !(j is -2 or 3 && i is -1 or 2)) dot(x + i, y + j, Ink);
+        for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++)
+                if (Knuckles[j][i] != ' ')
+                    dot(x + i - 1, y + j - 1, Knuckles[j][i] switch { 'h' => "ffcd83", 'l' => "e09a58", 'm' => "a8512e", _ => "6b3226" });
+    }
+
+    /// <summary>Trail colours: the bright edge and the light behind it.</summary>
+    public static (string Edge, string Wake) Trail(string id) => id switch
+    {
+        "winter" => ("f4ffff", "a7eaff"), "thornlash" => ("d3f58f", "7fc961"), "sting" => ("eaff9c", "b8df62"),
+        "dawnbringer" => ("fffbd6", "ffd977"), "maul" => ("fff3a8", "ff9951"), "crescent" => ("fff0d8", "ffb37c"),
+        "trident" => ("d6ffff", "62dcec"), "saber" => ("f2ffff", "9deee6"), "fang" => ("f2fffa", "aee0d6"),
+        "starfall" => ("f6ecff", "c4adff"), "rusty-sword" => ("f1dbb5", "cf9665"), "axe" or "hammer" => ("fffdf0", "cfd9e4"), _ => ("fffdf0", "cfe9f4")
+    };
+}
