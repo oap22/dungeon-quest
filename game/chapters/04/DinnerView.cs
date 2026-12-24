@@ -9,7 +9,9 @@ public partial class Room
 {
     float dinnerClock=-9,dinnerDark;
     readonly float[] dinnerFlames=new float[6];
-    readonly bool[] markCells=new bool[96*96];
+    // Cells of two pixels, enough for the whole room: a long run goes from one wall to the other.
+    const int MarkWide=(Arena.Right-Arena.Left)/2+2,MarkHigh=(Arena.Bottom-Arena.Top)/2+2;
+    readonly bool[] markCells=new bool[MarkWide*MarkHigh];
     void DinnerScene(DinnerTrial t)
     {
         float dt=clock-dinnerClock;
@@ -73,12 +75,12 @@ public partial class Room
     /// <summary>The exact ground of one blow. After the dark it is drawn again, but not over the people.</summary>
     void MarkGround(DinnerTrial.Mark one,float fill,bool over=false)
     {
-        const int n=96;
+        const int n=MarkWide;
         float far=one.Long>0?one.Long+14:one.Wide+2;
         var middle=one.Long>0?one.From+one.Way*one.Long/2:one.From;
         float half=one.Long>0?far/2+one.Wide:far;
         int x0=(int)Math.Max(Arena.Left,middle.X-half)&~1,y0=(int)Math.Max(SetTables.WallFoot,middle.Y-half)&~1;
-        int wide=Math.Min(n,((int)Math.Min(Arena.Right,middle.X+half)-x0)/2+1),high=Math.Min(n,((int)Math.Min(Arena.Bottom,middle.Y+half)-y0)/2+1);
+        int wide=Math.Min(MarkWide,((int)Math.Min(Arena.Right,middle.X+half)-x0)/2+1),high=Math.Min(MarkHigh,((int)Math.Min(Arena.Bottom,middle.Y+half)-y0)/2+1);
         if(wide<=0 || high<=0)return;
         for(int j=0;j<high;j++)for(int i=0;i<wide;i++){var p=new V(x0+i*2,y0+j*2);markCells[j*n+i]=one.Covers(p) && !SetTables.Blocks(p);}
         var hero=visit.Feet;
