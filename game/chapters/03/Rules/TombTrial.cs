@@ -8,7 +8,7 @@ using System.Numerics;
 internal sealed class TombTrial(Visit visit):Trial(visit),IBossFight
 {
     // The numbers of the fight. All of them are first numbers: a playtest may change them.
-    const float FirstLife=20,SecondLife=26,ThirdLife=22,Whole=FirstLife+SecondLife+ThirdLife;
+    const float FirstLife=19,SecondLife=24,ThirdLife=19,Whole=FirstLife+SecondLife+ThirdLife;
     static readonly float[] floors={0,SecondLife+ThirdLife,ThirdLife,0};
     const float SwingWarn=1.4f,DoorsWarn=1.5f,LateDoorsWarn=1.3f,StepWarn=1.55f,DarkWarn=1.9f;
     /// <summary>Marked ground follows the traveller at first. For this long before the blow it stands still.</summary>
@@ -356,7 +356,7 @@ internal sealed class TombTrial(Visit visit):Trial(visit),IBossFight
     }
     /// <summary>One of six doors: 0 is the nearest, 1 is another one close by and 2 is far away.</summary>
     static int DoorOf(int pick,int[] near)=>near[pick==0?0:pick==1?2:near.Length-1];
-    const float HoldStep=.35f;
+    const float HoldStep=.3f;
     /// <summary>A new piece of marked ground. A longer hold only adds time in which it stands still.</summary>
     Mark Raise(float warning,float set)
     {
