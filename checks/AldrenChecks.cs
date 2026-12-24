@@ -30,14 +30,31 @@ internal static class AldrenChecks
             Hero.Step(move,false,Dt,Gear);
         }
     }
-    /// <summary>QUEST_ONLY=aldren-wins: of 100 real fights with one potion, how many he wins against ordinary and against skilled players. QUEST_FIRST picks other players.</summary>
-    internal static void Wins(int people=1000)
+    /// <summary>QUEST_ONLY=aldren-wins: real fights with one potion, untrained, before and with the covering hand, against the same players.
+    /// Players who stop at some moment are counted apart, because they fall far more often. QUEST_FIRST picks other players, QUEST_PEOPLE how many.</summary>
+    internal static void Wins()
     {
-        int from=int.TryParse(Environment.GetEnvironmentVariable("QUEST_FIRST"),out int n)?n:960_000_000;
-        var brain=Sanctuary.Plan.Standard;
-        foreach(var (name,memory) in new[]{("random choices",NetSchool.Memory.Random),("net that learns",NetSchool.Memory.All)})foreach(float skill in new[]{0f,1f}){
-            var g=NetSchool.Measure(BossSchool.Pupils["aldren"],brain,people,from,memory,false,skill,true);
-            Console.WriteLine($"{name}, {(skill==0?"ordinary":"skilled"),-8}: he wins {g.Kills*100:F1} in 100, {g.Hits:F2} +- {g.Error:F2} hits a minute, {g.Seconds:F0} s a fight");
+        int Number(string name,int fallback)=>int.TryParse(Environment.GetEnvironmentVariable(name),out int n)?n:fallback;
+        int from=Number("QUEST_FIRST",960_000_000),people=Number("QUEST_PEOPLE",2000);
+        static double Error(IEnumerable<double> all){var d=all.ToArray();double mean=d.Average();return Math.Sqrt(d.Sum(x=>(x-mean)*(x-mean))/(d.Length-1)/d.Length);}
+        foreach(float skill in new[]{0f,1f}){
+            (double Won,int Hits,double Minutes)[] Meet(bool covering)
+            {
+                Sanctuary.Covering=covering;
+                try{return BossFair.Together(people,k=>{
+                    // The first fight is for learning.
+                    var three=BossSchool.Meet(BossSchool.Pupils["aldren"],Sanctuary.Plan.Standard,from+k,4,_=>{},parts:false,skill:skill,real:true)[1..];
+                    return (three.Average(b=>b.Won?100.0:0),three.Sum(b=>b.Hits),three.Sum(b=>b.Seconds/60.0));
+                });}finally{Sanctuary.Covering=true;}
+            }
+            var old=Meet(false);var now=Meet(true);
+            foreach(bool stops in new[]{false,true}){
+                var some=Enumerable.Range(0,people).Where(k=>new BossSpar(from+k,skill:skill).Stops==stops).ToArray();
+                double Pace((double Won,int Hits,double Minutes)[] all)=>some.Sum(k=>(double)all[k].Hits)/some.Sum(k=>all[k].Minutes);
+                double Pull((double Won,int Hits,double Minutes)[] all,double pace,double mean,int k)=>(all[k].Hits-pace*all[k].Minutes)/mean;
+                double a=Pace(old),b=Pace(now),ma=some.Average(k=>old[k].Minutes),mb=some.Average(k=>now[k].Minutes);
+                Console.WriteLine($"{(skill==0?"ordinary":"skilled")}, {(stops?"stop":"move")} ({some.Length}): wins {some.Average(k=>old[k].Won):F1} to {some.Average(k=>now[k].Won):F1} in 100, change +- {Error(some.Select(k=>now[k].Won-old[k].Won)):F1}. Hits a minute {a:F2} to {b:F2}, change +- {Error(some.Select(k=>Pull(now,b,mb,k)-Pull(old,a,ma,k))):F2}");
+            }
         }
     }
     /// <summary>His move answers a strike and not a miss, and he stands in the mill and not in a hall. So he brings his own fairness checks.</summary>
