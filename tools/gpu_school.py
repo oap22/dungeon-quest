@@ -33,27 +33,44 @@ class Table:
 def size(n, out): return (n + 1) * out
 
 
-def recurrent(t, d, s, at):
-    """The memory after each number of ends, then the guess with the memory of that moment."""
-    states, m, hidden = s["States"], s["Memory"], s["Hidden"]
-    ends, gate = d["ends"], size(d["ends"].shape[-1] + m, m)
+def remember(w, ends):
+    """The memory of a recurrent net before the first end and after each one: [runs, books, ends+1, memory]. w is [runs, 3, memory, inputs+1]."""
     R, B, T, E = ends.shape
-    x = ends
+    m = w.shape[2]
+    x = ends.reshape(R, B * T, E)
     # The part of each layer that only reads the end of the attack does not wait for the memory.
-    w = [t.w[:, at + g * gate:at + (g + 1) * gate].view(R, m, E + m + 1) for g in range(3)]
-    fixed = [torch.baddbmm(one[:, :, -1].unsqueeze(1), x.reshape(R, B * T, E), one[:, :, :E].transpose(1, 2)).view(R, B, T, m).unbind(2) for one in w]
-    back = [one[:, :, E:E + m].transpose(1, 2) for one in w]
+    fixed = [torch.baddbmm(w[:, g, :, -1].unsqueeze(1), x, w[:, g, :, :E].transpose(1, 2)).view(R, B, T, m).unbind(2) for g in range(3)]
+    back = [w[:, g, :, E:E + m].transpose(1, 2) for g in range(3)]
     h = x.new_zeros(R, B, m)
     all_h = [h]
     for k in range(T):
         renew = torch.sigmoid(torch.baddbmm(fixed[0][k], h, back[0]))
         look = torch.sigmoid(torch.baddbmm(fixed[1][k], h, back[1]))
         fresh = torch.tanh(torch.baddbmm(fixed[2][k], look * h, back[2]))
-        h = renew * fresh + (1 - renew) * h
+        h = torch.lerp(h, fresh, renew)
         all_h.append(h)
-    seen_h = torch.stack(all_h, 2)
+    return torch.stack(all_h, 2)
+
+
+recorded = {}
+def replay(w, ends):
+    """The same as remember, but the GPU repeats a recording of all its small steps. Without it Python starts each one, which takes 15 times as long."""
+    T = -(-ends.shape[2] // 32) * 32
+    ends = torch.nn.functional.pad(ends, (0, 0, 0, T - ends.shape[2]))
+    key = (*w.shape, *ends.shape)
+    if key not in recorded:
+        recorded[key] = torch.cuda.make_graphed_callables(remember, (torch.zeros_like(w).requires_grad_(), torch.zeros_like(ends)))
+    return recorded[key](w, ends)
+
+
+def recurrent(t, d, s, at):
+    """The memory after each number of ends, then the guess with the memory of that moment."""
+    states, m, hidden = s["States"], s["Memory"], s["Hidden"]
+    n = d["ends"].shape[-1] + m
+    w = t.w[:, at:at + 3 * size(n, m)].reshape(t.w.shape[0], 3, m, n + 1)
+    seen_h = (replay if torch.is_grad_enabled() else remember)(w, d["ends"])
     now = torch.gather(seen_h, 2, d["past"].unsqueeze(-1).expand(-1, -1, -1, m))
-    at += 3 * gate
+    at += 3 * size(n, m)
     y = torch.tanh(t.layer(torch.cat([d["seen"][..., :states], now], -1), hidden, at))
     return t.layer(y, d["outputs"], at + size(states + m, hidden))
 
@@ -66,14 +83,15 @@ def attention(t, d, s, at, book=None):
     names, notes = torch.tanh(t.layer(ends, width, book)), torch.tanh(t.layer(ends, width, book + label))
     now = d["seen"][..., :states]
     question = t.layer(now, width, at + 2 * label)
-    score = question @ names.transpose(-1, -2) / math.sqrt(width)                     # [runs, books, choices, ends]
-    past, k = d["past"].unsqueeze(-1), torch.arange(ends.shape[2], device=GPU)
+    past, k = d["past"].float().unsqueeze(-1), torch.arange(ends.shape[2], device=GPU, dtype=torch.float32)
     # The newest end has age 0. The memory holds the last ones only.
-    age = (past - 1 - k)
-    score = score - t.w[:, at + 2 * label + ask].view(-1, 1, 1, 1) * age / length
+    age = past - 1 - k                                                                 # [runs, books, choices, ends]
     known = (age >= 0) & (age < length)
-    share = torch.softmax(score.masked_fill(~known, -1e9), -1) * known
-    found = share @ notes
+    none = past == 0
+    # With nothing to look back at, every end counts here, so that the numbers stay finite, and the answer is thrown away.
+    fade = t.w[:, at + 2 * label + ask].view(-1, 1, 1, 1) / -length
+    bias = (fade * age).masked_fill(~(known | none), -torch.inf)
+    found = torch.nn.functional.scaled_dot_product_attention(question, names, notes, attn_mask=bias).masked_fill(none, 0)
     at += 2 * label + ask + 1
     y = torch.tanh(t.layer(torch.cat([now, found], -1), hidden, at))
     return t.layer(y, d["outputs"], at + size(states + width, hidden))
