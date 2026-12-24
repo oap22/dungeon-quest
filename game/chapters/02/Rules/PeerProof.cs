@@ -57,6 +57,7 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
             if(dust!=null)way=Wilds.Unit(Feet-dust.At);
             else if(foe.Buried && foe.Warning)way=-way;
             else if(gap.Length()<24 && !foe.Buried)way=Vector2.Zero;
+            if(wilds.Threatens(Feet)){way=Aside(wilds.Threatens,p=>Game.Current.Open(p),gap);hit=false;}
             bool block=foe.Kind=="Briarwolf" && foe.Body.Attack is >1.15f and <1.9f;
             if(hit && !block && Game.Hero.SwingTime==0)Tick(attack:true,aim:gap);
             else Tick(way,guard:block,aim:gap);
@@ -65,6 +66,16 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         }
         Check(Game.Band==null && P.SafeRoads.Contains(area),"road is clear");
         View("calm");
+    }
+    /// <summary>The nearest way out of a blow that a careful player can see coming.</summary>
+    Vector2 Aside(Func<Vector2,bool> threat,Func<Vector2,bool> free,Vector2 gap)
+    {
+        for(int far=10;far<=80;far+=10)for(int i=0;i<16;i++){
+            float a=MathF.Atan2(-gap.Y,-gap.X)+(i%2==0?1:-1)*((i+1)/2)*MathF.PI/8;
+            var way=new Vector2(MathF.Cos(a),MathF.Sin(a));
+            if(!threat(Feet+way*far) && free(Feet+way*far) && free(Feet+way*8) && Game.Hero.Fight.Clear(Feet+way*4,Feet))return way;
+        }
+        return Wilds.Unit(-gap);
     }
     // Observe the existing route without adding steps or changing the save.
     readonly System.Collections.Generic.HashSet<string> seen=new();
@@ -220,7 +231,8 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
                     var dust=pack.Clouds.Find(c=>Vector2.Distance(c.At,Feet)<c.Radius+8);
                     hit=!wild.Buried;
                     if(wild.Buried && !wild.Warning && Vector2.Distance(foe.Enemy,Feet)<30)goal=Feet;
-                    if(dust!=null){goal=Game.Ground(Feet+Wilds.Unit(Feet-dust.At)*40);hit=false;}
+                    if(pack.Threatens(Feet)){goal=Feet+Aside(pack.Threatens,p=>Game.Ground(p)==p,foe.Enemy-Feet)*40;hit=false;}
+                    else if(dust!=null){goal=Game.Ground(Feet+Wilds.Unit(Feet-dust.At)*40);hit=false;}
                     else if(wild.Buried && wild.Warning && Vector2.Distance(foe.Enemy,Feet)<34){goal=Game.Ground(Feet+Wilds.Unit(Feet-foe.Enemy)*40);hit=false;}
                     else if(trial.Maze(Feet) is Vector2 way && !Game.ClearWay(Feet,foe.Enemy)){goal=way;hit=false;}
                 }

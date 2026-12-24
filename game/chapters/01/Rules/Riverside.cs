@@ -98,10 +98,6 @@ public sealed partial class Visit
         };
         return new(encounter,HabitOf,Learn,band);
     }
-    /// <summary>What the enemies know about one habit of this traveller, from -1 to 1. Every foe reads the same profile.</summary>
-    internal float HabitOf(int habit)=>Progress.Habits[habit];
-    internal void Learn(int habit,float value)=>Habit.Note(Progress.Habits,habit,Math.Clamp(value,-1,1));
-
     void RiverStep(float dt,Vector2 input,bool attack,bool guard,Vector2 aim,bool use)
     {
         SetBank();

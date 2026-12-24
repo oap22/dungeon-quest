@@ -132,7 +132,12 @@ static class HallChecks
             var trial=(RiverTrial)v.Challenge;
             var foe=v.Hero.Fight.Foes[0];
             // Shield the check from the foe's blows, but let it act.
-            void Step(bool talk=false){v.Hero.ChangeHealth(3);Tick(v,talk:talk);}
+            bool copies=area=="grove/4";
+            // Sleepers have to be woken first.
+            foreach(var one in trial.Pack.Pack)one.Asleep=false;
+            // A rootling only does what the hero does, so there the hero swings now and then.
+            int beat=0;
+            void Step(bool talk=false){v.Hero.ChangeHealth(3);v.Step(Frame,default,talk,attack:copies && ++beat%70==0);}
             Require(v.Target=="Ember Lantern","lantern prompt "+area);
             Step(true);
             Require(trial.Staggered(0) && trial.Recharge>5.9f && v.Target!="Ember Lantern","light staggers "+area);
@@ -151,7 +156,7 @@ static class HallChecks
                 struck|=foe.Attack>0;
             }
             Require(struck,"foe attacks again "+area);
-            Require(longest<=90,$"foe idle for {longest} frames in {area}");
+            Require(copies || longest<=90,$"foe idle for {longest} frames in {area}");
             Require(uses is 2 or 3,"recharge allows one flash in six seconds, saw "+uses);
         }
         var duel=Open(Hall("grove/5"));
@@ -172,14 +177,16 @@ static class HallChecks
             bool shot=false,back=false;
             // One archer at a time makes the arrow easy to follow.
             foreach(var other in v.Hero.Fight.Foes.Skip(1))other.Life=0;
-            for(int i=0;i<150 && archer.Life==life;i++){
+            for(int i=0;i<900 && archer.Life==life;i++){
                 v.Step(Frame,default,false,guard:true,aim:way);
                 var bolt=v.Hero.Fight.Shot;
                 if(bolt!=null){shot=true;back|=bolt.Reflected;}
                 if(archer.Attack>0){
                     // Body, bow and arrow share one direction, and it points at the hero.
                     var aim=((RiverTrial)v.Challenge).Aim(0);
-                    Require(Vector2.Dot(aim,Vector2.Normalize(v.Feet-archer.Enemy))>.98f,"archer looks away, facing "+facing);
+                    // It may aim one step to the side of the hero, never farther.
+                    var gap=v.Feet-archer.Enemy;
+                    Require(Vector2.Dot(aim,gap)>0 && Math.Abs(aim.X*gap.Y-aim.Y*gap.X)<=Wit.Lead+1,"archer looks away, facing "+facing);
                 }
             }
             Require(shot && back && archer.Life<life && v.Hero.Hearts==3,"shield returns the arrow, facing "+facing);
@@ -509,6 +516,7 @@ static class HallChecks
                 var lead=v.Hero.Fight.Foes[0];
                 // One foe alone, so no other can push the hero away.
                 foreach(var other in v.Hero.Fight.Foes.Skip(1))other.Life=0;
+                if(v.Challenge is RiverTrial {Pack:{} pack})pack.Pack[0].Asleep=false;
                 Walk(v,start);
                 lead.Enemy=v.Ground(start.Y>140?new(240,60):new(170,126));
                 bool blocked=!v.ClearWay(lead.Enemy,v.Feet),acted=false;

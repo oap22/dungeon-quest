@@ -76,10 +76,7 @@ internal static class MillProof
                 _=>far>MillFolk.ScytheNear-3 && far<MillFolk.ScytheFar+7
             })return true;
         }
-        if(visit.Map==Visit.Place.Mill && visit.Mill.Room==4 && visit.Copy is {} copy && copy.Body.Life>0 && (copy.Warning || copy.Striking)){
-            var gap=spot-copy.Body.Enemy;
-            return gap.Length()<Mimic.Reach+5 && Vector2.Dot(gap,copy.Aim)>gap.Length()*.45f;
-        }
+        if(visit.Map==Visit.Place.Mill && visit.Mill.Room==4 && visit.Copy is {} copy && copy.Body.Life>0)return copy.Threatens(spot);
         return false;
     }
     static Vector2 Escape(Visit visit,Vector2 aim)
