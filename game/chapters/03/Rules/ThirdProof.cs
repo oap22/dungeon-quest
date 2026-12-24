@@ -19,14 +19,6 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
         if(Game.Chamber!=null){
             string room=Game.Chamber.Name;
             Once(room);
-            if(Game.Challenge is ThirdTrial t && t.Boss && !Game.Hero.Fight.Cleared){
-                if(t.Ylvara && t.Move==ThirdTrial.Frost.Bite){
-                    if(t.Clock>t.Duration-.02f)Once(room+"-contact");
-                    else if(t.Clock>t.Duration*.6f)Once(room+"-prepare");
-                }
-                if(t.Ylvara && t.Move==ThirdTrial.Frost.Dive)Once("flight-"+(int)(t.Clock*10));
-                if(t.Ylvara && t.Move==ThirdTrial.Frost.Sweep && t.Clock<.025f)Once(room+"-impact");
-            }
             if(Game.Hero.Fight is {Cleared:false} battle){
                 float attack=battle.Foes[0].Attack;
                 if(attack is >1 and <1.1f)Once(room+"-windup");
@@ -90,7 +82,7 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
     {
         var battle=Game.Hero.Fight;
         string name=Game.Chamber.Enemy;
-        bool hooked=false,shone=false;
+        bool hooked=false;
         void View(string what)=>Once(name+"-"+what);
         View("encounter");
         for(int i=0;i<60*300 && !battle.Cleared;i++){
@@ -98,10 +90,10 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
             if(Game.Hero.Hearts<=1)Game.Drink();
             // The parts are as long as in play, but the traveller of this check may not fall.
             if(Game.Hero.Hearts<=1)Game.Hero.ChangeHealth(3);
-            bool hook=Game.Target=="Grapple",shine=Game.Target=="Sunmirror";
-            hooked|=hook;shone|=shine;
+            bool hook=Game.Target=="Grapple",tool=Game.Target is "Sunmirror" or "Ember Brazier";
+            hooked|=hook;
             var pad=Footwork.Careful(Game,fight);
-            Tick(pad.Move,use:hook||shine,attack:pad.Attack,guard:pad.Guard,aim:pad.Aim);
+            Tick(pad.Move,use:hook||tool,attack:pad.Attack,guard:pad.Guard,aim:pad.Aim);
             if(fight is DeepTrial t){
                 if(t.Presses.Exists(p=>!p.Down && p.Progress>.6f))View("raise-"+t.Part);
                 if(t.Presses.Exists(p=>p.Down))View("press-"+t.Part);
@@ -134,6 +126,23 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
                 if(tomb.Now==TombTrial.Turn.Change && tomb.Time<.8f)View("change"+part);
                 if(tomb.Crack is {Age:>.15f})View("crack");
                 if(tomb.Now==TombTrial.Turn.Look && tomb.Time is <2.6f and >2.3f)View("look");
+            }
+            if(fight is LakeTrial lake){
+                string part="-"+lake.Part;
+                if(lake.Blows.Exists(b=>b.Shown && !b.Down && b.Progress is >.05f and <.15f))View("below"+part);
+                if(lake.Blows.Exists(b=>!b.Down && b.Progress>.7f))View("mark"+part);
+                if(lake.Blows.Exists(b=>b.Time is <-.05f and >-.2f))View("hand"+part);
+                if(lake.Now==LakeTrial.Turn.Stay && lake.Time<2)View("stay");
+                if(lake.Lines.Exists(l=>!l.Down && l.Progress>.7f))View("lines"+part);
+                if(lake.Lines.Exists(l=>l.Time is <-.15f and >-.3f))View("spikes"+part);
+                if(lake.Gale is >0 and <1)View("still");
+                if(lake.Gale is <-.15f)View("wind");
+                if(lake.Now==LakeTrial.Turn.Mend && lake.Time<2.2f)View("mends");
+                if(lake.Now==LakeTrial.Turn.Air && lake.Time<2.4f)View("air");
+                if(lake.Hurt && lake.Part==3)View("flinch");
+                if(lake.Trail.Count>5)View("steps");
+                if(lake.Now==LakeTrial.Turn.Change && lake.Time<.8f)View("change"+part);
+                if(lake.Now==LakeTrial.Turn.Look)View(lake.Time>1.3f?"gone":"last");
             }
         }
         if(fight is DeepTrial)Need(hooked,"hook to an arm");
@@ -170,10 +179,7 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
         if(Game.Challenge is Bout bout){Duel(bout);return;}
         var t=(ThirdTrial)Game.Challenge;
         Need(t.Rank==P.Victories.Length,"encounter order after revisiting");
-        if(t.Boss)capture?.Invoke(Game,Game.Chamber.Enemy+t.Tier);
-        if(!t.Boss && Game.Chamber.Gear=="")Equip("hammer");
-        int flights=0;
-        if(t.Ylvara)Equip("winter");
+        if(Game.Chamber.Gear=="")Equip("hammer");
         float entered=Game.Hero.Hearts;string enemy=Game.Chamber.Enemy;
         for(int i=0;i<7200 && !battle.Cleared;i++){
             Need(Game.Hero.Fight==battle,"lost fight with "+enemy+" on frame "+i+", entered with "+entered+" hearts");
@@ -191,24 +197,6 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
                 Tick(Math.Abs(Game.Feet.Y-t.Target.Y)<62?sidestep:default);
                 continue;
             }
-            if(t.Ylvara && t.Move!=ThirdTrial.Frost.Exhausted){
-                if((flights&(1<<t.Flight))==0){
-                    flights|=1<<t.Flight;
-                    capture?.Invoke(Game,"Winter-"+t.Tier+"-"+t.Flight);
-                }
-                var goal=ThirdTrial.Fires[ThirdTrial.NearestFire(Game.Feet)];
-                if(t.Flight<2 && t.Frozen(goal)){
-                    foreach(var p in ThirdTrial.Fires)
-                        if(!t.Frozen(p) && (t.Frozen(goal) || Vector2.Distance(p,Game.Feet)<Vector2.Distance(goal,Game.Feet)))goal=p;
-                }
-                if(t.Move==ThirdTrial.Frost.Whiteout && t.Waves==0 && t.Clock>=4){
-                    Need(t.Warm(Game.Feet),"warmth before absolute winter");
-                    if(t.Clock<4.02f)capture?.Invoke(Game,"Whiteout-"+t.Tier);
-                }
-                var walk=goal-Game.Feet;
-                Tick(walk.Length()>8?Vector2.Normalize(walk):default,use:Game.Target=="Ember Brazier");
-                continue;
-            }
             bool block=foe.Attack is >.62f and <1.05f || battle.Shot is {Reflected:false};
             var aim=battle.Shot is {Reflected:false} shot?-shot.Direction:d;
             if(!block && d.Length()<34 && Game.Hero.SwingTime==0){
@@ -217,7 +205,6 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
                 Tick(attack:true);
             }else Tick(d.Length()>24?Vector2.Normalize(d):default,guard:block,aim:aim);
         }
-        if(t.Ylvara)Need(flights==7 && t.Waves==2+t.Tier,"winter phases");
         Need(battle.Cleared,"timeout "+string.Join(',',battle.Foes.Select(f=>f.Life)));Finish();
     }
     void ClearSite(string door)

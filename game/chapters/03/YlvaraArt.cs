@@ -287,7 +287,6 @@ public partial class Room
                 var p=V.Lerp(path[i-1],path[i],t/part)+new V(0,1.6f*MathF.Sin((run+t)*.4f));
                 int k=(int)(run+t);
                 Box((int)p.X,(int)p.Y,2,2,"ffffff");
-                if(progress<1 && k%4==0)foreach(int d in new[]{-1,1})Box((int)p.X,(int)p.Y+d*9,2,1,Warning(progress));
                 // Small feathers of frost leave the line on both sides.
                 if(k%7==0)foreach(int d in new[]{-1,1})for(int j=0;j<7;j++)Box((int)p.X+j,(int)p.Y+d*(j*3/4+1),1,1,j<4?"d8f2fe":"84b8d4");
             }
@@ -348,18 +347,19 @@ public partial class Room
         }
     }
     /// <summary>The white wind: it blows out from her, and only the lee of a stone is safe.</summary>
+    /// <param name="shelter">The ground that the wind does not reach.</param>
     /// <param name="progress">0 to 1 is the warning. Above 1 it blows.</param>
-    void WhiteWind(V from,float progress)
+    void WhiteWind(V from,Func<V,bool> shelter,float progress)
     {
         bool now=progress>1;
         float t=clock;
         Color line=Canvas.Ink(Warning(progress)),dark=Canvas.Ink("050c18"),white=Canvas.Ink("ffffff"),pale=Canvas.Ink("d8ecf8"),blue=Canvas.Ink("9cc2da");
         Parallel.For(LakeIce.Shore+1,Arena.Bottom+1,y=>{for(int x=Arena.Left;x<=Arena.Right;x++){
             var p=new V(x,y);
-            bool safe=LakeIce.Sheltered(p,from);
+            bool safe=shelter(p);
             if(!now){
                 if(!safe)continue;
-                bool edge=!LakeIce.Sheltered(p+new V(1.5f,0),from)||!LakeIce.Sheltered(p-new V(1.5f,0),from)||!LakeIce.Sheltered(p+new V(0,1.5f),from)||!LakeIce.Sheltered(p-new V(0,1.5f),from);
+                bool edge=!shelter(p+new V(1.5f,0))||!shelter(p-new V(1.5f,0))||!shelter(p+new V(0,1.5f))||!shelter(p-new V(0,1.5f));
                 if(edge)frame.SetPixel(x,y,line);else frame.Tint(x,y,dark,.32f);
                 continue;
             }
