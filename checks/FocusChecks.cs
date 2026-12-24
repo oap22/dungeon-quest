@@ -79,6 +79,7 @@ static class FocusChecks
         Sleepers();
         Hollow();
         Flying();
+        Ways();
         Console.WriteLine("PASS lock-on: nearest, circle, flick, press again, two hands, hidden foes and the setting");
     }
     static void Road()
@@ -168,6 +169,14 @@ static class FocusChecks
             Need(stale<2,"an arm in the air is marked");
         }
         Need(him+arms>30,"the Castellan has no mark");
+    }
+    static void Ways()
+    {
+        // While a foe is marked, the body faces the foe. A boss that asks where the traveller goes must read Walks.
+        foreach(string file in System.IO.Directory.EnumerateFiles("game","*Trial.cs",System.IO.SearchOption.AllDirectories)){
+            string text=System.IO.File.ReadAllText(file);
+            Need(!text.Contains("MindPlan") || !text.Contains("ero.Facing"),file+" reads Facing where it needs Walks");
+        }
     }
     /// <summary>Two saves for Lockon.command: the mill road with a sword and a shield, and a hall of the mines with the hammer.</summary>
     internal static void WriteStart(string folder)

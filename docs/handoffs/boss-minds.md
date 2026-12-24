@@ -19,6 +19,9 @@ tools/train_boss.sh old-hollow bigger   # writes another model beside it
 tools/train_boss.sh varkun
 tools/train_boss.sh nerath
 tools/train_boss.sh azhar
+tools/train_boss.sh ylvara
+tools/train_boss.sh caelan
+tools/train_boss.sh auren
 ```
 
 The story uses `standard.json`. Without it the boss has a blank net: all its choices look equal, and only its lessons about the player change them.
@@ -66,6 +69,20 @@ Rules: `DeepTrial.cs` in `game/chapters/03/Rules`; the ground is in `DeepArms.cs
 ## Azhar
 
 Rules: `TombTrial.cs` in `game/chapters/03/Rules`; the doors and the stones are in `TombDoors.cs`. He chooses six things: his next turn, which door he uses (the nearest to the player, another close one or a far one), how far beside the player he aims, whether his arm goes in near the player or farther off, how long he waits, and how long a blow hangs over marked ground before it falls. That last one can learn who steps back too soon. A hit scores +1, a miss 0. Reading a name scores +1 if the dead one who comes out hits the player before it lies down. When he knows how the player drinks, he does not wait after a drink. The warnings stay as long.
+
+## Ylvara
+
+Rules: `LakeTrial.cs` in `game/chapters/03/Rules`; the ground is in `LakeIce.cs`. She chooses six things: her next turn, where she aims (at the feet, a step to one side, or a step ahead), how soon the next blow begins, where on the lake she stands (near the player or far away), how long she waits, and how long a blow hangs over ground that is already marked. A hit scores +1, a miss 0. She learns which way a player leaves when the ice shows a strike, and where they look for shelter from the wind. There is always time to reach one shelter.
+
+## Sir Caelan
+
+Rules: `DinnerTrial.cs` in `game/chapters/04/Rules`; the tables, plates and candles are in `SetTables.cs`. He chooses six things: his next turn, where he aims (at the feet, or a step to one side), which candle he puts out (the nearest, the second or the farthest), on which side he waits in the dark, how long he waits, and how long a blow hangs over ground that is already marked. A hit scores +1, a miss 0. In the third part he stops fighting like the player, so he uses no net and learns nothing there: two hard swings take turns. A blade that goes through a plate always brings him. That is a rule, not a choice of the net, and it teaches him nothing.
+
+## Auren
+
+Rules: `MemoryTrial.cs` in `game/chapters/05/Rules`; the pictures and the blows are in `MemoryRoom.cs`. He chooses six things: his next turn, where he aims (at the feet, or a step to one side), where the chairs fall (round the player, between the two of them, or where the player is going), which younger king strikes first, how long he waits, and how long a blow hangs over ground that is already marked. A hit scores +1, a miss 0. Two of his twelve inputs say whether the player is nearly beaten, and which way that player ran the last times. The younger kings always strike one after the other, at least a second apart. That is a rule, not a choice of the net.
+
+A great blow or a turn of the room costs a picture. When both pictures of a move have burned, he looks at an empty frame and does nothing. He pays for one last blow with the picture of his mother.
 
 ## Check a boss
 

@@ -272,7 +272,8 @@ public partial class Room
     {
         bool falling=visit.Line==Visit.FallLine || fallClock>=0 && visit.Locked,won=visit.Hero.Fight?.Cleared==true || visit.HostGone;
         if(falling)fallClock+=fallClock<0?1:dt;else if(!won)fallClock=-1;
-        float t=falling?fallClock:won?99:0;
+        // While he says his last words, the empty throne still hangs there.
+        float t=falling?fallClock:won && !(fallClock<0 && visit.Challenge is MemoryTrial {Ended:true})?99:0;
         const int x=240;
         float swing=MathF.Sin(clock*(won?2.2f:.8f))*(won?3:1.2f);
         int seat=26;

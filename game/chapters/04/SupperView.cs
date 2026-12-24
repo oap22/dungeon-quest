@@ -259,7 +259,7 @@ public partial class Room
     /// <summary>What stands in the halls of the cathedral: shoes, plates, and an apron on a nail.</summary>
     void CathedralThings()
     {
-        if(visit.Current.Chapter!=4 || visit.Challenge is not OathTrial)return;
+        if(visit.Current.Chapter!=4 || visit.Challenge is not (OathTrial or DinnerTrial))return;
         string area=visit.Progress.Area;
         if(area=="gardens/0" && !visit.Progress.Blessed)foreach(int start in new[]{16,300})for(int i=0;i<16;i++){
             int x=start+i*10,y=26+i%2*6,size=2+(i*7+start)%4;

@@ -15,13 +15,15 @@ public partial class Room
             if(frame.SavePng(Path.Combine(directory,id+".png"))!=Error.Ok)throw new Exception(id);
         }
         if(artRoute)Visit.ArtViews(start,Capture);
-        var proof=new EndingProof(start,(game,id)=>{
+        EndingProof proof=null;
+        proof=new(start,(game,id)=>{
             visit=game;
             if(artRoute){
+                if(id.StartsWith("Caelan-") || id.StartsWith("Auren-"))clock=proof.Elapsed;
                 if(id=="descent"){
-                    for(int phase=1;phase<=4;phase++)
+                    for(int phase=1;phase<=3;phase++)
                         new EndingProof(Visit.Resume(game.Save()),(_,_)=>{}).Retry(phase);
-                    GD.Print("PASS all four Auren phase losses and retries");
+                    GD.Print("PASS all three Auren losses and retries");
                 }
                 Capture(game,id);
                 if(id=="fall"){
@@ -32,16 +34,12 @@ public partial class Room
                     }
                     clock=before;
                 }
-                if(id=="Auren3"){
-                    var before=clock;
-                    for(int i=0;i<=12;i++){
-                        clock=before+i*MathF.Tau/36;
-                        Capture(game,"seal-loop-"+i.ToString("D2"));
+                if(id=="Caelan-silence"){
+                    // The candle that he lit goes out first, then the last one.
+                    for(int i=1;i<=70;i++){
+                        clock+=.1f;
+                        if(i is 6 or 14 or 32 or 48 or 70)Capture(game,"Caelan-silence-"+i);else Render();
                     }
-                    clock=before;
-                    var timer=System.Diagnostics.Stopwatch.StartNew();
-                    for(int i=0;i<60;i++)Render();
-                    GD.Print($"Dream Chamber cached Render mean {timer.Elapsed.TotalMilliseconds/60:F2} ms (60 headless frames)");
                 }
             }
         });

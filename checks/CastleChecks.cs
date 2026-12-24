@@ -61,25 +61,26 @@ static class CastleChecks
         v.Progress.Found.UnionWith(Visit.GivenAway.Select(k=>k.Name));
         v.Progress.RitualSeen=true;
         v.EnterHall();
-        var king=(RoyalTrial)v.Challenge;
+        var king=(MemoryTrial)v.Challenge;
         Require(!v.Target.StartsWith("Give"),"he takes a memory before the fight");
         king.Begin();
         var given=new System.Collections.Generic.HashSet<string>();
         for(int i=0;i<3;i++){
-            v.PutAt(new(240,150));
+            v.PutAt(king.At+new Vector2(0,44));
+            v.Step(1f/60,default,false);
             Require(v.Target.StartsWith("Give back the ") && given.Add(v.Target),"memory "+i+" is not offered");
             PeaksChecks.Talk(v);
-            Require(king.Calm>2.8f && king.Warning==0 && !v.Target.StartsWith("Give"),"he does not stop");
+            Require(king.Calm>2.8f && !king.Threats().Any() && !v.Target.StartsWith("Give"),"he does not stop");
             float life=v.Hero.Hearts;
-            for(int k=0;k<170;k++){v.Step(1f/60,default,false);Require(king.Warning==0 && v.Hero.Hearts==life,"he strikes while he thinks");}
+            for(int k=0;k<170;k++){v.Step(1f/60,default,false);Require(!king.Threats().Any() && v.Hero.Hearts==life,"he strikes while he thinks");}
             for(int k=0;k<30;k++)v.Step(1f/60,default,false);
         }
         Require(!v.Target.StartsWith("Give"),"a memory came back twice");
-        for(int k=0;k<200 && king.Warning==0;k++)v.Step(1f/60,default,false);
-        Require(king.Warning>0,"the fight does not go on");
+        for(int k=0;k<900 && !king.Threats().Any();k++)v.Step(1f/60,default,false);
+        Require(king.Threats().Any(),"the fight does not go on");
         // Without the finds, nothing in the fight changes.
         var plain=Visit.At("keep/15",new(240,150));plain.Progress.RitualSeen=true;plain.EnterHall();
-        ((RoyalTrial)plain.Challenge).Begin();
+        ((MemoryTrial)plain.Challenge).Begin();
         Require(!plain.Target.StartsWith("Give"),"a memory from nowhere");
     }
 }
