@@ -37,8 +37,9 @@ public partial class Room
     {
         visit=Afresh(memory);
         ring=visit.Progress.Area;
-        // The harder fight. A save with this victory would need the whole of the mines, so it is never written.
-        if(OS.GetEnvironment("QUEST_LATE")=="1")visit.Progress.Victories=visit.Progress.Victories.Append("Varkun").ToArray();
+        // The harder fight. A save with these victories would need whole dungeons, so it is never written.
+        if(OS.GetEnvironment("QUEST_LATE")=="1")
+            visit.Progress.Victories=new[]{"Aldren","Sylvaran","Varkun"}.Where(name=>name!=visit.Chamber?.Guardian).Take(2).ToArray();
         // Aldren waits in the mill. The other guardians stand in halls.
         if(visit.Shrine==null)visit.EnterHall();
         if(OS.GetEnvironment("QUEST_PART") is "2" or "3"){

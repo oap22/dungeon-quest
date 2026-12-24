@@ -17,7 +17,7 @@ internal sealed record MindPlan(string Name,string Folder,int States,params (str
     internal void Register(string enemy)
     {
         All.Add(Name,this);
-        PracticeRoom.Learners.Add(enemy,new(Name,Inputs,Outputs,Cells));
+        PracticeRoom.Learners.Add(enemy,new(Name,Inputs,Outputs,Cells,Load("standard")?.About ?? Learner.Blank));
     }
     internal int Inputs=>States+Habit.Count;
     internal int Outputs=>Heads.Sum(head=>head.Answers);

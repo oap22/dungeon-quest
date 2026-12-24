@@ -11,7 +11,8 @@ static class BossSchool
     /// <summary>One boss that can be trained: its plan, and the visit that stands at its door.</summary>
     internal sealed record Pupil(MindPlan Plan,Func<bool,Visit> Door);
     internal static readonly Dictionary<string,Pupil> Pupils=new(){
-        ["old-hollow"]=new(HollowTrial.Plan,late=>HollowChecks.Crown("sword",late))
+        ["old-hollow"]=new(HollowTrial.Plan,late=>HollowChecks.Crown("sword",late)),
+        ["varkun"]=new(HeartTrial.Plan,late=>VarkunChecks.Door("sword",late))
     };
     readonly record struct Lesson(float[] Seen,int Output,float Harm);
     internal readonly record struct Bout(bool Won,int Hits,float Lost,float Seconds);

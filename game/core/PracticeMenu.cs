@@ -40,6 +40,7 @@ public partial class Room
         }
         lore=Old<PracticeMemory>(LoreFile) ?? new();
         if(!Habit.Valid(lore.Habits))lore.Habits=new float[Habit.Count];
+        if(!Habit.Valid(lore.VeyronKnows))lore.VeyronKnows=new float[Habit.Count];
         lore.Grudges??=new();lore.Brains??=new();
         setup=Known(PracticeRoom.Fit(Old<PracticeSetup>(SetupFile) ?? new()));
         choosing=true;
@@ -281,7 +282,7 @@ public partial class Room
         if(Rival.Net!=null){
             if(setup.Level==PracticeRoom.Untrained)Say("It has learned nothing. Compare the others with this one.");
             else if(Picked!=null)Say(Picked.About+(Grade?.HitsPerMinute is {} pace?$" {pace:F1} hits a minute in training.":""));
-            else Say("The small net that the story uses.");
+            else Say(Rival.Net.About);
         }
         Label(keys?"Arrows: change   Enter: fight   Esc: back":$"D-pad: change   A: fight   {ButtonFor(Deed.Pack)}: back",PickLeft,View.Bottom-16,"faint");
         // The last fights with this foe, the newest on top, to compare two models.
