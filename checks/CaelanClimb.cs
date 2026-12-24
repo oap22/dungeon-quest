@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 
-/// <summary>Measures Caelan for the hill climb: real fights won with one potion, and how often each choice lands, against ordinary and skilled players.
+/// <summary>Measures Caelan for the hill climb: hits a minute, real fights won with one potion, and how often each choice lands, against ordinary and skilled players.
 /// QUEST_CLIMB=1000 is the number of players. QUEST_NET names round files of tools/train_designs.sh (dense-24), with commas between them. Without it the net is blank.
 /// QUEST_FIRST is the first player in millions: 870 while climbing, and 960 only for the last check.</summary>
 static class CaelanClimb
@@ -24,6 +24,7 @@ static class CaelanClimb
         internal override float[] Remember()=>brain.Remember();
         internal override void Recall(float[] memory)=>brain.Recall(memory);
     }
+    static double Error(System.Collections.Generic.IEnumerable<double> list){var d=list.ToArray();double mean=d.Average();return Math.Sqrt(d.Sum(x=>(x-mean)*(x-mean))/(d.Length-1)/d.Length);}
     internal static Brain Read(string file)
     {
         var plan=DinnerTrial.Plan;
@@ -41,10 +42,11 @@ static class CaelanClimb
         foreach(string file in string.IsNullOrEmpty(nets)?new[]{""}:nets.Split(',')){
             Brain net=file==""?new Dense(new Mind(plan.Inputs,8,plan.Outputs)):Read(file);
             Console.WriteLine(file==""?"blank net":file);
+            var old=new System.Collections.Generic.Dictionary<(float,bool),(double[] Wins,double Pace,double[] Pulls)>();
             foreach(var (name,brain) in new (string,Brain)[]{("before: never turns",new Without(net,again+1,again+2)),("turns, his choice",net),
                 ("always cuts near",new Without(net,again,again+2)),("always cuts far",new Without(net,again,again+1))}){
                 // QUEST_ROWS picks some of these rows, such as before,step.
-                if(Environment.GetEnvironmentVariable("QUEST_ROWS") is {Length:>0} rows && !rows.Split(',').Any(name.Contains))continue;
+                if(Environment.GetEnvironmentVariable("QUEST_ROWS") is {Length:>0} only && !only.Split(',').Any(name.Contains))continue;
                 foreach(float skill in Environment.GetEnvironmentVariable("QUEST_SKILL")=="100-100"?new[]{1f}:new[]{0f,1f}){
                     var all=new BossSchool.Bout[people][];
                     var counts=new int[people][];var harms=new float[people][];
@@ -54,13 +56,22 @@ static class CaelanClimb
                         all[k]=BossSchool.Meet(pupil,brain,first+k,4,_=>{},(move,h)=>{count[move.Output]++;harm[move.Output]+=h;},parts:false,skill:skill,real:true);
                         (counts[k],harms[k])=(count,harm);
                     });
-                    // One player's four fights belong together, so the error comes from the players.
-                    var wins=all.Select(b=>b.Average(x=>x.Won?100.0:0)).ToArray();
-                    double mean=wins.Average(),error=Math.Sqrt(wins.Average(w=>(w-mean)*(w-mean))/people);
-                    double minutes=all.Sum(b=>b.Sum(x=>(double)x.Seconds))/60;
-                    Console.WriteLine($"  {name,-27} {(skill>0?"skilled ":"ordinary")} wins {mean:F1} +- {error:F1} in 100, {all.Sum(b=>b.Sum(x=>x.Hits))/minutes:F2} hits/min, {minutes*60/people/4:F0} s; "+
-                        string.Join("; ",new[]{DinnerTrial.HeadTurn,DinnerTrial.HeadAgain}.Select(head=>string.Join(" ",Enumerable.Range(plan.First(head),plan.Heads[head].Answers).Select(o=>{
-                            int n=counts.Sum(c=>c[o]);return $"{plan.Heads[head].Name}{o-plan.First(head)} {(n==0?0:harms.Sum(h=>h[o])/n*100):F0}% of {n}";})))));
+                    // Players who stop at some moment lose most fights to any boss, so they have a line of their own.
+                    foreach(bool stops in new[]{false,true}){
+                        var rows=Enumerable.Range(0,people).Where(k=>new BossSpar(first+k,skill:skill).Stops==stops).ToArray();
+                        // One player's four fights belong together, so the error comes from the players.
+                        var wins=rows.Select(k=>all[k].Average(x=>x.Won?100.0:0)).ToArray();
+                        var hits=rows.Select(k=>all[k].Sum(x=>(double)x.Hits)).ToArray();var time=rows.Select(k=>all[k].Sum(x=>(double)x.Seconds)/60).ToArray();
+                        double pace=hits.Sum()/time.Sum();
+                        var pulls=rows.Select((_,i)=>(hits[i]-pace*time[i])/time.Average()).ToArray();
+                        var key=(skill,stops);
+                        // The first row is the Caelan of before, and the gain is over the same players.
+                        if(!old.ContainsKey(key))old[key]=(wins,pace,pulls);
+                        var was=old[key];
+                        Console.WriteLine($"  {name,-24} {(skill>0?"skilled ":"ordinary")} {(stops?"stop":"move")}: {pace:F3} hits/min ({pace-was.Pace:+0.000;-0.000} +- {Error(pulls.Zip(was.Pulls,(x,y)=>x-y)):F3}), {hits.Average()/4:F3} hits a fight of {time.Average()/4*60:F0} s, wins {wins.Average():F1} ({wins.Average()-was.Wins.Average():+0.0;-0.0} +- {Error(wins.Zip(was.Wins,(x,y)=>x-y)):F1})"+
+                            (stops?"":"; "+string.Join(" ",new[]{DinnerTrial.HeadTurn,DinnerTrial.HeadAgain}.SelectMany(head=>Enumerable.Range(plan.First(head),plan.Heads[head].Answers).Select(o=>{
+                                int n=rows.Sum(k=>counts[k][o]);return $"{plan.Heads[head].Name}{o-plan.First(head)} {(n==0?0:rows.Sum(k=>harms[k][o])/n*100):F0}% of {n}";})))));
+                    }
                 }
             }
         }
