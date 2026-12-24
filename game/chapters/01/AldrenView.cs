@@ -47,7 +47,7 @@ public partial class Room
                 short sample=(short)(Math.Clamp(wave*.8f,-1,1)*short.MaxValue);
                 pcm[2*i]=(byte)sample;pcm[2*i+1]=(byte)(sample>>8);
             }
-            knock=new AudioStreamPlayer{Stream=new AudioStreamWav{Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=SoundRate,Data=pcm}};
+            knock=new AudioStreamPlayer{Bus="Effects",Stream=new AudioStreamWav{Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=SoundRate,Data=pcm}};
             AddChild(knock);
         }
         knock.VolumeDb=s.Part==1?-8:-3;

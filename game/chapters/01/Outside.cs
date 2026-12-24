@@ -329,7 +329,7 @@ public partial class Room
         if(visit.Fallen>=2){
             float flash=clock%11;
             bool lightning=visit.Fallen>=3 && (flash<.08f || flash is >.19f and <.24f);
-            if(lightning)frame.Wash(new Color(.81f,.91f,1),.24f);
+            if(lightning)frame.Wash(new Color(.81f,.91f,1),.24f*FlashPart);
             else if(visit.Map==Visit.Place.Country)frame.Wash(new Color(.05f,.06f,.16f),visit.Fallen*.061f);
         }
         bool roofed=false;

@@ -2,26 +2,34 @@
 
 Open Play.command on Apple Silicon macOS. Choose New Game, or Continue to resume the most recent readable campaign save. This build includes the chapters listed in game/chapters/order.txt. Earlier areas stay open for backtracking.
 
-| Action | Keyboard | Xbox |
+| Action | Keyboard and mouse | Xbox |
 | --- | --- | --- |
 | Move or tap to face | WASD or arrows | Left stick |
-| Interact, talk, choose | E or Enter | A |
-| Attack | Space | RT or B |
-| Weapon signature, hold and release to charge | R | Y |
-| Leave a postgame memory | M | View |
-| Guard with a shield | Hold Shift | Hold LT and aim with the right stick |
-| Cycle available weapons | Q or F | LB or RB |
-| Drink a potion | H | X |
-| Open or close the pack | I or Escape | Menu |
-| Change tabs | Tab or Shift+Tab | RB or LB |
-| Move an item | Enter | A |
-| Equip or remove gear | E | X |
-| Back in a menu | Backspace | B |
-| Quicksave from the pack | F5 | Y |
+| Act, talk, choose | E or Enter | A |
+| Sword | Space or left click | B or RT |
+| Special move, hold and release to charge | R | Y |
+| Guard with a shield | Hold Shift or right click | Hold LT and aim with the right stick |
+| Heal | H | X |
+| Quick weapons | 1, 2, 3, 4 | D-pad |
+| Weapon before or after, among the four | Q or F | LB or RB |
+| Map, or leave a postgame memory | M | View |
+| Open or close the pack | I, Tab or Escape | Menu |
 
-Remove a shield by selecting its equipment slot and pressing E or X before equipping a two-handed weapon. At an inn or settlement, the Chest tab lets you transfer gear between your bag and shared storage. Check the Map tab for charts. Nearby interactions appear at the bottom of the screen.
+You can change every button on the System page, under Controls. Pick a place, then press the new button. If another action had it, the two actions change places. The signs in the game show your own buttons for the device you touched last. Escape always opens and closes the pack.
 
-In the Journal, click a row or press Enter or A to open it. Scroll with the mouse wheel, Up and Down, or the D-pad. Left and Right move a page at a time. Right-click or press Backspace or B to return to the same row. Open the Controls guide in Settings for keyboard and controller bindings.
+In the pack:
+
+| Action | Keyboard and mouse | Xbox |
+| --- | --- | --- |
+| Turn the page | Q or F, or click a page | LB or RB |
+| Equip, take off, use, open | Enter, E, Space or left click | A |
+| Give a weapon a quick place | X and an arrow, or 1 to 4 | X and a direction |
+| Go back or close | Backspace or right click | B |
+| Quicksave | F5 | Y |
+
+The pages are Gear, Relics, Map, Journal and System. The Relics page also shows your blessings and which two you carry. You choose them at an inn. Every item has its own place, and a dark place is something you have not found. The pack has no limit. Things from the inn chest of an older save move into it. A two-handed weapon puts your shield away, and your next one-handed weapon brings it back.
+
+In the Journal, open a row and scroll with the mouse wheel, the arrows or the D-pad. Left and Right move a page at a time. The System page has saves, sound levels, the screen, the controls, comfort settings (guard by one press, screen shake, bright flashes, vibration, stick dead zone) and the way back to the title.
 
 Save between scenes. Load Game offers three manual saves, quicksave, area checkpoints and autosave. New Game replaces the autosave after arrival and replaces each checkpoint when you enter its area. The first write over an original Chapter One slot keeps a .v1.bak copy alongside it. Older builds cannot load campaign v2 saves. Practice saves are separate.
 
@@ -113,9 +121,9 @@ At 100%, straight travel is 105 native pixels per second and diagonal travel is 
 
 ## Pack and saves
 
-Press Menu or Escape to pause. Use the left stick, D-pad, arrows or mouse to select a cell. Press A or Enter twice to pick up and place an item. Two left clicks do the same. X, E or right-click equips or removes gear. B or Backspace cancels. Menu or Escape closes the board.
+Press Menu or Escape to pause. Use the left stick, D-pad, arrows or mouse to select an item. Press A or Enter, or click, to equip it or take it off. X and a direction gives a weapon a quick place. B or Backspace closes the board.
 
-While paused, click Inventory, Saves or Map. Cycle with LB/RB or Shift+Tab/Tab. The map shows your position across the full town or V5 street. The vault shows its single room. Without a dungeon map you see the current and visited rooms. Collecting the map reveals ordinary rooms and passages. Undiscovered secrets stay hidden. On Saves, use up and down to select a row. Choose one of three manual slots or Quicksave. A or Enter saves, X or E loads. Y or F5 targets Quicksave. Repeat the action to confirm a load or overwrite. Saves live under Godot user://saves and persist across launches. Load manually after launching. The equipped weapon, shield and clothing appear on the player. Occupied slots preview saved gear. Three hearts show health. Older saves start at full health. Swings deal damage in the vault and gallery. X or H during play consumes a potion from any bag slot and restores up to one heart. Full health and defeat prevent consumption. Weapon cycling leaves the shield equipped and is disabled during a swing.
+While paused, click Gear, Saves or Map, or turn the page with LB/RB or Q/F. The map shows your position across the full town or V5 street. The vault shows its single room. Without a dungeon map you see the current and visited rooms. Collecting the map reveals ordinary rooms and passages. Undiscovered secrets stay hidden. On Saves, use up and down to select a row. Choose one of three manual slots or Quicksave. A or Enter saves, X loads. Y or F5 targets Quicksave. Repeat the action to confirm a load or overwrite. Saves live under Godot user://saves and persist across launches. Load manually after launching. The equipped weapon, shield and clothing appear on the player. Occupied slots preview saved gear. Three hearts show health. Older saves start at full health. Swings deal damage in the vault and gallery. X or H during play consumes a potion and restores up to one heart. Full health and defeat prevent consumption. Weapon cycling steps through the four quick weapons and is disabled during a swing.
 
 ## Checking the weapon poses
 
@@ -135,6 +143,8 @@ The art is original. [SLYNYRD’s movement study](https://www.slynyrd.com/blog/2
 | Residents, home positions, patrol radius, dialogue, pace | [Town](../game/core/Rules/Town.cs) People and UpdateResident |
 | Item labels, legal equipment, starter loadout | [Inventory](../game/core/Rules/Inventory.cs) Catalog, Fits and StarterSlots |
 | Saved fields and version | [SaveGame](../game/core/Rules/SaveGame.cs) Snapshot and Session |
+| Usual buttons and their names, quick weapon cross | [Controls](../game/core/Controls.cs), rules in [Buttons](../game/core/Rules/Buttons.cs) |
+| Settings, saves and the controls list | [SystemPage](../game/core/SystemPage.cs) |
 | Input and overwrite confirmation | [Satchel](../game/core/Satchel.cs) MenuInput and StateAction |
 | Board slide times, layout, materials | [SatchelView](../game/core/SatchelView.cs), [BoardArt](../game/core/BoardArt.cs) |
 | Stick filtering and camera | [StickFilter](../game/core/Rules/StickFilter.cs), [TownView](../game/playground/TownView.cs) Follow |

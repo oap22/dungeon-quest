@@ -181,8 +181,7 @@ public sealed partial class Visit
             Offer();
             return true;
         }
-        if(Quest && Progress.Loaves==0 && Bread<2 && Feet.Y is >180 and <270 && Math.Abs(Feet.X-370)<150 &&
-           Array.Exists(Gear.Slots[..Inventory.BagSize],string.IsNullOrEmpty)){
+        if(Quest && Progress.Loaves==0 && Bread<2 && Feet.Y is >180 and <270 && Math.Abs(Feet.X-370)<150){
             meeting=Feet+new Vector2(Feet.X>BakeryStep.X?-25:25,1);
             Look(BakeryStep);
             Next(Beat.Bread);
@@ -270,9 +269,7 @@ public sealed partial class Visit
     /// <summary>Bread is small: it heals one heart.</summary>
     bool Eat()
     {
-        int slot=Array.IndexOf(Gear.Slots,"bread",0,Inventory.BagSize);
-        if(slot<0 || Bread==0)return false;
-        Gear.Slots[slot]=null;
+        if(Bread==0 || !Gear.Take("bread"))return false;
         Bread--;
         Progress.Eaten++;
         GainHeart();

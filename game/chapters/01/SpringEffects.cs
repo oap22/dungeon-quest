@@ -35,8 +35,8 @@ public partial class Room
     {
         if(visit.Shrine is not Sanctuary s || visit.Map!=Visit.Place.Mill)return;
         float left=s.CrashTime-(Sanctuary.CrashSeconds-.32f);
-        if(left<=0)return;
-        int reach=1+(int)(left*13),dx=(int)(clock*60)%2==0?reach:-reach,dy=(int)(clock*37)%2==0?reach/2:-reach/2;
+        if(left<=0 || shake==0)return;
+        int reach=1+(int)(left*13*ShakePart),dx=(int)(clock*60)%2==0?reach:-reach,dy=(int)(clock*37)%2==0?reach/2:-reach/2;
         var still=frame.Duplicate();
         frame.BlitRect(still,Canvas.Window,Canvas.Window.Position+new Vector2I(dx,dy));
     }
