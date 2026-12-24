@@ -76,6 +76,7 @@ internal sealed class HalfForgotten(float x,float y,float life,int size):Fiend("
     internal override Timing Blow=>new(.9f,.3f,.75f);
     internal override Ground Cover=>new(global::Cover.Arc,Size==0?48:42,1);
     internal override bool Bare=>Striking || Open;
+    internal override bool Harmless=>Small;
     internal override bool Wants(float far)=>!Small && far<40;
     internal override void Wander(float far,float dt)
     {

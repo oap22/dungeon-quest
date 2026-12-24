@@ -190,6 +190,7 @@ public partial class Room
             Button(JoyButton.DpadUp);Shot("guide-walk");Check(column>=Buttons.PadPlaces,"walking has no pad button");
             Button(JoyButton.B);Button(JoyButton.DpadDown);Button(JoyButton.A);Shot("comfort");
             Button(JoyButton.A);Check(guardPress,"guard by one press");Button(JoyButton.A);Check(!guardPress,"guard by holding");
+            Button(JoyButton.DpadDown);Button(JoyButton.A);Check(!lockOn,"lock on off");lockOn=true;ReadSettings();Check(!lockOn,"persist lock on");Button(JoyButton.A);Check(lockOn,"lock on");Button(JoyButton.DpadUp);
             Button(JoyButton.DpadUp);Button(JoyButton.DpadRight);Check(deadZone==25,"dead zone");
             deadZone=20;ReadSettings();Check(deadZone==25,"persist settings");
             Button(JoyButton.B);Button(JoyButton.DpadDown);Button(JoyButton.A);Shot("quit");
@@ -198,6 +199,8 @@ public partial class Room
         }
         void Combat(string area){
             var hero=visit.Hero;
+            // The guard by hand first, in every direction.
+            lockOn=false;
             Trigger(JoyAxis.TriggerLeft,1);
             for(int i=0;i<8;i++){
                 var aim=new V(MathF.Cos(i*MathF.PI/4),MathF.Sin(i*MathF.PI/4));
@@ -220,6 +223,26 @@ public partial class Room
             Trigger(JoyAxis.TriggerLeft,0);
             CombatFrames(7);
             Check(hero.Facing==7 && !hero.Guarding(Items),"release retains aim");
+            lockOn=true;
+        }
+        // On a copy of the fight, so the story goes on as it was.
+        void LockOnChecks(){
+            var story=visit;
+            visit=Visit.Resume(visit.Save());mill=null;
+            for(int i=0;i<240 && (visit.Transitioning || visit.Hero.Feet.Y>180);i++)CombatFrames(1,new(0,-1));
+            var hero=visit.Hero;
+            Trigger(JoyAxis.TriggerLeft,1);CombatFrames(4);
+            var first=hero.Mark;
+            Check(first!=null && hero.Fight.Foes.All(f=>f.Life<=0 || V.Distance(f.Enemy,hero.Feet)>=V.Distance(first.Enemy,hero.Feet)-4),"lock on");
+            Check(Encounter.InArc(first.Enemy-hero.Feet,hero.Facing,.8f),"face the marked foe");
+            Shot("lock-on");
+            var other=hero.Fight.Foes.First(f=>f.Life>0 && f!=first);
+            CombatFrames(3,default,V.Normalize(other.Enemy-first.Enemy));
+            Check(hero.Mark!=null && hero.Mark!=first,"the right stick changes the foe");
+            Shot("lock-on-next");
+            Trigger(JoyAxis.TriggerLeft,0);CombatFrames(2);
+            Check(hero.Mark==null,"let go of the foe");
+            visit=story;mill=null;
         }
         // The first fight. Nobody can win it, and it never lasts long.
         Check(visit.Map==Visit.Place.Dark && visit.Vision.Phase==FirstFight.Move.Black && !visit.CanSave,"starts in the dark");
@@ -653,6 +676,7 @@ public partial class Room
         exitProbe.Arrive();
         exitProbe.TrackFight(new(240,222),s,false);
         Check(!exitProbe.ChangingRoom,"gallery retreat locked");
+        LockOnChecks();
         MillProof.Fight(visit);
         Check(visit.Progress.Mudbell && visit.Progress.VaultClear,"defeat Mudbell and both crabs");
         Center();Combat("vault");

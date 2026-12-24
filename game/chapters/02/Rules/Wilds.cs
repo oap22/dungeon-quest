@@ -72,6 +72,7 @@ internal sealed class Wilds
         Pack=pack.ToArray();
         foreach(var one in Pack)one.Wit=one.Kind=="Rootling"?new(world,one.Kind,Wit.At,Wit.West,Wit.East):new(world,one.Kind);
         if(Pack.Count(w=>w.Kind=="Briarwolf")>1)Pack.Last(w=>w.Kind=="Briarwolf").Watcher=true;
+        battle.Unnoticed=foe=>Array.Exists(Pack,w=>w.Body==foe && w.Asleep);
         hearts=world.Hero.Hearts;
     }
     internal static Vector2 Unit(Vector2 v)=>Encounter.Unit(v);
