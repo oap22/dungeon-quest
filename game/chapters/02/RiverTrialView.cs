@@ -63,6 +63,7 @@ public partial class Room
         }
         var foes=visit.Hero.Fight.Foes;
         var standing=Furniture();
+        bool briar=wood && visit.Chamber.Enemy=="Knight";
         if(t.Horde!=null)DrawHorde(t.Horde,(y,draw)=>standing.Add((y,draw)));
         else if(t.Pack!=null){
             foreach(var cloud in t.Pack.Clouds)DustCloud(cloud);
@@ -71,7 +72,9 @@ public partial class Room
         }else
         foreach(var foe in foes.OrderBy(f=>f.Enemy.Y)){
             int i=Array.IndexOf(foes,foe);
+            if(foe.Life<=0 && briar){standing.Add((foe.Enemy.Y,()=>BriarHusk(foe)));continue;}
             if(foe.Life<=0)continue;
+            if(briar){standing.Add((foe.Enemy.Y,()=>DrawBriarKnight(foe,t)));continue;}
             if(t.Serpent){
                 var tail=RiverTrial.Outlets[(t.Outlet+3)%4];
                 // Feed the tail out of the previous vent without snapping between lanes.
@@ -110,6 +113,7 @@ static partial class Bestiary
 {
     static partial void Elders()
     {
+        Woodsworn();
         Add("Old Hollow",360,140,40,OldHollow);
         const string slag="1c1626 34283c 57435a 857083 c3aeb4",cold="1c3a5c 336a94 5fa8c8 a4e0ee f2ffff";
         foreach(var (name,hide,glow,eye) in new[]{("",slag,Ember,"ffd35c"),(" Late",slag,"4a1a5c 8a2f9c c94fd0 f28be8 ffdcff","ffd0ff"),(" Cold",cold,Ice,"ffffff")}){

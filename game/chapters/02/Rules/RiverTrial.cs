@@ -14,6 +14,8 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
     internal float Span=>Late?4.8f:5.8f;
     internal bool Serpent=>Species=="Varkun";
     internal bool Alive=>!Battle.Cleared;
+    /// <summary>How often the knight has grown back. Only the drawing uses it.</summary>
+    internal int Regrown;
     internal bool Healing=>Species=="Knight" && Clock>5 && !Lit;
     internal float Warning=>Late?1.35f:1.65f;
     /// <summary>The Ember Lantern holds small foes still, then needs time to gather light.</summary>
@@ -183,7 +185,10 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
             for(int i=0;i<Battle.Foes.Length;i++)Creature(Battle.Foes[i],i,dt,Species);
             // The knight pulls new vines up every seven seconds, unless light falls on them.
             if(Clock>(Species=="Knight"?7:5)){
-                if(Healing && boss.Life>0 && !boss.Burnt)boss.Life=Math.Min(KnightLife,boss.Life+1);
+                if(Healing && boss.Life>0 && !boss.Burnt){
+                    if(boss.Life<KnightLife)Regrown++;
+                    boss.Life=Math.Min(KnightLife,boss.Life+1);
+                }
                 Clock=0;
             }
         }
