@@ -86,8 +86,21 @@ internal sealed class BrainFile
                 throw new InvalidDataException($"Level {stage.Name}: {ex.Message}");
             }
         });
-        var sorted=page.Levels.All(stage=>stage?.HitsPerMinute!=null)?levels.OrderBy(level=>level.HitsPerMinute):levels;
+        // The hits are measured with an error, so a barely trained level can look the strongest by chance.
+        var sorted=levels.OrderBy(level=>level.Fights).ThenBy(level=>level.HitsPerMinute);
         return new(){Enemy=page.Enemy,Name=page.Name,Kind=page.Kind,About=page.About ?? "",Inputs=page.Inputs,Outputs=page.Outputs,Levels=sorted.ToArray()};
+    }
+    /// <summary>The folder of an enemy in game/models.</summary>
+    internal static string Folder(string enemy)=>enemy.ToLowerInvariant().Replace(' ','-').Replace("'","");
+    /// <summary>The net that the story uses: the most trained level of standard.json, or null when this enemy has none.</summary>
+    internal static Brain Standard(string enemy,int inputs,int outputs)=>Stored(enemy) is not {} file?null:
+        file.Enemy==enemy && file.Inputs==inputs && file.Outputs==outputs?file.Levels[^1].Brain:throw new InvalidDataException("The net of "+enemy+" does not fit");
+    /// <summary>A model file of an enemy, or null.</summary>
+    /// <param name="model">Another file of the same enemy.</param>
+    internal static BrainFile Stored(string enemy,string model="standard")
+    {
+        using var stream=typeof(BrainFile).Assembly.GetManifestResourceStream($"models/{Folder(enemy)}/{model}.json");
+        return stream==null?null:Read(new StreamReader(stream).ReadToEnd());
     }
     /// <summary>Base64 of little-endian 32-bit floats.</summary>
     static float[] Weights(string text)

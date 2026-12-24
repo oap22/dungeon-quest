@@ -84,6 +84,25 @@ static class HollowChecks
             }
             Require(total/fights<1.5f,$"a careful traveller loses {total/fights:F1} hearts to {name}, late {late}");
         }
+        // Without blessings, because The Hush hides a traveller who stands still. Three times: always still, and after four fights in motion, early and late.
+        int limit=Visit.CarryLimit;
+        Visit.CarryLimit=0;
+        try{
+            for(int way=0;way<3;way++){
+                Visit before=null;
+                var mind=brain.Fresh();
+                for(int n=0;n<5;n++){
+                    var v=Crown("sword",way==2);
+                    if(before!=null)(v.Progress.Grudges,v.Progress.Habits)=(before.Progress.Grudges,before.Progress.Habits);
+                    v.Progress.Deaths=n;v.EnterHall();v.Hero.ChangeHealth(9);
+                    ((HollowTrial)v.Challenge).Mind.Brain=mind;
+                    before=v;
+                    if(way>0 && n<4){Fight(v,(w,t)=>Footwork.Careful(w,t));continue;}
+                    float still=Fight(v,(_,_)=>default,1,60).Lost;
+                    Require(still>=5,$"standing still costs only {still:F1} against {name}, in fight {n+1} after "+(way>0?"moving":"standing still"));
+                }
+            }
+        }finally{Visit.CarryLimit=limit;}
     }
     /// <summary>What the tree learns goes into the save, stops at the cap, and cannot be forged.</summary>
     static void Remembers()

@@ -48,6 +48,18 @@ Recurrent, attention and council remember how each attack ended. Recurrent and a
 
 Before a long run, compare random choices, the net without memory, and the net with memory. If memory adds nothing, look at the opponents first. An opponent who always reads the ground before it moves has no personal weakness. Half of the opponents in `BossSpar` therefore have a reflex: a short dash to their usual side, before they look. Then they need a new look. This is a guess about people. Only a playtest can confirm it.
 
+Some opponents must stand still, and some of those must strike back. Without them the nets aimed beside everybody, and standing still became safe. The checks for Mudbell and for the pack in the deepwood found that. For the main bosses, one practice player in six stops at some moment and stands still for 20 seconds to 4 minutes. `BossFair.Level` checks every level of every model against a player who always stands still, and against one who moves for four fights and then stops. It takes the blessings off, because The Hush hides a player who stands still on purpose.
+
+## Regular enemies and hidden bosses
+
+`tools/train_foes.sh WORKDIR` trains one dense net for each regular enemy, five seeds each. `tools/train_foes.sh WORKDIR bosses` does it for the bosses of the hidden dungeons. The best seed is measured on new players, against the same enemy without a net and the same players. It goes to `game/models/<enemy>/dense.json` only if its score is better by more than three standard errors and more than 3 %.
+
+`dense.json` is for the practice room. The story uses the fixed rule until a file is called `standard.json`, and that waits until Owen has played it. `QUEST_NETS=dense dotnet run -c Release --project checks` runs all rule checks with these nets in the place of the fixed rules. The first level of Mudbell, after 20 fights, is left out: standing still was safe from it.
+
+- Score: +1 for a hit, 0 for a miss, -2 for a shot that the player sends back.
+- `Wit.Heat` is how often a net takes a choice that looks a little worse. It is .04. At .12 most nets lost to the fixed rule.
+- `FoeSparring` and `BoutSpar` in `checks` are the practice players.
+
 ## Rules
 
 - A choice may change where, which or in what order. It may never shorten a warning or make two hits that cannot both be avoided.

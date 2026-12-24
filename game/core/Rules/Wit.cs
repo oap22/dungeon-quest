@@ -14,9 +14,12 @@ internal sealed class Wit
     internal const float Lead=26;
     /// <summary>How much longer a late strike holds its warning.</summary>
     internal const float Hold=.38f;
-    const float Heat=.12f;
-    /// <summary>A trained net for each kind that has one. The practice room and the trainer put others here.</summary>
-    internal static readonly Dictionary<string,Brain> Brains=new();
+    /// <summary>How often a trained net takes a choice that looks a little worse. The training tool measures other values.</summary>
+    internal static float Heat=.04f;
+    /// <summary>The nets that the story uses, by kind. A kind with null here follows the fixed rule, and the trainer uses that to compare.</summary>
+    internal static readonly System.Collections.Concurrent.ConcurrentDictionary<string,Brain> Brains=new();
+    /// <summary>The most trained level of game/models/(kind)/standard.json, or null for a kind that has no trained net.</summary>
+    static Brain Trained(string kind)=>Brains.GetOrAdd(kind,name=>BrainFile.Standard(name,Inputs,Outputs));
 
     internal sealed class Choice
     {
@@ -44,7 +47,7 @@ internal sealed class Wit
         open=new bool[Outputs];
         foreach(int output in outputs.Length==0?new[]{At,West,East,Late}:outputs)open[output]=true;
         // A picked net belongs to one kind. Without a name it is for everyone, as in the school.
-        brain=(world.Practice is {} fight && (fight.Kind==null || fight.Kind==kind)?fight.Brain:null) ?? Brains.GetValueOrDefault(kind);
+        brain=(world.Practice is {} fight && (fight.Kind==null || fight.Kind==kind)?fight.Brain:null) ?? Trained(kind);
         brain=brain?.Fresh();
         Curiosity=world.Practice?.Guesses==true?1:0;
     }
