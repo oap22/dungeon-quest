@@ -19,6 +19,7 @@ public partial class Room
                 Box((int)(p.X+bend),(int)p.Y,3,2,"745e48");Box((int)(p.X+bend),(int)p.Y-1,2,1,((int)(q/4)+(int)(clock*12))%5==0?"d8c49a":"a08662");
             }
         }
+        if(t.Drawn is {} line)HollowThread(line);
         if(!t.Alive){
             OldHollow(HollowTrial.Trunk,new Pose((int)(clock*2)%8),0,t.Tear,t.Loops,t.Needle,0,HollowTrial.BranchRest,0,beaten:true);
             return;
@@ -61,6 +62,43 @@ public partial class Room
             float a=i*MathF.Tau/30+clock*.8f;
             Box((int)(at.X+wide*MathF.Cos(a))-1,(int)(at.Y+1+deep*MathF.Sin(a)),2,1,(i+(int)(clock*8))%4==0?"fffbe0":"ffd25e");
         }
+    }
+    /// <summary>The thread under the floor. The two edges are the exact ground, and a ridge of earth runs from the hole to the wall before the root snaps up.</summary>
+    void HollowThread(HollowTrial.Thread line)
+    {
+        var way=line.To-line.From;
+        float far=way.Length(),heading=MathF.Atan2(way.Y,way.X);
+        way/=far;
+        var side=new V(-way.Y,way.X);
+        const float half=HollowTrial.ThreadHalf;
+        // The root is up: a taut line of wood that shakes, and then goes slack.
+        float age=-line.Time;
+        void Dot(V p,int wide,int high,string ink){if(p.Y>84 && p.Y<Arena.Bottom+2)Box((int)p.X,(int)p.Y,wide,high,ink);}
+        if(line.Up){
+            float fall=Math.Clamp(1-age/HollowTrial.ThreadUp,0,1),high=17*Math.Min(1,age*18)*fall;
+            for(float q=0;q<far;q+=9){var p=line.From+way*q;int n=(int)(q/9);float jump=age*(1.6f-age*2)*(18+n%4*7);Dot(p+side*((n%3-1)*8*(.5f+age*2))-new V(0,jump),n%3==0?3:2,2,n%2==0?"7a6650":"4a3c32");}
+            for(float q=0;q<far;q+=3)Dot(line.From+way*q+new V(-2,2),5,2,"16100f");
+            V Rope(float q){float bow=Math.Max(0,MathF.Sin(Math.Clamp(q/far,0,1)*MathF.PI));return line.From+way*q-new V(0,3+high*MathF.Sqrt(bow)+MathF.Sin(q*.09f+age*70)*2.2f*fall*bow);}
+            const int parts=10;
+            for(int i=0;i<parts;i++){
+                V a=Rope(far*i/parts),b=Rope(far*(i+1)/parts),m=Rope(far*(i+.5f)/parts);
+                Bone(3,false,new(a.X,a.Y,3.4f),new(m.X,m.Y,3.6f),new(b.X,b.Y,3.4f));
+                if(i>0)Bone(3,false,new(a.X,a.Y,2),new(a.X+side.X*7,a.Y+side.Y*7+3,1.2f),new(a.X+side.X*10,a.Y+side.Y*10+6,.6f));
+            }
+            return;
+        }
+        string edge=Warning(line.Progress);
+        // Earth lifts over the root, from the hole outward, and it has come all the way when the root comes up.
+        float run=far*Math.Min(1,.25f+line.Progress);
+        for(float q=4;q<run;q+=3){
+            var p=line.From+way*q+side*MathF.Sin(q*.11f)*1.5f;
+            int rise=2+(int)(3*line.Progress);
+            Dot(p+new V(-3,1),7,2,"16100f");Dot(p-new V(3,rise-1),6,rise,"745e48");Dot(p-new V(2,rise),4,1,((int)(q/3)+(int)(clock*14))%5==0?"f2dc98":"a08662");
+        }
+        // Grains run along it toward the hole, because it is being pulled.
+        for(int i=0;i<14;i++){float q=far-(clock*(60+90*line.Progress)+i*far/14)%far;Dot(line.From+way*q+side*((i%3-1)*7),3,1,"d8c49a");}
+        for(float q=0;q<far;q+=2)if((int)(q/2)%4!=3)foreach(int d in new[]{-1,1})Dot(line.From+way*q+side*half*d,2,1,edge);
+        for(int i=0;i<=14;i++){float a=heading+MathF.PI/2+MathF.PI*i/14;Dot(line.From+half*new V(MathF.Cos(a),MathF.Sin(a)),2,1,edge);}
     }
     /// <summary>The floor that the branch is about to rake. The two lines are its exact edges.</summary>
     void HollowStrip(HollowTrial.Strip band,bool now)

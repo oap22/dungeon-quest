@@ -85,7 +85,11 @@ A cut name works on all his hands at once. If the plain reach is cut in the firs
 
 ## Old Hollow
 
-Rules: `HollowTrial.cs` and `WoodenCopy.cs` in `game/chapters/02/Rules`. He chooses five things: his next turn, where each loop comes up, where the branch sweeps, where the splinters fall, and which side the copy aims at. A hit scores +1, a miss 0. Splinters turned with a shield score -2.
+Rules: `HollowTrial.cs` and `WoodenCopy.cs` in `game/chapters/02/Rules`. He chooses seven things: his next turn, where each loop comes up, where the branch sweeps, where the splinters fall, which side the copy aims at, whether he draws his thread, and how the thread lies. A hit scores +1, a miss 0. Splinters turned with a shield score -2.
+
+The thread: when every loop of a run has missed, he may pull it tight. The root then comes up along a line from the hole of the last loop, under the player who stepped away from it, to the wall. The line follows the player at first and stands still for the last .6 s. The warning is as long as for a loop. The line always covers the feet, but it can lie more to one side, so one way out is shorter. Letting it go scores 0. A thread that misses keeps the last stitch open for .7 s longer. There is one thread for each run, and none after a hit. The Cut Name can take it away as "Thread".
+
+`QUEST_BOSS=old-hollow QUEST_CLIMB="random;FILE" QUEST_CENSUS=1 dotnet run -c Release --project checks` plays real fights with one potion. It shows how many of them a net wins against ordinary and against skilled players, and how often each answer hurts. It works for every boss.
 
 ## Varkun
 

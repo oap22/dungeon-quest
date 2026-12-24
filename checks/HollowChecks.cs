@@ -203,7 +203,7 @@ static class HollowChecks
     /// <summary>A forbidden attack never begins, and the fight goes on without it.</summary>
     static void Forbidden()
     {
-        foreach(string name in new[]{"Loops","Sweep","Splinters","Copy"})foreach(int part in new[]{1,2,3}){
+        foreach(string name in new[]{"Loops","Sweep","Splinters","Copy","Thread"})foreach(int part in new[]{1,2,3}){
             var v=Crown("sword",false);
             var t=(HollowTrial)v.Challenge;
             t.Skip(part);
@@ -220,9 +220,71 @@ static class HollowChecks
             Require(!used.Contains(name) && used.Count>0,$"{name} is forbidden in part {part}, but it does "+string.Join(", ",used));
         }
     }
+    /// <summary>Always gives one answer to one question, and finds all others equally good.</summary>
+    sealed class Bent(int output):Brain
+    {
+        internal override float[] Guess(float[] seen,bool[] allowed){var guess=new float[allowed.Length];guess[output]=9;return guess;}
+    }
+    /// <summary>After a run of loops that all missed, the thread may be drawn once: along the step, with a full warning, on ground that stands still in time. Then the last stitch can be cut.</summary>
+    static void Pulls()
+    {
+        int first=HollowTrial.Plan.First(HollowTrial.HeadDraw),all=0,missed=0;
+        foreach(bool careless in new[]{false,true})foreach(bool late in new[]{false,true})foreach(int part in new[]{1,3})for(int answer=0;answer<2;answer++){
+            var v=Crown("sword",late);
+            var t=(HollowTrial)v.Challenge;
+            t.Skip(part);t.Mind.Brain=new Bent(first+answer);
+            HollowTrial.Thread last=null;
+            int drawn=0,runs=0;float age=0,open=0;bool hurt=false,sewing=false,slack=false,up=false;
+            Vector2 still=default;
+            for(int i=0;i<60*90 && t.Alive;i++){
+                float before=v.Hero.Hearts;
+                bool sews=t.Now==HollowTrial.Turn.Sew;
+                if(sews && !sewing){hurt=false;runs=0;}
+                sewing=sews;
+                // A careless one walks up and down, and is often hit.
+                var pad=careless?new Pad(new(MathF.Sin(i/40f)>0?1:-1,0)):Footwork.Careful(v,t);
+                v.Step(1f/60,pad.Move,false,guard:pad.Guard,aim:pad.Aim);
+                var now=t.Drawn;
+                if(now!=null && last==null){
+                    drawn++;runs++;age=0;up=false;
+                    Require(!hurt,"nobody who was hit in this run gets the thread");
+                    Require(runs==1,"one thread for each run");
+                    Require(now.Length>=(late || t.Part>1?1.25f:1.4f),$"the thread has a full warning, not {now.Length:F2} s");
+                }
+                bool struck=v.Hero.Hearts<before-.01f;
+                hurt|=struck;
+                v.Hero.ChangeHealth(9);
+                if(now!=null){
+                    age+=1/60f;
+                    Require(t.Stuck==null && t.Copy?.Threat==null && t.Chips.Count==0 && t.Band==null,"nothing else happens while the thread is drawn");
+                    if(now.Time is >0 and <=HollowTrial.ThreadSet-1/60f){
+                        if(still!=default)Require(now.To==still,"the marked ground stands still before the root comes up");
+                        else Require(now.Covers(v.Feet) || Vector2.Distance(v.Feet,now.From)<HollowTrial.ThreadHalf*2,"the thread lies under the feet when it stops, however it is aimed");
+                        still=now.To;
+                    }
+                    if(now.Up && !up){up=true;Require(age>=now.Length-.05f,"the root waits for the whole warning");slack=!struck;if(slack)missed++;}
+                }else still=default;
+                if(last!=null && now==null && t.Alive){Require(up,"the thread always comes up");Require(t.Stuck!=null,"after the thread the stitch can be cut");open=1/60f;}
+                else if(open>0){
+                    if(t.Stuck!=null)open+=1/60f;
+                    else{Require(open>=2.15f+(slack?HollowTrial.ThreadSlack:0),$"the stitch is open for {open:F2} s after a thread that "+(slack?"missed":"hit"));open=0;}
+                }
+                last=now;
+            }
+            if(!careless)Require(answer==1?drawn>0:drawn==0,$"part {part}: {drawn} threads for the answer {answer}");
+            all+=drawn;
+        }
+        Require(missed>0,"some threads miss");
+        // A save from before it had these answers keeps its lessons.
+        var old=Grudge.Fresh(HollowTrial.Plan.Cells-10);
+        old.Learn(2,3,1);old.Grow(HollowTrial.Plan.Cells);
+        Require(old.Valid(HollowTrial.Plan.Cells) && old.Shift(3)>0,"an older memory grows and keeps its lessons");
+        Console.WriteLine($"PASS {all} drawn threads, each after a run that missed, with a full warning, and then the stitch is open");
+    }
     internal static void Run()
     {
         Copies();
+        Pulls();
         Forbidden();
         foreach(bool late in new[]{false,true})foreach(string weapon in new[]{"rusty-sword","sword","axe","thornlash","sting"}){
             float total=0,longest=0,shortest=999,worst=0;
