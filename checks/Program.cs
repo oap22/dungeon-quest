@@ -35,7 +35,8 @@ switch(Environment.GetEnvironmentVariable("QUEST_ONLY")){
     case "varkun":VarkunChecks.Run();return;
 }
 if(Environment.GetEnvironmentVariable("QUEST_FOES") is string foes){
-    FoeSchool.Train(foes,Environment.GetEnvironmentVariable("QUEST_OUT") ?? "game/models");
+    string work=Environment.GetEnvironmentVariable("QUEST_OUT") ?? throw new ArgumentException("QUEST_OUT names a folder for the runs");
+    if(Environment.GetEnvironmentVariable("QUEST_PUBLISH") is {Length:>0} models)FoeSchool.Publish(foes,work,models);else FoeSchool.Train(foes,work);
     return;
 }
 if(Environment.GetEnvironmentVariable("QUEST_BELOW")=="yes"){BelowChecks.Run();return;}
