@@ -10,7 +10,9 @@ using System.Collections.Generic;
 /// </remarks>
 sealed class Clay
 {
-    readonly int width,height,left,top,side;
+    readonly int width,height,side;
+    int left,top;
+
     readonly Color[] paint;
     readonly float[] depth;
     readonly sbyte[] tone;
@@ -29,6 +31,8 @@ sealed class Clay
         paint=new Color[width*height];depth=new float[width*height];tone=new sbyte[width*height];
         Clear();
     }
+    /// <summary>Move the origin. A weapon that is modelled around its grip goes into a hand this way.</summary>
+    public void Shift(float x,float y){left+=(int)MathF.Round(x*Scale*side);top+=(int)MathF.Round(y*Scale);}
     void Clear()
     {
         Array.Fill(depth,-1);

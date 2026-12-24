@@ -11,6 +11,8 @@ internal sealed class Danger
     internal Vector2 At,To;
     /// <summary>Radius of a disc or a fan, half the width of a lane.</summary>
     internal float Size;
+    /// <summary>A disc or a fan can have a safe middle: nothing is hit nearer than this.</summary>
+    internal float Hollow;
     /// <summary>Middle and half opening of a fan.</summary>
     internal float Angle,Half;
     /// <summary>The whole warning, and what is left of it.</summary>
@@ -26,6 +28,7 @@ internal sealed class Danger
     internal bool Holds(Vector2 p,float margin=0)
     {
         var d=p-At;
+        if(Hollow>0 && d.Length()<Hollow-margin)return false;
         switch(Shape){
             case Form.Disc:return d.Length()<Size+margin;
             case Form.Fan:return d.Length()<Size+margin && (d.Length()<margin+1 || Math.Abs(MathF.IEEERemainder(MathF.Atan2(d.Y,d.X)-Angle,MathF.Tau))<Half+margin/Math.Max(12,d.Length()));
@@ -111,6 +114,8 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     internal override bool SignatureAllowed(Foe foe)=>foe.Life>0 && Hurtable;
     /// <summary>Something else to strike now, such as a thread or a claw. The practice players go there.</summary>
     internal virtual Vector2? Errand(Vector2 from)=>null;
+    /// <summary>A place where a tool of the traveller helps now. The prompt shows near it.</summary>
+    internal virtual Vector2? Handy=>null;
     /// <summary>False while a weapon would only glance off.</summary>
     internal virtual bool Hurtable=>true;
     /// <summary>The ground that a great body covers, as an ellipse. The traveller walks around it.</summary>

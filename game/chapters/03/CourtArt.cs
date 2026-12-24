@@ -46,14 +46,8 @@ public partial class Room
             }
         }
         Retainers(true);
-        if(t.Executioner){
-            bool strike=king.Attack>0,hurt=king.Flash>0;
-            if(strike)Ring(king.Enemy,78,"ff9f6a");
-            Form($"court{strike}{hurt}",58,108,g=>ThirdGuardians.Executioner(g,hurt,strike)).Show(frame,(int)king.Enemy.X,(int)king.Enemy.Y,26);
-        }else{
-            for(int i=0;i<t.Doubles;i++)Pharaoh(t.Shadow(i),true);
-            Pharaoh(king.Enemy,false);
-        }
+        for(int i=0;i<t.Doubles;i++)Pharaoh(t.Shadow(i),true);
+        Pharaoh(king.Enemy,false);
         Retainers(false);
         void Pharaoh(V p,bool shadow)
         {

@@ -76,6 +76,8 @@ public sealed class StreetRun
     /// <summary>The tide breathes out for four seconds, then in for four.</summary>
     internal static bool Exhales(float time) => time % (2 * BreathSeconds) < BreathSeconds;
     internal bool BreathOut => Exhales(pulse);
+    /// <summary>Seconds until the breath turns.</summary>
+    internal float BreathLeft => BreathSeconds - pulse % BreathSeconds;
     /// <summary>This swing began on the beat.</summary>
     internal bool OnBeat { get; private set; }
     internal bool HasLanded { get; private set; } = true;
