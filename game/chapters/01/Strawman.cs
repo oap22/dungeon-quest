@@ -57,7 +57,6 @@ static partial class Bestiary
         Hand(nx,ny,way,p.Wind>0||p.Hit>0?.42f:.26f,p.Wind>0||p.Hit>0?10:8);
         c.Tube(Coat,Bands,ax,ay,3.8f,ex2,ey2,3.5f,nx,ny,3);
         c.Ball(nx,ny,3.4f,2.4f,Straw,way+1.57f);
-        Horns(c,p,hx,hy-14);
     }
 }
 

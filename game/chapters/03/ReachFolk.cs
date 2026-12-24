@@ -46,7 +46,6 @@ static partial class Bestiary
         Claw(-1);
         for(int i=0;i<5;i++)c.Ball(-26+i*11+push*.3f,-1.6f-i%2,8,3.4f,Snow,0,i%2==0?null:Far);
         if(p.Hit>0)for(int i=0;i<12;i++)c.Dot(14+push+i*11%26,-4-i*7%20,2,2,i%2==0?"ffffff":"c6dcea");
-        Horns(c,p,10+push,y-7);
     }
     // It carries ice back to close the holes, because it is afraid of what is below.
     static void Mender(Clay c,Pose p)
@@ -86,7 +85,6 @@ static partial class Bestiary
         c.Tube("2c5c86 3a7098 4a86ac 5a98bc 6aa8c8",bx-4,by+4,1,bx,by-1,1.2f,bx+4,by+3,.8f);
         Arm(-1);
         if(p.Hit>0)for(int i=0;i<10;i++)c.Spike(Ice,bx-8+i*3,-2,-2.2f+i*.17f,5+i%3*3,2.6f,3);
-        Horns(c,p,hx2,hy2-10);
     }
     // The town says: it's only the light.
     static void OnlyTheLight(Clay c,Pose p)
@@ -110,6 +108,5 @@ static partial class Bestiary
         c.Ball(0,y+1,2.6f*big,3*big,"a6ecf4 e2fcff ffffff ffffff ffffff");
         if(p.Wind+p.Hit>0){c.Dot(-2,y-1,1,2,"1e4a78");c.Dot(2,y-1,1,2,"1e4a78");c.Dot(-1,y+3,3,p.Hit>0?3:1,"1e4a78");}
         if(p.Hit>0)for(int i=0;i<9;i++)c.Spike(Ice,-14+i*3.5f,-3,-2.3f+i*.18f,6+i%3*3,2.8f,3);
-        Horns(c,p,0,y-12);
     }
 }

@@ -8,7 +8,10 @@ static partial class Bestiary
     static partial void Road()
     {
         Add("Brineclaw",84,60,17,Crab);
-        Add("Sailor",92,80,13,(c,p)=>Guard(c,p,new("241f38 38324f 565070 827c96 b9b4bf",Teal,1,0,Fell),(x,y)=>{
+        Add("Sailor",96,84,13,(c,p)=>MadSailor(c,p,0));
+        Add("Sailor Harpoon",104,96,13,(c,p)=>MadSailor(c,p,1));
+        Add("Sailor Net",96,84,13,(c,p)=>MadSailor(c,p,2));
+        Add("Drowned Deckhand",92,80,13,(c,p)=>Guard(c,p,new("241f38 38324f 565070 827c96 b9b4bf",Teal,1,0,Fell),(x,y)=>{
             c.Ball(x,y,6.5f,7,Skin);
             c.Dot(x-1,y-1,3,3,"170e1b");c.Dot(x+4,y-1,3,3,"170e1b");c.Dot(x,y,2,1,p.Wind>0?"fff757":"ff9951");c.Dot(x+5,y,2,1,p.Wind>0?"fff757":"ff9951");c.Dot(x+3,y+2,1,1,"3e3348");
             for(int i=0;i<4;i++)c.Dot(x+i*2,y+4,1,2,"efe6c8");
@@ -170,7 +173,7 @@ public partial class Room
             if(m.Plunge && m.Warning is >0 and <.19f){wind=0;hit=1;}
             else if(m.Recovery>rest-.26f)hit=(m.Recovery-rest+.26f)/.26f;
             int lift=!m.Airborne?0:hit>0?m.Warning>0?8:1:m.Recovery>rest-.6f?8:m.Type==K.Drake?18:20;
-            string name=m.Type switch{K.Bat=>"Ice Bat",K.Knight=>"Frost Guard",_=>m.Type.ToString()};
+            string name=m.Type switch{K.Bat=>"Ice Bat",K.Knight=>"Frost Guard",K.Sailor=>(Array.IndexOf(patrol.Pack,m)%3) switch{1=>"Sailor Harpoon",2=>"Sailor Net",_=>"Sailor"},_=>m.Type.ToString()};
             var pose=Pose.At(clock+m.Body.Enemy.X*.01f,wind,hit);
             Sorted(m.Body.Enemy.Y,()=>Beast(name,m.Body,pose,side,lift));
         }

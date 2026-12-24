@@ -38,7 +38,6 @@ static partial class Bestiary
         c.Plate(flesh,1,lean-3,neck-2,lean+8,neck-2,lean+8,neck+2,lean-3,neck+2);
         string eye=p.Wind>0?"fffbd2":p.Rank==0?"ffd35c":"ff7a90";
         c.Dot(lean,neck-1,2,2,eye);c.Dot(lean+5,neck-1,2,2,eye);
-        Horns(c,p,lean+1,neck-8);
         Arm(-1);
     }
     static int DarkWrap(float u,float v)=>Wrap(u,v)-1;
@@ -71,7 +70,6 @@ static partial class Bestiary
             if(p.Wind>0)c.Dot(x,y-14,1,2,"fffbd2");else c.Dot(x,y-11,1,2+p.Frame%4,"ffe6ae");
         }
         for(int k=2;k>=0;k--)Arm(-1,k);
-        Horns(c,p,lean+1,y-20);
         if(p.Hit>0)for(int i=0;i<14;i++)c.Dot(lean+6+i*13%28,y+4+i*7%26,2,1,i%2==0?"f0c878":"b98548");
     }
 }

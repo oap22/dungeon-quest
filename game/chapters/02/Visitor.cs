@@ -40,7 +40,6 @@ static partial class Bestiary
         c.Spike(Carved,x+u*3,y+v*3,a,20,4,3);
         c.Tube(Limb,x+u*3-v*3.4f,y+v*3+u*3.4f,1.2f,x+u*3+v*3.4f,y+v*3-u*3.4f,1.2f);
         Pegged(c,2.3f,false,sx,sy,(sx+x)/2-2*(1-p.Hit),(sy+y)/2+1.5f,x,y);
-        Horns(c,p,hx,hy-7);
     }
     static int Slats(float u,float v)=>(int)MathF.Floor(u*.45f+v*.12f+90)%3==0?-1:0;
 }

@@ -63,7 +63,6 @@ static partial class Bestiary
         (float,float,int)[] eyes={(1,-3,2),(5,-2,3),(10,-1,2)};
         foreach(var (u,v,s) in eyes){c.Dot(hx+u-1,hy+v-1,s+2,s+1,"1c0f16");c.Dot(hx+u,hy+v,s,s==3?2:1,eye);}
         c.Dot(hx+17,hy-1,2,2,"1c0f16");
-        Horns(c,p,hx-1,hy-8);
     }
 
     // Someone asleep on a bed of moss. The moss does the walking. The chest only breathes out.
@@ -95,7 +94,6 @@ static partial class Bestiary
         c.Dot(25,-8+sink,p.Hit>0||p.Wind>0?3:2,p.Hit>0||p.Wind>0?2:1,"2a161a");
         (float,float)[] caps={(33,-3),(-21,-1.5f),(-16,-2)};
         foreach(var (u,v) in caps){c.Dot(u,v-2,1,3,"f0dcb8");c.Ball(u,v-3,3,2,Blood,0,null,.3f);}
-        Horns(c,p,24,-19);
         // Dust. It never goes back in.
         int puffs=p.Hit>0?16:p.Wind>0?5:3;
         for(int i=0;i<puffs;i++){
@@ -137,7 +135,6 @@ static partial class Bestiary
             c.Dot(mx+u,my-edge,2,2,"fff0cc");c.Dot(mx+u,my-edge+2,1,1+(int)(p.Wind+p.Hit),"fff0cc");
             if(i%2==0)c.Dot(mx+u+1,my+edge-2,1,2,"e9cf9e");
         }
-        Horns(c,p,lean,top-1);
     }
 
     // A hunter who stood still for hours. Nobody ever put a face on the ground.
@@ -184,7 +181,6 @@ static partial class Bestiary
         if(away)Draw();
         c.Ball(hx,hy,6.8f,8.6f,Carved,cos*.1f,Turned);
         if(!away){Bow();Draw();}
-        Horns(c,p,hx,hy-7);
     }
 }
 

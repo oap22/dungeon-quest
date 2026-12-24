@@ -29,7 +29,6 @@ static partial class Bestiary
         c.Tube(flesh,Ripples,ax,ay,4.8f,ex,ey,4.2f,hx,hy,3.2f);
         c.Ball(-13,-2,8,3,wave,.1f);c.Ball(11+3*p.Hit,-1.5f,10+4*p.Hit,3,wave,-.1f);
         for(int i=0;i<5;i++)c.Dot(-20+i*9+s,-4-i%2*2,4,1,"e4fbff");
-        Horns(c,p,lean+1,neck-11);
     }
     // The sea is gone, so it swims in the fog.
     static void FogEel(Clay c,Pose p)
@@ -51,7 +50,6 @@ static partial class Bestiary
         if(p.Wind>0)c.Dot(hx+3,hy-3,1,1,"fffbe0");
         for(int i=0;i<3;i++)c.Line(hx-6-i*3,hy-1+i*3,hx-5-i*3,hy+3+i*3,"0f1830");
         for(int i=0;i<5;i++)c.Ball(-32+i*15+s*(i%2*2-1),-2.5f-i%2,10,4.2f,fog,0,i%2==0?null:Far);
-        Horns(c,p,hx-1,hy-5);
     }
     // She sings to the deep, not to you.
     static void Siren(Clay c,Pose p)
@@ -92,6 +90,65 @@ static partial class Bestiary
             float a=k*.22f,r=9+i*6+(p.Frame%4);
             c.Dot(lean+4+MathF.Cos(a)*r,y+4+MathF.Sin(a)*r,1,1,p.Wind+p.Hit>0?"fff757":"c5f3ec");
         }
-        Horns(c,p,lean+1,y-8);
+    }
+}
+
+// They counted the breaths of the sea for too long. Now they laugh.
+static partial class Bestiary
+{
+    static void MadSailor(Clay c,Pose p,int job)
+    {
+        const string face="6a3f38 a06a54 d09a78 f0c8a0 ffe8c8",beard="4a2a1c 7a4628 b0703a dca058 f8d498";
+        string shirt=job==0?"3a4258 6a7890 c8d4d8 ecf2ee ffffff":job==1?"4a1a28 7a2a34 b04a44 d87a5c f8b888":"24384a 3a5a6e 5a8496 88b0b8 c4dcd8";
+        string slops=job==0?"241f38 38324f 565070 827c96 b9b4bf":"2a2430 463c48 6a5c62 94867e c0b49c";
+        // Nothing about the way it stands is steady.
+        var q=p.Frame<8?new Pose((p.Frame*3+job*2)%8,p.Rank):p;
+        Guard(c,q,new(slops,shirt,1,job,(u,v)=>(int)MathF.Floor(u*9+20)%2==0?-2:0),(x,y)=>{
+            x+=q.Step*1.2f;
+            c.Ball(x,y,6.8f,7.2f,face,.08f*q.Step);
+            if(job==1)c.Ball(x+1,y+6,6,4.4f,beard,0,Fell);
+            // Eyes that never close, and a grin that is too wide.
+            for(int i=0;i<2;i++){
+                float e=x-.4f+i*5.4f;int big=i==job%2?4:3;
+                c.Ball(e,y-1.6f,big*.72f,big*.76f,"9aa0a4 d0d4d0 f4f4ec ffffff ffffff");
+                c.Dot(e+(p.Wind>0?.6f:-.4f+q.Step*.5f),y-2,1,p.Wind>0?2:1,p.Wind>0?"c81e1e":"1a1018");
+            }
+            float grin=p.Wind+p.Hit>0?4:3;
+            c.Dot(x-3,y+2,10,(int)grin,"3a0f18");
+            for(int i=0;i<5;i++)c.Dot(x-2+i*2,y+2,1,1+(i+job)%2,"fff6e0");
+            c.Dot(x-4,y+1,1,2,"6a3f38");c.Dot(x+7,y+1,1,2,"6a3f38");
+            if(job==0){c.Ball(x-.5f,y-5,7.4f,4.4f,Blood,0,null,.35f);c.Tube(Blood,x-7,y-4.4f,1.3f,x+7,y-5,1.3f);c.Plate(Blood,2,x-6,y-5,x-14,y-3+q.Step*2,x-12,y+1+q.Step,x-6,y-2);}
+            else if(job==1){c.Ball(x,y-5.5f,7.6f,4.4f,"1a2438 2c3c58 445a7c 6a86a4 a4bccc",0,null,.3f);c.Tube("1a2438 2c3c58 445a7c 6a86a4 a4bccc",x-7,y-4.6f,1.5f,x+9,y-4.4f,1.3f);}
+            else for(int i=0;i<6;i++)c.Spike(beard,x-6+i*2.2f,y-5,-2.3f+i*.32f+q.Step*.06f,7+i%2*3,3,2+i%2);
+        },(x,y)=>{
+            if(job==2){
+                // The net. It has caught shoes before.
+                float open=p.Hit>0?1:.35f+.3f*p.Wind;
+                for(int i=0;i<=5;i++){
+                    float a=.2f+i*.5f*open+(1-open)*1.1f;
+                    float u=x+MathF.Cos(a)*22*Math.Max(open,.7f),v=y+MathF.Sin(a)*19;
+                    c.Line(x,y,u,v,"d8c8a0");
+                    for(int k=1;k<4;k++){
+                        float b=a+.5f*open,t=k/3.6f;
+                        if(i<5)c.Line(x+(u-x)*t,y+(v-y)*t,x+MathF.Cos(b)*22*Math.Max(open,.7f)*t,y+MathF.Sin(b)*19*t,"a89868");
+                    }
+                    c.Ball(u,v,1.6f,1.6f,Rust);
+                }
+            }else if(job==0)c.Tube(Steel,null,x+1,y,1.4f,x+4,y+5,1.5f,x+8,y+5,1.4f,x+9,y+1,1);
+        },(x,y,a)=>{
+            float u=MathF.Cos(a),v=MathF.Sin(a);
+            if(job==1){
+                c.Tube(Wood,Grain,x-u*13,y-v*13,1.5f,x+u*20,y+v*20,1.5f);
+                c.Spike(Steel,x+u*19,y+v*19,a,11,5.5f);
+                for(int d=-1;d<=1;d+=2)c.Spike(Steel,x+u*22,y+v*22,a+d*2.5f,7,2.6f);
+                c.Tube("7a6a48 a89868 d8c8a0 f0e4c0 fff8e0",null,x-u*12,y-v*12,.8f,x-u*14-4,y-v*14+9,.8f,x-u*10-8,y-v*10+15,.7f);
+            }else if(job==2){
+                c.Tube(Wood,x-u*3,y-v*3,1.5f,x+u*11,y+v*11,1.5f);
+                c.Tube(Steel,null,x+u*11,y+v*11,1.5f,x+u*17,y+v*17,1.4f,x+u*18-v*5,y+v*18+u*5,1.3f,x+u*13-v*7,y+v*13+u*7,.8f);
+            }else{
+                c.Plate(Steel,3,x+u*3-v*2,y+v*3+u*2,x+u*13-v*4,y+v*13+u*4,x+u*25+v*2,y+v*25-u*2,x+u*14+v*3,y+v*14-u*3,x+u*3+v*2,y+v*3-u*2);
+                c.Ball(x+u*3,y+v*3,3.2f,3.2f,Brass);
+            }
+        });
     }
 }

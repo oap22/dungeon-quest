@@ -15,9 +15,11 @@ static partial class Bestiary
         Add("Thornling",84,76,14,(c,p)=>Root(c,p,false));
         Add("Bloom",84,76,14,(c,p)=>Root(c,p,true));
         Add("Toadstool",80,76,15,Cap);
-        Add("Slime",80,64,19,Slime);
-        Add("Bat",96,76,12,(c,p)=>Bat(c,p,"2b1932 4b2745 754058 a95f6c e29a8d","341c33 5b2c4a 8c4358 bd6864 eda184","ffd35c"));
-        Add("Beetle",92,72,18,Beetle);
+        Add("Slime",92,68,19,Galaxy);
+        Add("Ember Slime",80,64,19,Slime);
+        Add("Bat",96,92,8,StarEye,42);
+        Add("Beetle",88,72,14,HollowStar);
+        Add("Cave Beetle",92,72,18,Beetle);
         Add("Knight",92,84,14,(c,p)=>Guard(c,p,new(Leafy,Steel,1.12f,1),(x,y)=>{
             c.Ball(x,y,7.5f,8,Steel);
             c.Plate(Brass,2,x-1,y-9,x+3,y-9,x+4,y+7,x,y+7);
