@@ -9,10 +9,11 @@ public partial class Room
     void SanctuaryStone(bool sea,bool sand)
     {
         var room=visit.Chamber;
-        string state=room.Name+(sand && visit.DoorOpen);
+        bool open=sea?false:sand?visit.DoorOpen:visit.LakeClear;
+        string state=room.Name+open;
         if(thirdHall!=state){
             thirdHall=state;
-            thirdMasonry=new ThirdHall(room,sea,sand,visit.DoorOpen).Paint(visit.Current);
+            thirdMasonry=new ThirdHall(room,sea,sand,open).Paint(visit.Current);
         }
         // Door bars and locks are dynamic and already rendered by DrawHall.
         void Copy(int x,int y,int right,int bottom)=>frame.BlitRect(thirdMasonry,new(x,y,right-x,bottom-y),new(x,y));
@@ -82,6 +83,7 @@ internal sealed partial class ThirdHall:ThirdForm
         Edges();
         if(sea)Pews();
         if(sand)Names();
+        if(!sea && !sand)FloorWindow();
         Light();
         Frames(doors);
         return sheet;

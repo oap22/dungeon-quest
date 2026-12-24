@@ -8,11 +8,13 @@ public partial class FracturedLands : BeyondTheRiver
     internal Vector2I[] Glints=Array.Empty<Vector2I>();
     /// <summary>The Flooded Quarter with the sea in its street.</summary>
     internal Image Risen;
+    internal bool[] Ice;
     internal override Image Terrain(Visit visit,Image tree,Image meadow)
     {
         var land=new ThirdLandscape(visit.Progress.Area,visit.Current,!visit.SeaStill,visit.DoorOpen);
         var image=land.Paint();
         Glints=land.Glints.ToArray();
+        Ice=land.Ice;
         Risen?.Dispose();Risen=land.Risen;
         return image;
     }
@@ -157,6 +159,9 @@ internal sealed partial class ThirdLandscape
         Landmarks();
         if(sand)Older();
         if(area=="sunhaven")Bricked();
+        if(area=="greyhold")NoDoor();
+        if(area=="frostroad")Put(300,206,30,60,Signpost,9);
+        if(area=="whitewood")Put(560,206,30,46,Fox,24);
         if(dry && area=="undertow")Arms();
         props.Sort((a,b)=>a.Y.CompareTo(b.Y));
         foreach(var prop in props)prop.Draw();
