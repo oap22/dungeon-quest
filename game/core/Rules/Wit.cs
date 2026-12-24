@@ -18,7 +18,7 @@ internal sealed class Wit
     internal static float Heat=.04f;
     /// <summary>The nets that the story uses, by kind. A kind with null here follows the fixed rule, and the trainer uses that to compare.</summary>
     internal static readonly System.Collections.Concurrent.ConcurrentDictionary<string,Brain> Brains=new();
-    /// <summary>The strongest level of game/models/(kind)/standard.json, or null for a kind that has no trained net.</summary>
+    /// <summary>The most trained level of game/models/(kind)/standard.json, or null for a kind that has no trained net.</summary>
     static Brain Trained(string kind)=>Brains.GetOrAdd(kind,name=>BrainFile.Standard(name,Inputs,Outputs));
 
     internal sealed class Choice

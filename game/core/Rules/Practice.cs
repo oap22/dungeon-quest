@@ -90,7 +90,7 @@ internal static class PracticeRoom
     {
         foreach(string kind in kinds)Learners.Add(kind,new(kind,Wit.Inputs,Wit.Outputs,1,BrainFile.Stored(kind)?.About ?? "This foe has no trained net. Your habits decide."));
     }
-    static PracticeRoom()=>Teach("Strawman","Neighbour","Plough Horse","Mower");
+    static PracticeRoom()=>Teach("Strawman","Neighbour","Plough Horse","Mower","Mudbell");
     /// <summary>The net that decides in this fight: that of its leader, or of the first foe that has one.
     /// An old fight can hold a foe with the name of a new one and no net.</summary>
     internal static Learner In(Visit v,string leader="")=>v.Hero.Fight.Foes.Select(v.Hero.Fight.Kind).Prepend(leader)

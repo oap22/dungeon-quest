@@ -28,7 +28,7 @@ Put a file at `game/models/<enemy>/<model>.json`. The menu finds it at the next 
 - `Enemy`, `Inputs` and `Outputs` must match the learner, or the menu does not offer the file.
 - `Weights` are little-endian 32-bit floats in base64.
 - `Kind` names an entry in `Brain.Kinds` in [Brain.cs](../game/core/Rules/Brain.cs). A new kind of net is one class and one line there.
-- If every level has `HitsPerMinute`, the menu sorts the levels by it. Measure them all against the same new simulated players.
+- The menu sorts the levels by `Fights`, and by `HitsPerMinute` where those are equal. The story uses the last one. Measure them all against the same new simulated players.
 - Keep machine names and paths out of the file. The repo is public.
 
 The rule checks load each file in `game/models`. The habit profile and the lessons work on top of any net, and the menu can turn them off.
