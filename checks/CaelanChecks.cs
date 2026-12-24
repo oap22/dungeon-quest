@@ -48,6 +48,28 @@ static class CaelanChecks
             }
         }
     }
+    /// <summary>A strip that is aimed at the feet reaches someone who stands with their back to a wall.</summary>
+    static void Walls()
+    {
+        foreach(var at in new Vector2[]{new(240,278),new(200,278),new(-16,170),new(496,170),new(240,40)}){
+            var v=Door("sword",true);
+            var t=(DinnerTrial)v.Challenge;
+            t.Skip(2);
+            int aimed=0;
+            for(int i=0;i<60*60;i++){
+                if(v.Line!=""){v.Step(1f/60,default,true);continue;}
+                // A push would move them from the wall.
+                v.Hero.EnterEncounter(v.Hero.Fight,at,6);
+                var one=t.Stroke;
+                bool falls=one is {Down:false,Long:>0} && (one.Lead==null || one.Lead.Pick==0);
+                v.Step(1f/60,default,false);v.Hero.ChangeHealth(9);
+                if(!falls || !one.Down || SetTables.Between(one.From,at))continue;
+                aimed++;
+                Require(one.Covers(at),$"a strip from {one.From} stops short of {at}");
+            }
+            Require(aimed>0,"no strip was aimed at "+at);
+        }
+    }
     /// <summary>A blade that goes through a plate brings him, once for each plate.</summary>
     static void Noise()
     {
@@ -87,6 +109,7 @@ static class CaelanChecks
     {
         Kneels();
         Tables();
+        Walls();
         Noise();
         Falls();
         Fair.Run();
