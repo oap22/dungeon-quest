@@ -41,7 +41,9 @@ internal sealed class Galaxy(float x,float y,float life,bool small=false):PeakFi
     internal override float Follows=>.3f;
     internal override int Rank=>Small?1:0;
     /// <summary>How far out the planets go. They rest close to the body.</summary>
-    internal float Orbit=>Warning?15+7*Ready:Striking?22+(Small?18:30)*MathF.Sin(MathF.PI*Swept):15;
+    internal float Orbit=>Warning?15+7*Ready:Striking?22+(Reach-Size-26)*MathF.Sin(MathF.PI*Swept):15;
+    /// <summary>The farthest ground that a planet can touch.</summary>
+    internal float Reach=>Small?53:65;
     internal Vector2 Planet(int i)
     {
         float a=Turn+i*MathF.Tau/Planets;
@@ -62,6 +64,7 @@ internal sealed class Galaxy(float x,float y,float life,bool small=false):PeakFi
     // Step in between them, or stay outside. A planet that comes closer is the danger.
     internal override bool Threatens(Vector2 spot)
     {
+        if(Warning)return Ready>=Follows && Vector2.Distance(spot,Body.Enemy)<Reach+3;
         if(!Striking)return false;
         for(int i=0;i<Planets;i++){
             float a=Turn+i*MathF.Tau/Planets;

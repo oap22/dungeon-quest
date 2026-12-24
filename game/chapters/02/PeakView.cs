@@ -48,7 +48,7 @@ public partial class Room
         for(int i=0;i<slime.Planets;i++)if(slime.Planet(i).Y<slime.Body.Enemy.Y)Planet(i);
         // Thin marks show how far the planets will swing, and which way.
         if(slime.Warning){
-            float r=slime.Small?40:52;
+            float r=slime.Reach-3;
             for(int i=0;i<60;i++){
                 if(((i*slime.Spin-(int)(clock*26))%10+10)%10>5)continue;
                 float a=i*MathF.Tau/60;

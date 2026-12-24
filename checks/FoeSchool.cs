@@ -69,6 +69,15 @@ static class FoeSchool
         ["Spitter"]=p=>Hall("grove/9",p),
         ["Strawman"]=p=>Road(1660,p),["Neighbour"]=p=>Road(2290,p),["Plough Horse"]=p=>Road(1345,p),["Mower"]=p=>Road(1010,p)
     };
+    static FoeSchool()
+    {
+        // The three jobs of the Mad Sailors share one net. The others fight alone.
+        Rooms["Mad Sailor"]=p=>HordeChecks.Yard(p,new MadSailor(200,95,2.5f,MadSailor.Part.Cutlass),new MadSailor(240,80,2.5f,MadSailor.Part.Hook),new MadSailor(290,95,2.5f,MadSailor.Part.Net)).Visit;
+        foreach(var (name,make) in HordeChecks.Kinds)if(!name.StartsWith("Mad Sailor") && make().Choices.Length>1)Rooms[name]=p=>HordeChecks.Yard(p,make()).Visit;
+        // One of these falls too fast to teach anything, so they come in a group.
+        Rooms["Scarab"]=p=>HordeChecks.Yard(p,new Scraper(200,95,1),new Scraper(240,80,1),new Scraper(290,95,1)).Visit;
+        Rooms["Hollow Star"]=p=>HordeChecks.Yard(p,new HollowStar(200,95,3),new HollowStar(290,95,3)).Visit;
+    }
     static readonly ConcurrentDictionary<string,string> saves=new();
     static Visit Hall(string area,PracticeFight practice)
     {
@@ -83,8 +92,8 @@ static class FoeSchool
         v.Practice=practice;v.EnterRiver();
         return v;
     }
-    static Func<Vector2,bool> Threat(Visit v)=>v.Challenge is RiverTrial {Pack:{} pack}?pack.Threatens:v.Folk!=null?v.Folk.Threatens:_=>false;
-    static IEnumerable<(string Kind,Wit Wit)> Wits(Visit v)=>v.Challenge is RiverTrial {Pack:{} pack}?pack.Pack.Select(w=>(w.Kind,w.Wit)):
+    static Func<Vector2,bool> Threat(Visit v)=>HordeChecks.Yards.TryGetValue(v,out var horde)?horde.Threatens:v.Challenge is RiverTrial {Pack:{} pack}?pack.Threatens:v.Folk!=null?v.Folk.Threatens:_=>false;
+    static IEnumerable<(string Kind,Wit Wit)> Wits(Visit v)=>HordeChecks.Yards.TryGetValue(v,out var horde)?horde.Pack.Where(f=>f.Wit!=null).Select(f=>(f.Kind,f.Wit)):v.Challenge is RiverTrial {Pack:{} pack}?pack.Pack.Select(w=>(w.Kind,w.Wit)):
         v.Folk?.Band.Where(r=>r.Wit!=null).Select(r=>(r.Kind,r.Wit)) ?? Array.Empty<(string,Wit)>();
 
     /// <summary>One simulated player meets one kind for a while. The foes come back, so that the player shows its habits.</summary>

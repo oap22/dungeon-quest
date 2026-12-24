@@ -31,9 +31,9 @@ public partial class Room
                 float pull=siren.Striking?1-(siren.Swept*3%1):1;
                 for(int ring=0;ring<4;ring++){
                     float r=(ring+pull)/4*Songstress.Hears;
-                    for(int i=0;i<72;i++)if(i%6<4){
-                        float a=i*MathF.Tau/72;
-                        Ink(siren.Body.Enemy+new V(MathF.Cos(a)*r,MathF.Sin(a)*r),Canvas.Ink(siren.Shielded?"8ea7b8":"b9a3f2"),(siren.Striking?.75f:.45f*siren.Ready)*(1-r/Songstress.Hears*.5f));
+                    for(int i=0;i<540;i++)if(i%30<20){
+                        float a=i*MathF.Tau/540;
+                        for(int k=0;k<2;k++)Ink(siren.Body.Enemy+new V(MathF.Cos(a)*(r-k),MathF.Sin(a)*(r-k)),Canvas.Ink(siren.Shielded?"8ea7b8":"b9a3f2"),(siren.Striking?.85f:.7f*siren.Ready)*(1-r/Songstress.Hears*.5f));
                     }
                 }
                 break;
@@ -76,6 +76,13 @@ public partial class Room
         switch(one){
             case FogSwimmer {Hidden:true}:Ripple(x,y,true);drawn=true;break;
             case Tunneler {Hidden:true} or UnderIce {Hidden:true}:drawn=true;break;
+            case Doorway {Unfolding:true} tall:
+                // A door that nobody saw before. It is too tall and too thin.
+                drawn=true;
+                int high=(int)(96*Math.Clamp(tall.Awake*4+.3f,0,1));
+                Box(x-13,y-high-3,26,high+3,"3a2026");Box(x-11,y-high,22,high,"0b070d");Box(x-13,y-high-3,26,1,"8f5a4a");
+                if(tall.Awake>=0)frame.BlendRect(Model(tall.Art,HordePose(tall),way).Body,new(0,0,Bestiary.All[tall.Art].Width,Bestiary.All[tall.Art].Height),new(x-Bestiary.All[tall.Art].Width/2+way*9,y-Bestiary.All[tall.Art].Foot));
+                break;
             case GreatScraper big:
                 drawn=true;
                 var ball=big.Striking?big.Rolls:big.Body.Enemy+big.Aim*32;
@@ -89,6 +96,7 @@ public partial class Room
                 drawn=true;
                 Beast(troll.Art,troll.Body,HordePose(troll),way);
                 float fly=troll.Striking?1:Math.Max(0,(troll.Ready-.6f)/.4f);
+                if(fly<=0)break;
                 var at=V.Lerp(troll.Body.Enemy-new V(0,62),troll.Target-new V(0,8),fly)-new V(0,MathF.Sin(fly*MathF.PI)*34);
                 int u=(int)at.X-cx,v=(int)at.Y-cy;
                 Box(u-9,v-9,18,17,"24507e");Box(u-8,v-8,16,15,"6fa8cf");Box(u-8,v-8,16,4,"dff7ff");Box(u-6,v-3,3,8,"a9d8ec");

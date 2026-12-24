@@ -112,7 +112,7 @@ internal sealed class FogSwimmer(float x,float y,float life):Fiend("Eel",x,y,lif
         else Walk(new(-Aim.Y,Aim.X),58,dt);
     }
     internal override void Lunge(float dt)=>Walk(Aim,150/Blow.Strike,dt);
-    internal override bool Covers(Vector2 spot,float spare=0)=>spare>0?base.Covers(spot,spare):Vector2.Distance(spot,Body.Enemy)<21;
+    internal override bool Covers(Vector2 spot,float spare=0)=>base.Covers(spot,spare) && (spare>0 || Vector2.Distance(spot,Body.Enemy)<21);
 }
 
 /// <summary>She sings to the deep. The voice is one that the town forgot. A shield stops it.</summary>
@@ -208,7 +208,7 @@ internal sealed class GreatScraper(float x,float y,float life):Fiend("Great Scar
     }
     /// <summary>Where the ball is now.</summary>
     internal Vector2 Rolls=>Body.Enemy+Aim*(32+(Cover.Far-32)*(Striking?Swept:0));
-    internal override bool Covers(Vector2 spot,float spare=0)=>spare>0?base.Covers(spot,spare):Vector2.Distance(spot,Rolls)<Ball+4;
+    internal override bool Covers(Vector2 spot,float spare=0)=>base.Covers(spot,spare) && (spare>0 || Vector2.Distance(spot,Rolls)<Ball+4);
 }
 
 /// <summary>It stands frozen while you look at it. The ice creaks each time it moves.</summary>
@@ -221,6 +221,8 @@ internal sealed class Statue(float x,float y,float life):Fiend("Frost Guard",x,y
             return Vector2.Dot(new(MathF.Cos(a),MathF.Sin(a)),-Encounter.Unit(Gap))>.4f && Gap.Length()<190;
         }
     }
+    // It has one plan: your back.
+    internal override int[] Choices=>Array.Empty<int>();
     internal override Timing Blow=>new(1,.16f,.9f);
     internal override Ground Cover=>new(global::Cover.Arc,50,.95f);
     internal override bool Still=>Watched;
@@ -243,7 +245,7 @@ internal sealed class Tunneler(float x,float y,float life):Fiend("Burrower",x,y,
         if(far<66)Walk(-Aim,62,dt);else if(far>140)Approach(62,dt);else Walk(new(Aim.Y,-Aim.X),40,dt);
     }
     internal override void Lunge(float dt)=>Walk(Aim,Run/Blow.Strike,dt);
-    internal override bool Covers(Vector2 spot,float spare=0)=>spare>0?base.Covers(spot,spare):Vector2.Distance(spot,Body.Enemy)<24;
+    internal override bool Covers(Vector2 spot,float spare=0)=>base.Covers(spot,spare) && (spare>0 || Vector2.Distance(spot,Body.Enemy)<24);
 }
 
 /// <summary>It carries ice back to close the holes, because it is afraid of what is below.</summary>

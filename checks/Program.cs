@@ -35,6 +35,7 @@ CampaignSaveChecks.Run();
 SecretChecks.Run();
 WealdChecks.Run();
 WitChecks.Run();
+HordeChecks.Run();
 MillChecks.Run();
 MillRoadChecks.Run();
 AldrenChecks.Run();
