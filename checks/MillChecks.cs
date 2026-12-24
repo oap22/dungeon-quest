@@ -32,7 +32,7 @@ static class MillChecks
         North();
         MillProof.Fight(visit);
         North();
-        MillProof.Stag(visit);
+        MillProof.Aldren(visit);
         Console.WriteLine($"PASS mill combat, death, chart, gates and reload with {visit.Hero.Hearts} hearts");
     }
 }

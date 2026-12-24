@@ -184,7 +184,7 @@ public partial class Room
         int top=visit.InShop && visit.Map!=Visit.Place.Store?Foot(265)-h:Foot(259)-h;
         // Go to the upper edge when that hides less of the two people talking.
         if(!visit.InShop && !visit.Unfolded && !visit.ShowDrawing && visit.Scene!=Visit.Beat.Arrival){
-            float feet=visit.Map==Visit.Place.Mill?visit.Shrine?.Stag.Enemy.Y??0:visit.Feet.Y-cy;
+            float feet=visit.Map==Visit.Place.Mill?visit.Shrine!=null?Sanctuary.Body.Y:0:visit.Feet.Y-cy;
             float low=feet+(visit.Facing=="s"?24:4),high=feet-(visit.Facing=="n"?78:52);
             if(low-top>Math.Max(4,Head(10)+h-high))top=Head(10);
         }
