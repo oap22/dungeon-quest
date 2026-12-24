@@ -24,6 +24,14 @@ public partial class Room
                     GD.Print("PASS all four Auren phase losses and retries");
                 }
                 Capture(game,id);
+                if(id=="fall"){
+                    var before=clock;
+                    for(int i=1;i<=24;i++){
+                        clock=before+i*.1f;
+                        if(i%6==0)Capture(game,"fall-"+i/6);else Render();
+                    }
+                    clock=before;
+                }
                 if(id=="Auren3"){
                     var before=clock;
                     for(int i=0;i<=12;i++){

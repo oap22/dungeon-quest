@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
@@ -10,7 +11,7 @@ internal sealed class RoyalTrial(Visit visit):Trial(visit)
     internal float Time,Warning;
     internal Vector2 Mark;
     /// <summary>Time to leave a mark, and time from one mark to the next.</summary>
-    internal const float Lead=1.1f,Pace=2.2f;
+    internal const float Lead=1.1f,Pace=2.2f,CalmTime=3;
     internal string Copy="";
     internal bool Broken;
     internal readonly Vector2[] Aim=new Vector2[4];
@@ -20,13 +21,26 @@ internal sealed class RoyalTrial(Visit visit):Trial(visit)
     internal Vector2 Focus=>King && Phase==2 && !Broken?new(286,166):Stations[Index*7/Count%7];
     bool Near=>Vector2.Distance(World.Feet,Focus)<36;
     internal bool Active=>!Battle.Cleared && (Circuit || King && Phase is 2 or 3 or 4 && Index<Count);
-    internal override string Prompt=>Battle.Cleared?"":King && Phase==0?"Stranger":!Active || !Near?"":Species switch{
+    readonly HashSet<string> returned=new();
+    /// <summary>Seconds that he still stands and thinks. He got something back.</summary>
+    internal float Calm;
+    /// <summary>A memory that the traveller can hand to him from here.</summary>
+    string Keepsake=>!King || Phase==0 || Active || Phase==2 && !Broken || Calm>0 || Vector2.Distance(World.Feet,Battle.Foes[0].Enemy)>62?"":
+        Visit.GivenAway.Select(k=>k.Name).FirstOrDefault(name=>World.Holds(name) && !returned.Contains(name))??"";
+    const string GiveBack="Give back the ";
+    internal override string Prompt=>Battle.Cleared?"":King && Phase==0?"Stranger":Keepsake is {Length:>0} gift?GiveBack+gift:!Active || !Near?"":Species switch{
         "Pedestals"=>World.Progress.Victories[Index],"Hammer"=>"Forge hammer","Mirror"=>"Sunmirror","Stars"=>"Align lens",
         _=>Phase==2?!Broken?"Show drawing":"Sunmirror":Phase==3?"Shatter pylon":"Redirect light"};
     internal override bool Use()
     {
         if(Prompt=="")return false;
         if(King && Phase==0){Phase=1;World.Reveal();return true;}
+        if(Keepsake is {Length:>0} gift){
+            returned.Add(gift);
+            Calm=CalmTime;Warning=Time=0;Battle.Shot=null;
+            World.SpeakAtSeal("Auren",Array.Find(Visit.GivenAway,k=>k.Name==gift).Words);
+            return true;
+        }
         if(Phase==2 && !Broken){
             Broken=true;
             World.SpeakAtSeal("Pip","What drawing?");
@@ -127,6 +141,7 @@ internal sealed class RoyalTrial(Visit visit):Trial(visit)
             Warning=0;
             return;
         }
+        if(Calm>0){Calm=Math.Max(0,Calm-dt);Time=0;return;}
         if(Phase==3 && Time%4>3){
             Battle.Push=Unit(king.Enemy-hero.Feet)*22;
             Battle.PushTime=.06f;
