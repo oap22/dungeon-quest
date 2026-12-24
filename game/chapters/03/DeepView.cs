@@ -22,13 +22,14 @@ public partial class Room
         foreach(var one in t.Pools)if(!one.Down)DeepInk(one.At,one.Size,one.Progress);else DeepInk(one.At,one.Size,1+Math.Clamp(-one.Time/DeepTrial.InkSeconds,0,1));
         foreach(var one in t.Presses)if(!one.Down)PressWarning(one.At,one.Progress);
         foreach(var one in t.Sweeps)if(!one.Down)SweepWarning(one.At.Y,one.Progress);
+        if(t.Grip is {Down:false} grip)foreach(var spot in grip.Spots)PressWarning(spot,grip.Progress);
         if(t.Bite is {Down:false} bite)BeakWarning(bite.At,bite.Progress);
         if(t.Part>1)NerathFace(t.Face,t.Reeling?Bestiary.Lost:t.Holding?visit.Feet.X<170?Bestiary.OnLeft:visit.Feet.X>310?Bestiary.OnRight:Bestiary.OnYou:
             t.Blind?Bestiary.Blind:t.Bite is {Down:false} b?b.Time<.14f?Bestiary.Bite:Bestiary.Spread:t.Bite is {Time:>-.5f}?Bestiary.Bite:Bestiary.OnChest);
         foreach(var arm in t.All){
             if(arm.Pose is ArmPose.Gone or ArmPose.Across)continue;
             var tip=arm.Tip;
-            if(arm.Pose==ArmPose.Rest || arm.Pose==ArmPose.Down && t.Now==DeepTrial.Turn.Out)tip-=new V(0,3+6*t.Breath);
+            if(arm.Pose==ArmPose.Rest || arm.Pose==ArmPose.Down && t.Now==DeepTrial.Turn.Out && t.Grip==null)tip-=new V(0,3+6*t.Breath);
             var look=t.Reeling?ArmLook.Pale:arm.Body.Flash>0?ArmLook.Hurt:arm.Open?ArmLook.Spent:ArmLook.Whole;
             Sorted(arm.Tip.Y,()=>PressArm(arm.Index,tip,arm.Lift,look));
         }
@@ -37,6 +38,7 @@ public partial class Room
             if(reach>0){int side=one.Arm.Left?-1:1;Sorted(one.At.Y,()=>DeepArm(DeepArms.Across(side,one.At.Y,reach,clock),side<0?1:-1));}
         }
         foreach(var one in t.Presses)if(one.Down)PressBurst(one.At,-one.Time/.7f);
+        if(t.Grip is {Down:true} shut)foreach(var spot in shut.Spots)PressBurst(spot,-shut.Time/.7f);
         if(t.Bite is {Down:true} bit)PressBurst(bit.At,-bit.Time/.7f);
         if(t.Slam is {} slam){
             // An arm comes down on whatever moved.
@@ -46,11 +48,12 @@ public partial class Room
         if(t.FaceOpen)Ring(t.Face+new V(0,DeepTrial.FaceReach-14),30+1.5f*MathF.Sin(clock*6),t.FaceFlash>0?"ffffff":"ffd25e");
         if(t.Rope is {} hook)Stroke((int)visit.Feet.X,(int)visit.Feet.Y-12,(int)hook.X,(int)hook.Y-8,1,"ffda86");
         float level=t.Part==1?.42f:t.Part==2?.2f:.16f,bank=t.Part==1?72:-60;
-        Func<int,int,float> clear=t.Sweeps.Count+t.Presses.Count==0?null:(x,y)=>{
+        Func<int,int,float> clear=t.Sweeps.Count+t.Presses.Count==0 && t.Grip==null?null:(x,y)=>{
             float open=0;
             foreach(var one in t.Sweeps)open=Math.Max(open,SweepClear(y,one.At.Y,one.Down?1:one.Progress));
             // An arm that comes down pushes the fog away from its place.
             foreach(var one in t.Presses)open=Math.Max(open,Math.Clamp((DeepArms.Press+12-V.Distance(new(x,y),one.At))/12,0,1)*(one.Down?1:Math.Min(1,one.Progress*2)));
+            if(t.Grip is {} g)foreach(var spot in g.Spots)open=Math.Max(open,Math.Clamp((DeepArms.Press+12-V.Distance(new(x,y),spot))/12,0,1)*(g.Down?1:Math.Min(1,g.Progress*2)));
             return open;
         };
         nearer.Add(()=>{

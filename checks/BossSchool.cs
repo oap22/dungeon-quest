@@ -168,7 +168,7 @@ static class BossSchool
     static void Census(Pupil pupil,int people)
     {
         var all=new System.Collections.Concurrent.ConcurrentBag<(int Output,float Harm)>();
-        Parallel.For(0,people,k=>Meet(pupil,pupil.Plan.Standard,800_000_000+k,3,m=>{m.Fixed=true;m.Curiosity=1;},(m,h)=>all.Add((m.Output,h))));
+        Parallel.For(0,people,k=>Meet(pupil,pupil.Plan.Standard,800_000_000+k,3,m=>{m.Fixed=true;m.Curiosity=1;},(m,h)=>all.Add((m.Output,h)),skill:Skill(800_000_000+k)));
         for(int head=0,output=0;head<pupil.Plan.Heads.Length;head++)for(int i=0;i<pupil.Plan.Heads[head].Answers;i++,output++){
             var some=all.Where(a=>a.Output==output).ToArray();
             Console.WriteLine($"{pupil.Plan.Heads[head].Name,-10} {i}: {some.Length,6} times, mean harm {(some.Length==0?0:some.Average(a=>a.Harm)):F2}");
