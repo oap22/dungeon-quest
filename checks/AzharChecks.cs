@@ -38,9 +38,58 @@ static class AzharChecks
         v.Hero.EnterEncounter(v.Hero.Fight,new(TombTrial.Fires[0],70),6);
         Require(t.Prompt=="Sunmirror" && t.Use() && one.Free,"the Sunmirror breaks a glowing stone");
     }
+    /// <summary>Always gives one answer to one question, and finds all others equally good.</summary>
+    sealed class Bent(int output):Brain
+    {
+        internal override float[] Guess(float[] seen,bool[] allowed){var guess=new float[allowed.Length];guess[output]=9;return guess;}
+    }
+    /// <summary>After a miss the blade may come once more, from the side where the traveller went, with a full warning. Then his arm sticks.</summary>
+    static void Again()
+    {
+        int first=TombTrial.Plan.First(TombTrial.HeadAgain),seconds=0,turned=0;
+        foreach(bool late in new[]{false,true})foreach(int part in new[]{2,3})for(int answer=0;answer<2;answer++){
+            var v=Door("sword",late);
+            var t=(TombTrial)v.Challenge;
+            t.Skip(part);t.Mind.Brain=new Bent(first+answer);
+            TombTrial.Mark last=null;
+            int here=0;
+            for(int i=0;i<60*90 && t.Alive;i++){
+                float before=v.Hero.Hearts;
+                var old=last;var stood=v.Feet;
+                var pad=Footwork.Careful(v,t);
+                v.Step(1f/60,pad.Move,false,guard:pad.Guard,aim:pad.Aim);
+                bool hurt=v.Hero.Hearts<before-.01f;
+                v.Hero.ChangeHealth(9);
+                var now=t.Cut;
+                if(now!=null && now!=old && now.Second){
+                    here++;
+                    Require(old is {Second:false,Down:true} && old.Time<=-TombTrial.PullSeconds,$"the second blow waits until the first has ended: {old?.Second} {old?.Time} {old?.Length}");
+                    Require(now.In==old.In && now.Out!=old.Out && now.Out!=now.In,"the arm stays, and the blade comes out of another door");
+                    Require(now.Length>=1.1f && now.Set>=.75f,$"the second blow has a full warning, not {now.Length:F2} s");
+                    if(now.Out!=TombTrial.Near(stood).First(d=>d!=old.In && d!=old.Out))turned++;
+                }
+                if(old is {Second:false,Down:false} && now==old && now.Down && hurt)Require(now.Again==null,"nobody who was hit gets a second blow");
+                if(old is {Second:true} && now==null)Require(!t.Threats().Any(x=>x.Key is TombTrial.Mark {Second:true}),"there is no third blow");
+                if(now is {Second:true,Down:true})Require(t.Now==TombTrial.Turn.Stuck || !t.Alive || t.Now==TombTrial.Turn.Change,"after the second blow his arm is stuck, not "+t.Now);
+                last=now;
+            }
+            Require(answer==1?here>1:here==0,$"part {part}: {here} second blows for the answer {answer}");
+            seconds+=here;
+        }
+        Require(turned>0,"the second blow follows the traveller's side, also when another door is nearer");
+        // The side is the one where the traveller stands, for a cut straight down from the second door.
+        var mark=new TombTrial.Mark{From=TombDoors.Feet[1],To=TombDoors.Feet[1]+new Vector2(0,200),In=0,Out=1};
+        Require(TombTrial.Beyond(mark,new(150,200)) is 2 or 3 or 5 && TombTrial.Beyond(mark,new(90,200))==4,"the door is on the side of the dodge");
+        // A save from before he had this answer keeps its lessons.
+        var old2=Grudge.Fresh(TombTrial.Plan.Cells-4);
+        old2.Learn(1,3,1);old2.Grow(TombTrial.Plan.Cells);
+        Require(old2.Valid(TombTrial.Plan.Cells) && old2.Shift(3)>0,"an older memory grows and keeps its lessons");
+        Console.WriteLine($"PASS {seconds} second blows, each after a miss, with a full warning, and then he is open");
+    }
     internal static void Run()
     {
         Stones();
+        Again();
         Fair.Run();
     }
 }

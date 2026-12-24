@@ -143,6 +143,7 @@ public sealed partial class Visit
         Progress.Recalled??=new();
         foreach(var (name,kept) in Progress.Recalled)
             if(!MindPlan.All.ContainsKey(name) || kept is not {Length:>0 and <=4096} || !Array.TrueForAll(kept,x=>Math.Abs(x)<=1000))throw new InvalidDataException("Invalid memory of a net");
+        foreach(var (name,one) in Progress.Grudges)if(one!=null && MindPlan.All.TryGetValue(name,out var grown))one.Grow(grown.Cells);
         foreach(var (name,one) in Progress.Grudges)
             if(!MindPlan.All.TryGetValue(name,out var plan) || one==null || !one.Valid(plan.Cells))throw new InvalidDataException("Invalid memory of a guardian");
     }
