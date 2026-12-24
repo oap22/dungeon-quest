@@ -34,8 +34,7 @@ public sealed partial class Visit
         }
         bool free=Deep.Now!=Below.Part.Asleep;
         Hero.Upgrade=Progress.Temper.TryGetValue(Gear.Item(Inventory.WeaponSlot),out int temper)?temper:0;
-        Hero.GuardHeld=guard && free;
-        Hero.AimGuard(aim,Gear);
+        Hero.Hold(guard && free,aim,Gear);
         if(attack && free)Hero.Swing(Gear);
         Hero.Step(free?input:Vector2.Zero,false,dt,Gear);
         Feet=Hero.Feet;

@@ -81,13 +81,18 @@ public sealed partial class Visit
     internal List<Solid> Solids(bool later=false)
     {
         var solids=new List<Solid>(3);
-        if(Chamber==null)return solids;
+        Stand(solids,later);
+        return solids;
+    }
+    readonly List<Solid> standingNow=new();
+    void Stand(List<Solid> solids,bool later)
+    {
+        if(Chamber==null)return;
         if(Brambles)solids.Add(new(new(Arena.Left,145),34,37));
         else if(Furnished || Available || later && Chamber.Object is not ("" or "Thorns"))
             solids.Add(new(new(240,126),Math.Max(23,Built(Chamber.Object)),12));
         if(HoardAt is Vector2 chest)solids.Add(new(chest,25,11));
-        foreach(var fitting in Fittings)solids.Add(fitting.Body);
-        return solids;
+        if(Layouts.ContainsKey(Progress.Area))foreach(var fitting in Fittings)solids.Add(fitting.Body);
     }
     /// <summary>Move a point off every solid.</summary>
     internal Vector2 Clear(Vector2 p,bool later=false)
@@ -101,7 +106,10 @@ public sealed partial class Visit
     {
         p=FloorPoint(p);
         // A plinth can rise where the hero stands after a fight. Let them walk out.
-        foreach(var solid in Solids())if(!solid.Holds(Hero.Feet))p=FloorPoint(solid.Push(p));
+        // This is asked for many points in every frame, so it uses one list again and again.
+        standingNow.Clear();
+        Stand(standingNow,false);
+        foreach(var solid in standingNow)if(!solid.Holds(Hero.Feet))p=FloorPoint(solid.Push(p));
         return p;
     }
     internal bool ClearWay(Vector2 a,Vector2 b)=>Solids().TrueForAll(solid=>solid.Misses(a,b));

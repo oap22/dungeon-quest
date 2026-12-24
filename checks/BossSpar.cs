@@ -26,6 +26,8 @@ sealed class BossSpar
     readonly Random random;
     readonly Dictionary<object,(float Seen,bool Guard,bool Blind,float Side)> read=new();
     readonly HashSet<object> met=new();
+    readonly List<Threat> threats=new();
+    readonly List<(Threat Threat,bool Guard,float Side)> seen=new();
     float clock,swingAt,leapt;
     Vector2 leap;
     /// <param name="plain">Without reflexes: it always looks first.</param>
@@ -73,8 +75,10 @@ sealed class BossSpar
             v.Step(dt,hit?toward*.001f:default,false,attack:hit,aim:toward);
             return;
         }
-        var seen=new List<(Threat Threat,bool Guard,float Side)>();
-        foreach(var threat in fight.Threats()){
+        // One list of the threats for the whole frame. Nothing here changes the fight before the step.
+        threats.Clear();threats.AddRange(fight.Threats());
+        seen.Clear();
+        foreach(var threat in threats){
             if(!read.TryGetValue(threat.Key,out var note))
                 read[threat.Key]=note=(clock+React+(random.NextDouble()<Greed*.4f && fight.Target!=null?.45f:0),random.NextDouble()<Shield,random.NextDouble()<Slip,random.NextDouble()<Habit?Side:-Side);
             if(threat.Covers(feet))left[threat.Key]=clock;
@@ -82,7 +86,7 @@ sealed class BossSpar
             if(clock>=note.Seen && !note.Blind && !trusted.Contains(threat.Key))seen.Add((threat,note.Guard,note.Side));
         }
         // Only the spot under its feet is safe. It waits as long as it can bear, never quite the same time, and then it walks on.
-        foreach(var threat in fight.Threats())if(threat.In<=0 && !threat.Covers(feet) && Around(threat,feet)){
+        foreach(var threat in threats)if(threat.In<=0 && !threat.Covers(feet) && Around(threat,feet)){
             if(!held.TryGetValue(threat.Key,out float until))held[threat.Key]=until=clock+Patience*(.85f+.3f*(float)random.NextDouble());
             if(clock<until){v.Step(dt,default,false,aim:Vector2.UnitY);return;}
             var on=(fight.Target ?? fight.Post)-feet;
@@ -90,7 +94,7 @@ sealed class BossSpar
             return;
         }
         // A reflex: one short dash the usual way, whatever the ground says.
-        if(Reflex>0)foreach(var threat in fight.Threats())if(threat.In<Early && !Around(threat,feet) && !met.Contains(threat.Key) && Near(threat,feet)){
+        if(Reflex>0)foreach(var threat in threats)if(threat.In<Early && !Around(threat,feet) && !met.Contains(threat.Key) && Near(threat,feet)){
             met.Add(threat.Key);
             if(random.NextDouble()>=Reflex)continue;
             bool wide=threat.Covers(feet+new Vector2(70,0)) || threat.Covers(feet-new Vector2(70,0));
@@ -101,10 +105,14 @@ sealed class BossSpar
             foreach(var key in read.Keys.ToArray())if(read[key].Seen<leapt+React)read[key]=read[key] with{Seen=leapt+React};
         }
         if(clock<leapt){v.Step(dt,leap,false,aim:leap);return;}
-        var close=seen.Where(s=>s.Threat.Covers(feet)).OrderBy(s=>s.Threat.In).ToArray();
+        // The first blow that will fall here.
+        int first=-1;
+        for(int i=0;i<seen.Count;i++)if(seen[i].Threat.Covers(feet) && (first<0 || seen[i].Threat.In<seen[first].Threat.In))first=i;
+        bool struck=first>=0;
+        var close=struck?seen[first]:default;
         // It lifts the shield only for what falls soon.
-        if(close.Length>0 && close[0].Threat.Shield && close[0].Guard && v.Gear.Item(Inventory.ShieldSlot)!=""){
-            v.Step(dt,default,false,guard:close[0].Threat.In<.5f,aim:Vector2.UnitY);
+        if(struck && close.Threat.Shield && close.Guard && v.Gear.Item(Inventory.ShieldSlot)!=""){
+            v.Step(dt,default,false,guard:close.Threat.In<.5f,aim:Vector2.UnitY);
             return;
         }
         Vector2 Ground(Vector2 p)=>battle.Clear(p,feet)?battle.Constrain(p):p+Vector2.One*9;
@@ -113,9 +121,9 @@ sealed class BossSpar
         if(target==null)swingAt=clock+Late*(float)random.NextDouble();
         var goal=target ?? battle.Constrain(fight.Post+new Vector2(West,Far));
         var step=fight.Path(feet,goal);
-        var move=Footwork.Way(feet,step,step!=goal?1:target==null?8:Math.Min(26,reach),p=>seen.Exists(s=>s.Threat.Covers(p)),Ground,close.Length>0?close[0].Side:0,pace:Footwork.Pace(v));
+        var move=Footwork.Way(feet,step,step!=goal?1:target==null?8:Math.Min(26,reach),p=>seen.Exists(s=>s.Threat.Covers(p)),Ground,struck?close.Side:0,pace:Footwork.Pace(v));
         var aim=goal-feet;
-        if(target!=null && aim.Length()<reach && v.Hero.SwingTime<=0 && clock>=swingAt && close.Length==0)v.Step(dt,aim*.001f,false,attack:true,aim:aim);
+        if(target!=null && aim.Length()<reach && v.Hero.SwingTime<=0 && clock>=swingAt && !struck)v.Step(dt,aim*.001f,false,attack:true,aim:aim);
         else v.Step(dt,move,false,aim:aim);
     }
     static bool Around(Threat threat,Vector2 p)=>threat.Covers(p+new Vector2(12,0)) && threat.Covers(p-new Vector2(12,0)) && threat.Covers(p+new Vector2(0,12)) && threat.Covers(p-new Vector2(0,12));

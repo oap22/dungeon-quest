@@ -75,6 +75,28 @@ static class BlessingChecks
         var memory=v.BeginMemory();
         Require(memory.Rank==0 && memory.Hero.MaxHearts==3 && memory.Hero.Hearts==3,"the hearts of that day");
         Require(v.Hero.Hearts==health,"a memory leaves the waking hero alone");
+        // The hero wears what the traveller carries, also right after a change. (The Visit keeps the last answer.)
+        int limit=Visit.CarryLimit;
+        try{
+            v=Open(Crown());
+            v.Progress.Victories=new[]{"Aldren","Sylvaran","Varkun","Nerath","Azhar","Ylvara","Caelan"};
+            void Worn(string when)
+            {
+                Wait(v,1f/60);
+                var all=Gift.None;
+                foreach(var one in v.Carrying)all|=one.Gift;
+                Require(v.Hero.Gifts.Carried==all,"wrong blessings "+when);
+            }
+            Visit.CarryLimit=2;Worn("after seven victories");
+            Require(v.Hero.Gifts.Carried==(Gift.StillHeart|Gift.Hush),"the last two work");
+            v.Carry("Aldren");Worn("after one choice");
+            v.Carry("Varkun");Worn("after two choices");
+            Require(v.Hero.Gifts.Carried==(Gift.HeldDoor|Gift.SecondBeat),"the two chosen ones work");
+            v.Carry("Aldren");Worn("after the same choice again");
+            Visit.CarryLimit=1;Worn("with room for one");
+            v.Progress.Victories=new[]{"Aldren","Sylvaran"};v.Progress.Carried.Clear();Worn("with fewer victories");
+        }
+        finally{Visit.CarryLimit=limit;}
         Console.WriteLine("PASS life blessings, saves, boss blows and memories");
     }
 }

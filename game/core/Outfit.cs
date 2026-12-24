@@ -23,7 +23,7 @@ sealed class Outfit
         int pose = run.Moving ? (int)Math.Round(run.Travel / 1.5f) % 24 : (int)(clock * 12) % 48;
         int brace = striking || worn.Shield == "" ? 0 : Mathf.RoundToInt(run.BraceAmount * 3);
         if (striking) return Strike(idle, jog, d, run.Moving, pose, act);
-        if (run.Moving && brace > 0 && run.TravelDirection != d) return GuardStep(jog, d, run.TravelDirection, pose, brace);
+        if (run.Moving && (brace > 0 || run.Mark != null) && run.TravelDirection != d) return GuardStep(jog, d, run.TravelDirection, pose, brace);
         action.Fill(Colors.Transparent);
         Stand(run.Moving ? jog[d] : idle[d], action, Vector2I.Zero, d, run.Moving, pose, brace);
         Canvas.Forget(action);
@@ -81,7 +81,7 @@ sealed class Outfit
         body.BlitRect(jog[facing], new Rect2I(pose * 48, 0, 48, 33), Vector2I.Zero);
         body.BlitRect(jog[legs], new Rect2I(stride * 48, 33, 48, 21), new(0, 33));
         Dress(body, facing);
-        Hunker(body, facing, depth);
+        if (depth > 0) Hunker(body, facing, depth);
         action.Fill(Colors.Transparent);
         DrawPose(action, Vector2I.Zero, body, facing, true, pose, Act.Carry, depth);
         Canvas.Forget(action);

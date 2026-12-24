@@ -134,7 +134,7 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     {
         var hero=World.Hero;
         var feet=hero.Feet;
-        float angle=hero.Facing*MathF.PI/4;
+        float angle=hero.Walks*MathF.PI/4;
         return new[]{(feet.X-240)/240,(feet.Y-160)/110,hero.Hearts/hero.MaxHearts*2-1,Part-2,Burn.Count(b=>b>=1)/4f-1,Math.Clamp(Vector2.Distance(feet,At)/110-1,-1,1),
             hero.Moving?MathF.Cos(angle):0,hero.Moving?MathF.Sin(angle):0,Math.Clamp(since,0,4)/2-1,last/1.5f-1,
             // What this traveller does when they are nearly beaten.
@@ -456,7 +456,7 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     {
         place=Mind.Choose(HeadPlace);
         var feet=Eye;
-        var to=place.Pick switch{1=>(feet+At)/2,2=>feet+(World.Hero.Moving?Vector2.Normalize(Direction(World.Hero.Facing))*46:Vector2.Zero),_=>feet};
+        var to=place.Pick switch{1=>(feet+At)/2,2=>feet+(World.Hero.Moving?Vector2.Normalize(Direction(World.Hero.Walks))*46:Vector2.Zero),_=>feet};
         var taken=new List<Vector2>();
         for(int tries=0;tries<60 && taken.Count<count;tries++){
             float a=Roll()*MathF.Tau,far=taken.Count==0?0:34+Roll()*(20+tries*2);

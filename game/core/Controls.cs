@@ -73,8 +73,21 @@ public partial class Room
     string WalkName=>keys?string.Join(' ',new[]{Deed.WalkUp,Deed.WalkLeft,Deed.WalkDown,Deed.WalkRight}.Select(ButtonFor)):"Left stick";
 
     // Guard can be a button to hold, or one press to raise and one to lower.
-    bool guardPress,guardRaised;
+    bool guardPress,guardRaised,lockOn=true;
     bool WantsGuard=>guardPress?guardRaised:Held(Deed.Guard);
+
+    /// <summary>Four gold corners on the ground around the foe that the traveller faces.</summary>
+    void DrawMark()
+    {
+        if(visit.Hero is not {Mark:{} foe,Fight:{} fight})return;
+        int x=(int)foe.Enemy.X-cx,y=(int)foe.Enemy.Y-cy+1;
+        int wide=(foe.Life>4 || fight.IsBoss(foe)?27:19)+(int)(1.5f+1.5f*MathF.Sin(clock*6)),deep=wide*5/9;
+        foreach(int u in new[]{-1,1})foreach(int v in new[]{-1,1}){
+            int a=x+u*wide,b=y+v*deep;
+            Box(Math.Min(a,a-u*7)-1,b-1,10,4,"21142a");Box(a-1,Math.Min(b,b-v*4)-1,4,8,"21142a");
+            Box(Math.Min(a,a-u*7),b,8,2,"ffda79");Box(a,Math.Min(b,b-v*4),2,6,"ffda79");
+        }
+    }
 
     float quickAt=-9;
     void Drawn(bool changed){quickAt=clock;if(changed)visit.Hero.CancelSwing();}

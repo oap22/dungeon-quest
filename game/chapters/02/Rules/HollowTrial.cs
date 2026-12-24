@@ -83,7 +83,7 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     {
         var hero=World.Hero;
         var feet=hero.Feet;
-        float angle=hero.Facing*MathF.PI/4;
+        float angle=hero.Walks*MathF.PI/4;
         var copy=Copy is {Wood.Life:>0} c?c.Body.Feet-feet:default;
         return new[]{(feet.X-240)/200,(feet.Y-170)/90,hero.Hearts/hero.MaxHearts*2-1,Part-2,Late?1:-1,Vector2.Distance(feet,Trunk)/100-1,
             hero.Moving?MathF.Cos(angle):0,hero.Moving?MathF.Sin(angle):0,Math.Clamp(copy.X/100,-1,1),Math.Clamp(copy.Y/100,-1,1),Copy==null?-1:Copy.Blow-1,hero.GuardHeld?1:-1};
@@ -122,6 +122,8 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
         stitch=new(){Enemy=Slot(4)};
         Battle.Foes=new[]{tree,wood,stitch};
         Battle.LifeFloor=f=>f==tree?Math.Max(LastCopyLife,openedAt-PerOpening):f==wood?Copy?.LifeFloor ?? 0:0;
+        // A mark only while a blow would land: the open trunk, the copy that is out, or the stuck stitch.
+        Battle.Markable=f=>f==tree?TrunkOpen:f==wood?Copy!=null && Shown>=1:stuck>=0;
         Mind=new(World,Plan,Look);
         deeds.Landed=deed=>{
             Mind.Note(Habit.Stands,World.Hero.Moving?-1:1);
