@@ -30,6 +30,16 @@ internal static class AldrenChecks
             Hero.Step(move,false,Dt,Gear);
         }
     }
+    /// <summary>QUEST_ONLY=aldren-wins: of 100 real fights with one potion, how many he wins against ordinary and against skilled players. QUEST_FIRST picks other players.</summary>
+    internal static void Wins(int people=1000)
+    {
+        int from=int.TryParse(Environment.GetEnvironmentVariable("QUEST_FIRST"),out int n)?n:960_000_000;
+        var brain=Sanctuary.Plan.Standard;
+        foreach(var (name,memory) in new[]{("random choices",NetSchool.Memory.Random),("net that learns",NetSchool.Memory.All)})foreach(float skill in new[]{0f,1f}){
+            var g=NetSchool.Measure(BossSchool.Pupils["aldren"],brain,people,from,memory,false,skill,true);
+            Console.WriteLine($"{name}, {(skill==0?"ordinary":"skilled"),-8}: he wins {g.Kills*100:F1} in 100, {g.Hits:F2} +- {g.Error:F2} hits a minute, {g.Seconds:F0} s a fight");
+        }
+    }
     internal static void Run()
     {
         Careful();
@@ -37,9 +47,10 @@ internal static class AldrenChecks
         Standing();
         Learns();
         Waits();
+        Covers();
         Blades();
         Thinks();
-        Console.WriteLine("PASS Aldren: fair warnings in all parts, four moves, one habit, a door that stays held and a careful win");
+        Console.WriteLine("PASS Aldren: fair warnings in all parts, five moves, one habit, a door that stays held and a careful win");
     }
     /// <summary>A careful player wins with either sword and loses no heart.</summary>
     static void Careful()
@@ -82,7 +93,7 @@ internal static class AldrenChecks
                 b.Step(way);
                 if(b.Shrine.Line is {} a){if(line?.Open==true && !a.Open)shown=0;line=a;}
                 if(b.Shrine.Dust is {} d)dust=d;
-                if(b.Shrine.Shadow is {} s)shade=s;
+                if((b.Shrine.Shadow ?? b.Shrine.Ward) is {} s)shade=s;
                 shown+=Dt;
                 if(b.Hero.Hearts>=before)continue;
                 blows++;
@@ -97,7 +108,7 @@ internal static class AldrenChecks
             }
         }
         Require(blows>100,"the walkers were hardly hit: "+blows);
-        Require(moves.SetEquals(new[]{"1reach","1sweep","2reach","2false reach","2sweep","2pillar pull"}),"the moves of each part: "+string.Join(", ",moves));
+        Require(moves.SetEquals(new[]{"1reach","1sweep","2reach","2false reach","2sweep","2pillar pull","2covering hand"}),"the moves of each part: "+string.Join(", ",moves));
     }
     /// <summary>Someone who never moves is hit, and every hand can be reached when it is open.</summary>
     static void Standing()
@@ -136,6 +147,63 @@ internal static class AldrenChecks
         }
     }
     static Vector2 Toward(Vector2 from,Vector2 to)=>Vector2.Distance(from,to)<3?default:Vector2.Normalize(to-from);
+    /// <summary>Always gives one answer to one question, and finds all others equally good.</summary>
+    sealed class Bent(int output):Brain
+    {
+        internal override float[] Guess(float[] seen,bool[] allowed){var guess=new float[allowed.Length];guess[output]=9;return guess;}
+    }
+    /// <summary>A hand from the door covers the stuck one. It comes only for someone who comes to strike, with a full warning, and a miss gives one more full opening.</summary>
+    static void Covers()
+    {
+        int first=Sanctuary.Plan.First(Sanctuary.HeadWard),all=0,struck=0,stayed=0;
+        for(int answer=0;answer<3;answer++)foreach(bool greedy in new[]{false,true})for(int n=0;n<6;n++){
+            var v=MillChecks.Door();
+            v.Progress.Deaths=n;v.MeetAgain();
+            var shrine=v.Shrine;
+            Array.Fill(v.Progress.Habits,.8f);
+            shrine.Skip(2);shrine.Mind.Brain=new Bent(first+answer);
+            Sanctuary.Shade? old=null;
+            float shown=0;
+            int wards=0,openings=0,last=-9;
+            var phase=shrine.Phase;
+            for(int i=0;i<60*120 && shrine.Part==2;i++){
+                float before=v.Hero.Hearts;
+                var feet=v.Hero.Feet;
+                var pad=Footwork.Careful(v,shrine);
+                // The greedy one never leaves the hand.
+                if(greedy && shrine.Vulnerable && shrine.Target is {} there){var d=there-feet;pad=new(d.Length()>30?Vector2.Normalize(d):default,d.Length()<40 && v.Hero.SwingTime<=0,false,d);}
+                else if(greedy && old!=null)pad=default;
+                v.Step(Dt,pad.Move,false,attack:pad.Attack,aim:pad.Aim);
+                bool hurt=v.Hero.Hearts<before-.01f;
+                v.Hero.ChangeHealth(9);
+                if(shrine.Vulnerable && phase!=shrine.Phase)openings++;
+                phase=shrine.Phase;
+                if(shrine.Ward is {} now){
+                    if(old==null){
+                        wards++;
+                        Require(Vector2.Distance(shrine.Hands[shrine.Fighter].At,v.Hero.Feet)<56,"the hand comes for someone who is far away");
+                        Require(answer==0 || v.Hero.SwingTime>0 || v.Hero.Fight.Foes[shrine.Fighter].Life<=1,"the hand comes before the blow");
+                        Require(openings-last>1,"two covered openings follow each other");
+                        last=openings;shown=0;
+                    }else Require(now.Center==old.Value.Center && now.Radius==old.Value.Radius,"the shadow of the hand moves");
+                    Require(!hurt,"the hand hurts before it lands");
+                    shown+=Dt;
+                }else if(old is {} gone && shrine.Vulnerable){
+                    Require(shown>=1.12f-Dt*3,$"the hand lands after only {shown:F2} s");
+                    Require(hurt==gone.Covers(v.Hero.Feet),"the hand does not hurt exactly its shadow");
+                    if(greedy){stayed++;if(hurt)struck++;}else Require(!hurt,"a careful traveller cannot leave the shadow of the hand");
+                    // The stuck hand is free to be hurt again, for a whole opening.
+                    Require(shrine.Target!=null && shrine.Time>1.8f,"no opening after the hand has landed");
+                }
+                old=shrine.Ward;
+            }
+            Require(shrine.Part==3 || greedy,$"the fight does not end: answer {answer}");
+            Require(wards>0,$"no covering hand for answer {answer}");
+            all+=wards;
+        }
+        Require(stayed>10 && struck>=stayed*.8f,$"staying beside the hand is safe: {struck} of {stayed}");
+        Console.WriteLine($"PASS {all} covering hands: each with a full warning, on marked ground, and with an opening after it");
+    }
     /// <summary>In part 3 he never strikes. He holds the door until the traveller ends it.</summary>
     static void Waits()
     {
@@ -166,10 +234,12 @@ internal static class AldrenChecks
         Require(glanced && b.Room.Foes.Sum(f=>f.Life)==9,"the body must turn the blade");
         foreach(string weapon in new[]{"sword","saber"}){
             b=new Bout(2,new(240,190),weapon);
-            float opened=8;bool open=false;
+            float opened=8;bool open=false,covered=false;
             for(int i=0;i<60*60 && b.Shrine.Part<3;i++){
                 float life=b.Room.Foes.Skip(2).Sum(f=>f.Life);
-                if(b.Shrine.Vulnerable && !open)opened=life;
+                // A covering hand drives the stuck one deeper, and that is a new opening.
+                if(b.Shrine.Vulnerable && !open || covered && b.Shrine.Ward==null)opened=life;
+                covered=b.Shrine.Ward!=null;
                 open=b.Shrine.Vulnerable;
                 Require(opened-life<=1.01f,"one opening took "+(opened-life));
                 var (move,swing,aim)=MillProof.Answer(b.Shrine,b.Hero);
@@ -210,12 +280,12 @@ internal static class AldrenChecks
             Require(Visit.Resume(v.Save()).Progress.Grudges["Aldren"].Counts.SequenceEqual(v.Progress.Grudges["Aldren"].Counts),"his lessons survive a save");
         }
         if(Environment.GetEnvironmentVariable("QUEST_WHY")!=null)Console.WriteLine($"net: longest careful fight {longest:F0} s, choices per head {string.Join(" ",harm.GroupBy(h=>h.Head).OrderBy(g=>g.Key).Select(g=>g.Count()))}");
-        Require(used.Count==4,"all four moves come up: "+string.Join(", ",used));
+        Require(used.Count==5,"all five moves come up: "+string.Join(", ",used));
         // A careful player stands where only one sweep is fair. Others walk about, so they meet every answer.
         var picks=new HashSet<int>();
         for(int k=0;k<12;k++)BossSchool.Meet(BossSchool.Pupils["aldren"],Sanctuary.Plan.Standard,700_000_000+k,2,m=>m.Curiosity=1,(move,_)=>picks.Add(move.Output));
         Require(picks.Count==Sanctuary.Plan.Outputs,"the net never gives some answers: "+string.Join(" ",picks.Order()));
-        foreach(var (name,move) in new[]{("Reach","reach"),("False Reach","false reach"),("Sweep","sweep"),("Pillar Pull","pillar pull")})foreach(int part in new[]{1,2}){
+        foreach(var (name,move) in new[]{("Reach","reach"),("False Reach","false reach"),("Sweep","sweep"),("Pillar Pull","pillar pull"),("Covering Hand","covering hand")})foreach(int part in new[]{1,2}){
             var b=new Bout(4,new(240,190),"sword",null,part);
             int others=0;
             b.Shrine.Seen=m=>{Require(m!=move,name+" comes back after it was cut");others++;};

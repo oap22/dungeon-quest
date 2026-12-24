@@ -77,9 +77,13 @@ Someone who does not walk at all during an aimed attack gets the next one at the
 
 ## Aldren
 
-Rules: `Sanctuary.cs` in `game/chapters/01/Rules`; the lines are in `LongReach.cs`. He is the first boss, so his net is small. It works only in the second part, while the door is open a crack. He chooses three things: his next turn (never one of the last two), whether the second line of a false reach goes to the feet or a step to the player's usual side, and whether a sweep goes to that side or the other one. A hit scores +1, a miss 0.
+Rules: `Sanctuary.cs` in `game/chapters/01/Rules`; the lines are in `LongReach.cs`. He is the first boss, so his net is small. It works only in the second part, while the door is open a crack. He chooses four things: his next turn (never one of the last two), whether the second line of a false reach goes to the feet or a step to the player's usual side, and whether a sweep goes to that side or the other one. A hit scores +1, a miss 0.
+
+The fourth is the covering hand. When one hand is stuck and the traveller comes to strike it, a hand leaves the door and falls on the place from where it is struck. The net chooses when: as soon as the traveller is near, at their first blow, or at that blow and a step to their usual side. The shadow lies still for the full warning of 1.12 s. A miss drives the stuck hand deeper, and it stays open for one more full opening. He never covers two openings that follow each other. If nobody comes to strike, the choice scores 0.
 
 He sees eight things about the room and one habit: the side the player steps to. `Knows` in his `MindPlan` hides all other habits, and any boss can use it. He notes that side from the first part on. In the first part and while he holds the door he uses no net.
+
+`QUEST_ONLY=aldren-wins dotnet run -c Release --project checks` counts how many real fights he wins against ordinary and skilled players.
 
 A cut name works on all his hands at once. If the plain reach is cut in the first part, he pulls down a pillar early.
 

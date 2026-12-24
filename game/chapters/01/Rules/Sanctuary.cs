@@ -44,6 +44,18 @@ internal sealed class Sanctuary:IBossFight
     internal Scratch? Line=>Phase==Move.Reach && reach!=null?new(reach.From,reach.To,LongReach.HalfWidth,reach.Open,reach.Progress):null;
     internal Swath? Dust {get;private set;}
     internal Shade? Shadow {get;private set;}
+    /// <summary>The shadow of a hand that leaves the door to cover the hand that is stuck.</summary>
+    internal Shade? Ward {get;private set;}
+    /// <summary>For checks: how often a hand left the door.</summary>
+    internal int Wards {get;private set;}
+    // What the net answered for this opening, or -1. After a covered opening the next one stays bare.
+    int warden=-1;
+    bool bare;
+    FoeMind.Move ward;
+    object wardWarning=new();
+    float wardTime,wardBack;
+    Vector2 wardAt;
+    const float WardBack=.7f;
 
     public int Part=>Broken>=4?3:Broken>=2?2:1;
     int Broken=>Enumerable.Range(2,4).Count(i=>arms[i].Life<=0);
@@ -85,13 +97,25 @@ internal sealed class Sanctuary:IBossFight
     {
         var arm=arms[i];
         if(arm.Life<=0)return new(i,Body+new Vector2(Side(i)*(i<4?62:80),26),0,Grip.Broken,0,arm.Flash);
+        if(i==1-Fighter%2 && (Ward!=null || wardBack>0) && Phase!=Move.Hold){
+            // The free hand of the other side. It rises from the door, hangs high over its shadow, and falls at the very end.
+            var door=Body+new Vector2(Side(i)*30,8);
+            if(Ward is {} w){
+                float there=Math.Min(1,w.Progress*3),fall=Math.Clamp((w.Progress-.8f)/.2f,0,1);
+                return new(i,Vector2.Lerp(door,wardAt,there),20+there*36-fall*fall*50,Grip.Flat,w.Progress,arm.Flash,-Side(i));
+            }
+            float back=1-Math.Min(1,wardBack/WardBack*1.6f);
+            return new(i,Vector2.Lerp(wardAt,door,back),6+MathF.Sin(back*MathF.PI*.8f)*30,back<.4f?Grip.Flat:Grip.Closed,0,arm.Flash,-Side(i));
+        }
         if(i<2 || !Fights(i))return new(i,Body,0,Grip.Hold,Phase==Move.Hold?1:0,arm.Flash);
         if(i!=Fighter)return new(i,Poise(i),Raised,Grip.Closed,0,arm.Flash);
         var grip=Phase switch{
             Move.Reach=>reach.Open?Grip.Open:Grip.Closed,
             Move.Stuck or Move.Caught or Move.Buried=>Grip.Stuck,
             Move.Sweep=>Grip.Flat,Move.Pull=>Grip.Pull,_=>Grip.Closed};
-        float strain=Phase switch{Move.Reach=>reach.Progress,Move.Sweep=>Dust?.Progress??1,Move.Pull=>Shadow?.Progress??1,_=>0};
+        float strain=Phase switch{Move.Reach=>reach.Progress,Move.Sweep=>Dust?.Progress??1,Move.Pull=>Shadow?.Progress??1,
+            // A hand that was wounded once cannot be hurt again before the other hand has landed.
+            Move.Stuck or Move.Caught or Move.Buried=>Wounded?1:0,_=>0};
         return new(i,palm,height,grip,strain,arm.Flash,way<0?-1:1);
     }
     bool Fights(int arm)=>Part==1?arm==Fighter && Phase!=Move.Wait:Part==2 && arm is 2 or 3 && Part==2;
@@ -130,10 +154,12 @@ internal sealed class Sanctuary:IBossFight
 
     /// <summary>His small net. It chooses only while the door is open, among moves that are all fair. It knows one thing about the traveller: the side they step to.
     /// Turn: a plain reach, a false one, a sweep or a pillar. Cover: the second line of a false reach goes to the feet, or a step to the usual side.
-    /// Side: the sweep goes to the usual side, or to the other one.</summary>
-    internal static readonly MindPlan Plan=new("Aldren","aldren",8,("Turn",4),("Cover",2),("Side",2)){Knows=new[]{Habit.DodgeSide}};
-    internal const int HeadTurn=0,HeadCover=1,HeadSide=2;
-    static readonly string[] names={"Reach","False Reach","Sweep","Pillar Pull"};
+    /// Side: the sweep goes to the usual side, or to the other one.
+    /// Ward: a hand leaves the door and covers the stuck one when the traveller comes near, when they strike, or when they strike and a step to their usual side.</summary>
+    internal static readonly MindPlan Plan=new("Aldren","aldren",8,("Turn",4),("Cover",2),("Side",2),("Ward",3)){Knows=new[]{Habit.DodgeSide}};
+    internal const int HeadTurn=0,HeadCover=1,HeadSide=2,HeadWard=3;
+    static readonly string[] names={"Reach","False Reach","Sweep","Pillar Pull","Covering Hand"};
+    const int Cover=4;
     public FoeMind Mind {get;}
     FoeMind.Move turn,cover,side;
     float[] Look()
@@ -171,6 +197,7 @@ internal sealed class Sanctuary:IBossFight
             float from=Time>0?d.X0:palm.X-way*Wide;
             yield return new(warning,p=>(p.X-from)*way>-2 && (d.X1-p.X)*way>-2,Time+Math.Max(0,(traveller.Feet.X-palm.X)*way-Wide)/SweepSpeed);
         }
+        if(Ward is {} w)yield return new(wardWarning,p=>new Vector2(p.X-w.Center.X,(p.Y-w.Center.Y)/Shade.Flat).Length()<w.Radius+2,wardTime);
         if(Shadow is {} s)yield return new(warning,p=>new Vector2(p.X-s.Center.X,(p.Y-s.Center.Y)/Shade.Flat).Length()<s.Radius+2,Time);
     }
 
@@ -307,6 +334,7 @@ internal sealed class Sanctuary:IBossFight
         traveller=hero;
         Time=Math.Max(0,Time-dt);
         CrashTime=Math.Max(0,CrashTime-dt);
+        wardBack=Math.Max(0,wardBack-dt);
         Glance=Math.Max(0,Glance-dt);
         foreach(var arm in arms)arm.Flash=Math.Max(0,arm.Flash-dt);
         StepDoor(dt);
@@ -327,7 +355,7 @@ internal sealed class Sanctuary:IBossFight
             else Begin(Move.Break,1.5f);
             return;
         }
-        if(Wounded)Time=Math.Min(Time,.25f);
+        if(Wounded && Ward==null)Time=Math.Min(Time,.25f);
         void Hurt(Vector2 from)
         {
             var toward=from-hero.Feet;
@@ -357,7 +385,7 @@ internal sealed class Sanctuary:IBossFight
                     if(Mind!=null)Mind.Note(Habit.DodgeSide,usual);else Habit.Note(habits,Habit.DodgeSide,usual);
                 }
                 Learned(reach.Struck);
-                Begin(Move.Stuck,Opening);
+                Open(Move.Stuck);
                 break;
             case Move.Sweep:
                 Sweep(hero,dt,Hurt);
@@ -372,12 +400,16 @@ internal sealed class Sanctuary:IBossFight
                 Learned(under);
                 Fallen[post]=true;Struck=post;CrashTime=CrashSeconds;Shadow=null;
                 palm=Pillars[post];height=0;
-                Begin(Move.Buried,Opening);
+                Open(Move.Buried);
                 break;
             case Move.Stuck or Move.Caught or Move.Buried:
                 // The gate in front would hide a hand that is stuck behind it.
                 if(Phase==Move.Stuck && Math.Abs(palm.X-240)<34 && palm.Y>194)palm=Glide(palm,new(palm.X,194),dt*200);
+                Guard(hero,dt,Hurt);
                 if(Time==0){
+                    // Nobody came to strike, so there was nothing to cover.
+                    if(ward!=null)Mind.Result(ward,0);
+                    ward=null;
                     // In part 2 the two hands take turns.
                     if(Part==2 && arms[Fighter^1].Life>0)Take(Fighter^1);
                     Begin(Move.Rest,Part==1?.8f:.5f);
@@ -391,7 +423,50 @@ internal sealed class Sanctuary:IBossFight
     }
     /// <summary>One full wound in one opening. Then the hand tears itself free.</summary>
     bool Wounded=>Phase is Move.Stuck or Move.Caught or Move.Buried && arms[Fighter].Life<=torn-1;
-    void Clear(){Dust=null;Shadow=null;reach=null;turn=cover=side=null;}
+    void Clear(){Dust=null;Shadow=null;Ward=null;reach=null;turn=cover=side=ward=null;warden=-1;}
+    /// <summary>A hand is stuck and can be hurt. While the door is open a crack, he may cover it with a hand from the door, but never in two openings that follow each other.</summary>
+    void Open(Move move)
+    {
+        Begin(move,Opening);
+        warden=-1;
+        bool covered=bare;
+        bare=false;
+        if(Part!=2 || covered || arms.Any(a=>room.Banned(a,names[Cover])))return;
+        // A last blow breaks the hand, and then there is nothing left to cover. So he does not wait for that blow.
+        warden=Ask(HeadWard,i=>i==0 || arms[Fighter].Life>1 && (i==1 || MathF.Abs(Habitual)>.1f),out ward);
+    }
+    const float WardNear=52,WardRadius=36;
+    /// <summary>The covering hand. It answers the traveller: it comes only for someone who comes to strike.
+    /// When it misses them it drives the stuck hand deeper, and that hand stays open for one more full opening.</summary>
+    void Guard(StreetRun hero,float dt,Action<Vector2> hurt)
+    {
+        if(Ward is {} shade){
+            wardTime=Math.Max(0,wardTime-dt);
+            Time=Math.Max(Time,Opening);
+            Ward=shade with{Progress=1-wardTime/Warning};
+            if(wardTime>0)return;
+            bool under=shade.Covers(hero.Feet);
+            if(under)hurt(palm);
+            if(ward!=null)Mind.Result(ward,under?1:0);
+            ward=null;Ward=null;
+            wardBack=WardBack;
+            // The door jumps while one hand is missing.
+            Knock=1;Knocks++;untilKnock=FastKnock;
+            Begin(Phase,Opening);
+            return;
+        }
+        if(warden<0)return;
+        var toward=hero.Feet-palm;
+        float far=toward.Length();
+        if(far>WardNear || warden>0 && hero.SwingTime<=0)return;
+        // The shadow lies over the hand and over the place from where it is struck. It does not move any more.
+        var center=palm+(far<1?default:toward/far*Math.Min(far,22))+(warden==2?new Vector2(Math.Sign(Habitual)*20,0):default);
+        wardAt=center;wardTime=Warning;wardWarning=new();
+        Ward=new(center,WardRadius,0);
+        warden=-1;bare=true;Wards++;
+        foreach(var arm in arms)room.Used(arm,names[Cover]);
+        Seen?.Invoke("covering hand");
+    }
     void Sweep(StreetRun hero,float dt,Action<Vector2> hurt)
     {
         var swath=Dust.Value;
@@ -410,7 +485,7 @@ internal sealed class Sanctuary:IBossFight
         if(palm.X!=end)return;
         Dust=null;
         Learned(swung);
-        Begin(Move.Caught,Opening);
+        Open(Move.Caught);
     }
     void Withdraw(float dt){palm=Glide(palm,Poise(Fighter),dt*240);height=Math.Min(Raised,height+dt*70);}
     static Vector2 Glide(Vector2 a,Vector2 b,float step)=>Vector2.Distance(a,b)<=step?b:a+Vector2.Normalize(b-a)*step;
@@ -452,7 +527,7 @@ internal sealed class Sanctuary:IBossFight
     }
     void StepDoor(float dt)
     {
-        float wide=Phase switch{Move.Crack=>1,Move.Settle or Move.Hold or Move.Bow or Move.Farewell=>.3f,Move.Release or Move.Quiet=>2,_=>Part==2?1:0};
+        float wide=Phase switch{Move.Crack=>1,Move.Settle or Move.Hold or Move.Bow or Move.Farewell=>.3f,Move.Release or Move.Quiet=>2,_=>Ward!=null || wardBack>.3f?1.7f:Part==2?1:0};
         Door+=Math.Clamp(wide-Door,-dt*.8f,dt*2.5f);
         Knock=Math.Max(0,Knock-dt*4);
         if(Ending || Phase is Move.Quiet or Move.Settle or Move.Hold)return;
