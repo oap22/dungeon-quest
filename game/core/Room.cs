@@ -172,6 +172,7 @@ public partial class Room : SatchelScreen
         float before=visit.Hero.Hearts;
         // The first time, the fight has to be lived through.
         if(visit.Vision is {Phase:<FirstFight.Move.Title} && !seenFight)talk=false;
+        visit.Hero.LockOn=lockOn;
         visit.Step(dt,move,talk,select,attack,WantsGuard,aim);
         if(visit.Map is Visit.Place.Riverside or Visit.Place.Mill or Visit.Place.Dark && visit.Hero.Hearts<before){
             var pads=Input.GetConnectedJoypads();
@@ -271,6 +272,7 @@ public partial class Room : SatchelScreen
             Box(x-9,y-22,18,12,"4f5262");Box(x-19,y-27,38,8,"313142");
             Box(x-20,y-29,40,3,"ded8c8");Box(x-11,y-31,19,3,"f27837");
         }
+        DrawMark();
         DrawNight();
         if(visit.Memory){
             if(visit.EchoWarning)Ring(visit.EchoMark,42,"ff795c");
