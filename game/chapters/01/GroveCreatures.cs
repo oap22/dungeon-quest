@@ -12,6 +12,11 @@ static partial class Bestiary
         Add("Gloamwing",92,92,12,HuskWing);
         Add("Riverwing",92,92,8,(c,p)=>{c.Scale=.62f;HuskWing(c,p);});
         Add("Strawman",100,92,13,Strawman);
+        Add("Mower",152,96,13,Mower);
+        Add("Corn Doll",68,68,10,CornDoll);
+        Add("Plough Horse",176,100,30,PloughHorse);
+        Add("Neighbour",108,112,12,Neighbour);
+        Add("Neighbour Hand",48,34,8,NeighbourHand);
         Add("Aldren",164,136,30,(c,p)=>Deer(c,p,false));
         Add("Aldren Free",164,136,30,(c,p)=>Deer(c,p,true));
     }
