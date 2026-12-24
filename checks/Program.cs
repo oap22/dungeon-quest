@@ -21,7 +21,7 @@ if(Environment.GetEnvironmentVariable("QUEST_END") is string path){
 }
 if(Environment.GetEnvironmentVariable("QUEST_TRAIN") is {Length:>0} weights){BossSchool.Train(weights);return;}
 if(Environment.GetEnvironmentVariable("QUEST_ARENA") is {Length:>0} arena){BossSchool.Arena(BossSchool.Pick(),int.Parse(arena));return;}
-if(Environment.GetEnvironmentVariable("QUEST_BOUTS") is {Length:>0}){BoutChecks.Run();return;}
+if(Environment.GetEnvironmentVariable("QUEST_BOUTS") is {Length:>0} only){BoutChecks.Run(only=="1"?"":only);return;}
 if(Environment.GetEnvironmentVariable("QUEST_START") is {Length:>0} save){
     if(Environment.GetEnvironmentVariable("QUEST_BOSS")=="aldren")MillChecks.WriteStart(save);else HollowChecks.WriteStart(save);
     return;
