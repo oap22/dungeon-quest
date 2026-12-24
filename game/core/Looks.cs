@@ -15,6 +15,7 @@ using V=System.Numerics.Vector2;
 // "hudfilm PLACE" draws the HUD in motion: the boss appears, takes a hit, then the player is hurt and heals.
 // "bout HALL Move:part ..." lets a practice player fight there and draws the first moment of each move, such as Roll:0.5.
 // "bout HALL film:from:to:rate" draws every frame of that time.
+// "toad Move:part ..." does the same for Mudbell in the mill.
 // QUEST_LOOK_SAVE names the save that supplies story progress.
 public partial class Room
 {
@@ -30,6 +31,7 @@ public partial class Room
         if(words[1]=="wardrobe"){Wardrobe(words[0]);GetTree().Quit();return;}
         if(words[1] is "arms" or "armsfilm"){ArmsLook(words[0],words[1]=="armsfilm",words[2..]);GetTree().Quit();return;}
         if(words[1]=="bout"){BoutLook(words[0],save,words[2],words[3..]);GetTree().Quit();return;}
+        if(words[1]=="toad"){ToadLook(words[0],save,words[2..]);GetTree().Quit();return;}
         if(words[1]=="armsfight"){ArmsFight(words[0],save,words[2]);GetTree().Quit();return;}
         if(words[1]=="hudfilm"){HudFilm(words[0],save,words[2]);GetTree().Quit();return;}
         var sheet=new Canvas(View.Width*2,View.Height*((words.Length)/2));
@@ -127,7 +129,7 @@ public partial class Room
                 visit.Hero.ChangeHealth(9);
                 if(film==null && !after)bout.Body.Life=Math.Max(bout.Body.Life,2);
                 var (move,aim,attack)=player.Play(visit,1f/60);
-                visit.Step(1f/60,idle?default:move,false,attack:attack && !idle,aim:aim);
+                visit.Step(1f/60,idle?default:move,player.Use && !idle,attack:attack && !idle,aim:aim);
                 clock+=1f/60;
                 if(film!=null){
                     float now=i/60f,rate=float.Parse(film[3]);

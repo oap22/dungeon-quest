@@ -16,6 +16,7 @@ Every boss that learns uses the same parts. A new boss needs a rules file, a pla
 ```sh
 tools/train_boss.sh old-hollow          # writes game/models/old-hollow/standard.json
 tools/train_boss.sh old-hollow bigger   # writes another model beside it
+tools/train_boss.sh varkun
 ```
 
 The story uses `standard.json`. Without it the boss has a blank net: all its choices look equal, and only its lessons about the player change them.
@@ -32,3 +33,11 @@ The story uses `standard.json`. Without it the boss has a blank net: all its cho
 ## Old Hollow
 
 Rules: `HollowTrial.cs` and `WoodenCopy.cs` in `game/chapters/02/Rules`. He chooses five things: his next turn, where each loop comes up, where the branch sweeps, where the splinters fall, and which side the copy aims at. A hit scores +1, a miss 0. Splinters turned with a shield score -2.
+
+## Varkun
+
+Rules: `HeartTrial.cs` in `game/chapters/02/Rules`; the ground is in `HeartRing.cs`. He chooses six things: his next turn, which lane he dives through, how far ahead of the player he aims, which side of the ring closes, how long he waits in the dark, and which corner his head comes from. A hit scores +1, a miss 0.
+
+## Check a boss
+
+`checks/BossFair.cs` asks the same questions of every boss that can be read through `IBossFight`: does each blow land only on marked ground, was the mark there for the whole warning, can a careful traveller win with every weapon, and does a careless one get hurt? A new boss needs one line with its door and the names of its attacks. `QUEST_ONLY=varkun dotnet run -c Release --project checks` runs one boss. `QUEST_WHY=1` prints every hit.

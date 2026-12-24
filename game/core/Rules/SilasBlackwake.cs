@@ -165,5 +165,5 @@ internal sealed class SilasBlackwake(Visit visit):Bout(visit,"blackwake")
         Wit.Note(Habit.Stands,Vector2.Distance(hero.Feet,before)<6?1:-1);
         Wit.Note(Habit.Distance,Vector2.Distance(before,At)/90-1);
     }
-    protected override void Fell(){T=0;Caught=null;Pulls=false;Broken=2;}
+    protected override void Fell(){T=0;Caught=null;Pulls=false;Broken=Holes.Length;foreach(var hole in Holes)if(!blocks.Contains(hole))blocks.Add(hole);}
 }

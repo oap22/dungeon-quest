@@ -36,6 +36,8 @@ public partial class Room
         return foe.Enemy-V.Normalize(away+new V(.01f,0))*3*Math.Clamp((foe.Flash-.04f)/.12f,0,1);
     }
 
+    partial void ThirdBoutHall(Bout bout,Brush brush);
+    partial void ThirdBout(Bout bout);
     void DrawBout(Bout bout)
     {
         string room=visit.Progress.Area;
@@ -49,6 +51,7 @@ public partial class Room
             else if(bout is SilasBlackwake)DrownedDeck(new(bossHall));
             else if(bout is Astraea)StarLoft(new(bossHall));
             else if(bout is Khepra)KingsDen(new(bossHall));
+            else ThirdBoutHall(bout,new(bossHall));
         }
         frame.Blend(bossHall);
         switch(bout){
@@ -59,6 +62,7 @@ public partial class Room
             case SilasBlackwake captain:DrawSilas(captain);break;
             case Astraea weaver:DrawAstraea(weaver);break;
             case Khepra old:DrawKhepra(old);break;
+            default:ThirdBout(bout);break;
         }
         if(!bout.Beaten)BossBar(bout.Life/bout.FullLife,bout.Open?"f6ce60":"c34257",bout.Body.Flash>0);
         if(!bout.Beaten && bout.Body.Flash>0)nearer.Add(()=>Burst((int)bout.At.X,(int)bout.At.Y-30,bout.Body.Flash/.16f,bout.Body.HeavyHit));
@@ -87,7 +91,7 @@ public partial class Room
 
     static string Edge(Danger blow)=>blow.Progress>.76f && (int)(blow.Left*24)%2==0?"fff6d0":"ffb754";
     /// <summary>Colour the exact ground of a blow. The fill grows until it lands.</summary>
-    void MarkGround(Danger blow,string ink="ffa53c")
+    void MarkGround(Danger blow,string ink="ffa53c",int roof=Arena.Top-2)
     {
         if(blow.Landed)return;
         var hue=Canvas.Ink(ink);
@@ -97,7 +101,7 @@ public partial class Room
         float top=Math.Min(blow.At.Y,blow.Shape==Danger.Form.Lane?blow.To.Y:blow.At.Y)-blow.Size-2,foot=Math.Max(blow.At.Y,blow.Shape==Danger.Form.Lane?blow.To.Y:blow.At.Y)+blow.Size+2;
         var way=blow.To-blow.At;
         float length=Math.Max(1,way.Length());
-        for(int y=(int)Math.Max(top,Arena.Top-2);y<=foot && y<=Arena.Bottom+3;y++)for(int x=(int)Math.Max(left,Arena.Left-4);x<=right && x<=Arena.Right+4;x++){
+        for(int y=(int)Math.Max(top,roof);y<=foot && y<=Arena.Bottom+3;y++)for(int x=(int)Math.Max(left,Arena.Left-4);x<=right && x<=Arena.Right+4;x++){
             var at=new V(x,y);
             if(!blow.Holds(at))continue;
             bool rim=!blow.Holds(new(x-1,y))||!blow.Holds(new(x+1,y))||!blow.Holds(new(x,y-1))||!blow.Holds(new(x,y+1));

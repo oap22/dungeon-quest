@@ -36,7 +36,7 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
             if(Game.Hero.Fight is {Cleared:false} battle){
                 float attack=battle.Foes[0].Attack;
                 if(attack is >1 and <1.1f)Once(room+"-windup");
-                if(Game.Chamber.Enemy=="Golden Executioner"?attack is >0 and <.02f:attack is >.65f and <.72f)Once(room+"-strike");
+                if(attack is >.65f and <.72f)Once(room+"-strike");
             }
             return;
         }
@@ -91,17 +91,38 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
     // The run that traded with Oswin carries the warrior pair.
     void Equip(string item){if(P.Traded && item.StartsWith("rusty-"))item=item[6..];int slot=Array.IndexOf(Game.Gear.Slots,item);if(slot<0||Inventory.Worn(slot))return;if(Inventory.TwoHanded(item)&&Game.Gear.Item(21)!="")Game.Gear.Equip(21);Game.Gear.Equip(slot);}
     void Rest(){capture?.Invoke(Game,P.Area);var gate=Visit.InnGate(P.Area);Walk(gate.X,gate.Y);Need(Game.Target=="Inn","inn");int day=P.Day;Tick(use:true);Need(Game.Speaker=="Innkeeper","innkeeper");Tick(use:true);Finish();Need(P.Day==day+1 && Game.Hero.Hearts==Game.Hero.MaxHearts && Game.Current.Open(Game.Feet),"a night at the inn");}
+    /// <summary>A miniboss with a fight of its own. One run uses the tools, and the other wins without them. Only the light wakes Eirik, so both runs need it.</summary>
+    void Duel(Bout bout)
+    {
+        var battle=Game.Hero.Fight;
+        string enemy=Game.Chamber.Enemy;
+        Equip("hammer");
+        var player=new BoutPlayer{Handy=!allowChant || bout is CommanderEirik};
+        var seen=new System.Collections.Generic.HashSet<string>();
+        float entered=Game.Hero.Hearts;
+        for(int i=0;i<12000 && !battle.Cleared;i++){
+            Need(Game.Hero.Fight==battle,"lost fight with "+enemy+" on frame "+i+", entered with "+entered+" hearts");
+            if(Game.Hero.Hearts<=1)Game.Drink();
+            if(seen.Add(bout.Scene.Name))capture?.Invoke(Game,enemy+"-"+bout.Scene.Name);
+            var (move,aim,attack)=player.Play(Game,Dt);
+            Tick(move,use:player.Use,attack:attack,aim:aim);
+            if(Game.Locked)Finish();
+        }
+        if(bout is AbyssalLancer lancer)Need(lancer.Disarmed!=allowChant,"lancer disarm path");
+        Need(battle.Cleared,"timeout with "+enemy);
+        Finish();
+    }
     void Fight()
     {
         Equip("rusty-sword");Equip("rusty-shield");
         var battle=Game.Hero.Fight;
+        if(Game.Challenge is Bout bout){Duel(bout);return;}
         var t=(ThirdTrial)Game.Challenge;
         Need(t.Rank==P.Victories.Length,"encounter order after revisiting");
-        if(t.Duel)capture?.Invoke(Game,Game.Chamber.Enemy);
         if(t.Boss)capture?.Invoke(Game,Game.Chamber.Enemy+t.Tier);
         if(!t.Boss && Game.Chamber.Gear=="")Equip("hammer");
-        if(t.Azhar || t.Executioner || t.Duel)Equip("hammer");
-        int court=0,waiting=-1;bool raised=false,countered=false,unarmed=false;
+        if(t.Azhar)Equip("hammer");
+        int court=0,waiting=-1;bool raised=false;
         if(t.Nerath)Equip("trident");
         int flights=0;bool anchored=false;
         if(t.Ylvara)Equip("winter");
@@ -120,37 +141,6 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
             if(t.Sentinel && t.Clock>=.55f && t.Clock<2.9f){
                 var sidestep=t.Target.Y>145?-Vector2.UnitY:Vector2.UnitY;
                 Tick(Math.Abs(Game.Feet.Y-t.Target.Y)<62?sidestep:default);
-                continue;
-            }
-            if(t.Duel && t.Pose==ThirdTrial.Stance.Frenzy && !unarmed){
-                capture?.Invoke(Game,"Lancer-unarmed");unarmed=true;
-            }
-            if(t.Duel && (!t.Open || t.Pose==ThirdTrial.Stance.Embedded)){
-                if(t.Pose==ThirdTrial.Stance.Ice){
-                    Tick(Vector2.Normalize(d),use:t.Prompt=="Ember Lantern");continue;
-                }
-                if(t.Pose==ThirdTrial.Stance.Parry && !allowChant && !countered){
-                    if(d.Length()<31 && Game.Hero.SwingTime==0){
-                        Tick(Vector2.Normalize(d));Tick(attack:true);
-                    }else Tick(d.Length()>24?Vector2.Normalize(d):default);
-                    continue;
-                }
-                if(t.Pose==ThirdTrial.Stance.Counter && !countered){
-                    capture?.Invoke(Game,"Eirik-counter");countered=true;
-                }
-                if(t.Pose==ThirdTrial.Stance.Embedded){
-                    if(t.Clock<.02f)capture?.Invoke(Game,"Lancer-hook");
-                    if(!allowChant){
-                        var toHook=t.Spear-Game.Feet;
-                        Tick(toHook.Length()>40?Vector2.Normalize(toHook):default,use:t.Prompt=="Hook trident");
-                    }else Tick();
-                    continue;
-                }
-                if(t.DuelDanger(Game.Feet)){
-                    var direction=t.Pose is ThirdTrial.Stance.Wave or ThirdTrial.Stance.Sweep?
-                        new Vector2(0,t.Target.Y<145?1:-1):new Vector2(t.Target.X<240?1:-1,0);
-                    Tick(direction);
-                }else Tick();
                 continue;
             }
             if(t.Nerath && t.Sea!=ThirdTrial.Tide.Head){
@@ -236,8 +226,6 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
                 Tick(attack:true);
             }else Tick(delta.Length()>24?Vector2.Normalize(delta):default,use:act && Game.Target!="",guard:block,aim:aim);
         }
-        if(t.Duel && !t.Lancer && !allowChant)Need(countered,"Eirik parry");
-        if(t.Lancer)Need(t.Disarmed!=allowChant && unarmed==t.Disarmed,"lancer disarm path");
         if(t.Azhar)Need(court==7 && (allowChant?raised && !t.Interrupted:t.Interrupted),"resurrection outcome");
         if(t.Nerath)Need(anchored && t.HighWater,"tide and hook");
         if(t.Ylvara)Need(flights==7 && t.Waves==2+t.Tier,"winter phases");
@@ -295,8 +283,7 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
     }
     void Puzzles()
     {
-        var t=(ThirdTrial)Game.Challenge;
-        if(!t.Puzzle)return;
+        if(Game.Challenge is not ThirdTrial {Puzzle:true} t)return;
         Walk(240,131);Tick(use:true);
         Need(!Game.Has(Game.Chamber.Object) && !Game.Available,"sealed puzzle");
         switch(t.HallName){
