@@ -18,7 +18,7 @@
 
 **Relic of Spring** is Aldren’s piece of the ancient seal.
 
-**Sylvaran, the Everroot** is the tree guardian rooted in the far wall of the Elder Sanctum.
+**Old Hollow** is the tree guardian in the carved village of the Elder Sanctum. The code and the saves call him Sylvaran.
 
 **Varkun, the Molten Wyrm** is the wingless guardian swimming through magma beneath the Ashen Peaks.
 

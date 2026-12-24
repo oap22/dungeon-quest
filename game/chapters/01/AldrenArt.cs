@@ -37,8 +37,10 @@ static partial class Bestiary
 public partial class Room
 {
     static readonly V boneLight=new(-.52f,-.66f);
-    readonly Color[][] boneInks=new Color[3][];
-    Color[] Bones(int kind)=>boneInks[kind]??=Array.ConvertAll((kind==1?Bestiary.Bruised:kind==2?"8a6a5a e8d0b0 fff3d8 ffffff ffffff":Bestiary.Pallor).Split(' '),Canvas.Ink);
+    // Pale flesh, broken, struck, bark, bare wood, dead bark.
+    static readonly string[] boneRamps={Bestiary.Pallor,Bestiary.Bruised,"8a6a5a e8d0b0 fff3d8 ffffff ffffff","331d27 63392d 9a643f c8935a ebca8a","7a5a48 b89a78 e2cca0 f8ecc8 fffdf0","24171a 452c26 6b4836 8f6848 b58c62"};
+    readonly Color[][] boneInks=new Color[boneRamps.Length][];
+    Color[] Bones(int kind)=>boneInks[kind]??=Array.ConvertAll(boneRamps[kind].Split(' '),Canvas.Ink);
     /// <summary>A round limb along a curve through the joints. X, Y and Z are the place on the screen and the radius.</summary>
     void Bone(int kind,bool ribs,params Vector3[] p)
     {
@@ -67,6 +69,8 @@ public partial class Room
                         float q=v/r,l=(nx*boneLight.X+ny*boneLight.Y)*q+MathF.Sqrt(Math.Max(0,1-q*q))*.54f;
                         int tone=l>.78f?4:l>.5f?3:l>.14f?2:l>-.2f?1:0;
                         if(ribs && run%6<1.1f)tone--;
+                        // Bark has furrows that run along the limb and waver.
+                        if(kind is 3 or 5 && !ribs && (q*3.2f+MathF.Sin(run*.11f)*.7f+MathF.Sin(run*.037f+q)*.8f+20)%1<.3f)tone--;
                         frame.SetPixel(x,y,ink[Math.Clamp(tone,0,4)]);
                     }
                 }

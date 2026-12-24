@@ -12,14 +12,13 @@ Do nothing for a new hall, chamber or road fight. The list reads the game's own 
 - the parts of a fight to start at, through `Parts` and `SkipTo` on its `Trial`
 - a foe that learns, in `Learners`. Its chapter registers it, as [TradeRoad.cs](../game/chapters/02/Rules/TradeRoad.cs) does
 
-The Everroot is the old fight of the second hall. Old Hollow takes its place. Then remove its line in `Names` and put the new learner in its place in `TradeRoad.cs`.
 
 ## Add a model
 
 Put a file at `game/models/<enemy>/<model>.json`. The menu finds it at the next start.
 
 ```json
-{"Format":1, "Enemy":"Everroot", "Name":"Small net", "Kind":"dense", "About":"One plain sentence.",
+{"Format":1, "Enemy":"Old Hollow", "Name":"Small net", "Kind":"dense", "About":"One plain sentence.",
  "Inputs":16, "Outputs":11, "Shape":{"Hidden":24},
  "Levels":[{"Name":"Full", "Fights":48000, "HitsPerMinute":11.7, "Error":0.1, "Weights":"base64"}]}
 ```
