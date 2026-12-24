@@ -29,11 +29,12 @@ public sealed partial class Visit
         get {
             if(Locked)return "";
             if(AtForge)return "Forge";
-            if(Chamber!=null)return RoomPrompt;
+            if(Chamber!=null)return RoomPrompt is {Length:>0} room?room:LurePrompt;
             if(Under)return "";
             if(LastTarget() is {Length:>0} end)return end;
             string night=NightTarget();
             if(night!="")return night;
+            if(LurePrompt is {Length:>0} lure)return lure;
             if(BesideLocal)return Resident;
             if(ArrivalTarget() is {Length:>0} arrival)return arrival;
             string hidden="";
@@ -275,6 +276,7 @@ public sealed partial class Visit
         }
         if(ArrivalBeat() || ArrivalScene() || FarewellBeat(talk))return;
         if(talk){
+            if(SetDown())return;
             bool handled=false;
             SecretUse(ref handled);
             if(handled)return;

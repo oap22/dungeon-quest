@@ -100,7 +100,7 @@ public partial class Room
 
     // ---- Seven figures, for the statues and for the half-made shapes ----
     static readonly string[] stone="0c0b15 23253a 3a3d57 565a78 7c819e a9aec4".Split(' '),
-        warm="14121c 34313d 5d5560 8b7c78 c0a98f f4dfae".Split(' '),shade="030308 0a0912 12101f 1d1930 2e2849 5b5186".Split(' ');
+        lit="14121c 34313d 5d5560 8b7c78 c0a98f f4dfae".Split(' '),shade="030308 0a0912 12101f 1d1930 2e2849 5b5186".Split(' ');
     const int FigureWidth=120,FigureHeight=150;
     /// <param name="kind">0 stone, 1 a statue with its heart, 2 a half-made shape.</param>
     Canvas Figure(int who,int kind)
@@ -109,7 +109,7 @@ public partial class Room
         if(made!=null)return made;
         var g=made=new Canvas(FigureWidth,FigureHeight,FigureWidth/2,FigureHeight-14);
         float s=kind==2?1.55f:1;
-        string[] tones=kind==0?stone:kind==1?warm:shade;
+        string[] tones=kind==0?stone:kind==1?lit:shade;
         void Part(float x,float y,float u,float v,float a,float b)=>Carve(g,x*s,y*s,u*s,v*s,a*s,b*s,tones);
         void Edge(float x,float y,float u,float v,int tone)
         {
