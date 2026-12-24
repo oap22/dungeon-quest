@@ -4,6 +4,8 @@ using System.Numerics;
 internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
 {
     internal float Clock,Window;
+    /// <summary>The regular enemies of this hall.</summary>
+    internal Horde Horde {get;private set;}
     internal int Cycle;
     internal bool Nerath=>Species=="Nerath";
     internal bool Azhar=>Species=="Azhar";
@@ -13,7 +15,7 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
     // Each guardian who fell before leaves less time to step away and less time to strike back.
     float Haste=>1-.07f*Tier;
     float Mercy=>1-.1f*Tier;
-    internal override bool SignatureAllowed(Foe foe)=>Sentinel?ShieldGone:Duel?Open:Azhar && foe!=Battle.Foes[0] || (foe==Arm?Sea==Tide.Exposed:!Boss || Window>0);
+    internal override bool SignatureAllowed(Foe foe)=>Horde!=null?Horde.Reachable(foe):Sentinel?ShieldGone:Duel?Open:Azhar && foe!=Battle.Foes[0] || (foe==Arm?Sea==Tide.Exposed:!Boss || Window>0);
     internal override string Prompt
     {
         get{
@@ -43,6 +45,7 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
     {
         SetDevice();
         if(cleared||Species=="")return;
+        if(ThirdFolk.Hall(World.Chamber.Name) is {} folk){Horde=Horde.InHall(World,1,folk);return;}
         var f=new Foe{Enemy=new(240,105),Life=Boss?8+Tier:Species is "Abyssal Lancer" or "Golden Executioner" or "Commander Eirik" or "Winter Knight"?4:2};
         if(Duel)BeginDuel(f);
         if(Nerath){BeginTide(f);return;}
@@ -54,6 +57,7 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
     {
         if(Battle.Cleared){StepDevice(dt);return;}
         Clock+=dt;Window=Math.Max(0,Window-dt);
+        if(Horde!=null){Horde.Tick(hero,gear,dt);return;}
         foreach(var f in Battle.Foes) f.Flash=Math.Max(0,f.Flash-dt);
         var boss=Battle.Foes[0];if(boss.Life<=0){foreach(var echo in Battle.Foes)echo.Life=0;return;}
         if(Sentinel){SentinelStep(boss,dt);return;}
@@ -61,10 +65,5 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
         if(Nerath){TideStep(boss,dt);return;}
         if(Ylvara){WinterStep(boss);return;}
         if(Azhar || Executioner){CourtStep(boss,dt);return;}
-        var delta=World.Feet-boss.Enemy;var dir=Unit(delta);
-        Strike(boss,WeaponCombat.For(gear.Item(20)).Damage);
-        if(boss.Attack<=0&&delta.Length()<120)boss.Attack=1.8f;
-        if(boss.Attack>0){boss.Attack=Math.Max(0,boss.Attack-dt);if(delta.Length()<48 && boss.Attack is >.65f and <.72f)Hit(boss.Enemy);}
-        if(delta.Length()>54)boss.Enemy=Visit.FloorPoint(boss.Enemy+dir*dt*28);
     }
 }
