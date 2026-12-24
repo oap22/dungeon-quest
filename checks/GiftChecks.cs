@@ -50,8 +50,9 @@ static class GiftChecks
 
     internal static void Run()
     {
-        HeldDoor();Growth();SecondBeat();HeldBreath();CutName();StillHeart();Hush();KeptMemory();Carry();
+        HeldDoor();Growth();SecondBeat();HeldBreath();CutName();StillHeart();Hush();KeptMemory();MillRoad();Carry();
         Console.WriteLine("PASS eight blessings, each with and without its gift");
+        Console.WriteLine("PASS the mill road and its copy with The Hush, Cut Name and Held Breath");
         Console.WriteLine("PASS two blessings or all eight, the change at an inn, and old saves");
     }
 
@@ -205,6 +206,67 @@ static class GiftChecks
         f.Tick(Gifts.StillSeconds+.1f);
         f.Tick(Gifts.HushSeconds,Vector2.UnitY);
         Require(!f.Fight.Unseen,"it fades by itself, so a guardian never waits for ever");
+    }
+
+    /// <summary>A traveller who comes back to the mill road brings later blessings.</summary>
+    static void MillRoad()
+    {
+        foreach(var kind in new[]{"Strawman","Neighbour","Plough Horse","Mower","Corn Doll"}){
+            (Floor,MillFolk) Meet()
+            {
+                var f=new Floor(Gift.None,1);
+                var band=kind=="Corn Doll"?Enumerable.Range(0,5).Select(i=>(kind,new Vector2(150+i*10,120),9f)).ToArray():new[]{(kind,new Vector2(200,100),9f)};
+                var folk=new MillFolk(f.Fight,_=>0,(_,_)=>{},band);
+                f.Fight.Foes=folk.Foes;f.Fight.Pattern=folk.Tick;
+                return (f,folk);
+            }
+            bool Attacks(Floor f,float seconds)
+            {
+                float hearts=f.Hero.Hearts;
+                bool begun=false;
+                for(float t=0;t<seconds;t+=Frame){f.Tick();begun|=f.Fight.Foes.Any(foe=>foe.Attack>0);}
+                return begun || f.Hero.Hearts<hearts;
+            }
+            var (plain,_)=Meet();
+            Require(Attacks(plain,9),kind+" attacks a traveller it sees");
+            var (hush,_)=Meet();
+            hush.Hero.Gifts.Pose(Gift.Hush,hush.Fight);
+            Require(!Attacks(hush,Gifts.HushSeconds-.2f),kind+" leaves an unseen traveller alone");
+            hush.Hero.Gifts.Carried=Gift.None;
+            Require(Attacks(hush,9),kind+" goes on when the traveller shows again");
+            var (cut,_)=Meet();
+            foreach(var foe in cut.Fight.Foes){foe.Cut="attack";foe.CutTime=Gifts.CutSeconds;}
+            Require(!Attacks(cut,Gifts.CutSeconds-.2f),kind+" cannot use a name that is cut");
+            var (held,_)=Meet();
+            held.Tick(1);
+            var before=held.Fight.Foes.Select(foe=>foe.Enemy).ToArray();
+            held.Hero.Gifts.Pose(Gift.HeldBreath,held.Fight);
+            held.Tick(.9f);
+            Require(before.SequenceEqual(held.Fight.Foes.Select(foe=>foe.Enemy)),kind+" stops with the others");
+        }
+        (Floor,Mimic) Copy()
+        {
+            var f=new Floor(Gift.None,9);
+            var copy=new Mimic(f.Fight.Foes[0],(_,to)=>to);
+            f.Fight.Pattern=(hero,gear,dt)=>copy.Tick(f.Fight,hero,gear,dt);
+            f.Tick(.1f);
+            return (f,copy);
+        }
+        foreach(var gift in new[]{Gift.None,Gift.Hush,Gift.CutName}){
+            var (f,copy)=Copy();
+            if(gift==Gift.Hush)f.Hero.Gifts.Pose(gift,f.Fight);
+            if(gift==Gift.CutName){copy.Body.Cut="attack";copy.Body.CutTime=9;}
+            f.Hero.Swing(f.Gear);
+            f.Tick(.1f);
+            Require(copy.Warning==(gift==Gift.None),"the copy swings back unless "+gift);
+        }
+        var (stop,late)=Copy();
+        stop.Hero.Gifts.Pose(Gift.HeldBreath,stop.Fight);
+        var at=late.Body.Enemy;
+        stop.Tick(.9f,Vector2.UnitY);
+        Require(late.Body.Enemy==at,"the copy stops too");
+        stop.Tick(.8f);
+        Require(Math.Abs(late.Body.Enemy.Y-at.Y)<20,"it does not catch up on the steps it missed");
     }
 
     static void KeptMemory()
