@@ -139,7 +139,7 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
                 if(lake.Gale is <-.15f)View("wind");
                 if(lake.Now==LakeTrial.Turn.Mend && lake.Time<2.2f)View("mends");
                 if(lake.Now==LakeTrial.Turn.Air && lake.Time<2.4f)View("air");
-                if(lake.Hurt && lake.Part==3)View("flinch");
+                if(lake.Hurt && lake.Felt)View("flinch");
                 if(lake.Trail.Count>5)View("steps");
                 if(lake.Now==LakeTrial.Turn.Change && lake.Time<.8f)View("change"+part);
                 if(lake.Now==LakeTrial.Turn.Look)View(lake.Time>1.3f?"gone":"last");

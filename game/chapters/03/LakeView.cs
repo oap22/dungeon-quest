@@ -51,7 +51,7 @@ public partial class Room
             var at=t.Flesh-new V(0,t.Part==1?4:16);
             nearer.Add(()=>Ring(at,25+1.5f*MathF.Sin(clock*6),t.Hurt?"ffffff":"ffd25e"));
         }
-        if(t.Hurt && t.Part==3){var at=t.Flesh;nearer.Add(()=>frame.Glow((int)at.X,(int)at.Y-16,40,40,Canvas.Ink("ffffff"),.8f));}
+        if(t.Hurt && t.Part==3 && t.Felt){var at=t.Flesh;nearer.Add(()=>frame.Glow((int)at.X,(int)at.Y-16,40,40,Canvas.Ink("ffffff"),.8f));}
         if(t.Now==LakeTrial.Turn.Look)return;
         BossBar(t.LifeLeft,t.Open && (t.Part<3 || t.Felt)?"f6ce60":"9de9ff",visit.Hero.Fight.Foes[0].Flash>0);
     }
@@ -87,9 +87,10 @@ public partial class Room
             var a=one.Path[i-1];var line=one.Path[i]-a;float far=line.Length();var way=line/far;var side=new V(-way.Y,way.X)*LakeTrial.LineWide;
             for(float d=0;d<far;d++,run++){
                 if(run%14>9 && !Late(one.Progress))continue;
+                for(float w=run%2;w<LakeTrial.LineWide*2-1;w+=2){var g=a+way*d+side*(w/LakeTrial.LineWide-1);if(g.Y>LakeIce.Shore)frame.Tint((int)g.X,(int)g.Y,Canvas.Ink("3a1420"),.4f);}
                 foreach(int k in new[]{-1,1}){
                     var p=a+way*d+side*k;
-                    if(p.Y>LakeIce.Shore && p.Y<=Arena.Bottom && p.X>=Arena.Left && p.X<=Arena.Right)Box((int)p.X,(int)p.Y,Late(one.Progress)?2:1,Late(one.Progress)?2:1,Warning(one.Progress));
+                    if(p.Y>LakeIce.Shore && p.Y<=Arena.Bottom && p.X>=Arena.Left && p.X<=Arena.Right)Box((int)p.X,(int)p.Y,2,2,Warning(one.Progress));
                 }
             }
         }
@@ -112,7 +113,7 @@ public partial class Room
                 if((int)d%5==4)foreach(int s in new[]{-1,1})Box((int)(x+MathF.Cos(a+s*.22f)*(d+2)),(int)(y+MathF.Sin(a+s*.22f)*(d+2)*.7f),1,1,"d8f2fe");
             }
         }
-        for(int i=0;i<64;i++){float a=i*MathF.Tau/64;if(i%8<6 || Late(k))Box((int)MathF.Round(x+r*MathF.Cos(a)),(int)MathF.Round(y+r*.7f*MathF.Sin(a)),Late(k)?2:1,Late(k)?2:1,Warning(k));}
+        for(int i=0;i<64;i++){float a=i*MathF.Tau/64;if(i%8<6 || Late(k))Box((int)MathF.Round(x+r*MathF.Cos(a)),(int)MathF.Round(y+r*.7f*MathF.Sin(a)),2,2,Warning(k));}
     }
 
     // ---- The four stones

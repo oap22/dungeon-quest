@@ -8,19 +8,19 @@ using System.Numerics;
 internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
 {
     // The numbers of the fight. All of them are first numbers: a playtest may change them.
-    const float FirstLife=19,SecondLife=24,ThirdLife=19,Whole=FirstLife+SecondLife+ThirdLife;
+    const float FirstLife=17,SecondLife=19,ThirdLife=17,Whole=FirstLife+SecondLife+ThirdLife;
     static readonly float[] floors={0,SecondLife+ThirdLife,ThirdLife,0};
     /// <summary>The real hand falls so long after the hand below. In the last part it is faster.</summary>
     const float Beat=1.2f,LateBeat=1.1f,LineWarn=1.45f,WindWarn=2.3f,TrailBeat=1.15f;
     /// <summary>The hand below looks for its place for this long. It marks nothing yet.</summary>
     internal const float SeekSeconds=.45f;
-    const float StepLead=30,LineLead=26,HoldStep=.3f;
-    internal const float StaySeconds=2.7f,MendSeconds=3.7f,AirSeconds=3.6f,TrailSeconds=3.4f,WindSeconds=.5f;
+    const float StepLead=25,LineLead=17,HoldStep=.3f;
+    internal const float StaySeconds=3,MendSeconds=4.2f,AirSeconds=3.6f,TrailSeconds=3.4f,WindSeconds=.5f;
     /// <summary>Half the width of a line of spikes, and the size of the ice that comes out of one footstep.</summary>
     internal const float LineWide=11,StepWide=15,HoleWide=40;
     internal const int MostHoles=5;
     /// <summary>After so much harm in one opening she pulls away. A fast weapon needs as many openings as a slow one.</summary>
-    const float MostWounds=8;
+    const float MostWounds=7;
     /// <summary>A fire at a stone keeps this much ground warm.</summary>
     internal const float WarmReach=43,FireReach=37;
     /// <summary>The three places where she stands.</summary>
@@ -302,8 +302,8 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
         last=turn.Pick;
         next=0;
         switch(turn.Pick){
-            case 0:left=Part==1?1+Tier:2+Tier/2;Begin(Turn.Reach,0);break;
-            case 1:left=2+Tier/2;Begin(Turn.Spikes,0);break;
+            case 0:left=Part==1?2:2+Tier/2;Begin(Turn.Reach,0);break;
+            case 1:left=2;Begin(Turn.Spikes,0);break;
             case 2:Whiten();break;
             case 3:left=2+Tier/2;Move();Begin(Turn.Two,0);break;
             default:
@@ -359,11 +359,11 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
             var arm=Blows[^1];
             Blows.RemoveAll(b=>b!=arm);
             Bare(arm.At);
-            Begin(Turn.Stay,StaySeconds*(1-.06f*Tier));
+            Begin(Turn.Stay,StaySeconds);
         }else if(Part==3){
             float far=Vector2.Distance(World.Hero.Feet,Heart);
             Bare(Heart);
-            Begin(Turn.Air,Math.Max(AirSeconds*(1-.06f*Tier),far/StreetRun.Speed+1.8f));
+            Begin(Turn.Air,Math.Max(AirSeconds,far/StreetRun.Speed+1.8f));
         }else if(Holes.Count>=MostHoles)Mending();
         else{Blows.Clear();EndTurn();}
     }
@@ -378,7 +378,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
             d=d.Length()<1?Vector2.UnitY*need:Vector2.Normalize(d)*need;
             at=hole.At+new Vector2(d.X,d.Y*.7f);
         }
-        return new(Math.Clamp(at.X,Arena.Left+18,Arena.Right-18),Math.Clamp(at.Y,LakeIce.Shore+18,Arena.Bottom-12));
+        return new(Math.Clamp(at.X,Arena.Left+18,Arena.Right-18),Math.Clamp(at.Y,LakeIce.Shore+18,Arena.Bottom-6));
     }
     void StepBlows(StreetRun hero,float dt)
     {
@@ -509,7 +509,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
     {
         Blows.Clear();
         Bare(Bent);
-        Begin(Turn.Mend,Math.Max(MendSeconds*(1-.06f*Tier),Vector2.Distance(World.Hero.Feet,Bent)/StreetRun.Speed+1.8f));
+        Begin(Turn.Mend,Math.Max(MendSeconds,Vector2.Distance(World.Hero.Feet,Bent)/StreetRun.Speed+1.8f));
     }
 
     void Finish()

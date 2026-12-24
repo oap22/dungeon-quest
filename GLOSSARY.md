@@ -26,7 +26,7 @@
 
 **Azhar** is the beloved king of the Shattered Expanse. He is too tall for his own tomb now, so he folds through its doors and reads the names of his dead.
 
-**Ylvara** is the last frost dragon, once protected by the citadel knights.
+**Ylvara** was once protected by the citadel knights. Above the ice of her lake only snow shows where she stands. Her reflection shows the rest.
 
 **Sir Caelan** is the First Knight, founder of the order and seventh guardian.
 
