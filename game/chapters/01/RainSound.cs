@@ -30,13 +30,13 @@ public partial class Room
         float low=0,slow=0;
         for(int i=0;i<samples.Length;i++){
             float white=(float)random.NextDouble()*2-1;
-            low+=(white-low)*.32f;slow+=(low-slow)*.02f;
-            samples[i]=(low-slow)*.3f;
+            low+=(white-low)*.2f;slow+=(low-slow)*.02f;
+            samples[i]=(low-slow)*.38f;
         }
         // Single drops on stone.
         for(int n=0;n<260;n++){
             int at=random.Next(samples.Length-900);
-            double pitch=900+random.NextDouble()*2600,gain=.03+random.NextDouble()*.07;
+            double pitch=500+random.NextDouble()*1200,gain=.03+random.NextDouble()*.07;
             for(int i=0;i<800;i++)samples[at+i]+=(float)(gain*Math.Sin(i*pitch*Math.Tau/SoundRate)*Math.Exp(-i/110d));
         }
         return Loop(samples);
@@ -52,9 +52,9 @@ public partial class Room
             float t=i/(float)SoundRate%cycle,white=(float)random.NextDouble()*2-1;
             bool inward=t<.55f;
             float shape=inward?MathF.Sin(MathF.PI*t/.55f):t<1.35f?MathF.Sin(MathF.PI*MathF.Pow((t-.55f)/.8f,.6f)):0;
-            float cut=inward?.42f:.2f;
+            float cut=inward?.24f:.14f;
             a+=(white-a)*cut;b+=(a-b)*(inward?.12f:.05f);
-            samples[i]=(a-b)*shape*(inward?.8f:1.5f);
+            samples[i]=(a-b)*shape*(inward?1.05f:1.75f);
         }
         return Loop(samples);
     }
