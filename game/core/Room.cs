@@ -61,8 +61,13 @@ public partial class Room : SatchelScreen
         if(OS.GetEnvironment("QUEST_PLAYTEST") is {Length:>0} folder){OpenPlaytest(folder);return;}
         if(OS.GetEnvironment("QUEST_PRACTICE") is {Length:>0} ring){OpenPractice(ring);return;}
         ReadSettings();
+        // LastFight.command starts here. It keeps no saves.
+        if(int.TryParse(OS.GetEnvironment("QUEST_DEPTH"),out int depth)){Rehearse(depth);if(rehearsal)return;}
         OpenTitle();
     }
+    /// <summary>One part of the story without a save.</summary>
+    bool rehearsal;
+    partial void Rehearse(int depth);
     void Load(string key,string file)
     {
         var im=Image.LoadFromFile(file);
@@ -155,10 +160,11 @@ public partial class Room : SatchelScreen
         float hearts=visit.Hero.Hearts;
         StepPlayer(dt,move,aim);
         WatchBout(dt,hearts);WatchPractice(dt,hearts);
+        if(CloseStory())return;
         select=0;talk=false;
         clock+=dt;
         morningClock=visit.Progress.Farewell==5?morningClock+dt:0;
-        if(playtest==null && practice==null)Checkpoint(dt);
+        if(playtest==null && practice==null && !rehearsal)Checkpoint(dt);
         Score();Weather(dt);Knocking();
         Render();
         if(practice!=null)DrawRival();
@@ -178,6 +184,7 @@ public partial class Room : SatchelScreen
         if(next!=visit){visit=next;mill=null;}
         attack=false;
         AgeDark(dt);
+        AgeBelow(dt);
     }
     void DrawEquipped(int x,int y)
     {
@@ -248,6 +255,7 @@ public partial class Room : SatchelScreen
         else if(visit.Map==Visit.Place.Country)DrawCountry();
         else if(visit.Counter!="")Counter();
         else if(visit.Map==Visit.Place.Inn)Interior();
+        else if(visit.Under)DrawBelow();
         else if(visit.Map==Visit.Place.Dark)DrawDark();
         else if(visit.Map==Visit.Place.Road)DrawRoad();
         else Outdoors(visit.Map==Visit.Place.Bridge);
@@ -283,6 +291,7 @@ public partial class Room : SatchelScreen
             frame.Wash(Colors.Black,visit.Darkness);
         }
         DrawDayCard();
+        FarewellShade();
     }
     void Interior()
     {
