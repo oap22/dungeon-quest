@@ -25,7 +25,7 @@ internal sealed class RatKing(Visit visit):Bout(visit,"burrow")
     internal int Lead {get;private set;}
     /// <summary>So close to the upper wall there is no room for his head.</summary>
     internal const float Front=Arena.Top+68;
-    int plates,flying;
+    int plates;
     bool spent;
     bool eaten;
     Vector2 from;
@@ -44,7 +44,6 @@ internal sealed class RatKing(Visit visit):Bout(visit,"burrow")
     {
         if(State==Do.Eat){Say("Not while I am eating!");eaten=true;Enter(Do.Search,.6f);}
     }
-    protected override void Fall(Blow blow){if(blow.Kind=="plate")flying--;}
     protected override void Act(StreetRun hero,float dt)
     {
         T+=dt;
@@ -64,11 +63,11 @@ internal sealed class RatKing(Visit visit):Bout(visit,"burrow")
             case Do.Bow:if(over){Enter(Do.Charge,9);from=At;Landed=false;}break;
             case Do.Roll:Run(hero,dt,250,RollWidth,Do.Crash);break;
             case Do.Charge:Run(hero,dt,350,ForkWidth+4,Do.Stuck);break;
-            case Do.Look:if(over){plates=flying=Angry?5:3;Enter(Do.Throw,.34f);Landed=false;Toss(hero);}break;
+            case Do.Look:if(over){plates=Angry?5:3;Enter(Do.Throw,.34f);Landed=false;Toss(hero);}break;
             case Do.Throw:
                 Face(hero.Feet);
                 if(over && plates>0){T=0;Toss(hero);}
-                else if(over && flying<=0){Learn();Say(Landed?"Ha! That was my best plate!":"Those were my best plates!");Enter(Do.Search,1.5f);}
+                else if(over && Blows.TrueForAll(b=>b.Landed)){Learn();Say(Landed?"Ha! That was my best plate!":"Those were my best plates!");Enter(Do.Search,1.5f);}
                 break;
             case Do.Fetch:
                 Face(meal.At);
@@ -132,7 +131,7 @@ internal sealed class RatKing(Visit visit):Bout(visit,"burrow")
     }
     int last=-1;
     void Path(float half,float warn)=>
-        Mark(new(){Shape=Blow.Form.Lane,At=At,To=Through(At,Goal),Size=half,Warn=warn,Live=9,Kind="path"});
+        Mark(new(){Shape=Danger.Form.Lane,At=At,To=Through(At,Goal),Size=half,Warn=warn,Live=9,Kind="path"});
     // He says what he knows, and it is true. A clever traveller does the other thing.
     void Shout(float side,float far)
     {

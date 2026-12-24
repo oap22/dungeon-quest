@@ -52,6 +52,24 @@ static class BoutChecks
         var own=Visit.Trialled("armory/7","sword");
         Play("armory/7",new(.1f),40,false,1,own);
         Require(own.Progress.Habits.All(h=>h==0) && own.Progress.VeyronKnows.Any(h=>h!=0),"Sir Veyron tells the others");
+        // The lantern breaks every mark. Each fight goes on after it, whatever the boss was doing.
+        foreach(var (area,name) in Rooms){
+            for(int late=0;late<60;late++){
+                var v=Visit.Trialled(area,"sword");
+                v.Progress.Taken.Add("grove:Ember Lantern");
+                var bout=(Bout)v.Challenge;
+                int moves=0,quiet=0,wait=0;
+                for(int k=0;k<60*30;k++){
+                    v.Hero.ChangeHealth(9);
+                    // A flare a little later in each run, after a mark appears.
+                    bool flare=bout.Blows.Exists(b=>!b.Landed) && ++wait%60==late && v.Challenge.Prompt=="Ember Lantern";
+                    if(flare)v.Challenge.Use();
+                    v.Step(Frame,default,false);
+                    quiet=bout.Moves==moves?quiet+1:0;moves=bout.Moves;
+                    Require(quiet<60*14,$"{name} stops after the lantern, in {bout.Scene.Name}");
+                }
+            }
+        }
         // The king acts on what he shouts.
         int west=0,east=0;
         for(int i=0;i<30;i++){

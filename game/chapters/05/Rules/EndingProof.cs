@@ -217,9 +217,26 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         capture(V,"descent");
         Take('N');Need(P.Blessed && P.OriginalBlade,"blessing with Oswin's blade");
         Walk(451,230);Use("Bram");Walk(491,230);Use("Pip");Walk(567,238);Use("Bucket");
-        Walk(472,230);Use("Pour");Tick(use:true);Need(V.Credits,"jump");
+        Walk(472,230);Use("Pour");
+        if(Visit.HasDepths){
+            Use("Jump");Need(P.Rippled && !V.Credits,"the late ripple");
+            V=Visit.Resume(V.Save());
+            Need(V.Target=="Puddle" && V.Hero.MaxHearts==10,"no way down");
+            Tick(use:true);
+            for(int i=0;i<400 && !V.Under;i++)Tick();
+            Need(V.Under && V.CanSave && Visit.Resume(V.Save()).Target=="Puddle","a save on the way down");
+            Visit.PlayDepths(V,capture);
+            Finish();
+            Need(V.Returned && V.Hero.MaxHearts==3 && V.Map==Visit.Place.Bridge,"home with three hearts");
+            V=Visit.Resume(V.Save());
+            Need(V.Hero.MaxHearts==3,"three hearts in a save");
+            Walk(462,230);Walk(567,238);Use("Bucket");Walk(472,230);Use("Pour");
+        }
+        Tick(use:true);Need(V.Credits,"jump");
         for(int i=0;i<540;i++)Tick();
-        capture(V,"credits");Finish();V=Visit.Resume(V.Save());
+        capture(V,"credits");Finish();
+        Need(!Visit.HasDepths || V.Ended,"the last scene");
+        V=Visit.Resume(V.Save());
         Need(P.Farewell==5 && P.Blessed,"morning");capture(V,"morning");
     }
 

@@ -5,8 +5,8 @@ using System.Collections.Generic;
 public sealed partial class Visit
 {
     public const int ChapterNumber=1;
-    internal int StoryChapter=>Progress.CastleOpen?5:Progress.Passage?4:Progress.SecondDream?3:Progress.FirstDream?2:1;
-    internal string StoryName=>Progress.Blessed?"WHEN THE RAIN STOPS":StoryChapter switch{2=>"BEYOND THE RIVER",3=>"THE FRACTURED KINGDOM",4=>"THE HOLLOW KINGDOM",5=>"THE VEILED KING",_=>ChapterTitle.ToUpperInvariant()};
+    internal int StoryChapter=>Progress.Rippled && !Progress.Returned?6:Progress.CastleOpen?5:Progress.Passage?4:Progress.SecondDream?3:Progress.FirstDream?2:1;
+    internal string StoryName=>Progress.Rippled && !Progress.Returned?"UNDER THE PUDDLE":Progress.Blessed?"WHEN THE RAIN STOPS":StoryChapter switch{2=>"BEYOND THE RIVER",3=>"THE FRACTURED KINGDOM",4=>"THE HOLLOW KINGDOM",5=>"THE VEILED KING",_=>ChapterTitle.ToUpperInvariant()};
     public const string ChapterTitle="The Failing Harvest";
     public MillRoute Mill { get; } = new();
     public Inventory Gear { get; } = new() { Slots = new string[Inventory.SlotCount] };
@@ -73,6 +73,8 @@ public sealed partial class Visit
             if(Progress.Traded)entries.Add("Oswin took the rusty pair and gave me a warrior sword and shield.");
             else if(CanTrade)entries.Add("Oswin wants the rusty sword and shield. He has a better pair to trade.");
             else if(Armed)entries.Add("Somebody left a sword by the road. The grip is worn. My hand fits it.");
+            if(Progress.Deaths>0 && Array.IndexOf(Gear.Slots,"rusty-sword")>=0)
+                entries.Add(Progress.Deaths==1?"There is a notch in the rusty sword. I don't remember cutting it.":$"There are {Progress.Deaths} notches in the rusty sword. I don't remember cutting them.");
             if(Mill.Map)entries.Add("I found a water-stained chart.");
             if(entries.Count==0)entries.Add("Nothing recorded yet.");
             return entries.ToArray();
@@ -103,8 +105,9 @@ public sealed partial class Visit
         if(Speaker=="Elowen"){TradeBottle(index);return;}
         if(Speaker=="Innkeeper"){AnswerInn(index);return;}
         if(Map==Place.Store){
-            if(index==2){Advance();return;}
+            if(Options[index].Answer==""){Advance();return;}
             if(index==0 && CanTrade)OfferTrade();
+            if(Options[index].Text==AskBlade)ReturnBlade();
         }
         if(index==0 && Counter is "room" or "mari"){
             if(!Pack(Counter=="room"?"bread":"potion")){
@@ -149,6 +152,7 @@ public sealed partial class Visit
                         "Not much. My door is open, but my shelves of food are empty."),
                     new Reply("Just browsing. Goodbye.","")
                 };
+                if(KeepsBlade)Options=new[]{Options[0],Options[1],new Reply(AskBlade,"I never put it on a shelf. Here. Take it."),Options[2]};
                 return;
             case "Nella" when Map==Place.Bakery: case "Mari":
                 bool loaf=Map==Place.Bakery;

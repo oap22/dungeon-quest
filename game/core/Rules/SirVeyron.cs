@@ -134,15 +134,15 @@ internal sealed class SirVeyron(Visit visit):Bout(visit,"armory")
         var way=new Vector2(MathF.Cos(Aim),MathF.Sin(Aim));
         float warn=Warning(Weapon)*(Stroke>0?Weapon==Arm.Hands?.85f:.95f:1);
         switch(Weapon){
-            case Arm.Sword:Mark(new(){Shape=Blow.Form.Fan,At=At,Angle=Aim,Half=.85f,Size=56,Warn=warn,Kind="cut"});break;
-            case Arm.Spear:Mark(new(){Shape=Blow.Form.Lane,At=At,To=At+way*132,Size=9,Warn=warn,Kind="thrust"});break;
+            case Arm.Sword:Mark(new(){Shape=Danger.Form.Fan,At=At,Angle=Aim,Half=.85f,Size=56,Warn=warn,Kind="cut"});break;
+            case Arm.Spear:Mark(new(){Shape=Danger.Form.Lane,At=At,To=At+way*132,Size=9,Warn=warn,Kind="thrust"});break;
             case Arm.Greatsword:
                 var point=At+way*Math.Min(66,Math.Max(34,Vector2.Distance(goal,At)));
                 Mark(new(){At=point,Size=44,Warn=warn,Kind="slam"});break;
-            case Arm.Staff:Mark(new(){Shape=Blow.Form.Fan,At=At,Angle=Aim,Half=MathF.PI/2,Size=64,Warn=warn,Kind="sweep"});break;
+            case Arm.Staff:Mark(new(){Shape=Danger.Form.Fan,At=At,Angle=Aim,Half=MathF.PI/2,Size=64,Warn=warn,Kind="sweep"});break;
             default:
                 reach=Visit.FloorPoint(At+way*62);
-                Mark(new(){Shape=Blow.Form.Lane,At=At,To=reach,Size=15,Warn=warn,Kind="palm"});break;
+                Mark(new(){Shape=Danger.Form.Lane,At=At,To=reach,Size=15,Warn=warn,Kind="palm"});break;
         }
         Enter(Do.Wind,warn);
     }

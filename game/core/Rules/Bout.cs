@@ -4,7 +4,7 @@ using System.Linq;
 using System.Numerics;
 
 /// <summary>Ground that is about to be hit. The shape that is drawn is the shape that hurts.</summary>
-internal sealed class Blow
+internal sealed class Danger
 {
     internal enum Form { Disc,Lane,Fan }
     internal Form Shape;
@@ -58,7 +58,7 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     internal bool Past {get;private set;}
     /// <summary>Moves begun. The checks read it.</summary>
     internal int Moves {get;private protected set;}
-    internal readonly List<Blow> Blows=new();
+    internal readonly List<Danger> Blows=new();
     /// <summary>The safe time to strike.</summary>
     internal abstract bool Open {get;}
     /// <summary>What it does now and how far along it is. The look tool waits for it.</summary>
@@ -118,7 +118,7 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
         Dizzy=Math.Max(Dizzy,1);
     }
     private protected void Say(string line,float seconds=1.9f){Cry=line;CryAge=0;CryFor=seconds;}
-    private protected Blow Mark(Blow blow){blow.Left=blow.Warn;Blows.Add(blow);return blow;}
+    private protected Danger Mark(Danger blow){blow.Left=blow.Warn;Blows.Add(blow);return blow;}
 
     internal override void Tick(StreetRun hero,Inventory gear,float dt)
     {
@@ -138,7 +138,7 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
         if(Hurtable){
             float before=Me.Life;
             // A strike outside an opening does half the harm.
-            if(Strike(Me,WeaponCombat.For(World.Gear.Item(20)).Damage*(Open?1:.5f),1))Wounded();
+            if(Strike(Me,Open?1:.5f,1))Wounded();
             else if(Me.Life<before)Wounded();
             if(Beaten)return;
         }
@@ -155,11 +155,11 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
             // A blow hits once, when it lands or while its ground still burns.
             if(blow.Struck || blow.Age>blow.Live || blow.Kind=="path" || !blow.Holds(hero.Feet))continue;
             blow.Struck=true;
-            Wound(blow.Shape==Blow.Form.Disc && Vector2.Distance(blow.At,hero.Feet)>4?blow.At:Me.Enemy,blow.Damage);
+            Wound(blow.Shape==Danger.Form.Disc && Vector2.Distance(blow.At,hero.Feet)>4?blow.At:Me.Enemy,blow.Damage);
         }
         Act(hero,step);
     }
-    protected virtual void Fall(Blow blow){}
+    protected virtual void Fall(Danger blow){}
     private protected void Wound(Vector2 source,float damage=1)
     {
         float before=World.Hero.Hearts;

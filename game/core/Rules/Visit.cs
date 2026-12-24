@@ -10,7 +10,7 @@ public sealed partial class Visit
     }
 
     public enum Place { Bridge, Green, Inn, Mill, Store, Bakery, Apothecary, Riverside, Country, Road, Dark }
-    public enum Beat { Arrival, Husk, Hush, Fetch, Indoors, Upstream, Bread, Splash, Free, Wave, Approach, Look, Hold, Return, FirstDream, SecondDream, Six, Seven, Sleep, Lowering }
+    public enum Beat { Arrival, Husk, Hush, Fetch, Indoors, Upstream, Bread, Splash, Free, Wave, Approach, Look, Hold, Return, FirstDream, SecondDream, Six, Seven, Sleep, Lowering, Ripple, Sink, Last }
     public Place Map { get; private set; }=Place.Road;
     public Beat Scene { get; private set; }
     public Vector2 Feet { get; private set; }=RoadStart;
@@ -30,6 +30,7 @@ public sealed partial class Visit
             if(Locked)return "";
             if(AtForge)return "Forge";
             if(Chamber!=null)return RoomPrompt is {Length:>0} room?room:LurePrompt;
+            if(Under)return "";
             if(LastTarget() is {Length:>0} end)return end;
             string night=NightTarget();
             if(night!="")return night;
@@ -151,6 +152,7 @@ public sealed partial class Visit
     {
         AgeRewards(dt);
         if(Vision!=null){StepDark(dt,input,attack,guard,aim);if(talk)Vision?.Skip();return;}
+        if(Under){StepDepths(dt,input,attack,guard,aim);return;}
         AgeArrival(dt);
         StepBlessing(dt);
         if(Map==Place.Mill && Shrine?.Ending==true){
@@ -166,10 +168,11 @@ public sealed partial class Visit
         }
         if(Credits){
             CreditTime+=dt;
-            if(CreditTime>22 || talk && CreditTime>4){Credits=false;Progress.Farewell=5;}
+            if(CreditTime>22 || talk && CreditTime>4)EndCredits();
             return;
         }
         if(!Locked && talk && AtForge){Forge();return;}
+        Hero.Grudges=Progress.Killers;
         Hero.Upgrade=Progress.Temper.GetValueOrDefault(Gear.Item(20));
         Revival=Math.Max(0,Revival-dt);
         if(WalkingDream){WalkDream(input,dt,talk);return;}
@@ -272,7 +275,7 @@ public sealed partial class Visit
                 if(Time>=1.35f)Next(Beat.Free);
                 return;
         }
-        if(ArrivalBeat() || ArrivalScene())return;
+        if(ArrivalBeat() || ArrivalScene() || FarewellBeat(talk))return;
         if(talk){
             if(SetDown())return;
             bool handled=false;

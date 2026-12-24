@@ -277,7 +277,7 @@ public partial class Room
         }
     }
     // A plate turns in the air above its shadow, then it breaks.
-    void FlyingPlate(Blow blow)
+    void FlyingPlate(Danger blow)
     {
         int x=(int)blow.At.X,y=(int)blow.At.Y;
         if(!blow.Landed){

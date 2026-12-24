@@ -75,23 +75,23 @@ public partial class Room
         });
     }
 
-    static string Edge(Blow blow)=>blow.Progress>.76f && (int)(blow.Left*24)%2==0?"fff6d0":"ffb754";
+    static string Edge(Danger blow)=>blow.Progress>.76f && (int)(blow.Left*24)%2==0?"fff6d0":"ffb754";
     /// <summary>Colour the exact ground of a blow. The fill grows until it lands.</summary>
-    void MarkGround(Blow blow,string ink="ffa53c")
+    void MarkGround(Danger blow,string ink="ffa53c")
     {
         if(blow.Landed)return;
         var hue=Canvas.Ink(ink);
         var edge=Canvas.Ink(Edge(blow));
         float p=blow.Progress;
-        float left=Math.Min(blow.At.X,blow.Shape==Blow.Form.Lane?blow.To.X:blow.At.X)-blow.Size-2,right=Math.Max(blow.At.X,blow.Shape==Blow.Form.Lane?blow.To.X:blow.At.X)+blow.Size+2;
-        float top=Math.Min(blow.At.Y,blow.Shape==Blow.Form.Lane?blow.To.Y:blow.At.Y)-blow.Size-2,foot=Math.Max(blow.At.Y,blow.Shape==Blow.Form.Lane?blow.To.Y:blow.At.Y)+blow.Size+2;
+        float left=Math.Min(blow.At.X,blow.Shape==Danger.Form.Lane?blow.To.X:blow.At.X)-blow.Size-2,right=Math.Max(blow.At.X,blow.Shape==Danger.Form.Lane?blow.To.X:blow.At.X)+blow.Size+2;
+        float top=Math.Min(blow.At.Y,blow.Shape==Danger.Form.Lane?blow.To.Y:blow.At.Y)-blow.Size-2,foot=Math.Max(blow.At.Y,blow.Shape==Danger.Form.Lane?blow.To.Y:blow.At.Y)+blow.Size+2;
         var way=blow.To-blow.At;
         float length=Math.Max(1,way.Length());
         for(int y=(int)Math.Max(top,Arena.Top-2);y<=foot && y<=Arena.Bottom+3;y++)for(int x=(int)Math.Max(left,Arena.Left-4);x<=right && x<=Arena.Right+4;x++){
             var at=new V(x,y);
             if(!blow.Holds(at))continue;
             bool rim=!blow.Holds(new(x-1,y))||!blow.Holds(new(x+1,y))||!blow.Holds(new(x,y-1))||!blow.Holds(new(x,y+1));
-            float far=blow.Shape==Blow.Form.Lane?V.Dot(at-blow.At,way)/(length*length):V.Distance(at,blow.At)/blow.Size;
+            float far=blow.Shape==Danger.Form.Lane?V.Dot(at-blow.At,way)/(length*length):V.Distance(at,blow.At)/blow.Size;
             if(rim){if((x+y+(int)(clock*14))%6<4 || p>.76f)frame.SetPixel(x,y,edge);continue;}
             bool full=far<p;
             // A woven fill keeps the floor in view.

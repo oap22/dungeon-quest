@@ -66,7 +66,7 @@ internal sealed partial class ThirdTrial
     void WinterStep(Foe boss)
     {
         if(Move==Frost.Exhausted){
-            Strike(boss,WeaponCombat.For(World.Gear.Item(20)).Damage/(1+Tier*.11f));
+            Strike(boss,1/(1+Tier*.11f));
             if(Flight<2 && boss.Life<=WinterLife*(Flight==0?.65f:.30f)){
                 boss.Life=WinterLife*(Flight==0?.65f:.30f);
                 Flight++;combo=0;

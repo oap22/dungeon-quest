@@ -178,13 +178,13 @@ public partial class Room
         Shouted(man,x+man.Side*4,y-82);
     }
     /// <summary>The trail of a blow that has just landed.</summary>
-    void Swoosh(Blow blow)
+    void Swoosh(Danger blow)
     {
         float t=blow.Age/.3f;
         if(t>=1)return;
         var white=Canvas.Ink("ffffff");var pale=Canvas.Ink("9ccbe8");
         int size=(int)blow.Size+2;
-        if(blow.Shape==Blow.Form.Fan){
+        if(blow.Shape==Danger.Form.Fan){
             // The blade passes from one edge of the fan to the other.
             float lead=blow.Angle-blow.Half+Math.Min(1,t*2.2f)*2*blow.Half;
             nearer.Add(()=>{
@@ -198,7 +198,7 @@ public partial class Room
                     frame.Tint((int)blow.At.X+i,(int)blow.At.Y+j-14,power>.5f?white:pale,Math.Min(.9f,power*1.6f));
                 }
             });
-        }else if(blow.Shape==Blow.Form.Lane){
+        }else if(blow.Shape==Danger.Form.Lane){
             var way=V.Normalize(blow.To-blow.At);var cross=new V(-way.Y,way.X);float length=V.Distance(blow.To,blow.At);
             nearer.Add(()=>{
                 for(int i=-3;i<=3;i++){
