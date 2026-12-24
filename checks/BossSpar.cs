@@ -16,6 +16,11 @@ sealed class BossSpar
     /// <summary>One in six stops at some moment, and stands still until a later one. Half of those strike what comes close.</summary>
     internal float Halt=float.MaxValue,Go=float.MaxValue;
     internal bool Strikes;
+    /// <summary>How many potions it may still drink in this fight.</summary>
+    internal int Potions=int.MaxValue;
+    /// <summary>How often it changes its usual side after a hit, because that side did not work.</summary>
+    internal float Rethinks=0;
+    float hearts;
     readonly Dictionary<object,float> held=new(),left=new();
     readonly HashSet<object> trusted=new();
     readonly Random random;
@@ -26,7 +31,8 @@ sealed class BossSpar
     float clock,swingAt,leapt;
     Vector2 leap;
     /// <param name="plain">Without reflexes: it always looks first.</param>
-    internal BossSpar(int seed,bool plain=false)
+    /// <param name="skill">0 is anyone. Up to 1 it looks sooner, misses less, dashes blindly less often and changes its habits after a hit. It keeps some habits, because people do.</param>
+    internal BossSpar(int seed,bool plain=false,float skill=0)
     {
         random=new(seed);
         float R(float a,float b)=>a+(b-a)*(float)random.NextDouble();
@@ -39,6 +45,14 @@ sealed class BossSpar
         Patience=random.Next(3)==0?9:R(.7f,3.2f);
         Back=random.Next(2)==0?9:R(.6f,1.5f);
         if(random.Next(6)==0){Halt=R(0,300);Go=Halt+R(20,240);Strikes=random.Next(2)==0;}
+        if(skill>0){
+            React=MathF.Max(.14f,React*(1-.55f*skill));Slip*=1-.9f*skill;Greed*=1-.8f*skill;Late*=1-skill;Reflex*=1-.6f*skill;
+            if(Shield>0)Shield+=(1-Shield)*.8f*skill;
+            Patience=MathF.Max(Patience,4*skill);Back=MathF.Max(Back,2.5f*skill);
+            // It drinks before one blow can end it.
+            DrinkAt=MathF.Max(DrinkAt,2*skill);
+            Rethinks=.6f*skill;
+        }
         if(plain)(Reflex,Patience,Back,Halt)=(0,9,9,float.MaxValue);
     }
     /// <summary>One frame.</summary>
@@ -47,8 +61,12 @@ sealed class BossSpar
         const float dt=1f/60;
         if(v.Line!=""){v.Step(dt,default,true);return;}
         clock+=dt;
-        // It always has a potion left, so a practice fight shows many attacks.
-        if(v.Hero.Hearts<=DrinkAt)v.Hero.ChangeHealth(9);
+        if(Rethinks>0){
+            if(v.Hero.Hearts<hearts-.01f && random.NextDouble()<Rethinks){Side=-Side;Down=-Down;}
+            hearts=v.Hero.Hearts;
+        }
+        // In training it always has a potion left, so a practice fight shows many attacks.
+        if(v.Hero.Hearts<=DrinkAt && Potions>0){Potions--;v.Hero.ChangeHealth(9);hearts=v.Hero.Hearts;}
         var feet=v.Hero.Feet;
         var battle=v.Hero.Fight;
         if(clock>=Halt && clock<Go){
