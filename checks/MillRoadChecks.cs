@@ -19,6 +19,7 @@ static class MillRoadChecks
             // A careful traveller beats each band.
             var v=At(y);
             Need(v.Folk?.Band[0].Kind==kind,$"no {kind} at {y}");
+            Need(v.Hero.Fight.Foes.All(f=>v.Hero.Fight.Kind(f)==kind && v.Hero.Fight.Moves(f)),$"the weapons don't know {kind}");
             float before=v.Hero.Hearts;
             MillProof.Fight(v);
             Need(v.Hero.Fight.Cleared && v.Progress.Deaths==0,$"{kind} not beaten");

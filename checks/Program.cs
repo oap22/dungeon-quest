@@ -25,6 +25,7 @@ if(Environment.GetEnvironmentVariable("QUEST_START") is {Length:>0} save){
     if(Environment.GetEnvironmentVariable("QUEST_BOSS")=="aldren")MillChecks.WriteStart(save);else EverrootChecks.WriteStart(save);
     return;
 }
+if(Environment.GetEnvironmentVariable("QUEST_BELOW")=="yes"){BelowChecks.Run();return;}
 WeaponChecks.Run();
 SceneryChecks.Run();
 CampaignSaveChecks.Run();
@@ -38,6 +39,8 @@ HallChecks.Run();
 BlessingChecks.Run();
 EverrootChecks.Run();
 VillageChecks.Run();
+BelowChecks.Run();
+CopyChecks.Run();
 void Check(bool ok) { if (!ok) throw new Exception("Movement check failed"); }
 for (int i = 0; i < 8; i++)
 {

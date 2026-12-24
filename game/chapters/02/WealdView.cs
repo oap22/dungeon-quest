@@ -27,6 +27,7 @@ public partial class Room
                 }
             });
         }
+        CopyStands(area,stand);
         if(area=="deepwood")stand((int)Visit.Oak.Y,()=>YoungOak((int)Visit.Oak.X-cx,(int)Visit.Oak.Y-cy));
         if(visit.ClosedPass)stand(Visit.SlideFoot-4,()=>SlideSign(434-cx,Visit.SlideFoot-2-cy));
     }
