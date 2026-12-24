@@ -431,7 +431,7 @@ internal sealed class TombTrial(Visit visit):Trial(visit),IBossFight
                 one.Wind-=dt;
                 if(one.Wind>0)continue;
                 one.Wind=0;one.Rest=1.5f;
-                if(Clawed(one,hero.Feet)){Hit(body.Enemy,.5f);one.Struck=harmed=true;}
+                if(Clawed(one,hero.Feet)){Hit(body.Enemy,.5f);one.Struck=true;}
                 continue;
             }
             one.Rest-=dt;
