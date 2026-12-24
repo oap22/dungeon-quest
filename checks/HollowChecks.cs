@@ -36,6 +36,14 @@ static class HollowChecks
         Visit.Resume(save);
         System.IO.File.WriteAllText(file,save);
     }
+    static readonly string[] attacks={"Loops","Sweep","Splinters","Copy","Thread"};
+    /// <summary>The follow-up is the drawn thread. The first blow is the loop that came up last, or the one that hit. One blow cuts the stitch, and this ends the opening.
+    /// The copy strikes again after a second, so the shortest warning is short. Pulls asks for the longer one of the thread.</summary>
+    internal static readonly BossSuite Suite=new(new("Old Hollow",Crown,attacks,.8f){Tell=t=>((HollowTrial)t).Now.ToString()},"old-hollow",
+        t=>t is HollowTrial {Drawn:{} line}?new(line,true,line.Up):t is HollowTrial {Risen:{} loop}?new(loop,false,true):null){
+        Go=HollowTrial.Plan.First(HollowTrial.HeadDraw)+1,Stop=HollowTrial.Plan.First(HollowTrial.HeadDraw),Life=t=>-((HollowTrial)t).Cuts,
+        // He drops splinters as a turn of its own only in the last part, once the copy without mistakes is out. That is 2 % of all turns even with random choices.
+        Used=.01};
     static (float Seconds,float Lost,int Part) Fight(Visit v,Func<Visit,HollowTrial,Pad> player,int part=1,float limit=240)
     {
         var t=(HollowTrial)v.Challenge;
@@ -203,7 +211,7 @@ static class HollowChecks
     /// <summary>A forbidden attack never begins, and the fight goes on without it.</summary>
     static void Forbidden()
     {
-        foreach(string name in new[]{"Loops","Sweep","Splinters","Copy","Thread"})foreach(int part in new[]{1,2,3}){
+        foreach(string name in attacks)foreach(int part in new[]{1,2,3}){
             var v=Crown("sword",false);
             var t=(HollowTrial)v.Challenge;
             t.Skip(part);

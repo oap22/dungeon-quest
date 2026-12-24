@@ -152,6 +152,16 @@ static class PathChecks
         }
         return kinds;
     }
+    /// <summary>One boss and everyone at its side: nobody gets stuck or walks into something solid. A boss that stays in its place has nothing to show here.</summary>
+    internal static int Boss(string name)
+    {
+        var rows=All(20,Array.Find(PracticeRoom.Foes,f=>f.Name==name)?.Id ?? throw new Exception("Path check: no fight with "+name));
+        foreach(var r in rows.Where(r=>!waits.Contains(r.Kind))){
+            if(r.Stuck>0)throw new Exception($"Path check: {r.Kind} is stuck {r.Stuck} times in {r.Of}");
+            if(r.Inside>0)throw new Exception($"Path check: {r.Kind} spends {r.Inside} frames inside something solid");
+        }
+        return rows.Sum(r=>r.Of);
+    }
     internal static void Run()
     {
         void Need(bool ok,string what){if(!ok)throw new Exception("Path check: "+what);}

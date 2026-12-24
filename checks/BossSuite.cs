@@ -1,0 +1,259 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using System.Threading.Tasks;
+
+/// <summary>One frame of a combination, as the boss's own checks read it.</summary>
+/// <param name="Key">The key of this blow in Threats.</param>
+/// <param name="Follows">This is the follow-up, not the first blow.</param>
+/// <param name="Landed">It has come down.</param>
+readonly record struct Combo(object Key,bool Follows,bool Landed);
+
+/// <summary>What a boss with a follow-up must show, the same for all of them. A new boss needs one static field called Suite in its own checks.
+/// Run (every check run, or QUEST_ONLY=suites) asks if the follow-up is fair. Prove (QUEST_PROVE=azhar, some minutes) asks if the boss is good:
+/// every choice is used, none wins by itself, and the net beats random choices and the boss as it was before.</summary>
+/// <param name="Key">The name in BossSchool.Pupils, in game/models and in checks/before.</param>
+/// <param name="Read">The combination that runs now, or null.</param>
+sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
+{
+    /// <summary>Every static field called Suite in the checks. A new boss does not change this file, so branches for different bosses do not meet here.</summary>
+    internal static readonly BossSuite[] All=typeof(BossSuite).Assembly.GetTypes().OrderBy(t=>t.Name,StringComparer.Ordinal)
+        .Select(t=>t.GetField("Suite",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public)?.GetValue(null)).OfType<BossSuite>().ToArray();
+    internal static BossSuite Get(string key)=>Array.Find(All,s=>s.Key==key) ?? throw new ArgumentException("No suite for "+key+". Known: "+string.Join(", ",All.Select(s=>s.Key)));
+    internal static void RunAll()
+    {
+        if(All.Length==0)throw new Exception("No boss suite was found");
+        foreach(var suite in All)suite.Run();
+    }
+
+    /// <summary>The outputs that say "go on" and "stop" after the first blow.</summary>
+    internal required int Go {get;init;}
+    internal required int Stop {get;init;}
+    /// <summary>The parts of the fight that have the combination.</summary>
+    internal int[] Parts {get;init;}=new[]{1,2,3};
+    /// <summary>For a boss whose move does not follow a miss: its own checks, in the place of Watch and Stubborn. They must ask for the same things: the full warning, still ground, an end and an opening.
+    /// A boss whose follow-up comes after a miss never uses this.</summary>
+    internal Action Fairly {get;init;}
+    /// <summary>For a boss whose net has no answer that says "stop": switches the new move on and off.</summary>
+    internal Action<bool> Switch {get;init;}
+    /// <summary>The follow-up may not move any more for this long before it lands.</summary>
+    internal float Still {get;init;}=.6f;
+    /// <summary>After the follow-up the boss can be wounded within Wait seconds, and for Open seconds in all.</summary>
+    internal float Wait {get;init;}=1;
+    internal float Open {get;init;}=1.5f;
+    /// <summary>For a boss whose opening ends as soon as a blow of the traveller lands: what is left of its life. Such a blow counts as a full opening.</summary>
+    internal Func<IBossFight,float> Life {get;init;}
+    /// <summary>The model in game/models that Prove measures.</summary>
+    internal string Model {get;init;}="dense-24";
+    /// <summary>The least share of its question that each answer gets, and the most fights that one forced answer may win against skilled and ordinary players.</summary>
+    internal double Used {get;init;}=.03;
+    internal double MostSkilled {get;init;}=.4;
+    internal double MostOrdinary {get;init;}=.85;
+    /// <summary>The players of Prove. No training and no search may use them.</summary>
+    internal const int People=1_100_000_000;
+
+    MindPlan Plan=>BossSchool.Pupils[Key].Plan;
+    void Require(bool ok,string message){if(!ok)throw new Exception(Fair.Name+" suite: "+message);}
+    /// <summary>Always gives one answer to one question. What another brain thinks of the rest stays.</summary>
+    sealed class Bent(int output,Brain inner=null):Brain
+    {
+        internal override float[] Guess(float[] seen,bool[] allowed)
+        {
+            var guess=(float[])(inner?.Guess(seen,allowed) ?? new float[allowed.Length]).Clone();
+            if(allowed[output])guess[output]+=1000;
+            return guess;
+        }
+        internal override void Chose(int o,float[] seen)=>inner?.Chose(o,seen);
+        internal override void Ended(Outcome end)=>inner?.Ended(end);
+        internal override Brain Fresh()=>new Bent(output,inner?.Fresh());
+        internal override float[] Remember()=>inner?.Remember() ?? Array.Empty<float>();
+        internal override void Recall(float[] memory)=>inner?.Recall(memory);
+    }
+    /// <summary>The boss before its follow-up: the net of that time, which knew fewer answers, and it always stops.</summary>
+    sealed class Earlier(Brain old,int outputs,int stop):Brain
+    {
+        internal override float[] Guess(float[] seen,bool[] allowed)
+        {
+            var guess=new float[allowed.Length];
+            old.Guess(seen,allowed[..outputs]).CopyTo(guess,0);
+            guess[stop]+=1000;
+            return guess;
+        }
+        internal override void Chose(int o,float[] seen){if(o<outputs)old.Chose(o,seen);}
+        internal override void Ended(Outcome end){if(end.Output<outputs)old.Ended(end);}
+        internal override Brain Fresh()=>new Earlier(old.Fresh(),outputs,stop);
+    }
+
+    /// <summary>Plays one part with a brain that always goes on, or always stops, and watches each combination.</summary>
+    (int Follows,int Hits) Watch(int part,bool late,bool goes,int player)
+    {
+        var v=Fair.Door("sword",late);
+        var t=(IBossFight)v.Challenge;
+        t.Skip(part);t.Mind.Brain=new Bent(goes?Go:Stop);
+        var random=new Random(player*7+part);
+        var spar=player==0?null:new BossSpar(player,skill:random.Next(3)/2f);
+        Combo? last=null;
+        float landed=-9,hurt=-9,ended=-9,open=0,since=0;
+        bool followed=false,firstHurt=false;
+        int follows=0,hits=0;
+        string drawn=null;
+        float life=0;
+        for(int i=0;i<60*90 && t.Alive && t.Part==part;i++){
+            float now=i/60f,before=v.Hero.Hearts;
+            if(spar==null){var pad=Footwork.Careful(v,t);v.Step(1f/60,pad.Move,false,guard:pad.Guard,aim:pad.Aim);}
+            else spar.Step(v,t);
+            bool struck=v.Hero.Hearts<before-.01f;
+            if(struck)hurt=now;
+            // A potion of the player must not look like a wound, so hearts are full before each frame.
+            v.Hero.ChangeHealth(9);
+            var combo=Read(t);
+            if(combo is {} one){
+                bool begins=last is not {} was || !ReferenceEquals(was.Key,one.Key);
+                if(one.Follows && begins){
+                    follows++;since=now;drawn=null;
+                    Require(last is {Follows:false,Landed:true},$"a follow-up in part {part} comes after a first blow that has landed, and never after another follow-up");
+                    Require(!firstHurt,$"a follow-up in part {part} comes only after a miss");
+                }
+                if(begins)firstHurt=false;
+                if(one.Landed && (begins || last is {Landed:false})){
+                    landed=now;firstHurt=struck;
+                    if(one.Follows){
+                        Require(now-since>=Fair.Least-.02f,$"a follow-up in part {part} was marked for only {now-since:F2} s");
+                        ended=now;followed=true;open=0;life=Life?.Invoke(t) ?? 0;
+                        if(struck)hits++;
+                    }
+                }
+                if(one.Follows && !one.Landed)foreach(var threat in t.Threats().Where(x=>ReferenceEquals(x.Key,one.Key))){
+                    if(threat.In>Still)continue;
+                    var shape=string.Concat(Enumerable.Range(0,24*14).Select(k=>threat.Covers(new(100+k%24*12,70+k/24*12))?'1':'0'));
+                    Require(drawn==null || shape==drawn,$"the ground of a follow-up in part {part} still moves {threat.In:F2} s before the blow");
+                    drawn=shape;
+                }
+            }
+            if(followed){
+                if(t.Target!=null)open+=1/60f;
+                if(Life!=null && open>0 && Life(t)<life)open=Open;
+                Require(open>0 || now-ended<Wait,$"no opening within {Wait} s after a follow-up in part {part}");
+                if(open>=Open || now-ended>Wait+Open*2){
+                    Require(open>=Open,$"only {open:F2} s to strike after a follow-up in part {part}");
+                    followed=false;
+                }
+            }
+            last=combo;
+        }
+        return (follows,hits);
+    }
+    /// <summary>A careful traveller can answer a boss that has fallen in love with any one answer.</summary>
+    void Stubborn()
+    {
+        var plan=Plan;
+        var losses=BossFair.Together(plan.Outputs*2,n=>{
+            var v=Fair.Door("sword",n%2==1);
+            ((IBossFight)v.Challenge).Mind.Brain=new Bent(n/2);
+            var (seconds,lost,part)=Fair.Fight(v,Footwork.Careful);
+            Require(part==3 && seconds<240,$"a careful traveller does not finish when it always wants {Label(n/2)}");
+            return lost;
+        });
+        for(int i=0;i<plan.Outputs;i++)Require((losses[i*2]+losses[i*2+1])/2<Fair.Careful,$"a careful traveller loses {(losses[i*2]+losses[i*2+1])/2:F1} hearts when it always wants {Label(i)}");
+    }
+    string Label(int output)
+    {
+        foreach(var (name,answers) in Plan.Heads){if(output<answers)return name+" "+output;output-=answers;}
+        throw new ArgumentOutOfRangeException(nameof(output));
+    }
+    internal void Run()
+    {
+        // The obstacles are the same question for every boss.
+        if(Fairly!=null){Fairly();PathChecks.Boss(Fair.Name);return;}
+        // Player 0 is the careful one. The others have habits, delays and mistakes.
+        var rows=BossFair.Together(Parts.Length*2*8,n=>Watch(Parts[n/16],n/8%2==1,true,n%8));
+        for(int k=0;k<Parts.Length;k++)Require(rows[(k*16)..(k*16+16)].Sum(r=>r.Follows)>=10,$"part {Parts[k]} has almost no follow-ups");
+        Require(BossFair.Together(Parts.Length*4,n=>Watch(Parts[n/4],n/2%2==1,false,n%2)).All(r=>r.Follows==0),"a boss that stops does not go on");
+        Stubborn();
+        int walks=PathChecks.Boss(Fair.Name);
+        Console.WriteLine($"PASS {Fair.Name}: {rows.Sum(r=>r.Follows)} follow-ups with a full warning, only after a miss, never a third, and then an opening. No stubborn choice beats a careful traveller. {(walks==0?"Nothing solid stands in this hall":walks+" walks around obstacles")}");
+    }
+
+    // ---- Is the boss good?
+    static int Number(string name,int fallback)=>int.TryParse(Environment.GetEnvironmentVariable(name),out int n)?n:fallback;
+    sealed record Page(double[] Wins,double Hits,long[] Picks)
+    {
+        internal double Rate=>Wins.Average();
+    }
+    /// <summary>Real fights with one potion, four for each new player. The first one is for learning and does not count.</summary>
+    Page Meet(Brain brain,int first,int people,bool skilled,bool random=false)
+    {
+        var pupil=BossSchool.Pupils[Key];
+        var wins=new double[people];var hits=new int[people];var time=new float[people];
+        var picks=new long[pupil.Plan.Outputs];
+        Parallel.For(0,people,k=>{
+            var own=new long[picks.Length];
+            var bouts=BossSchool.Meet(pupil,brain,first+k,4,m=>{m.Asleep=random;m.Curiosity=random?1:0;},(move,_)=>own[move.Output]++,parts:false,skill:skilled?1:0,real:true);
+            for(int n=1;n<4;n++){wins[k]+=bouts[n].Won?1/3.0:0;hits[k]+=bouts[n].Hits;time[k]+=bouts[n].Seconds/60;}
+            lock(picks)for(int i=0;i<own.Length;i++)picks[i]+=own[i];
+        });
+        return new(wins,hits.Sum()/time.Sum(x=>(double)x),picks);
+    }
+    /// <summary>The gain over the same players, with one standard error.</summary>
+    static (double Gain,double Error) Gain(Page a,Page b)
+    {
+        var d=a.Wins.Zip(b.Wins,(x,y)=>x-y).ToArray();
+        double mean=d.Average();
+        return (mean,Math.Sqrt(d.Sum(x=>(x-mean)*(x-mean))/(d.Length-1)/d.Length));
+    }
+    static string Repo()
+    {
+        if(Directory.Exists(Path.Combine("game","chapters")))return Directory.GetCurrentDirectory();
+        var folder=new DirectoryInfo(AppContext.BaseDirectory);
+        while(folder!=null && !Directory.Exists(Path.Combine(folder.FullName,"game","chapters")))folder=folder.Parent;
+        return folder?.FullName ?? throw new DirectoryNotFoundException("The repo");
+    }
+    /// <summary>QUEST_PEOPLE players of each kind. QUEST_MODELS names model files of other training seeds, with ':' in between. Each one must pass by itself.</summary>
+    internal void Prove()
+    {
+        int people=Number("QUEST_PEOPLE",2000);
+        string[] files=Environment.GetEnvironmentVariable("QUEST_MODELS") is {Length:>0} list?list.Split(':'):new[]{Path.Combine(Repo(),"game","models",Key,Model+".json")};
+        var old=BrainFile.Read(File.ReadAllText(Path.Combine(Repo(),"checks","before",Key+".json")));
+        Require(old.Inputs==Plan.Inputs && old.Outputs<=Stop,"the net of the earlier boss has the same inputs, and new answers stand at the end");
+        var before=new Earlier(old.Levels[^1].Brain,old.Outputs,Stop);
+        var blank=new Dense(new Mind(Plan.Inputs,8,Plan.Outputs));
+        var troubles=new List<string>();
+        Brain main=null;
+        foreach(bool skilled in new[]{true,false}){
+            string who=skilled?"skilled":"ordinary";
+            Page chance=Meet(blank,People,people,skilled,true);
+            Switch?.Invoke(false);
+            Page was;
+            try{was=Meet(before,People,people,skilled);}finally{Switch?.Invoke(true);}
+            Console.WriteLine($"{who}: random choices win {chance.Rate:P1}, {chance.Hits:F2} hits/min. {Fair.Name} before wins {was.Rate:P1}, {was.Hits:F2} hits/min");
+            var rates=new List<double>();
+            foreach(string file in files){
+                var model=BrainFile.Read(File.ReadAllText(file));
+                Require(model.Enemy==Plan.Name && model.Inputs==Plan.Inputs && model.Outputs==Plan.Outputs,Path.GetFileName(file)+" fits this boss");
+                var brain=model.Levels[^1].Brain;main??=brain;
+                var page=Meet(brain,People,people,skilled);
+                rates.Add(page.Rate);
+                var (luck,luckError)=Gain(page,chance);var (more,moreError)=Gain(page,was);
+                Console.WriteLine($"  {Path.GetFileNameWithoutExtension(file)}: wins {page.Rate:P1}, {page.Hits:F2} hits/min. Over random {luck*100:F1} +- {luckError*100:F1} points, over before {more*100:F1} +- {moreError*100:F1}");
+                if(luck<2*luckError)troubles.Add($"{Path.GetFileName(file)} does not beat random choices, {who}");
+                if(more<2*moreError)troubles.Add($"{Path.GetFileName(file)} does not beat the boss before, {who}");
+                for(int head=0;head<Plan.Heads.Length;head++){
+                    int from=Plan.First(head),count=Plan.Heads[head].Answers;
+                    double all=Math.Max(1,page.Picks.Skip(from).Take(count).Sum());
+                    for(int i=0;i<count;i++)if(page.Picks[from+i]/all<Used)troubles.Add($"{Path.GetFileName(file)} takes {Label(from+i)} in only {page.Picks[from+i]/all:P1} of its choices, {who}");
+                }
+                if(file==files[0])Console.WriteLine("  choices: "+string.Join(", ",Plan.Heads.Select((h,head)=>h.Name+" "+string.Join("/",Enumerable.Range(Plan.First(head),h.Answers).Select(o=>
+                    (100.0*page.Picks[o]/Math.Max(1,page.Picks.Skip(Plan.First(head)).Take(h.Answers).Sum())).ToString("F0"))))));
+            }
+            if(files.Length>1)Console.WriteLine($"  {files.Length} training seeds: {rates.Min():P1} to {rates.Max():P1}, mean {rates.Average():P1}");
+            // One answer for ever, and the net decides the rest.
+            var forced=Enumerable.Range(0,Plan.Outputs).Select(o=>(Name:Label(o),Meet(new Bent(o,main),People,people/4,skilled).Rate)).OrderByDescending(x=>x.Rate).ToArray();
+            Console.WriteLine($"  forced answers win {forced[^1].Rate:P1} to {forced[0].Rate:P1}. The strongest: "+string.Join(", ",forced.Take(3).Select(f=>$"{f.Name} {f.Rate:P1}")));
+            foreach(var (name,rate) in forced)if(rate>(skilled?MostSkilled:MostOrdinary))troubles.Add($"{name} for ever wins {rate:P0}, {who}");
+        }
+        Require(troubles.Count==0,string.Join("; ",troubles));
+        Console.WriteLine($"PASS {Fair.Name} beats random choices and the boss before, uses every answer, and no answer wins by itself");
+    }
+}

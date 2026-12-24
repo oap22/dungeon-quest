@@ -97,6 +97,10 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     internal Thread Drawn {get;private set;}
     /// <summary>The hole of the last loop that missed in this run.</summary>
     Vector2? hole;
+    /// <summary>For the checks: the loop that came up last in this run, or the first one that hit, until the last stitch is stuck.</summary>
+    internal object Risen {get;private set;}
+    /// <summary>For the checks: how many stitches were cut in this fight.</summary>
+    internal int Cuts {get;private set;}
 
     // ---- The mind
     internal const int HeadTurn=0,HeadLoop=1,HeadSweep=2,HeadChip=3,HeadCopy=4,HeadDraw=5,HeadCross=6;
@@ -264,7 +268,7 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     {
         var one=seam[stuck];
         one.State=Stitch.Cut;one.Flash=.16f;
-        stuck=-1;
+        stuck=-1;Cuts++;
         if(final){Copy.Knock(1.7f);return;}
         bool first=Part==1;
         // Only blows inside the trunk lead to the last part.
@@ -294,7 +298,7 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
         Battle.Used(turns[turn.Pick]);
         row=turn.Pick==last?row+1:1;
         last=turn.Pick;
-        if(turn.Pick==0){sews++;left=Part==1?2:3;if(Late)left++;next=0;hole=null;Begin(Turn.Sew,0);}
+        if(turn.Pick==0){sews++;left=Part==1?2:3;if(Late)left++;next=0;hole=null;Risen=null;Begin(Turn.Sew,0);}
         else if(turn.Pick==1){
             strip=Mind.Choose(HeadSweep);
             Band=new(StripAt(Eye.Y),BandHalf,0);
@@ -334,6 +338,7 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
             switch(one.State){
                 case Stitch.Dust:
                     bool hit=Caught(one.At,hero.Feet);
+                    if(!harmed || Risen==null)Risen=new();
                     if(hit){Hit(one.At);harmed=true;}
                     else if(stray.Contains(one))hole=one.At;
                     if(one.Move is {} move){
@@ -352,7 +357,7 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
                     if(Drawn==null && !harmed && hole is {} from)Draw(from);
                     if(Drawn is {Time:>-ThreadUp}){one.Time=0;break;}
                     one.State=Stitch.Stuck;one.Time=one.Length=(Part==1 && !Late?2.7f:2.2f)+(Drawn!=null && !harmed?ThreadSlack:0);
-                    Drawn=null;hole=null;
+                    Drawn=null;hole=null;Risen=null;
                     stuck=Array.IndexOf(seam,one);
                     stitch.Life=1;stitch.Poison=0;stitch.Enemy=one.At;stitch.HitThisSwing=false;
                     break;
@@ -525,7 +530,7 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
         Copy?.Stop();
         wood.Life=0;stitch.Life=0;stuck=-1;left=0;
         Chips.Clear();Band=null;aim=null;
-        stray.Clear();Drawn=null;
+        stray.Clear();Drawn=null;Risen=null;
         foreach(var one in seam)if(one.State!=Stitch.Cut)one.State=Stitch.Sewn;
         // The tree stops its work to look at what is left of the copy.
         Begin(Turn.Look,LookSeconds);
