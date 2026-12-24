@@ -114,6 +114,10 @@ internal static class Footwork
             safe=!Array.Exists(threats,t=>t.In<.7f && t.Covers(landing));
         }
         bool strike=fight.Target!=null && aim.Length()<reach && v.Hero.SwingTime<=0 && safe;
+        // Nobody runs in the middle of a swing from something that is still far off.
+        if(safe && fight.Target!=null && v.Hero.SwingTime>0 && v.Hero.SwingProgress<=14/23f && aim.Length()<reach+6 && Danger(feet))return new(default,false,false,aim);
+        // A blow goes where the traveller looks. Whoever came along a wall turns to the foe first.
+        if(strike && aim!=default && !Encounter.InArc(aim,v.Hero.Facing,WeaponCombat.For(v.Gear.Item(Inventory.WeaponSlot)).ArcCosine))return new(Vector2.Normalize(aim),false,false,aim);
         return strike?new(aim*.001f,true,false,aim):new(move,false,false,aim);
     }
 }

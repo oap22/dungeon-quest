@@ -126,6 +126,13 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
     public Vector2 Post
     {
         get{
+            if(Part==2 && Now==Turn.Squeeze && Next!=null){
+                // The star runs to the side that closes, so a good player waits in front of it.
+                Span<float> shut=stackalloc float[4];
+                shut[Side]=1;
+                var at=HeartRing.At(middles[Side],shut);
+                return at+Vector2.Normalize(new Vector2(240,172)-at)*44;
+            }
             if(Part<3)return new(240,178);
             if(!Sparks && Now!=Turn.Freeze)return new(240,196);
             // Behind the nearest anvil that is not in front of his teeth.
@@ -137,6 +144,14 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
     /// <summary>The way to a place, or to the side of an anvil that stands between.</summary>
     public Vector2 Path(Vector2 from,Vector2 to)
     {
+        if(Now==Turn.Dive && Time<=0 && Target==to){
+            // He is a wall that slides. Run along him to the ground beside the star, a little ahead of it.
+            var run=Vector2.Normalize(To-From);
+            var across=new Vector2(-run.Y,run.X);
+            float side=Vector2.Dot(from-From,across)<0?-1:1;
+            var beside=to+run*4+across*side*(HeartRing.Body+.5f);
+            if(MathF.Abs(Vector2.Dot(from-to,run))>6 && Floor(beside)==beside)to=beside;
+        }
         foreach(var anvil in HeartRing.Anvils){
             // Seen in the measure of the anvil, its foot is a circle of size 1.
             var foot=anvil+new Vector2(0,2);

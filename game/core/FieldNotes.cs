@@ -38,7 +38,7 @@ public partial class Room
         ItemIcons.Draw(board,"coin",x-9,60);
     }
     protected override string Description(string id)=>id=="potion"?$"Gives two hearts back. {visit.Filled} of {visit.Bottles} bottles filled.":
-        id=="rapier" && visit.Progress.Blessed?"There is a name on the plate. Wait, then answer.":Inventory.Text(id);
+        id=="rapier" && visit.Progress.Blessed?"The plate has a name again. Answer a blow.":Inventory.Text(id);
     protected override void Consume(string id)
     {
         if(visit.Consume(id))return;

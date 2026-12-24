@@ -20,6 +20,7 @@ using V=System.Numerics.Vector2;
 public partial class Room
 {
     partial void HollowLook(string folder,string[] words);
+    partial void BladesLook(string folder,string save);
     partial void BriarLook(string folder,string save);
     partial void LookBelow(string directory,bool film);
     void Look(string request)
