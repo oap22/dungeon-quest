@@ -2,7 +2,7 @@ using System;
 using System.Numerics;
 using System.Linq;
 
-internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
+internal class SecretTrial(Visit visit,string door):Trial(visit)
 {
     readonly string boss=door switch {"burrow"=>"Rat King","thorncourt"=>"Rosethorn","crucible"=>"Iron Colossus","blackwake"=>"Silas Blackwake","khepra"=>"Khepra","crystalabyss"=>"Astraea",_=>"Sir Veyron"};
     internal override bool Allows(Visit.Hall next)=>next.Y>=-1 && next.X==0 || World.Has("Map");
@@ -38,12 +38,17 @@ internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
     {
         if(Prompt=="Ember Lantern"){
             Recharge=6;
-            for(int i=0;i<dazed.Length;i++)if(Battle.Foes[i].Life>0)dazed[i]=Boss?1:1.5f;
+            Startle();
             return true;
         }
         if(!Mechanism)return false;
         if(Prompt==Action && ++Stage==2)puzzleSolved=true;
         return true;
+    }
+    /// <summary>The Ember Lantern flares.</summary>
+    private protected virtual void Startle()
+    {
+        for(int i=0;i<dazed.Length;i++)if(Battle.Foes[i].Life>0)dazed[i]=Boss?1:1.5f;
     }
     internal override void Start(bool cleared)
     {
@@ -69,7 +74,7 @@ internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
     internal float Warning(int index)=>Battle.Foes[index].Attack>Impact?Math.Clamp((Windup-Battle.Foes[index].Attack)/(Windup-Impact),.02f,1):0;
     internal bool Striking(int index)=>Battle.Foes[index].Attack is >Rested and <=Impact;
     internal bool Dazed(int index)=>dazed[index]>0;
-    internal float Recharge {get;private set;}
+    internal float Recharge {get;private protected set;}
     internal bool Lantern=>World.Progress.Taken.Contains("grove:Ember Lantern");
     internal override void Tick(StreetRun hero,Inventory gear,float dt)
     {

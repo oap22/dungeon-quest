@@ -132,7 +132,12 @@ static class HallChecks
             var trial=(RiverTrial)v.Challenge;
             var foe=v.Hero.Fight.Foes[0];
             // Shield the check from the foe's blows, but let it act.
-            void Step(bool talk=false){v.Hero.ChangeHealth(3);Tick(v,talk:talk);}
+            bool copies=area=="grove/4";
+            // Sleepers have to be woken first.
+            foreach(var one in trial.Pack.Pack)one.Asleep=false;
+            // A rootling only does what the hero does, so there the hero swings now and then.
+            int beat=0;
+            void Step(bool talk=false){v.Hero.ChangeHealth(3);v.Step(Frame,default,talk,attack:copies && ++beat%70==0);}
             Require(v.Target=="Ember Lantern","lantern prompt "+area);
             Step(true);
             Require(trial.Staggered(0) && trial.Recharge>5.9f && v.Target!="Ember Lantern","light staggers "+area);
@@ -151,7 +156,7 @@ static class HallChecks
                 struck|=foe.Attack>0;
             }
             Require(struck,"foe attacks again "+area);
-            Require(longest<=90,$"foe idle for {longest} frames in {area}");
+            Require(copies || longest<=90,$"foe idle for {longest} frames in {area}");
             Require(uses is 2 or 3,"recharge allows one flash in six seconds, saw "+uses);
         }
         var duel=Open(Hall("grove/5"));
@@ -172,14 +177,16 @@ static class HallChecks
             bool shot=false,back=false;
             // One archer at a time makes the arrow easy to follow.
             foreach(var other in v.Hero.Fight.Foes.Skip(1))other.Life=0;
-            for(int i=0;i<150 && archer.Life==life;i++){
+            for(int i=0;i<900 && archer.Life==life;i++){
                 v.Step(Frame,default,false,guard:true,aim:way);
                 var bolt=v.Hero.Fight.Shot;
                 if(bolt!=null){shot=true;back|=bolt.Reflected;}
                 if(archer.Attack>0){
                     // Body, bow and arrow share one direction, and it points at the hero.
                     var aim=((RiverTrial)v.Challenge).Aim(0);
-                    Require(Vector2.Dot(aim,Vector2.Normalize(v.Feet-archer.Enemy))>.98f,"archer looks away, facing "+facing);
+                    // It may aim one step to the side of the hero, never farther.
+                    var gap=v.Feet-archer.Enemy;
+                    Require(Vector2.Dot(aim,gap)>0 && Math.Abs(aim.X*gap.Y-aim.Y*gap.X)<=Wit.Lead+1,"archer looks away, facing "+facing);
                 }
             }
             Require(shot && back && archer.Life<life && v.Hero.Hearts==3,"shield returns the arrow, facing "+facing);
@@ -291,6 +298,8 @@ static class HallChecks
         int rooms=0;
         foreach(string area in Visit.SecretRooms()){
             var dodge=Visit.Trialled(area,"sword");
+            // The bosses fight in their own way. BoutChecks plays them.
+            if(dodge.Challenge is Bout){rooms++;continue;}
             var trial=(SecretTrial)dodge.Challenge;
             var foes=dodge.Hero.Fight.Foes;
             if(foes.Length==0)continue;
@@ -384,6 +393,21 @@ static class HallChecks
         Console.WriteLine("PASS one relic at a time, Spring heals, saves keep the choice");
     }
 
+    /// <summary>A hall, or one of the side rooms behind it.</summary>
+    internal static JsonNode Side(string area)
+    {
+        var room=Hall(area);
+        if(int.Parse(area.Split('/')[1])>8){
+            room["Items"][0]=null;
+            var progress=room["Progress"].AsObject();
+            progress["Visited"].AsArray().Add(area);
+            progress["Opened"]=new JsonArray("grove/11","grove/13");
+            progress["Taken"]=new JsonArray(new[]{"Map","Fountain","Ember Lantern","Thorns","West brazier","Inscription","East brazier"}.Select(id=>(JsonNode)("grove:"+id)).ToArray());
+            foreach(string more in new[]{"grove/2","grove/4","grove/5","grove/6","grove/7"})if(!progress["Visited"].AsArray().Any(n=>(string)n==more))progress["Visited"].AsArray().Add(more);
+        }
+        return room;
+    }
+
     static void Shapes()
     {
         // The labyrinth: nobody passes the brambles without the fire, and every hedge holds.
@@ -406,15 +430,8 @@ static class HallChecks
 
         // Every shape leaves the doors, the object and the drops free.
         foreach(string area in Visit.Layouts.Keys){
-            var room=Hall(area);
-            if(int.Parse(area.Split('/')[1])>8){
-                room["Items"][0]=null;
-                var progress=room["Progress"].AsObject();
-                progress["Visited"].AsArray().Add(area);
-                progress["Opened"]=new JsonArray("grove/11","grove/13");
-                progress["Taken"]=new JsonArray(new[]{"Map","Fountain","Ember Lantern","Thorns","West brazier","Inscription","East brazier"}.Select(id=>(JsonNode)("grove:"+id)).ToArray());
-                foreach(string more in new[]{"grove/2","grove/4","grove/5","grove/6","grove/7"})if(!progress["Visited"].AsArray().Any(n=>(string)n==more))progress["Visited"].AsArray().Add(more);
-            }
+            var room=Side(area);
+            if(area=="mines/7"){room["Progress"]["Visited"].AsArray().Add(area);room["Progress"]["Opened"]=new JsonArray(area);}
             room["Progress"]["Clears"]=new JsonArray(area);
             var v=Open(room);
             if(v.Challenge is RiverTrial)ClearMaze(v);
@@ -509,6 +526,7 @@ static class HallChecks
                 var lead=v.Hero.Fight.Foes[0];
                 // One foe alone, so no other can push the hero away.
                 foreach(var other in v.Hero.Fight.Foes.Skip(1))other.Life=0;
+                if(v.Challenge is RiverTrial {Pack:{} pack})pack.Pack[0].Asleep=false;
                 Walk(v,start);
                 lead.Enemy=v.Ground(start.Y>140?new(240,60):new(170,126));
                 bool blocked=!v.ClearWay(lead.Enemy,v.Feet),acted=false;

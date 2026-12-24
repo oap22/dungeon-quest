@@ -174,6 +174,12 @@ public partial class Room
     {
         var m=visit.Mill;
         bool hall=visit.Chamber!=null,mill=visit.Map==Visit.Place.Mill && m.Room>=0;
+        if(visit.Forgetting>0){
+            Rim(new(40,58,400,152),"ac713f","211925");
+            TextAt(150,130,"You can't remember this place.");
+            TextAt(53,225,"LB / RB   Tabs      B   Inventory");
+            return;
+        }
         if(!hall && !mill){DrawRegion();return;}
         Rim(new(40,58,245,152),"ac713f","211925");
         Rim(new(290,58,150,152),"805036","241b21");

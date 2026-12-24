@@ -25,7 +25,7 @@ static class PracticeChecks
     {
         var foes=PracticeRoom.Foes;
         Require(foes.Select(f=>f.Id).Distinct().Count()==foes.Length && foes.All(f=>PracticeRoom.Groups.Contains(f.Group)),"each foe once");
-        foreach(string name in new[]{"Aldren","Everroot (old fight)","Varkun","Nerath","Azhar","Ylvara","Caelan","Auren"})Require(foes.Any(f=>f.Name==name && f.Group==PracticeRoom.Guardians),name+" is there");
+        foreach(string name in new[]{"Aldren","Everroot (old fight)","Varkun","Nerath","Azhar","Ylvara","Caelan","Auren","The thing below"})Require(foes.Any(f=>f.Name==name && f.Group==PracticeRoom.Guardians),name+" is there");
         foreach(var foe in foes){
             var setup=PracticeRoom.Against(new(),foe);
             for(int part=0;part<foe.Parts.Length;part++)foreach(int beaten in new[]{0,foe.Usual,foe.Most}.Distinct()){
@@ -49,10 +49,20 @@ static class PracticeChecks
             }
             Require(v.PracticeLeft(foe.Id) && !v.PracticeWon,"one can walk away: "+foe.Name);
         }
+        // The last fight ends when the seven hearts are back.
+        var below=PracticeRoom.Start(PracticeRoom.Against(new(),PracticeRoom.Find("Below")) with {Weapon="saber",Shield="greatshield",Part=2});
+        var careful=new BelowProof(below);
+        for(int i=0;i<60*600 && !below.PracticeWon && !below.Practice.Fell;i++)careful.Act();
+        Require(below.PracticeWon || below.Practice.Fell,"the last fight ends");
         foreach(string weapon in Inventory.Weapons)foreach(string shield in PracticeRoom.Shields){
             var v=PracticeRoom.Start(new(){Weapon=weapon,Shield=shield,Potions=PracticeRoom.MostPotions});
             Require(v.Gear.Valid() && v.Gear.Item(Inventory.WeaponSlot)==weapon && v.Filled==PracticeRoom.MostPotions,weapon+" with "+shield);
         }
+        // Any one or two blessings, none, or the last two won.
+        Gift Carries(PracticeSetup setup){var v=PracticeRoom.Start(setup);v.Step(1f/60,default,false);return v.Hero.Gifts.Carried;}
+        foreach(var one in Visit.Blessings)foreach(var two in Visit.Blessings)
+            Require(Carries(new(){Blessing=one.Name,Second=two.Name})==(one.Gift|two.Gift),one.Name+" with "+two.Name);
+        Require(Carries(new(){Blessing="",Beaten=6})==Gift.None && Carries(new(){Beaten=1})==Gift.HeldDoor,"no blessings, or those of the story");
         for(int part=0;part<3;part++)Require(((RiverTrial)PracticeRoom.Start(new(){Part=part}).Challenge).Phase==part,"the Everroot starts at part "+(part+1));
         Remembers();
         Console.WriteLine($"PASS practice room: {foes.Length} fights start, hurt and end");

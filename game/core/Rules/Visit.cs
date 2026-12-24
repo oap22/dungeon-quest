@@ -29,7 +29,7 @@ public sealed partial class Visit
         get {
             if(Locked)return "";
             if(AtForge)return "Forge";
-            if(Chamber!=null)return RoomPrompt is {Length:>0} room?room:LurePrompt;
+            if(Chamber!=null)return RoomPrompt is {Length:>0} room?room:LurePrompt is {Length:>0} bait?bait:SightNear();
             if(Under)return "";
             if(LastTarget() is {Length:>0} end)return end;
             string night=NightTarget();
@@ -151,6 +151,7 @@ public sealed partial class Visit
         bool attack=false,bool guard=false,Vector2 aim=default)
     {
         AgeRewards(dt);
+        Forgetting=Math.Max(0,Forgetting-dt);
         WearBlessings();
         if(Vision!=null){StepDark(dt,input,attack,guard,aim);if(talk)Vision?.Skip();return;}
         if(Under){StepDepths(dt,input,attack,guard,aim);return;}

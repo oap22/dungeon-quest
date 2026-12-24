@@ -77,6 +77,8 @@ public partial class Room
             if(glow<.25f || x<View.Left || x>View.Right)continue;
             Box(x,y,1,1,"f6ffb0");frame.Glow(x,y,7,6,Canvas.Ink("c8f06a"),.4f*glow);
         }
+        PeaksLife(area);
+        StoneAnswers(gone);
         HearKnocks();
         LaidThings();
         if(visit.Band is WealdBand band)DrawWilds(band.Wilds);
@@ -87,6 +89,7 @@ public partial class Room
     void DrawWilds(Wilds wilds)
     {
         foreach(var cloud in wilds.Clouds)DustCloud(cloud);
+        foreach(var one in wilds.Pack)SpringLine(one);
         foreach(var one in wilds.Pack.OrderBy(w=>w.Body.Enemy.Y))if(one.Body.Life>0)Sorted(one.Body.Enemy.Y,()=>WildCreature(one));
     }
     void DustCloud(Dust cloud)
@@ -109,6 +112,15 @@ public partial class Room
         var foe=one.Body;
         int x=(int)foe.Enemy.X-cx,y=(int)foe.Enemy.Y-cy;
         if(one.Buried){Burrowed(one,x,y);return;}
+        if(one.Kind=="Rootling"){
+            // It stands up, looks at the traveller and copies them half a second late.
+            var copy=one.Copy;
+            float swing=copy==null?0:copy.Striking?1:foe.Attack>Mimic.After*.45f && !copy.Warning?.4f:0;
+            int facing=copy is {Lean:not 0}?copy.Lean:one.Aim.X>=0?1:-1;
+            Beast(one.Kind,foe,Pose.At(clock,copy?.Raised ?? 0,swing,Math.Clamp(visit.Fallen-2,0,2)),facing);
+            if(one.Daze>0)Stunned(x,y-Model(one.Kind,new(0),facing).Crown-4);
+            return;
+        }
         float ready=one.Warning?(one.Lead-foe.Attack)/(one.Lead-Wilds.Strike)+.01f:0;
         bool ranged=one.Kind is "Archer" or "Spitter";
         float hit=one.Striking?ranged?(foe.Attack-Wilds.Spent)*2:1:0;
@@ -119,12 +131,32 @@ public partial class Room
             body+=slope switch{<-1.18f=>" Up",<-.39f=>" High",<.39f=>"",<1.18f=>" Low",_=>" Down"};
             if(Math.Abs(slope)>1.18f)side=1;
         }
-        Beast(body,foe,Pose.At(clock+foe.Enemy.X*.01f,ready,hit,Math.Clamp(visit.Fallen-2,0,2)),side);
+        // A sleeper lies quite still. A watcher sits and does not blink.
+        float beat=one.Asleep || one.Watcher && foe.Attack<=0?0:clock+foe.Enemy.X*.01f;
+        Beast(body,foe,Pose.At(beat,ready,hit,Math.Clamp(visit.Fallen-2,0,2)),side);
         int crown=y-Model(body,new(0),side).Crown;
         if(one.Daze>0){Stunned(x,crown-4);return;}
+        // The words are almost right.
+        if(one.Kind=="Spitter" && foe.Attack<=0 && V.Distance(foe.Enemy,visit.Feet)>70 && (clock+x*.013f)%4.5f<1.6f){
+            string call=((int)((clock+x*.013f)/4.5f)%3) switch{0=>"Help my.",1=>"Is any there?",_=>"Over hear."};
+            Label(call,x-Width(call)/2,crown-10,"type");
+        }
         if(ready<=0)return;
         for(int d=-1;d<=1;d+=2){Stroke(x+d*12,crown-15,x+d*5,crown-12,4,"1b1322");Stroke(x+d*12,crown-15,x+d*5,crown-12,2,"ffb754");}
         Diamond(x,crown-14,"1b1322");Diamond(x,crown-13,"ffb754");
+    }
+    // Claw marks run ahead of a wolf that is about to spring. They stop moving when its aim is set.
+    void SpringLine(Wild one)
+    {
+        if(one.Kind!="Briarwolf" || one.Body.Life<=0 || !one.Warning)return;
+        bool set=one.Body.Attack<=Wilds.Locked;
+        var across=new V(-one.Aim.Y,one.Aim.X);
+        float shown=108*Math.Min(1,(Wilds.Windup-one.Body.Attack)*3);
+        for(float i=18;i<shown;i++)foreach(int d in new[]{-1,0,1}){
+            if(((int)i+d*4)%14>8)continue;
+            var p=one.Body.Enemy+one.Aim*i+across*(d*6);
+            frame.Tint((int)p.X-cx,(int)p.Y-cy,Canvas.Ink(set?"ffe08a":"f08a35"),set?.85f:.5f);
+        }
     }
     // A mound of turned earth. It splits in a ring before the rootling breaks out.
     void Burrowed(Wild one,int x,int y)

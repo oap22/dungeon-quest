@@ -222,7 +222,7 @@ public sealed partial class Visit
     {
         var gifts=Gift.None;
         foreach(var blessing in Carrying)gifts|=blessing.Gift;
-        Hero.Gifts.Carried=gifts;
+        Hero.Gifts.Carried=Practice?.Gifts ?? gifts;
     }
 
     // At an inn, one page for each blessing.

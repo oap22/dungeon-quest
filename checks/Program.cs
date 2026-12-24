@@ -21,8 +21,13 @@ if(Environment.GetEnvironmentVariable("QUEST_END") is string path){
 }
 if(Environment.GetEnvironmentVariable("QUEST_TRAIN") is {Length:>0} weights){EverrootSchool.Train(weights);return;}
 if(Environment.GetEnvironmentVariable("QUEST_ARENA") is {Length:>0} arena){EverrootSchool.Arena(int.Parse(arena));return;}
+if(Environment.GetEnvironmentVariable("QUEST_BOUTS") is {Length:>0}){BoutChecks.Run();return;}
 if(Environment.GetEnvironmentVariable("QUEST_START") is {Length:>0} save){
     if(Environment.GetEnvironmentVariable("QUEST_BOSS")=="aldren")MillChecks.WriteStart(save);else EverrootChecks.WriteStart(save);
+    return;
+}
+if(Environment.GetEnvironmentVariable("QUEST_FOES") is string foes){
+    FoeSchool.Train(foes,Environment.GetEnvironmentVariable("QUEST_OUT") ?? "game/models");
     return;
 }
 if(Environment.GetEnvironmentVariable("QUEST_BELOW")=="yes"){BelowChecks.Run();return;}
@@ -30,7 +35,9 @@ WeaponChecks.Run();
 SceneryChecks.Run();
 CampaignSaveChecks.Run();
 SecretChecks.Run();
+BoutChecks.Run();
 WealdChecks.Run();
+WitChecks.Run();
 MillChecks.Run();
 MillRoadChecks.Run();
 AldrenChecks.Run();
@@ -44,6 +51,7 @@ PracticeChecks.Run();
 VillageChecks.Run();
 BelowChecks.Run();
 CopyChecks.Run();
+PeaksChecks.Run();
 void Check(bool ok) { if (!ok) throw new Exception("Movement check failed"); }
 for (int i = 0; i < 8; i++)
 {

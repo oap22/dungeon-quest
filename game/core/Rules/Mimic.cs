@@ -12,9 +12,16 @@ internal sealed class Mimic(Foe body,Func<Vector2,Vector2,Vector2> step)
     readonly Queue<(float Due,Vector2 Way)> seen=new();
     float clock,swing,speed=1;
     Vector2 last,stood;
-    /// <summary>Set once when a copied swing is over: how far the traveller stepped east of the place it aimed at.</summary>
-    internal float? Stepped;
+    /// <summary>Set once when a copied swing is over: whether it landed, and how far the traveller stepped east of the place it aimed at.</summary>
+    internal (bool Hit,float East)? Ended;
     bool awake;
+    /// <summary>Whether its swing could land on this spot.</summary>
+    internal bool Threatens(Vector2 spot)
+    {
+        var gap=spot-Body.Enemy;
+        return (Warning || Striking) && Vector2.Dot(gap,Aim)>-6 && gap.Length()<Reach+8 && Math.Abs(gap.X*Aim.Y-gap.Y*Aim.X)<Width+9+(Lean!=0?18:0);
+    }
+    internal void Wake(Vector2 feet){awake=true;last=feet;}
     internal Vector2 Aim {get;private set;}=Vector2.UnitX;
     /// <summary>The side that it means to step to: -1 west, 0 or 1 east. The head turns there first.</summary>
     internal int Lean {get;private set;}
@@ -24,8 +31,9 @@ internal sealed class Mimic(Foe body,Func<Vector2,Vector2,Vector2> step)
     /// <summary>How far the copied arm is raised, from 0 to 1.</summary>
     internal float Raised=>Warning?1-(Body.Attack-Strike-After)/Late:0;
 
-    /// <param name="side">The side that this traveller steps to: -1 west, 1 east, 0 unknown. A copy that knows it is not late.</param>
-    internal void Tick(Encounter battle,StreetRun hero,Inventory gear,float dt,float side=0)
+    /// <param name="lean">Asked once for each swing: the side that this traveller steps to, -1 west, 1 east, 0 unknown. A copy that knows it is not late.</param>
+    /// <param name="free">False while another copy swings. Then this one only copies the steps.</param>
+    internal void Tick(Encounter battle,StreetRun hero,Inventory gear,float dt,Func<int> lean=null,bool free=true)
     {
         // Held Breath stops the clock. It misses what the traveller does in that time.
         if(dt<=0){last=hero.Feet;swing=hero.SwingTime;return;}
@@ -55,15 +63,15 @@ internal sealed class Mimic(Foe body,Func<Vector2,Vector2,Vector2> step)
         swing=hero.SwingTime;
         if(Body.Attack>0){
             float before=Body.Attack;
-            Body.Attack=Math.Max(0,before-dt);
-            if(before>After && Body.Attack<=After)Stepped=hero.Feet.X-stood.X;
+            Body.Attack=Math.Max(0,before-dt*speed);
+            if(before>After && Body.Attack<=After)Ended=(false,Vector2.Dot(hero.Feet-stood,Wit.Across(Aim)));
             if(Warning){
                 Move(way);
                 return;
             }
             if(before>Strike+After && Lean!=0){
                 // It knows where this traveller goes after a swing.
-                var across=new Vector2(-Aim.Y,Aim.X)*(Aim.Y>0?-Lean:Lean);
+                var across=Wit.Across(Aim)*Lean;
                 Body.Enemy=step(Body.Enemy,Body.Enemy+across*18);
                 Aim=Encounter.Unit(Aim+across*.45f);
             }
@@ -71,16 +79,16 @@ internal sealed class Mimic(Foe body,Func<Vector2,Vector2,Vector2> step)
             if(Striking && along>0 && along<Reach && off<Width){
                 battle.ResolveHit(hero,gear,-toward,Encounter.AttackKind.Melee,.5f);
                 Body.Attack=After;
-                Stepped=null;
+                Ended=(true,0);
             }
             return;
         }
         Lean=0;
         if(battle.Unseen)return;
-        if(fresh && gap.Length()<Notice && battle.Starts(Body)){
+        if(fresh && free && gap.Length()<Notice && battle.Starts(Body)){
             Aim=toward;
             stood=hero.Feet;
-            Lean=side>.25f?1:side<-.25f?-1:0;
+            Lean=lean?.Invoke() ?? 0;
             Body.Attack=Late+Strike+After;
             return;
         }

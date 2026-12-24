@@ -179,6 +179,19 @@ static class WeaponChecks
         Check(body.Enemy==spot,"a frozen copy copies nothing");
         body.Frozen=0;copy.Tick(h.Fight,h,g,1f/60);
         Check(Vector2.Distance(body.Enemy,spot)<3,"a thawed copy doesn't jump");
+        // A choice that dies in the ice never reaches the brain.
+        foreach(bool ice in new[]{false,true}){
+            var v=Visit.Trialled("grove/1","sword");
+            v.Practice=new(new WitChecks.Stub(Wit.At),false,true);v.EnterHall();
+            var pack=((RiverTrial)v.Challenge).Pack.Pack;var brain=(WitChecks.Stub)v.Practice.Brain;
+            for(int i=0;i<900 && !Array.Exists(pack,w=>w.Warning && w.Pick!=null);i++){v.Hero.ChangeHealth(9);v.Step(1f/60,default,false);}
+            var wolf=Array.Find(pack,w=>w.Warning && w.Pick!=null);
+            Check(wolf!=null,"a wolf begins");
+            int heard=brain.Closed;
+            if(ice)wolf.Body.Frozen=2;
+            wolf.Body.Life=0;v.Step(1f/60,default,false);
+            Check(brain.Closed==heard+(ice?0:1),"a death in the ice teaches nothing: "+ice);
+        }
         // In every room and on every road, whoever is frozen does nothing at all.
         int held=0;
         foreach(var area in Visit.FightRooms().Concat(Visit.Haunts.Keys)){

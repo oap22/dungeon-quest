@@ -31,7 +31,7 @@ public sealed partial class Visit
     {
         if(door=="burrow"?!country.ContainsKey("undertow"):!country.ContainsKey(SecretHomes[door]))return;
         country.TryAdd(door,new(door=="armory"?4:door=="burrow"?2:door=="thorncourt"||door=="crucible"?2:3,name));
-        RegisterSite(door=="armory"?4:door=="burrow"?3:door=="thorncourt"||door=="crucible"?2:3,name,door,v=>new SecretTrial(v,door),halls);
+        RegisterSite(door=="armory"?4:door=="burrow"?3:door=="thorncourt"||door=="crucible"?2:3,name,door,v=>Bout.For(v,door) ?? new SecretTrial(v,door),halls);
     }
     partial void SecretTarget(ref string target)
     {
@@ -83,6 +83,7 @@ public sealed partial class Visit
     bool HasAnywhere(string item)=>item=="Tidehook" && Tidehook || Progress.Taken.Any(x=>x.EndsWith(":"+item,StringComparison.Ordinal)) || Gear.Slots.Any(x=>x==item);
     partial void ValidateSecrets()
     {
+        Cunning.Validate(Progress);
         foreach(var key in Progress.Clears.Where(x=>sites.ContainsKey(x) && SecretDoors.Contains(sites[x].Door)))
             if(!Progress.Visited.Contains(key))throw new InvalidDataException("Unvisited secret clear");
         foreach(var pair in SecretBosses)if(Progress.Victories.Contains(pair.Value) && !Progress.Clears.Any(x=>x.StartsWith(pair.Key+"/",StringComparison.Ordinal)))throw new InvalidDataException("Missing secret guardian clear");
@@ -104,12 +105,13 @@ public sealed partial class Visit
             test.Progress.Area=final;test.Progress.Visited.Add(final);test.Map=Place.Country;test.Feet=new(240,110);test.Facing="n";
             test.EnterHall();
             var foe=test.Hero.Fight.Foes[0];
-            for(int frame=0;frame<120 && foe.Life==3;frame++){
+            // A boss with its own fight may greet the traveller first.
+            for(int frame=0;test.Challenge is Bout {Moves:0}?frame<300:frame<120 && foe.Life==3;frame++){
                 if(frame%12==0)test.Hero.Swing(test.Gear);
                 test.Hero.Step(Vector2.Zero,false,1/60f,test.Gear);
                 test.Challenge.Tick(test.Hero,test.Gear,1/60f);
             }
-            if(foe.Attack<=0)throw new InvalidDataException("Secret boss action cycle did not advance");
+            if(test.Challenge is Bout bout?bout.Moves==0:foe.Attack<=0)throw new InvalidDataException("Secret boss action cycle did not advance");
             var rewardTest=new Visit();rewardTest.Map=Place.Country;rewardTest.Progress.Area=final;
             rewardTest.Progress.Visited.Add(final);rewardTest.Progress.Clears.Add(final);rewardTest.EnterHall();
             for(int slot=0;slot<Inventory.BagSize;slot++)rewardTest.Gear.Slots[slot]="bread";
@@ -154,6 +156,6 @@ public sealed partial class Visit
         Progress.Health=Hero.Hearts;
         ToDistrict("armory/0",new(240,205),"n");
         handled=true;
-        Say("Sir Veyron","Catch your breath. We can try again.");Advance();
+        Say("Sir Veyron","Again.");Advance();
     }
 }
