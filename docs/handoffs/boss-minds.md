@@ -14,6 +14,7 @@ Every boss that learns uses the same parts. A new boss needs a rules file, a pla
 ## Train
 
 ```sh
+tools/train_boss.sh aldren
 tools/train_boss.sh old-hollow          # writes game/models/old-hollow/standard.json
 tools/train_boss.sh old-hollow bigger   # writes another model beside it
 tools/train_boss.sh varkun
@@ -53,6 +54,14 @@ Before a long run, compare random choices, the net without memory, and the net w
 - Marked ground may follow the player at first. It stands still before the blow, and from then on its edge flashes.
 - One chapter allows 120 lessons for each foe, and they move a score by at most .4. A net's own memory stops at the same limit.
 - A foe may not learn in the practice room with `Learns` off.
+
+## Aldren
+
+Rules: `Sanctuary.cs` in `game/chapters/01/Rules`; the lines are in `LongReach.cs`. He is the first boss, so his net is small. It works only in the second part, while the door is open a crack. He chooses three things: his next turn (never one of the last two), whether the second line of a false reach goes to the feet or a step to the player's usual side, and whether a sweep goes to that side or the other one. A hit scores +1, a miss 0.
+
+He sees eight things about the room and one habit: the side the player steps to. `Knows` in his `MindPlan` hides all other habits, and any boss can use it. He notes that side from the first part on. In the first part and while he holds the door he uses no net.
+
+A cut name works on all his hands at once. If the plain reach is cut in the first part, he pulls down a pillar early.
 
 ## Old Hollow
 
