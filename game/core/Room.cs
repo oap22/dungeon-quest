@@ -165,19 +165,19 @@ public partial class Room : SatchelScreen
     }
     void DrawEquipped(int x,int y)
     {
-        var (strip,pose)=outfit.Pose(visit.Hero,visit.Gear,idle,jog,clock);
+        var figure=outfit.Pose(visit.Hero,visit.Gear,idle,jog,clock);
         DrawRewards(x,y,false);
-        Figure(strip,new(pose*Outfit.Width,0,Outfit.Width,54),x,y);
-        Slash(x,y);
+        Figure(figure,new(0,0,Outfit.Width,Outfit.Height),x,y,foot:Outfit.Foot);
+        Landing(x,y);
         DrawRewards(x,y,true);
         DrawNearer();
     }
     // Everyone stands in the same light, with a dark contact point at the feet.
-    void Figure(Image sheet,Rect2I cell,int x,int y,bool seated=false)
+    void Figure(Image sheet,Rect2I cell,int x,int y,bool seated=false,int foot=47)
     {
-        var at=new Vector2I(x-cell.Size.X/2,y-47);
+        var at=new Vector2I(x-cell.Size.X/2,y-foot);
         if(!seated){
-            frame.Cast(sheet,cell,at,47);
+            frame.Cast(sheet,cell,at,foot,solid:foot==47?128:250); // The light of a swing casts no shadow.
             frame.Contact(x,y,9,3,.5f);
         }
         frame.BlendRect(sheet,cell,at);

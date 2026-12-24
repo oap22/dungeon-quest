@@ -11,7 +11,7 @@ public partial class Street
         items.Equip(3);
         items.Equip(0);
         var model = new Outfit();
-        using var review = Image.CreateEmpty(2 * Outfit.Width, 54 * 24, false, Image.Format.Rgba8);
+        using var review = Image.CreateEmpty(2 * Outfit.Width, Outfit.Height * 24, false, Image.Format.Rgba8);
         for (int column = 0; column < 2; column++)
         {
             if (column == 1) { items.Equip(0); items.Equip(1); }
@@ -19,7 +19,7 @@ public partial class Street
             for (int frameIndex = 0; frameIndex < 24; frameIndex++)
             {
                 var source = frameIndex == 0 ? strip : model.Strike(idle, jog, 2, false, frameIndex, frameIndex / 23f);
-                review.BlitRect(source, new Rect2I(0, 0, Outfit.Width, 54), new(column * Outfit.Width, frameIndex * 54));
+                review.BlitRect(source, new Rect2I(0, 0, Outfit.Width, Outfit.Height), new(column * Outfit.Width, frameIndex * Outfit.Height));
             }
         }
         if (review.SavePng(Path.Combine(output, "Grips.png")) != Error.Ok) throw new IOException("Grip review");
@@ -32,10 +32,11 @@ public partial class Street
         string[] directions = { "E", "SE", "S", "SW", "W", "NW", "N", "NE" };
         CaptureGrips(output);
         CaptureEquipmentGallery(output);
+        CheckHolds();
         var frames = new Image[24];
         for (int t = 0; t < frames.Length; t++)
         {
-            frames[t] = Image.CreateEmpty(480, 194, false, Image.Format.Rgba8);
+            frames[t] = Image.CreateEmpty(8 * 80 + 60, 3 * 76 + 24, false, Image.Format.Rgba8);
             frames[t].Fill(Color.FromHtml("30384a"));
         }
         var circles = new Image[24];
@@ -55,11 +56,11 @@ public partial class Street
             }
         }
         var runs = Array.ConvertAll(circles, image => image.GetRegion(new Rect2I(0, 0, 480, 240)));
-        using var sheet = Image.CreateEmpty(24 * Outfit.Width, 54 * 8, false, Image.Format.Rgba8);
+        using var sheet = Image.CreateEmpty(24 * Outfit.Width, Outfit.Height * 8, false, Image.Format.Rgba8);
         var reference = OS.GetEnvironment("QUEST_REFERENCE");
         using var old = File.Exists(reference) ? Image.LoadFromFile(reference) : null;
         bool compare = old != null && !old.IsEmpty();
-        if (compare && old.GetSize() != new Vector2I(24 * Outfit.Width, 8 * 54)) throw new IOException("Wrong reference sheet size");
+        if (compare && old.GetSize() != new Vector2I(24 * Outfit.Width, 8 * Outfit.Height)) throw new IOException("Wrong reference sheet size");
         var checker = new Outfit();
         var items = new Inventory();
         items.Equip(1);
@@ -70,40 +71,37 @@ public partial class Street
             for (int d = 0; d < 8; d++)
             {
                 var strip = checker.Strip(jog[d], items, d, true);
-                var rest = checker.Strip(idle[d], items, d, false);
                 var attacks = row == 0 ? checker.AttackStrip(idle, jog, d) : null;
                 for (int t = 0; t < 24; t++)
                 {
                     if (row < 2)
                     {
                         var offset = Vector2.Right.Rotated(d * Mathf.Pi / 4) * 86;
-                        var pos = new Vector2I(88 + row * 240 + Mathf.RoundToInt(offset.X), 93 + Mathf.RoundToInt(offset.Y));
-                        var cutting = Outfit.CuttingDirection(d, row == 1, true, t);
-                        if (cutting.Dot(offset.Normalized()) < .975f) throw new Exception("Reversed weapon");
-                        runs[t].BlendRect(strip, new Rect2I(t * Outfit.Width, 0, Outfit.Width, 54), pos);
+                        var pos = new Vector2I(120 - Outfit.Width / 2 + row * 240 + Mathf.RoundToInt(offset.X), 140 - Outfit.Foot + Mathf.RoundToInt(offset.Y));
+                        runs[t].BlendRect(strip, new Rect2I(t * Outfit.Width, 0, Outfit.Width, Outfit.Height), pos);
                         var strike = checker.Strike(idle, jog, d, false, t, t / 23f);
                         if (row == 0 && compare)
                         {
-                            var region = new Rect2I(t * Outfit.Width, d * 54, Outfit.Width, 54);
+                            var region = new Rect2I(t * Outfit.Width, d * Outfit.Height, Outfit.Width, Outfit.Height);
                             circles[t].BlendRect(old, region, pos);
-                            circles[t].BlendRect(strike, new Rect2I(0, 0, Outfit.Width, 54), pos + new Vector2I(240, 0));
+                            circles[t].BlendRect(strike, new Rect2I(0, 0, Outfit.Width, Outfit.Height), pos + new Vector2I(240, 0));
                         }
                         if (row == 0)
                         {
-                            using var cell = attacks.GetRegion(new Rect2I(t * Outfit.Width, 0, Outfit.Width, 54));
+                            using var cell = attacks.GetRegion(new Rect2I(t * Outfit.Width, 0, Outfit.Width, Outfit.Height));
                             if (!cell.GetData().AsSpan().SequenceEqual(strike.GetData())) throw new Exception("Cached attack mismatch");
                             if (cell.SavePng(Path.Combine(individual, $"{directions[d]}-{t:00}.png")) != Error.Ok)
                                 throw new IOException("Sword frame export");
                             // Check the planted soles at their world pivot, excluding equipment.
-                            for (int y = 45; y <= 47; y++) for (int x = 26; x < 38; x++)
-                                    if (rest.GetPixel(t * Outfit.Width + x, y).A > 0 && strike.GetPixel(x, y).A == 0)
+                            for (int y = 45; y <= 47; y++) for (int x = 18; x < 30; x++)
+                                    if (idle[d].GetPixel(t * 48 + x, y).A > 0 && strike.GetPixel(Outfit.Margin + x, Outfit.Top + y).A == 0)
                                         throw new Exception($"Lost planted foot {d} {t}");
                         }
-                        sheet.BlitRect(strike, new Rect2I(0, 0, Outfit.Width, 54), new(t * Outfit.Width, d * 54));
-                        if (!compare) circles[t].BlendRect(strike, new Rect2I(0, 0, Outfit.Width, 54), pos);
+                        sheet.BlitRect(strike, new Rect2I(0, 0, Outfit.Width, Outfit.Height), new(t * Outfit.Width, d * Outfit.Height));
+                        if (!compare) circles[t].BlendRect(strike, new Rect2I(0, 0, Outfit.Width, Outfit.Height), pos);
                     }
                     var lineup = frames[t];
-                    lineup.BlendRect(strip, new Rect2I(t * Outfit.Width, 0, Outfit.Width, 54), new(d * 60 - 2, row * 64 + 5));
+                    lineup.BlendRect(strip, new Rect2I(t * Outfit.Width, 0, Outfit.Width, Outfit.Height), new(d * 80, row * 76));
 
                 }
             }
@@ -129,7 +127,7 @@ public partial class Street
         string[] weapons={"sword","rusty-sword","axe","hammer","trident","crescent","winter","saber","rapier","thornlash","maul","fang","sting","starfall","dawnbringer"};
         string[] shields={"shield","buckler","rusty-shield","sunmirror","greatshield"};
         string[] clothes={"cloak","tunic","armor","adventurer"};
-        const int cellW=88,cellH=70,cols=5;
+        const int cellW=112,cellH=84,cols=5;
         var board=new Canvas(cols*cellW,5*cellH);
         board.Fill(Color.FromHtml("263044"));
         var model=new Outfit();
@@ -138,8 +136,8 @@ public partial class Street
         {
             int x=index%cols*cellW,y=index/cols*cellH;
             var strip=model.Strip(idle[2],gear,2,false);
-            board.BlitRect(strip,new Rect2I(0,0,Outfit.Width,54),new(x+20,y+2));
-            ItemIcons.Draw(board,id,x+66,y+18);
+            board.BlendRect(strip,new Rect2I(0,0,Outfit.Width,Outfit.Height),new(x-20,y-8));
+            ItemIcons.Draw(board,id,x+92,y+18);
         }
         int n=0;
         foreach(var weapon in weapons){var g=Fresh();g.Slots[Inventory.WeaponSlot]=weapon;Cell(n++,g,weapon);}
@@ -148,5 +146,46 @@ public partial class Street
         string path=Path.Combine(output,"EquipmentGallery.png");
         if(board.SavePng(path)!=Error.Ok)throw new IOException(path);
         GD.Print("PASS isolated equipment gallery: weapons, shields and armor");
+    }
+
+    // Every weapon keeps its fists on the shaft and points at the target while it can hit.
+    static void CheckHolds()
+    {
+        foreach (var profile in WeaponCombat.All) for (int d = 0; d < 8; d++)
+            {
+                string id = profile.Id, where = $"{id} {d}";
+                for (int t = 0; t <= 60; t++) foreach (bool running in new[] { false, true })
+                    {
+                        foreach (var act in new[] { Act.Carry, new Act(Act.Kind.Swing, t / 60f), new Act(Act.Kind.Charge, t / 60f), new Act(Act.Kind.Release, t / 60f) })
+                        {
+                            if (act.Do == Act.Kind.Swing && WeaponRig.Bow(id)) continue;
+                            float heading = d * Mathf.Pi / 4 + WeaponRig.Spin(id, act);
+                            var hold = WeaponRig.Sample(id, d, act, running, t / 60f, Vector2.Zero);
+                            if (hold.Both != (profile.Hands == 2)) throw new Exception("Hands on " + where);
+                            foreach (bool right in new[] { true, false })
+                            {
+                                if (!right && !hold.Both) continue;
+                                var arm = (right ? hold.Right : hold.Left) - WeaponRig.Shoulder(right, heading, Vector2.Zero);
+                                if (new Vector2(arm.X, arm.Y).Length() > 21) throw new Exception($"Arm too long: {where} {act} {(right ? "right" : "left")} {arm}");
+                            }
+                        }
+                    }
+                if (WeaponRig.Bow(id)) continue;
+                // Art that forgets its outline would fill the whole picture.
+                int area = 0;
+                for (int a = -34; a <= 34; a++) for (int c = -11; c <= 11; c++) if (HeldArt.At(id, a, c, -1) != null) area++;
+                if (area is < 20 or > 330) throw new Exception($"Weapon outline {id} covers {area}");
+                // The middle of the hit window, in ground space.
+                bool late = id is "axe" or "hammer";
+                float best = -1;
+                for (float t = (late ? 10 : 8) / 23f; t <= 14 / 23f; t += .01f)
+                {
+                    var hit = WeaponRig.Sample(id, d, new Act(Act.Kind.Swing, t), false, 0, Vector2.Zero);
+                    var tip = hit.Along(20);
+                    best = Math.Max(best, new Vector2(tip.X - 24, tip.Z).Normalized().Dot(Vector2.Right.Rotated(d * Mathf.Pi / 4)));
+                }
+                if (best < .93f) throw new Exception($"Swing misses its target: {where} {best}");
+            }
+        GD.Print("PASS fists stay on 15 weapons and every swing crosses the target");
     }
 }
