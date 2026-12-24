@@ -18,12 +18,25 @@ public partial class Room
         }
         return new AudioStreamWav{Format=AudioStreamWav.FormatEnum.Format16Bits,MixRate=SoundRate,Data=pcm};
     }
+    /// <summary>A soft bell. The start and the end are round and the high part is small, so it never stings or clicks.</summary>
     static void Ring(float[] samples,float at,float pitch,float gain,float fade)
     {
         int from=(int)(at*SoundRate);
         for(int i=0;i<SoundRate/2 && from+i<samples.Length;i++){
             float t=i/(float)SoundRate;
-            samples[from+i]+=gain*MathF.Min(1,t*900)*MathF.Exp(-t*fade)*(MathF.Sin(t*pitch*MathF.Tau)+.6f*MathF.Sin(t*pitch*2.76f*MathF.Tau)+.3f*MathF.Sin(t*pitch*5.4f*MathF.Tau));
+            samples[from+i]+=gain*MathF.Min(1,Math.Min(t*110,(.5f-t)*8))*MathF.Exp(-t*fade)*(MathF.Sin(t*pitch*MathF.Tau)+.16f*MathF.Exp(-t*fade)*MathF.Sin(t*pitch*2.76f*MathF.Tau));
+        }
+    }
+    /// <summary>A pick on rock, heard through a wall. Dull and short, with no ring.</summary>
+    static void Tap(float[] samples,float at,float pitch,float gain)
+    {
+        int from=(int)(at*SoundRate);
+        var random=new Random((int)pitch);
+        float grit=0,low=0;
+        for(int i=0;i<SoundRate/5 && from+i<samples.Length;i++){
+            float t=i/(float)SoundRate;
+            grit+=((float)random.NextDouble()*2-1-grit)*.12f;low+=(grit-low)*.2f;
+            samples[from+i]+=gain*MathF.Min(1,t*250)*(MathF.Exp(-t*42)*MathF.Sin(t*pitch*MathF.Tau)+2.2f*MathF.Exp(-t*60)*low);
         }
     }
     static void Thump(float[] samples,float at,float gain)
@@ -47,15 +60,17 @@ public partial class Room
         if(beatVoice==null){
             beatVoice=new AudioStreamPlayer{Bus="Effects"};pickVoice=new AudioStreamPlayer{Bus="Effects"};AddChild(beatVoice);AddChild(pickVoice);
             beatSound=OneShot(.95f,s=>{Thump(s,0,.62f);Thump(s,.3f,.36f);});
-            lonePick=OneShot(1.2f,s=>Ring(s,.62f,1180,.13f,16));
+            lonePick=OneShot(1.2f,s=>Tap(s,.62f,235,.3f));
             // Twelve picks fall together, more or less. One comes after them.
-            crewPicks=OneShot(1.5f,s=>{for(int i=0;i<12;i++)Ring(s,.03f+i*37%12*.011f,980+i*61%340,.035f,18);Ring(s,.68f,1180,.12f,16);});
-            hammerSound=OneShot(.6f,s=>{Ring(s,.02f,740,.1f,9);Ring(s,.05f,910,.045f,10);});
+            crewPicks=OneShot(1.5f,s=>{for(int i=0;i<12;i++)Tap(s,.03f+i*37%12*.011f,190+i*61%90,.08f);Tap(s,.68f,235,.3f);});
+            // The town hammers in time with the heart. Dull blows on hot iron, no ring.
+            hammerSound=OneShot(.4f,s=>Tap(s,.03f,165,.28f));
         }
         float near=area=="pass"?Math.Clamp((visit.Feet.X-300)/900,.02f,.5f):area=="ironhaven"?.4f:area=="mines"?.6f:.62f+.12f*Visit.Depth(area);
         beatVoice.Stream=beatSound;beatVoice.VolumeDb=Mathf.LinearToDb(near);beatVoice.Play();
         bool quiet=visit.MinesQuiet;
-        var other=area=="ironhaven"?hammerSound:area is "mines" or "mines/0" or "mines/1" && beat%2==0?quiet?lonePick:crewPicks:null;
+        // The picks fall only now and then, so that the heart stays the sound of this place.
+        var other=area=="ironhaven"?hammerSound:area is "mines" or "mines/0" or "mines/1" && beat%4==0?quiet?lonePick:crewPicks:null;
         if(other==null)return;
         pickVoice.Stream=other;pickVoice.VolumeDb=area=="mines"?-8:-4;pickVoice.Play();
     }
