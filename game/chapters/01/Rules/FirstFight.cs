@@ -3,17 +3,18 @@ using System.Numerics;
 
 /// <summary>The fight before the game. Something in the dark learns which way the traveller dodges.</summary>
 /// <remarks>
-/// It cannot be won. The light goes out after about a minute, always between two strikes.
+/// It cannot be won. The light goes out after about half a minute, always between two strikes.
 /// Movement, swings, blocks and damage all come from the shared combat rules.
 /// </remarks>
 internal sealed class FirstFight
 {
     internal enum Move { Black, Gap, Sweep, Shadow, Strike, Linger, Still, Lights, Stopped, Word, Rain, Title, Done }
     internal const int LightCount=7;
-    internal const float FightSeconds=60, FirstLesson=20, LastLesson=45;
-    const float BlackSeconds=2.4f;
+    internal const float FightSeconds=27, FirstLesson=9, LastLesson=18;
+    const float BlackSeconds=1.2f,StillSeconds=1.8f,LightSeconds=.2f;
+    internal const float TitleSeconds=5;
     // One entry for each part of the fight: slow, learning, guessing.
-    static readonly float[] gaps={.9f,.7f,.55f},sweeps={2.1f,1.6f,1.35f},warnings={.8f,.68f,.62f},lingers={1.35f,.85f,.75f};
+    static readonly float[] gaps={.8f,.5f,.4f},sweeps={1.6f,1.1f,1f},warnings={.8f,.68f,.62f},lingers={1f,.6f,.55f};
     const float StrikeSeconds=.14f;
     // The strike covers a lane along its direction. It reaches further on the side the traveller likes.
     internal const float Near=16,Wide=88,Even=22,Behind=34,FarBehind=82;
@@ -76,11 +77,11 @@ internal sealed class FirstFight
             case Move.Shadow or Move.Strike:return false;
             case Move.Linger:return i!=Source;
             case Move.Still:return true;
-            case Move.Lights:return i>=(int)(Time/.34f);
+            case Move.Lights:return i>=(int)(Time/LightSeconds);
             default:return false;
         }
     }
-    internal bool Lantern=>Fighting || Phase==Move.Still || Phase==Move.Lights && Time<LightCount*.34f+.75f;
+    internal bool Lantern=>Fighting || Phase==Move.Still || Phase==Move.Lights && Time<LightCount*LightSeconds+.5f;
     internal bool Raining=>Phase is not (Move.Stopped or Move.Word);
     /// <summary>How far the reflection has gone ahead, from 0 to 1. Only in the last part.</summary>
     internal float Ahead
@@ -104,12 +105,12 @@ internal sealed class FirstFight
                 // It is already within reach, so the first swing hits something.
                 Origin=feet;Next(Move.Linger);
                 return true;
-            case Move.Still when Time>=2.6f:Next(Move.Lights);break;
-            case Move.Lights when Time>=LightCount*.34f+1.3f:Next(Move.Stopped);break;
-            case Move.Stopped when Time>=1.5f:Next(Move.Word);break;
-            case Move.Word when Time>=2.6f:Next(Move.Rain);break;
-            case Move.Rain when Time>=1.6f:Next(Move.Title);break;
-            case Move.Title when Time>=7.5f:Next(Move.Done);break;
+            case Move.Still when Time>=StillSeconds:Next(Move.Lights);break;
+            case Move.Lights when Time>=LightCount*LightSeconds+.9f:Next(Move.Stopped);break;
+            case Move.Stopped when Time>=1:Next(Move.Word);break;
+            case Move.Word when Time>=2:Next(Move.Rain);break;
+            case Move.Rain when Time>=.8f:Next(Move.Title);break;
+            case Move.Title when Time>=TitleSeconds:Next(Move.Done);break;
         }
         return false;
     }

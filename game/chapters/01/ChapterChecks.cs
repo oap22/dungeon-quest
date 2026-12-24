@@ -16,7 +16,7 @@ public partial class Room
         Expect(!titleActive && visit.Map==Visit.Place.Dark && !visit.CanSave,"first fight");
         StepPlayer(1f/60,V.Zero,V.Zero);talk=true;StepPlayer(1f/60,V.Zero,V.Zero);talk=false;
         Expect(visit.Vision.Phase==FirstFight.Move.Black,"no skip the first time");
-        for(int i=0;i<60*120 && visit.Vision!=null;i++)StepPlayer(1f/60,V.Zero,V.Zero);
+        for(int i=0;i<60*60 && visit.Vision!=null;i++)StepPlayer(1f/60,V.Zero,V.Zero);
         Expect(visit.Map==Visit.Place.Road && visit.Scene==Visit.Beat.Arrival && seenFight,"arrival");
         seenFight=false;ReadSettings();
         Expect(seenFight,"remember the first fight");
@@ -185,6 +185,7 @@ public partial class Room
             Check(done(),"first fight runs");
         }
         var fight=visit.Vision;
+        float opened=clock;
         Dark(()=>fight.Fighting);
         Dark(()=>fight.Fought>.25f);Shot("dark-first-swing");
         Dark(()=>fight.Wounds==1);
@@ -203,16 +204,19 @@ public partial class Room
         }
         Dark(()=>fight.Part==2 && fight.Phase==FirstFight.Move.Shadow && fight.Ahead==1,()=>Side(1),null,Tally);
         Shot("dark-reflection");
-        Check(strikes[0]>=3 && landed[0]==0,"slow strikes can be stepped away from");
-        Check(strikes[1]>=4 && landed[1]>=strikes[1]-1,$"it learns the side {landed[1]}/{strikes[1]}");
+        Check(strikes[0]>=2 && landed[0]==0,"slow strikes can be stepped away from");
+        Check(strikes[1]>=3 && landed[1]>=strikes[1]-1,$"it learns the side {landed[1]}/{strikes[1]}");
         Dark(()=>fight.Phase==FirstFight.Move.Still,()=>Side(1),null,Tally);
-        Check(!fight.Lost && fight.Fought is >=FirstFight.FightSeconds and <FirstFight.FightSeconds+5,"it ends after a minute");
+        Check(!fight.Lost && fight.Fought is >=FirstFight.FightSeconds and <FirstFight.FightSeconds+5,"it ends after half a minute");
         Dark(()=>fight.Time>1.5f,()=>V.UnitX);Shot("dark-still");
         Check(visit.Hero.Feet.X>fight.StillAt.X+20,"the traveller can still walk");
         Dark(()=>fight.Phase==FirstFight.Move.Lights && fight.Time>1.1f);Shot("dark-going-out");
         Dark(()=>fight.Phase==FirstFight.Move.Stopped && fight.Time>.4f);Shot("dark-stopped");
         Dark(()=>fight.Phase==FirstFight.Move.Word && fight.Time>1);Shot("again");
         Dark(()=>fight.Phase==FirstFight.Move.Title && fight.Time>3);Shot("title-card");
+        float length=clock-opened;
+        GD.Print($"first fight to title {length:F1} s, strikes {strikes[0]} {strikes[1]} {strikes[2]}, landed {landed[0]} {landed[1]} {landed[2]}");
+        Check(length<45,"the opening fight stays short");
         // The other habit is learned too, a change of habit beats it, and a shield works.
         (int Hits,int Strikes) Late(Func<FirstFight,V> move,bool shield){
             visit=Visit.Begin();var f=visit.Vision;

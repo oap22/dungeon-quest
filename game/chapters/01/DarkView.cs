@@ -39,7 +39,7 @@ public partial class Room
         var v=visit.Vision;
         if(v==null || v.Phase is FirstFight.Move.Black or FirstFight.Move.Word)
         {
-            if(v?.Phase==FirstFight.Move.Word && v.Time is >.5f and <2.2f){
+            if(v?.Phase==FirstFight.Move.Word && v.Time is >.3f and <1.7f){
                 const string again="Again.";
                 Label(again,DarkX-Width(again)/2,130,"type");
             }
@@ -267,7 +267,7 @@ public partial class Room
     // The lantern on the leaning post and the sword in the mud, cut close from the title picture.
     void TitleCard(FirstFight v)
     {
-        float show=v.Phase==FirstFight.Move.Title?Math.Min(Math.Clamp((v.Time-.2f)/1.8f,0,1),Math.Clamp((7.4f-v.Time)/1.2f,0,1)):0;
+        float show=v.Phase==FirstFight.Move.Title?Math.Min(Math.Clamp((v.Time-.1f)/1.2f,0,1),Math.Clamp((FirstFight.TitleSeconds-.1f-v.Time)/.9f,0,1)):0;
         if(show>0){
             if(card==null){
                 card=new Canvas();
