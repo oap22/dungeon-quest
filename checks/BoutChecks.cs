@@ -7,7 +7,7 @@ static class BoutChecks
 {
     const float Frame=1f/60;
     static void Require(bool ok,string what){if(!ok)throw new Exception("Boss check: "+what);}
-    internal static readonly (string Area,string Name)[] Rooms={("burrow/6","Rat King"),("armory/7","Sir Veyron"),("thorncourt/5","Rosethorn"),("crucible/5","Iron Colossus"),("blackwake/5","Silas Blackwake"),("crystalabyss/5","Astraea"),("khepra/5","Khepra")};
+    internal static readonly (string Area,string Name)[] Rooms={("burrow/6","Rat King"),("armory/7","Sir Veyron"),("thorncourt/5","Rosethorn"),("crucible/5","Iron Colossus"),("blackwake/5","Silas Blackwake"),("crystalabyss/5","Astraea"),("khepra/5","Khepra"),("undertow/2","Abyssal Lancer"),("glacier/2","Commander Eirik"),("tomb/3","Golden Executioner")};
     static string Tally(string name,System.Collections.Generic.IEnumerable<(bool Won,float Time,int Hits)> all)
     {
         var list=all.ToArray();
@@ -17,6 +17,8 @@ static class BoutChecks
     static (bool Won,float Time,int Hits) Play(string area,BoutPlayer player,float seconds,bool strikes,int seed,Visit v=null)
     {
         v??=Visit.Trialled(area,"sword");
+        // Nobody comes so far north without the lantern.
+        if(area.StartsWith("glacier"))v.Progress.Taken.Add("grove:Ember Lantern");
         for(int i=0;i<seed*7;i++)v.Step(Frame,new Vector2(seed%2==0?1:-1,seed%3-1),false);
         var bout=(Bout)v.Challenge;
         int hits=0;
@@ -24,12 +26,19 @@ static class BoutChecks
             var (move,aim,attack)=player.Play(v,Frame);
             v.Hero.ChangeHealth(9);
             float before=v.Hero.Hearts;
-            v.Step(Frame,move,false,attack:attack && strikes,aim:aim);
+            v.Step(Frame,move,player.Use,attack:attack && strikes,aim:aim);
             if(v.Hero.Hearts<before)hits++;
             Require(Visit.FloorPoint(bout.At)==bout.At,"boss outside the room in "+area);
             if(bout.Beaten)return (true,i*Frame,hits);
         }
         return (false,seconds,hits);
+    }
+    /// <summary>A visit in which the boss already fights the traveller. Eirik needs that: first he is frozen, and then he fights somebody else.</summary>
+    static Visit Ready(string area)
+    {
+        var v=Visit.Trialled(area,"sword");
+        if(v.Challenge is CommanderEirik man){man.Begin();man.Body.Life=man.FullLife/2;}
+        return v;
     }
     /// <param name="only">A part of one boss name, to check only that fight while it is being made.</param>
     internal static void Run(string only="")
@@ -37,14 +46,15 @@ static class BoutChecks
         var Rooms=BoutChecks.Rooms.Where(r=>r.Name.Contains(only)).ToArray();
         foreach(var (area,name) in Rooms){
             // A player with quick eyes who only steps away is never hit: each blow can be avoided.
-            var calm=Enumerable.Range(0,6).AsParallel().Select(i=>Play(area,new(.1f),40,false,i)).ToArray();
+            var calm=Enumerable.Range(0,6).AsParallel().Select(i=>Play(area,new(.1f),40,false,i,i%2==0?null:Ready(area))).ToArray();
             Require(calm.All(r=>r.Hits==0),$"a dodged blow hurts: {name}, {string.Join(' ',calm.Select(r=>r.Hits))}");
             var good=Enumerable.Range(0,8).AsParallel().Select(i=>Play(area,new(.26f),240,true,i)).ToArray();
             Require(good.All(r=>r.Won),"no way to win: "+Tally(name,good));
-            var idle=Enumerable.Range(0,4).AsParallel().Select(i=>Play(area,new(9),60,false,i)).ToArray();
+            var idle=Enumerable.Range(0,4).AsParallel().Select(i=>Play(area,new(9),60,false,i,Ready(area))).ToArray();
             Require(idle.All(r=>r.Hits>=4),"standing still is safe: "+Tally(name,idle));
             // What it learns belongs to the save and loads again.
             var v=Visit.Trialled(area,"sword");
+            if(area.StartsWith("glacier"))v=Ready(area);
             Play(area,new(.26f),30,false,1,v);
             Require(v.Progress.Rivals.TryGetValue(name,out var lessons) && lessons.Lessons.Values.Sum()>3,"no lessons for "+name);
             Cunning.Validate(v.Progress);
@@ -59,7 +69,7 @@ static class BoutChecks
         // The lantern breaks every mark. Each fight goes on after it, whatever the boss was doing.
         foreach(var (area,name) in Rooms){
             System.Threading.Tasks.Parallel.For(0,60,late=>{
-                var v=Visit.Trialled(area,"sword");
+                var v=Ready(area);
                 v.Progress.Taken.Add("grove:Ember Lantern");
                 var bout=(Bout)v.Challenge;
                 int moves=0,quiet=0,wait=0;
@@ -77,7 +87,7 @@ static class BoutChecks
         // The Hush: a boss that cannot see the traveller begins nothing. The Cut Name: it does not use the move that it lost.
         foreach(var (area,name) in Rooms){
             System.Threading.Tasks.Parallel.For(0,8,late=>{
-                var v=Visit.Trialled(area,"sword");
+                var v=Ready(area);
                 var bout=(Bout)v.Challenge;
                 var me=bout.Body;
                 for(int k=0;k<60*(4+late);k++){v.Hero.ChangeHealth(9);v.Step(Frame,default,false);}
@@ -93,6 +103,25 @@ static class BoutChecks
                     Require(me.CutTime<=0 || me.LastAttack!=me.Cut,name+" uses a move without a name");
                 }
             });
+        }
+        // Eirik holds the blade still. A strike at it is answered, and it does him no harm.
+        if(only=="" || only.Contains("Eirik")){
+            var v=Ready("glacier/2");
+            var man=(CommanderEirik)v.Challenge;
+            bool wary=false;
+            for(int k=0;k<60*120 && !man.Countered;k++){
+                v.Hero.ChangeHealth(9);
+                var d=man.At-v.Hero.Feet;
+                bool still=man.State==CommanderEirik.Do.Guard;
+                float life=man.Life;
+                v.Step(Frame,still && d.Length()>24?Vector2.Normalize(d):default,false,attack:still && d.Length()<32 && v.Hero.SwingTime<=0,aim:d);
+                if(still){wary=true;Require(man.Life==life,"the still blade does not protect Eirik");}
+            }
+            Require(wary && man.Countered && man.State==CommanderEirik.Do.Counter,"Eirik does not answer a strike at his blade");
+            // The one who is gone cannot be hurt, and the traveller is only in the way.
+            v=Visit.Trialled("glacier/2","sword");man=(CommanderEirik)v.Challenge;
+            for(int k=0;k<300;k++)v.Step(Frame,default,false);
+            Require(man.State==CommanderEirik.Do.Ice && man.Prompt=="","Eirik thaws without a light");
         }
         // The last thread counts also while Astraea stands on the ground.
         if(only=="" || only=="Astraea"){

@@ -14,8 +14,22 @@ public partial class Room
         }
         return form;
     }
+    partial void ThirdBoutHall(Bout bout,Brush brush)
+    {
+        if(bout is AbyssalLancer)AnchorCourt(brush);
+        else if(bout is CommanderEirik)LastPost(brush);
+        else if(bout is GoldenExecutioner)WallOfNames(brush);
+    }
+    partial void ThirdBout(Bout bout)
+    {
+        if(bout is AbyssalLancer diver)DrawLancer(diver);
+        else if(bout is CommanderEirik commander)DrawEirik(commander);
+        else if(bout is GoldenExecutioner giant)DrawExecutioner(giant);
+    }
     partial void ThirdDetails()
     {
+        // The minibosses keep the walls and the doors of their temple. BoutView draws the rest.
+        if(visit.Challenge is Bout && visit.Temple.Door is "undertow" or "tomb" or "glacier"){SanctuaryStone(visit.Temple.Door=="undertow",visit.Temple.Door=="tomb");return;}
         if(visit.Challenge is not ThirdTrial trial)return;
         string door=visit.Temple.Door;
         bool coast=door=="undertow",desert=door=="tomb";
@@ -34,8 +48,6 @@ public partial class Room
             return;
         }
         if(trial.Sentinel){DrawBronze(trial,foes[0]);return;}
-        if(trial.Duel){DrawDuel(trial,foes[0]);return;}
-        if(trial.Executioner){DrawCourt(trial,foes);return;}
         if(!trial.Boss){
             var f=foes[0];
             if(f.Attack is >.65f and <1.3f)Ring(f.Enemy,48,"ffa673");
