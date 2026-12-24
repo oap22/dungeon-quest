@@ -7,15 +7,14 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
     /// <summary>The regular enemies of this hall.</summary>
     internal Horde Horde {get;private set;}
     internal int Cycle;
-    internal bool Nerath=>Species=="Nerath";
     internal bool Azhar=>Species=="Azhar";
     internal bool Ylvara=>Species=="Ylvara";
-    internal bool Boss=>Nerath||Azhar||Ylvara;
+    internal bool Boss=>Azhar||Ylvara;
     internal int Tier=>Math.Clamp(Rank-3,0,2);
     // Each guardian who fell before leaves less time to step away and less time to strike back.
     float Haste=>1-.07f*Tier;
     float Mercy=>1-.1f*Tier;
-    internal override bool SignatureAllowed(Foe foe)=>Horde!=null?Horde.Reachable(foe):Sentinel?ShieldGone:Azhar && foe!=Battle.Foes[0] || (foe==Arm?Sea==Tide.Exposed:!Boss || Window>0);
+    internal override bool SignatureAllowed(Foe foe)=>Horde!=null?Horde.Reachable(foe):Sentinel?ShieldGone:Azhar && foe!=Battle.Foes[0] || !Boss || Window>0;
     internal override bool LungeOnly(Foe foe)=>Horde!=null?Horde.Lunged(foe):Azhar && Array.IndexOf(Battle.Foes,foe) is >0 and var i && Shielded(i);
     internal override bool Movable(Foe foe)=>Horde!=null?Horde.Movable(foe):Azhar?foe!=Battle.Foes[0]:!Boss && !Sentinel;
     internal override string Kind(Foe foe)=>Horde!=null?Horde.KindOf(foe):Azhar && Array.IndexOf(Battle.Foes,foe) is >0 and var i?Role(i).ToString():Species;
@@ -28,7 +27,6 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
             if(Azhar && Light<=0 && World.Has("Sunmirror")&&
                 Vector2.Distance(World.Feet,new(240,145))<42)return "Sunmirror";
             if(Ylvara)return FirePrompt;
-            if(Nerath)return HookPrompt;
             return "";
         }
     }
@@ -38,7 +36,6 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
         if(Sentinel && ShieldPrompt!=""){ShieldGone=true;return true;}
         if(Prompt=="Sunmirror"){Illuminate();return true;}
         if(Prompt=="Ember Brazier"){Lit[NearestFire(World.Feet)]=true;return true;}
-        if(Nerath)return Hook();
         return false;
     }
     internal override void Collected()=>World.ThirdFarewell(Species);
@@ -48,7 +45,6 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
         if(cleared||Species=="")return;
         if(ThirdFolk.Hall(World.Chamber.Name) is {} folk){Horde=Horde.InHall(World,1,folk);return;}
         var f=new Foe{Enemy=new(240,105),Life=Boss?8+Tier:Species=="Winter Knight"?4:2};
-        if(Nerath){BeginTide(f);return;}
         if(Ylvara)BeginWinter(f);
         if(Azhar){BeginCourt(f);return;}
         Battle.Foes=new[]{f};
@@ -61,7 +57,6 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
         foreach(var f in Battle.Foes) f.Flash=Math.Max(0,f.Flash-dt);
         var boss=Battle.Foes[0];if(boss.Life<=0){foreach(var echo in Battle.Foes)echo.Life=0;return;}
         if(Sentinel){SentinelStep(boss,dt);return;}
-        if(Nerath){TideStep(boss,dt);return;}
         if(Ylvara){WinterStep(boss);return;}
         if(Azhar){CourtStep(boss,dt);return;}
         // The Winter Knight still fights the plain way.

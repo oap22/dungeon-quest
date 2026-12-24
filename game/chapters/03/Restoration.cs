@@ -5,25 +5,7 @@ public partial class Room
     void RestoredGuardian(ThirdTrial trial)
     {
         bool taken=visit.Has(visit.Chamber.Object);
-        if(trial.Nerath){
-            thirdSea??=new[]{Sea(false),Sea(true)};
-            frame.BlitRect(thirdSea[0],new(Arena.Left,Arena.Top,Arena.Right-Arena.Left,Arena.Bottom-Arena.Top),new(Arena.Left,Arena.Top));
-            for(int i=0;i<60;i++){
-                int y=Arena.Top+6+i*61%255,x=Arena.Left+4+(int)((i*97+clock*12)%488);
-                if(Dais(x+6,y,-6))continue;
-                Box(x,y,9,1,"6dbec2");Box(x+3,y+2,5,1,"3f8e96");
-            }
-            if(taken && !visit.Locked)return;
-            int bob=(int)(3*Math.Sin(clock*2));
-            for(int side=-1;side<=1;side+=2)for(int layer=0;layer<4;layer++)for(int i=0;i<70;i++){
-                int x=240+(40+i)*side,y=100+bob+(int)(16*Math.Sin(i*.074+clock)),r=11-i/9;
-                if(layer==0)Oval(x,y,r+1,r,"0f4650");
-                else if(layer==1)Oval(x,y,r,Math.Max(1,r-1),"21918e");
-                else if(layer==2)Oval(x-1,y-2,Math.Max(1,r-2),Math.Max(1,r-3),"3fc3b4");
-                else if(i%9==4)Oval(x,y+r/3,2,2,"ffde75");
-            }
-            Form("calm",74,92,g=>ThirdGuardians.Kraken(g,false,0,true)).Show(frame,240,112+bob,40);
-        }else if(trial.Azhar){
+        if(trial.Azhar){
             if(taken && !visit.Locked){
                 Form("crown",16,20,g=>{
                     g.Orb(0,0,11,4,ThirdGuardians.Gold);

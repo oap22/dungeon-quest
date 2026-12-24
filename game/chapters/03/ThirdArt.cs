@@ -28,6 +28,7 @@ public partial class Room
     }
     partial void ThirdDetails()
     {
+        if(visit.Challenge is DeepTrial deep){DeepScene(deep);return;}
         // The minibosses keep the walls and the doors of their temple. BoutView draws the rest.
         if(visit.Challenge is Bout && visit.Temple.Door is "undertow" or "tomb" or "glacier"){SanctuaryStone(visit.Temple.Door=="undertow",visit.Temple.Door=="tomb");return;}
         if(visit.Challenge is not ThirdTrial trial)return;
@@ -55,7 +56,6 @@ public partial class Room
             return;
         }
         if(trial.Ylvara)DrawWinter(trial,foes[0]);
-        else if(coast)DrawTides(trial,foes[0]);
         else DrawCourt(trial,foes);
         if(trial.Window>0)Ring(foes[0].Enemy,34,"fff5ac");
         for(int i=0;i<trial.Tier+1;i++)Diamond(128-i*10,Foot(253),"bd7ed8");

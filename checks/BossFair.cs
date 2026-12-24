@@ -107,6 +107,8 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
         Require(grudge.Lessons[v.Current.Chapter]==Grudge.LessonsPerSection,"the cap on lessons");
         var shifts=Enumerable.Range(0,mind.Plan.Cells).Select(grudge.Shift).ToArray();
         Require(shifts.Any(s=>s!=0) && shifts.All(s=>Math.Abs(s)<=Grudge.ReachPerSection),"the cap on reach");
+        // The other victories were given without their dungeons, and no save may hold that.
+        v.Progress.Victories=v.Progress.Victories.Take(1).ToArray();
         Require(Visit.Resume(v.Save()).Progress.Grudges[mind.Plan.Name].Surprise.SequenceEqual(grudge.Surprise),"memory survives a save");
     }
     internal void Run()
