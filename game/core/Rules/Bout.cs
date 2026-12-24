@@ -42,7 +42,8 @@ internal sealed class Danger
 internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
 {
     internal static Bout For(Visit v,string door)=>v.Chamber.Enemy switch{
-        "Rat King"=>new RatKing(v),"Sir Veyron"=>new SirVeyron(v),_=>null};
+        "Rat King"=>new RatKing(v),"Sir Veyron"=>new SirVeyron(v),
+        "Rosethorn"=>new Rosethorn(v),"Iron Colossus"=>new IronColossus(v),_=>null};
 
     protected Foe Me=>Battle.Foes[0];
     /// <summary>The body, for the drawing.</summary>
@@ -87,16 +88,40 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
         for(int ring=1;ring<=14;ring++)for(int i=0;i<16;i++){
             float a=i*MathF.Tau/16;
             var p=from+new Vector2(MathF.Cos(a),MathF.Sin(a))*ring*9;
-            if(World.Ground(p)!=p || Threat(p) || Vector2.Distance(p,Me.Enemy)<22)continue;
-            float cost=ring*9+(p.X<8 || p.X>472 || p.Y<34 || p.Y>262?14:0);
+            if(Battle.Constrain(p)!=p || Threat(p) || Vector2.Distance(p,Me.Enemy)<22 || Crosses(from,p))continue;
+            float cost=ring*9+(p.X<8 || p.X>472 || p.Y<34 || p.Y>262?14:0)+Vector2.Distance(p,Me.Enemy)*.15f;
             if(cost<near){near=cost;best=p;}
         }
         return best;
     }
 
+    // Ground that burns now is a wall. A mark that still counts down is not.
+    bool Crosses(Vector2 from,Vector2 to)
+    {
+        foreach(var b in Blows){
+            if(!b.Landed || b.Age>=b.Live || b.Holds(from,4))continue;
+            for(float t=.1f;t<1;t+=.1f)if(b.Holds(Vector2.Lerp(from,to,t),2))return true;
+        }
+        return false;
+    }
+    /// <summary>No mark counts down and no ground burns.</summary>
+    private protected bool Quiet=>Blows.All(b=>b.Landed && b.Age>=b.Live);
+
     internal override bool SignatureAllowed(Foe foe)=>foe.Life>0 && Hurtable;
     /// <summary>False while a weapon would only glance off.</summary>
     internal virtual bool Hurtable=>true;
+    /// <summary>The ground that a great body covers, as an ellipse. The traveller walks around it.</summary>
+    internal virtual (Vector2 At,Vector2 Half)? Bulk=>null;
+    /// <summary>Behind this line stands scenery. Nobody walks there.</summary>
+    internal virtual float Shore=>Arena.Top;
+    Vector2 Around(Vector2 p)
+    {
+        p.Y=Math.Max(p.Y,Shore);
+        if(Bulk is not {} body)return World.Ground(p);
+        var d=(p-body.At)/body.Half;
+        if(d.LengthSquared()<1)p=body.At+(d.Length()<.05f?Vector2.UnitY:Vector2.Normalize(d))*body.Half*1.001f;
+        return World.Ground(p);
+    }
     protected abstract void Begin();
     protected abstract void Act(StreetRun hero,float dt);
     protected virtual void Wounded(){}
@@ -106,6 +131,7 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     internal override void Start(bool cleared)
     {
         Past=cleared;
+        Battle.Boundary=Around;
         Battle.Foes=new[]{new Foe{Life=cleared?0:FullLife,Enemy=new(240,96)}};
         if(cleared){After=99;return;}
         Wit=new(World,Species);

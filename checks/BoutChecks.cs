@@ -7,7 +7,7 @@ static class BoutChecks
 {
     const float Frame=1f/60;
     static void Require(bool ok,string what){if(!ok)throw new Exception("Boss check: "+what);}
-    internal static readonly (string Area,string Name)[] Rooms={("burrow/6","Rat King"),("armory/7","Sir Veyron")};
+    internal static readonly (string Area,string Name)[] Rooms={("burrow/6","Rat King"),("armory/7","Sir Veyron"),("thorncourt/5","Rosethorn"),("crucible/5","Iron Colossus")};
     static string Tally(string name,System.Collections.Generic.IEnumerable<(bool Won,float Time,int Hits)> all)
     {
         var list=all.ToArray();
@@ -31,8 +31,10 @@ static class BoutChecks
         }
         return (false,seconds,hits);
     }
-    internal static void Run()
+    /// <param name="only">A part of one boss name, to check only that fight while it is being made.</param>
+    internal static void Run(string only="")
     {
+        var Rooms=BoutChecks.Rooms.Where(r=>r.Name.Contains(only)).ToArray();
         foreach(var (area,name) in Rooms){
             // A player with quick eyes who only steps away is never hit: each blow can be avoided.
             var calm=Enumerable.Range(0,6).AsParallel().Select(i=>Play(area,new(.1f),40,false,i)).ToArray();
@@ -49,12 +51,14 @@ static class BoutChecks
             Console.WriteLine($"PASS {Tally(name,good)}; standing still takes {idle.Average(r=>r.Hits):F0} hits a minute");
         }
         // Sir Veyron keeps what he knows to himself.
+        if(only=="" || only=="Veyron"){
         var own=Visit.Trialled("armory/7","sword");
         Play("armory/7",new(.1f),40,false,1,own);
         Require(own.Progress.Habits.All(h=>h==0) && own.Progress.VeyronKnows.Any(h=>h!=0),"Sir Veyron tells the others");
+        }
         // The lantern breaks every mark. Each fight goes on after it, whatever the boss was doing.
         foreach(var (area,name) in Rooms){
-            for(int late=0;late<60;late++){
+            System.Threading.Tasks.Parallel.For(0,60,late=>{
                 var v=Visit.Trialled(area,"sword");
                 v.Progress.Taken.Add("grove:Ember Lantern");
                 var bout=(Bout)v.Challenge;
@@ -68,8 +72,9 @@ static class BoutChecks
                     quiet=bout.Moves==moves?quiet+1:0;moves=bout.Moves;
                     Require(quiet<60*14,$"{name} stops after the lantern, in {bout.Scene.Name}");
                 }
-            }
+            });
         }
+        if(only!="")return;
         // The king acts on what he shouts.
         int west=0,east=0;
         for(int i=0;i<30;i++){

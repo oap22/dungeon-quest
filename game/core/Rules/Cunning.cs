@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
@@ -22,9 +23,9 @@ internal sealed class Cunning
 {
     internal const int States=6,Inputs=States+Habit.Count,Hidden=16;
     /// <summary>Moves of each boss. The number is part of the save, so a new move goes at the end.</summary>
-    internal static readonly Dictionary<string,int> Choices=new(){["Rat King"]=10,["Sir Veyron"]=15};
+    internal static readonly Dictionary<string,int> Choices=new(){["Rat King"]=10,["Sir Veyron"]=15,["Rosethorn"]=9,["Iron Colossus"]=9};
     /// <summary>One net for each boss. The training tool replaces them.</summary>
-    internal static readonly Dictionary<string,Mind> Nets=new();
+    internal static readonly ConcurrentDictionary<string,Mind> Nets=new();
     const float Heat=.11f;
 
     readonly Visit world;
@@ -43,7 +44,7 @@ internal sealed class Cunning
     internal Cunning(Visit visit,string name)
     {
         world=visit;section=visit.Current.Chapter;choices=Choices[name];
-        if(!Nets.TryGetValue(name,out net))Nets[name]=net=new(Inputs,Hidden,choices);
+        net=Nets.GetOrAdd(name,_=>new(Inputs,Hidden,choices));
         if(!visit.Progress.Rivals.TryGetValue(name,out grudge))visit.Progress.Rivals[name]=grudge=Grudge.Fresh(choices*2);
         Habits=name=="Sir Veyron"?visit.Progress.VeyronKnows:visit.Progress.Habits;
         Stir(visit.Progress.Deaths);
