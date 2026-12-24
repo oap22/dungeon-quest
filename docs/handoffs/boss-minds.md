@@ -85,7 +85,7 @@ Rules: `HeartTrial.cs` in `game/chapters/02/Rules`; the ground is in `HeartRing.
 
 ## Nerath
 
-Rules: `DeepTrial.cs` in `game/chapters/03/Rules`; the ground is in `DeepArms.cs`. He chooses five things: his next turn, how far beside the player he aims, which side the arm comes from, how long the breath is held, and how long he waits between turns. A hit scores +1, a miss 0. A held breath scores +1 when the player moves before it ends, so the net learns how long this player can stand still.
+Rules: `DeepTrial.cs` in `game/chapters/03/Rules`; the ground is in `DeepArms.cs`. He chooses five things: his next turn, how far beside the player he aims, which side the arm comes from, how long the breath is held, and how long he waits between turns. A hit scores +1, a miss 0. A held breath scores +1 when the player moves before it ends, so the net learns how long this player can stand still. When the player does not move, a long breath costs him: his arms lie open for longer, and the choice scores up to -0.5. So a short breath is best against a patient player.
 
 ## Azhar
 
