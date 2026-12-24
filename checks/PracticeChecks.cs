@@ -25,7 +25,7 @@ static class PracticeChecks
     {
         var foes=PracticeRoom.Foes;
         Require(foes.Select(f=>f.Id).Distinct().Count()==foes.Length && foes.All(f=>PracticeRoom.Groups.Contains(f.Group)),"each foe once");
-        foreach(string name in new[]{"Aldren","Everroot (old fight)","Varkun","Nerath","Azhar","Ylvara","Caelan","Auren"})Require(foes.Any(f=>f.Name==name && f.Group==PracticeRoom.Guardians),name+" is there");
+        foreach(string name in new[]{"Aldren","Everroot (old fight)","Varkun","Nerath","Azhar","Ylvara","Caelan","Auren","The thing below"})Require(foes.Any(f=>f.Name==name && f.Group==PracticeRoom.Guardians),name+" is there");
         foreach(var foe in foes){
             var setup=PracticeRoom.Against(new(),foe);
             for(int part=0;part<foe.Parts.Length;part++)foreach(int beaten in new[]{0,foe.Usual,foe.Most}.Distinct()){
@@ -49,6 +49,11 @@ static class PracticeChecks
             }
             Require(v.PracticeLeft(foe.Id) && !v.PracticeWon,"one can walk away: "+foe.Name);
         }
+        // The last fight ends when the seven hearts are back.
+        var below=PracticeRoom.Start(PracticeRoom.Against(new(),PracticeRoom.Find("Below")) with {Weapon="saber",Shield="greatshield",Part=2});
+        var careful=new BelowProof(below);
+        for(int i=0;i<60*600 && !below.PracticeWon && !below.Practice.Fell;i++)careful.Act();
+        Require(below.PracticeWon || below.Practice.Fell,"the last fight ends");
         foreach(string weapon in Inventory.Weapons)foreach(string shield in PracticeRoom.Shields){
             var v=PracticeRoom.Start(new(){Weapon=weapon,Shield=shield,Potions=PracticeRoom.MostPotions});
             Require(v.Gear.Valid() && v.Gear.Item(Inventory.WeaponSlot)==weapon && v.Filled==PracticeRoom.MostPotions,weapon+" with "+shield);
