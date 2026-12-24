@@ -55,6 +55,30 @@ static class DesignChecks
             other.Guess(probe,allowed);
             if(design.Remembers)Require(!brain.Fresh().Guess(probe,allowed).SequenceEqual(guess),plan.File+" uses its memory");
         }
+        // Each net in the council must say what it would say alone, with the same weights. Its memory must not borrow the weights of another net.
+        {
+            var plan=NetSchool.Plans(Foe).First(p=>p.Kind=="council");
+            int S(string size)=>plan.Shape[size];
+            var council=Design.Make("council",inputs,Foe.Outputs,plan.Shape);
+            var alone=new Design[]{
+                new Layers(inputs,Foe.States,Foe.Outputs,S("Dense")),
+                new Recurrent(inputs,Foe.States,Foe.Outputs,S("Memory"),S("Hidden")),
+                new Attention(inputs,Foe.States,Foe.Outputs,S("Length"),S("Width"),S("Hidden"))};
+            var weights=NetSchool.Start("test",council,5);
+            List<Graph.Vec> Heard(Design design,Graph g,List<NetSchool.Step> steps)
+            {
+                var memory=design.Fresh(g);
+                foreach(var s in steps)if(s.Facts!=null && design.Remembers)design.Observe(g,memory,s.Facts);
+                return design.Voices(g,steps[^2].Seen,memory).ToList();
+            }
+            var steps=Story(6,40);
+            var voices=Heard(council,new(weights),steps);
+            int at=council.Weights-alone.Sum(d=>d.Weights);
+            for(int k=0;k<alone.Length;at+=alone[k++].Weights){
+                var one=Heard(alone[k],new(weights[at..(at+alone[k].Weights)]),steps)[0];
+                Require(one.V.SequenceEqual(voices[k+1].V),$"the council's {alone[k].GetType().Name} net uses its own weights");
+            }
+        }
         // Learning must lower the error, for the designs with more than one voice too.
         foreach(var plan in NetSchool.Plans(Foe)){
             var design=Design.Make(plan.Kind,inputs,Foe.Outputs,plan.Shape);

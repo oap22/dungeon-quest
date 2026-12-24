@@ -227,8 +227,9 @@ internal sealed class Council:Design
         var past=memory.GetRange(1,memory.Count-1);
         g.Start=start+Gate+dense.Weights;
         recurrent.Observe(g,own,what);
-        g.Start=start;
+        g.Start+=recurrent.Weights;
         attention.Observe(g,past,what);
+        g.Start=start;
         memory.Clear();memory.AddRange(own);memory.AddRange(past);
     }
     /// <summary>The probability that the gate gives to each net now.</summary>
