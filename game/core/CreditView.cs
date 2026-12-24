@@ -25,7 +25,7 @@ public partial class Room
         frame.Blend(curtain);
         string[] words={"When the Rain Stops","",
             "The mill turns. Trade returns to the valley.","The old capital is rebuilding.","",
-            "The seven are free.",string.Join("   ",visit.Progress.Victories[..3]),
+            "By the fire, people tell stories about the seven.",string.Join("   ",visit.Progress.Victories[..3]),
             string.Join("   ",visit.Progress.Victories[3..]),"",
             "A game by Owen Pacetti","","In Willowbrook, Bram sets out a second bucket.","","Thank you for playing."};
         int top=View.Bottom-(int)((t-3)*31);
