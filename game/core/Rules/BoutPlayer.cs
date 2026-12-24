@@ -6,7 +6,8 @@ using System.Numerics;
 /// <param name="Careful">Strikes only while the boss is open.</param>
 internal sealed class BoutPlayer(float Reaction=.22f,bool Careful=true)
 {
-    float seen;
+    float seen,round,held;
+    Vector2 stood;
     /// <summary>It uses its tools: a hook, a lantern.</summary>
     internal bool Handy {get;init;}=true;
     /// <summary>Press the action button in this step.</summary>
@@ -22,13 +23,20 @@ internal sealed class BoutPlayer(float Reaction=.22f,bool Careful=true)
         if(bout.Beaten)return default;
         if(bout.Threat(feet)){
             seen+=dt;
-            if(seen<Reaction)return (default,gap,false);
+            if(seen<Reaction){stood=feet;held=0;return (default,gap,false);}
             // Keep one way out until it is spoiled.
             if(goal==default || bout.Threat(goal))goal=bout.Refuge(feet);
             var way=goal-feet;
-            return (way.Length()<2?default:Vector2.Normalize(way),gap,false);
+            if(way.Length()<2)return (default,gap,false);
+            way=Vector2.Normalize(way);
+            // Something solid is in the way: a pillar, or the boss itself. Take the shortest way around it.
+            held+=dt;
+            if(held>.12f){if(Vector2.Distance(feet,stood)<5)round=.5f;held=0;stood=feet;}
+            round-=dt;
+            if(round>0 && bout.Escape(feet) is {} next)way=Vector2.Normalize(next-feet);
+            return (way,gap,false);
         }
-        seen=0;goal=default;
+        seen=round=held=0;goal=default;
         if(Handy && bout.Handy is {} tool){
             Use=bout.Prompt!="";
             var step=Use?default:v.Steer(feet,tool);

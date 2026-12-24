@@ -12,7 +12,7 @@ sealed class FoeSparring
 {
     readonly Random random;
     readonly float react,habit,shield,rush,slip,reach,freeze;
-    readonly bool idle;
+    readonly bool idle,swings;
     readonly int side;
     float lag,step;
     bool seen,guards,frozen;
@@ -25,17 +25,18 @@ sealed class FoeSparring
         shield=random.Next(3) switch{0=>0,1=>R(.2f,.8f),_=>1};
         rush=R(0,1);slip=R(0,.15f);reach=R(24,33);
         // Some stand still through a warning, and some never move. Without them a net learns to aim beside everybody.
-        idle=random.Next(8)==0;freeze=random.Next(4)==0?R(.3f,1):0;
+        idle=random.Next(8)==0;swings=random.Next(2)==0;freeze=random.Next(4)==0?R(.3f,1):0;
     }
     internal void Step(Visit v,Func<Vector2,bool> threat)
     {
         const float dt=1f/60;
-        if(idle){v.Step(dt,default,false);return;}
         var battle=v.Hero.Fight;
         var feet=v.Hero.Feet;
         var foe=battle.Foes.Where(f=>f.Life>0).OrderBy(f=>f.Below).ThenBy(f=>Vector2.Distance(f.Enemy,feet)).FirstOrDefault();
         if(foe==null){v.Step(dt,default,false);return;}
         var gap=foe.Enemy-feet;
+        // Half of those who never move still strike at whatever comes near. A Rootling only answers a blow.
+        if(idle){v.Step(dt,default,false,attack:swings && gap.Length()<44 && !foe.Below && v.Hero.SwingTime<=0,aim:gap);return;}
         bool shot=battle.Shot is {Reflected:false} b && Vector2.Dot(feet-b.Position,b.Direction)>0;
         bool danger=threat(feet) || shot;
         if(danger && !seen){
