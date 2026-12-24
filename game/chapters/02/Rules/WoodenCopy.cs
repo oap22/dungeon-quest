@@ -4,16 +4,16 @@ using System.Linq;
 using System.Numerics;
 
 /// <summary>One blow of the traveller: the weapon, a swing or a signature, and the time since the blow before it.</summary>
-internal readonly record struct Deed(string Weapon,bool Special,float Gap);
+internal readonly record struct OwnBlow(string Weapon,bool Special,float Gap);
 
 /// <summary>Remembers the last three blows of a traveller, in order. Blessings are not blows, so it never sees them.</summary>
-internal sealed class DeedBook
+internal sealed class BlowBook
 {
-    readonly List<Deed> deeds=new();
+    readonly List<OwnBlow> deeds=new();
     float since=2;
     bool landed,signature;
     /// <summary>For the shared habits: a new blow has just landed.</summary>
-    internal Action<Deed> Landed;
+    internal Action<OwnBlow> Landed;
     internal void Watch(StreetRun hero,Inventory gear,Foe[] foes,float dt)
     {
         since+=dt;
@@ -26,14 +26,14 @@ internal sealed class DeedBook
     }
     void Add(Inventory gear,bool special)
     {
-        var deed=new Deed(gear.Item(Inventory.WeaponSlot),special,since);
+        var deed=new OwnBlow(gear.Item(Inventory.WeaponSlot),special,since);
         since=0;
         deeds.Add(deed);
         if(deeds.Count>3)deeds.RemoveAt(0);
         Landed?.Invoke(deed);
     }
     /// <summary>Always three. Plain swings stand in for blows that never came.</summary>
-    internal Deed[] Last(Inventory gear)=>Enumerable.Repeat(new Deed(gear.Item(Inventory.WeaponSlot),false,1),3-deeds.Count).Concat(deeds).ToArray();
+    internal OwnBlow[] Last(Inventory gear)=>Enumerable.Repeat(new OwnBlow(gear.Item(Inventory.WeaponSlot),false,1),3-deeds.Count).Concat(deeds).ToArray();
 }
 
 /// <summary>A wooden you. It walks up and does your last three blows, in your order and with your pauses.</summary>
@@ -76,7 +76,7 @@ internal sealed class WoodenCopy
     internal float Lead;
     /// <summary>Seconds until the next blow.</summary>
     internal float Left=>Math.Max(0,time);
-    Deed[] deeds=Array.Empty<Deed>();
+    OwnBlow[] deeds=Array.Empty<OwnBlow>();
     readonly Inventory source;
     float time,length,approach,floor;
     bool raised;
@@ -98,7 +98,7 @@ internal sealed class WoodenCopy
     }
     internal float LifeFloor=>floor;
     /// <summary>How far each weapon reaches. A signature reaches further, as it does for the traveller.</summary>
-    internal static (float Radius,float Cosine) Reach(Deed deed)
+    internal static (float Radius,float Cosine) Reach(OwnBlow deed)
     {
         var weapon=WeaponCombat.For(deed.Weapon);
         if(deed.Weapon=="starfall")return (145,.97f);
@@ -107,7 +107,7 @@ internal sealed class WoodenCopy
         return deed.Weapon switch{"crescent"=>(62,-1),"thornlash"=>(60,.45f),"winter"=>(57,.24f),"maul"=>(56,.18f),
             "trident"=>(95,.96f),"dawnbringer"=>(84,.95f),"fang"=>(76,.93f),"saber"=>(62,.9f),"rapier"=>(58,.93f),_=>(48,.45f)};
     }
-    internal void Begin(Deed[] three)
+    internal void Begin(OwnBlow[] three)
     {
         deeds=three;Blow=0;Busy=true;approach=1.4f;
         Hold(deeds[0].Weapon);

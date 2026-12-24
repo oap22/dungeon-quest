@@ -12,7 +12,6 @@ Do nothing for a new hall, chamber or road fight. The list reads the game's own 
 - the parts of a fight to start at, through `Parts` and `SkipTo` on its `Trial`
 - a foe that learns, in `Learners`. Its chapter registers it, as [TradeRoad.cs](../game/chapters/02/Rules/TradeRoad.cs) does
 
-Old Hollow is the old fight of the second hall. Old Hollow takes its place. Then remove its line in `Names` and put the new learner in its place in `TradeRoad.cs`.
 
 ## Add a model
 

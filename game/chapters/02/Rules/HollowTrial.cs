@@ -72,7 +72,7 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     bool struck,harmed,dueled;
     Foe tree,wood,stitch;
     FoeMind.Move turn,strip,aim;
-    readonly DeedBook deeds=new();
+    readonly BlowBook deeds=new();
 
     // ---- The mind
     internal const int HeadTurn=0,HeadLoop=1,HeadSweep=2,HeadChip=3,HeadCopy=4;

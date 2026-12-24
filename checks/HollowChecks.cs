@@ -119,10 +119,10 @@ static class HollowChecks
     static void Copies()
     {
         var gear=new Inventory();
-        var book=new DeedBook();
+        var book=new BlowBook();
         Require(book.Last(gear).Length==3 && book.Last(gear).All(d=>d.Weapon=="sword" && !d.Special),"plain swings before the first blow");
         Vector2 Free(Vector2 p)=>p;
-        var three=new[]{new Deed("sword",false,3),new Deed("axe",false,.3f),new Deed("sword",false,1.5f)};
+        var three=new[]{new OwnBlow("sword",false,3),new OwnBlow("axe",false,.3f),new OwnBlow("sword",false,1.5f)};
         foreach(int mistakes in new[]{0,1,2}){
             var copy=new WoodenCopy(new Foe(),gear,Free,new(200,150),3,mistakes);
             copy.Begin(three);
@@ -134,7 +134,7 @@ static class HollowChecks
         }
         foreach(var weapon in WeaponCombat.All)foreach(bool special in new[]{false,true}){
             var copy=new WoodenCopy(new Foe(),gear,Free,new(200,150),3,0);
-            copy.Begin(Enumerable.Repeat(new Deed(weapon.Id,special,.3f),3).ToArray());
+            copy.Begin(Enumerable.Repeat(new OwnBlow(weapon.Id,special,.3f),3).ToArray());
             int blows=0;
             for(int i=0;i<60*12 && copy.Busy;i++)copy.Step(new(260,150),1/60f,_=>blows++);
             Require(blows==3,"three blows with "+weapon.Id);
