@@ -11,6 +11,8 @@ Do nothing for a new hall, chamber or road fight. The list reads the game's own 
 - a clearer name, in `Names`
 - the parts of a fight to start at, through `Parts` and `SkipTo` on its `Trial`
 - a foe that learns, in `Learners`. Its chapter registers it, as [TradeRoad.cs](../game/chapters/02/Rules/TradeRoad.cs) does
+  - The small foes of the mill, the river and the Weald share one shape: 21 inputs and 4 outputs (`Wit.Learner`). `Enemy` in the model file is the kind: `Strawman`, `Neighbour`, `Plough Horse`, `Mower`, `Rootling`, `Briarwolf`, `Archer`, `Sporecap` or `Spitter`. In a mixed band, only the kind of the model uses it, and the others keep their rules
+  - The Rat King has 19 inputs and 10 outputs, and Sir Veyron has 19 and 15 (`Cunning.cs`)
 
 The Everroot is the old fight of the second hall. Old Hollow takes its place. Then remove its line in `Names` and put the new learner in its place in `TradeRoad.cs`.
 

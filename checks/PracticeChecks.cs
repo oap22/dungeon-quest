@@ -103,6 +103,21 @@ static class PracticeChecks
                 Require(memory.Grudges.TryGetValue(key,out var kept)==learns && (!learns || kept.Counts.Sum()>0),name+(learns?" keeps lessons":" learns nothing"));
             }
         }
+        // A small foe with a net listens to the picked model, on a road and by the river too, but only if the model is for its kind.
+        var small=PracticeRoom.Foes.Where(f=>f.Net?.Inputs==Wit.Inputs).ToArray();
+        Require(new[]{"Mill:4","River:1","River:3","River:5","River:6","mossroad","deepwood","grove/1"}.All(id=>small.Any(f=>f.Id==id)),"small foes offer models");
+        foreach(var foe in small)foreach(bool own in new[]{true,false}){
+            var stub=new WitChecks.Stub(Wit.West);
+            var setup=PracticeRoom.Against(new(),foe);
+            var v=Visit.PracticeAt(setup,foe,new(stub,false,false,null,own?foe.Net.Name:"Nobody"),null);
+            // It walks about unhurt and swings now and then, so that every kind gets to choose.
+            for(int i=0;i<60*40 && !v.PracticeWon && !(own && stub.Asked>0);i++){
+                v.Hero.ChangeHealth(9);
+                var way=v.Hero.Fight.Foes.Where(f=>f.Life>0).Select(f=>f.Enemy-v.Hero.Feet).FirstOrDefault();
+                v.Step(1f/60,way.Length()>60?Vector2.Normalize(way):default,i%30==0 && v.Line!="",attack:i%80==0,aim:way);
+            }
+            Require(stub.Asked>0==own,$"{foe.Name} {(own?"never asked its model":"asked a model of another kind")}");
+        }
         // The room writes the memory to a file.
         var again=System.Text.Json.JsonSerializer.Deserialize<PracticeMemory>(System.Text.Json.JsonSerializer.Serialize(memory));
         Require(again.Habits.SequenceEqual(memory.Habits) && again.Grudges["Everroot|Sample|Strong"].Valid(EverrootMind.Cells),"memory survives a file");
