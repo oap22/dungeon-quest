@@ -151,7 +151,7 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
             if(V.Hero.Hearts<=1)V.Drink();
             if(V.Challenge is Bout){
                 var (step,look,strike)=pupil.Play(V,1f/60);
-                Tick(step,attack:strike,aim:look);
+                Tick(step,use:pupil.Use,attack:strike,aim:look);
                 if(V.Locked)Finish();
                 continue;
             }
