@@ -13,11 +13,14 @@ static class HeldArt
     /// <summary>Heat in the maul, from 0 to 5.</summary>
     public static float Heat;
 
+    /// <summary>Lights saved in Dawnbringer, from 0 to 3.</summary>
+    public static int Light;
+
     /// <summary>The ends of the weapon, measured from the right fist.</summary>
     public static (float Butt, float Tip) Span(string id) => id switch
     {
         "axe" => (-13, 22), "hammer" => (-13, 23), "maul" => (-13, 23), "crescent" => (-13, 24), "trident" => (-11, 27),
-        "winter" => (-10, 26), "rapier" => (-4, 25), "sting" => (-4, 16), "thornlash" => (-5, 5), _ => (-5, 23)
+        "winter" => (-10, 26), "rapier" => (-4, 25), "needle" => (-8, 32), "sting" => (-4, 16), "thornlash" => (-5, 5), _ => (-5, 23)
     };
     /// <summary>These weapons cut with one side, so they roll in the hand to lead with it.</summary>
     public static bool Edged(string id) => id is "axe" or "saber" or "fang" or "sting";
@@ -41,6 +44,11 @@ static class HeldArt
                 return point != null && Tide && a > 18 ? a > 22 ? "ffffff" : "a8fbff" : point;
             case "winter": return a < 4 ? ItemIcons.Weapon(id, a, c, -9) : ItemIcons.Weapon(id, 4 + (a - 4) * .82f, c);
             case "rapier": return ItemIcons.Weapon(id, a < 4 ? a : 4 + (a - 4) * .86f, c);
+            case "needle": return ItemIcons.Weapon(id, a < 3 ? a : 3 + (a - 3) * .66f, c);
+            case "dawnbringer":
+                string blade = ItemIcons.Weapon(id, a, c);
+                // Each saved light fills one more third of the blade.
+                return blade != null && a > 6 && a < 6 + Light * 5.8f ? Math.Abs(c) < 1.4f ? "ffffff" : "fff6b8" : blade;
             case "sting": return ItemIcons.Weapon(id, a < 3 ? a : 3 + (a - 3) * 1.4f, c * 1.2f);
             case "thornlash": return a is > -5 and < 5 && Math.Abs(c) < 1.4f ? Mathf.PosMod(a, 3) < 1 ? "245540" : c < 0 ? "a86539" : "6f3b2c" : null;
             default: return ItemIcons.Weapon(id, a, c);
@@ -98,6 +106,6 @@ static class HeldArt
         "winter" => ("f4ffff", "a7eaff"), "thornlash" => ("d3f58f", "7fc961"), "briar" => ("f0ffd8", "a8dc8c"), "sting" => ("eaff9c", "b8df62"),
         "dawnbringer" => ("fffbd6", "ffd977"), "maul" => ("fff3a8", "ff9951"), "crescent" => ("fff0d8", "ffb37c"),
         "trident" => ("d6ffff", "62dcec"), "saber" => ("f2ffff", "9deee6"), "fang" => ("f2fffa", "aee0d6"),
-        "starfall" => ("f6ecff", "c4adff"), "rusty-sword" => ("f1dbb5", "cf9665"), "axe" or "hammer" => ("fffdf0", "cfd9e4"), _ => ("fffdf0", "cfe9f4")
+        "starfall" => ("f6ecff", "c4adff"), "needle" => ("ffffff", "f0cf7a"), "rusty-sword" => ("f1dbb5", "cf9665"), "axe" or "hammer" => ("fffdf0", "cfd9e4"), _ => ("fffdf0", "cfe9f4")
     };
 }

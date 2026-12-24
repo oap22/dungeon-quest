@@ -20,6 +20,13 @@ internal sealed class Blow
     internal bool Grab;
     internal bool Landed;
     internal Vector2 Started;
+    /// <summary>Marked ground follows the traveller at first, as it did in the guardian's own fight.</summary>
+    internal Action<Blow> Follow;
+    /// <summary>For this long before the blow it stands still.</summary>
+    internal const float Set=.8f;
+    /// <summary>Where the traveller stood when the watching began. A step this small is forgiven.</summary>
+    internal Vector2? Anchor;
+    internal const float Slip=6;
     /// <summary>How long a held breath looks for somebody who moves.</summary>
     internal const float Watch=1.2f;
     internal const float After=.2f;
@@ -98,6 +105,12 @@ internal sealed class Below
     internal int Facing {get;private set;}=2;
     internal bool Stepping {get;private set;}
     internal float Swing {get;private set;}
+    /// <summary>Seconds in which the traveller feels for a mask on their own face.</summary>
+    internal float OwnFace {get;private set;}
+    internal const float FaceSeconds=1.6f;
+    /// <summary>With the rapier, the likeness waits as well. Whoever swings first gives it a blow to begin on.</summary>
+    internal const float Patience=2.4f;
+    float waited;
     /// <summary>The place where the traveller stands still, or -1, and how long.</summary>
     internal int Holding {get;private set;}=-1;
     internal float Held {get;private set;}
@@ -125,6 +138,9 @@ internal sealed class Below
             Foes=new[]{new Foe{Life=YouLife,Below=true,Enemy=Middle},new Foe{Life=ShapeLife,Below=true,Enemy=Middle}},
             Boundary=Floor,Pattern=Step,
             SignatureAllowed=foe=>foe==You?YouOpen:ShapeOpen,
+            Poised=_=>Blow==null,
+            // Nothing comes off. There is no mask on that face.
+            Bared=foe=>{if(foe==You)OwnFace=FaceSeconds;},
             // Under the floor nobody can tell where it will rise.
             Unnoticed=foe=>foe==You && Sunk>=.5f,
             LifeFloor=_=>0};
@@ -207,6 +223,7 @@ internal sealed class Below
         Time+=dt;
         SinceGiven+=dt;
         VoiceTime=Math.Max(0,VoiceTime-dt);
+        OwnFace=Math.Max(0,OwnFace-dt);
         foreach(var foe in Battle.Foes)foe.Flash=Math.Max(0,foe.Flash-dt);
         switch(Now){
             case Part.Walk:
@@ -252,9 +269,12 @@ internal sealed class Below
     {
         if(Blow is not {} b)return false;
         b.Time+=dt;
+        if(b.Time<b.Warn-Blow.Set)b.Follow?.Invoke(b);
         bool landed=false;
         if(b.Watching){
-            if(hero.Moving || hero.SwingTime>0){b.Landed=landed=true;Hurt(b,source);}
+            // Blocking and striking on the spot are not moving.
+            b.Anchor??=hero.Feet;
+            if(hero.Moving && Vector2.Distance(hero.Feet,b.Anchor.Value)>Blow.Slip){b.Landed=landed=true;Hurt(b,source);}
             else if(b.Time>=b.Warn+Blow.Watch)b.Landed=landed=true;
         }else if(b.Kind==Blow.Form.Reach){
             if(b.Landed)return false;
@@ -272,7 +292,7 @@ internal sealed class Below
     {
         float turn=hero.Facing*MathF.PI/4;
         var toward=b.Grab?-new Vector2(MathF.Cos(turn),MathF.Sin(turn)):b.Kind==Blow.Form.Lane?-b.Aim:Unit(source-hero.Feet);
-        Battle.ResolveHit(hero,gear,toward,Encounter.AttackKind.Melee,Cost);
+        Battle.ResolveHit(hero,gear,toward,Encounter.AttackKind.Melee,Cost,b.Grab);
     }
     float Trait(int habit)=>world.Progress.Habits[habit];
     void Note(int habit,float value)=>Habit.Note(world.Progress.Habits,habit,Math.Clamp(value,-1,1));
@@ -334,6 +354,7 @@ internal sealed class Below
     Func<Blow>[] Signature(int guardian)
     {
         const float across=460;
+        Blow Chase(Blow one){one.Follow=b=>b.At=hero.Feet;return one;}
         switch(guardian){
             case Door:
                 // The first line comes from open fingers. The second one is the reach.
@@ -348,7 +369,7 @@ internal sealed class Below
                     ShapeAt=Copy.Enemy=Round(ShapeAt+way*Math.Clamp(Vector2.Distance(hero.Feet,ShapeAt)-30,0,64));
                     return Disc(ShapeAt+way*22,35,warn);
                 }
-                return new Func<Blow>[]{()=>Hit(1.1f),()=>Hit(.78f),()=>Hit(.78f)};
+                return new Func<Blow>[]{()=>Hit(1.25f),()=>Hit(1),()=>Hit(1)};
             case Heat:
                 // The floor goes cold from the edge. Run into the ring.
                 Blow Squeeze()
@@ -359,16 +380,16 @@ internal sealed class Below
                 return new Func<Blow>[]{Squeeze,Squeeze};
             case Arms:
                 // It holds its breath and looks. Then every arm comes down.
-                Blow Breath(){Voice="\"Hold your breath.\"";VoiceTime=2.2f;return new(){Kind=Blow.Form.Still,Warn=1.15f};}
-                return new Func<Blow>[]{Breath,()=>Disc(hero.Feet,43,1.05f)};
+                Blow Breath()=>new(){Kind=Blow.Form.Still,Warn=1.6f};
+                return new Func<Blow>[]{Breath,()=>Chase(Disc(hero.Feet,43,1.35f))};
             case Names:
                 // One swing goes in at one door and comes out of another.
-                Blow Doors()=>new(){Kind=Blow.Form.Cross,At=hero.Feet,Warn=1.2f};
+                Blow Doors()=>Chase(new(){Kind=Blow.Form.Cross,At=hero.Feet,Warn=1.4f});
                 return new Func<Blow>[]{Doors,Doors};
             case Ice:
                 // The reflection strikes first. She strikes the same place after it.
-                Blow Follow()=>Disc(hero.Feet,39,.98f);
-                return new Func<Blow>[]{Follow,Follow,Follow};
+                Blow Hand()=>Chase(Disc(hero.Feet,39,1.2f));
+                return new Func<Blow>[]{Hand,Hand,Hand};
             default:
                 // One light goes out, and he comes from there.
                 Blow Dark()
@@ -378,7 +399,10 @@ internal sealed class Below
                     for(int i=0;i<Count && Vector2.Distance(Round(Station(Candle)),hero.Feet)<120;i++)Candle=(Candle+1)%Count;
                     var from=Round(Station(Candle));
                     ShapeAt=Copy.Enemy=from;
-                    return Lane(from,hero.Feet+new Vector2(Guess(Habit.DodgeSide)*12,0),-20,20,across,1.25f);
+                    var lead=new Vector2(Guess(Habit.DodgeSide)*12,0);
+                    var lane=Lane(from,hero.Feet+lead,-20,20,across,1.45f);
+                    lane.Follow=b=>b.Aim=Unit(hero.Feet+lead-from);
+                    return lane;
                 }
                 return new Func<Blow>[]{Dark};
         }
@@ -428,6 +452,11 @@ internal sealed class Below
             if(far>want+8)Walk(d,dt);
             return;
         }
+        if(gear.Item(Inventory.WeaponSlot)=="rapier" && Knows(Arms) && far<120){
+            waited+=dt;
+            if(waited<Patience && hero.SwingTime<=0)return;
+        }
+        waited=0;
         if(Now==Part.Give && Knows(Door) && sinceShape>15 && Holding<0){
             sinceShape=0;act=Act.Shape;
             // It calls up a shape that still has a piece of it.

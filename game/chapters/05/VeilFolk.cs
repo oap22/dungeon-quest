@@ -12,6 +12,9 @@ static partial class Bestiary
         for(int i=0;i<3;i++){
             float size=i==0?1:i==1?.8f:.56f;
             Add("Unwritten"+(i==0?"":" "+(i+1)),92,92,i==2?6:10,(c,p)=>{c.Scale=size;Unwritten(c,p);});
+            // Who they were, in the light of Dawnbringer.
+            int who=i;
+            Add("Written"+(i==0?"":" "+(i+1)),92,92,i==2?6:10,(c,p)=>{c.Scale=size;Written(c,p,who);});
         }
         Add("Horror",112,96,22,BehindTheWall);
     }
@@ -58,6 +61,36 @@ static partial class Bestiary
         c.Dot(ex,ey,1,1,"120b1c");
         c.Tube(robe,Fell,lean-7,y+10,3.8f,(lean-7+hx)/2-2,(y+10+hy)/2+4,3.6f,hx,hy,2.8f);
         c.Ball(hx,hy,2,2,Bonewhite);
+    }
+    // For one second they are people again, dressed for the ball.
+    static void Written(Clay c,Pose p,int who)
+    {
+        const string skin="6a3a34 a8645a d89a80 f2c4a4 ffe6cc";
+        string gown=new[]{"3a1420 6a2034 a83248 d85a60 ffa08c","14304a 20507a 3478a8 60a8d0 a8e0f0","4a3410 7a5a18 b88a28 e4bc4c fff0a0"}[who];
+        string hair=new[]{"2a1810 4a2a18 7a4824 a86c38 d09a5c","3a1c10 6c3418 a0541f cc7c34 f0ac5c","281a28 44304a 6a4c70 94749c c0a4c8"}[who];
+        float lean=-3*p.Wind+7*p.Hit,s=p.Step*3,y=-42+p.Breath;
+        const string lace="8a7060 c0a890 ece0cc ffffff ffffff";
+        // The first and the last wear a long gown. The second wears a coat and light breeches.
+        bool coat=who==1;
+        c.Tube(gown,Far,lean-5,y+12,3,lean-11+2*p.Wind,y+18-8*p.Wind,2.6f,lean-12+4*p.Wind,y+23-24*p.Wind+s*.4f,2.2f);
+        c.Ball(lean-12+5*p.Wind,y+26-30*p.Wind+s*.4f,2,2,skin,0,Far);
+        if(coat){
+            c.Tube(lace,Far,-3,-14,3,-3-s,-4,2.2f);c.Tube(lace,3,-14,3,4+s,-4,2.2f);
+            c.Dot(-5-s,-3,5,3,"2a1c28");c.Dot(3+s,-3,5,3,"2a1c28");
+            c.Plate(gown,3,lean-6,y+8,lean+6,y+8,lean*.5f+6,-19,9,-9,3,-10,1,-16,-2,-10,-9,-9,lean*.5f-6,-19);
+        }else{
+            c.Plate(gown,4,lean*.6f-4,-23,lean*.6f+4,-23,9+s*.3f,-9,12+s*.6f,-1,-12-s*.6f,-1,-9-s*.3f,-9);
+            for(int i=-11;i<=11;i+=2)c.Dot(i,-2+(i&2)/2,2,1,"fff0d8");
+            c.Plate(gown,3,lean-6,y+8,lean+6,y+8,lean*.6f+4,-22,lean*.6f-4,-22);
+        }
+        c.Tube(gown,lean+6,y+12,3,lean+10+2*p.Hit,y+18-3*p.Hit,2.6f,lean+11+9*p.Hit,y+23-9*p.Hit+s*.4f,2.2f);
+        c.Ball(lean+11+13*p.Hit,y+26-12*p.Hit+s*.4f,2,2,skin);
+        c.Dot(lean-3,y+8,7,2,"f6f0e0");
+        if(!coat)c.Ball(lean-3,y-7,3.6f,3.2f,hair,0,Fell);
+        c.Ball(lean-1,y-1,6.4f,6.8f,hair,0,Fell);
+        c.Ball(lean+1.6f,y+1.2f,4.6f,5.4f,skin);
+        c.Dot(lean+2,y+1,1,2,"2a1420");c.Dot(lean+5,y+1,1,2,"2a1420");c.Dot(lean+3,y+4,2,1,"b04a50");
+        c.Dot(lean,y+12,2,2,"ffe27a");
     }
     // Only the outline is left, and the outline has gaps.
     static void Unwritten(Clay c,Pose p)

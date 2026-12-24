@@ -56,6 +56,7 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
 
     internal override bool SignatureAllowed(Foe foe)=>Horde!=null?Horde.Reachable(foe):Species!="Knight" && foe.Enemy.X>=0 && Pack?.Reachable(foe)!=false;
     internal override bool LungeOnly(Foe foe)=>Horde!=null?Horde.Lunged(foe):Pack?.Reachable(foe)==false;
+    internal override bool Floats(Foe foe)=>Horde?.Floats(foe)==true;
     internal override bool Movable(Foe foe)=>Horde!=null?Horde.Movable(foe):Pack!=null || Species!="Knight";
     internal override string Kind(Foe foe)=>Horde!=null?Horde.KindOf(foe):Pack!=null?Array.Find(Pack.Pack,w=>w.Body==foe)?.Kind ?? Species:Species;
     /// <summary>Who waits in each hall of the Foundry.</summary>
@@ -83,7 +84,7 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         if(World.Temple.Door=="grove" && groups.TryGetValue(World.Chamber.Name,out var group)){
             var pack=group.Select(g=>new Wild(g.Kind,new Foe{Enemy=World.Clear(new(g.X,g.Y)),Life=g.Life})).ToArray();
             Battle.Foes=pack.Select(w=>w.Body).ToArray();
-            Pack=new(World,Battle,pack,(_,to)=>World.Ground(to),World.Steer,World.ClearWay,Cut,p=>World.Clear(p));
+            Pack=new(World,Battle,pack,(_,to)=>World.Ground(to),World.Chase,World.ClearWay,Cut,p=>World.Clear(p));
             return;
         }
         if(World.Temple.Door=="mines" && Foundry(World.Chamber.Name) is {} folk){
@@ -188,6 +189,8 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         bool hammer=World.Gear.Item(20)=="hammer";
         if(!knight || !Healing)Strike(foe,1,knight?0:5);
         if(foe.Life<=0 || knight && (Opening>0 || Healing))return;
+        if(foe.Frozen>0)return;
+        dt=Battle.Pace(foe,dt);
         if(shaken[index]>0){shaken[index]-=dt;return;}
         if(foe.Attack<=0){
             if(Battle.Unseen)return;

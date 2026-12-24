@@ -54,6 +54,7 @@ public partial class Room
         frame.BlitRect(hallShell,new(0,0,View.Width,View.Height),Canvas.Window.Position);
         LightMasonry();
         DrawSpoils();
+        DrawWindows();
         if(!visit.Challenge.SortsFurniture)foreach(var (y,draw) in Furniture())Sorted(y,draw);
         RiverDetails();
         ThirdDetails();

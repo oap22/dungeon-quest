@@ -25,6 +25,7 @@ public sealed partial class Visit
     {
         Say("Oswin","The miller made these too. They have the same mark as the rusty ones.");
         Say("Oswin","This sword hits twice as hard. The shield stops almost everything.");
+        Say("Traveller","It has never been used. My face is very clear in the blade.");
         pages.Enqueue(()=>{Trade();Advance();});
     }
     void ValidateTrade()
