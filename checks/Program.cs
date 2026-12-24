@@ -20,6 +20,11 @@ if(Environment.GetEnvironmentVariable("QUEST_END") is string path){
     return;
 }
 if(float.TryParse(Environment.GetEnvironmentVariable("QUEST_HEAT"),out float heat))FoeMind.Heat=heat/100;
+// The nets of the practice room take the place of the fixed rules, so that every check asks its questions of them too.
+if(Environment.GetEnvironmentVariable("QUEST_NETS") is {Length:>0} nets){
+    foreach(string kind in FoeSchool.Rooms.Keys)if(BrainFile.Stored(kind,nets) is {} net)Wit.Brains[kind]=net.Levels[^1].Brain;
+    foreach(string boss in Cunning.Choices.Keys)if(BrainFile.Stored(boss,nets) is {} net)Cunning.Nets[boss]=net.Levels[^1].Brain;
+}
 if(Environment.GetEnvironmentVariable("QUEST_FOES") is string foes){
     string work=Environment.GetEnvironmentVariable("QUEST_OUT") ?? throw new ArgumentException("QUEST_OUT names a folder for the runs");
     if(Environment.GetEnvironmentVariable("QUEST_PUBLISH") is {Length:>0} models)FoeSchool.Publish(foes,work,models);else FoeSchool.Train(foes,work);

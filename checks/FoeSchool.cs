@@ -220,7 +220,7 @@ static class FoeSchool
                 ["Inputs"]=Inputs(kind),["Outputs"]=Outputs(kind),["Shape"]=new JsonObject{["Hidden"]=(int)best["Hidden"]},
                 ["Levels"]=new JsonArray(levels.OrderBy(l=>l.Tally.Hits).Select(l=>(JsonNode)new JsonObject{["Name"]=$"After {l.Fights} fights",["Fights"]=l.Fights,
                     ["HitsPerMinute"]=MathF.Round(l.Tally.Hits,2),["Error"]=MathF.Round(Tally.Error(l.Tally.Each.Select(e=>e.Hits)),2),["Weights"]=l.Weights}).ToArray())};
-            string path=Path.Combine(to,BrainFile.Folder(kind),"standard.json");
+            string path=Path.Combine(to,BrainFile.Folder(kind),"dense.json");
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             File.WriteAllText(path,file.ToJsonString()+"\n");
         }

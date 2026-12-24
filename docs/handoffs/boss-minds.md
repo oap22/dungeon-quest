@@ -52,7 +52,9 @@ Some opponents must stand still, and some of those must strike back. Without the
 
 ## Regular enemies and hidden bosses
 
-`tools/train_foes.sh WORKDIR` trains one dense net for each regular enemy, five seeds each. `tools/train_foes.sh WORKDIR bosses` does it for the bosses of the hidden dungeons. The best seed is measured on new players, against the same enemy without a net and the same players. It goes to `game/models/<enemy>/standard.json` only if its score is better by more than three standard errors and more than 3 %. Otherwise the enemy keeps its fixed rule.
+`tools/train_foes.sh WORKDIR` trains one dense net for each regular enemy, five seeds each. `tools/train_foes.sh WORKDIR bosses` does it for the bosses of the hidden dungeons. The best seed is measured on new players, against the same enemy without a net and the same players. It goes to `game/models/<enemy>/dense.json` only if its score is better by more than three standard errors and more than 3 %.
+
+`dense.json` is for the practice room. The story uses the fixed rule until a file is called `standard.json`, and that waits until Owen has played it. `QUEST_NETS=dense dotnet run -c Release --project checks` runs all rule checks with these nets in the place of the fixed rules.
 
 - Score: +1 for a hit, 0 for a miss, -2 for a shot that the player sends back.
 - `Wit.Heat` is how often a net takes a choice that looks a little worse. It is .04. At .12 most nets lost to the fixed rule.

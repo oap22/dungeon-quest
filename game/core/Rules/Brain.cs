@@ -94,10 +94,11 @@ internal sealed class BrainFile
     /// <summary>The net that the story uses: the strongest level of standard.json, or null when this enemy has none.</summary>
     internal static Brain Standard(string enemy,int inputs,int outputs)=>Stored(enemy) is not {} file?null:
         file.Enemy==enemy && file.Inputs==inputs && file.Outputs==outputs?file.Levels[^1].Brain:throw new InvalidDataException("The net of "+enemy+" does not fit");
-    /// <summary>The file standard.json of an enemy, or null.</summary>
-    internal static BrainFile Stored(string enemy)
+    /// <summary>A model file of an enemy, or null.</summary>
+    /// <param name="model">Another file of the same enemy.</param>
+    internal static BrainFile Stored(string enemy,string model="standard")
     {
-        using var stream=typeof(BrainFile).Assembly.GetManifestResourceStream($"models/{Folder(enemy)}/standard.json");
+        using var stream=typeof(BrainFile).Assembly.GetManifestResourceStream($"models/{Folder(enemy)}/{model}.json");
         return stream==null?null:Read(new StreamReader(stream).ReadToEnd());
     }
     /// <summary>Base64 of little-endian 32-bit floats.</summary>
