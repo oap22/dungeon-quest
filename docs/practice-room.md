@@ -14,14 +14,13 @@ Do nothing for a new hall, chamber or road fight. The list reads the game's own 
   - The small foes of the mill, the river, the Weald and the Peaks share one shape: 21 inputs and 4 outputs (`PracticeRoom.Teach`). `Enemy` in the model file is the kind: `Strawman`, `Neighbour`, `Plough Horse`, `Mower`, `Rootling`, `Briarwolf`, `Archer`, `Sporecap`, `Spitter`, `Miner`, `Slime`, `Hollow Star` or `Star Eye`. In a mixed band, only the kind of the model uses it, and the others keep their rules
   - The seven bosses of the hidden dungeons have 19 inputs. Their names and outputs are in `Cunning.Choices` ([Cunning.cs](../game/core/Rules/Cunning.cs))
 
-The Everroot is the old fight of the second hall. Old Hollow takes its place. Then remove its line in `Names` and put the new learner in its place in `TradeRoad.cs`.
 
 ## Add a model
 
 Put a file at `game/models/<enemy>/<model>.json`. The menu finds it at the next start.
 
 ```json
-{"Format":1, "Enemy":"Everroot", "Name":"Small net", "Kind":"dense", "About":"One plain sentence.",
+{"Format":1, "Enemy":"Old Hollow", "Name":"Small net", "Kind":"dense", "About":"One plain sentence.",
  "Inputs":16, "Outputs":11, "Shape":{"Hidden":24},
  "Levels":[{"Name":"Full", "Fights":48000, "HitsPerMinute":11.7, "Error":0.1, "Weights":"base64"}]}
 ```

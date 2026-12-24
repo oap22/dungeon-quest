@@ -22,7 +22,10 @@ internal sealed record PracticeFight(Brain Brain,bool Guesses,bool Learns,Gift? 
 /// <summary>A foe with a net. Its models are in game/models, with this name in them.</summary>
 /// <param name="Cells">Size of its Grudge.</param>
 /// <param name="About">What the net in the game is.</param>
-internal sealed record Learner(string Name,int Inputs,int Outputs,int Cells,string About="The small net that the story uses.");
+internal sealed record Learner(string Name,int Inputs,int Outputs,int Cells,string About)
+{
+    internal const string Blank="This net has no training yet. The habits and the lessons decide.";
+}
 
 /// <summary>One fight that can be picked.</summary>
 /// <param name="Id">A hall such as grove/8, a road such as mossroad, a mill room such as Mill:5, a band by the river such as River:3, or Below for the last fight.</param>
@@ -81,7 +84,7 @@ internal static class PracticeRoom
     internal const int MostPotions=3;
     /// <summary>Foes with a net, by the enemy name of their hall. Each chapter adds its own.</summary>
     internal static readonly Dictionary<string,Learner> Learners=Cunning.Choices.ToDictionary(c=>c.Key,
-        c=>new Learner(c.Key,Cunning.Inputs,c.Value,c.Value*2,"This net has no training yet. The habits and the lessons decide."));
+        c=>new Learner(c.Key,Cunning.Inputs,c.Value,c.Value*2,Learner.Blank));
     /// <summary>Regular enemies share one shape of net. They keep no Grudge, only the habits of the traveller.</summary>
     internal static void Teach(params string[] kinds)
     {
@@ -92,8 +95,8 @@ internal static class PracticeRoom
     /// An old fight can hold a foe with the name of a new one and no net.</summary>
     internal static Learner In(Visit v,string leader="")=>v.Hero.Fight.Foes.Select(v.Hero.Fight.Kind).Prepend(leader)
         .Select(kind=>Learners.GetValueOrDefault(kind)).FirstOrDefault(net=>net!=null && (net.Inputs!=Wit.Inputs || v.Thinkers.Contains(net.Name)));
-    /// <summary>Names to show. The Everroot is a test bench: when a new fight takes its hall, drop its line here and in Learners.</summary>
-    internal static readonly Dictionary<string,string> Names=new(){["Sylvaran"]="Everroot (old fight)"};
+    /// <summary>Names to show, where a save uses another one.</summary>
+    internal static readonly Dictionary<string,string> Names=new(){["Sylvaran"]="Old Hollow"};
     internal static readonly string[] Thirds={"The start","Two thirds of its life left","One third of its life left"};
 
     static PracticeFoe[] foes;
