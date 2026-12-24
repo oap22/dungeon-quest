@@ -114,7 +114,7 @@ static partial class Bestiary
     static partial void Elders()
     {
         Woodsworn();
-        Add("Old Hollow",360,140,40,OldHollow);
+        Add("Old Hollow",360,180,40,OldHollow);
         const string slag="1c1626 34283c 57435a 857083 c3aeb4",cold="1c3a5c 336a94 5fa8c8 a4e0ee f2ffff";
         foreach(var (name,hide,glow,eye) in new[]{("",slag,Ember,"ffd35c"),(" Late",slag,"4a1a5c 8a2f9c c94fd0 f28be8 ffdcff","ffd0ff"),(" Cold",cold,Ice,"ffffff")}){
             Add("Varkun"+name,140,112,26,(c,p)=>Wyrm(c,p,hide,glow,eye));
