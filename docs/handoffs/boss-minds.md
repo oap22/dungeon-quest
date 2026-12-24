@@ -105,7 +105,7 @@ Rules: `LakeTrial.cs` in `game/chapters/03/Rules`; the ground is in `LakeIce.cs`
 
 ## Sir Caelan
 
-Rules: `DinnerTrial.cs` in `game/chapters/04/Rules`; the tables, plates and candles are in `SetTables.cs`. He chooses six things: his next turn, where he aims (at the feet, or a step to one side), which candle he puts out (the nearest, the second or the farthest), on which side he waits in the dark, how long he waits, and how long a blow hangs over ground that is already marked. A hit scores +1, a miss 0. In the third part he stops fighting like the player, so he uses no net and learns nothing there: two hard swings take turns. A blade that goes through a plate always brings him. That is a rule, not a choice of the net, and it teaches him nothing.
+Rules: `DinnerTrial.cs` in `game/chapters/04/Rules`; the tables, plates and candles are in `SetTables.cs`. He chooses seven things: his next turn, where he aims (at the feet, or a step to one side), which candle he puts out (the nearest, the second or the farthest), on which side he waits in the dark, how long he waits, how long a blow hangs over ground that is already marked, and what he does when the last blow of an attack misses: he stops, or he turns on his heel with a near cut or a far cut. The near cut is for a player who stays close: the way out is behind his back or away from him. The far cut is for a player who backs off: the way out is toward him. After a turn he is always open, also in the second part. While he turns, the player can walk through him. Without that, a player who stood right against him was trapped. A hit scores +1, a miss 0. In the third part he stops fighting like the player, so he uses no net and learns nothing there: two hard swings take turns. A blade that goes through a plate always brings him. That is a rule, not a choice of the net, and it teaches him nothing.
 
 ## Auren
 
@@ -116,3 +116,25 @@ A great blow or a turn of the room costs a picture. When both pictures of a move
 ## Check a boss
 
 `checks/BossFair.cs` asks the same questions of every boss that can be read through `IBossFight`: does each blow land only on marked ground, was the mark there for the whole warning, can a careful traveller win with every weapon, and does a careless one get hurt? A new boss needs one line with its door and the names of its attacks. `QUEST_ONLY=varkun dotnet run -c Release --project checks` runs one boss. `QUEST_WHY=1` prints every hit.
+
+## Follow-ups and their suite
+
+A boss may answer a miss with one follow-up. Azhar was the first: after a cut through two doors misses, the blade may come once more from another door, on the side where the traveller went. The net picks "stop" or "go on" after the miss.
+
+[BossSuite.cs](../../checks/BossSuite.cs) asks the same questions of every boss that has one. To add a boss:
+
+1. Put the new question at the end of its `MindPlan`, so that older saves keep their lessons (`Grudge.Grow`).
+2. Before you change anything, copy the last level of its best net to `checks/before/<boss>.json`. That is "the boss before".
+3. Make a `BossSuite` in the boss's own checks and add it to `BossSuite.All`. It needs the boss's `BossFair`, a function that reads the running combination, and the outputs for "go on" and "stop". `AzharChecks.Suite` is the example.
+4. Break each rule once on purpose and see that the suite fails: a third blow, a short warning, ground that moves late, a follow-up after a hit, no opening.
+
+| Command | What it asks | Time |
+| --- | --- | --- |
+| `QUEST_ONLY=suites dotnet run -c Release --project checks` | Is it fair? A full warning, still ground, only after a miss, never a third blow, then an opening. A careful traveller answers each stubborn choice. Nobody gets stuck on an obstacle. It is part of the rule checks | seconds |
+| `QUEST_PROVE=azhar dotnet run -c Release --project checks` | Is it good? On 2,000 skilled and 2,000 ordinary simulated players, with one potion: the net beats random choices and the boss before, uses every answer, and no forced answer wins by itself | minutes |
+
+`QUEST_PEOPLE` changes the number of players. `QUEST_MODELS=a.json:b.json` measures the nets of several training seeds, and each one must pass. The players of `QUEST_PROVE` start at 1,100 million. Never train, search or tune with them.
+
+The suite has one optional extra, `Spent`: Caelan raises his shield early when the player has already taken all the life that one opening gives. Such an opening may be shorter.
+
+`QUEST_CLIMB=1000 dotnet run -c Release --project checks` compares Caelan without the turn, with his own choice, and with only near or only far cuts. `QUEST_NET` names round files of the medium dense net.

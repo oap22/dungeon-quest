@@ -136,7 +136,8 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
     {
         // Nobody walks over a dinner table.
         Battle.Boundary=p=>SetTables.Beside(new(p.X,Math.Max(p.Y,SetTables.WallFoot+3)));
-        Battle.Solid=p=>SetTables.Blocks(p) || Alive && !Unseen && Now!=Turn.Kindle && new Vector2((p.X-At.X)/13,(p.Y-At.Y)/7).LengthSquared()<1;
+        // While he turns, the traveller can slip past him to the quiet ground behind his back.
+        Battle.Solid=p=>SetTables.Blocks(p) || Alive && !Unseen && Now!=Turn.Kindle && Stroke is not {Turned:true} && new Vector2((p.X-At.X)/13,(p.Y-At.Y)/7).LengthSquared()<1;
         if(cleared){Now=Turn.Quiet;Part=3;Array.Clear(Lit);return;}
         // His oath ends with a swing, never with a flame or a wave.
         Battle.LifeFloor=_=>Swinging?0:.1f;
@@ -272,7 +273,9 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
         return new(p.X+(p.X<240?34:-34),p.Y<150?124:219);
     }
 
-    void Bare(){if(flesh.Below)limit=flesh.Life-MostWounds;flesh.Below=false;flesh.Enemy=At;flesh.Recoil=default;}
+    /// <summary>He raised his shield, because this opening has already cost him all that one opening can.</summary>
+    internal bool Spent {get;private set;}
+    void Bare(){if(flesh.Below)(limit,Spent)=(flesh.Life-MostWounds,false);flesh.Below=false;flesh.Enemy=At;flesh.Recoil=default;}
     void Shut(){flesh.Below=true;flesh.Poison=0;}
 
     // ---- The traveller's blade
@@ -280,7 +283,7 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
     {
         if(Open){
             Strike(flesh);
-            if(flesh.Life<=limit && flesh.Life>0){Shut();Time=Math.Min(Time,.3f);}
+            if(flesh.Life<=limit && flesh.Life>0){Spent=true;Shut();Time=Math.Min(Time,.3f);}
         }
         if(Part==3){
             if(flesh.Life<=0)Finish();

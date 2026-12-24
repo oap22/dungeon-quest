@@ -38,6 +38,7 @@ if(Environment.GetEnvironmentVariable("QUEST_DESIGN") is {Length:>0} design){Net
 if(Environment.GetEnvironmentVariable("QUEST_ONLY")=="designs"){DesignChecks.Run();return;}
 if(Environment.GetEnvironmentVariable("QUEST_TRAIN") is {Length:>0} weights){BossSchool.Train(weights);return;}
 if(int.TryParse(Environment.GetEnvironmentVariable("QUEST_CLIMB"),out int climbers)){CaelanClimb.Run(climbers);return;}
+if(Environment.GetEnvironmentVariable("QUEST_PROVE") is {Length:>0} proven){BossSuite.Get(proven).Prove();return;}
 if(Environment.GetEnvironmentVariable("QUEST_ARENA") is {Length:>0} arena){BossSchool.Arena(BossSchool.Pick(),int.Parse(arena));return;}
 if(Environment.GetEnvironmentVariable("QUEST_BOUTS") is {Length:>0} only){if(only=="Mudbell"){Visit.Trialled("burrow/6","sword");ToadChecks.Run();return;}BoutChecks.Run(only=="1"?"":only);return;}
 if(Environment.GetEnvironmentVariable("QUEST_START") is {Length:>0} save){
@@ -64,6 +65,7 @@ switch(Environment.GetEnvironmentVariable("QUEST_ONLY")){
     case "caelan":CaelanChecks.Run();return;
     case "auren":AurenChecks.Run();return;
     case "brains":BrainChecks.Run();return;
+    case "suites":BossSuite.RunAll();return;
     case "paths":PathChecks.Run();return;
     case "focus":FocusChecks.Run();return;
     case "practice":PracticeChecks.Run();return;
@@ -78,7 +80,7 @@ var groups=new Action[]{
     ToadChecks.Run,WealdChecks.Run,WitChecks.Run,HordeChecks.Run,MillChecks.Run,
     MillRoadChecks.Run,FocusChecks.Run,AldrenChecks.Run,ThirdChecks.Run,HallChecks.Run,BlessingChecks.Run,
     GiftChecks.Run,HollowChecks.Run,VarkunChecks.Run,NerathChecks.Run,AzharChecks.Run,
-    YlvaraChecks.Run,CaelanChecks.Run,AurenChecks.Run,BrainChecks.Run,DesignChecks.Run,
+    YlvaraChecks.Run,CaelanChecks.Run,AurenChecks.Run,BossSuite.RunAll,BrainChecks.Run,DesignChecks.Run,
     PracticeChecks.Run,PathChecks.Run,VillageChecks.Run,BelowChecks.Run,CopyChecks.Run,PeaksChecks.Run,
     CoastChecks.Run,ExpanseChecks.Run,ReachChecks.Run,SupperChecks.Run,CastleChecks.Run,
     SoundChecks.Run,

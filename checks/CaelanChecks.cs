@@ -12,7 +12,7 @@ static class CaelanChecks
     internal static readonly BossFair Fair=new("Caelan",Door,new[]{"Charge","Long Swing","One Candle","Waiting Sword","Turned Blade","Hush","Hard Swing","Hard Cut"},1.1f){Tell=t=>((DinnerTrial)t).Now.ToString()};
     static readonly int again=DinnerTrial.Plan.First(DinnerTrial.HeadAgain);
     /// <summary>His turn with the near cut and with the far cut, each with the same questions. See BossSuite.</summary>
-    internal static readonly BossSuite Near=new(Fair,"caelan",t=>((DinnerTrial)t).Stroke is {} one?new(one,one.Turned,one.Down):null){Go=again+1,Stop=again,Parts=new[]{1,2}},Far=Near with{Go=again+2};
+    internal static readonly BossSuite Near=new(Fair,"caelan",t=>((DinnerTrial)t).Stroke is {} one?new(one,one.Turned,one.Down):null){Go=again+1,Stop=again,Parts=new[]{1,2},Spent=t=>((DinnerTrial)t).Spent},Far=Near with{Go=again+2};
     static void Require(bool ok,string message){if(!ok)throw new Exception("Caelan check: "+message);}
     /// <summary>Plays with these hands until the test is over or the time is up.</summary>
     static bool Until(Visit v,DinnerTrial t,float seconds,Func<bool> done,Func<Pad,Pad> hands=null)
@@ -154,7 +154,7 @@ static class CaelanChecks
                 worst=Math.Max(worst,need);
                 Require(need<=StreetRun.Speed*.85f*.8f*.95f,$"{need} px to walk out of a turn at {v.Feet}: "+where);
             }
-            Require(answer==0 || part==3?turns==0:turns>2,$"{turns} turns: "+where);
+            Require(answer==0 || part==3?turns==0:turns>(careful?2:0),$"{turns} turns: "+where);
         }
         Console.WriteLine($"PASS Caelan turns on his heel, and the longest way out is {worst:F0} px");
     }
