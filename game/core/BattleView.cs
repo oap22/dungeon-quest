@@ -92,15 +92,6 @@ public partial class Room
             if(copy.GetPixel(x,y).A>0)copy.Tint(x,y,white,.66f);
         return copy.Image;
     }
-    void BossBar(float part,string color,bool flash)
-    {
-        int y=Head(27),fill=(int)Math.Ceiling(140*Math.Clamp(part,0,1));
-        Box(167,y,146,9,"130d1c");Box(168,y+1,144,7,"8a5a35");Box(169,y+1,142,1,"dca25c");
-        Box(169,y+2,142,5,"2a1826");
-        Box(170,y+3,fill,3,flash?"fff3c8":color);
-        if(!flash)Box(170,y+3,fill,1,"ffe2a0");
-        foreach(int x in new[]{166,314}){Diamond(x,y+4,"130d1c");Diamond(x,y+3,"eab568");Box(x,y+2,1,1,"fff3c8");}
-    }
     /// <summary>Green thorns from the Briar Blade, with a trail of leaves.</summary>
     void ThornFlight(int x,int y)
     {
@@ -171,57 +162,6 @@ public partial class Room
             int u=x+(int)(far*MathF.Cos(a)),v=y-20+(int)(far*MathF.Sin(a)*.85f+age*age*9);
             int size=age<.55f?2:1;
             Box(u,v,size,size,fight.Blocked?age<.4f?"f4ffff":"8fdcff":age<.4f?"ffd9a0":"e8453c");
-        }
-    }
-
-    static readonly string[] heart={
-        ".kkk...kkk.",
-        "krrrk.krrrk",
-        "krhhrkrrrrk",
-        "krhrrrrrrdk",
-        "krrrrrrrrdk",
-        "krrrrrrrddk",
-        ".krrrrrddk.",
-        "..krrrddk..",
-        "...krddk...",
-        "....kdk....",
-        ".....k....."};
-    void Heart(int x,int y,float fill)
-    {
-        for(int row=0;row<heart.Length;row++)for(int j=0;j<11;j++){
-            char k=heart[row][j];
-            if(k=='.')continue;
-            bool full=j<fill*11;
-            Box(x+j+1,y+row+1,1,1,"120c1a");
-            Box(x+j,y+row,1,1,k switch{'k'=>"2c1226",'h'=>full?"ffe0cf":"6d5468",'d'=>full?"8f1f3c":"3a2a40",_=>full?row<4?"f0525a":"d43148":"4d3a50"});
-        }
-    }
-    void DrawHealth()
-    {
-        DrawNearer();
-        DrawFallen();
-        bool low=visit.Hero.Low && visit.Hero.Hearts>0;
-        var gift=visit.Rewards.Find(r=>r.Kind.StartsWith("life-"));
-        for(int i=0;i<visit.Hero.MaxHearts;i++){
-            int x=View.Left+12+14*i,y=Head(12)-(low && i==0 && clock%.8f<.16f?1:0);
-            if(gift!=null && i==visit.Hero.MaxHearts-1){
-                // The new heart drops into place in a ring of sparks.
-                float age=gift.Age,far=8+age*5;
-                frame.Glow(x+5,y+5,20,20,Canvas.Ink("ffd98a"),Math.Clamp(1.1f-age*.35f,.15f,.9f));
-                for(int k=0;k<8 && age<1.9f;k++){
-                    float turn=k*MathF.PI/4+age;
-                    Box(x+5+(int)(MathF.Cos(turn)*far),y+5+(int)(MathF.Sin(turn)*far),2,2,k%2==0?"fff6d0":"ffb06a");
-                }
-                y-=age<.5f?3:age<.8f?1:0;
-            }
-            Heart(x,y,Math.Clamp(visit.Hero.Hearts-i,0,1));
-        }
-        if(visit.Revival>0){
-            const string whisper="A whisper draws you back.";
-            int width=Width(whisper);
-            Box(225-width/2,Head(23),width+30,23,"160f21");
-            Box(230-width/2,Head(24),width+20,1,"89435e");
-            Label(whisper,240-width/2,Head(30),"gold");
         }
     }
 }

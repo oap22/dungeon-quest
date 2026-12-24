@@ -41,7 +41,7 @@ public partial class Room
         else if(coast)DrawTides(trial,foes[0]);
         else DrawCourt(trial,foes);
         if(trial.Window>0)Ring(foes[0].Enemy,34,"fff5ac");
-        for(int i=0;i<trial.Tier+1;i++)Diamond(240-trial.Tier*5+i*10,Head(42),"bd7ed8");
+        for(int i=0;i<trial.Tier+1;i++)Diamond(128-i*10,Foot(253),"bd7ed8");
         BossBar(foes[0].Life/(8+trial.Tier),glow,foes[0].Flash>0);
     }
 }
