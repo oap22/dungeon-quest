@@ -24,7 +24,9 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
     internal const float TiredSeconds=.5f,TiredScore=.25f;
     /// <summary>Who stood through a whole breath has shown him a place. His arms can fall there and close every side but one.</summary>
     internal const float GraspWarning=1.45f,GraspStep=50,GraspCorner=38;
-    /// <summary>Arms that closed on nothing lie open for longer, and the score of that choice goes down.</summary>
+    /// <summary>The arms need this long to get back from there to the chest.</summary>
+    internal const float DragSeconds=.4f;
+    /// <summary>After arms that closed on nothing he lies open for longer, and the score of that choice goes down.</summary>
     internal const float EmptySeconds=.4f,EmptyScore=.2f;
     /// <summary>A step this small is forgiven while the breath is held.</summary>
     internal const float Slip=6;
@@ -274,7 +276,6 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
             case Turn.Held:Hold(hero);break;
             case Turn.Grasp:StepGrasp(hero,dt);break;
             case Turn.Out:
-                if(Grip!=null)Grip.Time-=dt;
                 if(Time<=0){Close();EndTurn();}
                 break;
         }
@@ -530,23 +531,32 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
     void StepGrasp(StreetRun hero,float dt)
     {
         var grip=Grip;
+        bool down=grip.Down;
         grip.Time-=dt;
         for(int i=0;i<grip.Arms.Length;i++){
             var arm=grip.Arms[i];
             if(arm.Pose==Pose.Gone)continue;
-            arm.Lift=grip.Time<.14f?Math.Max(0,grip.Time)/.14f:Math.Min(1,(grip.Length-grip.Time)/.45f);
-            arm.Tip=Vector2.Lerp(DeepArms.Rests[arm.Index],grip.Falls[i],Math.Min(1,(grip.Length-grip.Time)/.5f));
+            arm.Lift=Math.Clamp(Math.Min(grip.Time/.14f,(grip.Length-grip.Time)/.45f),0,1);
+            // Down on the traveller's place, a moment of rest, and back to the chest.
+            float reach=grip.Down?(DragSeconds+grip.Time)/(DragSeconds-.15f):(grip.Length-grip.Time)/.5f;
+            arm.Tip=Vector2.Lerp(DeepArms.Rests[arm.Index],grip.Falls[i],Math.Clamp(reach,0,1));
         }
         if(!grip.Down)return;
-        bool hit=grip.Covers(hero.Feet);
-        if(hit){Hit(hero.Feet+new Vector2(0,-12));harmed=true;}
-        float off=hero.Feet.X-Anchor.X;
-        if(MathF.Abs(off)>8)Mind.Note(Habit.StepSide,off/24);
-        Mind.Result(grip.Gap,hit?1:0);
-        Mind.Result(grip.Try,hit?1:-EmptyScore);
-        // The arms lie where they fell, and that is as good a chance as always. After a miss it is a better one.
-        foreach(var arm in Whole6)arm.Pose=Pose.Down;
-        LetGo(spent+(hit?0:EmptySeconds));
+        if(!down){
+            bool hit=grip.Covers(hero.Feet);
+            if(hit){Hit(hero.Feet+new Vector2(0,-12));harmed=true;}
+            else spent+=EmptySeconds;
+            float off=hero.Feet.X-Anchor.X;
+            if(MathF.Abs(off)>8)Mind.Note(Habit.StepSide,off/24);
+            Mind.Result(grip.Gap,hit?1:0);
+            Mind.Result(grip.Try,hit?1:-EmptyScore);
+            foreach(var arm in Whole6)arm.Pose=Pose.Down;
+        }
+        if(grip.Time>-DragSeconds)return;
+        // The chest needs its breath out. He presses, as after every breath, and it is the same chance as always. After a miss it is a better one.
+        foreach(var arm in Whole6)Settle(arm);
+        Grip=null;
+        LetGo(spent);
     }
 
     // ---- The ink

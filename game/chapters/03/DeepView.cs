@@ -29,7 +29,7 @@ public partial class Room
         foreach(var arm in t.All){
             if(arm.Pose is ArmPose.Gone or ArmPose.Across)continue;
             var tip=arm.Tip;
-            if(arm.Pose==ArmPose.Rest || arm.Pose==ArmPose.Down && t.Now==DeepTrial.Turn.Out && t.Grip==null)tip-=new V(0,3+6*t.Breath);
+            if(arm.Pose==ArmPose.Rest || arm.Pose==ArmPose.Down && t.Now==DeepTrial.Turn.Out)tip-=new V(0,3+6*t.Breath);
             var look=t.Reeling?ArmLook.Pale:arm.Body.Flash>0?ArmLook.Hurt:arm.Open?ArmLook.Spent:ArmLook.Whole;
             Sorted(arm.Tip.Y,()=>PressArm(arm.Index,tip,arm.Lift,look));
         }

@@ -50,7 +50,7 @@ static class NerathChecks
             var t=(DeepTrial)v.Challenge;
             t.Skip(part);t.Mind.Brain=new Wants(held,grasp+(way=="never"?0:1),gap+side);
             DeepTrial.Clutch old=null;Vector2 stood=default;Vector2[] spots=null;
-            float first=0,opened=-1;bool broke=false;
+            float first=0,opened=-1;bool broke=false,fell=false;
             for(int i=0;i<60*16 && t.Alive;i++){
                 float now=i/60f,before=v.Hero.Hearts;
                 // Nobody else is on the way while he looks.
@@ -65,7 +65,7 @@ static class NerathChecks
                 if(t.Now==DeepTrial.Turn.Held && turn!=t.Now)broke=false;
                 var grip=t.Grip;
                 if(grip!=null && grip!=old){
-                    all++;first=now;spots=(Vector2[])grip.Spots.Clone();
+                    all++;first=now;fell=false;spots=(Vector2[])grip.Spots.Clone();
                     Require(way!="never","he reaches although he chose the chest");
                     Require(!broke && turn==DeepTrial.Turn.Held,"he reaches only after a breath that nobody broke");
                     Require(grip.Covers(stood),"the arms close on the place where the traveller stood");
@@ -80,10 +80,13 @@ static class NerathChecks
                     free.Add(t.GapSide);
                 }
                 if(grip is {Down:false})Require(grip.Spots.SequenceEqual(spots),"the marked ground stands still from the first moment");
-                if(t.Now==DeepTrial.Turn.Out && turn==DeepTrial.Turn.Grasp){
+                if(turn==DeepTrial.Turn.Grasp && old is {Down:true} && !fell){
+                    fell=true;
                     Require(now-first>=1.2f,"the arms fall too soon");
                     if(way=="stay"){Require(hurt,"who stands still in the grasp is hit");caught++;}
                     else Require(!hurt,"who walks out is not hit");
+                }
+                if(t.Now==DeepTrial.Turn.Out && turn==DeepTrial.Turn.Grasp){
                     opened=t.Time;
                     Require(opened>=2.5f && t.Target!=null,"after the grasp he lies open");
                 }
