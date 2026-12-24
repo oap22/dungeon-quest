@@ -17,6 +17,8 @@ internal abstract class Trial(Visit visit)
     internal virtual bool Allows(Visit.Hall next)=>true;
     internal virtual bool SignatureAllowed(Foe foe)=>foe.Enemy.X>=0 && Species!=World.Chamber.Guardian;
     internal virtual void Collected(){}
+    /// <summary>The traveller has fallen. A shot can do that after the last tick of the trial.</summary>
+    internal virtual void Defeated(){}
     internal virtual bool Use()=>false;
     internal abstract void Start(bool cleared);
     internal abstract void Tick(StreetRun hero,Inventory gear,float dt);

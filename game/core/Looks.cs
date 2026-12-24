@@ -10,6 +10,7 @@ using V=System.Numerics.Vector2;
 // such as deepwood, a hall such as mines/3, a menu page such as Journal, Title, a dream
 // (FirstDream SecondDream Six Seven), Lowering, Night, Rest, Letter, Drawing or Credits. Add ! to start the hall's fight.
 // A gift is coin, heart or an item id, shown as the player receives it.
+// "hudfilm PLACE" draws the HUD in motion: the boss appears, takes a hit, then the player is hurt and heals.
 // QUEST_LOOK_SAVE names the save that supplies story progress.
 public partial class Room
 {
@@ -20,6 +21,7 @@ public partial class Room
         if(words[1]=="roster"){visit=Visit.Resume(save);Roster(words[0]);GetTree().Quit();return;}
         if(words[1]=="wardrobe"){Wardrobe(words[0]);GetTree().Quit();return;}
         if(words[1] is "arms" or "armsfilm"){ArmsLook(words[0],words[1]=="armsfilm",words[2..]);GetTree().Quit();return;}
+        if(words[1]=="hudfilm"){HudFilm(words[0],save,words[2]);GetTree().Quit();return;}
         var sheet=new Canvas(View.Width*2,View.Height*((words.Length)/2));
         for(int i=1;i<words.Length;i++){
             string word=words[i],label=null;

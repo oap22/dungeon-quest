@@ -106,6 +106,8 @@ public partial class Room
         if(visit.Locked)return;
         string target=visit.Target;
         bool push=visit.Map==Visit.Place.Mill && visit.Mill.AtBar;
+        // In a fight the lantern slot already shows the key. A second sign would hide the floor.
+        if(target=="Ember Lantern" && LanternWait()>=0 && visit.Hero.Fight is {Cleared:false} && !saveError)return;
         if(target=="" && !push && !saveError)return;
         string hint=saveError?"Unable to save progress":push?"Left stick    Push":(target switch {
             "Mill road"=>"Path", "Stranger"=>"???", "Door"=>"Door", "Blue door" when visit.HouseLost=>"Garden", _=>target
@@ -115,9 +117,10 @@ public partial class Room
     // A dark leather tag with a brass rim. Key adds the round action button.
     void Prompt(string text,int y,bool key=true)
     {
-        if(visit.Hero.Fight is {Cleared:false})y=Math.Min(y,Foot(214));
         int width=Width(text)+(key?32:18),x=240-width/2;
-        frame.Contact(241,y+18,width/2,4,.5f);
+        // The boss bar holds the middle of the bottom wall. Hang the tag beside it, off the floor.
+        if(BossShown && y>=Foot(214))x=View.Right-12-width;
+        frame.Contact(x+width/2+1,y+18,width/2,4,.5f);
         Box(x+1,y-1,width-2,20,"0e0b18");Box(x,y,width,18,"0e0b18");
         Box(x+1,y,width-2,18,"8a5a35");Box(x+2,y,width-4,1,"e2ae68");Box(x+2,y+17,width-4,1,"55342a");
         Box(x+2,y+1,width-4,16,"2a1f30");Box(x+2,y+1,width-4,1,"150f1e");Box(x+2,y+15,width-4,2,"352739");
