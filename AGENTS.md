@@ -73,7 +73,7 @@ Never commit keys, tokens, private addresses, machine names, home folder paths, 
 
 - Keep game rules in shared C# under `game/core/Rules` and `game/chapters/*/Rules`. They must run without Godot. Godot handles drawing, sound and input.
 - `game/core` must compile without any later chapter.
-- Enemy nets run inside the C# rules, so the game and its trainer use the same fight. Their trainer is C# too. Do not make a second copy of the rules for training.
+- Enemy nets run inside the C# rules, so the game and its trainer use the same fight. The learning step may run in Python on a graphics card, but every fight runs in C#. Do not make a second copy of the rules for training.
 - An enemy net may train in its own fight against simulated players. Do not train on recordings or saves of Owen playing. In the game, enemies may learn from the player on that player's computer.
 - The older research idea, an agent that learns to play the whole game, keeps its own rule: campaign content stays out of its training, selection and tuning.
 - Every enemy choice needs a fair warning that the player can see and answer.
