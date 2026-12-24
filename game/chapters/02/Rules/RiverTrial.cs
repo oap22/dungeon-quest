@@ -261,6 +261,7 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         Mind.Result(spit,World.Hero.Hearts<hearts-.01f?1:returned?-2:0,guarded:returned || guarded);
         spit=null;
     }
+    internal override void Defeated()=>WatchShot();
     internal const float QuietHalf=34,RootBlow=4/3f,Round=4.2f;
     /// <summary>Roots that seize the ground under a traveller who stands still at the open mouth.</summary>
     internal Vector2 Grasp {get;private set;}

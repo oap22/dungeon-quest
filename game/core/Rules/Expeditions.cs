@@ -236,6 +236,7 @@ public sealed partial class Visit
             RestAtInn();
         }
         if(Hero.Hearts==0){
+            Challenge?.Defeated();
             if(!Memory)LoseDrops();
             bool handled=false;
             SecretLoss(ref handled);

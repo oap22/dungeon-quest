@@ -67,6 +67,9 @@ static class EverrootChecks
         var old=JsonNode.Parse(save).AsObject();
         old["Progress"].AsObject().Remove("Grudges");old["Progress"].AsObject().Remove("Habits");
         Visit.Resume(old.ToJsonString());
+        old=JsonNode.Parse(save).AsObject();
+        old["Progress"]["Habits"]=new JsonArray(v.Progress.Habits.Take(8).Select(h=>(JsonNode)h).ToArray());
+        Require(Visit.Resume(old.ToJsonString()).Progress.Habits is {Length:Habit.Count} grown && grown.Take(8).SequenceEqual(v.Progress.Habits.Take(8)) && grown.Skip(8).All(h=>h==0),"an older save keeps its habits");
         foreach(string forged in new[]{"Surprise","Counts","Habits","Lessons"}){
             var bad=JsonNode.Parse(save);
             if(forged=="Surprise")bad["Progress"]["Grudges"]["Everroot"]["Surprise"][0]=999;
@@ -78,8 +81,31 @@ static class EverrootChecks
             Require(refused,"a save with forged "+forged+" is refused");
         }
     }
+    /// <summary>The tree also learns from the shot that kills.</summary>
+    static void LastShot()
+    {
+        for(int n=0;n<40;n++){
+            var v=Crown("sword",false);
+            v.Progress.Deaths=n;v.EnterHall();
+            var tree=(RiverTrial)v.Challenge;
+            int shots=0;
+            tree.Mind.Sink=(move,harm)=>{if(move.Head==EverrootMind.Head.Shot && move.Pick!=EverrootMind.Withhold && harm==1)shots++;};
+            for(int i=0;i<60*60 && v.Revival<=0;i++){
+                // Stand still. Only the shot may kill.
+                var battle=v.Hero.Fight;
+                bool flying=battle.Shot!=null;
+                v.Hero.ChangeHealth(flying?.5f-v.Hero.Hearts:9);
+                int before=shots;
+                v.Step(1f/60,Vector2.Zero,false);
+                // Roots may kill while a shot still flies.
+                if(v.Revival>0 && flying && battle.Shot==null){Require(shots==before+1,"a killing shot is a lesson");return;}
+            }
+        }
+        throw new Exception("Everroot check: no shot ever killed");
+    }
     internal static void Run()
     {
+        LastShot();
         foreach(bool late in new[]{false,true})foreach(string weapon in new[]{"rusty-sword","sword"}){
             var (seconds,lost,deepest)=Fight(weapon,late,PeerProof.FaceEverroot);
             if(Environment.GetEnvironmentVariable("QUEST_WHY")!=null)Console.WriteLine($"careful, {weapon}, late {late}: {seconds:F0} s, {lost:F1} hearts, part {deepest+1}");
