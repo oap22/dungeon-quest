@@ -213,7 +213,9 @@ public partial class Room
                 }
                 y-=age<.5f?3:age<.8f?1:0;
             }
-            Heart(x,y,Math.Clamp(visit.Hero.Hearts-i,0,1));
+            int beat=HeartBeat();
+            if(beat>0)frame.Glow(x+5,y+5,11,11,Canvas.Ink("ff8a7a"),.55f);
+            Heart(x,y-beat,Math.Clamp(visit.Hero.Hearts-i,0,1));
         }
         if(visit.Revival>0){
             const string whisper="A whisper draws you back.";

@@ -44,7 +44,7 @@ public sealed partial class Encounter
             foe.Poison=Math.Min(3,foe.Poison+1);
             if(++foe.Letters>=Word && Moves(foe))WalkOff(foe,direction);
         }
-        if(weapon=="axe" && thrown)Fling(foe,direction,ThrowReach*Stats(foe).Knockback,.5f*Tempered(hero));
+        if(weapon=="axe" && thrown && Moves(foe))Fling(foe,direction,ThrowReach*Stats(foe).Knockback,.5f*Tempered(hero));
     }
 
     internal const float ThrowReach=44;

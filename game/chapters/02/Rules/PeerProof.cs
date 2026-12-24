@@ -411,8 +411,22 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         Finish();
         Tick(talk:true);
         Check(!Game.Options[0].Text.StartsWith("Trade"),"one trade");
+        // Oswin kept the old sword. The run goes on without it.
+        Check(Game.Options.Length==4 && Game.Options[2].Text.Contains("rusty sword"),"the old sword is still there");
+        for(int i=0;i<3;i++)Game.Step(Frame,default,false,1);
+        Tick(talk:true);
+        var kept=Game;
+        Game=Visit.Resume(kept.Save());
+        for(int i=0;i<3;i++)Tick();
+        Tick(talk:true);
         for(int i=0;i<2;i++)Game.Step(Frame,default,false,1);
         Tick(talk:true);
+        Check(Game.Gear.Slots.Contains("rusty-sword") && Game.Gear.Slots.Contains("sword"),"the old sword comes back");
+        Tick(talk:true);Finish();
+        Game=Visit.Resume(Game.Save());
+        Tick(talk:true);
+        Check(Game.Options.Length==3,"it comes back once");
+        Game=kept;
         Walk(240,220);Tick(talk:true);Finish();
         Walk(385,524);Walk(385,346);Walk(90,330);Walk(8,340);Walk(544,234);Tick(talk:true);Finish();
         Walk(240,140);

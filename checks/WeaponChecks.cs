@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Numerics;
 
@@ -132,9 +133,45 @@ static class WeaponChecks
         h.Swing(g);Tick(h,g,60,false);Check(t.Life==left && Vector2.Distance(t.Enemy,stood)>20,"nothing touches it");
         Tick(h,g,120,false);Check(h.Fight.Cleared,"it is gone");
         (h,g,t)=Still("sting",18);t.Life=60;h.Fight.Movable=_=>false;
-        for(int i=0;i<7;i++){h.Swing(g);Tick(h,g,20,false);}
+        for(int i=0;i<7;i++){t.Enemy=h.Feet+new Vector2(18,0);h.Swing(g);Tick(h,g,20,false);}
         Check(!t.Walked && t.Poison==3,"a guardian only bleeds");
         Console.WriteLine("PASS what each weapon does beyond its damage");
+    }
+
+    /// <summary>Every weapon in every fight of the campaign. Nobody leaves the room, and no guardian is thrown or sent away.</summary>
+    static void EveryHall()
+    {
+        var weak=new System.Collections.Concurrent.ConcurrentBag<string>();
+        var rooms=Visit.FightRooms();
+        int fights=0;
+        System.Threading.Tasks.Parallel.ForEach(rooms,area=>{
+            foreach(var weapon in WeaponCombat.All){
+                var v=Visit.Trialled(area,weapon.Id);
+                var fight=v.Hero.Fight;
+                if(v.Challenge.Peaceful || fight.Cleared)continue;
+                System.Threading.Interlocked.Increment(ref fights);
+                float hurt=0;
+                bool guardian=v.Chamber.Guardian!="";
+                for(int i=0;i<900 && v.Hero.Fight==fight && !fight.Cleared && !v.Locked;i++){
+                    v.Hero.ChangeHealth(9);
+                    var foe=fight.Foes.Where(f=>f.Life>0 && !f.Walked).MinBy(f=>Vector2.Distance(f.Enemy,v.Feet));
+                    var d=foe==null?Vector2.Zero:foe.Enemy-v.Feet;
+                    float before=fight.Foes.Sum(f=>f.Life);
+                    v.Hero.SpecialHeld=i%200 is >150 and <195;
+                    if(i%200==151)v.Hero.Special(v.Gear);
+                    v.Step(1f/60,d.Length()>24?Vector2.Normalize(d):default,i%97==0,attack:i%34==0);
+                    hurt+=Math.Max(0,before-fight.Foes.Sum(f=>f.Life));
+                    foreach(var f in fight.Foes){
+                        Check(float.IsFinite(f.Enemy.X+f.Enemy.Y+f.Life),weapon.Id+" broke a foe in "+area);
+                        Check(!guardian || f!=fight.Foes[0] || !f.Walked,weapon.Id+" sent a guardian away in "+area);
+                    }
+                    if(v.Progress.Area==area && !v.Transitioning)Check(v.Feet.X is >=Arena.Left and <=Arena.Right && v.Feet.Y is >=Arena.Top and <=Arena.Bottom,weapon.Id+" left the room in "+area+" at "+v.Feet);
+                }
+                if(hurt==0)weak.Add(area+" "+v.Chamber.Enemy+" "+weapon.Id);
+            }
+        });
+        if(Environment.GetEnvironmentVariable("QUEST_WEAK")!=null)foreach(string line in weak.Order())Console.WriteLine(line);
+        Console.WriteLine($"PASS {fights} fights, every weapon in every room");
     }
 
     internal static void Run()
@@ -197,6 +234,7 @@ static class WeaponChecks
         gated.Hero.RegisterWeaponHit("dawnbringer");Check(gated.Hero.Special(gated.Gear),"gated action starts");Tick(gated.Hero,gated.Gear,1,false);
         Check(gated.Target.Life==12,"guardian callback blocks signature damage");
         Arms();
+        EveryHall();
         Console.WriteLine("PASS weapon profiles, charges, signature effects, poison, riposte and upgrades");
     }
 }

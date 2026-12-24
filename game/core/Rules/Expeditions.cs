@@ -142,7 +142,8 @@ public sealed partial class Visit
         .Concat(Progress.Taken.Contains("gardens:Wardens' arms")?new[]{"greatshield"}:Array.Empty<string>())
         .Concat(Progress.AdventurerCloak?new[]{"adventurer"}:Array.Empty<string>())
         .Concat(Progress.Axe?new[]{"axe"}:Array.Empty<string>())
-        .Concat(Progress.Armor?new[]{"armor"}:Array.Empty<string>());
+        .Concat(Progress.Armor?new[]{"armor"}:Array.Empty<string>())
+        .Concat(Progress.BladeBack?new[]{"rusty-sword"}:Array.Empty<string>());
 
     void ValidateTemples()
     {
