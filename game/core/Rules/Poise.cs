@@ -195,10 +195,10 @@ internal sealed class Poise
     {
         var hero=world.Hero;
         var weapon=WeaponCombat.For(world.Gear.Item(Inventory.WeaponSlot));
-        float face=hero.Facing*MathF.PI/4;
+        float face=hero.Walks*MathF.PI/4;
         var x=new float[Inputs];
         x[0]=gap.X/100;x[1]=gap.Y/100;x[2]=gap.Length()/50-1;
-        // Whether the traveller comes closer or goes away, and whether they face this way.
+        // Whether the traveller comes closer or goes away, and whether they last walked this way. Lock-on turns the face, so the face says nothing.
         x[3]=before==default?0:Math.Clamp(-Vector2.Dot(world.Hero.Feet-before,aim)/(StreetRun.Speed*Every),-1,1);
         x[4]=-Vector2.Dot(new(MathF.Cos(face),MathF.Sin(face)),aim);
         x[5]=seen.Swinging?1:0;x[6]=seen.Progress;x[7]=seen.Charge;x[8]=seen.Special?1:0;

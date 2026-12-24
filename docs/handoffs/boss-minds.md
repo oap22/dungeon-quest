@@ -110,3 +110,14 @@ A great blow or a turn of the room costs a picture. When both pictures of a move
 ## Check a boss
 
 `checks/BossFair.cs` asks the same questions of every boss that can be read through `IBossFight`: does each blow land only on marked ground, was the mark there for the whole warning, can a careful traveller win with every weapon, and does a careless one get hurt? A new boss needs one line with its door and the names of its attacks. `QUEST_ONLY=varkun dotnet run -c Release --project checks` runs one boss. `QUEST_WHY=1` prints every hit.
+
+## When to strike and when to step away
+
+`Poise` (`game/core/Rules/Poise.cs`) is a second small net beside the one that chooses how to strike. It works for every regular enemy with a net except the Rootling, for Mudbell and for the 13 bosses that are a `Bout`. The main bosses choose their pauses with their own `Pause` choice. Without `game/models/<enemy>/timing.json` an enemy strikes as soon as it can and never steps, as before.
+
+- Choices: strike, wait, step west, step east, step back. It decides ten times a second while it walks freely, never in its own blow or in the rest after it. It holds back a strike for 1.6 seconds at most.
+- A step is 32 pixels in .15 seconds, then none for 3 seconds. Only the quick ones can step: Briarwolf, Archer, Mad Sailor, Scarab, Star Eye, Watchman, King's Guard, Rat King, Sir Veyron, Eirik, Lyra and the Perfect Knight. Caelan can't be hurt outside his openings, so he has nothing to step away from.
+- It sees the player's swing, charge and special .2 seconds late. The other inputs: the way to the player, whether they come closer, their weapon, guard and hearts, its own life, whether it could strike and how long it has waited, the room on each side, and the habit profile.
+- Score: hit +1, its whole life lost -3, player falls +5, step -.1, second -.02. A later event counts half after 3 seconds. `QUEST_REWARD` changes all six numbers.
+
+`tools/train_timing.sh WORKDIR [ENEMIES]` trains it with PPO in whole fights. `QUEST_SKILL=0-100` adds skilled players and a second exam against the best ones. `QUEST_ONLY=poise` runs its rule checks.
