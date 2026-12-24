@@ -71,7 +71,7 @@ public partial class Room
                 else Ring(target,t.Copy!=""?Math.Max(36,WeaponCombat.For(t.Copy).Range):i==1?72:i==2?55:41,"d88959");
                 Stroke(x,y,(int)target.X,(int)target.Y,2,"ffb85e");
             }
-            if(visit.Chamber.Enemy=="Unwritten")Actor(i==0?"02":i==1?"08":"05",x,y);
+            if(t.Copy=="" && Bestiary.All.ContainsKey(visit.Chamber.Enemy))VeilCreature(f,i,t);
             else Knight(f,t.Aim[i],false,t.Copy!="" || i==3,t.Copy!=""?"241733":"933d54",i==0?visit.Chamber.Enemy:"Guard");
         }
     }

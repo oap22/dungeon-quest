@@ -4,16 +4,21 @@ static partial class Bestiary
 {
     static partial void River()
     {
-        Add("Briarwolf",92,64,17,(c,p)=>Wolf(c,p,Fur,Leafy,"ffd35c",true));
+        Add("Briarwolf",100,76,18,Briarwolf);
         Add("Rat",92,64,16,Rat);
         Add("Spider",92,60,16,Spider);
         Add("Snake",92,84,14,(c,p)=>Serpent(c,p,"3d2440 6b3a4c 9a5a4e cf9355 f6d58a",Brass,"d6ff7a",false));
-        Add("Rootling",84,76,14,(c,p)=>Root(c,p,false));
-        Add("Spitter",84,76,14,(c,p)=>Root(c,p,true));
-        Add("Sporecap",80,76,15,Cap);
-        Add("Slime",80,64,19,Slime);
-        Add("Bat",96,76,12,(c,p)=>Bat(c,p,"2b1932 4b2745 754058 a95f6c e29a8d","341c33 5b2c4a 8c4358 bd6864 eda184","ffd35c"));
-        Add("Beetle",92,72,18,Beetle);
+        Add("Spitter",92,80,15,Stump);
+        Add("Sporecap",96,80,26,Sleeper);
+        // The hidden courts keep the living plants.
+        Add("Thornling",84,76,14,(c,p)=>Root(c,p,false));
+        Add("Bloom",84,76,14,(c,p)=>Root(c,p,true));
+        Add("Toadstool",80,76,15,Cap);
+        Add("Slime",92,68,19,Galaxy);
+        Add("Ember Slime",80,64,19,Slime);
+        Add("Bat",96,92,8,StarEye,42);
+        Add("Beetle",88,72,14,HollowStar);
+        Add("Cave Beetle",92,72,18,Beetle);
         Add("Knight",92,84,14,(c,p)=>Guard(c,p,new(Leafy,Steel,1.12f,1),(x,y)=>{
             c.Ball(x,y,7.5f,8,Steel);
             c.Plate(Brass,2,x-1,y-9,x+3,y-9,x+4,y+7,x,y+7);
@@ -26,15 +31,21 @@ static partial class Bestiary
         },(x,y,a)=>Sword(c,x,y,a,26,Steel,5)));
         // Five drawings cover every direction once they are mirrored.
         foreach(var (name,aim) in new[]{("",0f),(" Up",-1.57f),(" High",-.79f),(" Low",.79f),(" Down",1.57f)})
-            Add("Archer"+name,88,88,12,(c,p)=>Archer(c,p,aim));
+            Add("Archer"+name,88,88,12,(c,p)=>Hunter(c,p,aim));
         Add("Miner",92,84,13,(c,p)=>Guard(c,p,new("2d2536 4a3b4b 6f5a60 9c8178 cbb196",Rust,1.08f),(x,y)=>{
-            c.Ball(x,y+1,7,7,Skin);
-            c.Ball(x+1,y+6,6.5f,5,"4a2d2f 74463a a56d49 cf9c63 f2d08c",0,Fell);
+            // The face is worn smooth. Two faint dents are left where the eyes were.
+            c.Ball(x+.5f,y+2,6.8f,7.6f,"6a4238 9a6a54 c99878 e8c4a2 fbe6cc");
+            c.Dot(x,y+3,2,1,"b58467");c.Dot(x+5,y+3,2,1,"b58467");c.Dot(x+2,y+7,3,1,"b58467");
             c.Ball(x,y-3,8.5f,6.5f,Brass,0,null,.45f);
             c.Tube(Brass,x-8,y,1.2f,x+10,y,1.2f);
-            c.Dot(x+1,y+2,3,1,"150d1c");c.Dot(x+5,y+2,2,1,"150d1c");c.Dot(x+2,y+2,1,1,"ffd35c");c.Dot(x+6,y+2,1,1,"ffd35c");
-            c.Ball(x+6,y-4,3.4f,3.4f,Bone);c.Dot(x+5,y-5,3,2,"fffbe0");
-        },null,(x,y,a)=>{
+        },(x,y)=>{
+            // A star shines in the lamp. It flares before the pick lands.
+            c.Tube(Steel,x,y,1,x,y+4,1);
+            c.Plate("0f1024 1c1c3c 2c2c5a 46467e 6a6aa4",2,x-4,y+4,x+4,y+4,x+5,y+15,x-5,y+15);
+            c.Tube(Steel,x-4,y+4,1.2f,x+4,y+4,1.2f);
+            int r=p.Wind>0?2+(int)(3*p.Wind):p.Frame%8<4?2:3;string star=p.Wind>.6f?"ffffff":"ffeb9c";
+            c.Dot(x,y+10-r,1,2*r+1,star);c.Dot(x-r,y+10,2*r+1,1,star);c.Dot(x-1,y+9,3,3,star);
+        },(x,y,a)=>{
             float u=MathF.Cos(a),v=MathF.Sin(a);
             c.Tube(Wood,x-u*6,y-v*6,1.6f,x+u*23,y+v*23,1.6f);
             float tx=x+u*21,ty=y+v*21;
@@ -43,32 +54,7 @@ static partial class Bestiary
         Add("Stonebound",100,92,19,Golem);
     }
 
-    static void Archer(Clay c,Pose p,float aim)
-    {
-        bool away=aim<-1.2f,front=aim>1.2f;
-        Guard(c,p with {Frame=p.Hit>0?12:p.Frame},new("30222c 523735 7a5440 a97a50 d9ad74",Leafy,.92f),(x,y)=>{
-            c.Ball(x-1,y,7,7.5f,Leafy);
-            if(away){c.Plate(Leafy,2,x-6,y,x+4,y,x-1,y+9);return;}
-            if(!front)c.Plate(Leafy,2,x-7,y-2,x-13,y-3+p.Step,x-7,y+6);
-            float turn=front?-2.5f:0,nod=aim*1.4f;
-            c.Ball(x+2+turn,y+1.5f+nod,4.5f,5,Night);
-            string eye=p.Wind>0?"fffbd2":"ffd35c";
-            c.Dot(x+1+turn,y+1+nod,2,1,eye);c.Dot(x+5+turn-(front?1:0),y+1+nod,2,1,eye);
-        },(x,y)=>{
-            float u=MathF.Cos(aim),v=MathF.Sin(aim),pull=p.Hit>0?-1:2+p.Wind*8;
-            // Along the shot, then across it.
-            float X(float a,float b)=>x+a*u-b*v;
-            float Y(float a,float b)=>y+a*v+b*u;
-            float bend=p.Wind*2.5f;
-            c.Tube(Wood,null,X(0-bend,-16),Y(0-bend,-16),1,X(4,-9),Y(4,-9),1.7f,X(5,0),Y(5,0),2,X(4,9),Y(4,9),1.7f,X(0-bend,16),Y(0-bend,16),1);
-            c.Line(X(-bend,-16),Y(-bend,-16),X(-pull,0),Y(-pull,0),"f1e3c0");c.Line(X(-pull,0),Y(-pull,0),X(-bend,16),Y(-bend,16),"f1e3c0");
-            if(p.Hit>0)return;
-            c.Line(X(-pull,0),Y(-pull,0),X(14-pull*.4f,0),Y(14-pull*.4f,0),"e9c58a");
-            c.Spike(Steel,X(12-pull*.4f,0),Y(12-pull*.4f,0),aim,7,4.5f);
-        },(x,y,a)=>{},aim);
-    }
-
-    static void Wolf(Clay c,Pose p,string fur,string briar,string eye,bool thorn)
+    static void Wolf(Clay c,Pose p,string fur,string briar,string eye)
     {
         float low=5*p.Wind,push=-5*p.Wind+7*p.Hit,rise=4*p.Hit,step=p.Step*4,bob=p.Breath-rise;
         void Leg(float x,float y,float foot,float up,bool hind,bool far)
@@ -93,8 +79,7 @@ static partial class Bestiary
         Leg(7+push*.6f,front,8+step+13*p.Hit,Math.Max(0,p.Lift)*2+rise,false,false);
         for(int i=0;i<5;i++){
             float x=-11+i*5+push*.13f*i,y=back-8-(i>2?i-1:0)+(i>2?low*.6f:0);
-            c.Spike(thorn?Bark:briar,x,y,-1.9f-(i%2)*.25f,i%2==0?10:7,4);
-            if(thorn && i%2==1)c.Leaf(x-1,y,-2.5f,7,briar);
+            c.Spike(briar,x,y,-1.9f-(i%2)*.25f,i%2==0?10:7,4);
         }
         c.Plate(fur,1,hx-3,hy-3,hx-6,hy-14,hx+1,hy-6);
         // Open the jaw on the leap.
