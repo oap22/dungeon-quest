@@ -1,6 +1,6 @@
 # Dungeon Quest: rules for agents
 
-Read [MISSION.md](MISSION.md) for what we are making and [VERIFY.md](VERIFY.md) for how to prove that work is good. This file says how we work. If an older spec or handoff in `docs` disagrees with this file about pushes, pull requests, merges or worktrees, this file wins.
+Read [MISSION.md](MISSION.md) for what we are making and [VERIFY.md](VERIFY.md) for how to prove that work is good. This file says how we work. If an older spec or handoff in `docs` disagrees with this file about pushes, pull requests, merges, worktrees or training, this file wins.
 
 Owen owns the design and does the playtests. Agents build, check, review and merge inside the rules below.
 

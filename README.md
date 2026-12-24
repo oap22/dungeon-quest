@@ -2,7 +2,7 @@
 
 A traveller walks into town in the rain. A stranger in the tavern promises treasure. A shopkeeper offers a rusty sword, a map, and a request to stop a mage. The traveller will see this town again, and each time something will have changed.
 
-Dungeon Quest is a solo, top-down action RPG and a reinforcement learning environment. The campaign is handcrafted. The research question is whether an agent can learn in generated adventures and finish that campaign without seeing it during training.
+Dungeon Quest is a solo, top-down action RPG with a handcrafted campaign and a cosmic horror mood. The goal is enemies that learn how you play, so no two players get the same game. The first boss that learns is still on a branch. Read the [mission](MISSION.md) for the whole idea.
 
 **Chapter One** starts at the Willowbrook title screen. [Play the chapter](docs/guide.md) through the tavern, village green and old mill to the sealed gate in Gloam Gallery. You can walk back to town. The separate combat practice scene remains available for development.
 
@@ -39,8 +39,8 @@ Explore a medieval courtyard with an Xbox controller or keyboard. Find a key, op
 
 The Training Grounds grow one mechanic at a time. The first campaign slice brings them together in a town, one surrounding region and one dungeon. The full target is seven guardians and a castle, plus optional dungeons.
 
-## Technology and research
+## Technology and training
 
-C# owns the game rules. Godot .NET presents them to the player. Python drives learning through the same actions. The training curriculum goes from isolated skills to generated mini-adventures. Structured observations and rendered frames support separate experiments.
+C# owns the game rules. Godot .NET presents them to the player. Enemies use small neural nets that run inside the same C# rules. Their C# trainer plays the enemy's own fight against simulated players. Recordings and saves of real play stay out of training.
 
-Training Grounds demonstrations may teach the model. Campaign recordings stay available for playback and debugging only. A playtest, an automated test and a held-out evaluation answer different questions.
+The project began with a research idea: an agent that learns in generated adventures and then finishes the campaign unseen. That is not the goal right now. Its rules are in the [decision record](docs/specs/2026-12-20-dungeon-quest.md). A playtest, an automated test and a held-out evaluation answer different questions.
