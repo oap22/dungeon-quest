@@ -15,7 +15,7 @@ internal sealed class SirVeyron(Visit visit):Bout(visit,"armory")
     internal float T {get;private set;}
     internal float Lasts {get;private set;}
     internal float Part=>Lasts<=0?0:Math.Clamp(T/Lasts,0,1);
-    internal override (string Name,float Part) Scene=>(State.ToString(),Part);
+    internal override (string Name,float Part) Scene=>(State is Do.Wind or Do.Swing or Do.Rest?$"{State}{Weapon}":State.ToString(),Part);
     internal float Travel {get;private set;}
     /// <summary>Counts the blows of one series.</summary>
     internal int Stroke {get;private set;}

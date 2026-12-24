@@ -107,6 +107,7 @@ public partial class Room
             clock=7;
             for(int i=0;i<60*150;i++){
                 visit.Hero.ChangeHealth(9);
+                if(film==null && !after)bout.Body.Life=Math.Max(bout.Body.Life,2);
                 var (move,aim,attack)=player.Play(visit,1f/60);
                 visit.Step(1f/60,move,false,attack:attack,aim:aim);
                 clock+=1f/60;
