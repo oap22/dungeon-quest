@@ -1,6 +1,6 @@
 using System;
 
-// The Castle of the Veil. Auren paid for every room with one of his own memories.
+// The Castle of the Veil. Every guest wears a mask.
 static partial class Bestiary
 {
     const string Velvet="1c1236 33225c 533a86 7a5cb0 ab92d8",Bonewhite="7a6a70 b0a29c dcd2c2 f6f0e0 ffffff";
@@ -56,7 +56,7 @@ static partial class Bestiary
         c.Tube(robe,Fell,lean-7,y+10,3.8f,(lean-7+hx)/2-2,(y+10+hy)/2+4,3.6f,hx,hy,2.8f);
         c.Ball(hx,hy,2,2,Bonewhite);
     }
-    // The years that Auren gave away. Only the outline is left, and the outline has gaps.
+    // Only the outline is left, and the outline has gaps.
     static void Unwritten(Clay c,Pose p)
     {
         float lean=-3*p.Wind+7*p.Hit,s=p.Step*3,y=-42+p.Breath;

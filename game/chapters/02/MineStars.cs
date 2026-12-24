@@ -1,6 +1,6 @@
 using System;
 
-// The Ashen Peaks. The mine runs through a body as big as the mountain, and these are parts of it.
+// The Ashen Peaks.
 static partial class Bestiary
 {
     const string Void="06040e 0b0818 120d24 1c1534 2a2048";
@@ -42,7 +42,7 @@ static partial class Bestiary
         }
         Orbit(true);
     }
-    // A star that died inside the body. It pulls.
+    // A dead star. It pulls.
     static void HollowStar(Clay c,Pose p)
     {
         float swell=1+.12f*p.Wind-.15f*p.Hit+p.Step*.03f,y=-25+p.Breath*1.5f,r=10.5f*swell,wide=22+4*p.Wind+7*p.Hit,tall=6.5f+p.Wind;

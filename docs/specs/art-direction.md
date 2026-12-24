@@ -29,6 +29,18 @@ Sources: [EverrootArt.cs](../../game/chapters/02/EverrootArt.cs) and sheet 17 of
 
 The Everroot's hall follows the same rules in [CrownHall.cs](../../game/chapters/02/CrownHall.cs). Eyes in the windows and walls follow the player, and they shut while his mouth is open. Veins stay close to the floor tone so amber lines stay clear. Once he is free the hall is a garden again. Walls, doors and warnings did not change.
 
+### Settled enemies · 2026-12-24
+
+Owen settled the regular enemies one by one, and those designs win over the rules above. This pass draws the 25 that already have a place in the game. Their fights did not change.
+
+- Mill road and mill: [Strawman](../../game/chapters/01/Strawman.cs), [Gloamwing](../../game/chapters/01/HuskWing.cs), [Rootling](../../game/chapters/01/Visitor.cs)
+- Weald: [Briarwolf, Sporecap, Spitter, Archer](../../game/chapters/02/WoodCopies.cs)
+- Peaks: [Slime, Hollow Star, Star Eye](../../game/chapters/02/MineStars.cs) and the Miner. The code still calls the last two stars Beetle and Bat.
+- Chapter III: [coast](../../game/chapters/03/CoastFolk.cs), [desert](../../game/chapters/03/ExpanseFolk.cs), [north](../../game/chapters/03/ReachFolk.cs)
+- Castle: [King's Guard, Binder, Unwritten, Horror](../../game/chapters/05/VeilFolk.cs)
+
+Hidden dungeons keep the older creatures under their own names. Settled enemies do not grow pink horns later in the game.
+
 ## World framing and motion review
 
 Owen chose a **640 × 360 view** on 2026-12-21. It replaces the 480 × 270 stage and the earlier 960 × 540 proposal. Characters look 25% smaller, the window shows 78% more world, and whole-number scaling fits 720p, 1080p, 1440p and 4K. Keep sprite sizes. Compare each boss body against the traveller at the same depth and make it visibly larger, even without effects or weapons. Check UI legibility separately.

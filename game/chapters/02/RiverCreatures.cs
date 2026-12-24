@@ -8,7 +8,6 @@ static partial class Bestiary
         Add("Rat",92,64,16,Rat);
         Add("Spider",92,60,16,Spider);
         Add("Snake",92,84,14,(c,p)=>Serpent(c,p,"3d2440 6b3a4c 9a5a4e cf9355 f6d58a",Brass,"d6ff7a",false));
-        Add("Rootling",84,76,11,Visitor);
         Add("Spitter",92,80,15,Stump);
         Add("Sporecap",96,80,26,Sleeper);
         // The hidden courts keep the living plants.
