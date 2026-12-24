@@ -34,6 +34,8 @@ internal sealed partial class EverrootMind
     readonly float[] habits;
     uint dice;
     internal Grudge Grudge=>grudge;
+    /// <summary>The net that guesses. The practice room and the training tool can put in another one.</summary>
+    internal Brain Brain=new Dense(Base);
     internal static int Output(Move move)=>first[(int)move.Head]+move.Pick;
     internal EverrootMind(Visit visit,RiverTrial river)
     {
@@ -45,6 +47,10 @@ internal sealed partial class EverrootMind
         dice=2166136261;
         Stir(visit.Progress.Deaths);
         foreach(var count in grudge.Lessons.Values)Stir(count);
+        if(visit.Practice is not {} practice)return;
+        if(practice.Brain!=null)Brain=practice.Brain;
+        Curiosity=practice.Guesses?1:0;
+        Asleep=!practice.Learns;
     }
     internal static void Validate(Visit.Journey journey)
     {
@@ -72,25 +78,28 @@ internal sealed partial class EverrootMind
     {
         Stir((int)(world.Hero.Feet.X*64));Stir((int)(world.Hero.Feet.Y*64));Stir((int)head);
         var seen=Look();
-        var hidden=Base.Features(seen);
         int from=first[(int)head],count=first[(int)head+1]-from;
         var weight=new float[count];
-        var guess=new float[count];
+        var open=new bool[Choices];
+        for(int i=0;i<count;i++)open[from+i]=allowed?.Invoke(i)!=false;
+        var guess=Brain.Guess(seen,open);
         int Cell(int output)=>output*2+(world.Hero.Feet.X<240?0:1);
         float sum=0,best=float.MinValue;
-        for(int i=0;i<count;i++)if(allowed?.Invoke(i)!=false)best=Math.Max(best,weight[i]=(guess[i]=Base.Value(hidden,from+i))+grudge.Shift(Cell(from+i)));
+        for(int i=0;i<count;i++)if(open[from+i])best=Math.Max(best,weight[i]=guess[from+i]+grudge.Shift(Cell(from+i)));
         bool wild=Curiosity>0 && Roll()<Curiosity;
-        for(int i=0;i<count;i++)sum+=weight[i]=allowed?.Invoke(i)==false?0:wild?1:MathF.Exp((weight[i]-best)/Heat);
+        for(int i=0;i<count;i++)sum+=weight[i]=!open[from+i]?0:wild?1:MathF.Exp((weight[i]-best)/Heat);
         float roll=Roll()*sum;
         int pick=Array.FindLastIndex(weight,w=>w>0);
         for(int i=0;i<count;i++)if((roll-=weight[i])<0){pick=i;break;}
-        return new(){Head=head,Pick=pick,Seen=seen,Expected=guess[pick],Cell=Cell(from+pick),From=world.Hero.Feet};
+        Brain.Chose(from+pick,seen);
+        return new(){Head=head,Pick=pick,Seen=seen,Expected=guess[from+pick],Cell=Cell(from+pick),From=world.Hero.Feet};
     }
     /// <summary>The attack is over. Harm is 1 for a blow, 0 for a miss, and -2 for a shot sent back, which holds the mouth open.</summary>
     internal void Result(Move move,float harm,float quick=0,bool guarded=false,bool cut=false)
     {
         if(move==null)return;
         Sink?.Invoke(move,harm);
+        Brain.Ended(new(Output(move),move.Seen,harm,quick,guarded,cut,move.From,world.Hero.Feet,move.Head==Head.Shot && move.Pick==Withhold));
         // An attack never made teaches nothing.
         if(Asleep || move.Head==Head.Shot && move.Pick==Withhold)return;
         if(!Fixed)grudge.Learn(section,move.Cell,harm-move.Expected);

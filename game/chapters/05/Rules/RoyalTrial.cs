@@ -41,6 +41,10 @@ internal sealed class RoyalTrial(Visit visit):Trial(visit)
     }
 
     internal override bool Peaceful=>Circuit || King && Phase==0;
+    // The last fight breaks pylons with a hammer, and its parts are tied to the story.
+    internal override string Needs=>King?"hammer":"sword";
+    internal override string[] Parts=>King?PracticeRoom.Thirds[..1]:base.Parts;
+    internal override void Begin(){if(King)Phase=1;}
     internal override bool Allows(Visit.Hall next)=>!King || Phase==0 || Battle.Cleared;
     internal override bool SignatureAllowed(Foe foe)=>King?Phase>0 && !Active && (Phase!=2 || Broken):!Circuit && (Species!="Castellan" || foe!=Battle.Foes[0] || Battle.Foes.Skip(1).All(f=>f.Life<=0));
     internal override bool LungeOnly(Foe foe)=>Species=="Castellan" && foe==Battle.Foes[0];

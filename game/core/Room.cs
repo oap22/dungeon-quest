@@ -59,6 +59,7 @@ public partial class Room : SatchelScreen
             return;
         }
         if(OS.GetEnvironment("QUEST_PLAYTEST") is {Length:>0} folder){OpenPlaytest(folder);return;}
+        if(OS.GetEnvironment("QUEST_PRACTICE") is {Length:>0} ring){OpenPractice(ring);return;}
         ReadSettings();
         // LastFight.command starts here. It keeps no saves.
         if(int.TryParse(OS.GetEnvironment("QUEST_DEPTH"),out int depth)){Rehearse(depth);if(rehearsal)return;}
@@ -78,6 +79,7 @@ public partial class Room : SatchelScreen
     {
         WatchDevice(e);
         var hit=Fresh(e);
+        if(practice!=null && PracticeInput(e,hit))return;
         if(hit.Empty && e is InputEventJoypadMotion{Axis:JoyAxis.TriggerLeft or JoyAxis.TriggerRight})return;
         if(titleActive){TitleInput(e);return;}
         if(waiting>0){Listen(e,hit);return;}
@@ -125,6 +127,12 @@ public partial class Room : SatchelScreen
     public override void _Process(double delta)
     {
         if(titleActive){AdvanceTitle((float)delta);Weather((float)delta);return;}
+        if(choosing){
+            clock+=(float)delta;hush=Math.Max(0,hush-(float)delta);
+            Render();DrawPractice();
+            screen.Update(frame.Image);
+            return;
+        }
         if(paused){
             AnimateMenu((float)delta);
             waiting=Math.Max(0,waiting-(float)delta);
@@ -148,14 +156,16 @@ public partial class Room : SatchelScreen
         PageDialogue();
         float hearts=visit.Hero.Hearts;
         StepPlayer(dt,move,aim);
-        WatchBout(dt,hearts);
+        WatchBout(dt,hearts);WatchPractice(dt,hearts);
         if(CloseStory())return;
         select=0;talk=false;
         clock+=dt;
         morningClock=visit.Progress.Farewell==5?morningClock+dt:0;
-        if(playtest==null && !rehearsal)Checkpoint(dt);
+        if(playtest==null && practice==null && !rehearsal)Checkpoint(dt);
         Score();Weather(dt);Knocking();
-        Render(); screen.Update(frame.Image);
+        Render();
+        if(practice!=null)DrawRival();
+        screen.Update(frame.Image);
     }
     void StepPlayer(float dt,V move,V aim)
     {
@@ -275,7 +285,7 @@ public partial class Room : SatchelScreen
         if(visit.WalkingDream)DrawWalk();
         if(visit.Unfolded)DrawParchment();
         if(paused)DrawMenu();
-        else {QuickCross();InteractionPrompt();Dialogue();}
+        else if(!choosing){QuickCross();InteractionPrompt();Dialogue();}
         if(visit.Darkness>0){
             frame.Wash(Colors.Black,visit.Darkness);
         }
