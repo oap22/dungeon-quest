@@ -43,37 +43,6 @@ internal static class ThirdGuardians
         for(int i=0;i<3;i++){g.Box(-6,-55+i*2,3,1,"241d2c");g.Box(4,-55+i*2,3,1,"241d2c");}
     }
 
-    /// <summary>The crescent axe of the court. It hangs over the shoulder until a blow comes.</summary>
-    internal static void Executioner(ThirdForm g,bool hurt,bool strike)
-    {
-        string metal=Or(hurt,Gold),cloth=Or(hurt,Rust);
-        void Axe(int a,int b,int u,int v){
-            g.Limb(a,b,u,v,2.4f,2.4f,"24141f 5b3528 8c5936 bd8450 e9bd80");
-            for(int j=-19;j<=19;j++)for(int i=-12;i<=19;i++){
-                double edge=Math.Sqrt(i*i+j*j),inner=Math.Sqrt((i+13)*(i+13)+j*j*1.1);
-                if(edge>19 || inner<13.5)continue;
-                g.Box(u+i,v+j,1,1,edge>18 || inner<14.5?"3a2030":edge>15.5?"fffbe0":edge>12?"ecb95a":j<0?"c08138":"7a4426");
-            }
-            g.Limb(u,v,u-9,v-2,4,1.5f,metal);
-        }
-        Knight(g,metal,cloth,metal);
-        if(strike){
-            g.Limb(16,-48,24,-63,5,4.5f,metal);
-            Axe(16,-46,29,-83);
-            g.Orb(24,-65,5,5,metal);g.Limb(-16,-48,-21,-32,5,4,metal);g.Orb(-21,-29,5,5,metal);
-        }else{
-            Axe(26,-8,24,-66);
-            g.Limb(17,-48,25,-35,5.5f,4.5f,metal);g.Orb(26,-32,5,5,metal);
-            g.Limb(-16,-48,-21,-32,5.5f,4.5f,metal);g.Orb(-21,-29,5,5,metal);
-        }
-        Shoulders(g,metal,cloth);
-        g.Orb(0,-61,10,11,"1a1020 33203a 523250 7a4c68 a8748a");
-        for(int i=-2;i<=2;i++)g.Box(i*5-1,-72+Math.Abs(i)*2,3,24-Math.Abs(i)*3,i%2==0?metal.Split(' ')[3]:metal.Split(' ')[2]);
-        g.Box(-9,-64,19,3,metal.Split(' ')[3]);g.Box(-9,-64,19,1,metal.Split(' ')[4]);
-        g.Box(-7,-60,15,4,"140d1c");g.Box(-6,-59,4,2,"ffb35c");g.Box(3,-59,4,2,"ffb35c");
-        g.Orb(0,-74,4,4,metal);
-    }
-
     /// <summary>A mask, a tide shield and the plates of a drowned guard.</summary>
     internal static void Sentry(ThirdForm g,bool hurt,bool shield,bool raised)
     {
@@ -91,74 +60,6 @@ internal static class ThirdGuardians
             double a=i*Math.PI/5;
             g.Orb(-14+(int)(16*Math.Cos(a)),-29+(int)(17*Math.Sin(a)),1,1,"6d4430 d8a063 ffe3a6 ffe3a6 ffffff");
         }
-    }
-
-    internal static void Eirik(ThirdForm g,bool hurt,bool parry)
-    {
-        string metal=Or(hurt,Steel),cloth=Or(hurt,"20162f 4a2847 7d3a55 a8566a dc93a0"),gold=Or(hurt,Gold);
-        void Sword(int a,int b,int u,int v){
-            g.Limb(a,b,u,v,4.2f,2.2f,"1f3150 7ba6bf b9dce6 e6f8fb ffffff");
-            g.Line(a,b,u,v,1,"7ba6bf");
-            double turn=Math.Atan2(v-b,u-a)+Math.PI/2;
-            int x=(int)(10*Math.Cos(turn)),y=(int)(10*Math.Sin(turn));
-            g.Limb(a-x,b-y,a+x,b+y,2.4f,2.4f,gold);
-        }
-        Knight(g,metal,cloth,gold);
-        for(int i=-13;i<=13;i++)g.Orb(i,-54+Math.Abs(i)/4,4,4,"33405c 8397ae c4d5dc ecf6f6 ffffff");
-        if(!parry){
-            Sword(27,-37,38,-88);
-            g.Limb(17,-48,26,-32,5.5f,4.5f,metal);g.Orb(26,-30,5,5,metal);
-        }
-        Shoulders(g,metal,gold);Helm(g,metal,gold,"a9f2ff");
-        foreach(int s in new[]{1,-1})for(int j=3;j>=0;j--)
-            g.Limb(s*9,-65+j*3,s*(25-j*3),-85+j*6,2.8f,1.2f,Or(hurt,"3a4866 91a9bd cfe2e8 f4fdff ffffff"));
-        g.Limb(-16,-48,-20,-34,5.5f,4.5f,metal);
-        g.Orb(-17,-29,17,19,metal);g.Orb(-18,-30,14,16,Or(hurt,Lapis));
-        g.Line(-18,-44,-18,-16,3,gold.Split(' ')[2]);g.Line(-30,-30,-6,-30,3,gold.Split(' ')[2]);g.Orb(-18,-30,5,5,gold);
-        if(parry){
-            // The blade lies across the shield and dares the traveller to strike.
-            Sword(20,-26,-34,-56);
-            g.Limb(17,-48,24,-30,5.5f,4.5f,metal);g.Orb(22,-27,5,5,metal);
-        }
-    }
-
-    internal static void Trident(ThirdForm g,int x)
-    {
-        g.Limb(x,0,x,-66,2.3f,2.3f,"27182a 5f3c34 936d43 c79a5c f3d28c");
-        g.Limb(x-10,-60,x+10,-60,2.6f,2.6f,Gold);
-        for(int j=-1;j<=1;j++)g.Limb(x+j*10,-60,x+j*10,-80+Math.Abs(j)*5,2.6f,1f,Gold);
-        g.Orb(x,-60,4,4,"17495a 26808b 48b3a8 9fe6c9 ffffff");
-    }
-    /// <summary>A deep sea fish in a drowned knight's mail.</summary>
-    internal static void Lancer(ThirdForm g,bool hurt,bool armed)
-    {
-        string fish=Or(hurt,Tide),brass=Or(hurt,Bronze);
-        g.Limb(6,-18,30,-9,7,2,fish);
-        for(int j=-1;j<=1;j++)g.Limb(30,-9,40,-12+j*7,2.5f,1,fish);
-        g.Limb(9,-24,11,-7,7,6,fish);g.Limb(-8,-24,-10,-6,7.5f,6.5f,fish);
-        g.Orb(13,-4,9,5,brass);g.Orb(-12,-3,10,5,brass);
-        g.Orb(0,-32,18,17,brass);
-        for(int row=0;row<4;row++)for(int i=-2;i<=2;i++)g.Orb(i*6+row%2*3-1,-38+row*6,3,3,brass);
-        g.Robe(0,-23,-11,14,17,Or(hurt,Rust),0,4);g.Plate(-15,-26,31,5,Or(hurt,Gold));
-        g.Limb(18,-38,26,-25,6,5,fish);g.Orb(27,-22,6,5,fish);
-        for(int s=1;s>=-1;s-=2)for(int j=0;j<4;j++)g.Limb(s*18,-55+j*4,s*(34-j*2),-67+j*9,2.6f,1,fish);
-        for(int j=-3;j<=3;j++)g.Limb(j*3,-67,j*5,-82+Math.Abs(j)*3,2.4f,1,fish);
-        g.Orb(0,-55,24,18,fish);
-        // The jaw is wider than the helm that once covered it.
-        g.Orb(0,-46,21,10,fish);g.Oval(0,-49,18,6,"160f22");
-        for(int i=-4;i<=4;i++){
-            int h=6-Math.Abs(i)%2*2;
-            for(int k=0;k<h;k++){int w=(h-k)/3;g.Box(i*4-w,-54+k,2*w+1,1,"f4f7dc");g.Box(i*4+2-w,-43-k,2*w+1,1,"c9d8b8");}
-        }
-        for(int s=-1;s<=1;s+=2){
-            g.Orb(s*13,-62,7,7,"0d2433 8a6a34 e8c85c ffef96 fffbe0");
-            g.Box(s*13-1,-66,3,9,"201426");g.Box(s*13-3,-65,2,2,"ffffff");
-        }
-        g.Orb(-18,-37,9,7,brass);g.Orb(19,-38,8,7,brass);
-        g.Line(0,-72,5,-88,2,"48b3a8");g.Line(5,-88,18,-85,2,"48b3a8");
-        g.Orb(20,-82,6,6,"9a7a34 e8c85c f7f6aa fffbd8 ffffff");
-        if(armed)Trident(g,-29);
-        g.Limb(-19,-37,-28,-28,6,5,fish);g.Orb(-29,-27,6,5,fish);
     }
 
     internal static void Pharaoh(ThirdForm g,string gold,string cloth,bool cracked,bool living=false)

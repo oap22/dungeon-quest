@@ -29,6 +29,8 @@ public sealed partial class Visit
         }
         Advance();
     }
+    /// <summary>A hall of the third chapter. Its minibosses have a fight of their own.</summary>
+    static Trial ThirdHall(Visit v)=>v.Chamber.Enemy switch{"Abyssal Lancer"=>new AbyssalLancer(v),"Commander Eirik"=>new CommanderEirik(v),"Golden Executioner"=>new GoldenExecutioner(v),"Nerath"=>new DeepTrial(v),_=>new ThirdTrial(v)};
     static partial void RegisterThird()
     {
         PracticeRoom.Teach("Mad Sailor","Tidebound","Eel","Siren","Mummy","Sand Wraith","Tall One","Scarab","Great Scarab","Burrower","Troll","Wisp");
@@ -55,7 +57,7 @@ public sealed partial class Visit
         country.Add("tower",new(3,"Abandoned Watchtower",West:"frostpass"));
         country.Add("caverns",new(3,"Glacial Caverns",South:"frostpass",North:"glacier"));
         country.Add("glacier",new(3,"Dragon's Ascent",South:"caverns"));
-        RegisterSite(3,"Sunken Cathedral","undertow",v=>v.Chamber.Guardian!=""?new DeepTrial(v):new ThirdTrial(v),
+        RegisterSite(3,"Sunken Cathedral","undertow",ThirdHall,
             new(0,0,"Tide Gate"),new(0,-1,"Pilgrim's Hall","Map","Tidebound"),
             new(-2,-2,"Anchor Court","Tidehook","Abyssal Lancer","Map",Gear:"trident"),new(2,-2,"Starwell","Star Chart","Eel","Map"),
             new(0,-3,"Beneath the Altar","Flood Valve","Tidebound","Tidehook|Star Chart"),
@@ -64,12 +66,12 @@ public sealed partial class Visit
             new(0,-2,"Grand Nave",Requires:"Map"),
             new(-1,-2,"Drowned Crypt","Crypt chain","Bronze Sentinel","Map"),
             new(1,-2,"Choir Balcony","Choir bridge",Requires:"Map"));
-        RegisterSite(3,"Tomb of Kings","tomb",v=>new ThirdTrial(v),
+        RegisterSite(3,"Tomb of Kings","tomb",ThirdHall,
             new(0,0,"Tomb Gate"),new(0,-1,"Caravan Ledger","Map","Sand Wraith"),
             new(-1,-1,"Hall of Mirrors","Sunmirror","Mummy","Map",Gear:"sunmirror"),new(1,-1,"Cistern","Open Cistern","Golden Executioner","Map",Gear:"crescent"),
             new(0,-2,"Royal Passage","Glyph of Seven","Tall One","Sunmirror|Open Cistern"),
             new(0,-3,"Azhar's Rest","Relic of Memory","Azhar","Glyph of Seven",Guardian:"Azhar"));
-        RegisterSite(3,"Frozen Citadel","glacier",v=>new ThirdTrial(v),
+        RegisterSite(3,"Frozen Citadel","glacier",ThirdHall,
             new(0,0,"Ice Gate"),new(0,-1,"Frozen Guardhouse","Map","Frost Guard"),
             new(-1,-1,"Broken Causeway","Frostwalker Greaves","Commander Eirik","Map",Gear:"winter"),new(1,-1,"Warm Watch","Ember Brazier","Frost Guard","Map"),
             new(0,-2,"Storm Stair","Four Braziers","Winter Knight","Frostwalker Greaves|Ember Brazier"),

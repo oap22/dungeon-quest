@@ -14,17 +14,15 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
     // Each guardian who fell before leaves less time to step away and less time to strike back.
     float Haste=>1-.07f*Tier;
     float Mercy=>1-.1f*Tier;
-    internal override bool SignatureAllowed(Foe foe)=>Horde!=null?Horde.Reachable(foe):Sentinel?ShieldGone:Duel?Open:Azhar && foe!=Battle.Foes[0] || (!Boss || Window>0);
-    bool Court=>Azhar || Executioner;
-    internal override bool LungeOnly(Foe foe)=>Horde!=null?Horde.Lunged(foe):Court && Array.IndexOf(Battle.Foes,foe) is >0 and var i && Shielded(i);
-    internal override bool Movable(Foe foe)=>Horde!=null?Horde.Movable(foe):Court?foe!=Battle.Foes[0]:!Boss && !Duel && !Sentinel;
-    internal override string Kind(Foe foe)=>Horde!=null?Horde.KindOf(foe):Court && Array.IndexOf(Battle.Foes,foe) is >0 and var i?Role(i).ToString():Species;
+    internal override bool SignatureAllowed(Foe foe)=>Horde!=null?Horde.Reachable(foe):Sentinel?ShieldGone:Azhar && foe!=Battle.Foes[0] || !Boss || Window>0;
+    internal override bool LungeOnly(Foe foe)=>Horde!=null?Horde.Lunged(foe):Azhar && Array.IndexOf(Battle.Foes,foe) is >0 and var i && Shielded(i);
+    internal override bool Movable(Foe foe)=>Horde!=null?Horde.Movable(foe):Azhar?foe!=Battle.Foes[0]:!Boss && !Sentinel;
+    internal override string Kind(Foe foe)=>Horde!=null?Horde.KindOf(foe):Azhar && Array.IndexOf(Battle.Foes,foe) is >0 and var i?Role(i).ToString():Species;
     internal override string Prompt
     {
         get{
             if(Battle.Cleared)return DevicePrompt;
             if(Sentinel)return ShieldPrompt;
-            if(Duel)return DuelPrompt;
             if(!Boss)return "";
             if(Azhar && Light<=0 && World.Has("Sunmirror")&&
                 Vector2.Distance(World.Feet,new(240,145))<42)return "Sunmirror";
@@ -36,7 +34,6 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
     {
         if(Battle.Cleared)return UseDevice();
         if(Sentinel && ShieldPrompt!=""){ShieldGone=true;return true;}
-        if(Duel)return DuelUse();
         if(Prompt=="Sunmirror"){Illuminate();return true;}
         if(Prompt=="Ember Brazier"){Lit[NearestFire(World.Feet)]=true;return true;}
         return false;
@@ -47,10 +44,9 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
         SetDevice();
         if(cleared||Species=="")return;
         if(ThirdFolk.Hall(World.Chamber.Name) is {} folk){Horde=Horde.InHall(World,1,folk);return;}
-        var f=new Foe{Enemy=new(240,105),Life=Boss?8+Tier:Species is "Abyssal Lancer" or "Golden Executioner" or "Commander Eirik" or "Winter Knight"?4:2};
-        if(Duel)BeginDuel(f);
+        var f=new Foe{Enemy=new(240,105),Life=Boss?8+Tier:Species=="Winter Knight"?4:2};
         if(Ylvara)BeginWinter(f);
-        if(Azhar || Executioner){BeginCourt(f);return;}
+        if(Azhar){BeginCourt(f);return;}
         Battle.Foes=new[]{f};
     }
     internal override void Tick(StreetRun hero,Inventory gear,float dt)
@@ -61,9 +57,8 @@ internal sealed partial class ThirdTrial(Visit visit):Trial(visit)
         foreach(var f in Battle.Foes) f.Flash=Math.Max(0,f.Flash-dt);
         var boss=Battle.Foes[0];if(boss.Life<=0){foreach(var echo in Battle.Foes)echo.Life=0;return;}
         if(Sentinel){SentinelStep(boss,dt);return;}
-        if(Duel){DuelStep(boss,dt);return;}
         if(Ylvara){WinterStep(boss);return;}
-        if(Azhar || Executioner){CourtStep(boss,dt);return;}
+        if(Azhar){CourtStep(boss,dt);return;}
         // The Winter Knight still fights the plain way.
         var delta=World.Feet-boss.Enemy;var dir=Unit(delta);
         Strike(boss);
