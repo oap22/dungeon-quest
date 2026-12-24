@@ -88,6 +88,60 @@ sealed class Outfit
         return action;
     }
 
+    /// <summary>Face the viewer with both palms up under a find. Weapon and shield are put away.</summary>
+    /// <param name="lift">0 with the hands at the chest, 1 with the arms straight.</param>
+    public Image Raise(Image[] idle, int pose, float lift)
+    {
+        const int south = 2;
+        using var body = Image.CreateEmpty(48, 54, false, Image.Format.Rgba8);
+        body.BlitRect(idle[south], new Rect2I(pose * 48, 0, 48, 54), Vector2I.Zero);
+        Dress(body, south);
+        var hanging = Rest[south];
+        for (int y = 19; y <= 32; y++) for (int x = 8; x < 41; x++)
+            {
+                // Both hands leave the hips, so clear them there.
+                var pixel = body.GetPixel(x, y);
+                var point = new Vector2(x, y);
+                if (x is >= 19 and <= 28 || pixel.A == 0 || Wool(pixel)) continue;
+                if (point.DistanceSquaredTo(hanging.Weapon) < 20 || point.DistanceSquaredTo(hanging.Shield) < 20)
+                    body.SetPixel(x, y, Colors.Transparent);
+            }
+        action.Fill(Colors.Transparent);
+        action.BlendRect(body, new Rect2I(0, 0, 48, 54), new(Margin, Top));
+        void Dot(int x, int y, string hex)
+        {
+            action.SetPixel(Margin + x, Top + y, Color.FromHtml(hex));
+        }
+        foreach (int side in new[] { -1, 1 })
+        {
+            var shoulder = new Vector2(24 + side * 6, 19);
+            var elbow = new Vector2(24 + side * 11, Mathf.Lerp(22, 13, lift));
+            var wrist = new Vector2(24 + side * Mathf.Lerp(7, 9, lift), Mathf.Lerp(18, 5, lift));
+            foreach (bool outline in new[] { true, false })
+            {
+                Limb(shoulder, elbow, false, outline);
+                Limb(elbow, wrist, true, outline);
+            }
+            HeldArt.Fist(wrist + Vector2.Up, Dot);
+        }
+        Canvas.Forget(action);
+        return action;
+        void Limb(Vector2 from, Vector2 to, bool cuff, bool outline)
+        {
+            int steps = Math.Max(1, Mathf.CeilToInt(from.DistanceTo(to))), radius = outline ? 2 : 1;
+            for (int i = 0; i <= steps; i++)
+            {
+                var at = from.Lerp(to, (float)i / steps);
+                for (int y = -radius; y <= radius; y++) for (int x = -radius; x <= radius; x++)
+                    {
+                        if (x * x + y * y > 5) continue;
+                        Dot(Mathf.RoundToInt(at.X) + x, Mathf.RoundToInt(at.Y) + y,
+                            outline ? "201724" : cuff ? x < 0 ? "c98443" : "804027" : x < 0 ? "805037" : "492935");
+                    }
+            }
+        }
+    }
+
     // Grip coordinates in a 48x54 cell, clockwise from east. Pairs are
     // anatomical right (weapon) and left (shield), never mirrored gear.
     readonly record struct Hands(Vector2 Weapon, Vector2 Shield);

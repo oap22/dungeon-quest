@@ -1,0 +1,130 @@
+using System;
+
+// What the Everroot did to the Weald: great roots along every road and the houses they broke.
+internal sealed partial class RiverPaint
+{
+    int RootBark=>relieved||dawn?0x75675a:blight?0x4a2c50:0x46303a;
+    /// <summary>A thick root lies along a curve, wide at the start and thin at the end.</summary>
+    void GreatRoot(int x0,int y0,int x1,int y1,int bend,int thick,bool thorns=true)
+    {
+        float dx=x1-x0,dy=y1-y0,far=MathF.Max(1,MathF.Sqrt(dx*dx+dy*dy));
+        int steps=(int)(far*1.5f);
+        (int X,int Y,int R) At(int i)
+        {
+            float t=i/(float)steps,hump=MathF.Sin(t*MathF.PI)*bend+MathF.Sin(t*9+x0)*thick*.35f;
+            return((int)(x0+dx*t-dy/far*hump),(int)(y0+dy*t+dx/far*hump),Math.Max(1,(int)MathF.Round(thick*(1-t*.82f))));
+        }
+        int c=RootBark;
+        for(int i=0;i<=steps;i++){var(x,y,r)=At(i);Dusk(x-r+2,y+r/2,r*2+3,r+2,.13);}
+        for(int i=0;i<=steps;i++){var(x,y,r)=At(i);Disc(x,y,r+1,r+1,Ink);}
+        for(int i=0;i<=steps;i++){
+            var(x,y,r)=At(i);
+            Disc(x,y,r,r,Shade(c,-22));
+            Disc(x-1,y-1,Math.Max(1,r-1),Math.Max(1,r-1),Shade(c,i/5%3==0?-6:4));
+        }
+        for(int i=0;i<=steps;i++){
+            var(x,y,r)=At(i);
+            // The upper left side catches the light. Rings of bark break it up.
+            if(r>1 && i%9<7)Rect(x-r/2-1,y-r+1,Math.Max(1,r/2),1,Shade(c,34));
+            if(r>3 && i%11==0)Rect(x-r/2,y,r,1,Shade(c,-40));
+        }
+        for(int i=6;thorns && i<steps-4;i+=11){
+            var(x,y,r)=At(i);
+            if(relieved||dawn){
+                // Dead wood carries moss and new flowers.
+                if(i%2==0){Disc(x,y-r,3,2,0x5f8a4a);Rect(x-1,y-r-2,2,2,new[]{0xf0d072,0xe59aa8,0xe8e6d8}[i%3]);}
+                continue;
+            }
+            int s=i%2==0?-1:1;
+            Rect(x,y+s*(r+1)-1,2,3,Ink);Rect(x,y+s*(r+2)-1,1,2,0xb08a94);
+        }
+    }
+    // Roots push out of the forest towards the road. There are more of them closer to the temple.
+    void Overgrowth(string area)
+    {
+        var (count,thick)=area switch{"mossroad"=>(7,3),"elderhollow"=>(6,3),"deepwood"=>(20,5),"grove"=>(26,7),_=>(0,0)};
+        if(relieved||dawn)count/=3;
+        for(int i=0,tries=0;i<count && tries<4000;tries++){
+            int x=20+Next(width-40),y=24+Next(height-40);
+            if(Edge(x,y) is >-20 or <-46 || Kept(area,x,y,8))continue;
+            float gx=Edge(x+7,y)-Edge(x-7,y),gy=Edge(x,y+7)-Edge(x,y-7),g=MathF.Sqrt(gx*gx+gy*gy);
+            if(g<2)continue;
+            // Lean along the road, so the tip only touches its border.
+            int side=Next(2)*2-1,run=22+Next(16)+thick*4;
+            float ux=gx/g*.75f-gy/g*side*.8f,uy=gy/g*.75f+gx/g*side*.8f;
+            int a=x+(int)(ux*run),b=y+(int)(uy*run);
+            if(Edge(a,b) is >7 or <-14 || Kept(area,a,b,4) || Edge((x+a)/2,(y+b)/2)>3)continue;
+            int w=Math.Max(2,thick-1+Next(3)),bend=(Next(2)*2-1)*(5+Next(8));
+            Stand(Math.Max(y,b)+2,()=>GreatRoot(x,y,a,b,bend,w));
+            i++;
+        }
+    }
+    /// <summary>A cottage that a root came up through. Its front wall stands at y. Side -1 breaks the left half of the roof.</summary>
+    void Ruin(int x,int y,bool mending,int side=1)
+    {
+        const int half=48;
+        Slant(x-half,y,half*2,24,34);
+        Masonry(x-half,y-9,half*2,9,0x5f5860,8);
+        Rect(x-half,y-50,half*2,42,Ink);
+        for(int i=0;i<half*2-2;i+=8)
+        {
+            // Boards are missing where the root pushed them out.
+            int a=x-half+1+i,near=Math.Abs(a+4-(x+side*20)),cut=near<16?20-near/2+Next(6):0,c=Shade(0x744a36,Next(17)-8);
+            Rect(a,y-49+cut,7,40-cut,c);Rect(a,y-49+cut,1,40-cut,Shade(c,26));Rect(a+6,y-49+cut,1,40-cut,Shade(c,-30));
+            if(cut>0)Rect(a+2,y-52+cut,2,4,c);
+        }
+        int door=x-side*8;
+        Rect(door-10,y-40,20,40,Ink);Rect(door-8,y-38,16,38,0x1c1520);
+        // The door hangs from one hinge.
+        for(int j=0;j<34;j++)Rect(door-12+j/6,y-36+j,9,1,j%9==0?0x4a2f2a:0x8a5a3e);
+        Window(x-side*34-7,y-37,15,15,mending);
+        Beam(x-half-1,y-50,5,42,0x573835);Beam(x+half-4,y-50,5,42,0x573835);
+        Shakes(x-half-8,y-56,half*2+16,7,5,0x5b4238);
+        Shakes(x-half-8,y-56,half*2+16,2,5,0x4b5842);
+        // The hole in the roof, with rafters across the dark.
+        int hx=x+side*20;
+        for(int j=-24;j<=22;j++){
+            int w=(int)(19*Math.Sqrt(Math.Max(0,1-j*j/600.0)))+(j*7%5+5)%5-2;
+            Rect(hx-w-1,y-76+j,2*w+2,1,0x3a2620);Rect(hx-w+1,y-76+j,Math.Max(0,2*w-2),1,0x15101a);
+        }
+        foreach(int a in new[]{-11,0,11}){Line(hx+a-3,y-58,hx+a+2,y-88+Math.Abs(a)/2,Ink,4);Line(hx+a-3,y-58,hx+a+2,y-88+Math.Abs(a)/2,0x7d5038,2);}
+        Masonry(x-side*30-7,y-122,14,26,0x5a505a,7);Rect(x-side*30-9,y-124,18,4,Ink);Rect(x-side*30-8,y-123,16,2,0x857a80);
+        for(int i=0;i<7;i++){int a=hx-22+Next(44),b=y+2-Next(6);Rect(a-1,b-3,9,4,Ink);Rect(a,b-2,7,2,Shade(0x6a463c,Next(30)-10));}
+        if(mending){
+            // Neighbours have stacked new boards against the wall. The root is dry and split.
+            for(int i=0;i<4;i++){Rect(hx-8+i*6,y-36+i,5,35-i,Ink);Rect(hx-7+i*6,y-35+i,3,33-i,0xc08f5c);}
+            GreatRoot(hx,y-60,hx+side*10,y-100,side*4,5);
+        }else{
+            GreatRoot(hx-side*2,y-2,hx+side*17,y-122,side*-17,11);
+            GreatRoot(hx-side*4,y-60,hx-side*34,y-98,side*9,6);
+            GreatRoot(hx,y-4,hx+side*48,y+2,side*-6,7);
+            Mushrooms(hx+side*24,y-1);
+        }
+        Fern(x-half-8,y+1,13);Fern(x+half+7,y+1,12);
+    }
+    // The temple door at the head of the Silent Grove, held in the roots of the old tree.
+    void TempleFront()
+    {
+        Rect(330,0,160,40,Ink);
+        Masonry(331,0,158,38,0x5d6f66,12);
+        Rect(331,30,158,9,Ink);Rect(332,31,156,6,0x7f8f80);Rect(332,31,156,1,0xc0cbb0);
+        Rect(362,0,96,30,0x0c0c14);
+        for(int i=0;i<4;i++){Rect(362,30+i*9,96,9,Shade(0x55645c,i*7-20));Rect(362,30+i*9,96,1,Shade(0x55645c,i*7+14));Rect(362,38+i*9,96,1,Ink);}
+        foreach(int d in new[]{-1,1}){
+            int x=410+d*63;
+            Disc(x,17,9,9,Ink);Disc(x,17,8,8,0x8fa08c);Disc(x,17,6,6,0x3c4d47);
+            int glow=relieved||dawn?0xf0d072:blight?0xc07ad0:0x7fe0b4;
+            Rect(x-1,12,2,11,glow);Rect(x-4,14,8,2,glow);Rect(x-3,18,2,2,glow);Rect(x+2,18,2,2,glow);
+            Wash(x,17,20,18,glow,.3);
+        }
+        if(relieved||dawn){Ivy(340,34,20);Ivy(470,34,24);return;}
+        foreach(int d in new[]{-1,1}){
+            GreatRoot(410+d*150,150,410+d*56,22,d*24,12);
+            GreatRoot(410+d*118,196,410+d*62,96,d*-18,9);
+            GreatRoot(410+d*96,12,410+d*30,33,d*7,7);
+            GreatRoot(410+d*190,214,410+d*122,188,d*9,8);
+            GreatRoot(410+d*170,352,410+d*104,346,d*-8,8);
+        }
+        Wash(410,16,60,30,0x7ce0b8,.25);
+    }
+}

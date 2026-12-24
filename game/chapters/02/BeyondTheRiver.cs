@@ -112,6 +112,7 @@ internal sealed partial class RiverPaint
         if(rock || mixed)Cliffs(Mask((x,y)=>Stony(x,y) && Edge(x,y)<-7+5*Noise(x,y,15) && !(y>126+7*Noise(x,3,19) && Kept(area,x+(int)(7*Noise(x,y,15)),y+(int)(6*Noise(y,x,13)),-4)) && !(area=="pass" && y>270) && !(mixed && y>418)));
         Verge(area,Stony);
         if(!rock)Woods(area,Stony);
+        Overgrowth(area);
         // Trees and rocks lay their shade towards the lower right.
         standing.Sort((a,b)=>a.Y.CompareTo(b.Y));
         raised=true;
@@ -122,7 +123,7 @@ internal sealed partial class RiverPaint
             case "elderhollow":Elderhollow();break;
             case "ironhaven":Ironhaven();break;
             case "crossroads":Bridge();break;
-            case "grove":Gate(false);break;
+            case "grove":Gate(false);TempleFront();break;
             case "mines":Gate(true);break;
         }
         Landmarks(area);
@@ -238,11 +239,11 @@ internal sealed partial class RiverPaint
     static readonly Dictionary<string,(int X,int Y,int W,int H)[]> plots=new(){
         ["elderhollow"]=new[]{(98,0,262,216),(446,0,258,218),(222,330,142,96),(14,196,86,130)},
         ["ironhaven"]=new[]{(104,34,256,186),(458,16,254,204),(222,336,142,96),(560,336,150,74)},
-        ["grove"]=new[]{(296,0,66,186),(458,0,66,186),(30,190,62,120),(728,190,64,120)},
+        ["grove"]=new[]{(296,0,66,186),(458,0,66,186),(236,196,40,140),(546,196,40,140)},
         ["mines"]=new[]{(272,0,90,186),(458,0,92,186),(24,196,72,110),(724,196,74,110)},
         ["crossroads"]=new[]{(330,404,160,120),(0,436,820,84)},
-        ["mossroad"]=new[]{(362,0,96,84),(356,446,108,74),(120,150,120,60)},
-        ["deepwood"]=new[]{(0,176,104,156),(708,176,108,152)},
+        ["mossroad"]=new[]{(338,86,146,96),(356,446,108,74),(120,150,120,60)},
+        ["deepwood"]=new[]{(0,176,104,156),(708,176,108,152),(552,112,136,100),(150,124,130,88)},
         ["pass"]=new[]{(362,8,98,74)},
         ["thorncourt"]=new[]{(362,440,96,80)},
         ["crucible"]=new[]{(560,120,130,96)}

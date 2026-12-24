@@ -1,5 +1,21 @@
 # Willowbrook · Title screen and arrival
 
+## The approved opening
+
+Owen approved this scene on 24 December 2026. It replaces the first arrival, the tavern welcome, the water clue and Oswin's loan below. The older notes stay for the title screen and the first return.
+
+1. **Already fighting.** New Game fades up in the middle of a fight. Black wet stone, rain, seven far lights, full armor. No hearts and no name. `chapters/01/Rules/FirstFight.cs` holds the rules, `chapters/01/DarkView.cs` the picture.
+2. **It learns you.** Something never seen whole puts the lights out one by one. The strike comes from the last light to go. First it strikes slowly. Then it reaches for the side you dodge to most. Then your reflection moves before you do, and one guess in four is wrong. The fight always ends after about half a minute, or sooner if you lose all health.
+3. **"Again."** The reflection stops and lowers its sword. The lights go out, the rain stops, one word, then the title over the lantern and the sword.
+4. **The famine.** Empty hands on a forest road. Tall gold wheat with nothing in it, all of it leaning up the river. The rain falls straight, so no wind can explain it. A farmer, a door that shuts, the house with the blue door, empty bowls.
+5. **"You came back."** Pip sits by the puddle. Bram takes him inside. The inn stays shut until Aldren falls.
+6. **The offer.** The hooded man stands on the green. Nobody reaches the mill road without hearing him. The road out of the village leads back over the same bridge, every time.
+7. **The sword in the mud.** Nella gives her last bread. The rusty sword and shield are by the lantern and the sign for Corben's mill. Oswin's shop is the only open door.
+
+`chapters/01/Rules/Arrival.cs` holds beats 4 to 7 and `chapters/01/RoadView.cs` draws them. After the first fight has been seen once, the action button skips to the title.
+
+**Ask in a playtest:** Can you tell where each strike comes from? Did you notice that it learned your dodge? Does the loss feel planned? Is the famine clear without a word of explanation? The walk from the title to the first creature should take less than five minutes.
+
 ## Owen's direction
 
 Combine a quiet, minimal foreground with a living view of the starting town. Show the town as it was at the saved point in the story. A player who saves elsewhere still sees the starting town.

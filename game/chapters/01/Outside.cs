@@ -78,7 +78,7 @@ public partial class Room
         PrepareLeaves("elm",new(0,0,64,80));
     }
     Canvas roadside;
-    (bool Flooded,bool Spilled) roadsideState;
+    (bool Flooded,bool Spilled,bool Hungry) roadsideState;
     // The still parts of the bridge scene in one picture.
     Canvas Roadside()
     {
@@ -121,6 +121,7 @@ public partial class Room
             for(int x=from==0?0:2;x<to-from;x+=24)parts.Add(new(x,0,4,22));
             Shadow(g,from,326,22,.36f,parts.ToArray());
         }
+        if(roadsideState.Hungry)Bowl(g,565,207);
         Lay("shade");Lay("yard");
         return g;
     }
@@ -141,7 +142,7 @@ public partial class Room
     void Outdoors(bool bridge)
     {
         if(bridge){
-            var state=(visit.Flooded,visit.Progress.Blessed && visit.Progress.Farewell>=4);
+            var state=(visit.Flooded,visit.Progress.Blessed && visit.Progress.Farewell>=4,visit.Starving);
             if(roadside==null || roadsideState!=state){
                 roadsideState=state;
                 roadside=Roadside();
@@ -150,36 +151,18 @@ public partial class Room
             Trees(false,bridge);
             // Lamps stand in front of the willows.
             Stamp("yard",100,128,new(100,128,16,58));Stamp("yard",354,128,new(354,128,16,58));
-            if(visit.Scene==Visit.Beat.Arrival && visit.Time<2.8f){
-                Box(163,Head(22),154,27,"221c2b");Box(169,Head(24),142,1,"c19558");
-                string title="Willowbrook";
-                Label(title,240-Width(title)/2,Head(31),"gold");
+            int pip=491,lift=0;
+            if(visit.PuddleJoke){
+                pip=446;
+                if(visit.Scene==Visit.Beat.Splash){
+                    float jump=Math.Clamp((visit.Time-.15f)/.6f,0,1);
+                    pip+=(int)(45*jump);
+                    lift=(int)(15*MathF.Sin(jump*MathF.PI));
+                    if(visit.Time>.72f && visit.Time<1.04f)
+                        for(int i=-4;i<=4;i++)Box(481+i*4-cx,250-cy-(int)(Math.Abs(i)*3*MathF.Sin((visit.Time-.72f)*9)),2,2,"cfecfc");
+                }
             }
-            bool part=visit.Scene==Visit.Beat.Part;
-            bool before=visit.Scene==Visit.Beat.Arrival;
-            int pip=before?446:491;
-            int lift=0;
-            if(visit.Scene==Visit.Beat.Splash){
-                float jump=Math.Clamp((visit.Time-.15f)/.6f,0,1);
-                pip=446+(int)(45*jump);
-                lift=(int)(15*MathF.Sin(jump*MathF.PI));
-                if(visit.Time>.72f && visit.Time<1.04f)
-                    for(int i=-4;i<=4;i++)Box(481+i*4-cx,250-cy-(int)(Math.Abs(i)*3*MathF.Sin((visit.Time-.72f)*9)),2,2,"cfecfc");
-            }
-            bool approach=visit.Scene==Visit.Beat.NellaApproach;
-            if(before || part || approach || visit.Scene==Visit.Beat.Greeting ||
-               visit.Scene==Visit.Beat.Splash || visit.Speaker is "Nella" or "Bram"){
-                int walk=part?(int)(visit.Time*105):0;
-                if(walk<22)Actor("02",540,211-walk,part?7:0);
-                var feet=visit.NellaFeet;
-                float distance=part?feet.X-444:580-feet.X;
-                bool walking=part?distance>0:approach && distance>0 && distance<136;
-                int step=(int)(distance*24/20)%24;
-                int row=part?3:9;
-                if(part && visit.Time<.16f)row=0;
-                if(walking)row+=1+step/12;
-                Actor("05",(int)Math.Round(feet.X),(int)Math.Round(feet.Y),row,walking?step%12:-1);
-            }
+            if(visit.Starving){HungryBridge();Overhead(true);return;}
             if(visit.Flooded){
                 lift=42;
                 int x=491-cx,y=212-cy;
@@ -214,7 +197,8 @@ public partial class Room
                     Box(x-7,y-10,14,2,"8d8a86");Box(x-7,y-4,14,2,"6b686c");Box(x-7,y-10,5,1,"d0ccbc");
                     Oval(x,y-14,7,3,"5b3a2c");Oval(x,y-14,6,2,"5fa3b4");Box(x-4,y-15,4,1,"cfeef0");
                 }
-            }else if(visit.AldrenFallen){
+            }else if(visit.PuddleJoke)Person("Bram","02",540,211);
+            else{
                 lift=(int)(16*Math.Max(0,Math.Sin(clock*4)));
                 Actor("02",453,254-(int)(13*Math.Max(0,Math.Sin(clock*4-1))));
                 for(int i=0;i<10;i++){
@@ -223,7 +207,7 @@ public partial class Room
                 }
             }
             if(visit.Feet.Y<254-lift)Hero();
-            if(!visit.Gathering)Person("Pip","08",pip,254-lift,before?9:3);
+            if(!visit.Gathering)Person("Pip","08",pip,254-lift,visit.PuddleJoke?9:3);
             if(visit.Feet.Y>=254-lift)Hero();
         }else{
             PlantArt();
@@ -246,15 +230,16 @@ public partial class Room
             void Before(int y){
                 if(!drawn && visit.Feet.Y<y){Hero();drawn=true;}
             }
+            if(visit.Starving){HungryGreen(Before);if(!drawn)Hero();Overhead(false);return;}
+            Before((int)Visit.Post.Y-7);LeaningPost((int)Visit.Post.X,(int)Visit.Post.Y);
             Before(104);Person("Farmer","15",385,104);
             if(visit.AldrenFallen){
-                Before(111);HarvestCart(326-cx,111-cy);
-                Before(120);Actor("07",307,120,3);
+                Before(134);HarvestCart(322-cx,134-cy);
+                Before(141);Actor("07",303,141,3);
             }
             if(visit.AldrenFallen && !visit.Gathering){Before(214);Actor("03",330,214,3);Actor("16",352,216,3);}
             Before(285);Well(704-cx,285-cy);
             if(visit.AldrenFallen){Before(308);HarvestCart(475-cx,308-cy);}
-            Before(314);Signpost(362-cx,314-cy,"Tavern","Drawbridge");
             Before(322);Actor("09",442,322,3);
             if(visit.AldrenFallen)Actor("06",500,322);
             if(visit.AldrenFallen && !visit.Gathering){Before(456);Actor("04",690,456,3);Actor("12",714,458,3);}
@@ -264,6 +249,11 @@ public partial class Room
             Before(592);Actor("13",261,592,3);
             if(!drawn)Hero();
         }
+        Overhead(bridge);
+    }
+    // Splashes, crowns, light and weather over everyone.
+    void Overhead(bool bridge)
+    {
         if(visit.Moving && visit.Scene==Visit.Beat.Free && !visit.Progress.Blessed){
             int x=(int)visit.Feet.X,y=(int)visit.Feet.Y;
             bool wet=bridge?Math.Abs(x-480)<44 && Math.Abs(y-253)<14:
@@ -334,13 +324,15 @@ public partial class Room
         bool roofed=false;
         Roofed(ref roofed);
         if(roofed)return;
+        // In the famine the rain comes straight down. Nothing blows the wheat over.
+        int slant=visit.Starving && visit.Map!=Visit.Place.Mill?0:1;
         for(int i=0;i<187+visit.Fallen*224;i++){
             int fall=(int)(clock*(115+i%5*17));
             int y=Down(i*193+fall-cy);
-            int x=Across(i*83-cx-fall/5);
+            int x=Across(i*83-cx-slant*fall/5);
             int length=3+i%5;
             for(int j=0;j<length;j++)
-                Drop(x-j/4,y+j,(.18f+.36f*j/length)*(i%3==0?1:.68f));
+                Drop(x-slant*j/4,y+j,(.18f+.36f*j/length)*(i%3==0?1:.68f));
         }
         void Ripple(int x,int y){
             float age=(clock*1.6f+x*.17f)%1;

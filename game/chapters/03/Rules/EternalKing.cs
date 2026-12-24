@@ -38,7 +38,7 @@ internal sealed partial class ThirdTrial
     void Illuminate()
     {
         if(Chant>0){Chant=0;Interrupted=true;}
-        Light=3.5f;Window=3.25f;
+        Light=3.5f;Window=3.25f*Mercy;
         Battle.Shot=null;
         foreach(var f in Battle.Foes.Skip(1))f.Attack=Math.Max(f.Attack,1.2f);
     }

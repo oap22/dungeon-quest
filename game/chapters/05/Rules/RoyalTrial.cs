@@ -9,6 +9,8 @@ internal sealed class RoyalTrial(Visit visit):Trial(visit)
     internal int Phase,Index;
     internal float Time,Warning;
     internal Vector2 Mark;
+    /// <summary>Time to leave a mark, and time from one mark to the next.</summary>
+    internal const float Lead=1.1f,Pace=2.2f;
     internal string Copy="";
     internal bool Broken;
     internal readonly Vector2[] Aim=new Vector2[4];
@@ -122,8 +124,8 @@ internal sealed class RoyalTrial(Visit visit):Trial(visit)
         if(Warning>0){
             Warning=Math.Max(0,Warning-dt);
             if(Warning==0 && Threat(hero.Feet))Hit(king.Enemy);
-        }else if(Time>2.55f){
-            Mark=hero.Feet;Warning=1.25f;Time=0;
+        }else if(Time>Pace){
+            Mark=hero.Feet;Warning=Lead;Time=0;
         }
     }
     internal bool Threat(Vector2 point)

@@ -163,7 +163,17 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
                 }
                 block=f.Attack is >1.22f and <2.05f || oath.Arc>0 && oath.Arc<.3f;
             }
-            if(V.Challenge is SecretTrial)block=f.Attack is >.38f and <.98f;
+            if(V.Challenge is SecretTrial secret){
+                // Step off the ring, then strike while the foe rests.
+                int k=Array.IndexOf(battle.Foes,f);
+                if(f.Attack>SecretTrial.Rested && f.Attack<=SecretTrial.Settled+.1f && Vector2.Distance(Feet,secret.Mark(k))<secret.Reach+8){
+                    var off=Feet-secret.Mark(k);
+                    goal=V.Ground(Feet+(off.Length()<2?Vector2.UnitY:Vector2.Normalize(off))*60);
+                    if(Vector2.Distance(goal,Feet)<20)goal=new(240,145);
+                    attack=false;
+                }
+                block=f.Attack is >SecretTrial.Rested and <SecretTrial.Impact+.1f;
+            }
             if(battle.Shot is {Reflected:false})block=true;
             var d=goal-Feet;
             bool reach=d.Length()<34 && attack;
@@ -220,9 +230,9 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
     void Optional(string site)
     {
         if(site!="burrow"){Walk(410,260);Walk(322,250);}
-        Use(site=="burrow"?"Waterfall cave":"Hidden entrance");
-        Need(P.Area==site,"secret entrance");
-        Walk(410,8);
+        Need(site=="burrow"?V.Target=="Waterfall cave":V.Target.StartsWith("Enter the "),"entrance prompt "+V.Target);
+        Use(V.Target);
+        Need(P.Area==site+"/0" && V.Beyond!="","secret entrance");
         Door('N');Fight();Claim();
         if(site=="armory"){
             Take('W');Take('N');Door('E');Fight();Mechanism();Take('E');Take('S');Route("WN");
@@ -235,9 +245,7 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         }
         Door('N');Fight();capture(V,site);Claim();
         Route("SSSS");
-        Need(P.Area==site,"return to entrance");
-        Use(V.Target);
-        Need(P.Area!=site,"return home");
+        Need(!P.Area.StartsWith(site),"return home");
         V=Visit.Resume(V.Save());
     }
     internal void Postgame(Func<Visit,Visit> leaveMemory=null)
@@ -263,7 +271,7 @@ internal sealed class EndingProof(Visit start,Action<Visit,string> capture)
         Route("SWWNNNWNNN");Optional("crystalabyss");Route("SSSESSS");
         Walk(410,260);Walk(502,205);Use("Northern Passage");Route("NN");Optional("armory");
         Route("SSSSS");Walk(639,350);Walk(704,310);Use("Well");
-        Need(P.AdventurerCloak && P.Blessed && P.Victories.Length==7,"seven secrets");
+        Need(P.AdventurerCloak && P.Blessed && P.Victories.Length==7 && V.Hero.MaxHearts==10,"seven secrets");
         V=Visit.Resume(V.Save());
     }
 }

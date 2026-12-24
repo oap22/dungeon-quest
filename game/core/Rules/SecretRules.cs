@@ -44,8 +44,9 @@ public sealed partial class Visit
         if(AtSecret(door)){
             if(SecretReady(door))target=door=="burrow"?"Waterfall cave":"Hidden entrance";
             else if(door!="burrow")target=Sealed;
+            if(target=="Hidden entrance")target="Enter the "+sites[door].Name.Replace("The ","");
         }
-        if(Map==Place.Country && Progress.Area==door && Feet.Y<52)target="Return to " + SecretHomes[door];
+        if(Map==Place.Country && Progress.Area==door && Feet.Y<52)target="To "+(SecretHomes[door]=="green"?"Willowbrook":country[SecretHomes[door]].Name);
     }
     partial void SecretUse(ref bool handled)
     {
@@ -64,7 +65,7 @@ public sealed partial class Visit
         string destination=door;
         if(Map==Place.Country && Progress.Area==door && Feet.Y<52){
             var home=SecretHomes[door];
-            if(home=="green")Transfer(Place.Green,new(530,535),"n");else ToDistrict(home,District.Center,"s");
+            if(home=="green")Transfer(Place.Green,new(530,535),"n");else ToDistrict(home,Stair+new Vector2(0,34),"s");
             handled=true;return;
         }
         if(Progress.Area==door)return;
@@ -75,7 +76,7 @@ public sealed partial class Visit
             Progress.Asked.Add(door);
             Advance();handled=true;return;
         }
-        ToDistrict(destination,new(410,36),"n");handled=true;
+        ToDistrict(destination+"/0",new(240,Arena.Bottom-28),"n");handled=true;
     }
     bool AtSecret(string door)=>door=="burrow"?Map==Place.Green && Vector2.Distance(Feet,new(530,535))<58:
         Map==Place.Country && Progress.Area==SecretHomes[door] && Vector2.Distance(Feet,Stair)<44;
@@ -149,7 +150,7 @@ public sealed partial class Visit
     partial void SecretLoss(ref bool handled)
     {
         if(Progress.Area!="armory/7")return;
-        Hero.ChangeHealth(StreetRun.MaxHearts);
+        Hero.ChangeHealth(Hero.MaxHearts);
         Progress.Health=Hero.Hearts;
         ToDistrict("armory/0",new(240,205),"n");
         handled=true;

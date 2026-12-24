@@ -27,6 +27,7 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         for(int i=0;i<650 && !Game.Locked;i++){
             var d=new Vector2(x,y)-Feet;
             if(d.Length()<1.1f)return;
+            if(Threat() is Wild)Clash();
             Tick(Game.Steer(Feet,new(x,y)));
             if(Game.Chamber==null && !Game.Locked){
                 if(Math.Abs(Feet.Y-99)<1)View("north");
@@ -36,6 +37,34 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         }
         Check(Game.Locked,"walk to "+x+","+y);
         Finish();
+    }
+    // A pack on the road stops the walk until it is beaten.
+    Wild Threat()=>(Game.Band as WealdBand)?.Wilds.Pack.Where(w=>w.Body.Life>0 && Vector2.Distance(w.Body.Enemy,Feet)<130)
+        .MinBy(w=>Vector2.Distance(w.Body.Enemy,Feet));
+    void Clash()
+    {
+        string area=P.Area;
+        var wilds=((WealdBand)Game.Band).Wilds;
+        View("pack");
+        for(int i=0;i<5400 && Game.Band!=null;i++){
+            Check(P.Area==area && !Game.Locked,"road fight");
+            var foe=wilds.Pack.Where(w=>w.Body.Life>0).MinBy(w=>Vector2.Distance(w.Body.Enemy,Feet));
+            var gap=foe.Body.Enemy-Feet;
+            var dust=wilds.Clouds.Find(c=>Vector2.Distance(c.At,Feet)<c.Radius+8);
+            Vector2 way=Wilds.Unit(gap);
+            bool hit=!foe.Buried && gap.Length()<34;
+            // Step out of the dust and off the breaking ground. Raise the shield at a jump.
+            if(dust!=null)way=Wilds.Unit(Feet-dust.At);
+            else if(foe.Buried && foe.Warning)way=-way;
+            else if(gap.Length()<24 && !foe.Buried)way=Vector2.Zero;
+            bool block=foe.Kind=="Briarwolf" && foe.Body.Attack is >1.15f and <1.9f;
+            if(hit && !block && Game.Hero.SwingTime==0)Tick(attack:true,aim:gap);
+            else Tick(way,guard:block,aim:gap);
+            View(foe.Buried?"tunnel":foe.Warning?"tell":foe.Striking?"strike":"pack");
+            if(wilds.Clouds.Count>0)View("dust");
+        }
+        Check(Game.Band==null && P.SafeRoads.Contains(area),"road is clear");
+        View("calm");
     }
     // Observe the existing route without adding steps or changing the save.
     readonly System.Collections.Generic.HashSet<string> seen=new();
@@ -75,6 +104,16 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         string item=Game.Chamber.Object;
         // The object is solid, and its interact radius reaches past its edge.
         var stand=Game.Reach;
+        while(Game.Challenge is RiverTrial river && river.Maze(Feet) is Vector2 thorn){
+            int burnt=Game.Burnt;
+            Walk(thorn.X,thorn.Y);
+            Check(Game.Target=="Burn the brambles","bramble prompt");
+            View("bramble");
+            Tick(talk:true);
+            Check(Game.Burnt==burnt+1,"bramble burns");
+            for(int i=0;i<20;i++)Tick();
+            View("burning");
+        }
         Walk(stand.X,stand.Y);
         Check(Game.Ground(Game.Spot)!=Game.Spot,"solid "+item);
         Check(Game.Target!="","no prompt at "+item);
@@ -115,6 +154,39 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         Check(gear.Equip(Array.IndexOf(gear.Slots,item)),"equip "+item);
         if(!Inventory.TwoHanded(item) && gear.Item(21)=="")Check(gear.Equip(Array.IndexOf(gear.Slots,P.Traded?"shield":"rusty-shield")),"raise shield");
     }
+    /// <summary>One frame against the Everroot by a player who reads every warning.</summary>
+    internal static void FaceEverroot(Visit v,RiverTrial t)
+    {
+        var battle=v.Hero.Fight;
+        var tree=battle.Foes[0];
+        Vector2 feet=v.Feet,goal=new(t.SafeX,104),aim=tree.Enemy-feet;
+        bool strike=false,guard=battle.Shot is {Reflected:false};
+        if(guard)aim=-battle.Shot.Direction;
+        // A rootling draws back before it jumps in a straight line. Step out of the line.
+        var root=battle.Foes[1];
+        var from=feet-root.Enemy;
+        var line=t.Aim(1);
+        float side=line.X*from.Y-line.Y*from.X;
+        bool jump=root.Life>0 && root.Attack>1.15f && from.Length()<115 && Vector2.Dot(from,line)>-10 && Math.Abs(side)<30;
+        bool seized=t.Grab>RiverTrial.GraspRise && Vector2.Distance(feet,t.Grasp)<RiverTrial.GraspReach+4;
+        if(seized || jump)guard=false;
+        if(t.Clock<t.Warning+.03f){}
+        else if(seized)
+            goal=v.Ground(t.Grasp+new Vector2(t.Grasp.X<240?40:-40,8));
+        else if(jump)goal=v.Ground(feet+new Vector2(-line.Y,line.X)*(side<0?-30:30));
+        else{
+            var add=battle.Foes.Skip(1).Where(f=>f.Life>0).OrderBy(f=>Vector2.Distance(f.Enemy,feet)).FirstOrDefault();
+            var foe=t.Opening>0 && (add==null || Vector2.Distance(add.Enemy,feet)>34)?tree:add;
+            if(foe!=null){goal=foe.Enemy;strike=Vector2.Distance(goal,feet)<34;}
+        }
+        // Come out from behind the trunk first.
+        if(!strike && feet.Y<92 && Math.Abs(feet.X-240)<27 && ((goal.X-240)*(feet.X-240)<=0 || goal.Y>feet.Y+8))
+            goal=feet+new Vector2(goal.X<240?-40:40,feet.Y<77?-4:12);
+        var way=goal-feet;
+        if(guard)v.Step(1f/60,default,false,guard:true,aim:aim);
+        else if(strike && v.Hero.SwingTime<=0)v.Step(1f/60,way*.001f,false,attack:true,aim:way);
+        else v.Step(1f/60,way.Length()>(strike?25:3)?Vector2.Normalize(way):default,false,aim:aim);
+    }
     void Win()
     {
         string area=P.Area;
@@ -136,22 +208,24 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
                 if(trial.Clock<trial.Warning+.1f && trial.Clock>.55f){
                     goal=new Vector2(trial.Mark.X<240?trial.Mark.X+65:trial.Mark.X-65,trial.Mark.Y<145?87:210);
                 }
-            }else if(trial.Roots){
-                if(trial.Clock<trial.Warning+.06f){
-                    goal=new(trial.SafeX,100);
-                    hit=false;
-                }else if(trial.Opening>0)goal=battle.Foes[0].Enemy;
-                use=Game.Target=="Ember Lantern";
-                block=battle.Shot is {Reflected:false} || trial.Late && trial.Clock>trial.Warning+.8f && trial.Clock<trial.Warning+1.48f;
-                if(trial.Opening>0)foe=battle.Foes[0];
             }else{
-                use=Game.Target=="Ember Lantern";
+                use=Game.Target is "Ember Lantern" or "Burn the brambles";
                 block=Game.Gear.Item(21)!="" && foe.Attack is >1.15f and <1.94f || battle.Shot is {Reflected:false};
+                if(trial.Pack is {} pack){
+                    var wild=pack.Pack[Array.IndexOf(battle.Foes,foe)];
+                    var dust=pack.Clouds.Find(c=>Vector2.Distance(c.At,Feet)<c.Radius+8);
+                    hit=!wild.Buried;
+                    if(wild.Buried && !wild.Warning && Vector2.Distance(foe.Enemy,Feet)<30)goal=Feet;
+                    if(dust!=null){goal=Game.Ground(Feet+Wilds.Unit(Feet-dust.At)*40);hit=false;}
+                    else if(wild.Buried && wild.Warning && Vector2.Distance(foe.Enemy,Feet)<34){goal=Game.Ground(Feet+Wilds.Unit(Feet-foe.Enemy)*40);hit=false;}
+                    else if(trial.Maze(Feet) is Vector2 way && !Game.ClearWay(Feet,foe.Enemy)){goal=way;hit=false;}
+                }
             }
             var delta=goal-Feet;
             bool reach=hit && delta.Length()<34;
             var move=delta.Length()> (hit?25:4)?Game.Steer(Feet,goal):Vector2.Zero;
-            if(reach && Game.Hero.SwingTime==0 && !block){
+            if(trial.Roots)FaceEverroot(Game,trial);
+            else if(reach && Game.Hero.SwingTime==0 && !block){
                 Tick(guard:true,aim:delta);
                 if(Game.Gear.Item(21)=="")Tick(Vector2.Normalize(delta));
                 Tick(attack:true);
@@ -161,6 +235,8 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
                 if(trial.Opening>0)View("opening");
                 if(i%15==0 && trial.Cycle==0)View("cycle-"+i);
                 if(trial.Cycle==1)View("repeat");
+                if(trial.Grasping)View(trial.Grab>RiverTrial.GraspRise?"grasp-tell":"grasp");
+                if(trial.Phase>0 && trial.Clock>trial.Warning*.7f)View("part-"+(trial.Phase+1)+"-burst-"+(trial.Wave+1));
             }else if(trial.Recharge is >5 and <5.6f)View("lantern");
             else if(foe.Attack>1.65f)View("tell");
             else if(foe.Attack>1.1f)View("strike");
@@ -174,11 +250,16 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
 
     void Rest()
     {
-        Walk(410,260);Walk(346,219);
+        var gate=Visit.InnGate(P.Area);
+        Walk(410,260);Walk(gate.X,gate.Y);
         View("inn");
         Check(Game.Target=="Inn","inn sign");
         int day=P.Day;
         string area=P.Area;
+        // Walking into the door asks. The first answer goes to bed.
+        for(int i=0;i<30 && Game.Line=="";i++)Tick(-Vector2.UnitY);
+        Check(Game.Speaker=="Innkeeper","inn door opens");
+        capture(Game,area+"-innkeeper");
         Tick(talk:true);
         Check(Game.Scene==Visit.Beat.Sleep,"rest");
         for(int i=0;i<100;i++)Tick();
@@ -186,7 +267,7 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         capture(Game,area+"-day-card");
         Finish();
         Check(P.Day==day+1 && P.Area==area && Game.Current.Open(Feet) && Game.Target=="","outside the inn door");
-        Check(Game.Hero.Hearts==StreetRun.MaxHearts,"inn healing");
+        Check(Game.Hero.Hearts==Game.Hero.MaxHearts,"inn healing");
     }
     void Scout()
     {
@@ -198,14 +279,74 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
     void Grove()
     {
         Equip("rusty-sword");
-        Route("NN");Claim();
+        Door('N');Door('E');Win();Hoard();Door('W');
+        Door('N');Claim();
         Door('N');Claim();Hoard();
         Door('W');Win();Claim();
-        Door('W');Win();Claim();
-        Route("EEE");Win();Claim();
+        Door('W');Win();
+        Wall("grove/11",new(2,145),"Three old marks");Door('W');Claim();
+        Check(Game.Gear.Slots.Contains("briar"),"secret weapon");
+        Equip("briar");
+        for(int swing=0;swing<2;swing++){
+            Tick(attack:true,guard:true,aim:Vector2.UnitX);
+            for(int i=0;i<(swing==0?40:9);i++)Tick();
+        }
+        Check(Game.Hero.Fight.Thorns.Count==1,"thorn in the hall");
+        View("thorn");
+        for(int i=0;i<60;i++)Tick();
+        Equip("rusty-sword");
+        Door('E');Door('N');Win();Claim();
+        Route("SEEE");Win();Claim();
+        Door('N');Win();
         Door('E');Win();Claim();
-        Route("WWN");Win();Claim();
-        Route("SSSSSSS");
+        Wall("grove/13",new(240,250));Door('S');Hoard();
+        Route("NWSW");
+        Door('N');Win();Stones();
+        Equip("briar");
+        Door('N');Win();Claim();
+        Equip("rusty-sword");
+        // The light where the relic lay leads straight out.
+        Walk(Game.Reach.X,Game.Reach.Y);
+        View("way-out");
+        Check(Game.Target=="Step into the light","way out");
+        Tick(talk:true);Finish();
+        Check(P.Area=="grove","back on the road");
+        Route("SS");
+    }
+    /// <summary>The last door opens only after the four stones wake in the right order.</summary>
+    void Stones()
+    {
+        var trial=(RiverTrial)Game.Challenge;
+        void Tread(int stone){
+            // From the middle of the floor, no path crosses another stone.
+            Walk(240,157);Walk(RiverTrial.Stones[stone].At.X,RiverTrial.Stones[stone].At.Y);
+        }
+        Check(!Game.PassageOpen("grove/8") && Game.Goal.Note.Contains("Four carved stones"),"last door waits for the stones");
+        Check(Game.WealdNotes().Any(note=>note.Contains("Seed, root, leaf, flower")),"journal keeps the clue");
+        Tread(0);Check(trial.Woken==1,"seed wakes");
+        Tread(3);Check(trial.Woken==0 && trial.Sour>0,"a wrong stone puts them to sleep");
+        View("stones-wrong");
+        for(int i=0;i<4;i++){Tread(i);Check(trial.Woken==i+1,"stone "+i);if(i==2)View("stones");}
+        Check(Game.PassageOpen("grove/8") && Game.Goal.Note.Contains("awake"),"the last door opens");
+        for(int i=0;i<30;i++)Tick();
+        View("stones-done");
+        Walk(240,157);
+    }
+    /// <summary>A hidden room cannot be entered or seen on the chart before its wall burns.</summary>
+    void Wall(string room,Vector2 stand,string prompt="Burn the dry roots")
+    {
+        Check(!Game.PassageOpen(room) && Game.Chart().Rooms.All(r=>!r.Secret || r.Visited),"secret is out: "+room);
+        // The weapon room gives nothing away from a few steps off.
+        if(prompt!="Burn the dry roots"){Walk(40,145);Check(Game.Target=="","the deep secret shows too early");}
+        Walk(stand.X,stand.Y);
+        View("dry-wall");
+        Check(Game.Target==prompt,"dry wall prompt "+Game.Target);
+        Tick(talk:true);
+        for(int i=0;i<25;i++)Tick();
+        View("wall-burns");
+        Check(Game.PassageOpen(room),"wall stays shut "+room);
+        for(int i=0;i<80;i++)Tick();
+        Game=Visit.Resume(Game.Save());
     }
     void Foundry()
     {
@@ -292,6 +433,7 @@ internal sealed class PeerProof(Visit initial,Action<Visit,string> capture)
         }
         Check(P.Victories.SequenceEqual(westFirst?new[]{"Aldren","Sylvaran","Varkun"}:new[]{"Aldren","Varkun","Sylvaran"}),"order");
         Check(P.Taken.Contains("grove:Relic of Growth") && P.Taken.Contains("mines:Relic of Flame"),"relics");
+        Check(Game.Hero.MaxHearts==6,"three life blessings");
         ReturnHome();
         if(!westFirst)Trade();
     }

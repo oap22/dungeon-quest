@@ -108,15 +108,8 @@ internal sealed partial class RiverPaint
     {
         switch(area){
             case "mossroad":
-                // Ruined arch at the end of the old north lane, and a wall under moss.
-                Dusk(376,62,70,18,.25);
-                Pillar(372,74,16,58,0x6a766c);Pillar(432,74,16,40,0x6a766c,true);
-                Rect(366,8,44,11,Ink);Rect(367,9,42,9,0x6a766c);Rect(367,9,42,2,0x97a28e);Rect(396,18,12,4,0x4c5852);
-                foreach(var (x,y,r) in new[]{(410,64,9),(420,70,6),(398,72,5)})Boulder(x,y,r);
-                Ivy(370,18,34);Ivy(404,18,14);
-                // The vault fell in, so the old lane ends here.
-                foreach(var (x,y,r) in new[]{(398,44,12),(420,46,13),(440,56,10),(394,60,13),(414,64,15),(430,70,10),(396,74,9),(412,76,7)})Rock(x,y,r,0x6a766c);
-                Ivy(406,44,12);Mushrooms(384,78);
+                // The forest took the old north lane and the house that stood there.
+                Ruin(410,182,relieved);
                 foreach(var (x,w,h) in new[]{(124,40,22),(166,32,14),(200,34,26)}){Slant(x,208,w,6,12);Masonry(x,208-h,w,h,0x626e66,9);for(int i=0;i<w/6;i++){int a=x+Next(w-4);Disc(a,208-h,5,2,0x47694a);Rect(a-3,206-h,5,1,0x86a562);}}
                 Fern(120,212,13);Fern(238,212,14);Mushrooms(184,212);
                 Pond(410,486,44,21);Fallen(372,462,58);Fern(452,470,16);Fern(364,478,14);
@@ -124,11 +117,13 @@ internal sealed partial class RiverPaint
                 break;
             case "deepwood":
                 // The hollow giant in the west and a cold camp in the east.
+                Ruin(620,212,relieved);Ruin(214,212,relieved,-1);
                 Elder(56,308);Tent(772,240);Fire(748,268);Fallen(748,310,46);Crate(728,226,14,10,0x7d5a44);
                 Mushrooms(98,302);Mushrooms(20,314);Fern(104,214,17);
                 break;
             case "grove":
-                foreach(var (x,y,h) in new[]{(48,226,40),(76,262,46),(46,300,38),(774,226,42),(742,262,44),(776,302,38)})Runes(x,y,19,h);
+                // Six stones stand around the last crossing. All of them face the temple.
+                foreach(var (x,y,h) in new[]{(262,222,40),(254,270,46),(262,322,38),(558,222,42),(566,270,44),(558,322,38)})Runes(x,y,19,h);
                 foreach(int x in new[]{316,504}){Mushrooms(x,196);Fern(x-20,190,16);Fern(x+22,190,16);}
                 Wash(410,120,60,80,0x7ce0b8,.14);
                 break;

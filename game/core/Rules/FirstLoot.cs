@@ -60,7 +60,7 @@ public sealed partial class Visit
         foreach(var (id,p) in Progress.Prizes){
             if(p.Room!=LootRoom || Vector2.Distance(Hero.Feet,new(p.X,p.Y))>21)continue;
             if(p.Gold){Progress.GoldTaken.Add(id);GainGold(1);}
-            else if(Hero.Hearts<StreetRun.MaxHearts)GainHeart();
+            else if(Hero.Hearts<Hero.MaxHearts)GainHeart();
             else continue;
             Progress.Prizes.Remove(id);
         }

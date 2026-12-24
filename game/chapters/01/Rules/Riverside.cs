@@ -110,10 +110,12 @@ public sealed partial class Visit
             Progress.Deaths++;
             LoseDrops();
             Progress.BankClears=0;
-            Hero.ChangeHealth(StreetRun.MaxHearts);
+            Hero.ChangeHealth(Hero.MaxHearts);
             Progress.Health=Hero.Hearts;
             Revival=4.5f;
-            Transfer(Place.Inn,new(240,312),"n");
+            // The inn is shut in the famine. The traveller wakes by the lantern where the sword was.
+            if(Starving)Transfer(Place.Green,new(387,122),"n");
+            else Transfer(Place.Inn,new(240,312),"n");
         }else if(Feet.Y<2)Transfer(Place.Mill,new(297,227),"n");
         else if(Feet.Y>RiverLength-2)Transfer(Place.Green,new(387,64),"s");
     }

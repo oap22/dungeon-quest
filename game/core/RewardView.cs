@@ -10,8 +10,9 @@ public partial class Room
         int lines=0,row=0;
         foreach(var gift in visit.Rewards){
             float t=gift.Age/gift.Seconds,fade=Math.Clamp((1-t)*4,0,1);
-            string[] ink=gift.Kind switch{"coin"=>new[]{"fff3b8","ffd25e","c98a2c"},"heart"=>new[]{"ffd0c8","fd5a55","a52342"},_=>new[]{"f2fbff","9fd6f0","4f86b0"}};
-            string edge=gift.Kind=="coin"?"6b3d14":gift.Kind=="heart"?"4a1026":"1c3350";
+            bool life=gift.Kind.StartsWith("life-");
+            string[] ink=life?new[]{"fff6d0","ffb06a","d8485a"}:gift.Kind switch{"coin"=>new[]{"fff3b8","ffd25e","c98a2c"},"heart"=>new[]{"ffd0c8","fd5a55","a52342"},_=>new[]{"f2fbff","9fd6f0","4f86b0"}};
+            string edge=gift.Kind=="coin"?"6b3d14":gift.Kind=="heart" || life?"4a1026":"1c3350";
             // Two passes: a dark edge keeps the light readable on grass and sand.
             for(int pass=0;pass<2;pass++)for(int arm=0;arm<3;arm++)for(int k=19;k>=0;k--){
                 float turn=gift.Age*7+arm*MathF.Tau/3-k*.085f+row*.6f;
@@ -52,8 +53,8 @@ public partial class Room
                     Label(effect,left+32,high+17);
                 }
                 // The first find is raised in both hands.
-                if(lines==0 && fade>.35f){
-                    int hold=y-52-lift/2;
+                if(lines==0 && gift.Raised){
+                    int hold=y-44-lift;
                     frame.Glow(x,hold,24,20,Canvas.Ink("fff0b8"),.4f);
                     ItemIcons.Draw(frame,gift.Kind,x,hold);
                 }

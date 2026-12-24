@@ -79,6 +79,8 @@ The numbered decisions capture Owen’s accepted choices. Q numbers refer to the
 
 15. The traveller grows through exploration and accomplishments, without XP levels or attribute points. Permanent upgrades include extra hearts that raise maximum health. Attire and weapons can benefit the wearer, and the player can choose a personal buff. Keep the number of choices small. (Q15)
 
+    Owen chose the source of the extra hearts on 2026-12-23. Each of the seven guardians gives one Life Blessing, from three hearts to ten. Hidden dungeon bosses give none. Boss blows grow with the victories before the fight: 1, 1.5, 1.5, 2, 2, 2.5, 3 and 3.5 hearts, so three or four unblocked big blows always defeat a full traveller. Minibosses and regular enemies keep their damage. Later guardians also leave less time to dodge and to strike back.
+
 16. Equip at most one weapon, one complete outfit and one personal buff at a time. Permanent upgrades remain active independently. Utility items are separate. A one-handed weapon leaves the other hand available for a shield. A two-handed weapon occupies both hands. Two weapons cannot be equipped together. (Q16)
 
     Verify that the traveller can use the starting sword alone, pair a one-handed weapon with a shield, or wield a two-handed weapon alone. Reject dual wielding and prevent shield benefits while wielding a two-handed weapon.
@@ -205,3 +207,16 @@ The numbered decisions capture Owen’s accepted choices. Q numbers refer to the
 - Which enemy families, regions and guardian themes will ship? Earlier example names are provisional.
 - How should we tune the tap threshold, collision footprint, stick dead zone and camera after Owen plays?
 - Which runtime versions, Python bridge, replay format and save compatibility policy should we adopt?
+
+## How we design dungeons (Owen, 2026-12-21)
+
+Owen prefers the rebuilt Elder Sanctum and wants its way of working as the default for every dungeon.
+
+1. Draw the dungeon on the shared whiteboard first ("Dungeon Quest dungeon maps"). Owen edits it there. Write code only for a map he has seen.
+2. Do not mirror the sides. Each wing has its own rooms, doors and length.
+3. Show the goal early. A great door in the middle opens after one task in each wing.
+4. Give each room its own shape and one clear task.
+5. Hide rooms. An easy one has a visible sign and a clue inside the dungeon. The best one holds a weapon and is a big secret: a very small sign, and a hint from a townsperson.
+6. Let the player leave straight from the boss room.
+7. Earn the way in. A small quest in the open world, with its own boss, gives the key to the dungeon. (Owen, 2026-12-23)
+8. Give no direction signs and no hint bar. People, the journal and the place itself show the way. (Owen, 2026-12-23)

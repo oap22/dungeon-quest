@@ -39,7 +39,7 @@ public sealed partial class Visit
     // A save may stand where something solid stands now. Step to the nearest free ground.
     static Vector2 Clear(District place,Vector2 p)
     {
-        if(!place.Road(p) || place.Open(p))return p;
+        if(place.Open(p) || !place.Road(p) && !place.Overgrown(p))return p;
         for(int r=2;r<240;r+=2)for(int i=0;i<16;i++){
             float a=i*MathF.PI/8;
             var next=p+new Vector2(MathF.Sin(a),MathF.Cos(a))*r;

@@ -18,9 +18,12 @@ public sealed partial class Visit
         public HashSet<string> Hoards {get;set;}=new();
         /// <summary>Hall foes beaten so far. It drives the heart roll, so a reload changes nothing.</summary>
         public int Falls {get;set;}
+        /// <summary>The chosen relic. Empty means the newest one.</summary>
+        public string Boon {get;set;}="";
     }
     internal const int HoardGold=3,MostFoes=10;
-    static readonly Dictionary<string,Vector2> hoards=new(){["grove/3"]=new(372,108),["mines/2"]=new(372,108)};
+    static readonly Dictionary<string,Vector2> hoards=new(){["grove/3"]=new(372,108),["mines/2"]=new(372,108),
+        ["grove/9"]=new(420,120),["grove/13"]=new(240,112)};
     internal Vector2? HoardAt=>Chamber!=null && hoards.TryGetValue(Progress.Area,out var at)?at:null;
     internal bool HoardOpen=>Progress.Hoards.Contains(Progress.Area);
     internal bool AtHoard=>HoardAt is Vector2 at && !HoardOpen && Hero.Fight.Cleared && Vector2.Distance(Feet,at)<38;
@@ -32,10 +35,30 @@ public sealed partial class Visit
         Progress.Health=Hero.Hearts;
     }
 
-    internal bool Growth=>Progress.Taken.Contains("grove:Relic of Growth");
-    internal bool Flame=>Progress.Taken.Contains("mines:Relic of Flame");
+    internal bool Growth=>Boon=="Relic of Growth";
+    internal bool Flame=>Boon=="Relic of Flame";
+    internal bool SpringBoon=>Boon=="Relic of Spring";
+    /// <summary>Relics with a power. Only one works at a time.</summary>
+    internal string[] Boons()
+    {
+        var owned=new List<string>();
+        if(Progress.Spring)owned.Add("Relic of Spring");
+        if(Progress.Taken.Contains("grove:Relic of Growth"))owned.Add("Relic of Growth");
+        if(Progress.Taken.Contains("mines:Relic of Flame"))owned.Add("Relic of Flame");
+        return owned.ToArray();
+    }
+    /// <summary>The relic in use: the one the traveller chose, or else the newest.</summary>
+    internal string Boon=>Boons() is var owned && Array.IndexOf(owned,Progress.Boon)>=0?Progress.Boon:owned.LastOrDefault()??"";
+    internal bool Choose(string relic)
+    {
+        if(Array.IndexOf(Boons(),relic)<0)return false;
+        Progress.Boon=relic;
+        if(Chamber!=null && Hero.Fight!=null)Hero.Fight.ShotHearts=ShotCost;
+        return true;
+    }
+    float ShotCost=>(Flame && Chamber.Enemy!="Archer"?.5f:1)*(MajorFight?BlowCost(Rank):1);
     /// <summary>Chance in 100 that a fallen foe drops a heart.</summary>
-    internal int HeartOdds=>(Hero.Hearts<=1?75:34)+(Growth?25:0);
+    internal int HeartOdds=>(Hero.Low?75:34)+(Growth?25:0);
     /// <summary>Two foes in five carry one coin. The id decides, so nothing is gained by entering again.</summary>
     internal static bool CarriesCoin(string foe)
     {
@@ -77,7 +100,7 @@ public sealed partial class Visit
         foreach(var (foe,drop) in Progress.Spoils.ToArray()){
             if(drop.Hall!=Progress.Area || Vector2.Distance(Feet,new(drop.X,drop.Y))>27)continue;
             if(drop.Gold){Progress.Purse.Add(foe);GainGold(1);}
-            else if(Hero.Hearts<StreetRun.MaxHearts)GainHeart();
+            else if(Hero.Hearts<Hero.MaxHearts)GainHeart();
             else continue;
             Progress.Spoils.Remove(foe);
         }
@@ -93,6 +116,7 @@ public sealed partial class Visit
     {
         if(Progress.Spoils==null || Progress.Purse==null || Progress.Hoards==null || Progress.Falls<0 || Progress.Visited==null)
             throw new InvalidDataException("Missing hall loot");
+        if(Progress.Boon==null || Progress.Boon!="" && Array.IndexOf(Boons(),Progress.Boon)<0)throw new InvalidDataException("Invalid boon");
         bool Known(string foe,out string hall)
         {
             var part=foe.Split(':');

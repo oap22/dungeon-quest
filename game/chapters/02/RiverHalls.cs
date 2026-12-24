@@ -241,6 +241,7 @@ internal sealed partial class RiverPaint
             Disc(240,132,36,13,Shade(s.Floor,-50));Disc(240,130,35,12,Shade(s.Trim,-24));Disc(240,129,34,11,Shade(s.Trim,8));Disc(240,130,31,10,Shade(s.Floor,-16));
             Wash(240,125,60,40,wood?0x67e2a9:0xffa948,.15);
         }
+        if(wood)Sanctum(visit);
     }
     void Light(int x)
     {

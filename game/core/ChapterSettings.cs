@@ -5,7 +5,7 @@ using System.IO;
 public partial class Room
 {
     int volume=100,deadZone=20;
-    bool fullscreen;
+    bool fullscreen=true;
     string SettingsFile=>Path.Combine(saveRoot,"settings.cfg");
     void ReadSettings()
     {
@@ -13,11 +13,13 @@ public partial class Room
         if(config.Load(SettingsFile)!=Error.Ok){ApplySettings();return;}
         volume=Math.Clamp(config.GetValue("play","volume",100).AsInt32(),0,100);
         deadZone=Math.Clamp(config.GetValue("play","deadZone",20).AsInt32(),20,60);
-        fullscreen=config.GetValue("play","fullscreen",false).AsBool();
+        // Older files hold "fullscreen=false" from the old default, not from a choice, so this key is new.
+        fullscreen=!config.GetValue("play","windowed",false).AsBool();
+        seenFight=config.GetValue("play","seenFight",false).AsBool();
         ApplySettings();
     }
     bool fitted;
-    // A window opens at the largest whole multiple of the picture that the
+    // Fullscreen fills the width or the height of any screen. A window opens at the largest whole multiple of the picture that the
     // screen can hold, so pixels stay square. Later resizing is the player's.
     void FitWindow()
     {
@@ -48,10 +50,15 @@ public partial class Room
             default:return;
         }
         ApplySettings();
+        SaveSettings();
+    }
+    void SaveSettings()
+    {
         var config=new ConfigFile();
         config.SetValue("play","volume",volume);
-        config.SetValue("play","fullscreen",fullscreen);
+        config.SetValue("play","windowed",!fullscreen);
         config.SetValue("play","deadZone",deadZone);
+        config.SetValue("play","seenFight",seenFight);
         notice=config.Save(SettingsFile)==Error.Ok?"":"Could not save settings";
     }
     static Rect2I SettingRect(int index)=>new(82,66+index*33,316,27);

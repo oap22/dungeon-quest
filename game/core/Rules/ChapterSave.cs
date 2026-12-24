@@ -7,7 +7,7 @@ using System.Linq;
 public sealed partial class Visit
 {
     // Save only at rest between story beats. The dialogue queue contains callbacks.
-    public bool CanSave => !Memory && !Locked && (Map!=Place.Mill || Mill.PushPose<0);
+    public bool CanSave => Vision==null && !Memory && !Locked && (Map!=Place.Mill || Mill.PushPose<0);
     record State(int Version,Place Place,float X,float Y,string Facing,bool Entered,
         Clue Known,bool Quest,bool Armed,int Coins,int Bread,bool Potion,MillRoute.State Mill,Lead[] Heard=null,bool MetPip=false,string[] Items=null,Journey Progress=null);
 
@@ -77,7 +77,7 @@ public sealed partial class Visit
             s=s with {X=TownBank.X,Y=TownBank.Y};
         if(s is not {Version:1 or 2} ||
            s.Version==2 && (s.Items==null || s.Heard==null) ||
-           (s.Known & ~(Clue.Bread|Clue.Water|Clue.Wheat))!=0 || !Enum.IsDefined(s.Place) ||
+           (s.Known & ~(Clue.Bread|Clue.Water|Clue.Wheat))!=0 || !Enum.IsDefined(s.Place) || s.Place==Place.Dark ||
            s.Facing is not ("n" or "s" or "w" or "e") || s.Armed && !s.Quest ||
            s.Place is Place.Mill or Place.Riverside && !s.Armed || s.Version==1 && s.Place is Place.Riverside or Place.Country || s.Coins<0 || s.Bread is <0 or >2 ||
            s.Place is not (Place.Mill or Place.Country) && !Walkable(s.Place,new(s.X,s.Y)))
@@ -100,8 +100,8 @@ public sealed partial class Visit
         int earned=v.Progress.GoldTaken.Count+(v.Progress.Cache?3:0)+(v.Progress.RiverCoin?1:0)
             +v.Progress.Purse.Count+HoardGold*v.Progress.Hoards.Count;
         if(v.Progress.Taken==null || v.Progress.ExtraFills is <0 or >3 || !s.Potion && v.Progress.ExtraFills!=0 ||
-           v.Filled>v.Bottles || v.Progress.Drunk<0 ||
-           (long)s.Coins+s.Bread+v.Filled+v.Progress.Drunk+(v.Progress.ElowenBottle?1:0)!=3+earned)
+           v.Filled>v.Bottles || v.Progress.Drunk<0 || v.Progress.Eaten<0 || v.Progress.Loops<0 || v.Progress.Loaves is <0 or >2 ||
+           (long)s.Coins+s.Bread+v.Filled+v.Progress.Drunk+v.Progress.Eaten+(v.Progress.ElowenBottle?1:0)!=3L+earned+v.Progress.Loaves)
             throw new InvalidDataException("Invalid purchases");
         for(int i=0;i<v.Filled;i++)v.Pack("potion");
         if(v.Progress.Taken==null || v.Progress.Chest==null || v.Progress.Chest.Any(string.IsNullOrEmpty))
@@ -122,6 +122,7 @@ public sealed partial class Visit
         }
         if(s.Version==2 && s.Progress!=null){
             v.ValidateProgress();
+            v.Hero.MaxHearts=v.EarnedHearts;
             v.Hero.ChangeHealth(v.Progress.Health-v.Hero.Hearts);
         }
         v.ValidateRoads();

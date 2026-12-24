@@ -1,28 +1,9 @@
 using Godot;
 using System;
 
-// What the mill means to Willowbrook: a dry ditch and thin fields before, a full harvest after.
+// What the mill means to Willowbrook: a full harvest once the wheat has grain in it.
 public partial class Room
 {
-    static bool Crop(int x,int y)=>y<140 && (x is >=426 and <816 || x is >=282 and <358);
-    void Drought(Canvas g)
-    {
-        for(int y=0;y<170;y++)for(int x=0;x<910;x++){
-            var c=g.GetPixel(x,y);
-            bool ditch=y is >=61 and <82 && x<284 || y is >=61 and <168 && x is >=262 and <284 || y is >=146 and <168 && x>=262 && RiverDepth(x,y)<=0;
-            if(ditch && Watery(c)){
-                // Cracked mud with a last dark trickle.
-                float n=Noise(x,y,7);
-                bool crack=(x+(int)(Noise(x,y,11)*9))%11==0 || (y+(int)(Noise(y,x,9)*7))%8==0;
-                bool trickle=Math.Abs((x is >=262 and <284 && y>80?x-272:y-(x<284?71:157))+(int)(Noise(x,y,19)*6)-3)<2;
-                g.SetPixel(x,y,Canvas.Ink(trickle?"3c4a4c":crack?"3f3029":n>.6f?"8a6f52":n>.35f?"77603f":"665039"));
-            }else if(Crop(x,y) && RiverDepth(x,y)<-8){
-                // Grey, thirsty stalks.
-                float light=c.R*.4f+c.G*.45f+c.B*.15f,wilt=.45f+.35f*Noise(x,y,33);
-                g.SetPixel(x,y,c.Lerp(new Color(light*1.06f,light*.93f,light*.7f).Darkened(.1f),wilt));
-            }
-        }
-    }
     // Sow the bare patches from the healthy end of the field.
     void Regrow(Canvas g)
     {

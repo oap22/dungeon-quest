@@ -43,7 +43,7 @@ public partial class Room : SatchelScreen
         MeasureFont(); PreparePortraits();
         screen=ShowFrame();
         var proof=OS.GetEnvironment("QUEST_CHAPTER_TEST");
-        saveRoot=ProjectSettings.GlobalizePath("user://");
+        saveRoot=OS.GetEnvironment("QUEST_SAVES") is {Length:>0} apart?apart:ProjectSettings.GlobalizePath("user://");
         if(OS.GetEnvironment("QUEST_LOOK") is {Length:>0} look){
             try{Look(look);}catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
             return;
@@ -122,7 +122,7 @@ public partial class Room : SatchelScreen
     }
     public override void _Process(double delta)
     {
-        if(titleActive){AdvanceTitle((float)delta);return;}
+        if(titleActive){AdvanceTitle((float)delta);Weather((float)delta);return;}
         if(paused){
             AnimateMenu((float)delta);
             Render();
@@ -148,27 +148,35 @@ public partial class Room : SatchelScreen
         clock+=dt;
         morningClock=visit.Progress.Farewell==5?morningClock+dt:0;
         Checkpoint(dt);
-        Score();
+        Score();Weather(dt);
         Render(); screen.Update(frame.Image);
     }
     void StepPlayer(float dt,V move,V aim)
     {
         float before=visit.Hero.Hearts;
+        // The first time, the fight has to be lived through.
+        if(visit.Vision is {Phase:<FirstFight.Move.Title} && !seenFight)talk=false;
         visit.Step(dt,move,talk,select,attack,guardDown || Input.IsKeyPressed(Key.Shift),aim);
-        if(visit.Map is Visit.Place.Riverside or Visit.Place.Mill && visit.Hero.Hearts<before){
+        if(visit.Map is Visit.Place.Riverside or Visit.Place.Mill or Visit.Place.Dark && visit.Hero.Hearts<before){
             var pads=Input.GetConnectedJoypads();
             if(pads.Count>0)Input.StartJoyVibration(pads[0],.22f,.35f,.11f);
         }
         var next=visit.FollowMemory(dt);
         if(next!=visit){visit=next;mill=null;}
         attack=false;
+        AgeDark(dt);
     }
     void DrawEquipped(int x,int y)
     {
+        // Pose also puts on the clothes that Raise wears.
         var figure=outfit.Pose(visit.Hero,visit.Gear,idle,jog,clock);
+        // A traveller who stands still holds the find up in both hands. A step or a swing ends the pose.
+        if(visit.Rewards.Find(gift=>gift.Raised) is {} find && !visit.Hero.Moving && visit.Hero.SwingTime<=0 && !visit.Hero.Braced(visit.Gear))
+            figure=outfit.Raise(idle,(int)(clock*12)%48,Math.Clamp(find.Age*4,0,1));
         DrawRewards(x,y,false);
         Figure(figure,new(0,0,Outfit.Width,Outfit.Height),x,y,foot:Outfit.Foot);
         Landing(x,y);
+        ThornFlight(x,y);
         DrawRewards(x,y,true);
         DrawNearer();
     }
@@ -192,65 +200,12 @@ public partial class Room : SatchelScreen
         if(col<0)col=(int)(clock*3+x)%12;
         Figure(art[key],new(col*48,row*54,48,sitting?35:54),x-cx,y-cy,sitting);
     }
-    // Sample the route further back for each successive fold. The trailing
-    // edge rounds a corner about half a second after the shoulders.
-    void Train(float t)
+    // The hooded man at the window of the inn.
+    void Mage()
     {
-        var now=Visit.Glide(t);
-        float phase=t*6;
-        Color deep=new("151122"),light=new("514867"),rim=new("776887"),
-              thread=new("8c80a9"),edge=new("110f20");
-        for(int i=64;i>=0;i--){
-            float u=i/64f;
-            var lag=Visit.Glide(t-.55f*u)-now;
-            float wave=MathF.Sin(phase-7*u);
-            int x=(int)MathF.Round(now.X+5+lag.X*.73f+u*wave*2)-cx;
-            if(x<View.Left || x>=View.Right)continue;
-            int top=(int)MathF.Round(now.Y-32+12*u+lag.Y*.38f+u*wave*3)-cy;
-            int len=(int)(26-15*u+3*u*MathF.Sin(phase-10*u));
-            for(int j=0;j<len;j++){
-                int y=top+j;
-                if(y<View.Top || y>=View.Bottom)continue;
-                float v=(float)j/len;
-                if(u>.77f+.23f*MathF.Sin(v*8+1)*MathF.Sin(v*8+1))continue;
-                float fold=MathF.Cos(v*15-2*u+.6f*wave);
-                var color=deep.Lerp(light,.4f+.29f*fold);
-                if(j==0)color=rim;
-                if(j==len-2)color=thread;
-                if(j==len-1)color=edge;
-                frame.SetPixel(x,y,color);
-            }
-        }
-    }
-    void Mage(bool moving)
-    {
-        float t=moving?visit.Time:0;
-        var feet=moving?visit.StrangerFeet:new V(600,103);
-        int x=(int)MathF.Round(feet.X),y=(int)MathF.Round(feet.Y);
-        int row=0,col=(int)(clock*14)%24;
-        if(t>=.5f && t<.8f){row=3;col=(int)((t-.5f)*80);}
-        else if(t>=1.1f && t<1.37f){row=4;col=(int)((t-1.1f)*24/.27f);}
-        else if(t>=1.37f && t<1.58f)row=2;
-        else if(t>=1.58f && t<1.89f){row=3;col=(int)((t-1.58f)*24/.31f);}
-        else if(t>=.8f && t<4.9f)row=1;
-        else if(t>=4.9f && t<5.3f){row=4;col=(int)((t-4.9f)*60);}
-        else if(t>=5.3f)row=2;
-        int top=y-56-(int)MathF.Round(Math.Min(t*2,1)*1.5f*MathF.Sin(t*4));
-        var cell=new Rect2I(Math.Clamp(col,0,23)*58,row*65,58,65);
+        int x=600,y=103,top=y-56;
+        var cell=new Rect2I((int)(clock*14)%24*58,0,58,65);
         if(visit.Target=="Stranger")Outline("mantle",x-29,top,cell);
-        if(t>=1.35f){
-            for(int j=-2;j<=2;j++){
-                int w=12-2*Math.Abs(j);
-                var shadow=new Rect2I(x-cx-w,y-cy+j,2*w,1);
-                frame.FillRect(shadow,new Color("291c2b"));
-            }
-            for(int i=0;i<7;i++){
-                float age=(t*1.6f+i*.37f)%1;
-                int px=x-cx+(int)(MathF.Sin(i*7)*12+age*(t<5?22:0));
-                int py=y-cy-3-(int)(age*(t<5?13:27));
-                frame.Tint(px,py,new Color("b1baf2"),1-age);
-            }
-        }
         Stamp("mantle",x-29,top,cell);
     }
     // Interface rows were placed on the old stage. Keep them on the window edge.
@@ -276,8 +231,10 @@ public partial class Room : SatchelScreen
         else if(visit.Map==Visit.Place.Country)DrawCountry();
         else if(visit.Counter!="")Counter();
         else if(visit.Map==Visit.Place.Inn)Interior();
+        else if(visit.Map==Visit.Place.Dark)DrawDark();
+        else if(visit.Map==Visit.Place.Road)DrawRoad();
         else Outdoors(visit.Map==Visit.Place.Bridge);
-        if(visit.Hero.Fight!=null)DrawSignature();
+        if(visit.Hero.Fight!=null && visit.Vision==null)DrawSignature();
         if(visit.Map==Visit.Place.Country && visit.Progress.Area=="keep/14"){
             int x=134,y=137;
             Oval(x,y,21,7,"251d28");Box(x-13,y-19,26,19,"764234");
@@ -338,9 +295,7 @@ public partial class Room : SatchelScreen
             if(i%3==1)dir=talkBeat<4?9:3;
             Actor(ids[i],xs[i],(i<3?193:200)-(talkBeat==0?1:0),dir,-1,true);
         }
-        bool departing=visit.Scene==Visit.Beat.Depart;
-        if(departing && visit.Time>=.5f && visit.Time<8.2f)Train(visit.Time);
-        if(visit.GuestInBooth && (!departing || visit.Time<1.35f))Mage(departing);
+        if(visit.GuestInBooth)Mage();
         if(visit.Progress.Farewell==5){Actor("hood",600,102);Diamond(600-cx,105-cy,"fbe393");}
         Over(560,57,90,73);
         Over(10,160,470,90);
@@ -367,6 +322,5 @@ public partial class Room : SatchelScreen
         }
         if(t>=2.5f && t<5.7f)Stamp("beer",342,200);
         Hero();
-        if(departing && visit.Time>=1.35f && visit.Time<8.2f)Mage(true);
     }
 }

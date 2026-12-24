@@ -94,6 +94,24 @@ public partial class Room
         if(!flash)Box(170,y+3,fill,1,"ffe2a0");
         foreach(int x in new[]{166,314}){Diamond(x,y+4,"130d1c");Diamond(x,y+3,"eab568");Box(x,y+2,1,1,"fff3c8");}
     }
+    /// <summary>Green thorns from the Briar Blade, with a trail of leaves.</summary>
+    void ThornFlight(int x,int y)
+    {
+        if(visit.Hero.Fight is not {} fight)return;
+        foreach(var thorn in fight.Thorns){
+            int a=x+(int)(thorn.At.X-visit.Hero.Feet.X),b=y+(int)(thorn.At.Y-visit.Hero.Feet.Y)-13;
+            float u=thorn.Way.X,v=thorn.Way.Y;
+            frame.Contact(a,b+13,6,2,.35f);
+            frame.Glow(a,b,16,12,Canvas.Ink("9be070"),.4f);
+            Stroke(a-(int)(u*13),b-(int)(v*13),a+(int)(u*12),b+(int)(v*12),6,"16291f");
+            Stroke(a-(int)(u*12),b-(int)(v*12),a+(int)(u*9),b+(int)(v*9),4,"4c9a68");
+            Stroke(a-(int)(u*4),b-(int)(v*4),a+(int)(u*11),b+(int)(v*11),2,"f0ffd8");
+            for(int i=1;i<4;i++){
+                float t=i*7+clock*40%7;
+                Box(a-(int)(u*(t+10)+v*4*MathF.Sin(t+clock*20)),b-(int)(v*(t+10)-u*4*MathF.Sin(t+clock*20)),2,2,i==1?"a8dc8c":i==2?"4c9a68":"2a5a4a");
+            }
+        }
+    }
     /// <summary>Dust where a heavy weapon lands. The blade draws its own trail in Outfit.</summary>
     void Landing(int x,int y)
     {
@@ -175,9 +193,20 @@ public partial class Room
     {
         DrawNearer();
         DrawFallen();
-        bool low=visit.Hero.Hearts<=1 && visit.Hero.Hearts>0;
-        for(int i=0;i<StreetRun.MaxHearts;i++){
+        bool low=visit.Hero.Low && visit.Hero.Hearts>0;
+        var gift=visit.Rewards.Find(r=>r.Kind.StartsWith("life-"));
+        for(int i=0;i<visit.Hero.MaxHearts;i++){
             int x=View.Left+12+14*i,y=Head(12)-(low && i==0 && clock%.8f<.16f?1:0);
+            if(gift!=null && i==visit.Hero.MaxHearts-1){
+                // The new heart drops into place in a ring of sparks.
+                float age=gift.Age,far=8+age*5;
+                frame.Glow(x+5,y+5,20,20,Canvas.Ink("ffd98a"),Math.Clamp(1.1f-age*.35f,.15f,.9f));
+                for(int k=0;k<8 && age<1.9f;k++){
+                    float turn=k*MathF.PI/4+age;
+                    Box(x+5+(int)(MathF.Cos(turn)*far),y+5+(int)(MathF.Sin(turn)*far),2,2,k%2==0?"fff6d0":"ffb06a");
+                }
+                y-=age<.5f?3:age<.8f?1:0;
+            }
             Heart(x,y,Math.Clamp(visit.Hero.Hearts-i,0,1));
         }
         if(visit.Revival>0){

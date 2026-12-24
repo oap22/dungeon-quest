@@ -31,7 +31,7 @@ public static class SaveChecks
             oldSave["Hero"].AsObject().Remove("Hearts");
             oldSave["Hero"].AsObject().Remove("KeeperSpeaking");
             File.WriteAllText(file, oldSave.ToJsonString());
-            Require(SaveGame.Read(file).Run.Hearts == StreetRun.MaxHearts, "older saves start healthy");
+            Require(SaveGame.Read(file).Run.Hearts == StreetRun.StartHearts, "older saves start healthy");
             Require(inventory.Item(20) == "axe" && rain && camera == 321.5f && cameraY == 14, "metadata round trip");
             Require(loaded.Feet == run.Feet && loaded.Facing == run.Facing && loaded.Clock == run.Clock && loaded.Travel == run.Travel && loaded.Rate == run.Rate, "player round trip");
             for (int i = 0; i < 600; i++)

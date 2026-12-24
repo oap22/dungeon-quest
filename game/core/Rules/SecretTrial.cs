@@ -32,10 +32,15 @@ internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
         "crystalabyss" when !World.Has("Turn mirror")=>"The reflection is split.",
         "crystalabyss" when !World.Has("Melt seal")=>"Ice binds the spindle.",
         _=>""};
-    internal override string Prompt=>!Mechanism?"":Vector2.Distance(World.Feet,Station)<30?
+    internal override string Prompt=>!Mechanism?Lantern && Recharge<=0 && !Battle.Cleared?"Ember Lantern":"":Vector2.Distance(World.Feet,Station)<30?
         Missing==""?Action:Missing:Vector2.Distance(World.Feet,Visit.Plinth)<34?"Sealed":"";
     internal override bool Use()
     {
+        if(Prompt=="Ember Lantern"){
+            Recharge=6;
+            for(int i=0;i<dazed.Length;i++)if(Battle.Foes[i].Life>0)dazed[i]=Boss?1:1.5f;
+            return true;
+        }
         if(!Mechanism)return false;
         if(Prompt==Action && ++Stage==2)puzzleSolved=true;
         return true;
@@ -46,32 +51,59 @@ internal sealed class SecretTrial(Visit visit,string door):Trial(visit)
         if(Species=="")return;
         int count=Species==boss && door=="khepra"?3:1;
         Battle.Foes=Array.ConvertAll(Enumerable.Range(0,count).ToArray(),i=>new Foe{
-            Life=cleared?0:Species==boss?3:2,Enemy=Species==boss?new Vector2(240+(i-1)*35,98):new Vector2(240,110),Attack=door=="khepra"?2.45f:1.55f+i*.12f});
+            Life=cleared?0:Boss?count==3?4:9:3,Enemy=Boss?new Vector2(240+(i-(count-1)*.5f)*70,98):new Vector2(240,110),Attack=Rested-.1f});
+        marks=Battle.Foes.Select(f=>f.Enemy).ToArray();
+        dazed=new float[count];
     }
+
+    // One attack counts down. It aims, it holds its mark, it strikes the mark, then it rests in the open.
+    internal const float Windup=2.9f,Settled=2.4f,Impact=1.75f,Rested=1.4f;
+    internal bool Boss=>Species==boss;
+    internal float Reach=>!Boss?30:Battle.Foes.Length>1?34:44;
+    Vector2[] marks=Array.Empty<Vector2>();
+    float[] dazed=Array.Empty<float>();
+    internal Vector2 Mark(int index)=>marks[index];
+    /// <summary>From 0 when an attack begins to 1 when it lands.</summary>
+    internal float Warning(int index)=>Battle.Foes[index].Attack>Impact?Math.Clamp((Windup-Battle.Foes[index].Attack)/(Windup-Impact),.02f,1):0;
+    internal bool Striking(int index)=>Battle.Foes[index].Attack is >Rested and <=Impact;
+    internal bool Dazed(int index)=>dazed[index]>0;
+    internal float Recharge {get;private set;}
+    internal bool Lantern=>World.Progress.Taken.Contains("grove:Ember Lantern");
     internal override void Tick(StreetRun hero,Inventory gear,float dt)
     {
         clock+=dt;
-        foreach(var foe in Battle.Foes){
+        Recharge=Math.Max(0,Recharge-dt);
+        for(int i=0;i<Battle.Foes.Length;i++){
+            var foe=Battle.Foes[i];
+            foe.Flash=Math.Max(0,foe.Flash-dt);
+            // In a brood, only the one that attacks is solid. The others never block the way out of a ring.
+            foe.Below=Battle.Foes.Length>1 && foe.Attack<=Rested;
             if(foe.Life<=0)continue;
-            var delta=hero.Feet-foe.Enemy;float distance=delta.Length();
-            bool bossFight=Species==boss;
-            bool open=door switch {
-                "crucible"=>clock%4.5f>2.8f,
-                "thorncourt"=>clock%3.8f<.8f,
-                "crystalabyss"=>clock%4.2f>3.0f,
-                "khepra"=>foe.Attack>1.05f,
-                _=>true};
-            if(open && Strike(foe,bossFight?1.2f:1,door=="burrow"?3:1)){if(foe.Life<=0){World.DropHeart(foe.Enemy);continue;}}
-            foe.Attack=Math.Max(0,foe.Attack-dt);
-            if(foe.Attack==0){foe.Attack=door switch {"blackwake"=>1.85f,"khepra"=>2.45f,"crystalabyss"=>1.9f,"armory"=>1.65f,_=>1.35f};continue;}
-            if(foe.Attack<.42f && distance<75){
-                if(door=="burrow")foe.Enemy=Visit.FloorPoint(foe.Enemy+Unit(delta)*Math.Clamp(distance-24,0,48));
-                if(door=="blackwake")foe.Enemy=Visit.FloorPoint(foe.Enemy-Unit(delta)*24);
-                Hit(foe.Enemy,door=="crucible"?1.25f:1);
-                foe.Attack=0;
-            }else if(door=="khepra" && foe.Attack<.65f && distance<100){
-                Hit(foe.Enemy);foe.Attack=.32f;
+            if(Slash(foe) && foe.Life<=0){World.DropHeart(foe.Enemy);continue;}
+            if(dazed[i]>0){dazed[i]-=dt;foe.Attack=0;continue;}
+            float step=dt*(foe.SlowTime>0?.5f:1);
+            foe.SlowTime=Math.Max(0,foe.SlowTime-dt);
+            var delta=hero.Feet-foe.Enemy;
+            if(foe.Attack<=0){
+                // Another foe in the same room waits for its turn.
+                bool busy=false;
+                for(int j=0;j<Battle.Foes.Length;j++)busy|=j!=i && Battle.Foes[j].Life>0 && Battle.Foes[j].Attack>Rested;
+                if(delta.Length()<(Boss?130:100) && !busy){foe.Attack=Windup;marks[i]=hero.Feet;}
+                else foe.Enemy=Visit.FloorPoint(foe.Enemy+(delta.Length()>60?World.Steer(foe.Enemy,hero.Feet):new Vector2(-delta.Y,delta.X)/Math.Max(1,delta.Length()))*step*(Boss?62:52));
+                continue;
             }
+            float old=foe.Attack;
+            foe.Attack=Math.Max(0,old-step);
+            if(foe.Attack>Settled)marks[i]=hero.Feet;
+            else if(Striking(i)){
+                // Bosses land on the mark. Smaller foes stop just short of it.
+                var way=marks[i]-foe.Enemy;
+                float stop=Boss?6:14;
+                if(way.Length()>stop)foe.Enemy=World.Ground(foe.Enemy+Unit(way)*Math.Min(way.Length()-stop,step*420));
+            }
+            if(old>Rested+.12f && foe.Attack<=Rested+.12f && Vector2.Distance(hero.Feet,marks[i])<Reach)
+                Hit(foe.Enemy,Boss?1:.5f);
         }
     }
+    bool Slash(Foe foe)=>Strike(foe,WeaponCombat.For(World.Gear.Item(20)).Damage,3);
 }

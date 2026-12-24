@@ -16,7 +16,7 @@ public sealed partial class Visit
         public string Area {get;set;}="";
         public string LastInn {get;set;}="home";
         public System.Collections.Generic.List<string> Visited {get;set;}=new();
-        public float Health {get;set;}=StreetRun.MaxHearts;
+        public float Health {get;set;}=StreetRun.StartHearts;
         public int BankClears {get;set;}
         public bool RiverChest {get;set;}
         public int Sluices {get;set;}
@@ -44,10 +44,10 @@ public sealed partial class Visit
 
     void ValidateProgress()
     {
-        if(Progress.Health is <=0 or >StreetRun.MaxHearts || Progress.Deaths<0 || Progress.BankClears is <0 or >7 || Progress.MillVisits is <0 or >127 ||
+        if(Progress.Deaths<0 || Progress.BankClears is <0 or >7 || Progress.MillVisits is <0 or >127 ||
            Progress.Sluices is <0 or >7 || Progress.Cache && Progress.Sluices!=7 ||
            (Progress.Sluices!=0 || Mill.Room==6) && !Mill.Map ||
-           Progress.Victories==null || Progress.Victories.Length>7 ||
+           Progress.Victories==null || Progress.Victories.Length>7 || Progress.Health<=0 || Progress.Health>EarnedHearts ||
            AldrenFallen && (Progress.Victories[0]!="Aldren" || !Mill.Map) ||
            Progress.FirstDream && !Progress.RegionMap || Progress.RegionMap && !Progress.Spring ||
            Progress.Spring && !AldrenFallen ||
@@ -145,7 +145,8 @@ public sealed partial class Visit
         else if(Mill.Room==4)Progress.RootsClear=battle.Cleared;
         else if(battle.Cleared && !AldrenFallen){
             Progress.Victories=new[]{"Aldren"};
-            Hero.ChangeHealth(StreetRun.MaxHearts);
+            Bless("Aldren");
+            Hero.ChangeHealth(Hero.MaxHearts);
         }
         Progress.Health=Hero.Hearts;
         if(Hero.Hearts==0){
@@ -154,7 +155,7 @@ public sealed partial class Visit
             // The vault stays empty once Mudbell is beaten. The Rootlings come back.
             Progress.VaultClear=Progress.Mudbell;
             Progress.RootsClear=false;
-            Hero.ChangeHealth(StreetRun.MaxHearts);
+            Hero.ChangeHealth(Hero.MaxHearts);
             Progress.Health=Hero.Hearts;
             Revival=4.5f;
             Mill.Respawn();

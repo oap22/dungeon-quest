@@ -6,7 +6,8 @@ using System.Numerics;
 
 public sealed partial class Visit
 {
-    internal sealed record Hall(int X,int Y,string Name,string Object="",string Enemy="",string Requires="",string Gear="",string Guardian="");
+    internal sealed record Hall(int X,int Y,string Name,string Object="",string Enemy="",string Requires="",string Gear="",string Guardian="",
+        string Walls="",bool Secret=false);
     internal sealed record Site(string Name,string Door,Hall[] Rooms,Func<Visit,Trial> Create);
     static readonly Dictionary<string,Site> sites=new();
     static readonly Dictionary<string,(Site Site,Hall Hall)> chambers=new();
@@ -18,7 +19,9 @@ public sealed partial class Visit
         var site=new Site(name,door,rooms,create);
         sites.Add(door,site);
         foreach(var h in rooms){
-            string Neighbor(int x,int y)=>rooms.SingleOrDefault(n=>n.X==h.X+x && n.Y==h.Y+y) is Hall next?Key(site,next):"";
+            // A letter in Walls (N, S, W, E) means solid wall, even with a room behind it.
+            string Neighbor(int x,int y)=>rooms.SingleOrDefault(n=>n.X==h.X+x && n.Y==h.Y+y) is Hall next &&
+                !h.Walls.Contains(x<0?'W':x>0?'E':y<0?'N':'S') && !next.Walls.Contains(x<0?'E':x>0?'W':y<0?'S':'N')?Key(site,next):"";
             string key=Key(site,h);
             chambers.Add(key,(site,h));
             country.Add(key,new(chapter,h.Name,Neighbor(-1,0),Neighbor(1,0),Neighbor(0,-1),
@@ -30,8 +33,9 @@ public sealed partial class Visit
     internal DungeonChart Chart()
     {
         var site=Temple;
-        var nodes=site.Rooms.Select((h,i)=>new DungeonChart.Room(i,h.X,h.Y,Progress.Visited.Contains(Key(site,h)))).ToArray();
-        var edges=from a in nodes from b in nodes where a.Id<b.Id && Math.Abs(a.X-b.X)+Math.Abs(a.Y-b.Y)==1
+        var nodes=site.Rooms.Select((h,i)=>new DungeonChart.Room(i,h.X,h.Y,Progress.Visited.Contains(Key(site,h)),h.Secret)).ToArray();
+        var edges=from a in nodes from b in nodes where a.Id<b.Id && country[Key(site,site.Rooms[a.Id])] is var here && Key(site,site.Rooms[b.Id]) is var there &&
+                      (here.North==there || here.South==there || here.West==there || here.East==there)
                   select new DungeonChart.Door(a.Id,b.Id);
         return new DungeonChart(nodes,edges.ToArray(),Array.IndexOf(site.Rooms,Chamber),Has("Map")).Visible();
     }
@@ -39,22 +43,66 @@ public sealed partial class Visit
     // The chart case holds the hook. Keep the original Anchor Court key for saved trident ownership.
     internal bool Tidehook=>Progress.Taken.Contains("undertow:Map") || Progress.Taken.Contains("undertow:Tidehook");
     internal bool Has(string item)=>Progress.Taken.Contains(Temple.Door+":"+item);
-    internal bool Available=>!Challenge.Sealed && Chamber.Object!="" && !Has(Chamber.Object) && Hero.Fight.Cleared;
-    internal bool Unlocked(Hall h)=>h.Requires=="" || h.Requires.Split('|').All(Has);
+    internal bool Available=>!Challenge.Sealed && Chamber.Object!="" && !Has(Chamber.Object) && (Hero.Fight.Cleared || Brambles);
+    internal sealed partial class Journey
+    {
+        /// <summary>Hidden rooms whose wall the traveller has burned open.</summary>
+        public HashSet<string> Opened {get;set;}=new();
+        /// <summary>The four stones of the Heart Stair are awake. A solved puzzle stays solved.</summary>
+        public bool HeartAwake {get;set;}
+    }
+    /// <summary>A hidden room behind a wall of this hall, and the place on the wall that gives it away.</summary>
+    internal (string Id,Vector2 At,int Side)? HiddenDoor
+    {
+        get {
+            if(Chamber==null)return null;
+            var here=Current;
+            string[] ways={here.North,here.South,here.West,here.East};
+            for(int i=0;i<4;i++)if(Hidden(ways[i]))
+                return (ways[i],i==0?new(240,Arena.Top+4):i==1?new(240,Arena.Bottom-4):i==2?new(Arena.Left+4,145):new(Arena.Right-4,145),i);
+            return null;
+        }
+    }
+    internal bool Hidden(string id)=>chambers.TryGetValue(id,out var room) && room.Hall.Secret && !Progress.Opened.Contains(id);
+    /// <summary>The dry wall within reach of the lantern.</summary>
+    internal (string Id,Vector2 At,int Side)? DryWall=>HiddenDoor is {} door && Has("Ember Lantern") && Hero.Fight?.Cleared!=false && Vector2.Distance(Feet,door.At)<(Marked(door.Id)?30:62)?door:null;
+    /// <summary>A room with a weapon is a deep secret. Three old marks on the wall are its only sign.</summary>
+    internal bool Marked(string id)=>chambers.TryGetValue(id,out var room) && room.Hall.Secret && room.Hall.Gear!="";
+    internal void OpenWall()
+    {
+        if(DryWall is not {} door)return;
+        Progress.Opened.Add(door.Id);
+        Rewards.Add(new("flame",1,0,"A hidden room",Marked(door.Id)?"The wall was only painted bark. Someone hid a room here.":"The dry roots burn away. There is a door behind them."));
+    }
+    internal bool Unlocked(Hall h)=>(!h.Secret || Progress.Opened.Contains(Key(Temple,h))) && (h.Requires=="" || h.Requires.Split('|').All(Has));
     internal static readonly Vector2 Plinth=new(240,131);
     internal static Vector2 FloorPoint(Vector2 p)=>Vector2.Clamp(p,new(Arena.Left,Arena.Top),new(Arena.Right,Arena.Bottom));
     internal Trial Challenge {get;private set;}
-    bool AtObject=>Vector2.Distance(Feet,Spot)<34;
+    /// <summary>Fire reaches farther than a hand.</summary>
+    internal bool AtObject=>Vector2.Distance(Feet,Spot)<(Brambles?82:34);
     // The stone can be read again, and the spring still runs for a hurt traveller.
     bool Reusable=>Hero.Fight.Cleared && Has(Chamber.Object) &&
-        (Chamber.Object=="Inscription" || Chamber.Object=="Fountain" && Hero.Hearts<StreetRun.MaxHearts);
+        (Leaves || Chamber.Object=="Inscription" || Chamber.Object=="Fountain" && Hero.Hearts<Hero.MaxHearts);
+    /// <summary>A beaten guardian leaves a way straight back to the road.</summary>
+    internal bool Leaves=>Chamber is {Guardian.Length:>0} && Has(Chamber.Object) && Current.Chapter<=3 && !Memory && Hero.Fight.Cleared;
+    /// <summary>What lies past the door of the first room.</summary>
+    internal string Beyond=>Chamber==null || Current.South!=Temple.Door?"":SecretHomes.TryGetValue(Temple.Door,out string home)?
+        home=="green"?"Willowbrook":country[home].Name:country[Temple.Door].Name;
+    void LeaveSite()
+    {
+        string door=Temple.Door;
+        if(!SecretHomes.TryGetValue(door,out string home))ToDistrict(door,new(410,60),"s");
+        else if(home=="green")Transfer(Place.Green,new(530,535),"n");
+        else ToDistrict(home,Stair+new Vector2(0,34),"s");
+    }
     internal string RoomPrompt=>Challenge?.Prompt is {Length:>0} prompt?prompt:AtHoard?"Open chest":
-        !AtObject || !Available && !Reusable?"":Chamber.Gear=="trident"?"Abyssal Trident":
+        !AtObject || !Available && !Reusable?"":Leaves?"Step into the light":Chamber.Gear=="trident"?"Abyssal Trident":
         Here?.Prompt is {Length:>0} act?act:Chamber.Object;
 
     void Collect()
     {
         var h=Chamber;
+        if(Leaves){LeaveSite();return;}
         if(h.Object=="Heavy switch" && Gear.Item(20)!="hammer"){
             if(Rewards.Count==0)Rewards.Add(new("hammer",1,0,"Heavy switch","It needs Stonebreaker in your hands."));
             return;
@@ -65,8 +113,10 @@ public sealed partial class Visit
         if((first || h.Object=="Fountain") && (h.Gear=="" || Here.Kind!=FindKind.Item || h.Object is "Tidehook" or "Frostwalker Greaves"))
             Announce(Temple.Door,h.Object);
         if(h.Object=="Inscription"){
-            Say("Inscription","Two fires wake the Crown of Roots.");
-            Say("Inscription","One burns past the thorns, where the knight keeps watch. One hangs in the gardens. Light both.");
+            Say("Inscription","Two fires open the great door in the Atrium.");
+            Say("Inscription","One burns in the west, past the thorns, where the knight keeps watch. One burns here in the east, in the gardens. Light both.");
+            Say("Inscription","Past the great door, the heart sleeps. Wake it the way a tree grows: seed, root, leaf, flower.");
+            Say("Inscription","The garden keeps its gold under its own roots.");
             Advance();
         }
         if(!first)return;
@@ -99,11 +149,15 @@ public sealed partial class Visit
         if(Progress.Taken==null || Progress.Clears==null ||
            Progress.Clears.Any(key=>!chambers.ContainsKey(key) || !Progress.Visited.Contains(key)))
             throw new InvalidDataException("Invalid dungeon history");
+        if(Progress.Opened==null || Progress.Opened.Any(key=>key==null || !chambers.TryGetValue(key,out var room) || !room.Hall.Secret))
+            throw new InvalidDataException("Invalid hidden room");
+        if(Progress.HeartAwake && !Progress.Visited.Contains("grove/14"))throw new InvalidDataException("Stones woken from afar");
         var legal=new HashSet<string>();
         foreach(var (key,(site,h)) in chambers){
             if(!Progress.Visited.Contains(key))continue;
             if(h.Requires!="" && !h.Requires.Split('|').All(id=>Progress.Taken.Contains(site.Door+":"+id)))
                 throw new InvalidDataException("Unopened route");
+            if(h.Secret && !Progress.Opened.Contains(key))throw new InvalidDataException("Hidden room without a door");
             if(h.Object!="" && (h.Guardian=="" || Progress.Victories.Contains(h.Guardian)))
                 legal.Add(site.Door+":"+h.Object);
         }
@@ -122,10 +176,11 @@ public sealed partial class Visit
     internal void EnterHall()
     {
         heart=null;
+        burnt.Clear();
         Camera=Vector2.Zero;
         if(!Progress.Clears.Contains(Progress.Area))SweepHearts();
         var battle=new Encounter{Boundary=Ground,Foes=Array.Empty<Foe>(),
-            ShotHearts=Flame && Chamber.Enemy!="Archer"?.5f:1};
+            ShotHearts=ShotCost};
         Hero.EnterEncounter(battle,Feet,Array.IndexOf(Directions,Facing));
         Challenge=Temple.Create(this);
         Challenge.Start(Progress.Clears.Contains(Progress.Area));
@@ -167,13 +222,17 @@ public sealed partial class Visit
         FightInHall(dt,input);
         Feet=Hero.Feet;
         Moving=Hero.Moving;
-        if(heart is Vector2 drop && Hero.Hearts>0 && Hero.Hearts<StreetRun.MaxHearts && Vector2.Distance(Feet,drop)<29){
+        if(heart is Vector2 drop && Hero.Hearts>0 && Hero.Hearts<Hero.MaxHearts && Vector2.Distance(Feet,drop)<29){
             GainHeart();heart=null;
         }
         GatherSpoils();
         Progress.Health=Hero.Hearts;
-        if(Hero.Fight.Cleared && Progress.Clears.Add(Progress.Area) && Chamber.Guardian!=""){
+        bool won=Hero.Fight.Cleared && Progress.Clears.Add(Progress.Area);
+        // The Relic of Spring gives a heart back for each room that is won.
+        if(won && Chamber.Enemy!="" && SpringBoon && Hero.Hearts>0 && Hero.Hearts<Hero.MaxHearts)GainHeart();
+        if(won && Chamber.Guardian!=""){
             Progress.Victories=Progress.Victories.Append(Chamber.Guardian).ToArray();
+            Bless(Chamber.Guardian);
             RestAtInn();
         }
         if(Hero.Hearts==0){
@@ -195,7 +254,7 @@ public sealed partial class Visit
         void Door(string id,Vector2 point,string facing){
             if(id=="")return;
             if(!PassageOpen(id))return;
-            if(id==Temple.Door)ToDistrict(id,new(410,36),"s");
+            if(id==Temple.Door)LeaveSite();
             else ToDistrict(id,point,facing);
         }
         if(Math.Abs(Feet.X-240)<29){

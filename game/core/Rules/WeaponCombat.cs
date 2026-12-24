@@ -11,6 +11,7 @@ public static class WeaponCombat
     static readonly Profile[] Profiles =
     {
         new("sword",1,1,39,.60f,.30f,0,""), new("rusty-sword",1,.5f,39,.60f,.30f,0,""),
+        new("briar",1,1.25f,43,.60f,.30f,0,""),
         new("axe",2,1,35,.45f,.55f,0,""), new("hammer",2,2,35,.45f,.65f,0,"Armor break"),
         new("trident",2,1.25f,55,.88f,.48f,.75f,"Piercing charge",true,.55f),
         new("crescent",2,1.5f,42,.18f,.68f,.9f,"Charged spin",true,.70f),

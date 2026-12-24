@@ -9,7 +9,7 @@ public partial class Room
     static readonly Page[] innTabs=chapterTabs.Append(Page.Chest).ToArray();
     protected override Page[] Tabs=>visit.AtInn?innTabs:chapterTabs;
     protected override Inventory Items=>visit.Gear;
-    protected override string Location=>visit.Current?.Name ?? (visit.Map==Visit.Place.Mill?"Old Mill":visit.Map==Visit.Place.Riverside?"Mill road":"Willowbrook");
+    protected override string Location=>visit.Current?.Name ?? (visit.Map==Visit.Place.Dark?"":visit.Map==Visit.Place.Road?"Forest road":visit.Map==Visit.Place.Mill?"Old Mill":visit.Map==Visit.Place.Riverside?"Mill road":"Willowbrook");
     protected override string Detail=>$"Chapter {visit.StoryChapter}";
     // Keep manual saves separate from the three automatic checkpoints and autosave.
     protected override string SlotFile(int index)=>ChapterFile(index+4);
@@ -37,7 +37,9 @@ public partial class Room
         ItemIcons.Draw(board,"coin",x-12,60);
         TextAt(x,54,coins);
     }
-    protected override Keepsake[] Keepsakes=>visit.Keepsakes().Select(find=>new Keepsake(find.Icon,find.Title,find.Effect)).ToArray();
+    protected override Keepsake[] Keepsakes=>visit.Keepsakes().Select(find=>new Keepsake(find.Icon,find.Title,find.Effect,find.Kind==Visit.FindKind.Boon,visit.Boon==find.Title)).ToArray();
+    protected override bool Tooled=>true;
+    protected override string UseKeepsake(Keepsake kept)=>!kept.Boon?"Always with you":visit.Choose(kept.Name)?"Now in use":"This relic sleeps for now";
     protected override string Description(string id)=>id switch {
         "potion"=>$"H / X   +2 hearts   {visit.Filled}/{visit.Bottles} filled",
         "map"=>"A chart of the old mill.",
@@ -52,6 +54,7 @@ public partial class Room
     }
 
     protected override int TextWidth(string text)=>Width(text);
+    protected override string[] Lines(string text)=>text==""?Array.Empty<string>():Wrap(text,189).ToArray();
     protected override void DescriptionAt(string text)
     {
         int y=DescriptionTop;
@@ -85,7 +88,7 @@ public partial class Room
             if(p.Y is >=80 and <205)BrowseExtra(0,p.Y<142?-1:1);
             return;
         }
-        int count=Speakers().Length+1,first=WindowStart(journalRow,count,VisibleEntries);
+        int count=Speakers().Length+visit.Topics().Length,first=WindowStart(journalRow,count,VisibleEntries);
         for(int i=0;i<VisibleEntries && first+i<count;i++)if(NoteRect(i).HasPoint(p)){
             journalRow=first+i;
             reading=true;
@@ -99,7 +102,7 @@ public partial class Room
             if(reading)notePage=Math.Clamp(notePage+dy+dx*ReaderRows,0,noteLimit);
             else if(dy==0 && dx>=0)reading=true;
             else{
-                int count=1+Speakers().Length;
+                int count=visit.Topics().Length+Speakers().Length;
                 journalRow=(journalRow+dy+count)%count;
             }
         }else if(!guide){
@@ -123,11 +126,11 @@ public partial class Room
         if(page==Page.Settings){DrawSettings();return;}
         Rim(new(40,56,400,155),"805036","241b21");
         var speakers=Speakers();
-        string Name(int i)=>i==0?"Quest notes":speakers[i-1].Key=="Stranger"?"???":speakers[i-1].Key;
-        // The current goal opens the page.
-        int goal=visit.Goal.Note is {Length:>0}?1:0;
-        var notes=visit.Notes.Take(goal).Concat(visit.WealdNotes()).Concat(visit.Notes.Skip(goal)).ToArray();
-        var entries=speakers.Select(s=>s.Select(q=>q.Text).ToArray()).Prepend(notes).ToArray();
+        var topics=visit.Topics();
+        string Name(int i)=>i<topics.Length?topics[i].Name:speakers[i-topics.Length].Key=="Stranger"?"???":speakers[i-topics.Length].Key;
+        var entries=topics.Select(t=>t.Lines).Concat(speakers.Select(p=>p.Select(q=>q.Text).ToArray())).ToArray();
+        void Diamond2(int x,int y,string color){for(int k=-3;k<=3;k++){int w=3-Math.Abs(k);Ink(new(x-w,y+k,2*w+1,1),color);}}
+        journalRow=Math.Min(journalRow,entries.Length-1);
         if(!reading){
             TextAt(56,60,$"CHAPTER {visit.StoryChapter}    /    {visit.StoryName}",11,"ffdb99");
             Ink(new(52,74,375,1),"71513f");
@@ -136,15 +139,18 @@ public partial class Room
                 var r=NoteRect(i-first);
                 int y=r.Position.Y+5;
                 if(i==journalRow)Rim(r,"ca884c","54332b");
-                Ink(new(58,y+4,4,4),i==journalRow?"ffda79":"835434");
-                TextAt(70,y,Short(Name(i),87),11,"ffdb99");
+                // Pages have a gold mark. People have a small grey one.
+                if(i<topics.Length)Diamond2(60,y+5,i==0?"ffe28a":"d99a4c");
+                else Ink(new(59,y+4,3,3),"8d8791");
+                if(i==topics.Length && i>first)Ink(new(52,r.Position.Y-2,375,1),"71513f");
+                TextAt(70,y,Short(Name(i),87),11,i<topics.Length?"ffdb99":"f5e4bf");
                 TextAt(164,y,Short(entries[i][0],246));
             }
             ScrollMark(429,81,121,first,entries.Length,VisibleEntries);
             TextAt(53,225,"Up / Down   Browse      A / Enter   Read      B   Inventory");
             return;
         }
-        if(journalRow>0)Portrait(speakers[journalRow-1].Key,78,97,board);
+        if(journalRow>=topics.Length)Portrait(speakers[journalRow-topics.Length].Key,78,97,board);
         else ItemIcons.Draw(board,"map",78,97);
         string title=Name(journalRow);
         TextAt(116,61,Short(title,300),11,"ffda79");

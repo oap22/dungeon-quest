@@ -88,8 +88,17 @@ public sealed class StreetRun
     public bool Moving { get; private set; }
     public float Travel { get; private set; }
     public float Clock { get; private set; }
-    public const int MaxHearts = 3;
-    public float Hearts { get; private set; } = MaxHearts;
+    public const int StartHearts = 3;
+    int maxHearts = StartHearts;
+    /// <summary>Full health. The campaign raises it with life blessings.</summary>
+    public int MaxHearts
+    {
+        get => maxHearts;
+        internal set { maxHearts = value; Hearts = Math.Min(Hearts, value); }
+    }
+    public float Hearts { get; private set; } = StartHearts;
+    /// <summary>A third of full health or less.</summary>
+    public bool Low => Hearts <= MaxHearts / 3f;
     public void ChangeHealth(float delta) => Hearts = Math.Clamp(Hearts + delta, 0, MaxHearts);
     public void Heal(Inventory gear,int hearts=1)
     {
@@ -127,7 +136,10 @@ public sealed class StreetRun
         if (Fight != null) foreach (var crab in Fight.Foes) crab.HitThisSwing = false;
         SwingFacing = Facing;
         SwingTime = SwingDuration;
+        // The Briar Blade throws a thorn with every second swing.
+        if (weapon == "briar" && ++slashes % 2 == 0) Fight?.Throw(this);
     }
+    int slashes;
 
     public void CancelSwing()
     {
@@ -391,7 +403,7 @@ public sealed class StreetRun
         var old = Feet;
         var x = Feet + new Vector2(delta.X, 0);
         bool Clear(Vector2 p) => CanStand(p) &&
-            (Fight == null || Fight.Clear(p));
+            (Fight == null || Fight.Clear(p, Feet));
         if (Clear(x)) Feet = x;
         var y = Feet + new Vector2(0, delta.Y);
         if (Clear(y)) Feet = y;

@@ -37,8 +37,8 @@ public sealed partial class Visit
             case "Nella" when Map==Place.Green:Say("Nella","Fresh bread! We have more than enough now.");break;
             case "Farmer":Say("Farmer","Look at the wheat. Every stalk is full.");break;
             case "Oswin":
-                Say("Oswin","I remember now. That man told me what to say to you. And I gave you that sword.");
-                Say("Traveller",Progress.OriginalBlade?"And that sword finished it.":"You gave me a fighting chance.");break;
+                Say("Oswin","I remember now. I did sell you that sword. You came in out of the rain, and you bought it.");
+                Say("Traveller",Progress.OriginalBlade?"And that sword finished it.":"It got me up the river.");break;
             default:return false;
         }
         Advance();return true;

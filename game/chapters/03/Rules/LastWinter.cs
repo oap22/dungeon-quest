@@ -34,8 +34,10 @@ internal sealed partial class ThirdTrial
     }
     void Windup(Frost move,float duration)
     {
-        Move=move;Clock=0;Duration=duration;
-        Window=move==Frost.Exhausted?duration:0;
+        Move=move;Clock=0;
+        // The hesitation has its own pace, and a whiteout needs time to reach a fire.
+        Duration=duration*(move is Frost.Hesitate or Frost.Whiteout?1:move==Frost.Exhausted?Mercy:Haste);
+        Window=move==Frost.Exhausted?Duration:0;
         Target=World.Hero.Feet;
     }
     bool BehindCover(Vector2 p,int i)
@@ -76,7 +78,7 @@ internal sealed partial class ThirdTrial
         if(Clock<Duration)return;
         var feet=World.Hero.Feet;
         bool hit=Frozen(feet);
-        if(hit)Hit(boss.Enemy,Move==Frost.Whiteout?1.5f:1);
+        if(hit)Hit(boss.Enemy);
         switch(Move){
             case Frost.Hesitate: Windup(Frost.Bite,1.15f);break;
             case Frost.Bite: Windup(Frost.Sweep,1.1f);break;

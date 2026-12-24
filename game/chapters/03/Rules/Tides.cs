@@ -38,7 +38,7 @@ internal sealed partial class ThirdTrial
     void Surface(Foe head)
     {
         head.Enemy=Edges[Cycle%4];salvo=0;
-        TidePhase(Tide.Slam,1.55f);
+        TidePhase(Tide.Slam,1.55f*Haste);
     }
     void TidePhase(Tide stage,float duration)
     {
@@ -88,10 +88,10 @@ internal sealed partial class ThirdTrial
             Hit(head.Enemy);
         }
         switch(Sea){
-            case Tide.Slam:TidePhase(Tide.Sweep,1.35f);break;
-            case Tide.Sweep:TidePhase(Tide.Grip,1.2f);break;
-            case Tide.Grip:TidePhase(Tide.Exposed,5);break;
-            case Tide.Grapple:TidePhase(Tide.Head,3.1f);break;
+            case Tide.Slam:TidePhase(Tide.Sweep,1.35f*Haste);break;
+            case Tide.Sweep:TidePhase(Tide.Grip,1.2f*Haste);break;
+            case Tide.Grip:TidePhase(Tide.Exposed,5*Mercy);break;
+            case Tide.Grapple:TidePhase(Tide.Head,3.1f*Mercy);break;
             case Tide.Rising:TidePhase(Tide.Flood,1.7f+Tier*.45f);break;
             case Tide.Head when HighWater:
                 anchored=false;TidePhase(Tide.Rising,3.7f);break;

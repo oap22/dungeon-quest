@@ -19,6 +19,8 @@ public sealed class Foe
     public int Poison;
     public float PoisonTime;
     public float SlowTime;
+    /// <summary>Under the ground or out of the way. Nobody bumps into it.</summary>
+    internal bool Below;
 
     internal bool Valid(int maxLife) =>
         Encounter.Inside(Enemy) == Enemy && Recoil.LengthSquared() <= 257 &&

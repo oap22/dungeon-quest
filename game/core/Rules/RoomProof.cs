@@ -86,4 +86,17 @@ public sealed partial class Visit
         Need(vault.Hero.Fight.Cleared,"the vault fills again");
         return (fights,puzzles);
     }
+
+    /// <summary>Every room of the hidden dungeons.</summary>
+    internal static string[] SecretRooms()=>chambers.Where(pair=>SecretDoors.Contains(pair.Value.Site.Door)).Select(pair=>pair.Key).ToArray();
+    /// <summary>A traveller in the middle of one room, with its fight just begun.</summary>
+    internal static Visit Trialled(string area,string weapon)
+    {
+        var v=new Visit{Map=Place.Country,Feet=new(240,215),Facing="n"};
+        v.Quest=true;v.Scene=Beat.Free;v.EquipLoan(true);
+        v.Gear.Slots[Inventory.WeaponSlot]=weapon;
+        v.Progress.Area=area;v.Progress.Visited.Add(area);
+        v.EnterHall();
+        return v;
+    }
 }

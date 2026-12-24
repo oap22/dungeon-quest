@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Numerics;
 
 internal sealed class RiverTrial(Visit visit):Trial(visit)
@@ -11,54 +12,126 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
     internal bool Lit=>Light>0;
     internal bool Casting=>Opening<=0;
     internal float Span=>Late?4.8f:5.8f;
-    internal float SafeX=>Cycle%2==0?180:300;
+    internal float SafeX=>130+75*quiet[Cycle%quiet.Length];
     internal bool Roots=>Species=="Sylvaran";
     internal bool Serpent=>Species=="Varkun";
     internal bool Alive=>!Battle.Cleared;
-    internal bool Healing=>Species=="Knight" && Clock>3.3f && !Lit;
-    internal float Warning=>Late?1.35f:1.65f;
+    internal bool Healing=>Species=="Knight" && Clock>5 && !Lit;
+    internal float Warning=>!Roots?Late?1.35f:1.65f:Wave>0?Late?.85f:1:Late?1.25f:1.4f;
     /// <summary>The Ember Lantern holds small foes still, then needs time to gather light.</summary>
     internal const float StaggerSeconds=1.2f,RechargeSeconds=6;
     internal float Recharge {get;private set;}
-    internal float RechargePart=>Recharge/(Species=="Knight"?KnightLight:RechargeSeconds);
+    internal float RechargePart=>Recharge/RechargeSeconds;
     internal bool Lantern=>World.Temple.Door=="grove" && World.Has("Ember Lantern");
-    internal bool Staggered(int index)=>shaken[index]>0;
+    internal bool Staggered(int index)=>Pack!=null?Pack.Pack[index].Daze>0:shaken[index]>0;
+    /// <summary>The Sanctum's small foes fight as a pack.</summary>
+    internal Wilds Pack {get;private set;}
+    /// <summary>Brambles that are burning down, with the time since they caught fire.</summary>
+    internal readonly System.Collections.Generic.List<(Visit.Fitting What,float Age)> Fires=new();
     /// <summary>Where a foe looks: at the hero, or along an attack that is already set.</summary>
-    internal Vector2 Aim(int index)=>Battle.Foes[index].Attack>1.15f?directions[index]:Unit(World.Hero.Feet-Battle.Foes[index].Enemy);
+    internal Vector2 Aim(int index)=>Pack!=null?Pack.Pack[index].Aim:Battle.Foes[index].Attack>1.15f?directions[index]:Unit(World.Hero.Feet-Battle.Foes[index].Enemy);
+    internal const int KnightLife=7,TreeLife=20;
     const float KnightLight=2.8f,ArrowSet=1.95f;
     readonly float[] shaken=new float[4];
     float water;
     bool warned,burst,second;
     readonly Vector2[] directions=new Vector2[4];
 
-    internal override bool SignatureAllowed(Foe foe)=>!Serpent && (!Roots || Opening>0) && Species!="Knight" && foe.Enemy.X>=0;
+    /// <summary>The four floor stones of the Heart Stair, in the order that wakes them: the way a tree grows.</summary>
+    internal static readonly (string Name,Vector2 At)[] Stones={("Seed",new(286,196)),("Root",new(194,118)),("Leaf",new(286,118)),("Flower",new(194,196))};
+    internal bool Stair=>World.Temple.Door=="grove" && World.Chamber.Name=="Heart Stair";
+    /// <summary>How many stones are awake.</summary>
+    internal int Woken {get;private set;}
+    /// <summary>Counts down after a wrong step.</summary>
+    internal float Sour {get;private set;}
+    int trodden=-1;
+    internal static int StoneAt(Vector2 p)=>Array.FindIndex(Stones,s=>((p-s.At)/new Vector2(21,13)).LengthSquared()<1);
+    internal override bool Allows(Visit.Hall next)=>!Stair || next.Guardian=="" || Woken==Stones.Length;
+    void StepStones(Vector2 feet,float dt)
+    {
+        Sour=Math.Max(0,Sour-dt);
+        int stone=StoneAt(feet);
+        bool entered=stone>=0 && stone!=trodden;
+        trodden=stone;
+        // A stone that is awake stays quiet, so the hero may cross it again.
+        if(!entered || stone<Woken)return;
+        if(stone>Woken){Woken=0;Sour=.9f;return;}
+        if(++Woken<Stones.Length)return;
+        World.Progress.HeartAwake=true;
+        World.Rewards.Add(new("seal",1,0,"The heart wakes","Seed, root, leaf and flower. The roots let go of the last door."));
+    }
+
+    internal override bool SignatureAllowed(Foe foe)=>!Serpent && (!Roots || Opening>0) && Species!="Knight" && foe.Enemy.X>=0 && Pack?.Reachable(foe)!=false;
+    static readonly System.Collections.Generic.Dictionary<string,(string Kind,int X,int Y,float Life)[]> groups=new(){
+        ["Watch of Briars"]=new[]{("Briarwolf",170,96,2.5f),("Briarwolf",310,96,2.5f),("Briarwolf",240,62,2.5f)},
+        ["Drowned Cloister"]=new[]{("Spitter",330,60,3f),("Spitter",330,232,3f),("Rootling",240,145,3f)},
+        ["Thorn Labyrinth"]=new[]{("Rootling",262,60,3f),("Rootling",172,236,3f),("Rootling",66,206,3f)},
+        ["Root Gallery"]=new[]{("Briarwolf",250,60,3f),("Briarwolf",120,150,3f),("Spitter",60,60,3f)},
+        ["Archive"]=new[]{("Archer",322,104,3f),("Archer",300,176,3f)},
+        ["Fallen Shelves"]=new[]{("Archer",400,60,3f),("Archer",60,60,3f),("Sporecap",240,120,3f)},
+        ["Hanging Gardens"]=new[]{("Sporecap",322,104,3f),("Sporecap",306,182,3f),("Sporecap",176,72,3f)},
+        ["Heart Stair"]=new[]{("Briarwolf",180,80,3f),("Briarwolf",300,80,3f),("Archer",240,50,3f),("Rootling",240,120,3f)}};
     internal override void Start(bool cleared)
     {
+        // Whoever has seen the Crown has already woken the stones.
+        if(Stair && (World.Progress.HeartAwake || World.Progress.Visited.Contains("grove/8")))Woken=Stones.Length;
         if(cleared || Species=="")return;
-        int life=Roots?8:Serpent?6:Species=="Knight"?4:2;
+        if(World.Temple.Door=="grove" && groups.TryGetValue(World.Chamber.Name,out var group)){
+            var pack=group.Select(g=>new Wild(g.Kind,new Foe{Enemy=World.Clear(new(g.X,g.Y)),Life=g.Life})).ToArray();
+            Battle.Foes=pack.Select(w=>w.Body).ToArray();
+            Pack=new(World,Battle,pack,(_,to)=>World.Ground(to),World.Steer,World.ClearWay,Cut,p=>World.Clear(p));
+            return;
+        }
+        int life=Roots?TreeLife:Serpent?6:Species=="Knight"?KnightLife:2;
         var boss=new Foe{Enemy=Roots?new(240,77):Serpent?Outlets[0]:new(240,122),Life=life};
         // Start beside the furniture, not inside it or hidden behind it.
         if(World.Furnished)boss.Enemy=new(322,104);
-        Battle.Foes=Roots?new[]{boss,new Foe(),new Foe()}:Species=="Briarwolf"?
-            new[]{new Foe{Enemy=new(165,131),Life=1.5f},new Foe{Enemy=new(315,131),Life=1.5f}}:new[]{boss};
+        Battle.Foes=Roots?new[]{boss,new Foe(),new Foe()}:new[]{boss};
         Mark=World.Feet;
+    }
+    /// <summary>Where to stand to burn the next bramble of the labyrinth, or null when the way is open.</summary>
+    internal Vector2? Maze(Vector2 from)
+    {
+        // Brambles lie from east to west, so the nearest one to the east door comes first.
+        var next=World.Fittings.Where(f=>f.Kind=="bramble").OrderByDescending(f=>f.Body.At.X).FirstOrDefault();
+        return next==null?null:next.Body.At+new Vector2(from.X>next.Body.At.X?26:-26,0);
+    }
+    void Cut(Foe foe)
+    {
+        string weapon=World.Gear.Item(20);
+        Strike(foe,weapon=="rusty-sword"?.5f:1,5);
     }
 
     int Nearby=>Array.FindIndex(Outlets,p=>Vector2.Distance(World.Feet,p)<38);
     internal override bool SortsFurniture=>true;
-    internal override string Prompt=>!Alive?"":Serpent && Nearby>=0?"Sluice":
+    internal override string Prompt=>World.BrambleNear!=null?"Burn the brambles":World.DryWall is {} dry?World.Marked(dry.Id)?"Three old marks":"Burn the dry roots":WestDoor?"":!Alive?"":Serpent && Nearby>=0?"Sluice":
         Lantern && Recharge<=0?"Ember Lantern":"";
 
+    // The brambles at the west door burn before the lantern turns on a foe.
+    bool WestDoor=>World.Brambles && World.AtObject;
     internal override bool Use()
     {
+        if(World.BrambleNear is {} bramble){
+            World.Burn(bramble);
+            Fires.Add((bramble,0));
+            return true;
+        }
+        if(World.DryWall is {} wall){
+            bool across=wall.Side<2;
+            Fires.Add((new("wall",new(wall.At,across?26:5,across?5:26,true)),0));
+            World.OpenWall();
+            return true;
+        }
+        if(WestDoor)return false;
         if(!Alive)return false;
         if(Serpent && Nearby>=0){Valve=Nearby;water=2;return true;}
         if(Prompt=="Ember Lantern"){
             // The knight's duel keeps its own rhythm.
             bool knight=Species=="Knight";
             Light=knight?KnightLight:StaggerSeconds;
-            Recharge=knight?KnightLight:RechargeSeconds;
+            Recharge=RechargeSeconds;
             if(knight)Opening=2.2f;
+            else if(Pack!=null)Pack.Dazzle(StaggerSeconds);
             else for(int i=Roots?1:0;i<Battle.Foes.Length;i++)if(Battle.Foes[i].Life>0){
                 shaken[i]=StaggerSeconds;
                 Battle.Foes[i].Attack=0;
@@ -70,19 +143,31 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
 
     internal override void Tick(StreetRun hero,Inventory gear,float dt)
     {
-        if(!Alive)return;
+        for(int i=Fires.Count-1;i>=0;i--){
+            Fires[i]=(Fires[i].What,Fires[i].Age+dt);
+            if(Fires[i].Age>1.4f)Fires.RemoveAt(i);
+        }
+        if(!Alive){
+            Pack?.Clouds.Clear();
+            // The flash fades even when the fight ends under it.
+            Light=Math.Max(0,Light-dt);
+            if(Stair)StepStones(hero.Feet,dt);
+            return;
+        }
         Clock+=dt;
         Opening=Math.Max(0,Opening-dt);
         Light=Math.Max(0,Light-dt);
         Recharge=Math.Max(0,Recharge-dt);
+        if(Pack!=null){Pack.Tick(hero,gear,dt);return;}
         foreach(var f in Battle.Foes)f.Flash=Math.Max(0,f.Flash-dt);
         var boss=Battle.Foes[0];
         if(Roots)Everroot(boss,dt);
         else if(Serpent)Wyrm(boss,dt);
         else{
             for(int i=0;i<Battle.Foes.Length;i++)Creature(Battle.Foes[i],i,dt,Species);
-            if(Clock>5){
-                if(Healing && boss.Life>0)boss.Life=Math.Min(4,boss.Life+1);
+            // The knight pulls new vines up every seven seconds, unless light falls on them.
+            if(Clock>(Species=="Knight"?7:5)){
+                if(Healing && boss.Life>0)boss.Life=Math.Min(KnightLife,boss.Life+1);
                 Clock=0;
             }
         }
@@ -107,7 +192,6 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
                 foe.Attack=2.4f;
             }else{
                 dir=World.Steer(foe.Enemy,World.Hero.Feet);
-                if(kind=="Briarwolf")dir=Unit(dir+new Vector2(dir.Y,-dir.X)*(index==0?1:-1)*.7f);
                 foe.Enemy=World.Ground(foe.Enemy+dir*dt*(Late?50:40));
             }
             return;
@@ -132,45 +216,84 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
     internal bool Threat(Vector2 p)
     {
         if(Serpent)return Vector2.Distance(p,Mark)<37 || Late && Math.Abs(p.Y-145)<12;
-        return Math.Abs(p.X-SafeX)>50 && (Math.Abs(p.Y-Mark.Y)<30 ||
-            Vector2.Distance(p,Mark)<54 || Late && Math.Abs(p.X-240)<25 || Cycle%3==2);
+        return Math.Abs(p.X-SafeX)>QuietHalf && (Math.Abs(p.Y-Mark.Y)<30 ||
+            Vector2.Distance(p,Mark)<54 || Late && Math.Abs(p.X-240)<25 || Phase>0 || Cycle%3==2);
+    }
+
+    /// <summary>The fight has three parts. Each third of the tree's life adds one burst of roots before the mouth opens.</summary>
+    internal int Phase=>!Roots?0:Battle.Foes[0].Life>TreeLife*2/3f?0:Battle.Foes[0].Life>TreeLife/3f?1:2;
+    /// <summary>Which burst of this round is on its way, counted from 0.</summary>
+    internal int Wave {get;private set;}
+    int waves=1,round;
+    // Quiet ground moves one lane at a time, but not always the same way.
+    static readonly int[] quiet={1,2,3,2,1,0,1,2,1,0};
+    internal const float QuietHalf=34,RootBlow=4/3f,Round=4.2f;
+    /// <summary>Roots that seize the ground under a traveller who stands still at the open mouth.</summary>
+    internal Vector2 Grasp {get;private set;}
+    internal float Grab {get;private set;}
+    internal bool Grasping=>Grab>0;
+    internal const float GraspReach=24,GraspWarning=.7f,GraspRise=.25f;
+    float rest;
+    void Seize(float dt)
+    {
+        if(Grab>0){
+            float old=Grab;
+            Grab=Math.Max(0,Grab-dt);
+            if(old>GraspRise && Grab<=GraspRise && Vector2.Distance(World.Hero.Feet,Grasp)<GraspReach)Hit(Grasp);
+            return;
+        }
+        rest-=dt;
+        if(Phase==0 || Opening<=0 || rest>0 || Battle.Shot is {Reflected:false})return;
+        Grasp=World.Hero.Feet;
+        Grab=GraspWarning+GraspRise;
+        rest=.2f;
     }
 
     void Everroot(Foe tree,float dt)
     {
         tree.Enemy=new(240,77);
-        if(tree.Life<=0){foreach(var add in Battle.Foes)add.Life=0;return;}
+        if(tree.Life<=0){Grab=0;foreach(var add in Battle.Foes)add.Life=0;return;}
         if(Clock<.55f)Mark=World.Hero.Feet;
         if(Clock>=Warning && !warned){
             warned=true;
-            if(Threat(World.Hero.Feet))Hit(Mark);
+            if(Threat(World.Hero.Feet))Hit(Mark,RootBlow);
             for(int i=1;i<Battle.Foes.Length;i++)
                 if(Threat(Battle.Foes[i].Enemy))Battle.Foes[i].Life=0;
         }
-        if(Clock>=Warning+.4f && !burst){
-            burst=true;
-            Opening=Late?2.25f:2.95f;
-            Shoot(tree.Enemy,World.Hero.Feet);
+        if(Wave<waves-1){
+            // The next burst follows at once, and the quiet ground has moved.
+            if(Clock>=Warning+.35f){Clock=0;Cycle++;Wave++;warned=false;}
+        }else{
+            if(Clock>=Warning+.4f && !burst){
+                burst=true;
+                Opening=Late?1.6f:1.9f;
+                rest=.35f;
+                Shoot(tree.Enemy,World.Hero.Feet);
+                // A rootling crawls out while the mouth is open, on one side and then on the other.
+                if(round%2==1)Battle.Foes[1]=new Foe{Enemy=new(round%4==1?145:335,110),Life=1};
+            }
+            // Nobody can see fire coming at arm's length, so the second one needs some distance.
+            if(Late && Vector2.Distance(World.Hero.Feet,tree.Enemy)>60 && Clock>Warning+1.45f && !second && Battle.Shot==null && !Grasping){
+                second=true;
+                Shoot(tree.Enemy,World.Hero.Feet);
+            }
         }
-        if(Late && Clock>Warning+1.45f && !second && Battle.Shot==null){
-            second=true;
-            Shoot(tree.Enemy,World.Hero.Feet);
-        }
+        // His own fire, sent back, holds the mouth open longer.
         if(tree.Flash>0 && Battle.Shot==null && tree.Recoil!=Vector2.Zero){
-            Opening=Math.Max(Opening,2.5f);
+            Opening=Math.Max(Opening,2.3f);
             tree.Recoil=Vector2.Zero;
         }
         if(Opening>0)Strike(tree,World.Gear.Item(20)=="rusty-sword"?.5f:1);
-        if(tree.Life==0){foreach(var add in Battle.Foes)add.Life=0;return;}
-        if(Clock>=Span){
-            Clock=0;Cycle++;warned=burst=second=false;
-            if(Cycle%2==1){
-                Battle.Foes[1]=new Foe{Enemy=new(145,110),Life=1};
-                if(Late)Battle.Foes[2]=new Foe{Enemy=new(335,110),Life=1};
-            }
+        if(tree.Life==0){Grab=0;foreach(var add in Battle.Foes)add.Life=0;return;}
+        Seize(dt);
+        // Each danger ends before the next round starts, so the way to the quiet ground is always open.
+        if(burst && Clock>=Round && Opening<=0 && !Grasping && Battle.Shot==null){
+            Clock=0;Cycle++;Wave=0;waves=Phase+1;round++;
+            warned=burst=second=false;
+            // The tree pulls the small ones back in, so nothing stands in the way to the quiet ground.
+            for(int i=1;i<Battle.Foes.Length;i++)Battle.Foes[i].Life=0;
         }
         Creature(Battle.Foes[1],1,dt,"Rootling");
-        Creature(Battle.Foes[2],2,dt,"Spitter");
     }
 
     internal int Outlet=>Cycle%4;

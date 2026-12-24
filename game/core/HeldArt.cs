@@ -77,7 +77,7 @@ static class HeldArt
     /// <summary>Trail colours: the bright edge and the light behind it.</summary>
     public static (string Edge, string Wake) Trail(string id) => id switch
     {
-        "winter" => ("f4ffff", "a7eaff"), "thornlash" => ("d3f58f", "7fc961"), "sting" => ("eaff9c", "b8df62"),
+        "winter" => ("f4ffff", "a7eaff"), "thornlash" => ("d3f58f", "7fc961"), "briar" => ("f0ffd8", "a8dc8c"), "sting" => ("eaff9c", "b8df62"),
         "dawnbringer" => ("fffbd6", "ffd977"), "maul" => ("fff3a8", "ff9951"), "crescent" => ("fff0d8", "ffb37c"),
         "trident" => ("d6ffff", "62dcec"), "saber" => ("f2ffff", "9deee6"), "fang" => ("f2fffa", "aee0d6"),
         "starfall" => ("f6ecff", "c4adff"), "rusty-sword" => ("f1dbb5", "cf9665"), "axe" or "hammer" => ("fffdf0", "cfd9e4"), _ => ("fffdf0", "cfe9f4")
