@@ -38,7 +38,7 @@ public sealed partial class Visit
     }
     internal void ShowBlessing(string guardian)
     {
-        if(guardian!="Auren")Rewards.Add(new(BlessingIcon(guardian),1,0,"Life Blessing",guardian+" gives you one more heart."));
+        if(guardian!="Auren")Rewards.Add(new(BlessingIcon(guardian),1,0,"Life Blessing",(guardian=="Sylvaran"?"Old Hollow":guardian)+" gives you one more heart."));
         if(Array.Find(Blessings,b=>b.From==guardian) is not {} gift)return;
         Rewards.Add(new(BlessingIcon(guardian),1,0,gift.Name,gift.Effect));
         if(ChoosesBlessings)Rewards.Add(new(BlessingIcon(guardian),1,0,$"You carry {CarryLimit} blessings","Change them at an inn."));

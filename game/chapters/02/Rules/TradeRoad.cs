@@ -5,7 +5,7 @@ public sealed partial class Visit
 {
     static partial void RegisterSecond()
     {
-        PracticeRoom.Learners.Add("Sylvaran",new("Everroot",EverrootMind.States+EverrootMind.Traits,EverrootMind.Choices,EverrootMind.Cells));
+        HollowTrial.Plan.Register("Sylvaran");
         PracticeRoom.Teach("Briarwolf","Rootling","Archer","Sporecap","Spitter");
         PracticeRoom.Teach("Miner","Slime","Hollow Star","Star Eye");
         country.Add("crossroads",new(2,"Trade Road","mossroad","pass",South:"home"));
@@ -20,7 +20,7 @@ public sealed partial class Visit
         country.Add("mines",new(2,"Old Mines",South:"ironhaven"));
         // Saves refer to rooms by their place in this list, so new rooms go to the end.
         // West holds the thorns and the knight, east the books and the gardens. No side mirrors the other.
-        RegisterSite(2,"Elder Sanctum","grove",v=>new RiverTrial(v),
+        RegisterSite(2,"Elder Sanctum","grove",v=>v.Chamber.Guardian!=""?new HollowTrial(v):new RiverTrial(v),
             new(0,0,"Silent Threshold"),
             new(0,-1,"Watch of Briars","Map","Briarwolf"),
             new(0,-2,"Hall of Offerings","Fountain",Requires:"Map"),

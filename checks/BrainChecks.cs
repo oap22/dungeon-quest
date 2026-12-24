@@ -7,13 +7,20 @@ using System.Text.Json.Nodes;
 static class BrainChecks
 {
     static void Require(bool ok,string message){if(!ok)throw new Exception("Brain check: "+message);}
+    static readonly Mind strong=Grown();
+    static Mind Grown()
+    {
+        var net=new Mind(HollowTrial.Plan.Inputs,8,HollowTrial.Plan.Outputs);
+        for(int i=0;i<net.Weights.Length;i++)net.Weights[i]+=MathF.Sin(i*.7f)*.2f;
+        return net;
+    }
     internal static JsonNode Sample()
     {
         JsonNode Level(string name,float hits,Mind net)=>new JsonObject{["Name"]=name,["Fights"]=100,["HitsPerMinute"]=hits,["Error"]=.1f,["Weights"]=net.Write()};
-        var blank=new Mind(EverrootMind.States+EverrootMind.Traits,EverrootMind.Hidden,EverrootMind.Choices);
-        return new JsonObject{["Format"]=1,["Enemy"]="Everroot",["Name"]="Sample",["Kind"]="dense",["About"]="For the checks",
+        var blank=new Mind(HollowTrial.Plan.Inputs,8,HollowTrial.Plan.Outputs);
+        return new JsonObject{["Format"]=1,["Enemy"]="Old Hollow",["Name"]="Sample",["Kind"]="dense",["About"]="For the checks",
             ["Inputs"]=blank.Inputs,["Outputs"]=blank.Outputs,["Shape"]=new JsonObject{["Hidden"]=blank.Hidden},
-            ["Levels"]=new JsonArray(Level("Strong",12,EverrootMind.Base),Level("Weak",8,blank))};
+            ["Levels"]=new JsonArray(Level("Strong",12,strong),Level("Weak",8,blank))};
     }
     internal static void Run()
     {
@@ -21,8 +28,8 @@ static class BrainChecks
         Require(file.Levels.Select(l=>l.Name).SequenceEqual(new[]{"Weak","Strong"}),"levels go from weak to strong");
         var seen=Enumerable.Range(0,file.Inputs).Select(i=>MathF.Sin(i)).ToArray();
         var allowed=Enumerable.Repeat(true,file.Outputs).ToArray();
-        var hidden=EverrootMind.Base.Features(seen);
-        Require(file.Levels[1].Brain.Guess(seen,allowed).SequenceEqual(allowed.Select((_,i)=>EverrootMind.Base.Value(hidden,i))),"a file gives the numbers of its net");
+        var hidden=strong.Features(seen);
+        Require(file.Levels[1].Brain.Guess(seen,allowed).SequenceEqual(allowed.Select((_,i)=>strong.Value(hidden,i))),"a file gives the numbers of its net");
         void Refused(string why,Action<JsonNode> spoil)
         {
             var bad=Sample();

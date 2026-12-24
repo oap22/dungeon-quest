@@ -1,0 +1,153 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+
+/// <summary>Trains the net of any boss against practice opponents, and measures it. See tools/train_boss.sh.</summary>
+static class BossSchool
+{
+    /// <summary>One boss that can be trained: its plan, and the visit that stands at its door.</summary>
+    internal sealed record Pupil(MindPlan Plan,Func<bool,Visit> Door);
+    internal static readonly Dictionary<string,Pupil> Pupils=new(){
+        ["old-hollow"]=new(HollowTrial.Plan,late=>HollowChecks.Crown("sword",late))
+    };
+    readonly record struct Lesson(float[] Seen,int Output,float Harm);
+    readonly record struct Bout(bool Won,int Hits,float Lost,float Seconds);
+    static int Number(string name,int fallback)=>int.TryParse(Environment.GetEnvironmentVariable(name),out int n)?n:fallback;
+    internal static Pupil Pick()
+    {
+        string name=Environment.GetEnvironmentVariable("QUEST_BOSS") is {Length:>0} one?one:"old-hollow";
+        return Pupils.TryGetValue(name,out var pupil)?pupil:throw new ArgumentException("Unknown boss "+name+". Known: "+string.Join(", ",Pupils.Keys));
+    }
+
+    /// <summary>One opponent fights the boss several times. The boss keeps its memory between fights, as it does in the game.</summary>
+    static Bout[] Meet(Pupil pupil,Brain brain,int seed,int fights,Action<FoeMind> prepare,Action<FoeMind.Move,float> sink=null)
+    {
+        var player=new BossSpar(seed);
+        bool late=seed%2==1;
+        Grudge memory=null;
+        float[] habits=null;
+        var bouts=new Bout[fights];
+        for(int n=0;n<fights;n++){
+            var v=pupil.Door(late);
+            if(memory!=null){v.Progress.Grudges[pupil.Plan.Name]=memory;v.Progress.Habits=habits;v.Progress.Deaths=n;v.EnterHall();v.Hero.ChangeHealth(9);}
+            var fight=(IBossFight)v.Challenge;
+            // Every part of the fight gets lessons, also from opponents who would never reach it.
+            if(sink!=null && (seed/2+n)%3 is int part and >0)fight.Skip(part+1);
+            var mind=fight.Mind;
+            mind.Brain=brain.Fresh();
+            prepare(mind);
+            mind.Sink=sink;
+            memory=mind.Grudge;habits=v.Progress.Habits;
+            float lost=0;int i=0,hits=0;
+            for(;i<60*120;i++){
+                float before=v.Hero.Hearts;
+                int deaths=v.Progress.Deaths;
+                player.Step(v,fight);
+                if(v.Progress.Deaths>deaths){lost+=before;bouts[n]=new(true,hits+1,lost,i/60f);break;}
+                if(v.Hero.Hearts<before-.01f)hits++;
+                lost+=Math.Max(0,before-v.Hero.Hearts);
+                if(!fight.Alive)break;
+            }
+            if(!bouts[n].Won)bouts[n]=new(false,hits,lost,i/60f);
+        }
+        return bouts;
+    }
+
+    internal static void Train(string file)
+    {
+        var pupil=Pick();
+        var plan=pupil.Plan;
+        int rounds=Number("QUEST_ROUNDS",12),people=Number("QUEST_PEOPLE",4000),passes=Number("QUEST_PASSES",3),hidden=Number("QUEST_HIDDEN",24);
+        var net=new Mind(plan.Inputs,hidden,plan.Outputs);
+        // Another seed gives other opponents and another order of lessons. The arena's opponents start at 900 million.
+        int seed=Number("QUEST_SEED",0);
+        if(seed is <0 or >799)throw new ArgumentException("QUEST_SEED goes from 0 to 799");
+        var random=new Random(83+seed);
+        var shelf=new List<Lesson>();
+        var levels=new List<(string Name,int Fights,float[] Weights)>();
+        for(int round=0;round<rounds;round++){
+            // Kept in the order of the opponents, so the same command writes the same weights.
+            var books=new List<Lesson>[people];
+            float curiosity=round==0?1:.35f;
+            var brain=new Dense(net);
+            Parallel.For(0,people,k=>{
+                var notes=new List<Lesson>();
+                Meet(pupil,brain,seed*1_000_000+round*people+k,3,m=>{m.Curiosity=curiosity;m.Fixed=true;},(move,harm)=>notes.Add(new(move.Seen,move.Output,harm)));
+                books[k]=notes;
+            });
+            // One pair of opponents in ten is only for the exam: one early fight and one late fight.
+            shelf.AddRange(books.Where((_,k)=>k%20>1).SelectMany(x=>x));
+            int keep=Number("QUEST_KEEP",3_000_000);
+            if(shelf.Count>keep)shelf.RemoveRange(0,shelf.Count-keep);
+            var test=books.Where((_,k)=>k%20<=1).SelectMany(x=>x).ToArray();
+            float rate=.01f*MathF.Pow(.75f,round);
+            for(int pass=0;pass<passes;pass++)for(int i=0;i<shelf.Count;i++){
+                var one=shelf[random.Next(shelf.Count)];
+                net.Train(one.Seen,one.Output,one.Harm,rate);
+            }
+            double error=0,mean=test.Average(l=>l.Harm),spread=test.Average(l=>(l.Harm-mean)*(l.Harm-mean));
+            foreach(var l in test){float e=net.Value(net.Features(l.Seen),l.Output)-l.Harm;error+=e*e/test.Length;}
+            if(!double.IsFinite(error))throw new Exception("The net broke. Try another seed or fewer passes.");
+            Console.WriteLine($"round {round+1}/{rounds}: {shelf.Count} choices, exam error {error:F4} (guessing the mean {spread:F4}), mean harm {mean:F3}");
+            if(round==0 || round==rounds/3 || round==rounds-1)
+                levels.Add((round==0?"Young":round==rounds-1?"Old":"Grown",(round+1)*people*3,(float[])net.Weights.Clone()));
+        }
+        // The levels of the file are in the order of their measured strength.
+        var pages=levels.Select(level=>{
+            var (pace,off)=Strength(pupil,new Dense(new(plan.Inputs,hidden,plan.Outputs,level.Weights)),Number("QUEST_EXAM",600));
+            return new{level.Name,level.Fights,Weights=new Mind(plan.Inputs,hidden,plan.Outputs,level.Weights).Write(),HitsPerMinute=(float)Math.Round(pace,2),Error=(float)Math.Round(off,2)};
+        }).ToArray();
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file)));
+        File.WriteAllText(file,JsonSerializer.Serialize(new{Format=1,Enemy=plan.Name,Name=Path.GetFileNameWithoutExtension(file),Kind="dense",
+            About=$"One hidden layer of {hidden}. {rounds} rounds, {people} opponents each, seed {seed}.",Inputs=plan.Inputs,Outputs=plan.Outputs,
+            Shape=new Dictionary<string,int>{["Hidden"]=hidden},Levels=pages},new JsonSerializerOptions{WriteIndented=true})+"\n");
+        plan.Standard=BrainFile.Read(File.ReadAllText(file)).Levels[^1].Brain;
+        Arena(pupil,400);
+    }
+
+    static double Pace(Bout[][] all,int n)=>all.Sum(b=>(double)b[n].Hits)/all.Sum(b=>(double)b[n].Seconds)*60;
+    /// <summary>One standard error of the pace, from the spread between opponents.</summary>
+    static double Error(Bout[][] all,int n)
+    {
+        double pace=Pace(all,n)/60;
+        return Math.Sqrt(all.Sum(b=>Math.Pow(b[n].Hits-pace*b[n].Seconds,2)))/all.Sum(b=>(double)b[n].Seconds)*60;
+    }
+    /// <summary>Hits per minute in a second fight against the same new opponent, with the habits known.</summary>
+    internal static (double Pace,double Error) Strength(Pupil pupil,Brain brain,int people)
+    {
+        var all=new Bout[people][];
+        Parallel.For(0,people,k=>all[k]=Meet(pupil,brain,950_000_000+k,2,m=>m.Fixed=true));
+        return (Pace(all,1),Error(all,1));
+    }
+
+    /// <summary>New opponents, four fights each, against four kinds of the same boss.</summary>
+    internal static void Arena(Pupil pupil,int people)
+    {
+        if(Number("QUEST_CENSUS",0)>0){Census(pupil,people);return;}
+        var trained=pupil.Plan.Standard;
+        var blank=new Dense(new Mind(pupil.Plan.Inputs,8,pupil.Plan.Outputs));
+        foreach(var (name,brain,prepare) in new (string,Brain,Action<FoeMind>)[]{
+            ("random choices",blank,m=>{m.Asleep=true;m.Curiosity=1;}),
+            ("trained, no memory",trained,m=>m.Asleep=true),
+            ("trained, habits only",trained,m=>m.Fixed=true),
+            ("trained, learns",trained,m=>{})}){
+            var all=new Bout[people][];
+            Parallel.For(0,people,k=>all[k]=Meet(pupil,brain,900_000_000+k,4,prepare));
+            Console.WriteLine($"{name,-22}"+string.Join("  ",Enumerable.Range(0,4).Select(n=>
+                $"fight {n+1}: {Pace(all,n),5:F2} +- {Error(all,n):F2} hits/min, {all.Average(b=>b[n].Seconds):F0} s, kills {all.Average(b=>b[n].Won?1.0:0):P0}")));
+        }
+    }
+    /// <summary>How often each attack lands when the boss picks at random.</summary>
+    static void Census(Pupil pupil,int people)
+    {
+        var all=new System.Collections.Concurrent.ConcurrentBag<(int Output,float Harm)>();
+        Parallel.For(0,people,k=>Meet(pupil,pupil.Plan.Standard,800_000_000+k,3,m=>{m.Asleep=true;m.Curiosity=1;},(m,h)=>all.Add((m.Output,h))));
+        for(int head=0,output=0;head<pupil.Plan.Heads.Length;head++)for(int i=0;i<pupil.Plan.Heads[head].Answers;i++,output++){
+            var some=all.Where(a=>a.Output==output).ToArray();
+            Console.WriteLine($"{pupil.Plan.Heads[head].Name,-10} {i}: {some.Length,6} times, mean harm {(some.Length==0?0:some.Average(a=>a.Harm)):F2}");
+        }
+    }
+}
