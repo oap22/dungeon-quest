@@ -134,6 +134,8 @@ A move that does not follow a miss brings its own fairness checks (`Fairly`) for
 | Command | What it asks | Time |
 | --- | --- | --- |
 | `QUEST_ONLY=suites dotnet run -c Release --project checks` | Is it fair? A full warning, still ground, only after a miss, never a third blow, then an opening. A careful traveller answers each stubborn choice. Nobody gets stuck on an obstacle. It is part of the rule checks | seconds |
-| `QUEST_PROVE=azhar dotnet run -c Release --project checks` | Is it good? On 2,000 skilled and 2,000 ordinary simulated players, with one potion: the net beats random choices and the boss before, uses every answer, and no forced answer wins by itself | minutes |
+| `QUEST_PROVE=azhar dotnet run -c Release --project checks` | Is it good? On 2,000 skilled and 2,000 ordinary simulated players, with one potion: the net hits players who keep moving more often than random choices and the boss before, uses every answer where it is allowed, and no forced answer wins by itself | minutes |
 
-`QUEST_PEOPLE` changes the number of players. `QUEST_MODELS=a.json:b.json` measures the nets of several training seeds, and each one must pass. The players of `QUEST_PROVE` start at 1,100 million. Never train, search or tune with them.
+One simulated player in six stops at some moment and stands still for a while (`BossSpar.Stops`). A boss beats most of those, so they give most of its wins. That is why the score of `QUEST_PROVE` counts players who keep moving: a net must hit them more often than random choices and than the boss before, and may not win fewer of their fights. Players who stop have a line of their own, and nothing passes or fails because of them.
+
+`QUEST_PEOPLE` changes the number of players. `QUEST_FORCED=no` leaves out the forced answers. `QUEST_MODELS=a.json:b.json` measures the nets of several training seeds, and each one must pass. The players of `QUEST_PROVE` start at 1,100 million. Never train, search or tune with them.
