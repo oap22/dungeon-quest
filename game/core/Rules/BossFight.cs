@@ -26,6 +26,14 @@ internal interface IBossFight
     void Skip(int part);
 }
 
+public sealed partial class Visit
+{
+    /// <summary>The boss of this place, if a simulated player can read it. Aldren stands in the mill, and the others in halls.</summary>
+    internal IBossFight Boss=>Map==Place.Mill?Shrine:Challenge as IBossFight;
+    /// <summary>Starts the fight of this place again.</summary>
+    internal void MeetAgain(){if(Map==Place.Mill)EnterMillRoom();else EnterHall();}
+}
+
 /// <summary>What a player does in one frame.</summary>
 internal readonly record struct Pad(Vector2 Move,bool Attack=false,bool Guard=false,Vector2 Aim=default);
 
@@ -79,7 +87,7 @@ internal static class Footwork
     /// <summary>One frame of a careful player who reads every warning.</summary>
     internal static Pad Careful(Visit v,IBossFight fight)
     {
-        var feet=v.Feet;
+        var feet=v.Hero.Feet;
         var threats=fight.Threats().ToArray();
         var battle=v.Hero.Fight;
         // Steps that a body in the way would stop are no way out.
