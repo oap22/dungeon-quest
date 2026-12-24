@@ -39,6 +39,8 @@ HallChecks.Run();
 BlessingChecks.Run();
 GiftChecks.Run();
 EverrootChecks.Run();
+BrainChecks.Run();
+PracticeChecks.Run();
 VillageChecks.Run();
 BelowChecks.Run();
 CopyChecks.Run();

@@ -22,6 +22,17 @@ internal abstract class Trial(Visit visit)
     internal virtual bool Movable(Foe foe)=>false;
     internal virtual string Kind(Foe foe)=>Species;
     internal virtual void Collected(){}
+    // For the practice room.
+    /// <summary>The foes are a group, and fewer of them still make a fight.</summary>
+    internal virtual bool Crowd=>false;
+    /// <summary>The weapon that this fight cannot do without.</summary>
+    internal virtual string Needs=>"sword";
+    /// <summary>Moments at which the fight can start, for a foe that leads the room.</summary>
+    internal virtual string[] Parts=>PracticeRoom.Thirds;
+    /// <summary>Starts at one of the Parts. The first is 0.</summary>
+    internal virtual void SkipTo(int part){foreach(var foe in Battle.Foes)foe.Life*=1-part/3f;}
+    /// <summary>Skips what is said before the fight.</summary>
+    internal virtual void Begin(){}
     /// <summary>The traveller has fallen. A shot can do that after the last tick of the trial.</summary>
     internal virtual void Defeated(){}
     internal virtual bool Use()=>false;

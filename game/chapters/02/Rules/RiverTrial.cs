@@ -265,6 +265,17 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         spit=null;
     }
     internal override void Defeated()=>WatchShot();
+    internal override bool Crowd=>Pack!=null;
+    internal override string Needs=>Serpent?"hammer":"sword";
+    static readonly string[] rootParts={"Part 1: one burst","Part 2: two bursts in a row","Part 3: three bursts in a row"};
+    internal override string[] Parts=>Roots?rootParts:base.Parts;
+    internal override void SkipTo(int part)
+    {
+        if(!Roots){base.SkipTo(part);return;}
+        // The next third starts just below the line, so the first swing never decides it.
+        Battle.Foes[0].Life=MathF.Floor(TreeLife*(3-part)/3f);
+        waves=Phase+1;
+    }
     internal const float QuietHalf=34,RootBlow=4/3f,Round=4.2f;
     /// <summary>Roots that seize the ground under a traveller who stands still at the open mouth.</summary>
     internal Vector2 Grasp {get;private set;}
