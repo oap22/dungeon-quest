@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 /// <summary>A small neural net. One hidden layer reads the fight. Each output is the harm that one choice should do.
 /// The weights are shared and never change in play. What a foe learns in play is in its Grudge.</summary>
@@ -117,6 +118,12 @@ internal sealed class Grudge
         Lessons[section]=Lessons.GetValueOrDefault(section)+1;
         Counts[cell]++;
         Surprise[cell]+=Math.Clamp(surprise,-Largest,Largest);
+    }
+    /// <summary>A foe can get new answers. They go at the end of its plan, so an older memory only grows, and the new ones start without lessons.</summary>
+    internal void Grow(int cells)
+    {
+        if(Counts==null || Surprise==null || Counts.Length!=Surprise.Length || Counts.Length>=cells)return;
+        (Counts,Surprise)=(Counts.Concat(new int[cells-Counts.Length]).ToArray(),Surprise.Concat(new float[cells-Surprise.Length]).ToArray());
     }
     internal bool Valid(int cells)
     {

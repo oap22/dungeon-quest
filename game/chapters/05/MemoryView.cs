@@ -77,6 +77,9 @@ public partial class Room
                 case MemoryTrial.What.Beam:
                     if(one.Down)nearer.Add(()=>HandOfLight(one.At,one.Way,after));else HandOfLight(one.At,one.Way,one.Progress);
                     break;
+                case MemoryTrial.What.Back:
+                    if(one.Down)nearer.Add(()=>LightSwings(one,after-1));else BackGround(one);
+                    break;
                 case MemoryTrial.What.Chair:
                     company.Add((one.At.Y,()=>FallingChair(one.At,one.Down?after:one.Progress)));
                     break;
@@ -104,6 +107,52 @@ public partial class Room
             float a=i*MathF.Tau/180;
             if(i%10<7 || late)Box((int)(one.At.X+r*MathF.Cos(a)),(int)(one.At.Y+r*flat*MathF.Sin(a)),late?2:1,late?2:1,edge);
         }
+    }
+    static V Turned(V way,float angle)=>new(way.X*MathF.Cos(angle)-way.Y*MathF.Sin(angle),way.X*MathF.Sin(angle)+way.Y*MathF.Cos(angle));
+    /// <summary>The line that has burned still glows. From there the ground fills up to the side where the light will swing.</summary>
+    void BackGround(MemoryTrial.Mark one)
+    {
+        string edge=Warning(one.Progress);
+        bool late=Late(one.Progress);
+        var warm=Canvas.Ink(edge);
+        for(int y=Math.Max(View.Top,MemoryRoom.WallFoot);y<View.Bottom;y++)for(int x=View.Left;x<View.Right;x++){
+            if((x+y&1)!=0)continue;
+            var p=new V(x,y);
+            if(!one.Covers(p))continue;
+            float far=MathF.Abs(MemoryTrial.Bearing(one.Way,p-one.At)/one.Swing);
+            // The way back stays dark until the light has swung there. So it is clear which one comes first.
+            if(far<one.Progress)frame.Tint(x,y,warm,one.Before is {Down:false}?.07f:.24f);
+        }
+        void Edge(float angle,bool burned)
+        {
+            var way=Turned(one.Way,angle);
+            for(float d=10;d<620;d+=burned?.7f:1){
+                var p=one.At+way*d;
+                if(p.X<View.Left||p.X>View.Right||p.Y>View.Bottom)break;
+                if(p.Y<MemoryRoom.WallFoot)continue;
+                if(burned){
+                    // Hot ash. It shivers, because the light wants to come back.
+                    float k=1.6f*MathF.Sin(d*.21f+clock*17);
+                    var q=p+new V(-way.Y,way.X)*k;
+                    Box((int)q.X,(int)q.Y,2,2,((int)(d*.3f+clock*22)&3)==0?"ffffff":"ffc860");
+                }else if((int)(d/6)%3!=2 || late)Box((int)p.X,(int)p.Y,late?2:1,late?2:1,edge);
+            }
+        }
+        if(one.Before is not {Down:false})Edge(0,true);Edge(one.Swing,false);
+        frame.Glow((int)one.At.X,(int)one.At.Y,56,50,Canvas.Ink("ffe0a0"),.4f+.5f*one.Progress);
+    }
+    /// <summary>The light goes over all of the marked ground.</summary>
+    void LightSwings(MemoryTrial.Mark one,float age)
+    {
+        float t=Math.Clamp(age*1.7f,0,1),now=one.Swing*(1-(1-t)*(1-t)),fade=Math.Clamp((1-age)*2.4f,0,1);
+        for(int k=5;k>0;k--){
+            // What the eye still sees of the way it came.
+            float old=now-one.Swing*k*.07f*(1-t*.6f);
+            if(old/one.Swing<0)continue;
+            var way=Turned(one.Way,old);var side=new V(-way.Y,way.X);
+            for(float d=10;d<620;d+=1)for(int j=-6;j<=6;j+=2){var p=one.At+way*d+side*j;if(p.X>=View.Left&&p.X<View.Right&&p.Y>=View.Top&&p.Y<View.Bottom)frame.Tint((int)p.X,(int)p.Y,Canvas.Ink("ffb648"),(.42f-k*.06f)*fade);}
+        }
+        HandOfLight(one.At,Turned(one.Way,now),1+Math.Clamp(age*1.15f-.15f,0.01f,1));
     }
     void StepGround(MemoryTrial.Mark one)
     {
@@ -186,7 +235,7 @@ public partial class Room
         var pose=new Pose(t.Moving?(int)(clock*8)&7:step);
         V left=at+new V(-44,-24+sway),right=at+new V(46,-28-sway);
         void Forgets(){pose=new(step,Bestiary.Forgets);left=at+new V(-20,-72+sway*.4f);right=at+new V(20,-72-sway*.4f);spread=.2f;}
-        var beam=t.Marks.FindLast(m=>m.Kind==MemoryTrial.What.Beam && m.Shown);
+        var beam=t.Marks.FindLast(m=>m.Kind is MemoryTrial.What.Beam or MemoryTrial.What.Back && m.Shown);
         var blow=t.Marks.Find(m=>m.Kind==MemoryTrial.What.Blow);
         if(!t.Alive || t.Calm>0)Forgets();
         else switch(t.Now){

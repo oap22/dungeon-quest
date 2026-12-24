@@ -84,8 +84,65 @@ static class AurenChecks
             Require(!shows || v.Line=="What drawing?","Pip does not know his drawing");
         }
     }
+    /// <summary>Always gives one answer to one question, and finds all others equally good.</summary>
+    sealed class Bent(int output):Brain
+    {
+        internal override float[] Guess(float[] seen,bool[] allowed){var guess=new float[allowed.Length];guess[output]=9;return guess;}
+    }
+    /// <summary>After a miss he may take the last light back, once or there and back. Each stroke has a full warning, a short walk leaves it, and then he is open.</summary>
+    static void Back()
+    {
+        int first=MemoryTrial.Plan.First(MemoryTrial.HeadAgain),swings=0,opened=0,west=0,east=0,hits=0;
+        foreach(bool late in new[]{false,true})foreach(int part in new[]{1,2})for(int answer=0;answer<3;answer++){
+            var v=Door("sword",late);
+            var t=(MemoryTrial)v.Challenge;
+            t.Skip(part);t.Mind.Brain=new Bent(first+answer);
+            var seen=new Dictionary<MemoryTrial.Mark,(float Shown,float Still,float Swing,bool Done)>();
+            int here=0;
+            for(int i=0;i<60*150 && t.Alive;i++){
+                float before=v.Hero.Hearts;
+                var pad=Footwork.Careful(v,t);
+                v.Step(1f/60,pad.Move,v.Line!="",guard:pad.Guard,aim:pad.Aim);
+                bool hurt=v.Hero.Hearts<before-.01f;
+                v.Hero.ChangeHealth(9);
+                var backs=t.Marks.FindAll(m=>m.Kind==MemoryTrial.What.Back);
+                Require(backs.Count<=answer,$"{backs.Count} strokes for the answer {answer}");
+                foreach(var now in backs){
+                    if(!seen.TryGetValue(now,out var old)){
+                        old=(0,0,now.Swing,false);
+                        if(now.Before==null){
+                            here++;
+                            var beam=t.Marks.FindLast(m=>m.Kind==MemoryTrial.What.Beam);
+                            Require(beam!=null && beam.Down && !hurt && beam.At==now.At && beam.Way==now.Way,"it starts where a light has just missed");
+                            Require(t.Marks.TrueForAll(m=>m.Kind==MemoryTrial.What.Back || m.Down),"nothing else falls while the light swings");
+                        }else Require(now.Time-now.Before.Time>=.95f,"the two strokes come a second apart");
+                    }
+                    if(now.Down){
+                        if(old.Done)continue;
+                        old.Done=true;if(hurt)hits++;
+                        Require(old.Shown>=1.4f && old.Still>=.8f,$"a stroke has a full warning, not {old.Shown:F2} s, {old.Still:F2} s of it still");
+                        if(now.Before==null){if(now.Swing>0)west++;else east++;}
+                        else Require(now.Swing*now.Before.Swing<0 && old.Still>=1.3f,"the way back goes over the other side, and that ground never moves");
+                        if(backs.TrueForAll(m=>m.Down)){Require(t.Now==MemoryTrial.Turn.Forget && t.Open && t.Length>=2.5f,"then he is open, not "+t.Now);opened++;}
+                    }else if(now.Shown)old=(old.Shown+1f/60,now.Swing==old.Swing?old.Still+1f/60:0,now.Swing,false);
+                    seen[now]=old;
+                }
+            }
+            Require(answer>0?here>1:here==0,$"part {part}: {here} lights taken back for the answer {answer}");
+            swings+=here;
+        }
+        Require(opened>=swings-8 && west>0 && east>0,$"{swings} lights, {opened} openings, {west} clockwise and {east} the other way");
+        Require(hits*8<=swings,$"a careful traveller is hit by {hits} of {swings} lights that swing");
+        // The ground: the side of the old line where nobody went is safe from the first stroke, and the first side from the second.
+        var one=new MemoryTrial.Mark{Kind=MemoryTrial.What.Back,At=new(240,60),Way=Vector2.UnitY,Swing=.6f};
+        var two=new MemoryTrial.Mark{Kind=MemoryTrial.What.Back,At=new(240,60),Way=Vector2.UnitY,Swing=-1.2f};
+        Require(one.Covers(new(220,160)) && !one.Covers(new(260,160)) && !one.Covers(new(120,120)),"the way out is over the old line, or far ahead of the light");
+        Require(two.Covers(new(260,160)) && !two.Covers(new(220,160)),"the second stroke spares the ground of the first");
+        Console.WriteLine($"PASS Auren took {swings} lights back, each after a miss, with full warnings; {hits} hit a careful traveller, and {opened} times he was open after it");
+    }
     internal static void Run()
     {
+        Back();
         Whole();
         Falls();
         Meadow();
