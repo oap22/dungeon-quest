@@ -19,6 +19,7 @@ public partial class Room
 {
     partial void HollowLook(string folder,string save);
     partial void WardenLook(string folder,string save);
+    partial void CastellanLook(string folder,string save);
     partial void GlassLook(string folder,string save);
     partial void BriarLook(string folder,string save);
     partial void VarkunLook(string folder,string save);
@@ -36,6 +37,7 @@ public partial class Room
         if(words[1] is "aldren" or "aldrenfilm"){AldrenLook(words[0],save,words[2..]);GetTree().Quit();return;}
         if(words[1]=="hollow"){HollowLook(words[0],save);GetTree().Quit();return;}
         if(words[1]=="wardens"){WardenLook(words[0],save);GetTree().Quit();return;}
+        if(words[1]=="castellan"){CastellanLook(words[0],save);GetTree().Quit();return;}
         if(words[1]=="glass"){GlassLook(words[0],save);GetTree().Quit();return;}
         if(words[1]=="briar"){BriarLook(words[0],save);GetTree().Quit();return;}
         if(words[1]=="varkun"){VarkunLook(words[0],save);GetTree().Quit();return;}
