@@ -5,8 +5,8 @@ using System.Collections.Generic;
 public sealed partial class Visit
 {
     public const int ChapterNumber=1;
-    internal int StoryChapter=>Progress.CastleOpen?5:Progress.Passage?4:Progress.SecondDream?3:Progress.FirstDream?2:1;
-    internal string StoryName=>Progress.Blessed?"WHEN THE RAIN STOPS":StoryChapter switch{2=>"BEYOND THE RIVER",3=>"THE FRACTURED KINGDOM",4=>"THE HOLLOW KINGDOM",5=>"THE VEILED KING",_=>ChapterTitle.ToUpperInvariant()};
+    internal int StoryChapter=>Progress.Rippled && !Progress.Returned?6:Progress.CastleOpen?5:Progress.Passage?4:Progress.SecondDream?3:Progress.FirstDream?2:1;
+    internal string StoryName=>Progress.Rippled && !Progress.Returned?"UNDER THE PUDDLE":Progress.Blessed?"WHEN THE RAIN STOPS":StoryChapter switch{2=>"BEYOND THE RIVER",3=>"THE FRACTURED KINGDOM",4=>"THE HOLLOW KINGDOM",5=>"THE VEILED KING",_=>ChapterTitle.ToUpperInvariant()};
     public const string ChapterTitle="The Failing Harvest";
     public MillRoute Mill { get; } = new();
     public Inventory Gear { get; } = new() { Slots = new string[Inventory.SlotCount] };
