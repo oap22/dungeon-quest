@@ -29,7 +29,7 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     /// <summary>After so much harm in one opening he pulls his robe shut. A fast weapon needs as many openings as a slow one.</summary>
     const float MostWounds=6;
     /// <summary>What a full opening costs him when he judges an attack, in blows that hit. Without it he only counts blows, and he gives his life away for them.</summary>
-    const float OpeningCost=.3f;
+    const float OpeningCost=.15f;
 
     internal enum Turn { Stranger, Wake, Rest, Go, Pay, Seek, Strike, Tip, Turning, Cling, Meadow, Ages, Forget, Child, Quiet }
     internal Turn Now {get;private set;}
