@@ -147,7 +147,8 @@ internal static class PracticeRoom
             if(Habit.Valid(memory.VeyronKnows))p.VeyronKnows=(float[])memory.VeyronKnows.Clone();
             if(foe.Net==null)return;
             string key=Key(foe.Net,setup);
-            if(memory.Grudges.TryGetValue(key,out var grudge) && grudge?.Valid(foe.Net.Cells)==true)Lessons(p,foe.Net)[foe.Net.Name]=grudge;
+            if(memory.Grudges.TryGetValue(key,out var grudge))grudge?.Grow(foe.Net.Cells);
+            if(grudge?.Valid(foe.Net.Cells)==true)Lessons(p,foe.Net)[foe.Net.Name]=grudge;
             if(brain!=null && memory.Brains.TryGetValue(key,out var kept) && kept!=null)brain.Recall(kept);
         });
     }
