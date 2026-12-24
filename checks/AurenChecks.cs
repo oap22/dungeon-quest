@@ -16,8 +16,8 @@ static class AurenChecks
     /// In part 3 he only does it after the youngest one has asked, and nobody who only watches gets that far.</summary>
     internal static readonly BossSuite Suite=new(Fair,"auren",Running){
         Go=MemoryTrial.Plan.First(MemoryTrial.HeadAgain)+2,Stop=MemoryTrial.Plan.First(MemoryTrial.HeadAgain),Parts=new[]{1,2},
-        // This opening ends early for somebody who has already struck three times in it. Whoever does not strike has the full time, and Back() checks that.
-        Open=1.2f};
+        // This opening ends early only for somebody who has given him all the wounds that it lets through. Whoever does not strike has the full time, and Back() checks that.
+        Life=fight=>((MemoryTrial)fight).Spent?0:1};
     static Combo? Running(IBossFight fight)
     {
         var marks=((MemoryTrial)fight).Marks;

@@ -119,6 +119,8 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     internal bool Moving {get;private set;}
     internal bool Open=>!flesh.Below;
     internal bool Hurt=>flesh.Flash>0;
+    /// <summary>He has taken all the wounds that this opening lets through.</summary>
+    internal bool Spent=>flesh.Life<=limit;
     /// <summary>Where his hand is when the light comes out of it.</summary>
     internal Vector2 Hand=>At+new Vector2(44*Side,-34);
     /// <summary>Seconds that he still stands and thinks. He got something back.</summary>
