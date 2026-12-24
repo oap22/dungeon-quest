@@ -391,7 +391,7 @@ internal sealed partial class RiverPaint
                     GreatRoot(196,T+6,270,Crown+9,6,6);GreatRoot(284,T+6,210,Crown+8,-6,6);GreatRoot(202,Crown+6,276,T-5,-5,4);GreatRoot(240,T+12,232,Crown+4,8,5);
                     Disc(240,T-18,9,9,Ink);Disc(240,T-18,8,8,0x6a2c44);Disc(239,T-19,5,5,0xc0485e);Rect(236,T-23,3,2,0xffb0a8);Wash(240,T-14,44,28,0xe0586a,.2);
                 }else Wash(240,T+14,70,40,0xb9f08a,.3);
-                foreach(int d in new[]{-1,1})for(int i=0;i<8;i++)Root(d<0?L:R,T+10+i*30,-d,40+Next(30),0x6b4c38);foreach(int x in Bays)Niche(x,0xffb347);break;
+                foreach(int d in new[]{-1,1})for(int i=0;i<8;i++)Root(d<0?L:R,T+10+i*30,-d,40+Next(30),0x6b4c38);WoodenVillage();break;
         }
         foreach(var f in System.Linq.Enumerable.OrderBy(visit.Fittings,f=>f.Body.At.Y))Fit(f);
     }

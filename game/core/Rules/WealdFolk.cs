@@ -34,11 +34,12 @@ public sealed partial class Visit
             if(one.Area==Progress.Area && Vector2.Distance(Feet,one.At)<34)return one.Name;
         if(ClosedPass && Feet.Y<SlideFoot+30)return Slide;
         if(Progress.Area=="deepwood" && Vector2.Distance(Feet,HollowTree)<62)return Eyes;
-        return "";
+        return CopyNear();
     }
 
     bool WealdStory(string who)
     {
+        if(CopyStory(who))return true;
         void Tell(params string[] lines){foreach(string line in lines)Say(who==Eyes?"Hollow tree":who,line);}
         bool dawn=Progress.Blessed;
         switch(who){
@@ -69,8 +70,10 @@ public sealed partial class Visit
                 break;
             case "Bryn":
                 if(dawn)Tell("I put my axe away. The forest is healthy again.");
-                else if(GroveFreed)Tell("The roots are dead! Listen. The birds came back.");
-                else Tell("I'm trying to cut these roots, but they grow back too fast.",
+                else if(GroveFreed)Tell("The roots are dead! Listen. The birds came back.",
+                    "The ground is still open where I cut that one. I put a board over it.");
+                else Tell("I cut through one of these roots. The ground under it came open. Then the root grew back and pulled it shut.",
+                    "I dream about that. In the dream I'm the one on the wrong side. But a root is a root, and it broke these houses.",
                     "They come from the Silent Grove. Go north from here and look for two stone pillars. Something in there is making them grow.");
                 break;
             case "Corin":
@@ -97,18 +100,21 @@ public sealed partial class Visit
             case "Marta":
                 if(dawn)Tell("Fresh bread, fresh apples, and nobody is afraid. A good day!");
                 else if(GroveFreed){
-                    Tell("The first cart came through this morning! We'll have fresh food again.");
+                    Tell("The first cart came through this morning! We'll have fresh food again.",
+                        "And did you see the chair by the trees? It can do chairs now.");
                     if(!BladeFound)Tell("Did you see any old marks in that temple? Three of them? My grandfather would laugh at me for asking.");
                 }
                 else Tell("No carts can reach us, so this is all the food we have left.",
+                    "We put a chair out by the trees at night. In the morning there are two. It still can't do chairs.",
                     "Going north? Buy a potion from Elowen first. She's by the red bottles.",
                     "My grandfather used to hunt up there. He hid his best blade in the old temple, and he never told us where.",
                     "He only laughed. 'Three marks on the wall,' he said, 'where the wolves sleep.'");
                 break;
             case "Wil":
                 if(dawn)Tell("Nothing to report. I love saying that.");
-                else if(GroveFreed)Tell("The north road is quiet. People are going home to the Deepwood!");
-                else Tell("This road goes north to the Deepwood. The roots took every house up there.",
+                else if(GroveFreed)Tell("The north road is quiet. People are going home to the Deepwood!",
+                    "Someone asked me who lived beside the potion shop. Nobody did. That's just a gap.");
+                else Tell("This road goes north to the Deepwood. The roots took every house up there. You'll still see the doors.",
                     "Rootlings knock under the dirt. If the ground moves, step back. The one who stands up does what you do, a little late.",
                     "Find Rowan first. Rowan knows where the roots come from.");
                 break;
@@ -202,6 +208,7 @@ public sealed partial class Visit
         if(GroveFreed)return notes.ToArray();
         if(HeardFrom("Corin"))notes.Add("Wolves circle, then jump. Step aside, then hit them while they rest.");
         if(HeardFrom("Wil"))notes.Add("Rootlings hide under moving dirt. Step back when the ground cracks. Then they do what I do, a little late. Step aside after each swing.");
+        if(Progress.Real.Count>0)notes.Add("I carry real things: "+string.Join(", ",RealThings.Where(t=>Carries(t.Name)).Select(t=>"a "+t.Name))+". Set one down near a wooden copy, and it stops to look.");
         if(HeardFrom("Perrin"))notes.Add("Sporecaps let out poison dust, and more when they fall. Get away from the dust fast.");
         return notes.ToArray();
     }
@@ -210,6 +217,10 @@ public sealed partial class Visit
         var notes=new List<string>();
         if(HeardFrom("Marta") && !BladeFound)notes.Add("Marta's grandfather hid his best blade in the old temple. Three marks on the wall, where the wolves sleep.");
         if(Progress.Taken.Contains("grove:Inscription") && !Progress.Visited.Contains("grove/8"))notes.Add("The stone in the Archive said: wake the heart the way a tree grows. Seed, root, leaf, flower.");
+        if(HeardFrom(Chairs))notes.Add(CopiesStill?"A perfect chair stands outside Elderhollow. Nobody there made it.":"Elderhollow leaves a chair out at night. In the morning there is a second one, and it is wrong.");
+        if(HeardFrom(Knock) && !CopiesStill)notes.Add("Doors stand in the Deepwood with no houses behind them. Something knocks back.");
+        if(HeardFrom(Guest) && !CopiesStill)notes.Add("A wooden traveller sits by a fire in the Deepwood. It says what I say, and once it said it first.");
+        if(HeardFrom("Last sleeper"))notes.Add("The last wooden sleeper in the Silent Grove wears my cloak. The bed across from it is empty.");
         if(HeardFrom("Wren") && !GroveFreed)notes.Add("The birds left the Weald when the roots came.");
         if(HeardFrom(Eyes) && !Progress.Blessed)notes.Add(GroveFreed?"The hollow tree asked which way the seven were facing.":"The hollow tree asked what the stag was standing in front of.");
         foreach(var (door,seal) in Seals)if(HeardFrom(door) && !Progress.Visited.Contains(door+"/0"))
@@ -228,7 +239,9 @@ public sealed partial class Visit
     void ValidateWeald()
     {
         if(Progress.Asked==null || Progress.Asked.Any(who=>who is not (Slide or Eyes or "Rowan") &&
-            (who==null || !Seals.ContainsKey(who) && !Array.Exists(Wayfarers,w=>w.Name==who))))
+            (who==null || !KnownCopy(who) && !Seals.ContainsKey(who) && !Array.Exists(Wayfarers,w=>w.Name==who))))
             throw new InvalidDataException("Invalid Weald conversation");
+        if(Progress.Real==null || Progress.Real.Any(name=>!Array.Exists(RealThings,t=>t.Name==name)))
+            throw new InvalidDataException("Unknown thing in the pack");
     }
 }
