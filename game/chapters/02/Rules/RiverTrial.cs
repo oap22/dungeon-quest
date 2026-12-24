@@ -189,8 +189,9 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         if(foe.Life<=0 || knight && (Opening>0 || Healing))return;
         if(shaken[index]>0){shaken[index]-=dt;return;}
         if(foe.Attack<=0){
+            if(Battle.Unseen)return;
             // A stone in the way stops an arrow and a charge. Walk around it first.
-            if(delta.Length()<(ranged?210:knight?60:85)*World.Hero.Sight(World.Gear) && World.ClearWay(foe.Enemy,World.Hero.Feet)){
+            if(delta.Length()<(ranged?210:knight?60:85)*World.Hero.Sight(World.Gear) && World.ClearWay(foe.Enemy,World.Hero.Feet) && Battle.Starts(foe)){
                 directions[index]=dir;
                 foe.Attack=2.4f;
             }else{
@@ -264,6 +265,17 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
         spit=null;
     }
     internal override void Defeated()=>WatchShot();
+    internal override bool Crowd=>Pack!=null;
+    internal override string Needs=>Serpent?"hammer":"sword";
+    static readonly string[] rootParts={"Part 1: one burst","Part 2: two bursts in a row","Part 3: three bursts in a row"};
+    internal override string[] Parts=>Roots?rootParts:base.Parts;
+    internal override void SkipTo(int part)
+    {
+        if(!Roots){base.SkipTo(part);return;}
+        // The next third starts just below the line, so the first swing never decides it.
+        Battle.Foes[0].Life=MathF.Floor(TreeLife*(3-part)/3f);
+        waves=Phase+1;
+    }
     internal const float QuietHalf=34,RootBlow=4/3f,Round=4.2f;
     /// <summary>Roots that seize the ground under a traveller who stands still at the open mouth.</summary>
     internal Vector2 Grasp {get;private set;}

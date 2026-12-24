@@ -42,8 +42,12 @@ internal sealed partial class ThirdTrial
     }
     void TidePhase(Tide stage,float duration)
     {
+        if(stage is Tide.Slam or Tide.Sweep or Tide.Grip){
+            if(Battle.Banned(stage.ToString())){AfterTide(stage,Battle.Foes[0]);return;}
+            Battle.Used(stage.ToString());
+        }
         Sea=stage;Duration=duration;Clock=0;Window=stage==Tide.Head?duration:0;
-        Target=World.Hero.Feet;
+        Target=Battle.Seen(World.Hero.Feet);
         Arm.Life=0;Arm.Poison=0;
         if(stage==Tide.Exposed){
             Arm.Life=1;Arm.Enemy=Tip(OpenArm);Arm.HitThisSwing=false;
@@ -87,7 +91,12 @@ internal sealed partial class ThirdTrial
             if(Sea==Tide.Grip)hero.PullTo(head.Enemy,46);
             Hit(head.Enemy);
         }
-        switch(Sea){
+        AfterTide(Sea,head);
+    }
+    /// <summary>What follows an attack. The Cut Name skips one that it holds back.</summary>
+    void AfterTide(Tide done,Foe head)
+    {
+        switch(done){
             case Tide.Slam:TidePhase(Tide.Sweep,1.35f*Haste);break;
             case Tide.Sweep:TidePhase(Tide.Grip,1.2f*Haste);break;
             case Tide.Grip:TidePhase(Tide.Exposed,5*Mercy);break;
