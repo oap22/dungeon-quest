@@ -13,6 +13,7 @@ The fights run in C# (checks/HeroEnv.cs). Only the arithmetic of learning is her
 import argparse
 import contextlib
 import csv
+import ctypes
 import json
 import math
 import os
@@ -111,11 +112,23 @@ def pin(array):
         return False
 
 
+def keep_memory():
+    """Without a card, every batch takes the same large pieces of memory. Linux would take each one back at once and fill the next one with zeros.
+    So it keeps them for the next batch. This changes no number. Elsewhere nothing happens."""
+    keep = getattr(ctypes.CDLL(None), "mallopt", None) if os.name == "posix" else None
+    if keep:
+        # No piece gets its own mapping (M_MMAP_MAX), and freed memory stays here (M_TRIM_THRESHOLD).
+        keep(-4, 0)
+        keep(-1, 2 ** 31 - 1)
+
+
 class Trainer:
     def __init__(self, options, folder):
         self.o, self.folder = options, folder
         self.device = torch.device(options.device)
         self.card = self.device.type == "cuda"
+        if not self.card:
+            keep_memory()
         torch.manual_seed(options.seed)
         self.dice = torch.Generator(self.device).manual_seed(options.seed)
         self.halves, self.ahead = getattr(options, "halves", False), getattr(options, "ahead", False)

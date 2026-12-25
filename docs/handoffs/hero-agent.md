@@ -77,6 +77,7 @@ These always count, and change no number that is learned:
 - `hero_env.py` also lets it do so at once (`DOTNET_TC_CallCountingDelayMs=0`). Without it the first 130,000 decisions or so run in slow code.
 - `HeroEnv(..., once=True)` lets a fight that ended rest. Every measurement uses it.
 - The judge looks at a whole stretch at once, and rewards travel to the card in one piece. Only the view and the presses travel at each decision.
+- Without a card, the trainer keeps its memory from one batch to the next (`keep_memory`, only on Linux). With the usual batch of 8,192, learning on two threads went from about 357 to 298 us of CPU time for each decision. With batches of 2,048 nothing changed.
 - The thread sleeps while it waits for the card, and so do the helpers of PyTorch. The script thinks while the card answers.
 
 CPU time on a busy cloud machine with 4 x64 cores, old and new in turn, all bosses but Mudbell:
@@ -99,6 +100,19 @@ These are off, because the same seed then learns another net. None has been meas
 | `--pin` | The card reads the memory of the game itself. It changes no number. It says so if the machine cannot do it. |
 
 With a pretended card that takes 15 ms for an answer to 512 fights and 40 ms for a batch, one decision took 178 to 229 us on the clock, 149 with `--halves`, 98 to 102 with `--ahead` and 91 to 97 with both. Real times depend on the card. Try `--ahead` first.
+
+Learning itself can not become much faster on the processor with the same sums. Measured on one x64 core with batches of 2,048:
+
+| Learning, CPU time for each decision | |
+| --- | --- |
+| All of it | about 270 us |
+| Only its matrix products and filters, in PyTorch's own form | about 175 us |
+| The same with the slowest filter step written as matrix products | about 125 us |
+| Its 5.25 million multiply-adds at the best speed of this core | about 75 us |
+
+So the same net for the same seed can be learned 2 times faster at most, and 3.5 times is the end for 32-bit numbers on this processor. A version by hand of the two filters gave the same bits and took 14% less time. It is not in the trainer: it needs 45 lines, and real training runs on the card. The order of the sums also depends on the number of threads, so another `--cores` learns another net on the processor.
+
+On the card, compare the time of a round of learning with and without `--fused`, `--short-floats` and `--compile`, each alone, and look at how busy the card is.
 
 The maps stay 32-bit numbers. Copying a view costs far less than its fight, and packing it into bytes would cost the cores more than it saves.
 
