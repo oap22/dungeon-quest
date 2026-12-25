@@ -266,11 +266,6 @@ sealed class Outfit
     }
     /// <summary>The pixel that the engine keeps after this colour is set.</summary>
     static uint Set(uint raw) => cuts[raw & 255] | cuts[raw >> 8 & 255] << 8 | cuts[raw >> 16 & 255] << 16 | cuts[raw >> 24] << 24;
-    static uint Set(Color c)
-    {
-        static uint Byte(float v) => (uint)Math.Clamp(v * 255.0, 0, 255);
-        return Byte(c.R) | Byte(c.G) << 8 | Byte(c.B) << 16 | Byte(c.A) << 24;
-    }
     // The first byte that is brighter than a limit.
     static int Above(float limit)
     {
@@ -505,7 +500,7 @@ sealed class Outfit
                 uint under = shown[i];
                 var ink = Tinted(p, layer.Strength[i]);
                 if (under >> 24 != 0) { var ground = Canvas.Unpack(under); ink = ground.Lerp(new Color(ink, ground.A), ink.A); }
-                shown[i] = Set(ink);
+                shown[i] = Canvas.Stored(ink);
             }
         static Color Tinted(uint p, float alpha) => new(unit[p & 255], unit[p >> 8 & 255], unit[p >> 16 & 255], alpha);
     }
@@ -519,7 +514,7 @@ sealed class Outfit
             {
                 uint p = from[x];
                 if (p >> 24 == 255) to[x] = Set(p);
-                else if (p >> 24 != 0) to[x] = Set(Canvas.Unpack(to[x]).Blend(Canvas.Unpack(p)));
+                else if (p >> 24 != 0) to[x] = Canvas.Stored(Canvas.Unpack(to[x]).Blend(Canvas.Unpack(p)));
             }
         }
     }
@@ -761,6 +756,7 @@ sealed class Outfit
         int light = across.X + across.Y < 0 ? -1 : 1;
         int side = HeldArt.Edged(id) ? Lead(d, act, axis) : light;
         var (butt, tip) = HeldArt.Span(id);
+        var (swell, end, broad, slim) = HeldArt.Girth(id);
         // The weapon lies in a slanted box. Its corners give the rows and columns to look at.
         float low = (butt - 1) * scale, high = (tip + 1) * scale;
         float bottom = Math.Min(low * axis.Y, high * axis.Y) - 11 * Math.Abs(across.Y), top = Math.Max(low * axis.Y, high * axis.Y) + 11 * Math.Abs(across.Y);
@@ -785,9 +781,9 @@ sealed class Outfit
                 float a = delta.Dot(axis) / scale;
                 if (a < butt - 1 || a > tip + 1) continue;
                 float c = delta.Dot(across);
-                if (Math.Abs(c) >= 11 || HeldArt.At(id, a, c * side, light) is not { } hex) continue;
+                if (Math.Abs(c) >= (a >= swell && a < end ? broad : slim) || HeldArt.At(id, a, c * side, light) is not { } hex) continue;
                 uint raw = Raw(hex);
-                metal[y * N + x] = raw & 0xffffff | (Canvas.Unpack(raw).Luminance > .16f ? 3u << 24 : 1u << 24);
+                metal[y * N + x] = raw & 0xffffff | (0.2126f * unit[raw & 255] + 0.7152f * unit[raw >> 8 & 255] + 0.0722f * unit[raw >> 16 & 255] > .16f ? 3u << 24 : 1u << 24);
                 left = Math.Min(left, x); right = Math.Max(right, x); above = Math.Min(above, y); below = y;
             }
         }
@@ -838,22 +834,26 @@ sealed class Outfit
         float heading = d * Mathf.Pi / 4;
         var side = new Vector2(-Mathf.Sin(heading), Mathf.Cos(heading) * WeaponRig.Flat);
         const int samples = 220;
+        // Only the spinning crescent has to work out its whole move again for each moment.
+        var blow = new WeaponRig.Blow(worn.Weapon, d, act, running, phase, posture);
+        Span<float> acrossX = stackalloc float[wide * 2 + 1], acrossY = stackalloc float[wide * 2 + 1];
+        for (int k = -wide; k <= wide; k++) { acrossX[k + wide] = side.X * k; acrossY[k + wide] = side.Y * k; }
         for (int i = 0; i < samples; i++)
         {
             float age = i / (float)samples, when = act.T - age * length;
             if (when < from) break;
-            var past = WeaponRig.Sample(worn.Weapon, d, act with { T = when }, running, phase, posture, false);
-            float deep = 7 * (1 - age);
+            var past = spin ? WeaponRig.Sample(worn.Weapon, d, act with { T = when }, running, phase, posture, false) : blow.At(when, false);
+            float deep = 7 * (1 - age), keen = .95f * (1 - age * .75f), faint = .7f * (1 - age * .75f);
+            int reach = wide;
+            while (reach > wide * (1 - age * .6f)) reach--;
             for (float r = 0; r <= deep; r += .7f)
             {
-                var p = past.Along(tip - r);
+                float at = tip - r, x = past.Right.X + past.Axis.X * at, y = past.Right.Y + past.Axis.Y * at;
                 uint ink = r < 1 ? edge : wake;
-                float strength = (r < 1 ? .95f : .7f) * (1 - age * .75f);
-                for (int k = -wide; k <= wide; k++)
-                {
-                    if (Math.Abs(k) > wide * (1 - age * .6f)) continue;
-                    Glow(Mathf.RoundToInt(p.X + side.X * k), Mathf.RoundToInt(p.Y + side.Y * k), wide > 0 || p.Z < -1, ink, strength);
-                }
+                float strength = r < 1 ? keen : faint;
+                var layer = wide > 0 || past.Right.Z + past.Axis.Z * at < -1 ? back : front;
+                for (int k = wide - reach; k <= wide + reach; k++)
+                    layer.Glow((int)MathF.Round(x + acrossX[k]), (int)MathF.Round(y + acrossY[k]), ink, strength);
             }
         }
     }
@@ -880,6 +880,7 @@ sealed class Outfit
         {
             // Each length of the lash repeats the motion of the hand a little later.
             var at = hold.Along(5);
+            var swing = new WeaponRig.Blow(worn.Weapon, d, new(Act.Kind.Swing, t), running, phase, posture);
             for (int i = 0; i < length; i++)
             {
                 line.Add(at);
@@ -890,7 +891,7 @@ sealed class Outfit
                     continue;
                 }
                 float late = Math.Max(.05f, t - .17f * i / 78f * (1 - Mathf.SmoothStep(.5f, .66f, t) * .5f));
-                var axis = WeaponRig.Sample(worn.Weapon, d, new(Act.Kind.Swing, late), running, phase, posture, false).Axis;
+                var axis = swing.At(late, false).Axis;
                 at += axis with { Y = axis.Y + .1f * MathF.Sin(i * .35f - t * 20) };
             }
         }

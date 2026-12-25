@@ -20,6 +20,17 @@ public sealed partial class Canvas
         return image;
     }
 
+    /// <summary>The pixel that is left after a trip through a Color. Some bytes lose one on the way.</summary>
+    public static uint Worn(uint p)=>trips[p&255]|trips[p>>8&255]<<8|trips[p>>16&255]<<16|trips[p>>24]<<24;
+    /// <summary>The pixel that an engine image keeps for a colour. The engine works in doubles, so this can differ from Bits.</summary>
+    public static uint Stored(Color c)
+    {
+        static uint Byte(float v)=>(uint)Math.Clamp(v*255.0,0,255);
+        return Byte(c.R)|Byte(c.G)<<8|Byte(c.B)<<16|Byte(c.A)<<24;
+    }
+    /// <summary>The weight of a tint, from 0 to 256.</summary>
+    public static int Weight(float amount)=>(int)(Math.Clamp(amount,0,1)*256);
+
     /// <summary>Project the outline of a finished picture onto the ground. See Cast for an engine image.</summary>
     /// <param name="feet">Row of the crop that touches the ground.</param>
     /// <param name="tall">Height of the uncut picture above that row. It sets the length of the shadow.</param>
