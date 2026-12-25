@@ -55,6 +55,17 @@ public sealed partial class Canvas
             }
         }
     }
+    /// <summary>Lay a small picture over this one with its origin on a point.</summary>
+    public void Blend(Canvas art,int x,int y)=>Copy(art.pixels,art.Width,art.Height,new(0,0,art.Width,art.Height),new(x-art.left,y-art.top),true);
+    /// <summary>Move a rectangle towards one colour. The weight goes from 0 to 256.</summary>
+    public void Veil(int x,int y,int width,int height,uint color,int weight)
+    {
+        int right=Math.Min(Width,x+width+left),bottom=Math.Min(Height,y+height+top);
+        x=Math.Max(0,x+left);y=Math.Max(0,y+top);
+        if(right>x)for(;y<bottom;y++)Mix(pixels.AsSpan(y*Width+x,right-x),color,weight);
+    }
+    /// <summary>A pixel after its trip through a Color and back. A few bytes lose one on the way, and that is part of the pictures.</summary>
+    public static uint Trip(uint p)=>trips[p&255]|trips[p>>8&255]<<8|trips[p>>16&255]<<16|trips[p>>24]<<24;
     /// <summary>Move each pixel towards one colour and then towards another, with a weight for each pixel.</summary>
     /// <param name="weights">The first weight in the low byte and the second in the next byte. Both are below 256.</param>
     public static void Mix(Span<uint> row,uint first,uint second,ReadOnlySpan<uint> weights)
