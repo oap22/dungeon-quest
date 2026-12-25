@@ -18,9 +18,13 @@ public partial class Room
     void Harvest(Canvas g)
     {
         // The channel runs high and bright.
-        for(int y=60;y<170;y++)for(int x=0;x<900;x++){
+        for(int y=60;y<170;y++)for(int x=0;x<912;x++){
             var c=g.GetPixel(x,y);
-            if(Watery(c) && (y<82 || y>145 || x is >260 and <285))g.SetPixel(x,y,c.Lerp(Canvas.Ink("5fc0cc"),.3f));
+            if(!Watery(c) || !(y<82 || y>145 || x is >260 and <285))continue;
+            // At its mouth the bright water breaks up in two steps.
+            float mouth=x>840?RiverDepth(x,y)+8*(Noise(x,y,5)-.5f)+Math.Abs(y-156)*.6f:-99;
+            if(mouth>12 || x>840 && y<82)continue;
+            g.SetPixel(x,y,c.Lerp(Canvas.Ink("5fc0cc"),mouth<-2?.3f:mouth<5?.2f:.1f));
         }
         void Sheaf(int x,int y)
         {
@@ -46,12 +50,14 @@ public partial class Room
         if(party)foreach(var rope in bunting){
             for(int i=0;i<=240;i++){
                 var q=Line(rope,i/240f);
+                if(BehindStag(q.X,q.Y))continue;
                 Box(q.X-cx,q.Y-cy,1,1,"3a2a30");
             }
             int count=(int)(Math.Sqrt((rope.U-rope.X)*(rope.U-rope.X)+(rope.V-rope.Y)*(rope.V-rope.Y))/13);
             for(int i=1;i<count;i++){
                 var p=Line(rope,i/(float)count)-new Vector2I(cx,cy);
                 if(p.X<View.Left-9 || p.X>View.Right+9 || p.Y<View.Top-12 || p.Y>View.Bottom)continue;
+                if(Math.Abs(p.X+cx-Visit.Carving.X)<21 && Math.Abs(p.Y+cy-Visit.Carving.Y+40)<48)continue;
                 if(i%4==0){
                     Box(p.X-2,p.Y+1,5,6,"3a2a30");Box(p.X-1,p.Y+2,3,4,"ffd27a");
                     frame.Glow(p.X,p.Y+5,20,15,new("ffb45a"),.5f);continue;
@@ -65,6 +71,15 @@ public partial class Room
             int x=(int)(284+(i*71+clock*46)%552),y=150+i*7%14;
             if(x is >368 and <406)continue;
             for(int k=0;k<5+i%4;k++)frame.Tint(x+k-cx,y-cy,Colors.White,.34f);
+        }
+        // Level foam drifts downstream from the mouth and fades.
+        for(int i=0;i<3;i++){
+            float t=(clock*.22f+i/3f)%1;
+            int x=(int)near[156]+4+i*3+(int)(t*9),y=153+i*4+(int)(t*13),wide=9-(int)(t*4);
+            for(int k=0;k<wide;k++){
+                frame.Tint(x+k-cx,y-cy,Canvas.Ink("d5edf2"),.62f*(1-t*t));
+                if(k>1)frame.Tint(x+k+1-cx,y+1-cy,Canvas.Ink("7fb4c2"),.5f*(1-t*t));
+            }
         }
         if(visit.Fallen>3 && !visit.Progress.Blessed)return;
         // A small flock has come back to the fields.
