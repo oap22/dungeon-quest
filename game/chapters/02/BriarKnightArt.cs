@@ -6,7 +6,7 @@ using V=System.Numerics.Vector2;
 static partial class Bestiary
 {
     /// <summary>What the Briar Knight does. The rank of the pose is one of these plus how often he has grown back, from 0 to 3.</summary>
-    internal const int Walks=0,Trapped=10,Grows=20,Emptied=30,Frees=40;
+    internal const int Walks=0,Trapped=10,Grows=20,Emptied=30,Frees=40,Bends=50,Carries=60;
     const string OldSteel="171d2a 364356 66788a 9fb2ba e6f0ea",OldSteelFar="111622 283242 4b5a6b 748791 a5b6b8",Verdigris="123026 1f5240 38805c 6db585 b4e4b4",
         Heartwood="26120f 57301d 8d5530 c48a4c f0cb86",HeartwoodFar="160c14 30201e 4e3428 70503a 947052",Ringwood="5a3018 a06a34 d8a45c f4d494 fff2cc",
         Thornvine="0d2418 1c4a2c 357a3c 6cab4c b6dc74",Worn="101c1c 1c3a34 2f5e4c 4f8a68 86b98c",Tarnish="3a2410 74501e b0842f dcb85a fff0ac";
@@ -30,19 +30,19 @@ static partial class Bestiary
     {
         int grown=p.Rank%10,mode=p.Rank/10*10;
         // One foot at a time carries him. What hangs on him comes one frame later.
-        bool walks=mode==Walks && p.Frame<8 && !p.Stands;
-        float s=walks?p.Trail*1.4f:p.Stands?p.Sway*.5f:p.Step,w=p.Wind,h=p.Hit,stride=mode==Walks?p.Reach*8:0;
+        bool goes=mode is Walks or Carries,walks=goes && p.Frame<8 && !p.Stands;
+        float s=walks?p.Trail*1.4f:p.Stands?p.Sway*.5f:p.Step,w=p.Wind,h=p.Hit,stride=goes?p.Reach*8:0;
         // His blade is in the floor. He breathes, pulls with all of his body, and sinks back. What hangs on him follows one frame later.
-        bool frees=mode==Frees;
+        bool frees=mode==Frees,free=frees && p.Frame>0,carries=mode==Carries;
         float tug=0,late=0,sag=0;
         if(mode==Trapped)(tug,late,sag)=p.Frame switch{1 or 2=>(0,0,1),4=>(.5f,0,0),5=>(1,.5f,0),6=>(.9f,1,0),7=>(0,.6f,2),_=>(0f,0f,0f)};
-        bool kneels=mode==Emptied,held=mode is Trapped or Frees,roots=mode==Grows;
+        bool kneels=mode==Emptied,held=mode is Trapped or Frees,roots=mode==Grows,bends=mode==Bends;
         if(held)s=-3*late;
-        float dip=(kneels?17:frees?3:held?7-2.5f*tug+sag:roots?3:0)+2*w+4*h+(held?0:p.Breath*.4f)+Math.Abs(stride)*.28f,lean=kneels?5:frees?4:held?9-4*tug+.5f*sag:-5*w+9*h-(roots?2:0);
+        float dip=(kneels?17:free?2:frees?3:held?7-2.5f*tug+sag:roots?3:bends?5:carries?1:0)+2*w+4*h+(held?0:p.Breath*.4f)+Math.Abs(stride)*.28f,lean=kneels?5:free?2:frees?4:held?9-4*tug+.5f*sag:carries?2:bends?3:-5*w+9*h-(roots?2:0);
         float hip=-28+dip*.7f,sx=lean,sy=-52+dip;
         // Briars drag behind him. When he heals, they hold on to the floor and pull.
-        float pull=roots?1:0;
-        for(int i=0;i<(roots?6:4);i++){
+        float pull=roots?1:bends?.5f:0;
+        for(int i=0;i<(pull>0?6:4);i++){
             int d=i%2==0?1:-1;
             float far=d*(30+i*6+pull*18),y=-2+(i%3)*3;
             // On the walk each one is held by the floor, goes tight, and snaps forward in its turn.
@@ -57,7 +57,7 @@ static partial class Bestiary
         }
         // The wooden leg is a trunk that grips the floor with toes of root.
         {
-            float foot=11+9*h+3*w+(kneels?3:0)-stride,up=mode==Walks?p.Foot(-1)*3.6f:0,knee=lean*.4f+(kneels?17:12)-stride*.45f+up*.5f;
+            float foot=11+9*h+3*w+(kneels?3:0)-stride,up=goes?p.Foot(-1)*3.6f:0,knee=lean*.4f+(kneels?17:12)-stride*.45f+up*.5f;
             c.Tube(HeartwoodFar,Furrow,lean*.5f+5,hip,7.2f,knee,-15+dip*.2f,5.6f,foot,-5-up,5.4f);
             for(int i=0;i<5;i++)c.Tube(HeartwoodFar,Furrow,foot-1,-5-up,3.4f,foot-8+i*5,-2-up+i%2,2.2f,foot-13+i*7.4f,.5f-up*.5f+i%2*1.5f,.8f);
             c.Ball(knee+1,-15+dip*.2f,4,3.4f,Heartwood,.4f,(u,v)=>(u*u+v*v*1.4f)is >.2f and <.42f?-2:0);
@@ -80,19 +80,19 @@ static partial class Bestiary
             int n=q.Length;
             Hand(q[n-2],q[n-1],MathF.Atan2(q[n-1]-q[n-3],q[n-2]-q[n-4]),fingers,size,bark);
         }
-        float drop=roots?1:0,hang=kneels?1:0;
+        float drop=pull,hang=kneels?1:0;
         if(grown>=3){
             // The last one has two elbows too many, and a hand that grew out of the first hand.
             float x=sx+34-6*w+4*h,y=sy-22+14*hang+4*drop;
             Arm(HeartwoodFar,4.2f,7,11,sx+8,sy+2,sx+20,sy-15+20*hang,sx+30,sy-6+10*hang+s,sx+42,sy-20+30*hang,x+18,sy-2+30*hang+s);
         }
         if(grown>=2 && !kneels){
-            float y=drop>0?-6:sy+34+12*hang-8*w;
+            float y=drop>=1?-6:sy+34+12*hang-8*w+4*drop;
             Arm(HeartwoodFar,4.6f,6,11,sx+6,sy+14,sx+21,sy+9+4*hang,sx+31,sy+19+6*hang-3*w,sx+35+6*h,y+s*.6f);
         }
         // Near leg: plate, with moss in the joints.
         {
-            float foot=kneels?-14:-9-8*h-4*w,knee=kneels?-3:(lean*.5f-5+foot)*.5f+2,rise=kneels?-5:-15,up=mode==Walks?p.Foot(1)*3.8f:0;
+            float foot=kneels?-14:-9-8*h-4*w,knee=kneels?-3:(lean*.5f-5+foot)*.5f+2,rise=kneels?-5:-15,up=goes?p.Foot(1)*3.8f:0;
             foot+=stride;knee+=stride*.5f+up*.6f;
             c.Tube(OldSteel,lean*.5f-4,hip,5.6f,knee,rise-up*.5f,4.6f);
             c.Tube(OldSteel,(u,v)=>Math.Abs(v)<.14f?1:0,knee,rise-up*.5f,4.4f,foot,-5-up,3.8f);
@@ -117,12 +117,13 @@ static partial class Bestiary
         c.Tube("2a1a18 4a2e24 7a4c34 a87450 d0a078",lean*.5f-9.5f,hip-3,1.8f,lean*.5f-1,hip-2,2,lean*.5f+4,hip-4,1.6f);c.Ball(lean*.5f-3,hip-2,2.6f,2.4f,Tarnish);
         // First wooden arm. It is there from the start, and it is almost right.
         if(roots)Arm(Heartwood,5.2f,5,12,sx+10,sy-1,sx+22,sy+5,sx+24,sy+24,sx+20,-7);
+        else if(bends)Arm(Heartwood,5.2f,5,11,sx+10,sy-1,sx+24,sy+5,sx+29,sy+19,sx+25,-19);
         else if(kneels)Arm(Heartwood,5.2f,5,12,sx+10,sy-1,sx+20,sy+13,sx+22,-6);
         else if(held)Arm(Heartwood,5.2f,5,12-5*tug,sx+10,sy-1,sx+22-tug,sy+9-2*tug,sx+29-4*tug,sy+2-5*tug+1.5f*sag);
         else Arm(Heartwood,5.2f,5,12,sx+10,sy-1,sx+22-4*w,sy+9-6*w,sx+29-10*w+3*h,sy+2-9*w+8*h+s*.8f);
         if(grown>=1){
             // The wood saw that he has a sword, and grew one.
-            float bx=sx+25-5*w+5*h-6*drop,by=sy+18-9*w+10*hang+8*drop-2*tug,a=kneels?1.45f:roots?1.35f:-.42f-.3f*tug-.9f*w+.75f*h,ca=MathF.Cos(a),sa=MathF.Sin(a);
+            float bx=sx+25-5*w+5*h-6*drop,by=sy+18-9*w+10*hang+8*drop-2*tug,a=kneels?1.45f:roots?1.35f:bends?.5f:-.42f-.3f*tug-.9f*w+.75f*h,ca=MathF.Cos(a),sa=MathF.Sin(a);
             c.Tube(HeartwoodFar,Furrow,sx+6,sy+11,4.4f,sx+15,sy+21,3.6f,bx,by,2.8f);
             c.Tube(Heartwood,Furrow,bx-ca*5,by-sa*5,1.8f,bx+ca*12,by+sa*12+1,2.3f,bx+ca*21-sa*2,by+sa*21,1.8f,bx+ca*30,by+sa*30+1,.6f);
             c.Tube(Heartwood,bx+ca*4-sa*6,by+sa*4+ca*6,1.1f,bx+ca*3,by+sa*3,1.9f,bx+ca*5+sa*6,by+sa*5-ca*7,1);
@@ -146,9 +147,11 @@ static partial class Bestiary
         }
         Head();
         // The steel arm and his sword.
-        float gx,gy,angle;
+        float gx,gy,angle,point=free?StuckY-9:StuckY;
         if(kneels)(gx,gy,angle)=(sx-4,-32,1.57f);
-        else if(held){(gx,gy)=frees?(29,-39):(32-4*tug,-30-2*tug);angle=MathF.Atan2(StuckY-gy,StuckX-gx);}
+        else if(held){(gx,gy)=free?(28,-47):frees?(29,-39):(32-4*tug,-30-2*tug);angle=MathF.Atan2(point-gy,StuckX-gx);}
+        else if(carries)(gx,gy,angle)=(sx+17,sy+21,.42f);
+        else if(bends)(gx,gy,angle)=(sx-19,sy+17,2.45f);
         else if(roots)(gx,gy,angle)=(sx-17,sy+22,1.72f);
         else if(h>=1)(gx,gy,angle)=(sx+22,sy+19,.12f);
         else if(h>0)(gx,gy,angle)=(sx+20,sy+25,.7f);
@@ -161,9 +164,9 @@ static partial class Bestiary
         c.Ball(gx,gy,3.6f,3.3f,OldSteel);
         void Blade()
         {
-            float ca=MathF.Cos(angle),sa=MathF.Sin(angle),length=held?MathF.Sqrt((StuckX-gx)*(StuckX-gx)+(StuckY-gy)*(StuckY-gy)):kneels?33:43;
+            float ca=MathF.Cos(angle),sa=MathF.Sin(angle),length=held?MathF.Sqrt((StuckX-gx)*(StuckX-gx)+(point-gy)*(point-gy)):kneels?33:43;
             c.Tube("2a1a18 4a2e24 7a4c34 a87450 d0a078",gx-ca*8,gy-sa*8,1.7f,gx+ca*3,gy+sa*3,1.7f);c.Ball(gx-ca*10,gy-sa*10,2.6f,2.6f,Tarnish);
-            float tip=held||kneels?2:0;
+            float tip=held && !free||kneels?2:0;
             c.Plate("28364a 566c80 94aebc d2e6e8 ffffff",2,(u,v)=>{float k=(u-gx)*-sa+(v-gy)*ca;return k<-.4f?1:k>.8f?-1:0;},
                 gx+ca*4-sa*2.8f,gy+sa*4+ca*2.8f,gx+ca*(length-7)-sa*2.2f,gy+sa*(length-7)+ca*2.2f,gx+ca*length-sa*tip,gy+sa*length+ca*tip,gx+ca*length+sa*tip,gy+sa*length-ca*tip,gx+ca*(length-7)+sa*2.2f,gy+sa*(length-7)-ca*2.2f,gx+ca*4+sa*2.8f,gy+sa*4-ca*2.8f);
             // Notches from an old war.
@@ -173,7 +176,7 @@ static partial class Bestiary
         }
         void Head()
         {
-            float hx=sx+1+(kneels?5:2*h)-2*tug,hy=sy-13+(kneels?7:frees?1:held?3-1.5f*tug:0)+2*h;
+            float hx=sx+1+(kneels?5:2*h)-2*tug,hy=sy-13+(kneels?7:bends?1:frees?1:held?3-1.5f*tug:0)+2*h;
             c.Tube(OldSteelFar,sx,sy-2,5,hx,hy+7,4.6f);
             // What is left of a red plume.
             for(int i=0;i<4;i++)c.Tube("2c0c14 5c1a20 96302c c85a40 f0986a",(u,v)=>(int)(u*11+i)%3==0?-1:0,hx-1,hy-9,1.6f,hx-6-i*1.6f,hy-17+i*2.4f,2.2f,hx-12-i*1.8f-3*h+s*.5f,hy-15+i*4.4f,.7f);
@@ -205,21 +208,34 @@ static partial class Bestiary
 
 public partial class Room
 {
+    // What the drawing remembers of him: when the blade was last in the floor, where, and when he last began and ended to heal.
+    Foe knight;
+    float knightSeen,stuckAt=-9,healFrom=-9,healTo=-9;
+    bool grew;
+    V crack;
     /// <summary>The knight of the Western Shrine. The fight is the old one; only his body is new.</summary>
     void DrawBriarKnight(Foe foe,RiverTrial t)
     {
         float ready=foe.Attack>1.65f?(2.4f-foe.Attack)/.75f+.01f:0;
         bool blow=foe.Attack is >1.15f and <=1.65f,stuck=foe.Attack is >0 and <=1.15f || t.Opening>0;
         int side=foe.Enemy.X<=visit.Feet.X?1:-1,grown=Math.Min(3,t.Regrown);
-        var pose=t.Healing?new Pose((int)(clock*6)%8,Bestiary.Grows+grown):stuck?Struggle(foe,t,grown):
-            Pose.At(t.Clock+foe.Enemy.X*.01f,ready,blow?1:0,grown);
-        if(stuck && !t.Healing){
+        if(knight!=foe || clock<knightSeen)(knight,stuckAt,healFrom,healTo)=(foe,-9,-9,-9);
+        else if(t.Healing!=grew){if(t.Healing)healFrom=clock;else healTo=clock;}
+        (knightSeen,grew)=(clock,t.Healing);
+        if(stuck && !t.Healing)(stuckAt,crack)=(clock,foe.Enemy+new V(side*44,1));
+        // Between two poses he needs a moment: down to the floor and up again, and out of the crack.
+        bool bends=clock-healFrom<.1f && t.Healing || clock-healTo<.1f && !stuck && !blow;
+        bool carries=!stuck && !blow && !t.Healing && ready<=0 && clock-stuckAt<.09f;
+        var pose=bends?new Pose(0,Bestiary.Bends+grown):t.Healing?new Pose((int)(clock*6)%8,Bestiary.Grows+grown):stuck?Struggle(foe,t,grown):
+            carries?Pose.At(t.Clock,0,0,Bestiary.Carries+grown):Pose.At(t.Clock+foe.Enemy.X*.01f,ready,blow?1:0,grown);
+        if((stuck || carries) && !t.Healing){
             // The blade is deep in the floor.
-            int u=(int)foe.Enemy.X-cx+side*44,v=(int)foe.Enemy.Y-cy+1;
+            int u=(int)crack.X-cx,v=(int)crack.Y-cy;
             for(int i=0;i<7;i++){float a=i*.9f+.2f;Stroke(u,v,(int)(u+MathF.Cos(a)*(9+i%3*4)),(int)(v+MathF.Sin(a)*(3+i%2*2)),1,"0d1a18");}
             // The loose stones jump when he pulls.
             int hop=pose is {Frame:5,Rank:<20} or {Rank:>=Bestiary.Frees}?2:0;
-            for(int i=0;i<5;i++){int b=v+(i*5%7-3)-(i%2==0?hop:hop/2);Box(u-9+i*4,b,3,2,"17201f");Box(u-9+i*4,b-1,2,1,"7d9486");}
+            bool free=pose is {Frame:1,Rank:>=Bestiary.Frees and <Bestiary.Bends};
+            for(int i=0;i<5;i++){int b=v+(i*5%7-3)-(i%2==0?hop:hop/2)-(i is 1 or 4?free?6+i:carries?3:0:0);Box(u-9+i*4,b,3,2,"17201f");Box(u-9+i*4,b-1,2,1,"7d9486");}
         }
         if(blow)Slash(foe.Enemy,side,(1.65f-foe.Attack)/.5f);
         Beast("Briar Knight",foe,pose,side);
@@ -242,7 +258,7 @@ public partial class Room
     static Pose Struggle(Foe foe,RiverTrial t,int grown)
     {
         float left=t.Opening>0?t.Opening:foe.Attack,age=(t.Opening>0?2.2f:1.15f)-left;
-        if(left<.12f)return new(0,Bestiary.Frees+grown);
+        if(left<.12f)return new(left<.06f?1:0,Bestiary.Frees+grown);
         // Seconds at which each drawing ends. A longer wait begins again.
         age%=1.04f;
         int frame=age switch{<.1f=>7,<.2f=>0,<.36f=>1,<.44f=>3,<.5f=>4,<.62f=>5,<.74f=>6,<.86f=>7,<.94f=>1,_=>0};

@@ -133,6 +133,33 @@ public partial class Room
         foreach(var one in t.Lights)if(!one.Gone)leaves=MathF.Min(leaves,one.Turn-.02f);
         StarRing(head,-1,tilt,mode,1,0,closed,lights,MathF.Max(.2f,leaves));
     }
+    // What his jaw did last, when that changed, and when he began to rest.
+    HeartTrial jawOf;
+    int jawWas,jawBefore;
+    float jawTurned,restSince;
+    const float JawSeconds=.1f;
+    /// <summary>His jaw needs a moment to open or shut. The rules only know what he does.</summary>
+    /// <returns>Seconds since the last breath of cold ended, or a large number.</returns>
+    float JawMoves(HeartTrial t,ref int mode)
+    {
+        if(jawOf!=t || clock<jawTurned)(jawOf,jawWas,jawBefore,jawTurned,restSince)=(t,mode,mode,clock-1,clock);
+        if(mode!=jawWas)(jawBefore,jawWas,jawTurned)=(jawWas,mode,clock);
+        if(t.Now!=HeartTrial.Turn.Rest)restSince=clock;
+        float age=clock-jawTurned;
+        if(age<JawSeconds)mode=Bestiary.Halfway;
+        return jawWas==Bestiary.Shut && jawBefore==Bestiary.Freezing?age:9;
+    }
+    /// <summary>Frost breaks from his teeth when the breath ends.</summary>
+    void FrostCrumbs(V mouth,int side,float age)
+    {
+        if(age>.55f)return;
+        for(int i=0;i<6;i++){
+            float t=age-i%3*.03f,fall=260*t*t+18*t,floor=26+i*7%11;
+            if(t<0 || fall>floor+6)continue;
+            int x=(int)(mouth.X+side*(i*8-31+(6+i*5%7)*t)),y=(int)(mouth.Y+2+i*3+MathF.Min(fall,floor)),s=i%2==0?4:3;
+            Box(x+1,y+1,s-1,s-1,"234e80");Box(x,y,s-1,s-1,"a4d8f0");Box(x,y,s-2,s-2,"ffffff");
+        }
+    }
     void Breath(HeartTrial t)
     {
         Array.Clear(closed);
@@ -148,9 +175,13 @@ public partial class Room
             lights.Add(new(HeartRing.At(t.Corner<0?turn:1-turn,closed),one.Gone?Swallowed.Gone:Swallowed.Cold));
         }
         int mode=cold>0?Bestiary.Freezing:t.Sparks || t.Gaping?Bestiary.Drinking:Bestiary.Shut;
+        float crumbs=JawMoves(t,ref mode);
+        // He breathes while he rests, and is still again before a warning begins, so that his mouth is where the marks say.
+        if(t.Now==HeartTrial.Turn.Rest)neck.Y+=2*MathF.Sin(clock*4)*Math.Clamp(MathF.Min(clock-restSince,t.Time)*5,0,1);
         StarRing(neck,t.Corner,HeartTrial.Tilt,mode,1,.55f+.12f*t.Returned/3f,closed,lights,.26f);
         if(t.Sparks)DrinkSparks(mouth,t.Pulling?1:.45f);
         if(cold>1)ColdBreath(mouth,t.Aim,cold);
+        FrostCrumbs(mouth,t.Corner<0?-1:1,crumbs);
         foreach(var one in t.Lights)if(one.Warm)StarCore(new(one.At,Swallowed.Warm,one.Body.Flash*4));
     }
     /// <summary>He has let go of the heart, and lies at the edge of the floor.</summary>

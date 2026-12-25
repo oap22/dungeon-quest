@@ -10,7 +10,7 @@ readonly record struct StarLight(V At,Swallowed State,float Flash=0);
 static partial class Bestiary
 {
     /// <summary>What Varkun's head is doing. Add a tilt with <see cref="Room.StarHead"/>.</summary>
-    internal const int Shut=0,Watching=1,Biting=2,Drinking=3,Freezing=4,Slack=5;
+    internal const int Shut=0,Watching=1,Biting=2,Drinking=3,Freezing=4,Slack=5,Halfway=6;
     internal const int HeadCell=250,Tilts=13;
     internal const float TiltStep=.17f;
     const string Glazed="12294c 234e80 3f7fb0 78b8da d4f2ff",Gap="05050d 080a18 0e1328 17203f 2b4070",GapFar="04040b 060712 0a0d1d 10172e 1c2b4e",
@@ -21,8 +21,10 @@ static partial class Bestiary
     {
         int mode=p.Rank%8,step=(p.Rank/8+Tilts/2)%Tilts-Tilts/2;
         float tilt=step*TiltStep,cos=MathF.Cos(tilt),sin=MathF.Sin(tilt),sway=p.Step;
-        string hide=mode>=Drinking?Glazed:Gap,behind=mode>=Drinking?"0c1c36 15305a 224a7a 34699c 5a98c4":GapFar;
-        float jaw=mode switch{Biting=>.62f,Drinking=>.7f,Freezing=>.66f,Slack=>.34f,_=>.07f+.02f*sway};
+        // Halfway between shut and open the ice has reached only his snout and his jaw.
+        bool half=mode==Halfway;
+        string hide=mode>=Drinking?Glazed:Gap,back=half?Gap:hide,behind=mode>=Drinking && !half?"0c1c36 15305a 224a7a 34699c 5a98c4":GapFar;
+        float jaw=mode switch{Biting=>.62f,Drinking=>.7f,Freezing=>.66f,Slack=>.34f,Halfway=>.36f,_=>.07f+.02f*sway};
         // The skull lifts a little as the jaw drops.
         float lift=-jaw*.22f;
         float X(float x,float y)=>x*cos-y*sin;
@@ -59,7 +61,7 @@ static partial class Bestiary
         for(int i=0;i<4;i++)Thorn(behind,Up,4-i*3,10+i*4,2.75f-i*.2f+sway*.03f,30-i*4,9,2,lift);
         c.Rime("6fa6d0","355f92","0c1226",(x,y)=>x>-60);
         // Inside of the mouth. It is the same sky as the inside of the body.
-        string gullet=mode==Freezing?"7fc8e8 b8e6f8 e6f9ff ffffff ffffff":mode==Drinking?"1a1236 3a2468 6a4aa8 b08ae0 f0d8ff":"060614 0c0c22 161336 241b50 3a2a70";
+        string gullet=mode==Freezing?"7fc8e8 b8e6f8 e6f9ff ffffff ffffff":half?"0e1b3a 1b3560 2f5f92 5f9cc8 a4d8f0":mode==Drinking?"1a1236 3a2468 6a4aa8 b08ae0 f0d8ff":"060614 0c0c22 161336 241b50 3a2a70";
         if(jaw>.2f){
             var a=Down(80,4);var b=Down(28,8);var d=Up(84,8);var e=Up(28,4);
             c.Plate(gullet,mode is Freezing?2:1,(u,v)=>(int)(u*3+v*7+900)%13==0?1:0,X(e.X,e.Y),Y(e.X,e.Y),X(d.X,d.Y),Y(d.X,d.Y),X(a.X,a.Y),Y(a.X,a.Y),X(b.X,b.Y),Y(b.X,b.Y));
@@ -69,20 +71,27 @@ static partial class Bestiary
         c.Tube(hide,Scales,Bent(Down,new float[]{20,9,12,38,12,9,58,11,6.5f,74,8,4.4f,84,5,2.4f}));
         // Upper skull, snout and nose.
         c.Soft=true;
-        c.Tube(hide,Scales,Bent(Up,new float[]{0,0,21.5f,14,-3,21,30,-5,18.5f,46,-3,14.5f,62,0,11.2f,78,2,8.8f,90,4,5.6f}));
+        c.Tube(back,Scales,Bent(Up,new float[]{0,0,21.5f,14,-3,21,30,-5,18.5f,46,-3,14.5f,62,0,11.2f,78,2,8.8f,90,4,5.6f}));
+        if(half){
+            c.Tube(hide,Scales,Bent(Up,new float[]{49,-2.4f,13.9f,62,0,11.2f,78,2,8.8f,90,4,5.6f}));
+            // Behind that edge single plates freeze, or thaw, one after another.
+            const string cool="0d1c3c 173259 27568a 4684b4 86bcdc";
+            for(int i=0;i<4;i++)Thorn(cool,Up,37-i%2*2,-1+i*4.2f,3.1f-i*.05f,13-i%2*5,6.4f,2,lift);
+            for(int i=0;i<3;i++)Thorn(hide,Up,42,1+i*4.4f,3.1f,9-i%2*3,5.6f,2,lift);
+        }
         c.Tube(hide,null,Bent(Up,new float[]{74,-4,5,84,-4,4.6f,91,1,3.6f}));
         c.Soft=false;
         // Near frill: long plates of ice behind the jaw.
-        for(int i=4;i>=0;i--)Thorn(hide,Up,10-i*3.4f,12-i*6f,2.72f+i*.2f+sway*.04f,35-MathF.Abs(i-1.5f)*5,10,1+(i&1),lift);
+        for(int i=4;i>=0;i--)Thorn(back,Up,10-i*3.4f,12-i*6f,2.72f+i*.2f+sway*.04f,35-MathF.Abs(i-1.5f)*5,10,1+(i&1),lift);
         // Near horns sweep back over the neck.
-        c.Tube(hide,(u,v)=>(int)(u*22)%2==0?1:0,Bent(Up,new float[]{18,-14,7.5f,8,-32,6.6f,-8,-46,5.2f,-28,-52,3.6f,-48,-48,2,-62,-38,.7f}));
-        c.Tube(hide,(u,v)=>(int)(u*14)%2==0?1:0,Bent(Up,new float[]{32,-17,5,30,-34,4.2f,19,-49,2.8f,3,-57,.7f}));
+        c.Tube(back,(u,v)=>(int)(u*22)%2==0?1:0,Bent(Up,new float[]{18,-14,7.5f,8,-32,6.6f,-8,-46,5.2f,-28,-52,3.6f,-48,-48,2,-62,-38,.7f}));
+        c.Tube(back,(u,v)=>(int)(u*14)%2==0?1:0,Bent(Up,new float[]{32,-17,5,30,-34,4.2f,19,-49,2.8f,3,-57,.7f}));
         c.Rime("dff6ff","7db8e0","1b3058",(x,y)=>{float u=x*cos+y*sin,v=-x*sin+y*cos;return !(u<6 && MathF.Abs(v)<23);});
         // Frost has gathered on the brow, the nose and the backs of the horns.
         for(int i=0;i<7;i++){var v=Up(26+i*8.5f,-22+i*2.3f);c.Spike(Rimed,X(v.X,v.Y)-1,Y(v.X,v.Y)+2,-1.9f+tilt*.6f-(i&1)*.25f,6+(i*3+1)%4*2.6f,4,3-(i&1));}
         for(int i=0;i<4;i++){var v=Up(6-i*13,-37-i*4.6f+(i==3?3:0));c.Spike(Rimed,X(v.X,v.Y),Y(v.X,v.Y),-1.75f+tilt*.6f,5+i%2*3,3.2f,3);}
         // A heavy brow over one round, clear eye.
-        c.Tube(hide,null,Bent(Up,new float[]{24,-16,4,38,-17,4.2f,50,-10,2.4f}));
+        c.Tube(back,null,Bent(Up,new float[]{24,-16,4,38,-17,4.2f,50,-10,2.4f}));
         for(int i=0;i<9;i++){var v=Up(25+i*3,-20+i*.25f+(i>5?(i-5)*1.7f:0));c.Dot(X(v.X,v.Y),Y(v.X,v.Y),2,1,"5f93c0");}
         var eye=Up(38,-8);float ex=X(eye.X,eye.Y),ey=Y(eye.X,eye.Y);
         if(mode==Slack){

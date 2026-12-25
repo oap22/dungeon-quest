@@ -33,7 +33,7 @@ static partial class Bestiary
 
 public partial class Room
 {
-    sealed class Tread { public V At;public float Walked,Moved,Clock,Turn; }
+    sealed class Tread { public V At;public float Walked,Moved,Clock,Turn,Struck=-9; }
     readonly ConditionalWeakTable<Foe,Tread> treads=new();
     Wild WildOf(Foe foe)
     {
@@ -75,7 +75,8 @@ public partial class Room
         if(name=="Miner" && pose.Hit>0 || name=="Stonebound" && pose.Frame==12)pose=pose with{Stands=true};
         bool walks=Bestiary.Strides.TryGetValue(name,out float stride);
         bool roams=Bestiary.Roams(name);
-        if(!walks && !roams && name!="Beetle")return;
+        bool secret=visit.Challenge is SecretTrial;
+        if(!walks && !roams && !secret && name!="Beetle")return;
         if(!treads.TryGetValue(foe,out var tread))
             // Nobody saw it before. A creature in the middle of a blow stands, and any other one walks.
             treads.Add(foe,tread=new(){At=foe.Enemy,Walked=foe.Enemy.X*side+foe.Enemy.Y,Clock=clock,Moved=foe.Attack>0?clock-1:clock,Turn=clock*2.6f});
@@ -91,7 +92,12 @@ public partial class Room
             tread.Turn+=Math.Clamp(gone,0,.1f)*2.6f/Pulled(foe);
             (tread.At,tread.Clock)=(foe.Enemy,clock);
         }
-        if(!walks && !roams || pose.Frame>7 || pose.Rank>=10)return;
+        // In the secret sites a body comes back from its blow before it stands or walks again.
+        if(secret && name!="Rat Bow"){
+            if(pose.Hit>0)tread.Struck=clock;
+            else if(pose.Frame<8 && clock-tread.Struck is >=0 and <.09f){pose=new(13,pose.Rank,true);return;}
+        }
+        if(!walks && !roams || pose.Frame>7 || pose.Rank is >=10 and <Bestiary.Carries)return;
         // The copy does not even breathe.
         if(clock-tread.Moved>.1f)pose=pose with{Stands=true,Frame=name=="Rootling"?0:pose.Frame};
         else if(walks)pose=pose with{Frame=(int)MathF.Floor(tread.Walked/stride*8)&7};
