@@ -41,7 +41,8 @@ static class BossSchool
     /// <summary>QUEST_MOVING=1: nobody stands still for long in training. The judges keep everybody, and count those who stop apart.</summary>
     static readonly bool Moving=Environment.GetEnvironmentVariable("QUEST_MOVING")=="1";
     /// <summary>One opponent fights the boss several times. The boss keeps its memory between fights, as it does in the game.</summary>
-    internal static Bout[] Meet(Pupil pupil,Brain brain,int seed,int fights,Action<FoeMind> prepare,Action<FoeMind.Move,float> sink=null,bool plain=false,bool parts=true,float skill=0,bool real=false)
+    /// <param name="change">From this fight on somebody else plays, and the boss does not know it.</param>
+    internal static Bout[] Meet(Pupil pupil,Brain brain,int seed,int fights,Action<FoeMind> prepare,Action<FoeMind.Move,float> sink=null,bool plain=false,bool parts=true,float skill=0,bool real=false,int change=-1)
     {
         var player=new BossSpar(seed,plain,skill);
         // Only training listens to each choice.
@@ -54,6 +55,7 @@ static class BossSchool
         // A real fight has one potion and lasts until somebody falls, or four minutes. Practice has no end of potions.
         int length=real?60*240:60*120;
         for(int n=0;n<fights;n++){
+            if(n==change)player=new BossSpar(seed+1_000_000_000,plain,skill);
             player.Potions=real?1:int.MaxValue;
             var v=pupil.Door(late);
             if(memory!=null){v.Progress.Grudges[pupil.Plan.Name]=memory;v.Progress.Habits=habits;v.Progress.Recalled=recalled;v.Progress.Deaths=n;v.MeetAgain();v.Hero.ChangeHealth(9);}

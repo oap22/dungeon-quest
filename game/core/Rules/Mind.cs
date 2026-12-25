@@ -91,45 +91,52 @@ internal static class Habit
 
 /// <summary>What one foe has learned from its own attacks. It belongs to the save.
 /// For each choice in each situation it counts how much more harm was done than the net expected.
-/// One surprise moves the foe a little. The same surprise many times moves it far.</summary>
+/// One surprise moves the foe a little. The same surprise many times moves it far.
+/// Each new lesson makes all older ones count a little less, so a foe can learn a traveller who changes.</summary>
 internal sealed class Grudge
 {
-    /// <summary>A foe takes at most this many lessons in one chapter. After that it stays as it is.</summary>
-    internal const int LessonsPerSection=120;
     /// <summary>How far the lessons of one chapter can move the expected harm of a choice.</summary>
     internal const float ReachPerSection=.4f;
+    /// <summary>How much of each lesson is left after the next one. At .99 a lesson counts half after 69 more, and all of them
+    /// together never count for more than 100. The training tool measures other values.</summary>
+    internal static float Fade=.99f;
     /// <summary>The net's own guess counts as this many lessons. The training tool measures other values.</summary>
     internal static float Trust=4;
+    /// <summary>The number of lessons taken in one chapter goes no higher than this. The foe still learns.</summary>
+    internal const int Most=999;
+    // Before lessons faded, a foe took at most this many in one chapter, and each counted in full. Such a save still loads.
+    const int OldMost=120;
     // No attack does more harm than 1 or less than -2, so one surprise is never larger than this.
     const float Largest=3;
-    public int[] Counts {get;set;}=Array.Empty<int>();
+    /// <summary>How many lessons each choice still has, after fading.</summary>
+    public float[] Counts {get;set;}=Array.Empty<float>();
     public float[] Surprise {get;set;}=Array.Empty<float>();
     /// <summary>Lessons taken, by chapter.</summary>
     public Dictionary<int,int> Lessons {get;set;}=new();
-    internal static Grudge Fresh(int cells)=>new(){Counts=new int[cells],Surprise=new float[cells]};
-    internal bool CanLearn(int section)=>Lessons.GetValueOrDefault(section)<LessonsPerSection;
+    internal static Grudge Fresh(int cells)=>new(){Counts=new float[cells],Surprise=new float[cells]};
     internal float Reach=>ReachPerSection*Lessons.Count;
     /// <summary>What the lessons add to the net's guess.</summary>
     internal float Shift(int cell)=>Math.Clamp(Surprise[cell]/(Counts[cell]+Trust),-Reach,Reach);
     internal void Learn(int section,int cell,float surprise)
     {
-        if(!CanLearn(section))return;
-        Lessons[section]=Lessons.GetValueOrDefault(section)+1;
+        Lessons[section]=Math.Min(Most,Lessons.GetValueOrDefault(section)+1);
+        for(int i=0;i<Counts.Length;i++){Counts[i]*=Fade;Surprise[i]*=Fade;}
         Counts[cell]++;
         Surprise[cell]+=Math.Clamp(surprise,-Largest,Largest);
     }
     internal bool Valid(int cells)
     {
         if(Counts==null || Surprise==null || Lessons==null || Counts.Length!=cells || Surprise.Length!=cells)return false;
-        int taken=0,counted=0;
+        int most=0;
         foreach(var (section,count) in Lessons){
-            if(section is <1 or >5 || count is <1 or >LessonsPerSection)return false;
-            taken+=count;
+            if(section is <1 or >5 || count is <1 or >Most)return false;
+            most+=Math.Min(count,OldMost);
         }
+        float counted=0;
         for(int i=0;i<cells;i++){
-            if(Counts[i]<0 || Counts[i]>taken || !(Math.Abs(Surprise[i])<=Counts[i]*Largest+.001f))return false;
+            if(!(Counts[i]>=0) || !(Math.Abs(Surprise[i])<=Counts[i]*Largest+.001f))return false;
             counted+=Counts[i];
         }
-        return counted==taken;
+        return counted<=most+.001f;
     }
 }

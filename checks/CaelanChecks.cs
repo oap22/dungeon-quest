@@ -48,6 +48,12 @@ static class CaelanChecks
             }
         }
     }
+    /// <summary>A table stops a strip on this line, even with only its corner. SetTables.Between takes steps of 4 pixels and can miss a corner.</summary>
+    static bool Table(Vector2 from,Vector2 to)
+    {
+        for(float d=0,far=Vector2.Distance(from,to);d<far;d+=.25f)if(SetTables.Blocks(Vector2.Lerp(from,to,d/far)))return true;
+        return SetTables.Blocks(to);
+    }
     /// <summary>A strip that is aimed at the feet reaches someone who stands with their back to a wall.</summary>
     static void Walls()
     {
@@ -63,7 +69,7 @@ static class CaelanChecks
                 var one=t.Stroke;
                 bool falls=one is {Down:false,Long:>0} && (one.Lead==null || one.Lead.Pick==0);
                 v.Step(1f/60,default,false);v.Hero.ChangeHealth(9);
-                if(!falls || !one.Down || SetTables.Between(one.From,at))continue;
+                if(!falls || !one.Down || Table(one.From,at))continue;
                 aimed++;
                 Require(one.Covers(at),$"a strip from {one.From} stops short of {at}");
             }

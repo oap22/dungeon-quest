@@ -98,7 +98,7 @@ internal sealed class FoeMind
         var seen=state.Concat(habits.Select((h,i)=>Plan.Knows==null || Array.IndexOf(Plan.Knows,i)>=0?h:0)).ToArray();
         // Every boss calls this question Lead, and its first answer is always the feet. To aim beside someone is a guess
         // about their next step. Who did not walk during the last aimed attack gets the next one at the feet.
-        // Otherwise a boss who is full of lessons could aim beside a traveller who just stands there, for ever.
+        // Otherwise a boss who learned to aim beside this traveller could go on with it after they stop.
         if(Plan.Heads[head].Name=="Lead" && stood>=0 && world.Hero.Idle>=world.Hero.Clock-stood)allowed=i=>i==0;
         int from=Plan.First(head),count=Plan.Heads[head].Answers;
         var open=new bool[Plan.Outputs];
@@ -123,9 +123,8 @@ internal sealed class FoeMind
         if(Plan.Heads[move.Head].Name=="Lead")stood=world.Hero.Idle>=world.Hero.Clock-move.At?move.At:-1;
         Sink?.Invoke(move,harm);
         Brain.Ended(new(move.Output,move.Seen,harm,quick,guarded,cut,move.From,world.Hero.Feet,false));
-        if(Asleep || Fixed || !Grudge.CanLearn(section))return;
+        if(Asleep || Fixed)return;
         Grudge.Learn(section,move.Cell,harm-move.Expected);
-        // The net's own memory has the same limit: in a full chapter the save keeps what it held before.
         if(world.Practice==null && Brain.Remember() is {Length:>0} kept)world.Progress.Recalled[Plan.Name]=kept;
     }
     /// <summary>Add to the profile that all foes share.</summary>
