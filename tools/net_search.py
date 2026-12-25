@@ -12,7 +12,7 @@ How a change is judged: each recipe trains with the same new seeds as the best o
 The score is hits a minute on skilled players who keep moving, with one potion. One simulated player in six stops at some moment, and a boss beats most of those,
 so they do not count. A change must win by more than two standard errors over all bosses and seeds, first in a short test and again with new seeds.
 Hits in a whole fight against the same players must go up too, by the same rule, because a change that only shortens the fight also raises the hits a minute.
-It must not win fewer fights against the skilled ones. Against ordinary players who keep moving it must not lose hits in a whole fight or wins, but it need not gain:
+It must not win fewer fights against the skilled ones. Against ordinary players who keep moving it must not get weaker (see weaker), but it need not gain:
 the goal is a foe that is harder for skilled players and not much harder for ordinary ones. If it wins over 10 points more of their fights, the log says so, and a person judges. Each generation has new seeds and new players.
 The heat of the choice in the game (FoeMind.Heat) stays as it is: a lower one wins more but makes a foe easier to foresee, so that is for a person to choose.
 """
@@ -154,6 +154,12 @@ def children(best, tried, dice):
     return picked
 
 
+def weaker(whole, wins, usual):
+    """Did the foe get weaker against ordinary players who move? The same rule as in checks/BossSuite.cs: the wins decide, and may fall by two
+    errors but never by more than 2 points. If the old one wins almost none or almost all fights, hits in a whole fight count too."""
+    return wins[0] < -min(2 * wins[1], .02) or (not .1 <= usual <= .9 and whole[0] < -2 * whole[1])
+
+
 def climb(work):
     lab = Lab(work)
     while True:
@@ -176,7 +182,8 @@ def climb(work):
             tests = [(r,) + tuple(gain(again, name_of(r), mine, more, field) for field in (0, 1, 2, 4, 5)) for r in good]
             rows += [("again: " + name_of(r),) + a + o + w + h + n for r, a, o, w, h, n in tests]
             # Three tries at 2.4 errors are about as strict as one at 2.
-            passed = [(a[0], i) for i, (r, a, o, w, h, n) in enumerate(tests) if a[0] > 2.4 * a[1] and h[0] > 2.4 * h[1] and o[0] >= -2 * o[1] and w[0] >= -2 * w[1] and n[0] >= -2 * n[1]]
+            usual = sum(again[(mine, boss, seed)][5] for boss in BOSSES for seed in more) / len(BOSSES) / len(more)
+            passed = [(a[0], i) for i, (r, a, o, w, h, n) in enumerate(tests) if a[0] > 2.4 * a[1] and h[0] > 2.4 * h[1] and w[0] >= -2 * w[1] and not weaker(o, n, usual)]
             if passed:
                 winner = tests[max(passed)[1]][0]
                 more_wins = tests[max(passed)[1]][5][0]
