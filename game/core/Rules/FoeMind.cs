@@ -13,6 +13,8 @@ internal sealed record MindPlan(string Name,string Folder,int States,params (str
 {
     /// <summary>The only habits that this foe sees, or null for all of them.</summary>
     internal int[] Knows {get;init;}
+    /// <summary>This foe follows its net and its lessons more closely: it seldom takes an answer that looks worse, and a lesson counts only as far as it differs from the other lessons about the same question.</summary>
+    internal bool Sharp {get;init;}
     /// <summary>Every foe that thinks. Each chapter adds its own.</summary>
     internal static readonly Dictionary<string,MindPlan> All=new();
     /// <param name="enemy">The enemy name of its hall. The practice room offers its models there.</param>
@@ -47,6 +49,12 @@ internal sealed class FoeMind
 {
     /// <summary>How often it takes a choice that looks a little worse. The training tool measures other values.</summary>
     internal static float Heat=.07f;
+    /// <summary>The same for a foe whose plan is Sharp.</summary>
+    internal static float SharpHeat=.02f;
+    /// <summary>A sharp foe still takes each allowed answer at least so often, so that nobody can count on never seeing one.</summary>
+    internal static float Least=.04f;
+    /// <summary>For the training tool: every foe chooses sharply, or none does, whatever its plan says.</summary>
+    internal static bool? AllSharp;
     internal sealed class Move { internal int Head,Pick,Output,Cell;internal float[] Seen;internal float Expected,At;internal Vector2 From; }
     /// <summary>For the training tool: receives every choice with its result.</summary>
     internal Action<Move,float> Sink;
@@ -105,11 +113,22 @@ internal sealed class FoeMind
         for(int i=0;i<count;i++)open[from+i]=allowed?.Invoke(i)!=false;
         var guess=Brain.Guess(seen,open);
         int Cell(int output)=>output*2+(feet.X<240?0:1);
+        bool sharp=AllSharp ?? Plan.Sharp;
+        float heat=sharp?SharpHeat:Heat;
         var weight=new float[count];
-        float sum=0,best=float.MinValue;
-        for(int i=0;i<count;i++)if(open[from+i])best=Math.Max(best,weight[i]=guess[from+i]+Grudge.Shift(Cell(from+i)));
+        float sum=0,best=float.MinValue,worst=float.MaxValue;
+        for(int i=0;i<count;i++)if(open[from+i])best=Math.Max(best,weight[i]=guess[from+i]+(sharp?Grudge.Compared(Cell(from+i),from*2,(from+count)*2):Grudge.Shift(Cell(from+i))));
+        for(int i=0;i<count;i++)if(open[from+i])worst=Math.Min(worst,weight[i]);
         bool wild=Curiosity>0 && Roll()<Curiosity;
-        for(int i=0;i<count;i++)sum+=weight[i]=!open[from+i]?0:wild?1:MathF.Exp((weight[i]-best)/Heat);
+        for(int i=0;i<count;i++)sum+=weight[i]=!open[from+i]?0:wild?1:MathF.Exp((weight[i]-best)/heat);
+        // No net says that one answer is worth five blows more than another. A check does, to see one answer for ever.
+        if(sharp && !wild && best-worst<5){
+            // Only the answers below the least share are lifted. The others give up a part of theirs for it.
+            float high=0;int low=0;
+            for(int i=0;i<count;i++)if(open[from+i]){if((weight[i]/=sum)<Least)low++;else high+=weight[i];}
+            for(int i=0;i<count;i++)if(open[from+i])weight[i]=weight[i]<Least?Least:weight[i]*(1-low*Least)/high;
+            sum=1;
+        }
         float roll=Roll()*sum;
         int pick=Array.FindLastIndex(weight,w=>w>0);
         for(int i=0;i<count;i++)if((roll-=weight[i])<0){pick=i;break;}
@@ -143,6 +162,7 @@ public sealed partial class Visit
         Progress.Recalled??=new();
         foreach(var (name,kept) in Progress.Recalled)
             if(!MindPlan.All.ContainsKey(name) || kept is not {Length:>0 and <=4096} || !Array.TrueForAll(kept,x=>Math.Abs(x)<=1000))throw new InvalidDataException("Invalid memory of a net");
+        foreach(var (name,one) in Progress.Grudges)if(one!=null && MindPlan.All.TryGetValue(name,out var grown))one.Grow(grown.Cells);
         foreach(var (name,one) in Progress.Grudges)
             if(!MindPlan.All.TryGetValue(name,out var plan) || one==null || !one.Valid(plan.Cells))throw new InvalidDataException("Invalid memory of a guardian");
     }

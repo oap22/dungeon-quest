@@ -100,6 +100,7 @@ internal sealed class ThirdProof(Visit initial,Action<Visit,string> capture=null
                 if(t.Sweeps.Exists(p=>!p.Down && p.Progress>.6f))View("clear-"+t.Part);
                 if(t.Sweeps.Exists(p=>p.Down))View("sweep-"+t.Part);
                 if(t.Silence>.9f)View("held-"+t.Part);
+                if(t.Grip is {Down:false,Progress:>.6f})View("grasp-"+t.Part);
                 if(t.Now==DeepTrial.Turn.Out && t.Time<1.6f)View("out-"+t.Part);
                 if(t.Pools.Exists(p=>!p.Down && p.Progress>.6f))View("ink");
                 if(t.Pools.Exists(p=>p.Down))View("pools");

@@ -22,11 +22,15 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
     static readonly float[] even={1.5f,1.8f,2.15f,2.5f},uneven={.9f,1.6f,2.3f,3};
     /// <summary>A long breath that nobody disturbs costs him: his arms lie open for longer, and the score of that choice goes down.</summary>
     internal const float TiredSeconds=.5f,TiredScore=.25f;
+    /// <summary>Who stood through a whole breath has shown him a place. His arms can fall there and close every side but one.</summary>
+    internal const float GraspWarning=1.45f,GraspStep=50,GraspCorner=38;
+    /// <summary>The arms need this long to get back from there to the chest.</summary>
+    internal const float DragSeconds=.4f;
     /// <summary>A step this small is forgiven while the breath is held.</summary>
     internal const float Slip=6;
     const float HookSpeed=620;
 
-    internal enum Turn { Wake, Rest, Press, Sweep, Held, Out, Ink, Beak, Change, Look, Quiet }
+    internal enum Turn { Wake, Rest, Press, Sweep, Held, Grasp, Out, Ink, Beak, Change, Look, Quiet }
     internal Turn Now {get;private set;}
     /// <summary>Seconds until the end of this turn, or until the count of a held breath begins.</summary>
     internal float Time {get;private set;}
@@ -65,6 +69,23 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
     }
     internal readonly List<Mark> Presses=new(),Sweeps=new(),Pools=new();
     internal Mark Bite {get;private set;}
+    /// <summary>All the arms that are left, on their way to the place where the traveller held still. It never follows anybody.</summary>
+    internal sealed class Clutch
+    {
+        /// <summary>Where the arms fall: on the place where the traveller stood, and on each side that they close.</summary>
+        internal Vector2[] Falls;
+        /// <summary>All the ground that they hit: the falls, and the corner between two closed sides.</summary>
+        internal Vector2[] Spots;
+        internal Arm[] Arms;internal float Time,Length;internal FoeMind.Move Try,Gap;
+        internal bool Down=>Time<=0;
+        internal float Progress=>1-Math.Max(0,Time)/Length;
+        internal bool Covers(Vector2 p)=>Array.Exists(Spots,s=>Vector2.Distance(p,s)<DeepArms.Press);
+    }
+    internal Clutch Grip {get;private set;}
+    /// <summary>The key of the held breath in Threats, while it lasts.</summary>
+    internal object Watched=>Now==Turn.Held?turn:null;
+    /// <summary>The side that the grasp leaves free: west, east, north or south.</summary>
+    internal int GapSide=>Grip?.Gap.Pick ?? -1;
 
     // ---- What the drawing needs
     /// <summary>The grey chest: 0 is empty, 1 is full.</summary>
@@ -94,13 +115,16 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
     bool harmed,swinging,hooked;
     Vector2 before;
     FoeMind.Move turn,pause,length;
+    float spent;
     readonly BlowBook blows=new();
 
     // ---- The mind
-    internal const int HeadTurn=0,HeadLead=1,HeadSide=2,HeadHold=3,HeadPause=4;
+    internal const int HeadTurn=0,HeadLead=1,HeadSide=2,HeadHold=3,HeadPause=4,HeadGrasp=5,HeadGap=6;
     /// <summary>Turn: all five, of which each part allows some. Lead: at the feet, a step one way, or a step the other way.
-    /// Side: an arm from the left or from the right. Hold: how long the breath is held. Pause: how long he waits.</summary>
-    internal static readonly MindPlan Plan=new("Nerath","nerath",12,("Turn",5),("Lead",3),("Side",2),("Hold",4),("Pause",3));
+    /// Side: an arm from the left or from the right. Hold: how long the breath is held. Pause: how long he waits.
+    /// Grasp: after a breath that nobody disturbed his arms press on the chest, or on the place where the traveller stood.
+    /// Gap: the side that the arms leave free, west, east, north or south.</summary>
+    internal static readonly MindPlan Plan=new("Nerath","nerath",12,("Turn",5),("Lead",3),("Side",2),("Hold",4),("Pause",3),("Grasp",2),("Gap",4));
     static readonly string[] turns={"Press","Sweep","Held Breath","Ink","Beak"};
     static readonly int[][] offers={new[]{0,1},new[]{2,3,1},new[]{2,4,1}};
     public FoeMind Mind {get;private set;}
@@ -122,6 +146,7 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
         foreach(var one in Sweeps)if(!one.Down)yield return new(one,p=>Swept(one,p),one.Time);
         foreach(var one in Pools)if(one.Time>-InkSeconds)yield return new(one,p=>Inked(one,p),Math.Max(0,one.Time));
         if(Bite is {Down:false} bite)yield return new(bite,p=>Bitten(bite,p),bite.Time);
+        if(Grip is {Down:false} grip)yield return new(grip,grip.Covers,grip.Time);
         if(Now==Turn.Held){var at=Counting?Anchor:World.Hero.Feet;yield return new(turn,p=>Vector2.Distance(p,at)>Slip,Math.Max(0,Time));}
     }
     static bool Pressed(Mark one,Vector2 p)=>Vector2.Distance(p,one.At)<DeepArms.Press;
@@ -247,6 +272,7 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
                 if(Bite==null)EndTurn();
                 break;
             case Turn.Held:Hold(hero);break;
+            case Turn.Grasp:StepGrasp(hero,dt);break;
             case Turn.Out:
                 if(Time<=0){Close();EndTurn();}
                 break;
@@ -260,7 +286,7 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
         float goal=.5f-.5f*MathF.Cos(clock*(Part==3?1.9f+.8f*MathF.Sin(clock*.7f):1.7f)),speed=1.6f;
         if(Now==Turn.Press && Presses.Find(p=>!p.Down) is {} one)(goal,speed)=one.Time>.18f?(one.Progress,2):(0,6);
         else if(Now==Turn.Held)(goal,speed)=(1,1.4f);
-        else if(Now==Turn.Out)(goal,speed)=(0,1.3f);
+        else if(Now is Turn.Grasp or Turn.Out)(goal,speed)=(0,1.3f);
         else if(Now==Turn.Look)(goal,speed)=(1,.8f);
         float was=Breath;
         Breath+=Math.Clamp(goal-Breath,-speed*dt,speed*dt);
@@ -322,6 +348,7 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
     {
         foreach(var arm in Whole6){Shut(arm);if(arm.Pose==Pose.Down)Settle(arm);}
         if(FaceOpen)OpenFace(false);
+        Grip=null;
     }
     void Settle(Arm arm){arm.Pose=Pose.Rest;arm.Tip=DeepArms.Rests[arm.Index];arm.Lift=0;}
     void Expose(Arm arm){arm.Pose=Pose.Down;arm.Lift=0;arm.Open=true;arm.Body.Below=false;arm.Body.Enemy=arm.Tip;}
@@ -456,9 +483,77 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
         float tired=moved?0:hold-uneven[0];
         Mind.Result(length,moved?1:-TiredScore*tired);length=null;
         // The breath comes out. All the arms that are left must press.
-        Begin(Turn.Out,(Late?LateOutSeconds:OutSeconds)+TiredSeconds*tired);
-        foreach(var arm in Whole6){Settle(arm);if(Part==2)Expose(arm);}
+        spent=(Late?LateOutSeconds:OutSeconds)+TiredSeconds*tired;
+        foreach(var arm in Whole6)Settle(arm);
+        if(!moved && Reach())return;
+        LetGo(spent);
+    }
+    void LetGo(float seconds)
+    {
+        Begin(Turn.Out,seconds);
+        if(Part==2)foreach(var arm in Whole6)Expose(arm);
         if(Part==3)OpenFace(true);
+    }
+
+    // ---- The grasp
+    static readonly Vector2[] sides={new(-1,0),new(1,0),new(0,-1),new(0,1)};
+    /// <summary>True if this side leads out from between the arms, over ground that a traveller can walk on.</summary>
+    bool Leads(Vector2 from,int side)
+    {
+        for(float far=6;far<=DeepArms.Press+16;far+=6){
+            var p=from+sides[side]*far;
+            if(!Battle.Clear(p,from) || Vector2.Distance(Battle.Constrain(p),p)>.5f)return false;
+        }
+        return true;
+    }
+    /// <summary>He knows where the traveller stood all this time. Now he may reach for that place.</summary>
+    bool Reach()
+    {
+        if(Battle.Unseen || !Enumerable.Range(0,4).Any(i=>Leads(Anchor,i)))return false;
+        var pick=Mind.Choose(HeadGrasp);
+        if(pick.Pick==0){Mind.Result(pick,0);return false;}
+        var gap=Mind.Choose(HeadGap,i=>Leads(Anchor,i));
+        int back=gap.Pick^1,across=gap.Pick<2?2:0;
+        var arms=Whole6.OrderBy(a=>DeepArms.Roots[a.Index].X).ToArray();
+        // The side across from the gap is closed first, in case few arms are left.
+        var closed=new[]{back,across,across+1}.Take(arms.Length-1).ToArray();
+        // Arms from the west take the places in the west, so they do not cross.
+        var falls=closed.Select(i=>sides[i]*GraspStep).Append(default).Select(d=>Visit.FloorPoint(Anchor+d)).OrderBy(p=>p.X).ToArray();
+        var corners=closed.Skip(1).Select(i=>Visit.FloorPoint(Anchor+(sides[back]+sides[i])*GraspCorner));
+        float warning=GraspWarning*Haste;
+        Grip=new(){Falls=falls,Spots=falls.Concat(corners).ToArray(),Arms=arms,Try=pick,Gap=gap,Time=warning,Length=warning};
+        foreach(var arm in arms)arm.Pose=Pose.Raised;
+        Begin(Turn.Grasp,warning);
+        return true;
+    }
+    void StepGrasp(StreetRun hero,float dt)
+    {
+        var grip=Grip;
+        bool down=grip.Down;
+        grip.Time-=dt;
+        for(int i=0;i<grip.Arms.Length;i++){
+            var arm=grip.Arms[i];
+            if(arm.Pose==Pose.Gone)continue;
+            arm.Lift=Math.Clamp(Math.Min(grip.Time/.14f,(grip.Length-grip.Time)/.45f),0,1);
+            // Down on the traveller's place, a moment of rest, and back to the chest.
+            float reach=grip.Down?(DragSeconds+grip.Time)/(DragSeconds-.15f):(grip.Length-grip.Time)/.5f;
+            arm.Tip=Vector2.Lerp(DeepArms.Rests[arm.Index],grip.Falls[i],Math.Clamp(reach,0,1));
+        }
+        if(!grip.Down)return;
+        if(!down){
+            bool hit=grip.Covers(hero.Feet);
+            if(hit){Hit(hero.Feet+new Vector2(0,-12));harmed=true;}
+            float off=hero.Feet.X-Anchor.X;
+            if(MathF.Abs(off)>8)Mind.Note(Habit.StepSide,off/24);
+            Mind.Result(grip.Gap,hit?1:0);
+            Mind.Result(grip.Try,hit?1:0);
+            foreach(var arm in Whole6)arm.Pose=Pose.Down;
+        }
+        if(grip.Time>-DragSeconds)return;
+        // The chest needs its breath out. He presses, as after every breath, and it is the same chance as always.
+        foreach(var arm in Whole6)Settle(arm);
+        Grip=null;
+        LetGo(spent);
     }
 
     // ---- The ink
@@ -510,7 +605,7 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
     void Finish()
     {
         Close();
-        Presses.Clear();Sweeps.Clear();Pools.Clear();Bite=null;left=0;hooked=false;
+        Presses.Clear();Sweeps.Clear();Pools.Clear();Bite=null;Grip=null;left=0;hooked=false;
         foreach(var arm in Whole6)Settle(arm);
         Life=head.Life=.1f;
         turn=pause=length=null;

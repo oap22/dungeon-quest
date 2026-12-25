@@ -54,17 +54,20 @@ internal static class MillProof
         }
         if(shrine.Dust is {} dust){
             float back=(feet.X-dust.X0)*dust.Way,on=(dust.X1-feet.X)*dust.Way;
-            if(back<-8 || on<-8)return default;
-            int way=back<on?-dust.Way:dust.Way;
-            // A pillar in the way: pass below or above it.
-            var step=new Vector2(way,0);
-            foreach(var post in Sanctuary.Pillars)if(Math.Abs(post.Y-feet.Y)<20 && (post.X-feet.X)*way is >0 and <30)step.Y=feet.Y>=post.Y?1:-1;
-            return (Vector2.Normalize(step),false,default);
+            return back<-8 || on<-8?default:(Aside(feet,back<on?-dust.Way:dust.Way),false,default);
         }
         if(shrine.Shadow is {} shade){
             var away=feet-shade.Center;
             return new Vector2(away.X,away.Y/Sanctuary.Shade.Flat).Length()>shade.Radius+6?default:
                 (Vector2.Normalize(new Vector2(240,170)-feet+(away.LengthSquared()>1?away:Vector2.UnitY)),false,default);
+        }
+        if(shrine.Ward is {} ward){
+            // One quick blow is safe. Then leave the floor that the hand will wipe, and wait beside it.
+            if(!ward.Covers(feet,8))return default;
+            // Walk to the nearer edge that has floor behind it.
+            bool Free(float x)=>x is >42 and <438;
+            float west=Math.Min(ward.X0,ward.X1),east=Math.Max(ward.X0,ward.X1);
+            if(ward.Progress>.15f)return (Aside(feet,!Free(east) || Free(west) && feet.X-west<east-feet.X?-1:1),false,default);
         }
         if(!shrine.Vulnerable)return Vector2.Distance(feet,new(240,178))>12 && shrine.Phase is Sanctuary.Move.Rest or Sanctuary.Move.Break or Sanctuary.Move.Crack
             ?(Vector2.Normalize(new Vector2(240,178)-feet),false,default):default;
@@ -85,6 +88,14 @@ internal static class MillProof
             }
         }
         return (go,d.Length()<44 && hero.SwingTime==0,aim);
+    }
+
+    /// <summary>One step west or east. With a pillar in the way: past it, below or above.</summary>
+    static Vector2 Aside(Vector2 feet,int way)
+    {
+        var step=new Vector2(way,0);
+        foreach(var post in Sanctuary.Pillars)if(Math.Abs(post.Y-feet.Y)<20 && (post.X-feet.X)*way is >0 and <30)step.Y=feet.Y>=post.Y?1:-1;
+        return Vector2.Normalize(step);
     }
 
     /// <summary>What a careful player does against Mudbell: strike a full throat, and leave marked ground.</summary>

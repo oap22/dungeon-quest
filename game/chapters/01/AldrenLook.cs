@@ -1,10 +1,11 @@
 using System;
 using System.IO;
+using System.Linq;
 using V=System.Numerics.Vector2;
 
 public partial class Room
 {
-    // QUEST_LOOK="outdir aldrenfilm PART FROM TO RATE": a careful player fights Aldren. Draws RATE pictures a second.
+    // QUEST_LOOK="outdir aldrenfilm PART FROM TO RATE [stay]": a careful player fights Aldren. Draws RATE pictures a second. With "stay" they do not leave a covered hand.
     // QUEST_LOOK="outdir aldren": one picture of each moment that matters.
     void AldrenLook(string folder,string save,string[] words)
     {
@@ -17,8 +18,9 @@ public partial class Room
         }
         void Play(float dt)
         {
-            visit.Hero.ChangeHealth(9);
+            if(!words.Contains("stay"))visit.Hero.ChangeHealth(9);
             var (move,swing,aim)=MillProof.Answer(visit.Shrine,visit.Hero);
+            if(words.Contains("stay") && visit.Shrine.Ward!=null)move=default;
             visit.Step(dt,move,false,attack:swing,aim:aim);
             clock+=dt;
         }
@@ -29,7 +31,10 @@ public partial class Room
             float from=float.Parse(words[1]),to=float.Parse(words[2]);
             int every=60/int.Parse(words[3]);
             for(int i=0;i<to*60;i++){
+                int wards=visit.Shrine?.Wards ?? 0;
                 Play(dt);
+                if(visit.Shrine==null){Godot.GD.Print($"the traveller falls after {i/60f:F1} s");return;}
+                if(visit.Shrine.Wards>wards)Godot.GD.Print($"a hand covers the other after {i/60f:F1} s");
                 if(visit.Shrine.Phase==Sanctuary.Move.Farewell)visit.Shrine.NextLine();
                 if(i>=from*60 && i%every==0)Save($"film-{i:00000}");
             }
@@ -46,6 +51,10 @@ public partial class Room
         Shot("2-false",2,s=>s.Line is {Open:true,Progress:>.7f});
         Shot("2-pull",2,s=>s.Shadow is {Progress:>.7f});
         Shot("2-buried",2,s=>s.Phase==Sanctuary.Move.Buried,.2f);
+        Shot("2-cover",2,s=>s.Ward is {Progress:>.45f});
+        Shot("2-cover-near",2,s=>s.Ward is {Progress:>.93f});
+        Shot("2-cover-landed",2,s=>s.Wards==1 && s.Ward==null,.1f);
+        Shot("2-cover-back",2,s=>s.Wards==1 && s.Ward==null,.45f);
         Shot("3-hold",3,s=>s.Phase==Sanctuary.Move.Hold,.3f);
         Shot("3-release",3,s=>s.Phase==Sanctuary.Move.Release,1.1f);
         Shot("4-quiet",3,s=>s.Phase==Sanctuary.Move.Quiet,.3f);

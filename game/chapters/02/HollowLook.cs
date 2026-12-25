@@ -7,6 +7,7 @@ public partial class Room
 {
     // QUEST_LOOK="outdir hollow": one picture of each moment that matters in the real fight.
     // QUEST_LOOK="outdir hollow PART FROM TO RATE": a careful player fights. Draws RATE pictures a second.
+    // QUEST_LOOK="outdir hollow thread PART RATE": the same player steps out of the loops, and the tree draws its thread. Keeps the pictures of one run.
     partial void HollowLook(string folder,string[] words)
     {
         mill=null;titleActive=false;paused=false;
@@ -25,6 +26,29 @@ public partial class Room
             clock+=dt;
         }
         void Save(string name){Render();frame.SavePng(Path.Combine(folder,name+".png"));}
+        if(words.Length>0 && words[0]=="thread"){
+            // A net for pictures: it sews whenever it may, aims at the feet and always pulls.
+            var plan=HollowTrial.Plan;
+            var wants=new Mind(plan.Inputs,1,plan.Outputs);
+            void Want(int head,int answer)=>wants.Weights[plan.Inputs+1+(plan.First(head)+answer)*2+1]=9;
+            Want(HollowTrial.HeadDraw,1);Want(HollowTrial.HeadTurn,0);Want(HollowTrial.HeadLoop,0);
+            Meet(int.Parse(words[1]));
+            var trial=(HollowTrial)visit.Challenge;
+            trial.Mind.Brain=new Dense(wants);
+            int each=60/int.Parse(words[2]);
+            var kept=new System.Collections.Generic.Queue<int>();
+            bool sewing=false,drawn=false;float after=0;
+            for(int i=0;i<60*90 && after<1.8f;i++){
+                Play();
+                if(trial.Now==HollowTrial.Turn.Sew && !sewing && !drawn)while(kept.TryDequeue(out int old))File.Delete(Path.Combine(folder,$"film-{old:00000}.png"));
+                sewing=trial.Now==HollowTrial.Turn.Sew;
+                drawn|=trial.Drawn!=null;
+                if(drawn && trial.Drawn==null)after+=dt;
+                if(!sewing && !drawn || i%each!=0)continue;
+                Save($"film-{i:00000}");kept.Enqueue(i);
+            }
+            return;
+        }
         if(words.Length>0){
             Meet(int.Parse(words[0]));
             float from=float.Parse(words[1]),to=float.Parse(words[2]);

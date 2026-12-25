@@ -109,7 +109,8 @@ static class Trials
     }
     static Score Judge(BossSchool.Pupil pupil,Func<Brain> make,Settings s,bool skilled,bool random=false,bool asleep=false)
     {
-        FoeMind.Heat=s.PlayHeat;
+        // A foe whose plan is Sharp keeps the heat of the game while it is measured.
+        FoeMind.Heat=s.PlayHeat;FoeMind.SharpHeat=.02f;
         var score=new Score{Hits=new int[s.Judges],Minutes=new float[s.Judges],Wins=new int[s.Judges],Stops=Enumerable.Range(0,s.Judges).Select(k=>new BossSpar(s.JudgesFrom+k,skill:skilled?1:0).Stops).ToArray()};
         var picks=new long[pupil.Plan.Outputs];
         Parallel.For(0,s.Judges,k=>{
@@ -206,7 +207,7 @@ static class Trials
             for(int round=0,met=0;round<=s.Rounds;round++){
                 int people=round==0?s.Pool:s.Round;
                 var now=(float[])(calmed ?? weights).Clone();
-                FoeMind.Heat=s.LearnHeat;
+                FoeMind.Heat=FoeMind.SharpHeat=s.LearnHeat;
                 int from=s.Seed*1_000_000+met;
                 var books=round==0?First(pupil,()=>Net(now),from,s):Gather(pupil,()=>Net(now),from,people,s.Curiosity,s);
                 if(round>0 && s.Forget)shelf.Clear();

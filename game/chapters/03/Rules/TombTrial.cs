@@ -11,12 +11,16 @@ internal sealed class TombTrial(Visit visit):Trial(visit),IBossFight
     const float FirstLife=19,SecondLife=24,ThirdLife=19,Whole=FirstLife+SecondLife+ThirdLife;
     static readonly float[] floors={0,SecondLife+ThirdLife,ThirdLife,0};
     const float SwingWarn=1.4f,DoorsWarn=1.5f,LateDoorsWarn=1.3f,StepWarn=1.55f,DarkWarn=1.9f;
+    /// <summary>The blade shows in the door for this long before he pulls it back.</summary>
+    internal const float PullSeconds=.4f;
     /// <summary>Marked ground follows the traveller at first. For this long before the blow it stands still.</summary>
     const float SwingSet=.8f,DoorsSet=.75f,StepSet=.8f;
     const float SwingLead=22,DoorsLead=24,StepLead=22,SwingGap=1.15f;
     /// <summary>He reads for this long. The dead one comes out when the name has been read.</summary>
     internal const float ReadSeconds=3.4f,RiseAt=1.7f;
     internal const float StuckSeconds=2.7f,LateStuckSeconds=2.2f,BowSeconds=3.7f;
+    /// <summary>After a second blow the traveller has this long at the door, whatever the way to it was.</summary>
+    internal const float StrikeSeconds=1.1f;
     /// <summary>He hides in a door for this long before his shadow comes out of another one.</summary>
     internal const float HideSeconds=.35f;
     /// <summary>The long swing cuts a band around him, half this wide on each side.</summary>
@@ -50,6 +54,10 @@ internal sealed class TombTrial(Visit visit):Trial(visit),IBossFight
         /// <summary>1 if the blade comes from the west.</summary>
         internal int Side;
         internal FoeMind.Move Lead,Door,Way,Hold;
+        /// <summary>He goes on after this blow missed: he pulls the blade back and it comes out of another door.</summary>
+        internal FoeMind.Move Again;
+        /// <summary>This is the second blow. There is never a third.</summary>
+        internal bool Second;
         internal bool Down=>Time<=0;
         internal float Progress=>Time>Set?.75f*(Length-Time)/(Length-Set):.75f+.25f*(1-Math.Max(0,Time)/Set);
     }
@@ -107,11 +115,12 @@ internal sealed class TombTrial(Visit visit):Trial(visit),IBossFight
     readonly BlowBook blows=new();
 
     // ---- The mind
-    internal const int HeadTurn=0,HeadDoor=1,HeadLead=2,HeadIn=3,HeadPause=4,HeadHold=5;
+    internal const int HeadTurn=0,HeadDoor=1,HeadLead=2,HeadIn=3,HeadPause=4,HeadHold=5,HeadAgain=6;
     /// <summary>Turn: all five, of which each part allows some. Door: the one next to the traveller, another one, or one far away.
     /// Lead: at the feet, or a step to one side or the other. In: the arm goes in near the traveller or farther off. Pause: how long he waits.
-    /// Hold: how long the blow hangs over marked ground that no longer moves. Some people step back too soon.</summary>
-    internal static readonly MindPlan Plan=new("Azhar","azhar",12,("Turn",5),("Door",3),("Lead",3),("In",2),("Pause",3),("Hold",3));
+    /// Hold: how long the blow hangs over marked ground that no longer moves. Some people step back too soon.
+    /// Again: after a miss through two doors the arm sticks, or the blade comes once more from the side where the traveller went.</summary>
+    internal static readonly MindPlan Plan=new("Azhar","azhar",12,("Turn",5),("Door",3),("Lead",3),("In",2),("Pause",3),("Hold",3),("Again",2)){Sharp=true};
     static readonly string[] turns={"Name","Long Swing","Two Doors","Door Step","All Doors"};
     static readonly int[][] offers={new[]{0,1},new[]{2,0,3,1},new[]{4,2,3}};
     public FoeMind Mind {get;private set;}
@@ -212,7 +221,7 @@ internal sealed class TombTrial(Visit visit):Trial(visit),IBossFight
     Vector2 Eye=>Battle.Seen(World.Hero.Feet);
     void Begin(Turn what,float seconds){Now=what;Time=seconds;}
     /// <summary>The doors from near to far.</summary>
-    static int[] Near(Vector2 p)=>Enumerable.Range(0,TombDoors.Feet.Length).OrderBy(i=>Vector2.DistanceSquared(p,TombDoors.Feet[i])).ToArray();
+    internal static int[] Near(Vector2 p)=>Enumerable.Range(0,TombDoors.Feet.Length).OrderBy(i=>Vector2.DistanceSquared(p,TombDoors.Feet[i])).ToArray();
 
     internal override void Tick(StreetRun hero,Inventory gear,float dt)
     {
@@ -513,14 +522,46 @@ internal sealed class TombTrial(Visit visit):Trial(visit),IBossFight
         bool down=one.Down;
         one.Time-=dt;
         if(one.Time>one.Set)one.To=Aim(one);
-        if(down || !one.Down)return;
+        if(down){if(!one.Second && one.Again!=null && one.Time<=-PullSeconds && !Battle.Unseen)Return(one);return;}
+        if(!one.Down)return;
         bool hit=Split(one,hero.Feet);
         if(hit){Hit(Sliced(one,hero.Feet)?one.From:TombDoors.Feet[one.In]);harmed=true;}
         Stepped(one,hero.Feet);
         Mind.Result(one.Lead,hit?1:0);Mind.Result(one.Hold,hit?1:0);Mind.Result(one.Door,hit?1:0);Mind.Result(one.Way,hit?1:0);
+        if(one.Second)Mind.Result(one.Again,hit?1:0);
+        else if(!hit){
+            var again=Mind.Choose(HeadAgain);
+            // Then he is not open yet, but he will be after the second blow.
+            if(again.Pick==1){one.Again=again;return;}
+            Mind.Result(again,0);
+        }
         // Now the arm is stuck in the door.
+        Stick(one);
+    }
+    void Stick(Mark one)
+    {
         Bare(TombDoors.Feet[one.In]+TombDoors.Out(one.In)*(one.In<4?10:14));
-        Begin(Turn.Stuck,(Part==3?LateStuckSeconds:StuckSeconds)*(Late?.93f:1));
+        float open=(Part==3?LateStuckSeconds:StuckSeconds)*(Late?.93f:1);
+        // Who got away twice may be on the other side of the tomb. The arm sticks for as long as the walk takes, and then for a few blows.
+        if(one.Second)open=Math.Max(open,Vector2.Distance(World.Hero.Feet,flesh.Enemy)/StreetRun.Speed+StrikeSeconds);
+        Begin(Turn.Stuck,open);
+    }
+    /// <summary>The second blow. The arm stays in its door, and another door lights up on the side where the traveller went, with a warning as long as the first.</summary>
+    void Return(Mark first)
+    {
+        var lead=Mind.Choose(HeadLead);
+        int to=Beyond(first,World.Hero.Feet);
+        Cut=Raise((Part==3?LateDoorsWarn:DoorsWarn)*Haste,DoorsSet);
+        (Cut.Second,Cut.Again,Cut.Lead,Cut.In,Cut.Out,Cut.From)=(true,first.Again,lead,first.In,to,TombDoors.Feet[to]);
+        Cut.To=Aim(Cut);
+    }
+    /// <summary>The nearest free door on the side of the cut where the traveller stands, or the nearest free door.</summary>
+    internal static int Beyond(Mark first,Vector2 feet)
+    {
+        var way=Unit(first.To-first.From);
+        float Side(Vector2 p){var d=p-first.From;return d.Y*way.X-d.X*way.Y;}
+        var free=Near(feet).Where(i=>i!=first.In && i!=first.Out).ToArray();
+        return free.Where(i=>Side(TombDoors.Feet[i])*Side(feet)>0).DefaultIfEmpty(free[0]).First();
     }
     void Stepped(Mark one,Vector2 feet)
     {

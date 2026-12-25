@@ -20,7 +20,9 @@ if(Environment.GetEnvironmentVariable("QUEST_END") is string path){
     return;
 }
 if(Environment.GetEnvironmentVariable("QUEST_PATHS")!=null){PathChecks.Measure();return;}
-if(float.TryParse(Environment.GetEnvironmentVariable("QUEST_HEAT"),out float heat))FoeMind.Heat=heat/100;
+if(float.TryParse(Environment.GetEnvironmentVariable("QUEST_HEAT"),out float heat))FoeMind.Heat=FoeMind.SharpHeat=heat/100;
+if(float.TryParse(Environment.GetEnvironmentVariable("QUEST_LEAST"),out float least))FoeMind.Least=least/100;
+if(Environment.GetEnvironmentVariable("QUEST_SHARP") is {Length:>0} sharp)FoeMind.AllSharp=sharp=="all";
 // The nets of the practice room take the place of the fixed rules, so that every check asks its questions of them too.
 if(Environment.GetEnvironmentVariable("QUEST_NETS") is {Length:>0} nets){
     foreach(string kind in FoeSchool.Rooms.Keys)if(BrainFile.Stored(kind,nets) is {} net)Wit.Brains[kind]=net.Levels[^1].Brain;
@@ -31,13 +33,18 @@ if(Environment.GetEnvironmentVariable("QUEST_FOES") is string foes){
     if(Environment.GetEnvironmentVariable("QUEST_PUBLISH") is {Length:>0} models)FoeSchool.Publish(foes,work,models);else FoeSchool.Train(foes,work);
     return;
 }
+if(Environment.GetEnvironmentVariable("QUEST_CLIMB") is {Length:>0} climb){YlvaraClimb.Run(climb);return;}
+if(Environment.GetEnvironmentVariable("QUEST_STORY") is {Length:>0} story){StorySchool.Publish(story);return;}
 if(Environment.GetEnvironmentVariable("QUEST_JOBS") is {Length:>0} jobs){FightJobs.Run(jobs);return;}
+if(Environment.GetEnvironmentVariable("QUEST_CLIMB") is {Length:>0} threads){HollowClimb.Run(threads);return;}
 if(Environment.GetEnvironmentVariable("QUEST_GATHER") is {Length:>0} pool){NetSchool.Pool(pool);return;}
 if(Environment.GetEnvironmentVariable("QUEST_PUBLISH") is {Length:>0} runs){NetSchool.Publish(runs);return;}
 if(Environment.GetEnvironmentVariable("QUEST_DESIGN") is {Length:>0} design){NetSchool.Train(design);return;}
 if(Environment.GetEnvironmentVariable("QUEST_TRIAL") is {Length:>0} trials){foreach(string one in trials.Split(':'))Trials.Run(one);return;}
 if(Environment.GetEnvironmentVariable("QUEST_ONLY")=="designs"){DesignChecks.Run();return;}
 if(Environment.GetEnvironmentVariable("QUEST_TRAIN") is {Length:>0} weights){BossSchool.Train(weights);return;}
+if(int.TryParse(Environment.GetEnvironmentVariable("QUEST_CLIMB"),out int climbers)){CaelanClimb.Run(climbers);return;}
+if(Environment.GetEnvironmentVariable("QUEST_PROVE") is {Length:>0} proven){BossSuite.Get(proven).Prove();return;}
 if(Environment.GetEnvironmentVariable("QUEST_ARENA") is {Length:>0} arena){BossSchool.Arena(BossSchool.Pick(),int.Parse(arena));return;}
 if(Environment.GetEnvironmentVariable("QUEST_BOUTS") is {Length:>0} only){if(only=="Mudbell"){Visit.Trialled("burrow/6","sword");ToadChecks.Run();return;}BoutChecks.Run(only=="1"?"":only);return;}
 if(Environment.GetEnvironmentVariable("QUEST_START") is {Length:>0} save){
@@ -56,6 +63,7 @@ if(Environment.GetEnvironmentVariable("QUEST_START") is {Length:>0} save){
 }
 switch(Environment.GetEnvironmentVariable("QUEST_ONLY")){
     case "aldren":AldrenChecks.Run();return;
+    case "aldren-wins":AldrenChecks.Wins();return;
     case "hollow":HollowChecks.Run();return;
     case "varkun":VarkunChecks.Run();return;
     case "nerath":NerathChecks.Run();return;
@@ -64,9 +72,11 @@ switch(Environment.GetEnvironmentVariable("QUEST_ONLY")){
     case "caelan":CaelanChecks.Run();return;
     case "auren":AurenChecks.Run();return;
     case "brains":BrainChecks.Run();return;
+    case "suites":BossSuite.RunAll();return;
     case "paths":PathChecks.Run();return;
     case "focus":FocusChecks.Run();return;
     case "practice":PracticeChecks.Run();return;
+    case "hero":HeroChecks.Run();return;
 }
 if(Environment.GetEnvironmentVariable("QUEST_BELOW")=="yes"){BelowChecks.Run();return;}
 if(Environment.GetEnvironmentVariable("QUEST_PLACES")=="yes"){ExpanseChecks.Run();ReachChecks.Run();SupperChecks.Run();CastleChecks.Run();return;}
@@ -78,8 +88,8 @@ var groups=new Action[]{
     ToadChecks.Run,WealdChecks.Run,WitChecks.Run,HordeChecks.Run,MillChecks.Run,
     MillRoadChecks.Run,FocusChecks.Run,AldrenChecks.Run,ThirdChecks.Run,HallChecks.Run,BlessingChecks.Run,
     GiftChecks.Run,HollowChecks.Run,VarkunChecks.Run,NerathChecks.Run,AzharChecks.Run,
-    YlvaraChecks.Run,CaelanChecks.Run,AurenChecks.Run,BrainChecks.Run,DesignChecks.Run,
-    PracticeChecks.Run,PathChecks.Run,VillageChecks.Run,BelowChecks.Run,CopyChecks.Run,PeaksChecks.Run,
+    YlvaraChecks.Run,CaelanChecks.Run,AurenChecks.Run,BossSuite.RunAll,BrainChecks.Run,DesignChecks.Run,
+    PracticeChecks.Run,HeroChecks.Run,PathChecks.Run,VillageChecks.Run,BelowChecks.Run,CopyChecks.Run,PeaksChecks.Run,
     CoastChecks.Run,ExpanseChecks.Run,ReachChecks.Run,SupperChecks.Run,CastleChecks.Run,
     SoundChecks.Run,
 };

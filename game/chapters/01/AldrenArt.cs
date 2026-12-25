@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using V=System.Numerics.Vector2;
 
 static partial class Bestiary
@@ -313,11 +314,12 @@ public partial class Room
         Pedestal("Doorkeeper",new((int)(clock*4)%8),1,(int)body.X,(int)body.Y);
         float flicker=.9f+.1f*MathF.Sin(clock*11)+.06f*MathF.Sin(clock*17);
         foreach(int d in new[]{-1,1})frame.Glow((int)body.X+d*14,(int)body.Y-66,26,20,Canvas.Ink("ffb060"),.42f*flicker);
-        foreach(var hand in hands)if(Near(hand)){
+        // A hand from the door lies over the hand that it covers.
+        foreach(var hand in hands.OrderBy(h=>h.Arm<2))if(Near(hand)){
             int x=(int)hand.At.X,y=(int)hand.At.Y;
             float near=1-Math.Clamp(hand.Height/70,0,.75f);
             frame.Contact(x,y+3,(int)(15*near)+3,(int)(5*near)+2,.3f+.25f*near);
-            if(hand.Grip==Grip.Stuck)for(int i=0;i<30;i++){
+            if(hand.Grip==Grip.Stuck && hand.Strain==0)for(int i=0;i<30;i++){
                 // The gold ring marks the time when the sword can hurt.
                 float a=i*MathF.Tau/30+clock*.8f;
                 Box(x+(int)(20*MathF.Cos(a))-1,y+4+(int)(9*MathF.Sin(a)),2,1,(i+(int)(clock*8))%4==0?"fffbe0":"ffd25e");

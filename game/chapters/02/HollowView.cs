@@ -19,6 +19,7 @@ public partial class Room
                 Box((int)(p.X+bend),(int)p.Y,3,2,"745e48");Box((int)(p.X+bend),(int)p.Y-1,2,1,((int)(q/4)+(int)(clock*12))%5==0?"d8c49a":"a08662");
             }
         }
+        if(t.Drawn is {} line)HollowThread(line);
         if(!t.Alive){
             OldHollow(HollowTrial.Trunk,new Pose((int)(clock*2)%8),0,t.Tear,t.Loops,t.Needle,0,HollowTrial.BranchRest,0,beaten:true);
             return;
@@ -62,41 +63,67 @@ public partial class Room
             Box((int)(at.X+wide*MathF.Cos(a))-1,(int)(at.Y+1+deep*MathF.Sin(a)),2,1,(i+(int)(clock*8))%4==0?"fffbe0":"ffd25e");
         }
     }
+    /// <summary>The thread under the floor. The edges are the exact ground, and a ridge of earth runs from the hole to the wall, and another one across it, before the root snaps up.</summary>
+    void HollowThread(HollowTrial.Thread line)
+    {
+        // The exact ground first, in one piece, then the two roots.
+        if(!line.Up)Foretell(Omen.Cross(line.From,line.To,line.West,line.East,HollowTrial.ThreadHalf),Matter.Thread,line.Progress);
+        HollowPull(line,line.From,line.To);
+        HollowPull(line,line.West,line.East);
+    }
+    /// <summary>One of the two roots, under the earth and then above it.</summary>
+    void HollowPull(HollowTrial.Thread line,V from,V to)
+    {
+        var way=to-from;
+        float far=way.Length();
+        if(far<8)return;
+        way/=far;
+        var side=new V(-way.Y,way.X);
+        // The root is up: a taut line of wood that shakes, and then goes slack.
+        float age=-line.Time;
+        void Dot(V p,int wide,int high,string ink){if(p.Y>84 && p.Y<Arena.Bottom+2 && p.X>Arena.Left-2 && p.X<Arena.Right)Box((int)p.X,(int)p.Y,wide,high,ink);}
+        if(line.Up){
+            float fall=Math.Clamp(1-age/HollowTrial.ThreadUp,0,1),high=17*Math.Min(1,age*18)*fall;
+            for(float q=0;q<far;q+=9){var p=from+way*q;int n=(int)(q/9);float jump=age*(1.6f-age*2)*(18+n%4*7);Dot(p+side*((n%3-1)*8*(.5f+age*2))-new V(0,jump),n%3==0?3:2,2,n%2==0?"7a6650":"4a3c32");}
+            for(float q=0;q<far;q+=3)Dot(from+way*q+new V(-2,2),5,2,"16100f");
+            V Rope(float q){float bow=Math.Max(0,MathF.Sin(Math.Clamp(q/far,0,1)*MathF.PI));return from+way*q-new V(0,3+high*MathF.Sqrt(bow)+MathF.Sin(q*.09f+age*70)*2.2f*fall*bow);}
+            int parts=Math.Max(3,(int)(far/22));
+            for(int i=0;i<parts;i++){
+                V a=Rope(far*i/parts),b=Rope(far*(i+1)/parts),m=Rope(far*(i+.5f)/parts);
+                Bone(3,false,new(a.X,a.Y,3.4f),new(m.X,m.Y,3.6f),new(b.X,b.Y,3.4f));
+                if(i>0)Bone(3,false,new(a.X,a.Y,2),new(a.X+side.X*7,a.Y+side.Y*7+3,1.2f),new(a.X+side.X*10,a.Y+side.Y*10+6,.6f));
+            }
+            return;
+        }
+        // Earth lifts over the root from one end, and it has come all the way when the root comes up.
+        float run=far*Math.Min(1,.25f+line.Progress);
+        V Ridge(float q)=>from+way*q+side*MathF.Sin(q*.11f)*1.5f;
+        for(float q=4;q<run;q+=3)Dot(Ridge(q)+new V(-3,1),7,2,"16100f");
+        for(float q=4;q<run;q+=3){
+            var p=Ridge(q);
+            int rise=2+(int)(3*line.Progress);
+            Dot(p-new V(3,rise-1),6,rise,"745e48");Dot(p-new V(2,rise),4,1,((int)(q/3)+(int)(clock*14))%5==0?"f2dc98":"a08662");
+        }
+        // Grains run along it, because it is being pulled.
+        for(int i=0;i<14;i++){float q=far-(clock*(60+90*line.Progress)+i*far/14)%far;Dot(from+way*q+side*((i%3-1)*7),3,1,"d8c49a");}
+    }
     /// <summary>The floor that the branch is about to rake. The two lines are its exact edges.</summary>
     void HollowStrip(HollowTrial.Strip band,bool now)
     {
-        int top=(int)(band.Y-band.Half),bottom=(int)(band.Y+band.Half);
-        string edge=now?"fff2a4":Warning(band.Progress);
-        for(int y=top+5;y<bottom-2;y+=8)for(int i=0;i<23;i++){
-            // Leaves and shavings are drawn toward the raised branch, before it comes.
-            float slide=(clock*(20+50*band.Progress)+i*22+y*7%22)%506;
-            int x=Arena.Right-(int)slide,wide=3+(int)(8*band.Progress);
-            Box(Math.Clamp(x,Arena.Left,Arena.Right-wide),y+(i*5+y)%6,wide,1,i%3==0?"d8c49a":"8a7458");
-        }
-        for(int x=Arena.Left;x<Arena.Right;x++)if(x%6<4){Box(x,top,1,1,edge);Box(x,bottom,1,1,edge);}
-        for(int k=0;k<3;k++)for(int i=0;i<6;i++){
-            int x=227+k*13-i,y=(int)band.Y;
-            Box(x,y-i,2,1,edge);Box(x,y+i,2,1,edge);
+        Foretell(Omen.Band(band.Y,band.Half,1),Matter.Thread,now?1:band.Progress);
+        // Leaves are drawn toward the raised branch, before it comes.
+        for(int i=0;i<30;i++){
+            float slide=(clock*(20+50*band.Progress)+i*47)%(Arena.Right-Arena.Left-8);
+            int x=Arena.Right-6-(int)slide,y=(int)(band.Y+(Grain(i,2)*2-1)*(band.Half-6)+2*MathF.Sin(slide*.07f+i));
+            bool flat=(int)(slide*.12f+i)%3==0;
+            string leaf=i%3==0?"d29a4c":i%3==1?"a8623a":"8a7a3c";
+            Box(x+1,y+2,3,1,"120a08");
+            if(flat){Box(x,y,5,1,leaf);Box(x+1,y-1,2,1,"f0cc84");}else{Box(x,y,3,2,leaf);Box(x+1,y-1,3,2,leaf);Box(x+2,y-1,1,1,"f0cc84");}
         }
     }
     /// <summary>The exact ground of the copy's next blow.</summary>
     void HollowArc(WoodenCopy.Arc arc)
     {
-        string edge=Warning(arc.Progress);
-        float half=MathF.Acos(Math.Clamp(arc.Cosine,-1,1)),heading=MathF.Atan2(arc.Way.Y,arc.Way.X),r=arc.Radius;
-        int steps=Math.Max(6,(int)(half*2*r/3));
-        void Dash(float a,float far)
-        {
-            int x=(int)(arc.At.X+MathF.Cos(a)*far),y=(int)(arc.At.Y+MathF.Sin(a)*far);
-            Box(x-1,y+1,4,2,"1c1410");Box(x-1,y,3,2,edge);
-        }
-        for(int i=0;i<=steps;i++)if(i%4!=3)Dash(heading-half+half*2*i/steps,r);
-        if(half<3)foreach(int d in new[]{-1,1})for(float q=6;q<r;q+=5)Dash(heading+half*d,q);
-        // The arc fills from the copy outward. When it is full, the blow lands.
-        float full=r*arc.Progress;
-        for(int y=(int)-full;y<=full;y+=3)for(int x=(int)-full+(y/3&1)*2;x<=full;x+=4){
-            var p=arc.At+new V(x,y);
-            if(x*x+y*y<full*full && arc.Covers(p))Box((int)p.X,(int)p.Y,2,1,"d8a050");
-        }
+        Foretell(Omen.Arc(arc.At,arc.Way,arc.Radius,MathF.Acos(Math.Clamp(arc.Cosine,-1,1))),Matter.Thread,arc.Progress);
     }
 }
