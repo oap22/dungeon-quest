@@ -106,7 +106,7 @@ static partial class Bestiary
             c.Dot(x,y-(MathF.Abs(q)<.5f?1:0),1,2,snowInk[l>.62f?4:l>.24f?3:l>-.18f?2:l>-.56f?1:0]);
         }
         // The mound in front is pushed up from below, in three lumps that touch.
-        Lumps(c,snowInk,false,0,-1.5f,8.6f,5.4f,-v*7-u*3,u*5-v*3,5,3.6f,v*7-u*4,-u*5-v*4-1,4.6f,3.4f,u*6+v*3,v*5-u*3+1,3.4f,2.4f);
+        Lumps(c,snowInk,0,-1.5f,8.6f,5.4f,-v*7-u*3,u*5-v*3,5,3.6f,v*7-u*4,-u*5-v*4-1,4.6f,3.4f,u*6+v*3,v*5-u*3+1,3.4f,2.4f);
         // Its back has cracked open where it is highest.
         c.Line(-6,-4,-2,-2,"6484aa");c.Line(-2,-2,1,-4,"6484aa");c.Line(1,-4,5,-2,"86a5c4");c.Line(-2,-2,-1,1,"86a5c4");c.Line(-6,-3,-3,-1,"ffffff");c.Line(2,-3,5,-1,"ffffff");
         // Two flat plates of crust have slid off in front.

@@ -62,7 +62,12 @@ public partial class Room
                     else if(cage)paint=rib<1.8f?paint.Lerp(bone,.72f):rib<3.4f?ink[0]:paint;
                 }
                 if(edge<1.15f)paint=rim;else if(edge<2.4f && r>4)paint=soft;
-                if(under<8)paint=paint.Lerp(lake,under<4?edge<2.4f?.88f:.74f:edge<2.4f?.62f:.44f);
+                if(ribs && under<11){
+                    // Two dark steps under the ice, each cut along the slant of its own face.
+                    var (first,second)=IceSteps(x+View.Left-points[0].X);
+                    if(under<first)paint=edge<1.15f?ink[1]:tone<2?ink[0]:lake;
+                    else if(under<second)paint=edge<1.15f?ink[3]:paint==ink[0]||paint==ink[1]?ink[0]:paint==ink[2]?ink[1]:ink[2];
+                }
                 frame.Tint(x+View.Left,y+View.Top,paint,power*(edge<1.15f?1:.93f));
             }
         });
@@ -70,6 +75,15 @@ public partial class Room
     // How far below her line the ice breaks at one place around her. It has broken in four broad faces.
     static readonly int[] iceBreak=IceFaces();
     static int IceBreak(float x)=>iceBreak[Math.Clamp((int)MathF.Round(x)+60,0,120)];
+    /// <summary>How far down the two dark steps reach in the face at one place.</summary>
+    static (int,int) IceSteps(float x)
+    {
+        ReadOnlySpan<int> at=stackalloc int[]{-61,-25,-16,4,18,29,61},left=stackalloc int[]{0,4,5,5,2,4},right=stackalloc int[]{4,2,5,2,4,1};
+        int i=0;
+        while(i<5 && x>=at[i+1])i++;
+        float t=(x-Math.Max(at[i],-34))/(Math.Min(at[i+1],36)-Math.Max(at[i],-34)),first=left[i]+(right[i]-left[i])*t;
+        return ((int)MathF.Round(first),(int)MathF.Round(first*1.5f+3));
+    }
     static int[] IceFaces()
     {
         float[] at={-60,-37,-25,-12,-11,3,4,17,18,29,38,61},deep={7,6,2,0,4,5,2,3,-1,1,5,7};

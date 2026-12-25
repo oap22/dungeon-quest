@@ -80,11 +80,21 @@ static partial class Bestiary
         float w=p.Wind,h=p.Hit,y=-10.5f-p.Breath*.4f-1.5f*w,x=-3*w+5*h;
         for(int d=1;d>=-1;d-=2)for(int i=0;i<3;i++){
             float walk=p.Frame<8?MathF.Sin(p.Frame*MathF.Tau/8+i*2.1f+(d>0?3.1f:0)):0,fx=x-9+i*8+walk*2.4f,fy=(d>0?-3:0)-Math.Max(0,-walk)*1.5f;
-            c.Tube(gold,d>0?Far:null,x-6+i*5,y+2,1.4f,x-10+i*8.5f,y+4+(d>0?-2:1),1.3f,fx-2+i*2,fy,.9f);
+            // Like the old one: a thigh, one knee, a thin shin and a claw.
+            float hx=x-7+i*5,kx=x-13+i*11+walk,ky=y+5+(d>0?-2:0)+Math.Min(0,walk);
+            Func<float,float,int> far=d>0?Far:null;
+            c.Tube(ScarabLeg,far,hx,y+3,1.5f,kx,ky,1.2f);c.Tube(ScarabLeg,far,kx,ky,1,fx-2+i*2,fy-1,.8f);
+            c.Dot(kx,ky-1,1,1,d>0?"a8742c":"f4cc64");c.Dot(fx-1+i*2,fy,1,1,d>0?"6a4420":"d29a3c");
         }
         // The wing cases part before it runs.
         if(w>0||h>0)for(int i=1;i>=0;i--){float a=-2.6f-i*.34f-w*.25f;ScarabSail(c,x-2,y-4,a,21,3.4f);}
         c.Ball(x-4,y-1,10,7.4f,wing,-.05f-.2f*w,(u,v)=>(int)MathF.Floor((v*3.2f+u*u*.7f)*1.5f+20)%2==0?1:0);
+        // Dark rim plates along the lower edge of the case.
+        for(int i=0;i<5;i++){
+            float b=2.5f-i*.36f,tilt=-.05f-.2f*w,u=MathF.Cos(b)*9,v=MathF.Sin(b)*6.2f;
+            float px=x-4+u*MathF.Cos(tilt)-v*MathF.Sin(tilt),py=y-1+u*MathF.Sin(tilt)+v*MathF.Cos(tilt);
+            c.Dot(px-1,py,3,1,"94612a");c.Dot(px-1,py+1,3,1,"5a3420");c.Dot(px-1,py,1,1,"c08a34");
+        }
         c.Line(x-13,y-2,x+5,y-3-w,"d29a3c");c.Line(x-12,y-1,x+5,y-2-w,"94612a");
         c.Tube(gold,x+4.5f,y-7,1,x+5.5f,y-1,1.2f,x+4.5f,y+5,1);
         c.Ball(x+7,y,4.4f,6.2f,red);

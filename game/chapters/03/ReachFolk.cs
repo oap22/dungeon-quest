@@ -29,7 +29,7 @@ static partial class Bestiary
         const string fur="222b48 3a4768 5d6d92 8c9cba c4d0e2",nose="5a3038 8a5558 b98680 dfb7a8 f8dccc";
         float push=-6*p.Wind+10*p.Hit,y=-15+p.Breath-3*p.Hit,s=p.Step*2;
         // Snow piles up behind it.
-        Lumps(c,snowInk,false,-39,-1.4f,4.5f,2.4f,-33,-4,5.5f,4,-26,-6,6,5.4f,-18,-9,7,7.4f);
+        Lumps(c,snowInk,-39,-1.4f,4.5f,2.4f,-33,-4,5.5f,4,-26,-6,6,5.4f,-18,-9,7,7.4f);
         void Claw(int d)
         {
             float x=12+push+d*3,h=-9-8*p.Wind-(d>0?3:0)+s*d*.5f;
@@ -47,7 +47,7 @@ static partial class Bestiary
         float bank=push*.3f;
         // Clods of every size, thrown up on both sides of the way it has come.
         float shake=p.Frame<8?p.Step*.6f:0;
-        Lumps(c,snowInk,false,
+        Lumps(c,snowInk,
             -36+bank,.4f,4,2,-29+bank,-2,5.4f,4,-22+bank,.6f,4.6f,3,-15+bank,-4-shake,6.4f,5.6f,-7+bank,-.4f,5,3.4f,0+bank,1.4f,3.4f,2.2f,
             6+bank,-3.4f+shake,6,5,13+bank,-.4f,4.6f,3.2f,20+bank,.2f,4,2.2f,25+bank,-1.4f,2.4f,1.4f,
             -41+bank,2,1.6f,1.2f,-25+bank,4.6f,2,1.2f,-11+bank,4.4f,1.6f,1.2f,9+bank,4.4f,2.2f,1.3f,29+bank,1.6f,1.4f,1.1f);

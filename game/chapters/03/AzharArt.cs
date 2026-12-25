@@ -133,8 +133,9 @@ public partial class Room
         var ink=royalInks[kind]??=Array.ConvertAll(royalRamps[kind],Canvas.Ink);
         Color night=Canvas.Ink("100812"),thread=Canvas.Ink("e0aa48"),word=Canvas.Ink("7a3626"),bone=Canvas.Ink("ece0c4"),bone2=Canvas.Ink("a49884");
         float lap=linen?8.5f:17,total=run[n-1];
-        // Through two warm or dark tones into the door. The third step is the door itself.
-        Color inside=night.Lerp(Canvas.Ink("f0a03c"),MathF.Sqrt(lit)),deeper=night.Lerp(Canvas.Ink("ffc658"),MathF.Sqrt(lit));
+        // It takes the tone that already lies behind it, in three steps, until only the door is left.
+        // The cloth is wound in three strips, and no two of them end at the same depth.
+        float[] strips={14,19.5f,15.5f};
         var sill=door<0?TombDoors.Middle:TombDoors.Frame(door);
         int half=door<0?34:15,tall=door<0?91:84;
         bool Opening(int x,int y){float j=sill.Y-1-y;return j>=0 && j<tall && MathF.Abs(x-sill.X)<=half-j*half/(tall*4);}
@@ -154,10 +155,11 @@ public partial class Room
                 // It goes into the door turn by turn, and only inside the opening.
                 float deep=starts+ends<=0?0:MathF.Max(starts-s-slant,ends-(total-s-slant)),gone=0;
                 if(deep>0 && Opening(x+View.Left,y+View.Top)){
-                    if(deep>18)continue;
-                    gone=deep>12?.82f:deep>6?.55f:.28f;
+                    float end=linen?strips[((q<-.40f?0:q<.24f?1:2)+door+1)%3]:18;
+                    if(deep>end)continue;
+                    gone=deep>end*.70f?.84f:deep>end*.36f?.60f:.30f;
                 }
-                if(edge<1.1f){frame.SetPixel(x+View.Left,y+View.Top,gone>0?night.Lerp(inside,gone):night);continue;}
+                if(edge<1.1f && gone<=0){frame.SetPixel(x+View.Left,y+View.Top,night);continue;}
                 l+=(Speck(band,linen?3:4)-.5f)*.16f+(part<.10f?-.55f:part<.24f?.17f:part>.86f?-.16f:0)+(grain-.375f)*.10f;
                 int tone=l>.92f?5:l>.70f?4:l>.46f?3:l>.16f?2:l>-.18f?1:0;
                 var paint=ink[tone];
@@ -174,7 +176,7 @@ public partial class Room
                     if(d<1 && s>14)paint=d<.45f?(knob+dq<0?bone:bone2):ink[0];
                     else if(d<1.7f && s>14)paint=ink[1];
                 }
-                if(gone>0)paint=paint.Lerp(gone>.6f?deeper:inside,gone);
+                if(gone>0)paint=paint.Lerp(frame.GetPixel(x+View.Left,y+View.Top),gone);
                 frame.SetPixel(x+View.Left,y+View.Top,paint);
             }
         });
