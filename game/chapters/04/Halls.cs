@@ -87,7 +87,8 @@ internal partial class Stonework
         laid.Clear();
         if(!Ground(h.Name) && (!keep || !Paved(h.Name)))Slabs(L,T,Rt-L,B-T,floor,keep && !crypt?24:20,keep);
         bool ledgers=!keep && !arms;
-        if(keep && !crypt)Carpet(192,T,288,B,dawn?0x9c3a4a:0x7a2c44);
+        // The Castellan's hall brings its own carpet, with a frayed edge.
+        if(keep && !crypt && h.Name!="Empty Throne")Carpet(192,T,288,B,dawn?0x9c3a4a:0x7a2c44);
         else if(h.Name is "Cathedral Gates" or "Hall of Records" or "Grand Cathedral" or "Knight's Chapel" or "Hall of Heroes")
             Carpet(196,T,284,visit.Current.South==""?262:B,dawn?0x56709c:0x3f4c74);
         aisle=c.GetPixel(240,200)!=Hue(ground) && (keep && !crypt || h.Name is "Cathedral Gates" or "Hall of Records");
@@ -112,7 +113,9 @@ internal partial class Stonework
         // The pools lie on the floor. The columns stand in front of them and keep their own shade.
         if(!dark)foreach(var (x,y) in Sconces){
             int side=x<240?1:-1,fire=Fire(crypt);
-            Glow(x+side*20,y+38,70,36,fire,dawn?.16:.44);Glow(x+side*12,y+38,116,60,fire,dawn?.1:.2);
+            Glow(x+side*20,y+38,70,36,fire,dawn?.2:.44);
+            // In daylight the light ends sooner.
+            if(!dawn)Glow(x+side*12,y+38,116,60,fire,.2);
             if(dawn){Warmth(x+side*13,y+38,30,17,.13);Warmth(x+side*13,y+38,18,10,.15);}
         }
         foreach(int side in new[]{0,1})foreach(int foot in new[]{60,114,226,276}){
@@ -120,8 +123,7 @@ internal partial class Stonework
             Column(x,foot,50,10,Tone(face,14),side==0);
         }
         foreach(var (x,y) in Sconces){
-            // The column is warm below the flame, on the edge that looks into the hall.
-            if(dawn)for(int j=y+7;j<y+25;j++)for(int i=0;i<2;i++)c.Tint(x<240?x+6+i:x-8+i,j,Hue(Peach),j<y+17?.42f:.24f);
+            if(dawn)Flush(x,y,x<240?1:-1);
             Rect(x-4,y+3,9,3,Ink);Rect(x-3,y+3,7,2,Brass);Rect(x-1,y+5,3,6,Ink);Rect(x,y+5,1,5,Gold);
             if(dark)continue;
             // Only the side that looks into the hall is lit.
@@ -138,6 +140,20 @@ internal partial class Stonework
     /// <summary>In the morning a torch is only a pale spot.</summary>
     int Fire(bool crypt)=>dawn?0xffdcae:crypt?0x8f86ff:0xffa044;
     const int Peach=0xffb894;
+    /// <summary>The shaft is warm beside the flame. The light runs down its round side and thins out.</summary>
+    void Flush(int x,int y,int side)
+    {
+        var hue=Hue(0xffcd9a);
+        void Warm(int i,int j,float amount)=>c.Tint(x+side*i,y+j,hue,amount);
+        for(int j=-5;j<16;j++){
+            // It touches the flame, passes the bracket, and stays on the edge that looks into the hall.
+            int from=j<2?3:j<4?4:j<8?5:j<11?6:7,wide=j<4?3:j<8?2:1;
+            if(j>11 && (j&1)==0)continue;
+            for(int i=0;i<wide;i++)Warm(from+i,j,j<4?.5f:j<8?.42f:.32f);
+            // One paler step on each side joins it to the stone.
+            if(j is >-5 and <8){Warm(from+wide,j,from+wide<8?.2f:0);if(from>4)Warm(from-1,j,.2f);}
+        }
+    }
     /// <summary>One flat ring of torch light, with a broken edge.</summary>
     void Warmth(int x,int y,int rx,int ry,double amount)
     {

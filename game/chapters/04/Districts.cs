@@ -132,9 +132,16 @@ internal partial class Stonework
     void Carpet(int x,int y,int right,int bottom,int hue)
     {
         Rect(x-1,y,right-x+4,bottom-y,Tone(hue,-60));
-        for(int j=y;j<bottom;j++)for(int i=x;i<right;i+=6){
-            int worn=Math.Abs(i+3-(x+right)/2)<13 && Cloud(i,j,34)>.36?9:0;
-            Rect(i,j,Math.Min(6,right-i),1,Tone(hue,Patch(i*2,j,64,4)+worn-(j%4==0?5:0)));
+        // Four rows make one step of the weave: a dark one and three light ones.
+        for(int j=y;j<bottom;){
+            bool dark=j%4==0;
+            int next=Math.Min(bottom,j+4-j%4);
+            for(int i=x;i<right;i+=6){
+                int w=Math.Min(6,right-i),worn=Math.Abs(i+3-(x+right)/2)<13 && Cloud(i,j,34)>.36?9:0,tone=Patch(i*2,j,64,4)+worn;
+                Rect(i,j,w,next-j,Tone(hue,tone));
+                if(dark)Rect(i,j,w,1,Tone(hue,tone-5));
+            }
+            j=next;
         }
         foreach(int i in new[]{x+3,right-5}){
             Rect(i,y,2,bottom-y,Tone(hue,22));

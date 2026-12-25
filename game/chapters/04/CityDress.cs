@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 // The city has one plan, and each district built it with its own hands. Walls, posts and lamps keep
 // their places and their size. Only what they are made of changes.
@@ -137,7 +138,7 @@ internal partial class Stonework
     {
         if(bottom<=y)return;
         int h=bottom-y;
-        if(place is "library" or "market" && (place=="library" || (x+y)%3!=0)){
+        if(place is "library" or "market"){
             // A rail seen from above, over its own shade
             Shade(x+9,y+3,5,h,.4);Shade(x+14,y+6,3,h,.2);
             Rect(x-1,y-1,10,h+1,Tone(Wood,-70));Rect(x,y,8,h-1,Tone(Wood,14));Rect(x,y,2,h-1,Tone(Wood,48));Rect(x+6,y,2,h-1,Tone(Wood,-22));
@@ -152,16 +153,28 @@ internal partial class Stonework
             return;
         }
         int long_=place is "barracks"?22:place is "armory"?36:0;
+        var sprigs=new List<(int X,int Y,bool Left)>();
         while(y<bottom){
             int n=Math.Min(long_>0?long_:place is "homes"?7+R(6):place is "sewers"?6:11+R(12),bottom-y),j=long_>0 || place is "sewers"?0:R(3)-1,face=Tone(Rim,Patch(x,y,50,5)+R(3)*4-6);
             Shade(x+9,y+3,5,n,.4);Shade(x+14,y+6,3,n,.2);
             Rect(x+j-1,y-1,10-j,n+1,Tone(face,-68));
             Rect(x+j,y,8-j,n-1,Tone(face,14));Rect(x+j,y,8-j,1,Tone(face,46));Rect(x+j,y,1,n-1,Tone(face,40));Rect(x+7,y,1,n-1,Tone(face,-26));
-            if(place=="homes" && R(3)==0)Rect(x+j+1,y+1,4+R(3),Math.Min(n-2,3+R(3)),Tone(Leaf,R(2)*14-6));
+            // Moss grows out of the joint below, never over a whole stone.
+            if(place=="homes" && R(5)==0 && n>5)sprigs.Add((x+j+R(3),y+n-1,R(2)==0));
             if(place=="sewers" && R(5)==0)Rect(x+2,y+2,4,1,0x9cc0bc);
             if(place=="barracks" && n==22){Rect(x+2,y+n-4,4,7,Ink);Rect(x+3,y+n-3,2,5,0x7a7c8a);}
             y+=n;
         }
+        foreach(var (u,v,left) in sprigs)Moss(u,v,left);
+    }
+    /// <summary>A sprig in two tones on top of a side wall. It leans over the edge that faces the street light.</summary>
+    void Moss(int x,int y,bool left)
+    {
+        int leaf=Tone(Leaf,-10),lit=Tone(Leaf,dawn?34:20);
+        Rect(x,y,5,1,Tone(Leaf,-30));Rect(x,y-1,6,1,leaf);Rect(x+1,y-2,4,1,leaf);Rect(x+2,y-3,2,1,leaf);
+        Rect(x+1,y-2,2,1,lit);Rect(x+2,y-3,1,1,lit);Rect(x+4,y-1,1,1,lit);
+        // Two threads hang down over the side.
+        if(left){Rect(x-1,y-1,1,3,leaf);Rect(x-1,y-1,1,1,lit);}else{Rect(x+6,y-1,1,2,leaf);Rect(x+5,y,1,3,Tone(Leaf,-22));}
     }
     void Post(int x,int foot,int h)
     {
