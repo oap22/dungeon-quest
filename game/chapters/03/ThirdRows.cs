@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Numerics;
 using System.Runtime.InteropServices;
 
@@ -16,6 +17,7 @@ internal sealed partial class ThirdLandscape
         return n<0?marks.Length:x+n;
     }
     /// <summary>1 where the ground is this high. The first and the last pixel of a row go on past the picture.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     byte[] High(int step)
     {
         var plane=new byte[Wide*H];
@@ -31,6 +33,7 @@ internal sealed partial class ThirdLandscape
         return plane;
     }
     /// <summary>The number of the nearest step to the upper left that is marked, or 0. A row at a time.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void Shade(byte[] plane,int y,int last,int rise,bool clamp,Span<byte> to)
     {
         to.Clear();
@@ -51,6 +54,7 @@ internal sealed partial class ThirdLandscape
             (new Vector<byte>(to[at..])&Vector.Equals(new Vector<byte>(own[at..]),Vector<byte>.Zero)).CopyTo(to[at..]);
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void Mix(float[] line,float[] blend,int cw,Span<float> to)
     {
         for(int k=0,x=0;x<W;k++){
@@ -61,6 +65,7 @@ internal sealed partial class ThirdLandscape
         }
     }
     /// <summary>Most of the 15 pixels around each one decide.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static byte[] Smooth(byte[] from,int step,bool across)
     {
         int size=Vector<byte>.Count;
@@ -119,11 +124,13 @@ internal sealed partial class ThirdLandscape
     }
     uint Hue(string color)=>Canvas.Bits(dry?Dried(color):color);
     static Span<byte> Bytes(bool[] marks)=>MemoryMarshal.AsBytes<bool>(marks);
-    // Props of the same size share one sheet.
-    readonly System.Collections.Generic.Dictionary<(int,int),Canvas> sheets=new();
+    // Every prop is painted on the same sheet. Only its own part is cleared and read.
+    const int Half=70,Tall=150;
+    readonly Canvas bench=new(2*Half+1,Tall+9,Half,Tall);
     Canvas Clean(int half,int tall)
     {
-        if(sheets.TryGetValue((half,tall),out var sheet)){Array.Clear(sheet.Pixels);return sheet;}
-        return sheets[(half,tall)]=new Canvas(2*half+1,tall+9,half,tall);
+        if(half>Half || tall>Tall)return new(2*half+1,tall+9,half,tall);
+        bench.FillRect(-half,-tall,2*half+1,tall+9,0);
+        return bench;
     }
 }

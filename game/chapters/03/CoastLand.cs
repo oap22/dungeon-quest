@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Collections.Generic;
 using Godot;
 using V=System.Numerics.Vector2;
@@ -95,6 +96,7 @@ internal sealed partial class ThirdLandscape
         }
     }
     // Everything that is not a roof, a house or a post can be under water.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Flood(uint[] low)
     {
         var all=(uint[])canvas.Pixels.Clone();

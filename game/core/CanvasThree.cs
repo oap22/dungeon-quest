@@ -29,9 +29,11 @@ public sealed partial class Canvas
     /// <param name="x">Left edge of the drawn picture.</param>
     /// <param name="y">Its upper edge.</param>
     /// <param name="feet">Row of the picture that touches the ground.</param>
-    public void Cast(Canvas source,int x,int y,int feet,float amount,float length)
+    public void Cast(Canvas source,int x,int y,int feet,float amount,float length)=>Cast(source,0,0,source.Width,x,y,feet,amount,length);
+    /// <summary>The same for a part of the picture. Its corner is counted from the corner of the pixels.</summary>
+    public void Cast(Canvas source,int column,int line0,int width,int x,int y,int feet,float amount,float length)
     {
-        int width=source.Width,reach=(int)(feet*length);
+        int reach=(int)(feet*length);
         for(int row=0;row<reach;row+=2){
             int from=feet-1-(int)((row+.5f)/length);
             if(from<0)break;
@@ -40,7 +42,7 @@ public sealed partial class Canvas
             int first=Math.Max(0,-edge),last=Math.Min(width,Width-edge);
             if(last<=first)continue;
             var dusk=new Dusk(amount*(1-.45f*row/reach));
-            var body=source.pixels.AsSpan(from*width+first,last-first);
+            var body=source.pixels.AsSpan((line0+from)*source.Width+column+first,last-first);
             var ground=pixels.AsSpan(line*Width+edge+first,last-first);
             for(int i=0;i<body.Length;i++)if(body[i]>>24>=128)ground[i]=Dim(ground[i],dusk);
         }

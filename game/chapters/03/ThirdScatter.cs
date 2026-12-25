@@ -10,8 +10,8 @@ internal sealed partial class ThirdLandscape
         paint();
         canvas=world;
         if(foot>0)canvas.Contact(x+1,y,foot,Math.Max(2,foot/3),afloat?.3f:.46f);
-        if(!afloat)canvas.Cast(part,x-half,y-tall,tall+1,.36f,.46f);
-        canvas.BlendRect(part,new(-half,-tall,part.Width,part.Height),new(x-half,y-tall));
+        if(!afloat)canvas.Cast(part,part.OffsetX-half,part.OffsetY-tall,2*half+1,x-half,y-tall,tall+1,.36f,.46f);
+        canvas.BlendRect(part,new(-half,-tall,2*half+1,tall+9),new(x-half,y-tall));
     }));
     // Keep tall shapes off the road, the terrace fronts and the house plots.
     bool Free(int x,int y,int half,int tall)

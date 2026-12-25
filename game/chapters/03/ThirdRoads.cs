@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Runtime.CompilerServices;
 using System.Numerics;
 
 internal sealed partial class ThirdLandscape
@@ -15,6 +16,7 @@ internal sealed partial class ThirdLandscape
         if(land.Settlement)foreach(int x in new[]{194,541})Terrace(x);
     }
     // Loose ground: packed sand, trodden snow or lake ice with a drifted bank.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Track(bool[] path)
     {
         uint night=Canvas.Bits(Night);
@@ -108,6 +110,7 @@ internal sealed partial class ThirdLandscape
         }
     }
     // Whole stones end the paving, so sand, snow, grass or sea closes in between them.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Slabs(bool[] path)
     {
         string[] hues=(sea?"2b3b4d 485e6b 506772 566d78 5f7780 7b9594":sand?"9a5a42 bf7f50 c58755 cb8f5b d39a64 ebb878":
@@ -171,6 +174,7 @@ internal sealed partial class ThirdLandscape
     }
     bool Apron(int x,int y)=>land.Settlement && y is >148 and <216 && (x is >186 and <368 || x is >454 and <640);
     // Stand paving or decking above the water with a shadowed front.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Lift(bool[] path,int tall,bool open)
     {
         uint night=Canvas.Bits(Night);
@@ -222,6 +226,7 @@ internal sealed partial class ThirdLandscape
             E(x,y,w,w/4+1,"3b5768");E(x-1,y,w-3,w/4,"456a7a");B(x-w/2,y-1,w/2,1,"86aeb1");
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Deck(bool[] path)
     {
         // Plank ends stop at slightly different lengths.

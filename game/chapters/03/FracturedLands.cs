@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Runtime.CompilerServices;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.InteropServices;
@@ -69,6 +70,8 @@ internal sealed partial class ThirdLandscape
     }
 
     // Value noise over the whole district. One lattice row is mixed at a time.
+    // A land is painted once in a while, so these loops have to be fast the first time they run.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     float[] Field(int cw,int ch)
     {
         int columns=W/cw+3,rows=H/ch+3;
@@ -78,7 +81,7 @@ internal sealed partial class ThirdLandscape
         var blend=new float[W];
         for(int x=0;x<W;x++)blend[x]=Ease(x%cw/(float)cw);
         var line=new float[columns];
-        var field=new float[W*H];
+        var field=GC.AllocateUninitializedArray<float>(W*H);
         for(int y=0;y<H;y++){
             int top=y/ch*columns;
             float t=Ease(y%ch/(float)ch);
@@ -88,6 +91,7 @@ internal sealed partial class ThirdLandscape
         return field;
     }
     // Distance to the walk mask. Live exits run past the picture.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Measure()
     {
         var parts=new List<Rect2I>{new(280,183,261,158)};
@@ -98,23 +102,26 @@ internal sealed partial class ThirdLandscape
         var beside=new float[parts.Count][];
         for(int n=0;n<beside.Length;n++){
             var r=parts[n];
+            int from=r.Position.X,past=r.End.X;
             var line=beside[n]=new float[W];
-            for(int x=0;x<W;x++){float u=Math.Max(0,Math.Max(r.Position.X-x,x-r.End.X+1));line[x]=u*u;}
+            for(int x=0;x<W;x++){float u=Math.Max(0,Math.Max(from-x,x-past+1));line[x]=u*u;}
         }
-        for(int y=0;y<H;y++)for(int x=0;x<W;x+=Vector<float>.Count){
-            int at=Math.Min(x,W-Vector<float>.Count);
-            var near=F(9999f*9999);
-            for(int n=0;n<beside.Length;n++){
-                float v=Math.Max(0,Math.Max(parts[n].Position.Y-y,y-parts[n].End.Y+1));
-                near=Vector.Min(near,new Vector<float>(beside[n],at)+F(v*v));
+        var up=new float[parts.Count];
+        for(int y=0;y<H;y++){
+            for(int n=0;n<up.Length;n++){float v=Math.Max(0,Math.Max(parts[n].Position.Y-y,y-parts[n].End.Y+1));up[n]=v*v;}
+            for(int x=0;x<W;x+=Vector<float>.Count){
+                int at=Math.Min(x,W-Vector<float>.Count);
+                var near=F(9999f*9999);
+                for(int n=0;n<beside.Length;n++)near=Vector.Min(near,new Vector<float>(beside[n],at)+F(up[n]));
+                Vector.SquareRoot(near).CopyTo(edge,y*W+at);
             }
-            Vector.SquareRoot(near).CopyTo(edge,y*W+at);
         }
     }
     float Edge(int x,int y)=>edge[Math.Clamp(y,0,H-1)*W+Math.Clamp(x,0,W-1)];
     int Level(int x,int y)=>level[Math.Clamp(y,0,H-1)*W+Math.Clamp(x,0,W-1)];
 
     void B(int x,int y,int w,int h,string color)=>canvas.FillRect(x,y,w,h,Hue(color));
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void E(int x,int y,int w,int h,string color)
     {
         uint hue=Hue(color);
@@ -123,6 +130,7 @@ internal sealed partial class ThirdLandscape
             canvas.FillRect(x-r,y+i,2*r+1,1,hue);
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void L(int x,int y,int u,int v,string color,int n=1)
     {
         int len=Math.Max(1,Math.Max(Math.Abs(u-x),Math.Abs(v-y)));
@@ -177,6 +185,7 @@ internal sealed partial class ThirdLandscape
 
     // Two steps of high ground keep clear of the road, the houses and their fronts.
     int Drop=>sea?area=="saltroad"?34:22:cross?13:area=="caverns"?36:29;
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Terraces()
     {
         if(quay && area!="graveyard")return;
@@ -213,6 +222,7 @@ internal sealed partial class ThirdLandscape
             }
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Ground()
     {
         // Long folds of ground, lit where they face the upper left.
@@ -265,6 +275,7 @@ internal sealed partial class ThirdLandscape
             }else B(x,y,w,1,soil[1]);
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Raise(int step)
     {
         if(level.AsSpan().IndexOfAnyInRange((byte)step,(byte)9)<0 && !(sea && area=="saltroad")){Field(13,90);return;}
@@ -335,6 +346,7 @@ internal sealed partial class ThirdLandscape
         }
     }
     // Mark the high pixels of a row that have low ground just below them, and find the first.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static int Front(byte[] plane,int y,int x,byte[] marks)
     {
         int row=y*Wide+Side;
@@ -345,6 +357,7 @@ internal sealed partial class ThirdLandscape
         return Next(marks,0);
     }
     // The same for low ground below, above or to the left. The left edge of the picture is no rim.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static int Rim(byte[] plane,int y,byte[] marks)
     {
         int row=y*Wide+Side;
