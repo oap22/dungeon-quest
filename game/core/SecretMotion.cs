@@ -29,7 +29,8 @@ public partial class Room
         frame.BlitRect(hallShell,new(0,0,View.Width,View.Height),Canvas.Window.Position);
         LightMasonry();
         DrawWindows();
-        if(!visit.Challenge.SortsFurniture)foreach(var (y,draw) in Furniture())Sorted(y,draw);
+        // What stands nearer than the hero waits in the list already.
+        if(!visit.Challenge.SortsFurniture)foreach(var (y,draw) in Furniture())if(y<=visit.Feet.Y)draw();
     }
 
     static readonly Image[] blazes=new Image[4];

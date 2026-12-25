@@ -209,13 +209,29 @@ public partial class Room
         for(int i=0;i<2;i++){int k=i;if(old.Limbs[i].Alive)Sorted(Math.Max(99+i,reach[i].Y),()=>Claw(k));}
         foreach(var limb in old.Limbs)if(!limb.Alive && limb.Gone<6.5f && !old.Past){
             // It lies where it broke, and slowly it turns to stone.
-            int thin=Math.Clamp((int)((limb.Gone-3)*2),0,7);var one=limb;bool cold=limb.Gone>1.4f;float hop=limb.Gone<.5f?MathF.Sin(limb.Gone*2*MathF.PI)*22:0;
+            var one=limb;bool cold=limb.Gone>1.4f;float hop=limb.Gone<.5f?MathF.Sin(limb.Gone*2*MathF.PI)*22:0;
+            // Then the sand takes it back, one row after another, from below.
+            int deep=limb.Gone<3?0:(int)((limb.Gone-3)*(limb.Tail?11:19));
             Sorted(one.Fell.Y,()=>{
-                int x=(int)one.Fell.X,y=(int)(one.Fell.Y-hop);frame.Contact(x,(int)one.Fell.Y,24,8,.45f);
-                if(one.Tail){for(int k=5;k>=0;k--)Lay(Sand($"ring{Math.Max(1,k)}{k%2==0}{cold}",Sculpt($"ring{Math.Max(1,k)}{k%2==0}{cold}",36,36,18,1,c=>Bestiary.TailRing(c,Math.Max(1,k),k%2==0,cold))),18,x-24-k*9,y-5-(int)(MathF.Sin(k*.7f)*3));Lay(Sand($"sting-lie{cold}",Sculpt($"sting-lie{cold}",90,90,45,1,c=>Bestiary.Stinger(c,.12f,0,cold))),45,x-12,y-5);}
-                else Lay(Sand($"pincer-lie{cold}",Sculpt($"pincer-lie{cold}",80,80,66,1,c=>Bestiary.Pincer(c,2,cold))),66,x,y+4);
-                // The sand takes it back.
-                (Image Body,int Crown) Sand(string key,(Image Body,int Crown) model)=>thin==0?model:Fading(key,model,thin);
+                int x=(int)one.Fell.X,y=(int)(one.Fell.Y-hop),line=(int)one.Fell.Y+(one.Tail?7:9);
+                if(deep==0)frame.Contact(x,(int)one.Fell.Y,24,8,.45f);else if(deep<(one.Tail?16:44))frame.Contact(x,line-1,one.Tail?28:22,4,.3f);
+                if(one.Tail){for(int k=5;k>=0;k--)Sink(Sculpt($"ring{Math.Max(1,k)}{k%2==0}{cold}",36,36,18,1,c=>Bestiary.TailRing(c,Math.Max(1,k),k%2==0,cold)),18,x-24-k*9,y-5-(int)(MathF.Sin(k*.7f)*3));Sink(Sculpt($"sting-lie{cold}",90,90,45,1,c=>Bestiary.Stinger(c,.12f,0,cold)),45,x-12,y-5);}
+                else Sink(Sculpt($"pincer-lie{cold}",80,80,66,1,c=>Bestiary.Pincer(c,2,cold)),66,x,y+4);
+                void Sink((Image Body,int Crown) model,int foot,int px,int py)
+                {
+                    if(deep==0){Lay(model,foot,px,py);return;}
+                    int w=model.Body.GetWidth(),left=px-w/2,top=py-foot+deep,rows=Math.Min(model.Body.GetHeight(),line-top);
+                    if(rows<=0)return;
+                    frame.BlendRect(model.Body,new(0,0,w,rows),new(left,top));
+                    // An uneven lip of sand closes round whatever still stands out.
+                    for(int i=0;i<w;i++){
+                        if(model.Body.GetPixel(i,rows-1).A==0)continue;
+                        int at=left+i,high=1+((at/3*7+at/5*3)&3)/2;
+                        Box(at,line-high,1,1,"a47848");Box(at,line-high+1,1,high,"7e573f");
+                        // Grains run off it as it goes down.
+                        if((at*13&63)<5){float t=(clock*1.6f+(at*37%16)/16f)%1;Box(at,line-high-(int)(9*(1-t)),1,1+(at&1),(at&1)==0?"a47848":"c89a5c");}
+                    }
+                }
             });
         }
         if(gone && after>1.8f){
@@ -384,31 +400,38 @@ public partial class Room
             b.Box(x,y,1,1,sand[Math.Clamp((int)light,0,5)]);
         }
         // The foot of the wall is plain stone, and the floor is dark beside it.
-        for(int y=Foot;y<=Arena.Bottom+4;y++)for(int d=-1;d<=1;d+=2)for(int k=0;k<6;k++){
+        for(int y=Foot;y<=Arena.Bottom+4;y++)for(int d=-1;d<=1;d+=2)for(int k=0;k<(d<0?6:7);k++){
             int x=d<0?L-1-k:R+k;bool joint=(y+4)%23==0;
-            b.Box(x,y,1,1,k<2?"1c1424":joint?"231a2c":k==5?d<0?"554360":"2b2034":(y+4)%23==1?"4c3c56":d<0?"3a2e44":"443650");
+            b.Box(x,y,1,1,k<2?"1c1424":joint?"231a2c":k>=5?d<0?"554360":"2b2034":(y+4)%23==1?"4c3c56":d<0?"3a2e44":"443650");
         }
-        for(int y=Foot;y<=Arena.Bottom+1;y++)for(int k=0;k<2;k++){b.Sheet.Tint(L+k,y,Canvas.Ink("150f1e"),k==0?.6f:.3f);b.Sheet.Tint(R-1-k,y,Canvas.Ink("150f1e"),k==0?.45f:.2f);}
-        // Here and there the wind has carried the floor up against it. The ripples run on into each drift.
-        foreach(var (d,y0,len,wide) in new[]{(-1,Foot,42,7),(-1,140,24,3),(-1,176,50,6),(-1,244,34,5),(1,92,26,3),(1,128,50,7),(1,200,22,2),(1,232,46,6)})
+        // Two long drifts on each side, blown up against the stone. The floor runs on into them, and both ends run out to nothing.
+        static int[] Drift(int len,float wide)
+        {
+            var up=new int[len];
+            // The wind comes from above, so the crest lies a little before the middle.
+            for(int j=0;j<len;j++){float t=(j+.5f)/len,u=t<.42f?t/.84f:.5f+(t-.42f)/1.16f,swell=MathF.Sin(u*MathF.PI);up[j]=(int)MathF.Round(wide*swell*swell);}
+            return up;
+        }
+        var banked=new int[2,Arena.Bottom+8];
+        foreach(var (d,y0,len,wide) in new[]{(-1,Foot+18,58,6f),(-1,172,60,5f),(1,Foot+42,60,6f),(1,206,54,5f)}){
+            var up=Drift(len,wide);
             for(int j=0;j<len;j++){
-                // Steep where the wind comes from, then a long tail.
-                float t=(j+.5f)/len,lift=t<.3f?MathF.Sin(t/.3f*MathF.PI/2):MathF.Pow(1-(t-.3f)/.7f,1.3f);
-                if(y0==Foot && t<.3f)lift=1;
-                int y=y0+j,up=(int)MathF.Round(wide*lift+(lift is >.2f and <.95f?.8f*MathF.Sin(y*.8f):0)),down=(int)(wide*1.5f*lift);
-                bool sun=t<.45f;
-                for(int k=-down;k<up;k++){
-                    int x=d<0?L-1-k:R+k,from=d<0?L+3+Math.Abs(k):R-4-Math.Abs(k);
-                    var under=b.Sheet.GetPixel(from,y);
-                    int tone=0;for(int i=1;i<5;i++)if(under.R>Canvas.Ink(sand[i]).R-.02f)tone=i;
-                    if(k==up-1)tone=1;
-                    else if(k>=up-3)tone=sun?4:Math.Max(2,tone);
-                    else if(k>=0 || k>-down/2)tone=Math.Clamp(tone+(sun?1:0),2,4);
-                    else if((x+y&1)==0)tone=Math.Clamp(tone+(sun?1:0),1,4);
-                    b.Box(x,y,1,1,sand[tone]);
+                int y=y0+j,h=up[j];banked[d<0?0:1,y]=h;
+                for(int k=0;k<h;k++){
+                    int x=d<0?L-1-k:R+k;var under=b.Sheet.GetPixel(d<0?L+k:R-1-k,y);
+                    b.Sheet.SetPixel(x,y,under);
+                    // Only the crest catches the light, and only where it still climbs.
+                    if(k==h-1)b.Box(x,y,1,1,j<len*.24f?sand[2]:j<len*.36f?sand[4]:j<len*.56f?sand[3]:j<len*.74f?sand[2]:sand[1]);
                 }
-                if(up>0)b.Box(d<0?L-1-up:R+up,y,1,1,"1c1424");
+                if(h>0)b.Box(d<0?L-1-h:R+h,y,1,1,"1c1424");
             }
+        }
+        for(int y=Foot;y<=Arena.Bottom+1;y++)for(int k=0;k<2;k++){
+            if(banked[0,y]<2)b.Sheet.Tint(L+k,y,Canvas.Ink("150f1e"),k==0?.6f:.3f);
+            if(banked[1,y]<2)b.Sheet.Tint(R-1-k,y,Canvas.Ink("150f1e"),k==0?.45f:.2f);
+        }
+        // The gilded edge of the back wall ends on a small stone.
+        foreach(int x in new[]{L-6,R+1}){b.Box(x-1,Foot-5,8,6,"1c1424");b.Box(x,Foot-4,6,4,x<0?"4c3c56":"554360");b.Box(x,Foot-4,6,1,"86644e");b.Box(x,Foot-1,6,1,"2b2034");}
         // Moonlight falls in a soft square.
         for(int y=Foot;y<=Arena.Bottom;y++)for(int x=130;x<350;x++)if(MathF.Abs(x-240-(y-170)*.12f)<86 && ((x&1)*2+(y&1)*3&3)<2)b.Sheet.Tint(x,y,Canvas.Ink("b8c8ff"),.1f);
         foreach(int f in new[]{64,416}){

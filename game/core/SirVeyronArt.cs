@@ -234,6 +234,8 @@ public partial class Room
             nearer.Add(()=>{for(int i=0;i<10;i++){float a=i*2.4f;Dust((int)(blow.At.X+MathF.Cos(a)*blow.Size*(.3f+t*.6f)),(int)(blow.At.Y+MathF.Sin(a)*blow.Size*.7f*(.3f+t*.6f)),t,i%2==0?1:-1);}});
         }
     }
+    /// <summary>How the last stroke looked when it was drawn last, and which way it went.</summary>
+    (Bestiary.VeyronPose Pose,int Turn) lastSwing;
     (string,Bestiary.VeyronPose) VeyronStance(SirVeyron man)
     {
         var arm=man.Weapon;
@@ -268,7 +270,13 @@ public partial class Room
                     SirVeyron.Arm.Staff=>swing?new(arm,aim-MathF.PI/2+MathF.PI*t,6+u*6,-35+v*6,Lean:u*4,Sink:3,Step:MathF.Sin(t*3)):new(arm,aim-MathF.PI/2-.5f*t,2-u*5*t,-38,Lean:-u*3*t,Sink:2,Step:-.4f),
                     _=>swing?((man.Stroke&1)==0?new(arm,0,8+u*18,-37+v*14,-4,-34,u*7,5,1.5f):new(arm,0,-6,-33,10+u*17,-37+v*14,u*7,5,-1.5f)):((man.Stroke&1)==0?new(arm,0,-6-8*t,-37,16,-41,-3*t,6,.9f):new(arm,0,13,-41,-2-6*t,-37,-3*t,6,-.9f)),
                 };
+                if(swing)lastSwing=(act,turn);
                 if(!swing && man.T<.07f){
+                    // Inside a series the next stroke grows out of the last one. The blade comes up in front of him, the short way.
+                    if(man.Stroke>0 && lastSwing.Pose.Arm==arm){
+                        var end=lastSwing.Pose;
+                        return ($"{arm}next{lastSwing.Turn}-{turn}-{man.Stroke&1}",act with{A=end.A+MathF.IEEERemainder(act.A-end.A,MathF.Tau)*.5f,HandX=end.HandX*.65f+act.HandX*.35f,HandY=(end.HandY+act.HandY)/2,OffX=(end.OffX+act.OffX)/2,OffY=(end.OffY+act.OffY)/2,Lean=(end.Lean+act.Lean)/2,Sink=(end.Sink+act.Sink)/2,Step=(end.Step+act.Step)/2});
+                    }
                     // Halfway from the way he carries it to the way he lifts it.
                     var rest=Carry(arm,0,0);
                     float lift=MathF.IEEERemainder(act.A-rest.A,MathF.Tau);

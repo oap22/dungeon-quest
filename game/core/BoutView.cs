@@ -84,8 +84,11 @@ public partial class Room
         if(!bout.Beaten && bout.Body.Flash>0)nearer.Add(()=>Burst((int)bout.At.X,(int)bout.At.Y-30,bout.Body.Flash/.16f,bout.Body.HeavyHit));
     }
 
+    /// <summary>The line that was drawn last, how old it was, and the side of the head that it stood on: 0 is above.</summary>
+    (string Cry,float Age,int Side) spoken=("",0,0);
     /// <summary>A short line over the head of the one who shouts it. The fight goes on.</summary>
-    void Shouted(Bout bout,float x,float y)
+    /// <param name="back">The side that has no weapon on it, if that matters.</param>
+    void Shouted(Bout bout,float x,float y,int back=0)
     {
         if(bout.Cry=="" || bout.CryAge>bout.CryFor)return;
         // The letters come fast, so that the words are read before the blow.
@@ -98,7 +101,15 @@ public partial class Room
         if(plate)top=Math.Max(top,View.Top+32);
         int rise=(int)(3*Math.Max(0,1-bout.CryAge*8)),tip=Math.Clamp((int)x,left+8,left+wide-9);
         // There is no room over a head so near the wall. Then the words stand beside it, toward the middle of the hall.
-        int beside=top+20>y+8?x>240?-1:1:0;
+        // It keeps its side until it has been said, or until it would run into the hearts.
+        if(spoken.Cry!=bout.Cry || bout.CryAge<spoken.Age)spoken=(bout.Cry,0,0);
+        spoken.Age=bout.CryAge;
+        if(spoken.Side<0 && x-wide-44<View.Left+80 && top+20<=y+1)spoken.Side=0;
+        if(spoken.Side==0 && top+20>y+1){
+            bool room=back<0?x-wide-44>View.Left+80:x+wide+44<View.Right-10;
+            spoken.Side=back!=0 && room?back:x>240?-1:1;
+        }
+        int beside=spoken.Side;
         if(beside!=0){left=(int)x+(beside<0?-wide-44:44);top=Math.Max(View.Top+32,(int)y+2);}
         top+=rise;
         nearer.Add(()=>{

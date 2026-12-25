@@ -171,11 +171,10 @@ internal sealed partial class RiverPaint
             }
             Rect(x-r/2,y-h,Math.Max(1,r-1),1,Shade(c,40));Rect(x-r,y+h/2+1,2*r+2,1,0x5a493f);
         }
-        foreach(var (y,at,r,few) in new[]{(T+27,.55,5,3),(T+74,.45,6,5),(T+128,.7,4,2),(T+171,.4,7,6),(T+226,.6,5,4)}){
-            int a=Near(y),b=Far(y),x=a+3+r+(int)((b-a-2*r-6)*at);
-            Cobble(x,y,r,0x74655a);
-            // The small ones ended up below the big one.
-            for(int i=0;i<few;i++){int v=y+r+2+i/2*5+Next(2),u=Math.Clamp(x-4+i%2*7+Next(3)-1,Near(v)+4,Far(v)-5);Cobble(u,v,2+(i+few)%2,new[]{0x6b5c50,0x7d6c5c,0x5f5450}[i%3]);}
+        // The stream left them where it slowed down: two together, one alone, and a fan that ran on past a bigger one.
+        foreach(var (y,at,r,tone) in new[]{(T+27,.55,5,0),(T+60,.0,4,0),(T+71,1,3,1),(T+113,.0,4,2),(T+115,1,2,1),(T+119,.62,2,0),(T+124,.98,2,2),(T+127,.3,2,1),(T+131,.75,1,0),(T+209,.95,6,0)}){
+            int a=Near(y),b=Far(y);
+            Cobble(a+3+r+(int)(Math.Max(0,b-a-2*r-6)*at),y,r,new[]{0x74655a,0x7d6c5c,0x65584f}[tone]);
         }
     }
     void Grate(int x,int y,int r,int iron,int inside=0x0d0d16)
@@ -755,39 +754,72 @@ internal sealed partial class RiverPaint
     {
         int Old(int i,int middle,int reach)=>Math.Abs(i-middle)<44?0:(int)(3+3*Math.Sin(i*.061+seed)+2*Math.Sin(i*.17)+Math.Max(0,Math.Abs(i-middle)-reach)*.2);
         // 0 is the back wall, 1 the near wall, 2 the left wall and 3 the right wall.
+        const int Reach=30;
+        var banks=new int[4][];
         for(int wall=0;wall<4;wall++){
             bool flat=wall<2;
             int from=flat?L:T,to=flat?R:B,shift=wall==0?0:wall==1?91:31,middle=wall==0?240:wall==1?331:176,reach=wall==0?170:wall==1?180:60;
-            var high=new int[to-from+1];
+            var high=banks[wall]=new int[to-from+1];
             for(int i=from;i<=to;i++){
-                double swell=2.2+3.4*Math.Sin(i*.043+seed*1.7+wall*2)+1.6*Math.Sin(i*.109+wall),corner=Math.Max(0,Math.Abs(i+shift-middle)-reach)*.2,door=Math.Clamp((Math.Abs(i+shift-middle)-46)/26.0,0,1);
-                high[i-from]=(int)((swell+corner)*door);
+                int far=Math.Abs(i+shift-middle);
+                double swell=2.2+3.4*Math.Sin(i*.043+seed*1.7+wall*2)+1.6*Math.Sin(i*.109+wall),corner=Math.Max(0,far-reach)*.2,door=Math.Clamp((far-46)/26.0,0,1);
+                // A heap in a corner has slid a little, here and there.
+                if(corner>1)corner=corner*Math.Sqrt(corner/15)+1.4*Math.Sin(i*.13+wall);
+                high[i-from]=Math.Min(Reach-8,(int)((swell+corner)*door));
             }
             (int X,int Y) Spot(int i,int k)=>wall==0?(i,T+k):wall==1?(i,B-k):wall==2?(L+k,i):(R-k,i);
             int Get(int i,int k){var (x,y)=Spot(i,k);return pixels[(y+top)*width+x+left];}
-            // Light comes from the upper left. The banks of the back wall and of the left wall lie in the shade of it.
-            int c=wall==0?Shade(0xb58a58,-42):wall==2?Shade(0xb58a58,-34):0xb58a58;
             for(int i=from;i<=to;i++){
-                int was=Old(i+shift,middle,reach)+2,h=high[i-from];
+                int was=Old(i+shift,middle,reach)+2;
                 if(was>2)for(int k=0;k<was;k++){var (x,y)=Spot(i,k);Rect(x,y,1,1,Get(i,2*was-k));}
                 for(int k=0;k<2;k++){var (x,y)=Spot(i,k);Dim(x,y,.4);}
-                if(h<=0)continue;
-                // The near side of each hump faces the light. The far side turns away from it.
-                int slope=high[Math.Min(to-from,i-from+5)]-high[Math.Max(0,i-from-5)];
-                int lit=wall is 1 or 3?slope>0?Math.Max(2,h/3):1:slope>1?2:0;
-                for(int k=0;k<h;k++){
-                    var (x,y)=Spot(i,k);
-                    int tone=k<Math.Min(3,h/3)?-34:k>=h-lit?wall is 1 or 3?26:16:slope<-1 && k>=h-2?-20:0;
-                    Rect(x,y,1,1,Shade(c,tone));
-                }
-                {var (x,y)=Spot(i,h);if(wall is 0 or 2)Dim(x,y,.3);}
             }
-            // A few grains have gone farther.
-            for(int i=from+6;i<=to-6;i++){
-                int h=high[i-from];
-                if(h!=1 || high[i-from-1]==1 && high[i-from+1]==1)continue;
-                int d=high[i-from-1]>1?1:-1;
-                for(int n=0;n<4;n++){var (x,y)=Spot(Math.Clamp(i+d*(2+n*3+Next(3)),from,to),1+Next(4));Rect(x,y,1,1,Shade(c,n%2==0?22:-8));}
+        }
+        // All four banks are one body of sand, so a corner has no seam. Above 0 is sand, and the number says how deep it lies.
+        int wide=R+1-L,tall=B+1-T;
+        var depth=new float[wide*tall];
+        for(int y=0;y<tall;y++)for(int x=0;x<wide;x++){
+            int up=y,down=tall-1-y,near=x,away=wide-1-x;
+            if(up>=Reach && down>=Reach && near>=Reach && away>=Reach){x=wide-Reach-1;continue;}
+            float a=Math.Max(up<Reach && banks[0][x]>0?banks[0][x]-up:-99,down<Reach && banks[1][x]>0?banks[1][x]-down:-99),
+                q=Math.Max(near<Reach && banks[2][y]>0?banks[2][y]-near:-99,away<Reach && banks[3][y]>0?banks[3][y]-away:-99);
+            float most=Math.Max(a,q),both=Math.Max(0,12-Math.Abs(a-q));
+            depth[y*wide+x]=most<-12?-99:most+both*both/48;
+        }
+        const int body=0xb58a58;
+        int[] tones={Shade(body,-46),Shade(body,-31),Shade(body,-17),Shade(body,-4),Shade(body,20)};
+        for(int y=0;y<tall;y++)for(int x=0;x<wide;x++){
+            if(y>=Reach && tall-1-y>=Reach && x>=Reach && wide-1-x>=Reach){x=wide-Reach-1;continue;}
+            float d=depth[y*wide+x];
+            if(d<=0){
+                // The banks at the back and on the left throw a thin shadow on the floor.
+                if(x>0 && depth[y*wide+x-1]>0 || y>0 && depth[(y-1)*wide+x]>0)Dim(L+x,T+y,.3);
+                continue;
+            }
+            float Deep(int i,int j)=>Math.Max(-3,depth[Math.Clamp(y+j,0,tall-1)*wide+Math.Clamp(x+i,0,wide-1)]);
+            // Shade lies only at the foot of the back wall and of the left wall. Everywhere else the heap has one tone.
+            int wall=Math.Min(x,y),shade=6+(int)(1.6*Math.Sin((x+y)*.13));
+            int tone=wall<3?0:wall<shade?1:2;
+            if(d<=3){
+                float gx=Deep(2,0)-Deep(-2,0),gy=Deep(0,2)-Deep(0,-2),face=gx+gy;
+                // The slope that looks to the upper left is lit, and the one that looks away is not.
+                if(face>1.5f)tone=d<=1?4:3;else if(face<-1.5f && d<=2)tone=Math.Min(tone,1);
+            }else{
+                int run=x+y*3;
+                if(tone==2 && ((int)d==5 && run%67<13 || (int)d==9 && (run+31)%73<11))tone=1;
+            }
+            Rect(L+x,T+y,1,1,tones[tone]);
+        }
+        // A few grains have gone farther.
+        for(int wall=0;wall<4;wall++){
+            int from=wall<2?L:T;var high=banks[wall];
+            for(int i=6;i<high.Length-6;i++){
+                if(high[i]!=1 || high[i-1]==1 && high[i+1]==1)continue;
+                int d=high[i-1]>1?1:-1;
+                for(int n=0;n<4;n++){
+                    int at=from+Math.Clamp(i+d*(2+n*3+Next(3)),0,high.Length-1),k=1+Next(4);
+                    Rect(wall==2?L+k:wall==3?R-k:at,wall==0?T+k:wall==1?B-k:at,1,1,tones[n%2==0?3:1]);
+                }
             }
         }
     }
