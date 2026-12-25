@@ -102,6 +102,7 @@ public partial class Room
             // Lay the leaf on the finished picture. A new picture would stall the landing.
             villageState=state;
             PaintLeaf(village,0,0,0);
+            MapWater(village,(x,y)=>y>535 && RiverDepth(x,y)<0 || RiverDepth(x,y)>6);
         }
         if(village==null || villageState!=state){villageState=state;village=Village();}
         return village;
@@ -171,12 +172,15 @@ public partial class Room
         }
         foreach(var tree in Visit.Trees)
             g.Cast(art[Kind(tree)],new(0,0,64,63),new((int)tree.X-32,(int)tree.Y-63),63,.4f,.5f);
+        var roofs=g.Duplicate();
         if(villageState.Harvest){
             // Full heads on straight stalks.
             GreenWheat(-6,902,(x,y,s)=>Stalk(g,x,y+s%4,Math.Min(50+s%11,y+30),s%5-2,s));
             Harvest(g);
             if(villageState.Shut)ShutShops(g);
-        }else HungryFields(g);
+            RoofOverWheat(g,roofs,0,0);
+        }else{HungryFields(g);RoofOverWheat(g,roofs,0,0);}
+        MapWater(g,(x,y)=>y>535 && RiverDepth(x,y)<0 || RiverDepth(x,y)>6);
         return g;
     }
     // A market stall: awning, dark shelter and crates tilted towards the customer.

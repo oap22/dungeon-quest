@@ -50,17 +50,34 @@ public partial class Room
         var g=bedroom=new Canvas();
         g.Fill(Canvas.Ink("0c0913"));
         const int left=112,right=368,wall=22,floor=92,bottom=214;
-        // Plank wall, then floorboards that run towards the viewer.
-        for(int y=wall;y<floor;y++)for(int x=left;x<right;x++){
-            int row=(y-wall)/10,seam=(x+row*47)%74;
-            Dab(g,x,y,1,1,(y-wall)%10==9 || seam==0?"2f1f26":(y-wall)%10==0?"7f5540":row%3==0?"63412f":row%3==1?"6b4733":"5c3c2e");
+        // Upright wall boards in the deeper tone, then floorboards that run across the room.
+        for(int x=left;x<right;x++){
+            int board=(x-left)/14,at=(x-left)%14;
+            string face=(board*5%3) switch{0=>"4b312a",1=>"53372e",_=>"442c28"};
+            Dab(g,x,wall,1,floor-wall,at==0?"22151d":at==1?"6b483a":at==13?"38242a":face);
         }
+        for(int i=0;i<44;i++){
+            // Grain, a few knots and the nails under the ceiling beam.
+            int x=left+3+i%19*14+Hash(i,3)%8,y=wall+6+Hash(i,4)%56;
+            if(x>=right-2)continue;
+            if(i%11==4){Dab(g,x-1,y,3,2,"2f1e22");Dab(g,x,y,1,1,"7a5342");}
+            else Dab(g,x,y,1,5+Hash(i,5)%9,i%2==0?"5f4135":"3a2527");
+        }
+        for(int x=left+7;x<right;x+=14)Dab(g,x,wall+3,1,1,"1f141b");
         for(int y=floor;y<bottom;y++)for(int x=left;x<right;x++){
-            int row=(y-floor)/12,seam=(x+row*59)%88;
-            Dab(g,x,y,1,1,(y-floor)%12==11 || seam==0?"35222a":(y-floor)%12==0?"8b5c42":row%2==0?"744a37":"6c4434");
+            int at=(y-floor)%12,row=(y-floor)/12,seam=(x+row*59)%88,tone=(row*7+(x+row*59)/88)%3;
+            Dab(g,x,y,1,1,at==11 || seam==0?"3c272c":at==0?"a37050":tone==0?"835843":tone==1?"8a5f47":"7b513e");
         }
-        for(int x=left;x<right;x++)for(int j=0;j<7;j++)g.Tint(x,floor+j,Canvas.Ink("14102a"),.5f-j*.06f);
-        Dab(g,left,floor-4,right-left,4,"3c2529");Dab(g,left,floor-4,right-left,1,"9c6a48");
+        for(int i=0;i<58;i++){
+            int row=i%10,y=floor+row*12+3+Hash(i,6)%7,x=left+4+Hash(i,7)%238;
+            if((x+row*59)%88<80 && (x+row*59)%88>2)Dab(g,x,y,5+Hash(i,8)%6,1,i%2==0?"95674c":"70493a");
+        }
+        // Wall and corner post keep the light of the window off the boards.
+        var night=Canvas.Ink("14102a");
+        for(int x=left;x<right;x++)for(int j=0;j<8;j++)g.Tint(x,floor+j,night,j<3?.52f:j<6?.36f:.18f);
+        for(int y=wall;y<bottom;y++)for(int i=0;i<8;i++)if(i<5 || y%12!=11)g.Tint(left+i,y,night,i<3?.42f:i<6?.28f:.14f);
+        for(int x=left;x<right;x++)for(int j=0;j<6;j++)g.Tint(x,wall+j,night,j<3?.4f:.2f);
+        Dab(g,left,floor-8,right-left,8,"24161e");Dab(g,left,floor-7,right-left,6,"6d4634");Dab(g,left,floor-7,right-left,1,"a87048");Dab(g,left,floor-2,right-left,1,"4c3230");
         foreach(int x in new[]{left-8,right}){Dab(g,x,wall-8,8,bottom-wall+16,"2b1c24");Dab(g,x+1,wall-8,6,bottom-wall+16,"6d4634");Dab(g,x+1,wall-8,2,bottom-wall+16,"a87048");}
         Dab(g,left-8,wall-9,right-left+16,9,"2b1c24");Dab(g,left-7,wall-8,right-left+14,6,"7a5038");Dab(g,left-7,wall-8,right-left+14,1,"c08a55");
         Dab(g,left-8,bottom,right-left+16,8,"2b1c24");Dab(g,left-7,bottom+1,right-left+14,2,"7a5038");
@@ -139,6 +156,10 @@ public partial class Room
         if(visit.LampLit){
             frame.Grade(.74f,.66f,.72f);
             frame.Glow(253,84,150,112,new("ffb45a"),.75f);frame.Glow(253,84,40,32,new("ffd98a"),.5f);
+            // Edges that face the lamp catch it.
+            void Rim(int x,int y,int w,int h,float ink){for(int b=y;b<y+h;b++)for(int a=x;a<x+w;a++)frame.Tint(a,b,Canvas.Ink("ffcf88"),ink);}
+            Rim(BedX-24,BedY-23,1,28,.7f);Rim(BedX-24,BedY-23,26,1,.6f);Rim(BedX-24,BedY+5,1,40,.4f);
+            Rim(327,105,1,20,.5f);Rim(327,105,14,1,.5f);Rim(154,38,1,56,.45f);Rim(151,66,1,2,.7f);Rim(178,28,1,46,.2f);Rim(241,33,1,42,.35f);
         }else if(dawn){
             frame.Grade(.98f,.96f,.98f);
             // Daylight falls from the window across the boards.
@@ -151,15 +172,29 @@ public partial class Room
     void Quilt(int top,int breath)
     {
         int end=BedY+86;
+        bool asleep=visit.InBed;
         for(int y=top;y<end;y++)for(int i=-24;i<=25;i++){
-            int u=(i+48)/8,v=(y-BedY)/8;
-            bool seam=(i+48)%8==0 || (y-BedY)%8==0,ridge=Math.Abs(i)<11+breath && y<end-12;
+            // The rows of patches climb over the sleeper and sag beside him.
+            float across=(i+1)/15f,along=(y-top)/(float)(end-top);
+            int bend=asleep?(int)MathF.Round((4+.7f*breath)*MathF.Sqrt(Math.Max(0,1-across*across))*(1-.55f*along)):(int)MathF.Round(1.4f*MathF.Sin(i*.16f+1));
+            int side=asleep?(int)MathF.Round(1.6f*MathF.Sin(along*5)*Math.Clamp(across,-1,1)):0;
+            int p=i+48-side,q=y-BedY+bend,u=p/8,v=q/8;
+            bool seam=p%8==0 || q%8==0,ridge=asleep?Math.Abs(i+1)<11+breath && y<end-10 && i<8:i<-8;
             string tone=seam?"35476b":(u+v)%2==0?ridge?"6f8fb5":"5a779c":ridge?"b4524c":"96403f";
             Box(BedX+i,y,1,1,tone);
+            // The lit shoulder of the body, then two steps down on the far side of the bed.
+            if(asleep && i==-12+(int)(along*3) && y<end-12)frame.Tint(BedX+i,y,Canvas.Ink("f0dcc0"),.32f);
+            float fall=i>19?.44f:i>13?.24f:asleep && i is >9 and <=13 && y<end-10?.14f:0;
+            if(y>=end-6)fall=Math.Max(fall,y>=end-3?.4f:.2f);
+            if(fall>0)frame.Tint(BedX+i,y,Canvas.Ink("14102a"),fall);
+        }
+        // Two creases pull from the hip to the edge of the bed.
+        foreach(var (a,b,n,d) in new[]{(9,30,12,1),(-13,38,9,-1),(6,48,13,1)}){
+            if(!asleep || top+b+n/2>=end)continue;
+            for(int k=0;k<n;k++){int x=BedX+a+k*d,y=top+b+k/2;frame.Tint(x,y,Canvas.Ink("14102a"),.42f);frame.Tint(x,y-1,Canvas.Ink("f0dcc0"),.2f);}
         }
         Box(BedX-24,top-4,50,6,"8f8378");Box(BedX-24,top-5,50,5,"f0e6cf");Box(BedX-24,top-5,50,1,"fffaf0");
         Box(BedX-25,top-4,1,end-top+4,"24161e");Box(BedX+26,top-4,1,end-top+4,"24161e");
-        for(int y=top;y<end;y++)frame.Tint(BedX+24,y,Canvas.Ink("14102a"),.4f);
         Box(BedX-25,end,52,8,"24161e");Box(BedX-24,end,50,6,"8a5a38");Box(BedX-24,end,50,1,"d9a268");
     }
 

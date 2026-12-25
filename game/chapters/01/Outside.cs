@@ -23,6 +23,8 @@ public partial class Room
     }
     void Hero()
     {
+        // Rooms end with the traveller. Flames, steam and lifted arms go below him.
+        if(visit.Counter!="")ShopLife();else if(visit.Map==Visit.Place.Inn)TavernLife();
         // Round relative to the same camera sample, once, at the foot pivot.
         int x=(int)Math.Round(visit.Feet.X-visit.Camera.X)+cx;
         int y=(int)Math.Round(visit.Feet.Y-visit.Camera.Y)+cy;
@@ -58,7 +60,7 @@ public partial class Room
             float fade=Math.Clamp(edge/20,0,1);
             fade*=Math.Clamp((y-feet.Y)/12,0,1);
 
-            Stamp(key+(int)Math.Round(10*fade),left,top);
+            SwayingTree(key,(int)Math.Round(10*fade),left,top);
         }
         if(bridge){
             Draw("west",83,174,0,0,92,151);
@@ -102,6 +104,7 @@ public partial class Room
             g.Tint(x,205-(int)(9*MathF.Sin((x-98)/274f*MathF.PI))+j,Canvas.Ink("14152c"),.34f-j*.06f);
         g.Cast(art["west"],new(0,0,182,176),new(0,0),176,.34f,.24f);
         g.Cast(art["east"],new(278,0,190,174),new(278,0),174,.34f,.24f);
+        WornStep(g);
         g.CastBlock(438,196,206,62,44,.4f);
         // The porch side of the inn and the lane share worn earth and loose stones.
         for(int x=440;x<645;x++){
@@ -109,7 +112,8 @@ public partial class Room
             g.Tint(x,200,Canvas.Ink("14152c"),.3f);g.Tint(x,201,Canvas.Ink("14152c"),.2f);
         }
         Lay("inn");
-        if(roadsideState.Boarded)BoardedWindow(g,587,150);
+        InnEaves(g);
+        if(roadsideState.Boarded){BoardedWindow(g,587,150);InnSign(g);}
         for(int i=0;i<26;i++){
             int x=390+Hash(i,41)%326,y=i%2==0?204+Hash(i,42)%6:266+Hash(i,43)%8;
             if(x is >500 and <592 && y<220)continue;
@@ -124,7 +128,57 @@ public partial class Room
         }
         if(roadsideState.Hungry)Bowl(g,565,207);
         Lay("shade");Lay("yard");
+        MapWater(g,(x,y)=>x is >90 and <390 && art["banks"].GetPixel(x,y).A<.1f && art["bridge"].GetPixel(x,y).A<.1f);
         return g;
+    }
+    // Feet have worn the corners between the lane and the steps round.
+    void WornStep(Canvas g)
+    {
+        var earth=art["banks"];
+        for(int x=476;x<606;x++)for(int y=188;y<222;y++){
+            if(x is >=520 and <563)continue;
+            int away=x<520?520-x:x-562;
+            float edge=(x<520?199+away*.42f:196+away*.36f)+5*(Noise(x,y,7)-.5f)+(Hash(x/2,3)&1);
+            if(y<edge-3 || y>(x<520?218:209))continue;
+            var c=earth.GetPixel(x,y+28);
+            g.SetPixel(x,y,y<edge?Canvas.Ink((x/2+y)%3==0?"5f6a38":"6e5a38"):y<edge+2?c.Darkened(.2f):c);
+        }
+    }
+    // The roof hangs over all four sides of the wall, as on the houses of the green.
+    static void InnEaves(Canvas g)
+    {
+        const int left=439,right=644,top=34,eave=109,foot=196;
+        var night=Canvas.Ink("14152c");
+        for(int y=top;y<eave;y++)for(int i=0;i<4;i++){
+            g.SetPixel(left-4+i,y,g.GetPixel(left+4+i,y));
+            var c=g.GetPixel(right-8+i,y);
+            g.SetPixel(right+i,y,i==3?c.Lerp(night,.45f):c.Lerp(night,.16f));
+        }
+        for(int x=left-4;x<right+4;x++){
+            Dab(g,x,top-3,1,1,"2a2438");
+            Dab(g,x,top-2,1,1,(x-left+8)%9==0?"5a3c50":x<590?"c08a84":"946470");
+            Dab(g,x,top-1,1,2,(x-left+8)%9==0?"4a3548":x<590?"94646c":"70495a");
+            if(x<left || x>=right)continue;
+            // Night blue below the eave, in steps that follow the wall.
+            for(int j=0;j<6;j++)g.Tint(x,eave+j,night,j<2?.5f:j<4?.34f:.18f);
+        }
+        for(int y=eave;y<foot;y++)for(int i=0;i<8;i++)g.Tint(right-1-i,y,night,i<4?.34f:.18f);
+        // The gable stands out from the roof and shades the tiles on its right.
+        for(int y=46;y<102;y++){
+            int slope=545+(int)((y-44)*.81f)+3;
+            for(int i=0;i<8;i++)g.Tint(slope+i,y,night,i<4?.46f:.24f);
+        }
+        // So does the chimney.
+        for(int y=58;y<72;y++)for(int i=0;i<6;i++)if(i<y-54)g.Tint(610+i,y+2,night,.34f);
+    }
+    // The sign hangs on its bracket in front of the boards and shades their ends.
+    void InnSign(Canvas g)
+    {
+        for(int y=144;y<162;y++)for(int x=612;x<636;x++)
+            if(x>633 || y>159)g.Tint(x,y,Canvas.Ink("0e1024"),.4f);
+        g.BlendRect(art["inn"],new(612,142,22,18),new(612,142));
+        Dab(g,611,144,1,16,"14101c");Dab(g,611,160,23,1,"14101c");
+        for(int j=0;j<3;j++)g.Tint(612,142+j,Canvas.Ink("14101c"),.2f);
     }
     // Rain has lifted the river over the low bank. The lane stays dry.
     static void Flood(Canvas g)
@@ -149,6 +203,7 @@ public partial class Room
                 roadside=Roadside();
             }
             frame.BlitRect(roadside,new(cx+View.Left,cy+View.Top,View.Width,View.Height),Canvas.Window.Position);
+            WillowRiver();
             Trees(false,bridge);
             // Lamps stand in front of the willows.
             Stamp("yard",100,128,new(100,128,16,58));Stamp("yard",354,128,new(354,128,16,58));
@@ -230,16 +285,14 @@ public partial class Room
             LeaningWheat();
             Trees(false,bridge);
             // Moving highlights on the water below the docks.
-            if(cy+View.Bottom>586)for(int i=0;i<180;i++){
-                int y=586+i*29%49;
-                int x=45+i*163%704;
-                if(x<302 || y<594)continue;
-                x+=(int)MathF.Round(3*MathF.Sin(i+clock*MathF.Tau/4))-cx;
-                y-=cy;
-                if(y<View.Top || y>=View.Bottom)continue;
-                for(int j=x;j<x+6;j++)frame.Tint(j,y,Colors.White,.13f);
+            if(cy+View.Bottom>586)for(int i=0;i<96;i++){
+                float seconds=4+i%4,at=clock/seconds+Hash(i,94)%83/83f;
+                int turn=(int)at;
+                float age=at-turn;
+                Glint(8+Hash(i*3+turn,95)%880+(int)((age-.5f)*14),560+Hash(turn*7+1,i+96)%78,4+i%5,age,.3f);
             }
             if(cx+View.Right>840)EastWater();
+            RainRings(44,0,550,900,88);RainRings(34,896,0,150,640);
             BridgeBehind();FarBank();
             // Draw in foot-height order when passing behind someone.
             bool drawn=false;

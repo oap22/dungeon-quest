@@ -65,29 +65,46 @@ public partial class Room
     // The puddle from close by. The boots walk out of the picture. The one below them does not.
     void WrongRipple(float t)
     {
+        // Everything sits on the coarse pixels of the close figures.
         const int edge=26,size=5;
-        for(int y=View.Top;y<View.Bottom;y++)for(int x=View.Left;x<View.Right;x++){
-            if(y<edge+(int)(Noise(x,3,37)*7)){
-                // Wet earth on this side.
-                float mud=Noise(x,y*2,19)*.6f+Noise(x,y*3,5)*.4f,near=Math.Clamp((edge-y)/40f,0,1);
-                frame.SetPixel(x,y,new Color(.2f+.2f*mud+.1f*near,.14f+.14f*mud+.07f*near,.09f+.08f*mud));
-                continue;
-            }
-            float deep=Math.Clamp((y-edge)/250f,0,1),far=Math.Abs(x-240)/320f,cloud=Noise(x+60,y*3,83);
-            float light=.1f+.22f*deep*(1-far*.6f)+.05f*cloud;
-            frame.SetPixel(x,y,new Color(light*.52f,light*.72f,light));
+        string[] water={"0b1626","10202f","162c3e","1e3a4d"},mud={"2e2119","3d2c20","4d3828","604834"};
+        void Cell(int x,int y,string hex)=>frame.FillRect(new(x,y,size,size),Canvas.Ink(hex));
+        float ring=t<4?(t-1.1f)*150:-99;
+        // How far a cell lies from the middle of the crest: 2 crest, 1 slope, -1 trough, 0 still water.
+        int Wave(int x,int y)
+        {
+            if(ring<0)return 0;
+            float d=MathF.Sqrt((x-240)*(x-240)+(y-edge)*(y-edge)*2.2f)-ring;
+            if(d is <-17 or >12)return 0;
+            // The ring is broken where the water is slow to answer.
+            float a=MathF.Atan2((y-edge)*1.48f,x-240);
+            if(Noise((int)(a*40)+400,(int)t,9)<.27f)return 0;
+            return d>5?1:d>-5?2:d>-10?1:-1;
         }
         var sheet=outfit.Strip(idle[2],visit.Gear,2,false);
-        float ring=(t-1.1f)*150;
-        // The one in the water, head down.
-        for(int y=edge+4;y<View.Bottom;y++){
-            for(int x=View.Left;x<View.Right;x++){
-                float d=MathF.Sqrt((x-240)*(x-240)+(y-edge)*(y-edge)*2.2f),wave=MathF.Exp(-(d-ring)*(d-ring)/420f)*(t<4?1:0);
-                int i=(int)MathF.Floor((x-240+7*wave*MathF.Sin(d*.3f))/size)+Outfit.Width/2,j=Outfit.Foot-1-(y-edge-4)/size;
-                var c=i<0 || i>=Outfit.Width || j<0?Colors.Transparent:sheet.GetPixel(i,j);
-                if(c.A>.4f)frame.Tint(x,y,new Color(c.R*.42f+.02f,c.G*.46f+.04f,c.B*.6f+.09f),.94f);
-                if(wave>.3f)frame.Tint(x,y,Canvas.Ink("dcefff"),.3f*wave);
+        for(int y=edge-15*size;y<View.Bottom;y+=size)for(int x=View.Left;x<View.Right;x+=size){
+            int bank=edge-size+(int)(Noise(x/size,3,8)*3)*size;
+            if(y<bank){
+                // Wet earth on this side: flat clods, small stones and a dark damp rim.
+                float clod=Noise(x/size,y/size*2,5)*.7f+Noise(x/size+9,y/size,2)*.3f;
+                Cell(x,y,y>=bank-size?"1d1719":mud[y>=bank-2*size?0:Math.Clamp((int)(clod*3.4f)+(y<edge-40?1:0),0,3)]);
+                int s=Hash(x/size,y/size+40);
+                if(s%61==0 && y<bank-3*size && (x-View.Left)/size%3==0 || s%131==0 && y<bank-3*size){Cell(x,y,"77706a");frame.FillRect(new(x,y,size,2),Canvas.Ink("a0988c"));Cell(x+size,y,"544e4e");}
+                continue;
             }
+            if(y==bank){Cell(x,y,Hash(x/size,5)%3==0?"4e7484":"2f5063");continue;}
+            int wave=Wave(x,y);
+            float deep=Math.Clamp((y-edge)/250f,0,1),far=Math.Abs(x-240)/320f;
+            float light=deep*(1-far*.6f)*2.6f+Noise(x/size+60,y/size*2,14)*1.5f;
+            Cell(x,y,wave==2?"8fb6c4":wave==1?"4d7488":wave==-1?"080f1c":water[Math.Clamp((int)light,0,3)]);
+            // The one in the water, head down. The ring pushes him aside by whole cells.
+            int i=(int)MathF.Floor((x-240)/(float)size)+(wave==2?1:wave==-1?-1:0)+Outfit.Width/2,j=Outfit.Foot-1-(y-edge-4)/size;
+            if(y<edge+4 || i<0 || i>=Outfit.Width || j<0)continue;
+            var c=sheet.GetPixel(i,j);
+            if(c.A<=.4f)continue;
+            var shown=new Color(c.R*.42f+.02f,c.G*.46f+.04f,c.B*.6f+.09f);
+            if(wave>0)shown=shown.Lerp(Canvas.Ink("a9ccd8"),wave==2?.5f:.22f);
+            frame.FillRect(new(x,y,size,size),shown);
         }
         float eyes=Math.Clamp((t-4.7f)/.9f,0,1);
         if(eyes>0){
