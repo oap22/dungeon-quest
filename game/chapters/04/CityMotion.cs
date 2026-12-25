@@ -185,7 +185,7 @@ public partial class Room
         var (lean,bright)=Waver(seed);
         Box(x-1,foot-13,3,13,"e8862f");
         Box(x-1,foot-5,3,4,"fff0ab");Box(x+(lean>0?0:-1),foot-8,lean==0?3:2,3,"ffe08a");Box(x+lean,foot-(bright?11:10),1,bright?4:3,"ffd070");
-        if(bright)frame.Glow(x,foot-6,22,20,Canvas.Ink("ffa040"),.16f);
+        if(bright)frame.Glow(x,foot-6,22,20,Canvas.Ink("ffa040"),.16f,true);
     }
     void Candlelight(int x,int foot,int seed)
     {

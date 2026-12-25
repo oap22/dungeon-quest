@@ -45,7 +45,8 @@ internal partial class Stonework
         Rect(x-5,b-37,11,5,Ink);Rect(x-4,b-37,5,4,Tone(Stone,40));Rect(x+1,b-36,4,3,Tone(Stone,-12));
         if(light==0)return;
         Disc(x,b-26,4,4,Ink);Disc(x,b-26,3,3,Tone(light,-40));Disc(x-1,b-27,2,2,light);Rect(x-1,b-28,2,1,0xfffbe6);
-        Glow(x,b-26,34,34,light,.95);Glow(x+6,y+5,40,15,light,.7);
+        // The relic keeps its own colour in its own light.
+        Glow(x,b-26,34,34,light,.95,(u,v)=>(u-x)*(u-x)+(v-b+26)*(v-b+26)<18);Glow(x+6,y+5,40,15,light,.7);
     }
     void Crate(int x,int y,int s=15)
     {
@@ -261,9 +262,9 @@ internal partial class Stonework
             Rect(a-10,b-tall-1,20,tall+2,Ink);
             bool open=dawn || !dark && (a+floor*7)%5==0;
             if(open){
-                Rect(a-8,b-tall+1,16,tall-2,0xf0b05c);Rect(a-8,b-tall+1,16,3,0x9d5a3c);Rect(a-8,b-3,16,2,0xffdf97);
+                Rect(a-8,b-tall+1,16,tall-2,Early(0xf6b563));Rect(a-8,b-tall+1,16,3,Early(0xd9803f));Rect(a-8,b-5,16,4,Early(0xffd08a));
                 Rect(a-1,b-tall,2,tall,Joint);Rect(a-8,b-tall/2,16,1,Joint);
-                Glow(a,b-tall/2,24,20,0xffa850,dawn?.35:.8);
+                Glow(a,b-tall/2,24,20,0xffa850,dawn?.35:.8,(u,v)=>u>=a-8 && u<a+8 && v>b-tall && v<b);
             }else{
                 // Boarded shutters
                 for(int i=-8;i<8;i+=4){Rect(a+i,b-tall+1,4,tall-2,Tone(Wood,i<0?0:-14));Rect(a+i,b-tall+1,1,tall-2,Tone(Wood,-34));}

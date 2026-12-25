@@ -84,7 +84,7 @@ public partial class Room
         if(!bout.Beaten && bout.Body.Flash>0)nearer.Add(()=>Burst((int)bout.At.X,(int)bout.At.Y-30,bout.Body.Flash/.16f,bout.Body.HeavyHit));
     }
 
-    /// <summary>The line that was drawn last, how old it was, and the side of the head that it stood on: 0 is above.</summary>
+    /// <summary>The line that was drawn last, how old it was, and the side of the head that it stood on: 0 is above, and 2 is above until it has been said.</summary>
     (string Cry,float Age,int Side) spoken=("",0,0);
     /// <summary>A short line over the head of the one who shouts it. The fight goes on.</summary>
     /// <param name="back">The side that has no weapon on it, if that matters.</param>
@@ -105,11 +105,21 @@ public partial class Room
         if(spoken.Cry!=bout.Cry || bout.CryAge<spoken.Age)spoken=(bout.Cry,0,0);
         spoken.Age=bout.CryAge;
         if(spoken.Side<0 && x-wide-44<View.Left+80 && top+20<=y+1)spoken.Side=0;
-        if(spoken.Side==0 && top+20>y+1){
-            bool room=back<0?x-wide-44>View.Left+80:x+wide+44<View.Right-10;
-            spoken.Side=back!=0 && room?back:x>240?-1:1;
+        // What falls on somebody has to be seen all the way down. Then the words change sides, or stand over the head after all.
+        bool Room(int side)=>side<0?x-wide-44>View.Left+80:x+wide+44<View.Right-10;
+        bool Falls(int side)
+        {
+            int from=(int)x+(side<0?-wide-44:44);
+            bool Under(float at)=>at>from-14 && at<from+wide+14;
+            // He looks at the place where the first one will come down.
+            if(bout is RatKing{State:RatKing.Do.Look} && Under(visit.Feet.X))return true;
+            foreach(var blow in bout.Blows)if(blow.Kind=="plate" && !blow.Landed && Under(blow.At.X))return true;
+            return false;
         }
-        int beside=spoken.Side;
+        const int Above=2;
+        if(spoken.Side==0 && top+20>y+1)spoken.Side=back!=0 && Room(back)?back:x>240?-1:1;
+        if(spoken.Side is -1 or 1 && Falls(spoken.Side))spoken.Side=Room(-spoken.Side) && !Falls(-spoken.Side)?-spoken.Side:Above;
+        int beside=spoken.Side==Above?0:spoken.Side;
         if(beside!=0){left=(int)x+(beside<0?-wide-44:44);top=Math.Max(View.Top+32,(int)y+2);}
         top+=rise;
         nearer.Add(()=>{

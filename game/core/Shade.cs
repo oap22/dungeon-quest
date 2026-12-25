@@ -71,21 +71,28 @@ public sealed partial class Canvas
     }
 
     /// <summary>Add a pool of light in flat steps, brighter towards the middle.</summary>
-    public void Glow(int x,int y,int rx,int ry,Color color,float amount)
+    /// <param name="pure">Bright surfaces keep their hue: no channel is cut off before the others.</param>
+    /// <param name="spare">Pixels inside this area for which it says true stay as they are, such as the pane that the light comes from.</param>
+    public void Glow(int x,int y,int rx,int ry,Color color,float amount,bool pure=false,Func<int,int,bool> spare=null)
     {
         int r=(int)(color.R*255),g=(int)(color.G*255),b=(int)(color.B*255);
         for(int j=-ry;j<=ry;j++)for(int i=-rx;i<=rx;i++){
             float d=1-MathF.Sqrt(i*i/(float)(rx*rx)+j*j/(float)(ry*ry));
             if(d<=0)continue;
             int at=At(x+i,y+j);
-            if(at<0)continue;
+            if(at<0 || spare!=null && spare(x+i,y+j))continue;
             // An ordered pattern hides the steps between the bands.
             float level=MathF.Floor(d*7+((x+i&1)*2+(y+j&1)*3&3)*.25f)/7;
             int w=(int)(Math.Min(1,level)*amount*256);
             uint p=pixels[at];
             // Light multiplies the surface, so dark joints stay dark.
             int R=(int)(p&255),G=(int)(p>>8&255),B=(int)(p>>16&255);
-            R=Math.Min(255,R+(R+24)*r*w/65536);G=Math.Min(255,G+(G+24)*g*w/65536);B=Math.Min(255,B+(B+24)*b*w/65536);
+            R+=(R+24)*r*w/65536;G+=(G+24)*g*w/65536;B+=(B+24)*b*w/65536;
+            int top=Math.Max(R,Math.Max(G,B));
+            if(top>255){
+                if(pure){R=R*255/top;G=G*255/top;B=B*255/top;}
+                else{R=Math.Min(255,R);G=Math.Min(255,G);B=Math.Min(255,B);}
+            }
             pixels[at]=(uint)(R|G<<8|B<<16)|p&0xff000000;
         }
     }

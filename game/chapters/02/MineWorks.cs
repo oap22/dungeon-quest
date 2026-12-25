@@ -71,7 +71,9 @@ internal sealed partial class RiverPaint
             case "Copper Press":
                 // The stamp has bitten round marks into the ground on both sides.
                 foreach(var (x,y) in new[]{(46,T+62),(82,T+76),(52,B-54),(90,B-62),(434,T+60),(398,T+78),(428,B-56),(390,B-60)}){
-                    Disc(x,y+1,15,9,0x5a4148);Disc(x,y,15,9,0x24161d);Disc(x,y+1,13,7,0x36232b);Disc(x,y+1,9,5,0x2b1a22);Disc(x,y+2,8,4,0x36232b);
+                    // Shallow rings: one thin dark edge toward the light, one lit edge away from it, and floor between.
+                    Disc(x+1,y+1,15,9,0x5a3a42);Disc(x,y,15,9,0x2e1a24);Disc(x+1,y+1,14,8,0x3b232c);
+                    Disc(x+1,y+1,9,5,0x4c3039);Disc(x,y,9,5,0x331e28);Disc(x+1,y+1,8,4,0x3f262f);
                 }
                 for(int i=0;i<54;i++){
                     int a=i%2==0?L+16+Next(96):R-112+Next(96),b=T+36+Next(B-T-66),w=3+Next(5);

@@ -305,8 +305,15 @@ public partial class Room
         if(ExpanseOddity(name,x,y))return;
         if(ReachOddity(name,x,y))return;
         if(name==Visit.TideBell){
-            frame.Contact(x,y,7,3,.5f);
+            // The shadow of the post, of its arm and of the bell.
+            var night=Canvas.Ink("12142b");
+            for(int i=0;i<16;i++)for(int k=0;k<2;k++)frame.Tint(x-4+i,y+k+(int)(i*.43f),night,.36f);
+            for(int i=0;i<9;i++)frame.Tint(x+12+i,y+7+i/8,night,.3f);
+            for(int j=-2;j<=2;j++)for(int i=-5;i<=5;i++)if(i*i+j*j*6<=26)frame.Tint(x+15+i,y+4+j,night,.3f);
+            frame.Contact(x-5,y,5,2,.5f);
             Box(x-7,y-24,3,25,"241c22");Box(x-6,y-23,1,23,"a0765c");Box(x-7,y-25,12,3,"241c22");Box(x-6,y-24,10,1,"a0765c");
+            // An iron hook holds the bell.
+            Box(x+2,y-22,3,3,"241c22");Box(x+3,y-22,1,3,"9a9ca4");
             SmallBell(x+3,y-20,visit.BreathTime is >=Visit.OutEnds-2 and <Visit.InStarts && visit.Breathes);
         }
         // The name plates are drawn on their chairs.
@@ -344,8 +351,18 @@ public partial class Room
         foreach(int x in new[]{338,475})foreach(int y in new[]{211,311}){
             int a=x-cx,b=y-cy;
             bool lit=rings || visit.WaveFront>0;
-            Box(a-1,b-24,4,25,"241c22");Box(a,b-23,2,23,"8a5a49");
-            Box(a-3,b-33,8,10,"241c22");Box(a-2,b-32,6,8,lit?"ffb347":"6d5a4c");Box(a-1,b-31,3,5,lit?"fff6c4":"a08a68");
+            var night=Canvas.Ink("12142b");
+            for(int i=0;i<22;i++)for(int k=0;k<(i>16?5:2);k++)frame.Tint(a+3+i,b+i/2+k-(i>16?1:0),night,.34f);
+            frame.Contact(a+1,b,6,2,.42f);
+            Box(a-1,b-24,4,25,"241c22");Box(a,b-23,1,23,"b27a58");Box(a+1,b-23,1,23,"5f3c38");
+            Box(a-3,b-2,8,3,"241c22");Box(a-2,b-2,6,1,"b27a58");Box(a-2,b-1,6,1,"6f4740");
+            Box(a-3,b-33,8,10,"241c22");
+            if(lit){Box(a-2,b-32,6,8,"ffb347");Box(a-1,b-31,3,5,"fff6c4");}
+            else{
+                // Cold glass under an iron cap.
+                Box(a-2,b-31,6,7,"5a5460");Box(a-2,b-31,2,7,"857d84");Box(a-2,b-31,1,3,"aaa3a4");Box(a+1,b-31,1,7,"3a333c");
+                Box(a-4,b-34,10,3,"241c22");Box(a-3,b-34,8,1,"8d8a92");Box(a-3,b-33,8,1,"57535f");Box(a-1,b-36,4,2,"241c22");Box(a,b-35,2,1,"8d8a92");
+            }
             if(lit){
                 float pulse=.45f+.25f*MathF.Sin(clock*9);
                 frame.Glow(a+1,b-28,40,32,Canvas.Ink("ffb347"),pulse);

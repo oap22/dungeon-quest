@@ -71,7 +71,7 @@ public partial class Room
             Stand(286,()=>Person("Hilda","15",312,286));
             Stand(211,()=>Person("Oren","03",454,211));
             if(visit.Progress.InsigniaReturned)
-                for(int i=0;i<5;i++)Diamond(294+i*8-cx,298-cy,"c1e3fa");
+                Insignia(294-cx,298-cy);
         }
         if(visit.Local=="Iris")Stand(250,()=>{
             int x=531-cx,y=250-cy;
@@ -137,6 +137,23 @@ public partial class Room
         Box(x-22,y-28,40,1,"cfd0cc");Box(x-18,y-27,36,1,"858a98");
         Box(x-9,y-31,17,3,"c8431e");Box(x-9,y-31,17,1,"ffb347");Box(x-3,y-31,6,1,"fff0b0");
         frame.Glow(x,y-28,26,16,Canvas.Ink("ff7a2c"),.3f);
+    }
+    // Five pairs of silver wings, laid out by hand on a strip of dark cloth.
+    void Insignia(int x,int y)
+    {
+        for(int i=-7;i<=39;i++)for(int j=4;j<=6;j++)if(i+j>1)frame.Tint(x+i+1,y+j,Canvas.Ink("12142b"),.38f);
+        Box(x-7,y-4,46,9,"171c33");Box(x-6,y-3,44,7,"2b3354");Box(x-6,y-3,44,1,"414c74");Box(x-6,y+3,44,1,"222843");
+        Box(x+8,y-2,1,5,"343d61");Box(x+27,y-2,1,5,"343d61");
+        for(int side=0;side<2;side++)for(int j=0;j<4;j++)Box(x+(side==0?-8:39),y-3+j*2,1,1,"414c74");
+        int[] lie={0,-1,0,1,0};
+        for(int i=0;i<5;i++){
+            int a=x+i*8,b=y+lie[i];
+            Box(a-3,b-1,7,3,"141a30");Box(a-2,b+2,6,1,"141a30");
+            Box(a-3,b-2,2,1,"e9f6ff");Box(a+2,b-2,2,1,"a9c6de");
+            Box(a-3,b-1,3,1,"c1e3fa");Box(a+1,b-1,3,1,"8fb0cc");
+            Box(a-2,b,2,1,"8fb0cc");Box(a+1,b,2,1,"6f8dac");
+            Box(a,b-1,1,3,"e9f6ff");
+        }
     }
     // The way down to a secret hall lies flush with the road.
     void SunkenStair(int x,int y,bool open=true)

@@ -218,7 +218,8 @@ public partial class Room
             int way=chair.Y>220 && chair.X>240?1:0;
             Sorted(chair.Y,()=>{frame.Contact((int)chair.X,(int)chair.Y,11,4,.5f);Lay(Sculpt("chair"+way,50,50,42,1,c=>Bestiary.SeaChair(c,way)),42,(int)chair.X,(int)chair.Y);});
         }
-        void Marks(){foreach(var blow in man.Blows)MarkGround(blow);}
+        bool marked=false;
+        void Marks(){if(marked)return;marked=true;foreach(var blow in man.Blows)MarkGround(blow);}
         if(gone && after>3.4f){Marks();return;}
         int beat=(int)(clock*2.6f)&7;
         var at=Shaken(man.Body);
@@ -241,11 +242,12 @@ public partial class Room
             case AbyssalLancer.Do.Tight:
                 sag=-Math.Min(1,p*2);pull=1;lift=6+(p<.62f?MathF.Sin(clock*50)*1.2f:(p-.62f)/.38f*190);near=new(22,-40);far=new(-22,-40);spear=1.35f;light=2;break;
             case AbyssalLancer.Do.Gone:{
-                // The shadow on the ground is his. He comes down with the points first.
+                // The shadow on the ground is his. It lies on the mark, dark and clear. He comes down with the points first.
+                Marks();
                 float warn=man.Blows.Find(b=>b.Kind=="drop")?.Progress ?? 1;
                 pull=1;sag=-1;spear=MathF.PI/2;near=new(6,-34);far=new(-8,-46);light=2;at=man.Goal;lift=warn<.86f?400:(1-(warn-.86f)/.14f)*190;
                 frame.Contact((int)at.X,(int)at.Y,(int)(8+warn*22),(int)(3+warn*8),.25f+warn*.4f);
-                if(lift>220){Marks();LineUp(at+new V(0,-300),1);return;}
+                if(lift>220){LineUp(at+new V(0,-300),1);return;}
                 break;}
             case AbyssalLancer.Do.Slack:
                 sag=p<.12f?p/.12f:p>.88f?(1-p)/.12f:1;lift=2;light=p>.85f?1:0;near=new(25,-26);far=new(-22,-22);spear=.32f;behind=false;break;
@@ -261,7 +263,7 @@ public partial class Room
         if(spear is float turn)spear=q(turn,32/MathF.Tau);
         var model=Sculpt($"diver{beat}{near}{far}{sag}{tilt}{spear}{behind}{light}",240,220,160,man.Side,c=>Bestiary.Diver(c,beat,sag,tilt,near,far,spear,behind,light));
         int x=(int)MathF.Round(at.X),y=(int)MathF.Round(at.Y);
-        // His shadow lies on the slabs, below every mark. The higher he hangs, the further away, smaller and paler it is.
+        // The shadow that he casts lies on the slabs, below every mark. The higher he hangs, the further away, smaller and paler it is.
         if(state!=AbyssalLancer.Do.Gone && lift<150){
             int away=(int)(lift*.34f),down=(int)(lift*.16f);
             frame.Cast(model.Body,new(0,0,240,220),new(x-120+away,y-160+down),160,.36f*(1-lift/150),.46f*(1-lift/320));

@@ -291,7 +291,7 @@ internal partial class Stonework
         }
         if(dark)return;
         Stirs(Stir.Lamp,x,y-37);
-        Glow(x,y-44,40,36,0xffa040,dawn?.3:.85);
+        Glow(x,y-44,40,36,0xffa040,dawn?.3:.85,(u,v)=>u>=x-5 && u<=x+5 && v>=y-50 && v<y-37);
         Glow(x+4,y+2,58,25,0xff9a3c,dawn?.18:.8);
     }
 

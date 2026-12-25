@@ -67,7 +67,7 @@ internal partial class Stonework
             Rect(x-r,y+i,r*2+1,1,color);
         }
     }
-    void Glow(int x,int y,int rx,int ry,int color,double amount)=>c.Glow(x,y,rx,ry,Hue(color),(float)amount);
+    void Glow(int x,int y,int rx,int ry,int color,double amount,Func<int,int,bool> spare=null)=>c.Glow(x,y,rx,ry,Hue(color),(float)amount,true,spare);
 
     /// <summary>Dressed stone with a lit top course and a dark foot.</summary>
     void Wall(int x,int y,int w,int h,int color,int course=9)
@@ -196,11 +196,11 @@ internal partial class Stonework
             for(int j=4;j<rise;j++){
                 int y=bottom-rise+j;
                 double depth=(bottom-y)/(double)h;
-                int tone=depth>.72?-26:depth>.4?-8:12;
+                int band=depth>.72?0:depth>.4?1:2,tone=band==0?-26:band==1?-8:12;
                 // Small diamond panes, some of them a little brighter
                 int u=y+i+900,v=y-i+900;
                 tone=u%9==0 || v%9==0?tone-34:(u/9*5+v/9*3)%7==0?tone+22:tone;
-                Rect(x+i,y,1,1,Tone(glass,tone));
+                Rect(x+i,y,1,1,dawn?Kindle(glass==Lamplight,band,u%9==0 || v%9==0?-1:(u/9*5+v/9*3)%7==0?1:0):Tone(glass,tone));
             }
         }
         if(r>8){
@@ -211,9 +211,28 @@ internal partial class Stonework
         }
         Ledge(x-r-5,bottom,2*r+10,Tone(Stone,8));
         if(dawn || !dark && glass==Lamplight){
-            Glow(x+2,bottom-h/3,r+16,h*2/3,glass,.5);
+            // The light lies on the stone around the opening. The panes keep their own tones.
+            Glow(x+2,bottom-h/3,r+16,h*2/3,glass,.5,(a,b)=>a>x-r+1 && a<x+r && b<bottom && b>=bottom-Rise(a-x,0));
         }
     }
+    static readonly int[] Kindled={0xe59a55,0xf8b96c,0xffd592,0xd98645,0xf0a458,0xfcc27c};
+    /// <summary>A lit pane: orange at the top, lighter low down, as in the houses of the other towns.</summary>
+    /// <param name="deep">One of the few windows with a lower fire.</param>
+    /// <param name="step">-1 for the lead between two panes, 1 for a brighter pane.</param>
+    int Kindle(bool deep,int band,int step)
+    {
+        int v=Kindled[(deep?3:0)+band];
+        return Early(step<0?Tone(v,-26):step>0?Blend(v,0xffe4b0,.4):v);
+    }
+    static int Blend(int a,int b,double t)
+    {
+        int Part(int shift)=>(int)((a>>shift&255)*(1-t)+(b>>shift&255)*t)<<shift;
+        return Part(16)|Part(8)|Part(0);
+    }
+    /// <summary>The colour that becomes this one when the morning has warmed it. Halls get no morning of their own.</summary>
+    int Early(int v)=>!street || !dawn?v:(int)((v>>16)/1.24)<<16|(int)((v>>8&255)/1.16)<<8|v&255;
+    /// <summary>This picture is a district, and Sunrise will pass over it.</summary>
+    bool street;
     /// <summary>Nobody lights the candles and lamps of the city.</summary>
     bool dark;
     int Lamplight=>dark?0x3d4a63:0xe59f56;

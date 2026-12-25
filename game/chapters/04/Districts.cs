@@ -7,7 +7,7 @@ internal partial class Stonework
     internal static Image City(Visit visit,Image tree)
     {
         var area=visit.Progress.Area;
-        var s=new Stonework(new(820,520),visit.Current.Name.Length*139,visit.Progress.Blessed){tree=tree,place=area,dark=visit.CandlesOut && visit.Current.Chapter==4};
+        var s=new Stonework(new(820,520),visit.Current.Name.Length*139,visit.Progress.Blessed){tree=tree,place=area,street=true,dark=visit.CandlesOut && visit.Current.Chapter==4};
         s.Roads(visit.Current,area);
         foreach(var table in Visit.Suppers)if(table.Area==area)s.Dais((int)table.At.X,(int)table.At.Y,table.Seats*17+4);
         if(area=="hollow")s.Dais((int)Visit.LongTable.At.X,(int)Visit.LongTable.At.Y,Visit.LongTable.Seats*17+4);
@@ -20,7 +20,14 @@ internal partial class Stonework
     {
         if(dawn)for(int y=0;y<520;y++)for(int x=0;x<820;x++){
             var p=c.GetPixel(x,y);
-            c.SetPixel(x,y,new(Math.Min(1,p.R*1.24f+.02f),Math.Min(1,p.G*1.16f+.01f),Math.Min(1,p.B*1.0f),1));
+            float r=p.R*1.24f+.02f,g=p.G*1.16f+.01f,b=p.B,top=Math.Max(r,Math.Max(g,b));
+            // What is already bright keeps its hue. Cut off one by one, amber would turn into lemon.
+            // The more light there is to spare, the less it is warmed.
+            if(top>1){
+                float most=Math.Max(p.R,Math.Max(p.G,p.B)),own=Math.Min(1,(top-1)*7);
+                r=r/top*(1-own)+p.R/most*own;g=g/top*(1-own)+p.G/most*own;b=b/top*(1-own)+p.B/most*own;
+            }
+            c.SetPixel(x,y,new(r,g,b,1));
         }
         living=stirring.ToArray();
         return c.Image;

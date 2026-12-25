@@ -291,10 +291,11 @@ internal partial class Stonework
     }
     void Workshop()
     {
-        // Copper runs in the floor from one small basin to the next.
-        int copper=dawn?0x9a7a68:0x755a58;
-        void Channel(int x,int y,int u,int v){Line(x,y,u,v,Tone(ground,-30),4);Line(x,y,u,v,copper,2);Line(x,y-1,u,v-1,Tone(copper,-22));}
-        Ellipse(240,146,93,57,Tone(ground,-28),2);Ellipse(240,147,93,57,Tone(ground,14));
+        // Old runs of metal in the floor, from one shallow basin to the next. They went dull and cold long ago,
+        // so that nothing here looks like the ground of a blow.
+        int dull=dawn?0x6b7d80:0x4a5a63,run=Blend(ground,dull,.55),edge=Tone(ground,-14);
+        void Channel(int x,int y,int u,int v){Line(x,y,u,v,edge,4);Line(x,y,u,v,run,2);Line(x,y-1,u,v-1,Tone(run,-9));}
+        Ellipse(240,146,93,57,Tone(ground,-15),2);Ellipse(240,147,93,57,Tone(ground,8));
         for(int i=0;i<3;i++){
             double a=i*Math.Tau/3,b=a+Math.Tau/3;
             Channel(240+(int)(86*Math.Sin(a)),146-(int)(51*Math.Cos(a)),240+(int)(86*Math.Sin(b)),146-(int)(51*Math.Cos(b)));
@@ -302,7 +303,7 @@ internal partial class Stonework
         for(int i=0;i<3;i++){
             double a=i*Math.Tau/3;
             int x=240+(int)(86*Math.Sin(a)),y=146-(int)(51*Math.Cos(a));
-            Disc(x,y,11,7,Tone(ground,-34));Disc(x,y+1,9,5,Tone(copper,-26));Disc(x,y+2,7,3,copper);Ellipse(x,y,11,7,Tone(ground,12));
+            Disc(x,y,11,7,Blend(ground,dull,.4));Ellipse(x,y,11,7,edge);
         }
         // Rings where something hot stood, and spills that did not come out.
         foreach(var (x,y,r) in new[]{(76,96,11),(92,104,8),(396,214,12),(420,92,9),(118,222,9)}){Ellipse(x,y,r,r*2/3,Tone(ground,-27),2);Ellipse(x+1,y+1,r-3,r*2/3-2,Tone(ground,-13));Damp(x,y,r+7,r*2/3+5,.13);}

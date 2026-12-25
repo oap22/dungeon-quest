@@ -209,14 +209,23 @@ public partial class Room
         for(int i=0;i<2;i++){int k=i;if(old.Limbs[i].Alive)Sorted(Math.Max(99+i,reach[i].Y),()=>Claw(k));}
         foreach(var limb in old.Limbs)if(!limb.Alive && limb.Gone<6.5f && !old.Past){
             // It lies where it broke, and slowly it turns to stone.
-            var one=limb;bool cold=limb.Gone>1.4f;float hop=limb.Gone<.5f?MathF.Sin(limb.Gone*2*MathF.PI)*22:0;
+            var one=limb;float hop=limb.Gone<.5f?MathF.Sin(limb.Gone*2*MathF.PI)*22:0;
+            // The grey starts at the break and creeps to the tip.
+            bool Cold(int ring)=>one.Gone>1.1f+(5-ring)*.1f;
+            float creep=Math.Clamp((limb.Gone-1.1f)/.6f,0,1);
             // Then the sand takes it back, one row after another, from below.
             int deep=limb.Gone<3?0:(int)((limb.Gone-3)*(limb.Tail?11:19));
             Sorted(one.Fell.Y,()=>{
                 int x=(int)one.Fell.X,y=(int)(one.Fell.Y-hop),line=(int)one.Fell.Y+(one.Tail?7:9);
                 if(deep==0)frame.Contact(x,(int)one.Fell.Y,24,8,.45f);else if(deep<(one.Tail?16:44))frame.Contact(x,line-1,one.Tail?28:22,4,.3f);
-                if(one.Tail){for(int k=5;k>=0;k--)Sink(Sculpt($"ring{Math.Max(1,k)}{k%2==0}{cold}",36,36,18,1,c=>Bestiary.TailRing(c,Math.Max(1,k),k%2==0,cold)),18,x-24-k*9,y-5-(int)(MathF.Sin(k*.7f)*3));Sink(Sculpt($"sting-lie{cold}",90,90,45,1,c=>Bestiary.Stinger(c,.12f,0,cold)),45,x-12,y-5);}
-                else Sink(Sculpt($"pincer-lie{cold}",80,80,66,1,c=>Bestiary.Pincer(c,2,cold)),66,x,y+4);
+                if(one.Tail){for(int k=5;k>=0;k--)Sink(Sculpt($"ring{Math.Max(1,k)}{k%2==0}{Cold(k)}",36,36,18,1,c=>Bestiary.TailRing(c,Math.Max(1,k),k%2==0,Cold(k))),18,x-24-k*9,y-5-(int)(MathF.Sin(k*.7f)*3));Sink(Sculpt($"sting-lie{creep>=1}",90,90,45,1,c=>Bestiary.Stinger(c,.12f,0,creep>=1)),45,x-12,y-5);}
+                else{
+                    Sink(Sculpt($"pincer-lie{creep>=1}",80,80,66,1,c=>Bestiary.Pincer(c,2,creep>=1)),66,x,y+4);
+                    if(creep is >0 and <1){
+                        var grey=Sculpt("pincer-lieTrue",80,80,66,1,c=>Bestiary.Pincer(c,2,true)).Body;
+                        for(int i=0;i<20;i++)frame.BlendRect(grey,new(i*4,0,4,Math.Clamp(10+(int)(creep*14)*4+(i*5&3)*2,0,80)),new(x-40+i*4,y-62));
+                    }
+                }
                 void Sink((Image Body,int Crown) model,int foot,int px,int py)
                 {
                     if(deep==0){Lay(model,foot,px,py);return;}
