@@ -15,11 +15,22 @@ sealed class Outfit
     /// <summary>Draw the traveller as they stand now. The picture is reused by the next call.</summary>
     public Image Pose(StreetRun run, Inventory gear, Image[] idle, Image[] jog, float clock)
     {
-        Stance(run, gear, idle, jog, clock);
+        Compose(run, gear, idle, jog, clock, false);
         return Publish();
     }
+    /// <summary>A finished picture without its empty edges.</summary>
+    /// <param name="Crop">The part of the sheet that holds the picture.</param>
+    /// <param name="At">Where that part lies in the full Width x Height cell.</param>
+    public readonly record struct Look(Canvas.Sheet Sheet, Rect2I Crop, Vector2I At);
     /// <summary>The same picture as plain pixels. Nothing goes through the engine, so this is the way to draw each frame.</summary>
-    public Canvas.Sheet Stance(StreetRun run, Inventory gear, Image[] idle, Image[] jog, float clock)
+    public Look Stance(StreetRun run, Inventory gear, Image[] idle, Image[] jog, float clock) => Compose(run, gear, idle, jog, clock, true);
+
+    // Poses without a blow come back every few seconds, so they are kept until the gear changes.
+    // The key holds everything else that shows: direction, gait, frame, guard, side step and the state of the weapon itself.
+    readonly Dictionary<(int Facing, bool Running, int Frame, int Brace, int Travel, int Weapon), Look> carried = new();
+    const int Kept = 400;
+    Image[] posed;
+    Look Compose(StreetRun run, Inventory gear, Image[] idle, Image[] jog, float clock, bool keep)
     {
         Wear(gear);
         string weapon = worn.Weapon;
@@ -28,10 +39,36 @@ sealed class Outfit
         int d = act.Do switch { Act.Kind.Swing => run.SwingFacing, Act.Kind.Carry => run.Facing, _ => run.SpecialFacing };
         int pose = run.Moving ? (int)Math.Round(run.Travel / 1.5f) % 24 : (int)(clock * 12) % 48;
         int brace = striking || worn.Shield == "" ? 0 : Mathf.RoundToInt(run.BraceAmount * 3);
-        if (striking) Attack(idle, jog, d, run.Moving, pose, act);
-        else if (run.Moving && (brace > 0 || run.Mark != null) && run.TravelDirection != d) Sidestep(jog, d, run.TravelDirection, pose, brace);
+        if (striking) { Attack(idle, jog, d, run.Moving, pose, act); return Whole(); }
+        int travel = run.Moving && (brace > 0 || run.Mark != null) && run.TravelDirection != d ? run.TravelDirection : -1;
+        // The heat of the maul runs through many colours.
+        keep &= weapon != "maul" || HeldArt.Heat < 1;
+        if (posed != idle) { carried.Clear(); posed = idle; }
+        int state = weapon switch { "rusty-sword" => HeldArt.Notches, "trident" => HeldArt.Tide ? 1 : 0, "dawnbringer" => HeldArt.Light, _ => 0 };
+        var key = (d, run.Moving, pose, brace, travel, state);
+        if (keep && carried.TryGetValue(key, out var look)) return look;
+        if (travel >= 0) Sidestep(jog, d, travel, pose, brace);
         else Stand(Canvas.Read(run.Moving ? jog[d] : idle[d]), d, run.Moving, pose, brace);
-        return picture;
+        look = Whole();
+        if (!keep) return look;
+        if (carried.Count >= Kept) carried.Clear();
+        int wide = look.Crop.Size.X, high = look.Crop.Size.Y;
+        var small = new uint[wide * high];
+        for (int y = 0; y < high; y++) Array.Copy(shown, (look.At.Y + y) * Width + look.At.X, small, y * wide, wide);
+        return carried[key] = new(new(small, wide, high), new(0, 0, wide, high), look.At);
+    }
+    // The picture that was just finished, cut to the pixels that it touched.
+    Look Whole()
+    {
+        int left = Width, right = -1, top = Height, bottom = -1;
+        for (int y = 0; y < Height; y++)
+        {
+            if (last[y] < 0) continue;
+            left = Math.Min(left, first[y]); right = Math.Max(right, last[y]);
+            top = Math.Min(top, y); bottom = y;
+        }
+        var crop = new Rect2I(left, top, right - left + 1, bottom - top + 1);
+        return new(picture, crop, crop.Position);
     }
 
     // An ordinary swing wins over the end of a signature move.
@@ -54,6 +91,7 @@ sealed class Outfit
         strikes.Clear();
         worn = selected;
         Array.Clear(leads);
+        carried.Clear();
     }
 
     void Stand(Canvas.Sheet source, int facing, bool running, int pose, int brace)
@@ -108,7 +146,7 @@ sealed class Outfit
 
     /// <summary>Face the viewer with both palms up under a find. Weapon and shield are put away.</summary>
     /// <param name="lift">0 with the hands at the chest, 1 with the arms straight.</param>
-    public Canvas.Sheet Raise(Image[] idle, int pose, float lift)
+    public Look Raise(Image[] idle, int pose, float lift)
     {
         const int south = 2;
         Array.Clear(body);
@@ -125,9 +163,8 @@ sealed class Outfit
                 if (point.DistanceSquaredTo(hanging.Weapon) < 20 || point.DistanceSquaredTo(hanging.Shield) < 20)
                     body[y * 48 + x] = Clear;
             }
-        Array.Fill(shown, Clear);
-        Lay();
-        void Dot(int x, int y, string hex) => shown[(Top + y) * Width + Margin + x] = Set(Raw(hex));
+        front.Empty(); back.Empty();
+        void Dot(int x, int y, string hex) => front.Put(x, y, Set(Raw(hex)));
         foreach (int side in new[] { -1, 1 })
         {
             var shoulder = new Vector2(24 + side * 6, 19);
@@ -140,7 +177,8 @@ sealed class Outfit
             }
             HeldArt.Fist(wrist + Vector2.Up, Dot);
         }
-        return picture;
+        Finish();
+        return Whole();
         void Limb(Vector2 from, Vector2 to, bool cuff, bool outline)
         {
             int steps = Math.Max(1, Mathf.CeilToInt(from.DistanceTo(to))), radius = outline ? 2 : 1;
@@ -197,7 +235,11 @@ sealed class Outfit
     readonly uint[] shown = new uint[Width * Height];
     readonly Canvas.Sheet picture;
     readonly Image action = Image.CreateEmpty(Width, Height, false, Image.Format.Rgba8);
-    public Outfit() => picture = new(shown, Width, Height);
+    public Outfit()
+    {
+        picture = new(shown, Width, Height);
+        Array.Fill(shown, Clear); Array.Fill(last, -1);
+    }
     // Reviews and other pages want an engine picture. It shares the pixels, so reading it stays free.
     Image Publish()
     {
@@ -543,7 +585,20 @@ sealed class Outfit
         }
         if (shielded && shieldOver && !shieldBehind) ShieldLayer(false);
 
-        Array.Fill(shown, Clear);
+        Finish();
+    }
+
+    // The touched part of each row of the picture.
+    readonly int[] first = new int[Height], last = new int[Height];
+    void Finish()
+    {
+        for (int y = 0; y < Height; y++)
+        {
+            if (last[y] >= 0) Array.Fill(shown, Clear, y * Width + first[y], last[y] - first[y] + 1);
+            bool torso = y is >= Top and < Top + 54;
+            first[y] = Math.Min(torso ? Margin : Width, Math.Min(front.First[y], back.First[y]));
+            last[y] = Math.Max(torso ? Margin + 47 : -1, Math.Max(front.Last[y], back.Last[y]));
+        }
         Lay(back); Lay(); Lay(front);
     }
 

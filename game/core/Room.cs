@@ -215,8 +215,7 @@ public partial class Room : SatchelScreen
         DrawNearer();
     }
     // Everyone stands in the same light, with a dark contact point at the feet.
-    void Figure(Image sheet,Rect2I cell,int x,int y,bool seated=false,int foot=47)=>Figure(Canvas.Read(sheet),cell,x,y,seated,foot);
-    void Figure(Canvas.Sheet sheet,Rect2I cell,int x,int y,bool seated=false,int foot=47)
+    void Figure(Image sheet,Rect2I cell,int x,int y,bool seated=false,int foot=47)
     {
         var at=new Vector2I(x-cell.Size.X/2,y-foot);
         if(!seated){
@@ -224,6 +223,15 @@ public partial class Room : SatchelScreen
             frame.Contact(x,y,9,3,.5f);
         }
         frame.BlendRect(sheet,cell,at);
+    }
+    // The traveller, from the picture that Outfit composed.
+    void Figure(Outfit.Look look,int x,int y)
+    {
+        var at=new Vector2I(x-Outfit.Width/2,y-Outfit.Foot)+look.At;
+        // The light of a swing casts no shadow.
+        frame.Cast(look.Sheet,look.Crop,at,Outfit.Foot-look.At.Y,Outfit.Foot,solid:250);
+        frame.Contact(x,y,9,3,.5f);
+        frame.BlendRect(look.Sheet,look.Crop,at);
     }
     void Stamp(string key,int x=0,int y=0,Rect2I? crop=null)
     {

@@ -21,9 +21,11 @@ public sealed partial class Canvas
     }
 
     /// <summary>Project the outline of a finished picture onto the ground. See Cast for an engine image.</summary>
-    public void Cast(Sheet sheet,Rect2I crop,Vector2I at,int feet,float amount=.38f,float length=.58f,int solid=128)
+    /// <param name="feet">Row of the crop that touches the ground.</param>
+    /// <param name="tall">Height of the uncut picture above that row. It sets the length of the shadow.</param>
+    public void Cast(Sheet sheet,Rect2I crop,Vector2I at,int feet,int tall,float amount=.38f,float length=.58f,int solid=128)
     {
-        int width=sheet.Width,reach=(int)(feet*length);
+        int width=sheet.Width,reach=(int)(tall*length);
         uint least=(uint)solid<<24;
         // Only every second row is drawn.
         for(int row=0;row<reach;row+=2){
