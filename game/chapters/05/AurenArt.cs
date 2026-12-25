@@ -8,6 +8,8 @@ using V=System.Numerics.Vector2;
 public partial class Room
 {
     Image[] memoryRooms;
+    // The same rooms, for the time when they tip.
+    uint[][] tipped;
     /// <summary>The room as it stands. Angle tips it before and during a turn, in radians.</summary>
     /// <param name="turn">0, 1 or 2.</param>
     void MemoryFloor(int turn,float angle=0)
@@ -23,16 +25,20 @@ public partial class Room
         if(MathF.Abs(angle)<.002f){frame.BlitRect(Baked(turn),new(0,0,View.Width,View.Height),Canvas.Window.Position);return;}
         // Past the half way point the next floor is already under the walls.
         bool past=MathF.Abs(angle)>MathF.PI/4;
-        var from=new Canvas(Baked(past?(turn+1)%MemoryRoom.Turns:turn));
-        float a=past?angle-MathF.Sign(angle)*MathF.PI/2:angle,c=MathF.Cos(a),s=MathF.Sin(a),grow=1+.42f*MathF.Abs(MathF.Sin(a*2))*.0f;
-        Color night=Canvas.Ink("08050e"),far=Canvas.Ink("5a4a80");
-        Parallel.For(View.Top,View.Bottom,y=>{
-            for(int x=View.Left;x<View.Right;x++){
-                float dx=(x-240)*grow,dy=(y-135)*grow;
-                int u=(int)MathF.Round(240+dx*c+dy*s)-View.Left,v=(int)MathF.Round(135-dx*s+dy*c)-View.Top;
+        int next=past?(turn+1)%MemoryRoom.Turns:turn;
+        tipped??=new uint[MemoryRoom.Turns][];
+        var from=tipped[next]??=Array.ConvertAll(Canvas.Read(Baked(next)).Pixels,Canvas.Trip);
+        float a=past?angle-MathF.Sign(angle)*MathF.PI/2:angle,c=MathF.Cos(a),s=MathF.Sin(a);
+        uint night=Canvas.Bits("08050e"),far=Canvas.Bits("5a4a80");
+        var pixels=frame.Pixels;
+        Parallel.For(0,View.Height,j=>{
+            var row=pixels.AsSpan(j*View.Width,View.Width);
+            float dy=j+View.Top-135,down=dy*s,over=dy*c;
+            for(int i=0;i<row.Length;i++){
+                float dx=i+View.Left-240;
+                int u=(int)MathF.Round(240+dx*c+down)-View.Left,v=(int)MathF.Round(135-dx*s+over)-View.Top;
                 // Outside the room there is only the dark, and a few lights in it.
-                if((uint)u<View.Width && (uint)v<View.Height)frame.SetPixel(x,y,from.GetPixel(u,v));
-                else frame.SetPixel(x,y,Speck(u,v)<.004f?far:night);
+                row[i]=(uint)u<View.Width && (uint)v<View.Height?from[v*View.Width+u]:Speck(u,v)<.004f?far:night;
             }
         });
     }
@@ -43,6 +49,35 @@ public partial class Room
     {
         int cx=(int)at.X,cy=(int)at.Y;
         const int w=MemoryRoom.HalfWide,h=MemoryRoom.HalfHigh;
+        // A picture hangs still. Only its fire has to be worked out again.
+        int state=burn<=0?0:burn>=1?1:2;
+        var key=(state==1?default:what,state,state!=1 && over);
+        if(!memoryPictures.TryGetValue(key,out var still))memoryPictures[key]=still=HungPicture(what,state,over);
+        frame.Blend(still,cx,cy);
+        if(state<2)return;
+        uint dim=Canvas.Bits("dcd4d0"),side=Canvas.Bits("e4dedb"),bare=Canvas.Bits("f8f5f0"),hot=Canvas.Bits("fffbe0"),gold=Canvas.Bits("ffd878"),ember=Canvas.Bits("f07830"),burnt=Canvas.Bits("6a2418");
+        for(int j=-h+6;j<=h-6;j++)for(int i=-w+6;i<=w-6;i++){
+            float n=.5f+.25f*MathF.Sin(i*.55f+j*.31f+cx)+.25f*MathF.Sin(j*.62f-i*.27f),d=MathF.Sqrt(i*i+j*j)/27f;
+            float edge=(d*.62f+n*.38f)-burn*1.12f;
+            if(edge>=.15f)continue;
+            // White canvas. It is not even dirty.
+            frame.FillRect(cx+i,cy+j,1,1,edge<0?edge>-.05f?hot:(i+j)%9==0?dim:i-j>12?side:bare:edge<.05f?gold:edge<.09f?ember:burnt);
+        }
+        for(int i=0;i<30;i++){
+            float t=(clock*(.5f+Speck(i,3)*.6f)+Speck(i,4))%1;
+            Box((int)(cx-w+Speck(i,5)*w*2+6*MathF.Sin(t*6+i)),(int)(cy+h*.5f-t*68),i%5==0?2:1,1,t<.4f?"fffbe0":t<.7f?"ffb040":"c04a24");
+        }
+        for(int i=-w+6;i<=w-6;i++){float f=(10+7*MathF.Sin(clock*9+i*.8f)+5*MathF.Sin(clock*15+i*1.7f))*MathF.Sin(burn*MathF.PI);for(int j=0;j<f;j++)Box(cx+i,cy+h-7-j,1,1,j<f*.35f?"fff4c0":j<f*.7f?"ffb648":"e8622c");}
+        frame.Glow(cx,cy,92,80,Canvas.Ink("ff9a40"),.85f*MathF.Sin(burn*MathF.PI));
+    }
+    readonly Dictionary<(Memory What,int State,bool Over),Canvas> memoryPictures=new();
+    // A picture as it hangs, with (0,0) in its middle. State 0 is whole, 1 is white, and 2 is ready to burn, without varnish.
+    static Canvas HungPicture(Memory what,int state,bool over)
+    {
+        const int w=MemoryRoom.HalfWide,h=MemoryRoom.HalfHigh;
+        var g=new Canvas(w*2+4,h*2+5,w,h);
+        void Box(int x,int y,int wide,int high,string hex)=>g.FillRect(x,y,wide,high,Canvas.Bits(hex));
+        const int cx=0,cy=0;
         Box(cx-w+3,cy-h+4,w*2,h*2,"1c0e20");
         for(int j=-h;j<=h;j++)for(int i=-w;i<=w;i++){
             int e=Math.Min(w-Math.Abs(i),h-Math.Abs(j));
@@ -54,30 +89,11 @@ public partial class Room
         // Leaves of gold at the corners.
         foreach(int a in new[]{-1,1})foreach(int b in new[]{-1,1}){Box(cx+a*(w-3)-2,cy+b*(h-3)-2,5,5,"24120a");Box(cx+a*(w-3)-1,cy+b*(h-3)-1,3,3,"f6d06c");Box(cx+a*(w-3)-1,cy+b*(h-3)-1,1,1,"fffbe0");}
         for(int j=-h+6;j<=h-6;j++)for(int i=-w+6;i<=w-6;i++){
-            float edge=2;
-            if(burn>0){
-                float n=.5f+.25f*MathF.Sin(i*.55f+j*.31f+cx)+.25f*MathF.Sin(j*.62f-i*.27f),d=MathF.Sqrt(i*i+j*j)/27f;
-                edge=(d*.62f+n*.38f)-burn*1.12f;
-            }
-            string ink;
-            if(burn>=1||edge<0){
-                // White canvas. It is not even dirty.
-                ink=(i+j)%9==0?"dcd4d0":i-j>12?"e4dedb":"f8f5f0";
-                if(burn<1&&edge>-.05f)ink="fffbe0";
-            }else if(edge<.05f)ink="ffd878";else if(edge<.09f)ink="f07830";else if(edge<.15f)ink="6a2418";
-            else ink=Painted(what,i,over?-j:j);
-            frame.SetPixel(cx+i,cy+j,Canvas.Ink(ink));
+            Box(cx+i,cy+j,1,1,state==1?(i+j)%9==0?"dcd4d0":i-j>12?"e4dedb":"f8f5f0":Painted(what,i,over?-j:j));
         }
         // Thick varnish over old paint.
-        if(burn<=0)for(int k=0;k<16;k++){frame.Tint(cx-w+9+k,cy-h+22-k,Canvas.Ink("ffffff"),.20f);frame.Tint(cx-w+10+k,cy-h+24-k,Canvas.Ink("ffffff"),.10f);}
-        if(burn is >0 and <1){
-            for(int i=0;i<30;i++){
-                float t=(clock*(.5f+Speck(i,3)*.6f)+Speck(i,4))%1;
-                Box((int)(cx-w+Speck(i,5)*w*2+6*MathF.Sin(t*6+i)),(int)(cy+h*.5f-t*68),i%5==0?2:1,1,t<.4f?"fffbe0":t<.7f?"ffb040":"c04a24");
-            }
-            for(int i=-w+6;i<=w-6;i++){float f=(10+7*MathF.Sin(clock*9+i*.8f)+5*MathF.Sin(clock*15+i*1.7f))*MathF.Sin(burn*MathF.PI);for(int j=0;j<f;j++)Box(cx+i,cy+h-7-j,1,1,j<f*.35f?"fff4c0":j<f*.7f?"ffb648":"e8622c");}
-            frame.Glow(cx,cy,92,80,Canvas.Ink("ff9a40"),.85f*MathF.Sin(burn*MathF.PI));
-        }
+        if(state==0)for(int k=0;k<16;k++){g.Tint(cx-w+9+k,cy-h+22-k,Canvas.Ink("ffffff"),.20f);g.Tint(cx-w+10+k,cy-h+24-k,Canvas.Ink("ffffff"),.10f);}
+        return g;
     }
     // Small paintings, worked out from simple shapes. (0,0) is the middle, 32 wide and 44 high.
     static string Painted(Memory what,int x,int y)
@@ -190,22 +206,25 @@ public partial class Room
         var body=Model(name,new((int)(clock*6)&7),side).Body;
         const int w=MemoryRoom.HalfWide-6,h=MemoryRoom.HalfHigh-6;
         // The canvas behind him is a black hole.
-        for(int j=-h;j<=h;j++)for(int i=-w;i<=w;i++)Box((int)picture.X+i,(int)picture.Y+j,1,1,Speck(i,j)<.03f?"5a3a72":"06040a");
+        frame.FillRect((int)picture.X-w,(int)picture.Y-h,w*2+1,h*2+1,Canvas.Bits("06040a"));
+        for(int j=-h;j<=h;j++)for(int i=-w;i<=w;i++)if(Speck(i,j)<.03f)Box((int)picture.X+i,(int)picture.Y+j,1,1,"5a3a72");
         frame.Glow((int)picture.X,(int)picture.Y,54,48,Canvas.Ink("b080d8"),.5f);
         float t=progress*progress*(3-2*progress);
         var foot=V.Lerp(picture+new V(0,h+16),floor,t);
         int low=(int)(picture.Y+h);
+        var sheet=Canvas.Read(body);
+        var paint=Canvas.Ink("b48ec4");
         for(int y=0;y<kind.Height;y++)for(int x=0;x<kind.Width;x++){
-            var c=body.GetPixel(x,y);
-            if(c.A<=0)continue;
+            uint c=sheet.Pixels[y*sheet.Width+x];
+            if(c>>24==0)continue;
             int u=(int)foot.X-kind.Width/2+x,v=(int)foot.Y-kind.Foot+y;
             // Behind the frame only what fits in it can be seen. The upper half leans out first.
             bool inside=Math.Abs(u-picture.X)<=w&&v>=picture.Y-h&&v<=low;
             if(progress<.35f&&!inside)continue;
             if(progress<.7f&&v>low&&y>kind.Foot-(kind.Foot<100?6:22))continue;
             // Paint runs off him as he comes.
-            if(Speck(x>>1,y>>1)>.45f+progress)c=c.Lerp(Canvas.Ink("b48ec4"),.45f);
-            frame.SetPixel(u,v,c);
+            if(Speck(x>>1,y>>1)>.45f+progress)frame.SetPixel(u,v,Canvas.Unpack(c).Lerp(paint,.45f));
+            else frame.FillRect(u,v,1,1,Canvas.Trip(c));
         }
         for(int i=0;i<9;i++){int x=(int)picture.X-w+3+i*4,n=(int)(Speck(i,17)*26*progress);for(int j=0;j<n;j++)Box(x,low+j,1,1,i%2==0?"8c2c34":"54306e");}
     }
@@ -231,13 +250,14 @@ public partial class Room
             frame.Glow((int)at.X,(int)at.Y,(int)(r*progress)+8,(int)(r*.74f*progress)+6,Canvas.Ink("ffb050"),.4f);
             return;
         }
+        uint white=Canvas.Bits("ffffff"),amber=Canvas.Bits("ffd070"),glow=Canvas.Bits("ffd878");
         for(int k=0;k<3;k++){
             float q=r*(age*1.3f-k*.12f);if(q<4)continue;
-            int n=(int)(q*7);
-            for(int i=0;i<n;i++){float a=i*MathF.Tau/n;for(int j=0;j<5-k;j++)frame.Tint((int)(at.X+(q-j)*MathF.Cos(a)),(int)(at.Y+(q-j)*.74f*MathF.Sin(a)),Canvas.Ink(j==0?"ffffff":"ffd070"),(1-age)*.9f);}
+            int n=(int)(q*7),weight=Part((1-age)*.9f);
+            for(int i=0;i<n;i++){float a=i*MathF.Tau/n,ca=MathF.Cos(a),sa=MathF.Sin(a);for(int j=0;j<5-k;j++)frame.Tint((int)(at.X+(q-j)*ca),(int)(at.Y+(q-j)*.74f*sa),j==0?white:amber,weight);}
         }
         // A pillar of light stands where his hand came down.
-        for(int y=View.Top;y<at.Y;y++){float w=(13+3*MathF.Sin(y*.2f-clock*20))*(1-age);for(float k=-w;k<=w;k++)frame.Tint((int)(at.X+k),y,Canvas.Ink(MathF.Abs(k)<w*.5f?"ffffff":"ffd878"),(1-MathF.Abs(k)/(w+1))*1.1f);}
+        for(int y=View.Top;y<at.Y;y++){float w=(13+3*MathF.Sin(y*.2f-clock*20))*(1-age);for(float k=-w;k<=w;k++)frame.Tint((int)(at.X+k),y,MathF.Abs(k)<w*.5f?white:glow,Part((1-MathF.Abs(k)/(w+1))*1.1f));}
         for(int i=0;i<60;i++){float a=i*2.4f,far=(18+Speck(i,24)*62)*MathF.Sqrt(age),lift=(12+Speck(i,25)*46)*4*age*(1-age);Box((int)(at.X+far*MathF.Cos(a)),(int)(at.Y+far*.7f*MathF.Sin(a)-lift),i%3+1,i%2+1,i%4==0?"ffffff":i%3==0?"ffd070":"6a4050");}
         frame.Glow((int)at.X,(int)at.Y,130,96,Canvas.Ink("ffe0a0"),1-age);
     }
@@ -248,6 +268,7 @@ public partial class Room
         var side=new V(-way.Y,way.X);
         bool now=progress>1;
         float age=now?progress-1:0,half=MemoryRoom.Beam;
+        uint white=Canvas.Bits("ffffff"),pale=Canvas.Bits("fff0b0"),gold=Canvas.Bits("ffb648");
         for(float t=8;t<700;t+=now?.55f:1){
             var c=hand+way*t;
             if(c.X<View.Left-20||c.X>View.Right+20||c.Y<View.Top-20||c.Y>View.Bottom+20)break;
@@ -259,8 +280,8 @@ public partial class Room
             float w=half*(1-age*age)*(1+.10f*MathF.Sin(t*.13f-clock*30));
             for(float k=-w;k<=w;k+=.55f){
                 var p=c+side*k;float e=MathF.Abs(k)/w;
-                if(e<.45f)frame.SetPixel((int)p.X,(int)p.Y,Canvas.Ink("ffffff"));
-                else frame.Tint((int)p.X,(int)p.Y,Canvas.Ink(e<.75f?"fff0b0":"ffb648"),e<.75f?.9f:.65f);
+                if(e<.45f)frame.FillRect((int)p.X,(int)p.Y,1,1,white);
+                else frame.Tint((int)p.X,(int)p.Y,e<.75f?pale:gold,(int)((e<.75f?.9f:.65f)*256));
             }
         }
         if(now)for(int i=0;i<40;i++){float t=30+Speck(i,28)*380,k=(Speck(i,29)-.5f)*52*(1+age);var p=hand+way*(t+clock*260%60)+side*k;Stroke((int)p.X,(int)p.Y,(int)(p.X+way.X*9),(int)(p.Y+way.Y*9),1,i%2==0?"fff6c8":"ffc860");}
@@ -291,7 +312,8 @@ public partial class Room
     /// <param name="to">-1 for the left wall, 1 for the right wall.</param>
     void TurnWarning(int to,float progress)
     {
-        for(int y=MemoryRoom.WallFoot;y<=Arena.Bottom;y++)for(int k=0;k<34;k++){int x=to<0?Arena.Left+k:Arena.Right-k;if(((x&1)*2+(y&1)*3&3)*.25f<(1-k/34f)*progress)frame.Tint(x,y,Canvas.Ink("ffb754"),.34f);}
+        uint warm=Canvas.Bits("ffb754");
+        for(int y=MemoryRoom.WallFoot;y<=Arena.Bottom;y++)for(int k=0;k<34;k++){int x=to<0?Arena.Left+k:Arena.Right-k;if(((x&1)*2+(y&1)*3&3)*.25f<(1-k/34f)*progress)frame.Tint(x,y,warm,(int)(.34f*256));}
         for(int y=MemoryRoom.WallFoot;y<=Arena.Bottom;y++)if((y/7)%3!=2||Late(progress))Box(to<0?Arena.Left+33:Arena.Right-34,y,Late(progress)?2:1,1,Warning(progress));
         for(int i=0;i<70;i++){
             float t=(clock*(.4f+Speck(i,31)*.5f)+Speck(i,32))%1,x=to<0?460-t*470:20+t*470,y=58+Speck(i,33)*212+t*t*8;
@@ -322,14 +344,14 @@ public partial class Room
     void Spun(string name,V at,float angle)
     {
         var kind=Bestiary.All[name];
-        var body=Model(name,new(0),1).Body;
+        var body=Canvas.Read(Model(name,new(0),1).Body);
         float c=MathF.Cos(angle),s=MathF.Sin(angle);
         int r=Math.Max(kind.Width,kind.Height)/2+8;
         for(int y=-r;y<=r;y++)for(int x=-r;x<=r;x++){
             int u=(int)MathF.Round(x*c+y*s)+kind.Width/2,v=(int)MathF.Round(-x*s+y*c)+kind.Height/2+6;
             if((uint)u>=kind.Width||(uint)v>=kind.Height)continue;
-            var ink=body.GetPixel(u,v);
-            if(ink.A>0)frame.SetPixel((int)at.X+x,(int)at.Y+y,ink);
+            uint ink=body.Pixels[v*body.Width+u];
+            if(ink>>24>0)frame.FillRect((int)at.X+x,(int)at.Y+y,1,1,Canvas.Trip(ink));
         }
     }
 }

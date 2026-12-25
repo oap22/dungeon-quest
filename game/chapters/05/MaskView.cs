@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using V=System.Numerics.Vector2;
 
 public partial class Room
@@ -18,12 +19,13 @@ public partial class Room
             // One long arm, with more joints than an arm should have.
             var hand=wall.Body.Enemy;
             var side=new V(-wall.Aim.Y,wall.Aim.X);
+            Godot.Color edge=Canvas.Ink("3a2a40"),light=Canvas.Ink("ece0f0"),dim=Canvas.Ink("9c88a8"),skin=Canvas.Ink("cbb8d4");
             float far=V.Distance(wall.Home,hand);
             for(float i=0;i<far;i+=.5f){
                 var p=wall.Home+wall.Aim*i+side*MathF.Sin(i*.09f)*5;
                 bool joint=(int)i%26<4;
                 int r=joint?4:3;
-                for(int k=-r;k<=r;k++)Ink(p+side*k-new V(0,4),Canvas.Ink(Math.Abs(k)==r?"3a2a40":k<0?"ece0f0":k>1?"9c88a8":"cbb8d4"),1);
+                for(int k=-r;k<=r;k++)Ink(p+side*k-new V(0,4),Math.Abs(k)==r?edge:k<0?light:k>1?dim:skin,1);
             }
         }
     }
@@ -84,11 +86,26 @@ public partial class Room
         if(one is not MaskSewer {Mask:>0} sewer)return;
         float strength=.93f*Math.Min(1,Math.Min(sewer.Mask*2,(MaskSewer.Wears-sewer.Mask)*4));
         int x=(int)visit.Feet.X-cx,y=(int)visit.Feet.Y-cy-22;
-        var dark=Canvas.Ink("0b0710");
-        for(int j=View.Top;j<View.Bottom;j++)for(int i=View.Left;i<View.Right;i++){
-            float a=(i-x+58)/62f,b=(i-x-58)/62f,v=(j-y)/70f;
-            float open=Math.Min(a*a+v*v,b*b+v*v);
-            if(open>1)frame.Tint(i,j,dark,strength*Math.Min(1,(open-1)*4));
+        uint dark=Canvas.Bits("0b0710");
+        // The two holes are the same on every row but for their height.
+        Span<float> across=stackalloc float[View.Width];
+        Span<uint> weights=stackalloc uint[View.Width];
+        for(int i=0;i<View.Width;i++){
+            float a=(i+View.Left-x+58)/62f,b=(i+View.Left-x-58)/62f;
+            across[i]=Math.Min(a*a,b*b);
+        }
+        int wide=Vector<float>.Count;
+        Vector<float> one1=Vector<float>.One,none=Vector<float>.Zero,power=new(strength);
+        for(int j=0;j<View.Height;j++){
+            var row=frame.Pixels.AsSpan(j*View.Width,View.Width);
+            float v=(j+View.Top-y)/70f;
+            var high=new Vector<float>(v*v);
+            for(int i=0;i<View.Width;i+=wide){
+                var open=new Vector<float>(across[i..])+high;
+                var part=Vector.Min(one1,Vector.Max(none,power*Vector.Min(one1,(open-one1)*4f)))*256f;
+                Vector.AsVectorUInt32(Vector.ConvertToInt32(part)).CopyTo(weights[i..]);
+            }
+            Canvas.Mix(row,dark,dark,weights);
         }
     }
 }

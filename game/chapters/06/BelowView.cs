@@ -1,6 +1,8 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using V=System.Numerics.Vector2;
 
 public partial class UnderPuddle:CountryLayer
@@ -35,7 +37,7 @@ public partial class Room
         var town=Willowbrook();
         var lane=Roadside();
         foreach(string key in new[]{"west","east"})lane.BlendRect(art[key],new(Vector2I.Zero,art[key].GetSize()),Vector2I.Zero);
-        for(int y=GlassTop;y<GlassTop+GlassHeight;y++)for(int x=View.Left;x<View.Right;x++){
+        Parallel.For(GlassTop,GlassTop+GlassHeight,y=>{for(int x=View.Left;x<View.Right;x++){
             float grain=Noise(x,y*3,41)*.6f+Noise(x+90,y*4,13)*.4f;
             float r=.018f+grain*.014f,g=.02f+grain*.016f,b=.038f+grain*.03f;
             // The inn and the bridge hang under the lights. The green hangs under the way in.
@@ -47,7 +49,7 @@ public partial class Room
             float haze=show*(.62f+.38f*Noise(x,y,67));
             r+=(light*.13f+under.R*.05f)*haze;g+=(light*.15f+under.G*.06f)*haze;b+=(light*.27f+under.B*.05f)*haze;
             glass.SetPixel(x,y,new Color(r,g,b));
-        }
+        }});
         // Long cracks and seams, far apart.
         for(int k=0;k<9;k++){
             float a=60+k*97%430,c=20+k*173%900,way=k*1.9f;
@@ -70,16 +72,26 @@ public partial class Room
             int x=spots[i].Item1-cx,y=spots[i].Item2-cy;
             on*=.86f+.14f*MathF.Sin(clock*2.3f+i);
             frame.Glow(x,y,26,22,Canvas.Ink("ffa64a"),.42f*on);
-            for(int j=-5;j<=5;j++)for(int k=-3;k<=3;k++)frame.Tint(x+k,y+j,Canvas.Ink(k==0 || j==0?"7a4a20":"ffc566"),(k==0 || j==0?.4f:.62f)*on);
+            uint lead=Canvas.Bits("7a4a20"),pane=Canvas.Bits("ffc566");
+            int thin=Part(.4f*on),full=Part(.62f*on);
+            for(int j=-5;j<=5;j++)for(int k=-3;k<=3;k++)frame.Tint(x+k,y+j,k==0 || j==0?lead:pane,k==0 || j==0?thin:full);
         }
     }
     void Rim(float amount)
     {
+        uint ink=Canvas.Bits("8fa3d6");
+        foreach(var (x,y,strong) in rim)frame.Tint(x-cx,y-cy,ink,Part(amount*strong));
+    }
+    // The edge of the floor stays where it is. Only its strength changes.
+    static readonly (int X,int Y,float Strong)[] rim=Edge();
+    static (int,int,float)[] Edge()
+    {
+        var all=new (int,int,float)[420];
         for(int i=0;i<420;i++){
             float a=i*MathF.Tau/420,sway=Noise(i*3,7,23);
-            int x=240+(int)(MathF.Cos(a)*(Below.FloorX+7))-cx,y=150+(int)(MathF.Sin(a)*(Below.FloorY+6))-cy;
-            frame.Tint(x,y,Canvas.Ink("8fa3d6"),amount*(.12f+.3f*sway));
+            all[i]=(240+(int)(MathF.Cos(a)*(Below.FloorX+7)),150+(int)(MathF.Sin(a)*(Below.FloorY+6)),.12f+.3f*sway);
         }
+        return all;
     }
     // The lights keep their places as the traveller comes nearer. They spread out like things far away do.
     void FarLight(int i,float near,float glow)
@@ -171,25 +183,28 @@ public partial class Room
     /// <summary>Draws a figure that comes out of the floor. Up is 0 to 1.</summary>
     void Rising(Canvas figure,int x,int y,float up,float ghost,bool torn,string rim=null)
     {
-        int sunk=(int)((1-up)*92);
+        int sunk=(int)((1-up)*92),weight=Part(ghost),line=Part(.8f*ghost);
+        uint edge=rim==null?0:Canvas.Bits(rim);
+        static bool Clear(uint p)=>(p>>24)/255f<.3f;
         for(int j=-FigureHeight+15;j<=6;j++){
             int row=j+sunk;
             if(row>5)break;
+            var body=figure.Pixels.AsSpan((j+figure.OffsetY)*FigureWidth,FigureWidth);
             for(int i=-FigureWidth/2;i<FigureWidth/2;i++){
-                if(!figure.Has(i,j))continue;
-                var c=figure.GetPixel(i,j);
-                if(c.A<.3f)continue;
+                uint c=body[i+FigureWidth/2];
+                if(Clear(c))continue;
                 // A half-made shape has holes where the memory stops.
                 if(torn && Noise(i+400,j*2+(int)(underClock*9),9)<.2f+.42f*Math.Clamp((j+46)/50f,0,1))continue;
-                frame.Tint(x+i,y+row,c,ghost);
-                if(rim!=null && (!figure.Has(i-1,j) || figure.GetPixel(i-1,j).A<.3f))frame.Tint(x+i,y+row,Canvas.Ink(rim),.8f*ghost);
+                frame.Tint(x+i,y+row,Canvas.Trip(c),weight);
+                if(rim!=null && (i==-FigureWidth/2 || Clear(body[i-1+FigureWidth/2])))frame.Tint(x+i,y+row,edge,line);
             }
         }
         // The glass under it holds a short, dim copy.
-        for(int j=0;j<34;j+=1)for(int i=-FigureWidth/2;i<FigureWidth/2;i++){
-            if(!figure.Has(i,-j*2-sunk))continue;
-            var c=figure.GetPixel(i,-j*2-sunk);
-            if(c.A>.3f)frame.Tint(x+i,y+5+j,c,.2f*ghost*(1-j/34f));
+        for(int j=0;j<34;j+=1){
+            if(!figure.Has(0,-j*2-sunk))continue;
+            var body=figure.Pixels.AsSpan((-j*2-sunk+figure.OffsetY)*FigureWidth,FigureWidth);
+            int dim=Part(.2f*ghost*(1-j/34f));
+            for(int i=0;i<FigureWidth;i++)if((body[i]>>24)/255f>.3f)frame.Tint(x+i-FigureWidth/2,y+5+j,Canvas.Trip(body[i]),dim);
         }
     }
     void Statue(Below deep,int i)
@@ -237,6 +252,12 @@ public partial class Room
         worn.Slots[Inventory.WeaponSlot]=back>=6?"sword":weapon;
         worn.Slots[Inventory.ShieldSlot]=back>=4 && !Inventory.TwoHanded(worn.Slots[Inventory.WeaponSlot])?"shield":shield;
     }
+    // One pose out of a strip, down to the boots. The strips are too long to copy, and a blow repaints its picture.
+    static uint[] Cell(Image sheet,int pose)
+    {
+        using var part=sheet.GetRegion(new(pose*Outfit.Width,0,Outfit.Width,Outfit.Foot+3));
+        return MemoryMarshal.Cast<byte,uint>(part.GetData()).ToArray();
+    }
     void Likeness(Below deep)
     {
         Wardrobe(deep);
@@ -268,15 +289,18 @@ public partial class Room
         bool face=asleep && deep.Time is >.8f and <3.2f;
         float hurt=deep.You.Flash/.16f;
         frame.Glow(x,y-20,46,44,Canvas.Ink("7f8dff"),.3f*show*(1-sunk));
-        int drop=(int)(sunk*54);
+        int drop=(int)(sunk*54),rimmed=Part(.85f*show);
+        var body=Cell(sheet,pose);
+        uint edge=Canvas.Bits(face?"ffd9a0":"b9c6ff");
         for(int j=0;j<Outfit.Height;j++){
             int row=j+drop;
             if(row>Outfit.Foot+2)break;
             float high=Math.Clamp((Outfit.Foot-j)/44f,0,1);
             int push=(int)MathF.Round(way.X*lean*high);
             for(int i=0;i<Outfit.Width;i++){
-                var c=sheet.GetPixel(pose*Outfit.Width+i,j);
-                if(c.A<.35f)continue;
+                uint p=body[j*Outfit.Width+i];
+                if((p>>24)/255f<.35f)continue;
+                var c=Canvas.Unpack(p);
                 bool skin=c.R>.5f && c.R>c.B*1.25f && c.R>c.G*1.08f && c.G>c.B && j is >Outfit.Top and <Outfit.Top+20 && Math.Abs(i-Outfit.Width/2)<11;
                 Color ink;
                 if(face)ink=c;
@@ -288,7 +312,7 @@ public partial class Room
                 if(hurt>0)ink=ink.Lerp(Canvas.Ink("fff3c8"),.7f*hurt);
                 frame.Tint(x-Outfit.Width/2+i+push,y-Outfit.Foot+row,ink,Math.Min(1,c.A*show));
                 // A cold edge keeps it clear of the dark floor.
-                if(i>0 && sheet.GetPixel(pose*Outfit.Width+i-1,j).A<.35f)frame.Tint(x-Outfit.Width/2+i+push,y-Outfit.Foot+row,Canvas.Ink(face?"ffd9a0":"b9c6ff"),.85f*show);
+                if(i>0 && (body[j*Outfit.Width+i-1]>>24)/255f<.35f)frame.Tint(x-Outfit.Width/2+i+push,y-Outfit.Foot+row,edge,rimmed);
             }
         }
         if(hurt>0)Burst(x,y-18,hurt,false);
@@ -306,7 +330,10 @@ public partial class Room
         if(deep.Blow is not {} b)return;
         if(b.Kind==Blow.Form.Still)return;
         float ripe=b.Hand!=null?b.Hand.Progress:Math.Clamp(b.Time/b.Warn,0,1),after=b.Landed?Math.Clamp(1-(b.Time-Math.Max(b.Warn,b.ended))/Blow.After,0,1):0;
+        float show=Math.Clamp(ripe*5,0,1);
         string low=b.False?"8d93b8":b.Grab?"b98cff":"ffb370",high=b.False?"b9c0e6":b.Grab?"e34dff":"ff5149";
+        uint mark=Canvas.Bits(ripe>.62f && !b.False?high:low);
+        int strong=Part((b.False?.45f:.9f)*show);
         for(int y=52;y<250;y+=6)for(int x=48+(y/6%2)*4;x<436;x+=8){
             var p=new V(x,y);
             if(Below.Round(p)!=p || !b.Covers(p))continue;
@@ -318,9 +345,7 @@ public partial class Room
             }
             // Open fingers leave gaps.
             if(b.False && (x/8+y/6)%3==0)continue;
-            float show=Math.Clamp(ripe*5,0,1);
-            var ink=Canvas.Ink(ripe>.62f && !b.False?high:low);
-            for(int i=0;i<4;i++)for(int j=0;j<2;j++)frame.Tint(u+i,v+j,ink,(b.False?.45f:.9f)*show);
+            frame.Veil(u,v,4,2,mark,strong);
         }
         if(b.Kind==Blow.Form.Disc)Oval2(b.At,b.Radius,ripe,high);
         if(b.Kind==Blow.Form.Ring)Oval2(b.At,b.Radius,ripe,"d6f2ff");
@@ -328,9 +353,11 @@ public partial class Room
     }
     void Oval2(V at,float r,float ripe,string ink)
     {
+        uint line=Canvas.Bits(ink);
+        int weight=Part(.35f+.6f*ripe);
         for(int i=0;i<96;i++){
             float a=i*MathF.Tau/96;
-            frame.Tint((int)(at.X+MathF.Cos(a)*r)-cx,(int)(at.Y+MathF.Sin(a)*r)-cy,Canvas.Ink(ink),.35f+.6f*ripe);
+            frame.Tint((int)(at.X+MathF.Cos(a)*r)-cx,(int)(at.Y+MathF.Sin(a)*r)-cy,line,weight);
         }
     }
     // Two eyes open under the whole floor. They see only what moves.
@@ -339,6 +366,9 @@ public partial class Room
         if(deep.Blow is not {Kind:Blow.Form.Still} b)return;
         float open=b.Time<b.Warn?Math.Clamp((b.Time-.3f)/(b.Warn-.3f),0,1):Math.Clamp((b.Warn+Blow.Watch+Blow.After-b.Time)/.2f,0,1);
         frame.Wash(Canvas.Ink("04040c"),.35f*open);
+        Color gold=Canvas.Ink("d59a34"),brown=Canvas.Ink("5a2f12");
+        uint pupil=Canvas.Bits("050308"),white=Canvas.Bits("3d3a55");
+        int weight=Part(.8f*open);
         foreach(int d in new[]{-1,1}){
             int x=240+d*74-cx,y=150-cy;
             float look=Math.Clamp((visit.Feet.X-240)/186,-1,1)*13,down=Math.Clamp((visit.Feet.Y-150)/96,-1,1)*6;
@@ -346,8 +376,7 @@ public partial class Room
                 float half=52*MathF.Sqrt(Math.Max(0,1-j*j/(625f*open*open+.01f)));
                 for(int i=-(int)half;i<=half;i++){
                     float u=(i-look)/7f,w=(j-down)/21f,iris=(i-look)*(i-look)/420f+(j-down)*(j-down)/420f;
-                    var ink=u*u+w*w<1?Canvas.Ink("050308"):iris<1?Canvas.Ink("d59a34").Lerp(Canvas.Ink("5a2f12"),iris):Canvas.Ink("3d3a55");
-                    frame.Tint(x+i,y+j,ink,.8f*open);
+                    frame.Tint(x+i,y+j,u*u+w*w<1?pupil:iris<1?Canvas.Bits(gold.Lerp(brown,iris)):white,weight);
                 }
             }
         }
@@ -394,9 +423,11 @@ public partial class Room
         likeness.Strip(idle[d],worn,d,false);
         var sheet=strikes?likeness.Strike(idle,jog,d,false,0,.55f):likeness.Strip(idle[d],worn,d,false,deep.Blow!=null?3:0);
         int drop=(int)((1-up)*54);
+        var body=Cell(sheet,0);
         for(int j=0;j<Outfit.Height && j+drop<=Outfit.Foot+2;j++)for(int i=0;i<Outfit.Width;i++){
-            var c=sheet.GetPixel(i,j);
-            if(c.A<.35f || Noise(i+70,j*2,8)<.24f)continue;
+            uint p=body[j*Outfit.Width+i];
+            if((p>>24)/255f<.35f || Noise(i+70,j*2,8)<.24f)continue;
+            var c=Canvas.Unpack(p);
             float light=c.R*.35f+c.G*.5f+c.B*.15f,grain=.8f+.3f*Noise(i*3,j,5);
             frame.Tint(x-Outfit.Width/2+i,y-Outfit.Foot+j+drop,new Color(.1f+light*.62f*grain,.07f+light*.42f*grain,.05f+light*.24f*grain),1);
         }
@@ -421,10 +452,11 @@ public partial class Room
                 for(int j=0;j<22;j++)frame.Tint((int)(from.X+lean.X*.003f*j*j/3)-cx+(int)(2*MathF.Sin(j*.5f+clock*4)),(int)from.Y-cy-14-j,Canvas.Ink("cfd3ea"),.5f*(1-j/22f));
             }
         // Motes hang in the air. In a held breath they stop.
+        uint mote=Canvas.Bits("9fb0e8");
         for(int i=0;i<46;i++){
             float t=(underClock*(.05f+i%5*.012f)+i*.173f)%1;
             int x=View.Left+Hash(i,31)%View.Width,y=View.Bottom-(int)(t*View.Height);
-            frame.Tint(x+(int)(5*MathF.Sin(underClock+i)),y,Canvas.Ink("9fb0e8"),.38f*MathF.Sin(t*MathF.PI));
+            frame.Tint(x+(int)(5*MathF.Sin(underClock+i)),y,mote,Part(.38f*MathF.Sin(t*MathF.PI)));
         }
         HeldBreath(deep);
         FloorSigns(deep);
