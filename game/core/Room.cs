@@ -107,6 +107,7 @@ public partial class Room : SatchelScreen
     }
     public override void _Input(InputEvent e)
     {
+        MenuTouched(e);
         WatchDevice(e);
         var hit=Fresh(e);
         if(practice!=null && PracticeInput(e,hit))return;
@@ -166,13 +167,12 @@ public partial class Room : SatchelScreen
         if(paused){
             AnimateMenu((float)delta);
             waiting=Math.Max(0,waiting-(float)delta);
-            Render();
-            screen.Update(frame.Image);
+            DrawPaused();
             return;
         }
+        ReadPads();
         int Walk(Deed deed)=>Held(deed)?1:0;
         V move=new(Walk(Deed.WalkRight)-Walk(Deed.WalkLeft),Walk(Deed.WalkDown)-Walk(Deed.WalkUp));
-        var pads=Input.GetConnectedJoypads();
         if(move==V.Zero && pads.Count>0) move=new(Input.GetJoyAxis(pads[0],JoyAxis.LeftX),Input.GetJoyAxis(pads[0],JoyAxis.LeftY));
         if(move.Length()<deadZone/100f)move=V.Zero;
         float dt=Math.Min(.05f,(float)delta);
@@ -206,7 +206,6 @@ public partial class Room : SatchelScreen
         visit.Hero.LockOn=lockOn;
         visit.Step(dt,move,talk,select,attack,WantsGuard,aim);
         if(visit.Map is Visit.Place.Riverside or Visit.Place.Mill or Visit.Place.Dark && visit.Hero.Hearts<before){
-            var pads=Input.GetConnectedJoypads();
             if(vibration && pads.Count>0)Input.StartJoyVibration(pads[0],.22f,.35f,.11f);
         }
         var next=visit.FollowMemory(dt);
@@ -274,10 +273,31 @@ public partial class Room : SatchelScreen
     // Interface rows were placed on the old stage. Keep them on the window edge.
     static int Head(int y)=>y+View.Top;
     static int Foot(int y)=>y+View.Bottom-270;
-    void Render()
+    /// <param name="pause">Frames in which nothing could change the world behind an open menu. See PausedView.cs.</param>
+    void Render(int pause=0)
     {
-        BossShown=false;
-        cx=(int)Math.Round(visit.Camera.X); cy=(int)Math.Round(visit.Camera.Y);
+        if(!WorldKept(pause)){
+            BossShown=false;
+            cx=(int)Math.Round(visit.Camera.X); cy=(int)Math.Round(visit.Camera.Y);
+            // The guest room and the dreams cover the whole window.
+            if(!visit.Upstairs && !visit.Dreaming && !visit.WalkingDream)DrawWorld();
+            if(visit.Credits)DrawCredits();
+            if(visit.Upstairs)DrawBedroom();
+            if(visit.Dreaming)DrawDream();
+            if(visit.WalkingDream)DrawWalk();
+            if(visit.Unfolded)DrawParchment();
+            KeepWorld(pause);
+        }
+        if(paused)DrawMenu();
+        else if(!choosing){QuickCross();InteractionPrompt();Dialogue();}
+        if(visit.Darkness>0){
+            frame.Wash(Colors.Black,visit.Darkness);
+        }
+        DrawDayCard();
+        FarewellShade();
+    }
+    void DrawWorld()
+    {
         if(visit.Map==Visit.Place.Mill){
             cx=cy=0;
             (mill??=new Mill(visit,DrawBattle)).Render(frame);
@@ -323,18 +343,6 @@ public partial class Room : SatchelScreen
             Box(View.Left+11,Foot(245),Width(leave)+14,15,"2a1f30");
             Label(leave,View.Left+18,Foot(249),"gold");
         }
-        if(visit.Credits)DrawCredits();
-        if(visit.Upstairs)DrawBedroom();
-        if(visit.Dreaming)DrawDream();
-        if(visit.WalkingDream)DrawWalk();
-        if(visit.Unfolded)DrawParchment();
-        if(paused)DrawMenu();
-        else if(!choosing){QuickCross();InteractionPrompt();Dialogue();}
-        if(visit.Darkness>0){
-            frame.Wash(Colors.Black,visit.Darkness);
-        }
-        DrawDayCard();
-        FarewellShade();
     }
     void Interior()
     {
