@@ -175,7 +175,8 @@ public partial class Room
             // For a moment the wall remembers.
             for(int row=0;row<2;row++)for(int i=0;i<12;i++){float t=gone?MathF.Sin(Math.Clamp((after-1-i*.07f)/1.6f,0,1)*MathF.PI):i is 2 or 9?1-man.T/1.5f:0;if(t>0)frame.Glow(Arena.Left+27+i*41,-30+row*23,24,14,Canvas.Ink("ffe88a"),t*.8f);}
         foreach(var blow in man.Blows)Cutting(blow);
-        for(int g=0;g<2;g++){
+        // A hall that was won before has no guards.
+        for(int g=0;g<man.Guards.Length;g++){
             var guard=man.Guards[g];
             if(guard.Life<=0){
                 // Under the linen there was only sand.
