@@ -34,18 +34,17 @@ public partial class Room
         }
     }
     readonly Dictionary<(string,int,int,int),Canvas[]> pools=new();
-    /// <summary>A pool of light on a painted wall. Six strengths are baked, so a breathing lamp only copies pixels.</summary>
+    /// <summary>A pool of light on a painted wall. Each of six strengths is baked once, so a breathing lamp only copies pixels.</summary>
     void Pool(string room,int x,int y,int rx,int ry,string ink,float amount,float breath)
     {
-        if(!pools.TryGetValue((room,x,y,rx),out var steps)){
-            pools[(room,x,y,rx)]=steps=new Canvas[6];
-            for(int i=0;i<steps.Length;i++){
-                steps[i]=new(rx*2+1,ry*2+1);
-                steps[i].BlitRect(art[room],new(x-rx-View.Left,y-ry-View.Top,rx*2+1,ry*2+1),Vector2I.Zero);
-                steps[i].Glow(rx,ry,rx,ry,Canvas.Ink(ink),amount*(.8f+i*.08f));
-            }
+        if(!pools.TryGetValue((room,x,y,rx),out var steps))pools[(room,x,y,rx)]=steps=new Canvas[6];
+        int strength=Math.Clamp((int)(3+breath*3),0,5);
+        var step=steps[strength];
+        if(step==null){
+            step=steps[strength]=new(rx*2+1,ry*2+1);
+            step.BlitRect(art[room],new(x-rx-View.Left,y-ry-View.Top,rx*2+1,ry*2+1),Vector2I.Zero);
+            step.Glow(rx,ry,rx,ry,Canvas.Ink(ink),amount*(.8f+strength*.08f));
         }
-        var step=steps[Math.Clamp((int)(3+breath*3),0,5)];
         frame.BlitRect(step,new(0,0,step.Width,step.Height),new Vector2I(x-rx,y-ry));
     }
     /// <summary>Drops run down the panes that lie in a part of the stage.</summary>
