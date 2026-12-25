@@ -27,6 +27,20 @@ tools/train_boss.sh auren
 
 The story uses `standard.json`. Without it the boss has a blank net: all its choices look equal, and only its lessons about the player change them.
 
+### The nets of the story
+
+`tools/train_story.sh WORKDIR` trains a small net (`dense`, 24 hidden) for each of the eight bosses, three seeds each, against opponents from ordinary to skilled. It then measures them with learning on, as in the game. The best seed goes to `game/models/<boss>/standard.json` only when all of this is true:
+
+- the boss passes all of his rule checks with it: among others, a careful player beats him with every weapon in four minutes, and standing still is not safe
+- on opponents that did not pick it, it lands more hits a minute than the blank net, by more than three standard errors
+- that gain is also more than the gap between the best and the worst seed
+
+`QUEST_MODELS=FOLDER` writes the winners somewhere else, to look first. Add names to train only some bosses.
+
+These nets do not see the habit profile. Their weights for the habits are 0 (`BossSchool.Blind`), and `BrainChecks` refuses a `standard.json` that breaks this. The lessons still learn the player. The profile was tested with nets that had learned to use it: it helped in the first fight against a boss, and over five fights with learning on it gave nothing.
+
+Before `standard.json` goes into `main`, Owen plays it.
+
 `QUEST_ROUNDS`, `QUEST_PEOPLE`, `QUEST_PASSES`, `QUEST_HIDDEN`, `QUEST_KEEP` and `QUEST_SEED` change the size of a run. `QUEST_BOSS=old-hollow QUEST_CENSUS=1 QUEST_ARENA=300 dotnet run -c Release --project checks` shows how often each choice is made and how much it hurts.
 
 ## Compare designs
@@ -44,11 +58,17 @@ Recurrent, attention and council remember how each attack ended. Recurrent and a
 
 `QUEST_HEAT=3` measures with a heat of .03 in place of the .07 in `FoeMind`.
 
+## Many runs at once
+
+`tools/train_queue.py` is one queue for all training on a machine. `serve` starts the runs, `add OWNER NAME --cores 4 -- COMMAND` puts one in the list, and the top of the file explains the rest. Owners take turns.
+
+`tools/gpu_school.py CHECKS.dll BOSS WORKDIR` trains all designs, seeds and learning rates together on a graphics card. It needs Python with PyTorch and CUDA. C# still does every fight, through `checks/FightJobs.cs`, so there is one copy of the rules. Run it with `--test` first: it gives random nets to both sides and compares every answer. The graphics card only does the learning, so it helps most for attention, recurrent, council and ensemble, and when many nets train together. A build with the corrected `Council.Observe` needs `--council-own`.
+
 ## Practice opponents
 
 Before a long run, compare random choices, the net without memory, and the net with memory. If memory adds nothing, look at the opponents first. An opponent who always reads the ground before it moves has no personal weakness. Half of the opponents in `BossSpar` therefore have a reflex: a short dash to their usual side, before they look. Then they need a new look. This is a guess about people. Only a playtest can confirm it.
 
-Some opponents must stand still, and some of those must strike back. Without them the nets aimed beside everybody, and standing still became safe. The checks for Mudbell and for the pack in the deepwood found that. For the main bosses, one practice player in six stops at some moment and stands still for 20 seconds to 4 minutes. `BossFair.Level` checks every level of every model against a player who always stands still, and against one who moves for four fights and then stops. It takes the blessings off, because The Hush hides a player who stands still on purpose.
+Some opponents must stand still, and some of those must strike back. Without them the nets aimed beside everybody, and standing still became safe. The checks for Mudbell and for the pack in the deepwood found that. For the main bosses, one practice player in six stops at some moment and stands still for 20 seconds to 4 minutes. With `QUEST_SKILL` that becomes rarer: at skill 50 half of them keep moving, and at 100 all of them do. `QUEST_MOVING=1` trains without anybody who stops, whatever the skill. The final table of `tools/train_designs.sh` counts those who keep moving and those who stop apart, because a boss beats those who stop with any net. `BossFair.Level` checks every level of every model against a player who always stands still, and against one who moves for four fights and then stops. It takes the blessings off, because The Hush hides a player who stands still on purpose.
 
 ## Regular enemies and hidden bosses
 
@@ -106,6 +126,10 @@ Rules: `DinnerTrial.cs` in `game/chapters/04/Rules`; the tables, plates and cand
 Rules: `MemoryTrial.cs` in `game/chapters/05/Rules`; the pictures and the blows are in `MemoryRoom.cs`. He chooses six things: his next turn, where he aims (at the feet, or a step to one side), where the chairs fall (round the player, between the two of them, or where the player is going), which younger king strikes first, how long he waits, and how long a blow hangs over ground that is already marked. A hit scores +1, a miss 0. Two of his twelve inputs say whether the player is nearly beaten, and which way that player ran the last times. The younger kings always strike one after the other, at least a second apart. That is a rule, not a choice of the net.
 
 A great blow or a turn of the room costs a picture. When both pictures of a move have burned, he looks at an empty frame and does nothing. He pays for one last blow with the picture of his mother.
+
+## The practice players have the hearts of the game
+
+A practice opponent stands at the door with the hearts that its victories give (`BossFair.Fill`), and its potion heals as much as the real one (`Visit.PotionHearts`). `BrainChecks.SameAsTheGame` compares both with the practice room of the game, for every boss, early and late. Until this was fixed everyone had 4 hearts at most bosses, while the blows already cost what they cost late in the story, and one potion filled all of them. So late bosses won too often. Do not compare a number from before that with one from after it.
 
 ## Check a boss
 

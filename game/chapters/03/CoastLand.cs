@@ -187,9 +187,9 @@ public partial class Room
         if(toll<0 || titleActive)return;
         if(coastBell==null){
             coastBell=new AudioStreamPlayer{Bus="Effects"};AddChild(coastBell);
-            bellSound=OneShot(1.4f,s=>{Ring(s,0,392,.2f,3.4f);Ring(s,0,394.5f,.12f,3);});
+            bellSound=OneShot(1.4f,s=>{Ring(s,0,294,.24f,3.4f);Ring(s,0,296,.14f,3);});
         }
-        coastBell.Stream=bellSound;coastBell.PitchScale=visit.Progress.Area=="quarter"?1:2;
+        coastBell.Stream=bellSound;coastBell.PitchScale=visit.Progress.Area=="quarter"?1:1.5f;
         coastBell.VolumeDb=visit.Progress.Area=="quarter"?-4:-13;coastBell.Play();
     }
     /// <summary>The floor of the cathedral lifts and sinks with the breath below. After the win it lies still.</summary>

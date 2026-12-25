@@ -86,7 +86,7 @@ static class RewardSchool
     {
         const float dt=1f/60;
         var player=new BossSpar(seed,plain,skill);
-        if(moving)player.Halt=float.MaxValue;
+        if(moving)player.KeepMoving();
         bool late=seed%2==1;
         Grudge memory=null;float[] habits=null;
         var tales=new Tale[fights];
@@ -94,7 +94,7 @@ static class RewardSchool
             var tale=tales[n]=new();
             player.Potions=1;
             var v=pupil.Door(late);
-            if(memory!=null){v.Progress.Grudges[pupil.Plan.Name]=memory;v.Progress.Habits=habits;v.Progress.Deaths=n;v.MeetAgain();v.Hero.ChangeHealth(9);}
+            if(memory!=null){v.Progress.Grudges[pupil.Plan.Name]=memory;v.Progress.Habits=habits;v.Progress.Deaths=n;v.MeetAgain();v.Hero.ChangeHealth(v.Hero.MaxHearts);}
             if(v.Challenge?.Peaceful==true)v.Challenge.Begin();
             var fight=v.Boss;
             // The first foe on the list is the boss itself. Its life at the door is a whole life.
@@ -332,13 +332,17 @@ static class RewardSchool
         });
         return rows;
     }
-    /// <summary>Which simulated players stand still at some time: "880000000 300" prints seed, boss fight, small fight at skill 0, small fight at skill 1.
+    /// <summary>Which simulated players stand still at some time: "880000000 300" prints seed, boss fight, small fight at skill 0, small fight at skill 1, boss fight at skill 1, boss fight at skill .5.
     /// A win against somebody who stands still says little, so the tables also count the others alone.</summary>
     internal static void Traits(string text)
     {
+        if(text=="hearts"){
+            foreach(string kind in TimingSchool.Kinds){var v=TimingSchool.Enter(kind,"sword",1).Visit;Console.WriteLine($"{kind}: trains with {v.Hero.MaxHearts}, {string.Join(" ",PracticeRoom.Foes.Where(f=>f.Net?.Name==kind).Select(f=>f.Usual+":"+f.Id))}");}
+            return;
+        }
         var part=text.Split(' ').Select(int.Parse).ToArray();
         for(int seed=part[0];seed<part[0]+part[1];seed++)
-            Console.WriteLine($"{seed},{(new BossSpar(seed).Halt<float.MaxValue?1:0)},{(new Fencer(seed).Stands?1:0)},{(new Fencer(seed,1).Stands?1:0)}");
+            Console.WriteLine($"{seed},{(new BossSpar(seed).Stops?1:0)},{(new Fencer(seed).Stands?1:0)},{(new Fencer(seed,1).Stands?1:0)},{(new BossSpar(seed,false,1).Stops?1:0)},{(new BossSpar(seed,false,.5f).Stops?1:0)}");
     }
     static readonly string[] Marks={"won","lost","hits","seconds","life","quiet","shut","longest"};
     static string Pack(Mind net){var b=new byte[net.Weights.Length*4];Buffer.BlockCopy(net.Weights,0,b,0,b.Length);return Convert.ToBase64String(b);}

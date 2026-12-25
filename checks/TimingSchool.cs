@@ -151,19 +151,28 @@ static class TimingSchool
     internal sealed record Chooser(Poise Poise,Action<int> Shake,Func<bool> Alive,Func<bool> Busy,Func<Vector2> At);
     /// <summary>One fight against one kind, whatever part of the game it comes from.</summary>
     internal sealed record Ring(Visit Visit,Chooser[] Pack,Func<bool> Over,Action<Fencer> Play);
+    /// <summary>How many guardians are beaten where the story first brings this enemy. The practice room of the game starts there too.</summary>
+    static readonly Dictionary<string,int> beaten=Kinds.ToDictionary(k=>k,k=>PracticeRoom.Foes.Where(f=>f.Net?.Name==k).Select(f=>f.Usual).DefaultIfEmpty(0).Min());
+    static int Beaten(string kind)=>beaten[kind];
     internal static Ring Enter(string kind,string weapon,int seed)
     {
         var practice=new PracticeFight(null,false,true);
         if(Boss(kind)){
             var hall=Visit.Trialled(BoutChecks.Rooms.First(r=>r.Name==kind).Area,weapon);
             // The dice of a boss begin with the falls of the traveller.
-            hall.Progress.Deaths=seed;hall.Practice=practice;hall.EnterHall();
+            hall.Progress.Deaths=seed;hall.Practice=practice;
+            // The blows of a hidden boss cost more later in the story, and the player has more hearts then.
+            hall.Progress.Victories=Visit.StoryOrder.Take(Beaten(kind)).ToArray();
+            BossFair.Fill(hall);
+            hall.EnterHall();
             var bout=(Bout)hall.Challenge;
             if(bout is CommanderEirik man){man.Begin();man.Body.Life=man.FullLife/2;}
             return new(hall,new[]{new Chooser(bout.Poise,_=>{},()=>!bout.Beaten,()=>bout.Open || bout.Blows.Exists(b=>!b.Landed),()=>bout.At)},()=>bout.Beaten,
                 p=>p.Step(hall,at=>bout.Threat(at),_=>bout.Open && bout.Hurtable,bout.Refuge,at=>bout.Open && bout.Hurtable?null:bout.Errand(at),true));
         }
         var v=FoeSchool.Rooms[kind](practice);
+        // Small enemies hit as hard as ever, but the player who meets them late has more hearts.
+        v.Hero.MaxHearts=StreetRun.StartHearts+Beaten(kind);
         Chooser One(Foe body,Poise poise,Wit wit)=>new(poise,wit.Shake,()=>body.Life>0,()=>body.Attack>0,()=>body.Enemy);
         Ring Of(IEnumerable<Chooser> pack,Func<Vector2,bool> threat,Func<Foe,bool> open)=>new(v,pack.ToArray(),()=>v.Hero.Fight.Cleared || v.Transitioning,p=>p.Step(v,threat,open,v.Folk==null?null:from=>Free(v,threat,from),around:v.Folk==null && !HordeChecks.Yards.TryGetValue(v,out _)));
         if(HordeChecks.Yards.TryGetValue(v,out var horde))
@@ -200,7 +209,7 @@ static class TimingSchool
             var ring=Enter(kind,player.Weapon,seed%100_000*Fights+fight);
             var v=ring.Visit;
             player.Arm(v);
-            v.Hero.ChangeHealth(9);
+            v.Hero.ChangeHealth(v.Hero.MaxHearts);
             // The enemies keep what they know about this player. Sir Veyron has his own memory.
             habits.CopyTo(v.Progress.Habits,0);habits=v.Progress.Habits;
             own.CopyTo(v.Progress.VeyronKnows,0);own=v.Progress.VeyronKnows;

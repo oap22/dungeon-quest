@@ -16,6 +16,8 @@ sealed class BossSpar
     /// <summary>One in six stops at some moment, and stands still until a later one. Half of those strike what comes close.</summary>
     internal float Halt=float.MaxValue,Go=float.MaxValue;
     internal bool Strikes;
+    /// <summary>One of those who stop. They fall far more often than people who keep moving, so a score counts them apart.</summary>
+    internal bool Stops=>Halt<float.MaxValue;
     /// <summary>How many potions it may still drink in this fight.</summary>
     internal int Potions=int.MaxValue;
     /// <summary>How often it changes its usual side after a hit, because that side did not work.</summary>
@@ -31,7 +33,7 @@ sealed class BossSpar
     float clock,swingAt,leapt;
     Vector2 leap;
     /// <param name="plain">Without reflexes: it always looks first.</param>
-    /// <param name="skill">0 is anyone. Up to 1 it looks sooner, misses less, dashes blindly less often and changes its habits after a hit. It keeps some habits, because people do.</param>
+    /// <param name="skill">0 is anyone. Up to 1 it looks sooner, misses less, dashes blindly less often and changes its habits after a hit. It also stops for long less often, and never at 1. It keeps some habits, because people do.</param>
     internal BossSpar(int seed,bool plain=false,float skill=0)
     {
         random=new(seed);
@@ -52,9 +54,13 @@ sealed class BossSpar
             // It drinks before one blow can end it.
             DrinkAt=MathF.Max(DrinkAt,2*skill);
             Rethinks=.6f*skill;
+            // Nobody good stands still for long. This has its own dice, so those who keep moving are the same players as before.
+            if(new Random(seed^0x7a11).NextDouble()<skill)KeepMoving();
         }
         if(plain)(Reflex,Patience,Back,Halt)=(0,9,9,float.MaxValue);
     }
+    /// <summary>The same player, but it never stops.</summary>
+    internal void KeepMoving()=>Halt=Go=float.MaxValue;
     /// <summary>One frame.</summary>
     internal void Step(Visit v,IBossFight fight)
     {
@@ -66,7 +72,7 @@ sealed class BossSpar
             hearts=v.Hero.Hearts;
         }
         // In training it always has a potion left, so a practice fight shows many attacks.
-        if(v.Hero.Hearts<=DrinkAt && Potions>0){Potions--;v.Hero.ChangeHealth(9);hearts=v.Hero.Hearts;}
+        if(v.Hero.Hearts<=DrinkAt && Potions>0){Potions--;v.Hero.ChangeHealth(Visit.PotionHearts);hearts=v.Hero.Hearts;}
         var feet=v.Hero.Feet;
         var battle=v.Hero.Fight;
         if(clock>=Halt && clock<Go){

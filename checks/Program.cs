@@ -35,6 +35,8 @@ if(Environment.GetEnvironmentVariable("QUEST_REWARDS") is {Length:>0} rewards){R
 if(Environment.GetEnvironmentVariable("QUEST_TRAITS") is {Length:>0} traits){RewardSchool.Traits(traits);return;}
 if(Environment.GetEnvironmentVariable("QUEST_JUDGE") is {Length:>0} nights){RewardSchool.JudgeTiming(nights);return;}
 if(Environment.GetEnvironmentVariable("QUEST_TIMING") is {Length:>0} timing){TimingSchool.Train(timing,Environment.GetEnvironmentVariable("QUEST_OUT") ?? throw new ArgumentException("QUEST_OUT names a folder for the runs"));return;}
+if(Environment.GetEnvironmentVariable("QUEST_STORY") is {Length:>0} story){StorySchool.Publish(story);return;}
+if(Environment.GetEnvironmentVariable("QUEST_JOBS") is {Length:>0} jobs){FightJobs.Run(jobs);return;}
 if(Environment.GetEnvironmentVariable("QUEST_GATHER") is {Length:>0} pool){NetSchool.Pool(pool);return;}
 if(Environment.GetEnvironmentVariable("QUEST_PUBLISH") is {Length:>0} runs){NetSchool.Publish(runs);return;}
 if(Environment.GetEnvironmentVariable("QUEST_DESIGN") is {Length:>0} design){NetSchool.Train(design);return;}
@@ -70,6 +72,7 @@ switch(Environment.GetEnvironmentVariable("QUEST_ONLY")){
     case "paths":PathChecks.Run();return;
     case "focus":FocusChecks.Run();return;
     case "practice":PracticeChecks.Run();return;
+    case "hero":HeroChecks.Run();return;
 }
 if(Environment.GetEnvironmentVariable("QUEST_BELOW")=="yes"){BelowChecks.Run();return;}
 if(Environment.GetEnvironmentVariable("QUEST_PLACES")=="yes"){ExpanseChecks.Run();ReachChecks.Run();SupperChecks.Run();CastleChecks.Run();return;}
@@ -82,7 +85,7 @@ var groups=new Action[]{
     MillRoadChecks.Run,FocusChecks.Run,AldrenChecks.Run,ThirdChecks.Run,HallChecks.Run,BlessingChecks.Run,
     GiftChecks.Run,HollowChecks.Run,VarkunChecks.Run,NerathChecks.Run,AzharChecks.Run,
     YlvaraChecks.Run,CaelanChecks.Run,AurenChecks.Run,BrainChecks.Run,DesignChecks.Run,
-    PracticeChecks.Run,PathChecks.Run,VillageChecks.Run,BelowChecks.Run,CopyChecks.Run,PeaksChecks.Run,
+    PracticeChecks.Run,HeroChecks.Run,PathChecks.Run,VillageChecks.Run,BelowChecks.Run,CopyChecks.Run,PeaksChecks.Run,
     CoastChecks.Run,ExpanseChecks.Run,ReachChecks.Run,SupperChecks.Run,CastleChecks.Run,
     SoundChecks.Run,
 };

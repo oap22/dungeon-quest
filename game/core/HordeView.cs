@@ -64,6 +64,11 @@ public partial class Room
     void HordeGround(Fiend one)
     {
         if(!one.Warning && !one.Striking || one.Cover.Shape==Cover.None)return;
+        if(one.Kind=="Frost Guard"){
+            var ice=Omen.Arc(one.Body.Enemy,one.Aim,one.Cover.Far,one.Cover.Wide,one.Cover.Near);
+            if(one.Striking){FrostBurst(ice,one.Swept);OmenRim(ice,1);}else Foretell(ice,Matter.Frost,one.Ready,one.Follows);
+            return;
+        }
         bool set=one.Ready>=one.Follows || one.Striking;
         var ink=set?hordeSet:hordeWarm;
         float fill=one.Striking?1:one.Ready,far=one.Cover.Far;
