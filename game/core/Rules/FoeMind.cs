@@ -116,11 +116,13 @@ internal sealed class FoeMind
         bool sharp=AllSharp ?? Plan.Sharp;
         float heat=sharp?SharpHeat:Heat;
         var weight=new float[count];
-        float sum=0,best=float.MinValue;
+        float sum=0,best=float.MinValue,worst=float.MaxValue;
         for(int i=0;i<count;i++)if(open[from+i])best=Math.Max(best,weight[i]=guess[from+i]+(sharp?Grudge.Compared(Cell(from+i),from*2,(from+count)*2):Grudge.Shift(Cell(from+i))));
+        for(int i=0;i<count;i++)if(open[from+i])worst=Math.Min(worst,weight[i]);
         bool wild=Curiosity>0 && Roll()<Curiosity;
         for(int i=0;i<count;i++)sum+=weight[i]=!open[from+i]?0:wild?1:MathF.Exp((weight[i]-best)/heat);
-        if(sharp && !wild){
+        // No net says that one answer is worth five blows more than another. A check does, to see one answer for ever.
+        if(sharp && !wild && best-worst<5){
             // Only the answers below the least share are lifted. The others give up a part of theirs for it.
             float high=0;int low=0;
             for(int i=0;i<count;i++)if(open[from+i]){if((weight[i]/=sum)<Least)low++;else high+=weight[i];}
