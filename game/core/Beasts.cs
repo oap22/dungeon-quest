@@ -4,16 +4,25 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using V=System.Numerics.Vector2;
 
-/// <summary>One moment of a creature. Idle frames run 0 to 7, windup 8 to 10, strike 11 and 12.</summary>
-readonly record struct Pose(int Frame,int Rank=0)
+/// <summary>One moment of a creature. Idle frames run 0 to 7, windup 8 to 10, strike 11 and 12, and 13 is on the way back from a strike.</summary>
+/// <param name="Stands">All feet stay on the ground. It only breathes.</param>
+readonly record struct Pose(int Frame,int Rank=0,bool Stands=false)
 {
     public static Pose At(float clock,float wind,float hit,int rank=0)=>new(
         hit>0?hit>.5f?11:12:wind>0?8+Math.Min(2,(int)(wind*3)):(int)(clock*8)&7,rank);
     public float Wind=>Frame is >=8 and <=10?(Frame-7)/3f:0;
-    public float Hit=>Frame==11?1:Frame==12?.6f:0;
+    public float Hit=>Frame==11?1:Frame==12?.6f:Frame==13?.3f:0;
     float Phase=>Frame<8?Frame*MathF.Tau/8:0;
-    public float Step=>MathF.Sin(Phase);
-    public float Lift=>MathF.Cos(Phase);
+    public float Step=>Stands?0:Sway;
+    public float Lift=>Stands?0:MathF.Cos(Phase);
+    /// <summary>For a tail or a branch, which also moves while the feet stand still.</summary>
+    public float Sway=>MathF.Sin(Phase);
+    /// <summary>The same, one frame late, for whatever hangs and follows.</summary>
+    public float Trail=>Frame<8?MathF.Sin(Phase-MathF.Tau/8):0;
+    /// <summary>Like Step but at an even speed, so that a foot on the ground does not slide.</summary>
+    public float Reach=>Stands || Frame>7?0:Frame<3?Frame/2f:Frame<7?2-Frame/2f:-.5f;
+    /// <summary>How high a foot is, from 0 to 1. Direction 1 is the foot that moves forward with Reach, and -1 the other one.</summary>
+    public float Foot(int way)=>Stands || Frame>7?0:Math.Max(0,way*MathF.Cos(Phase));
     public float Breath=>Frame<8?MathF.Sin(Phase)*.8f:0;
 }
 
@@ -98,13 +107,18 @@ public partial class Room
     Image Flash(Image body)=>hurts.TryGetValue(body,out var white)?white:hurts[body]=Struck(body);
     /// <summary>Stand a sculpted frame on the ground.</summary>
     /// <param name="lift">Height above the ground. The shadow stays below and shrinks.</param>
-    void Pedestal(string name,Pose pose,int side,int x,int y,int lift=0,bool hurt=false)
+    /// <param name="sunk">How much of it is still below the ground.</param>
+    void Pedestal(string name,Pose pose,int side,int x,int y,int lift=0,bool hurt=false,int sunk=0)
     {
         var kind=Bestiary.All[name];
         var model=Model(name,pose,side);
         var cell=new Rect2I(0,0,kind.Width,kind.Height);
         var at=new Vector2I(x-kind.Width/2,y-kind.Foot-lift);
         int girth=Math.Max(4,kind.Girth*(70-lift)/70);
+        if(sunk>0){
+            frame.BlendRect(hurt?Flash(model.Body):model.Body,new(0,0,kind.Width,kind.Foot-sunk),at+new Vector2I(0,sunk));
+            return;
+        }
         if(lift>0)frame.Contact(x+lift/5,y,girth,girth/3,.44f-lift*.004f);
         else{
             frame.Cast(model.Body,cell,at,kind.Foot,.34f,.5f);
@@ -112,11 +126,17 @@ public partial class Room
         }
         frame.BlendRect(hurt?Flash(model.Body):model.Body,cell,at);
     }
+    /// <summary>A chapter can bring a pose to life: a step that fits the ground, or a climb out of it.</summary>
+    partial void Alive(string name,Foe foe,ref Pose pose,int side,ref int sunk);
+    /// <summary>What a chapter draws behind and in front of a body, such as things that go around it.</summary>
+    partial void Around(string name,Foe foe,Pose pose,int side,int x,int y,int lift,bool front);
     /// <summary>Draw a foe with its flash, knock, dust and life.</summary>
     void Beast(string name,Foe foe,Pose pose,int side,int lift=0,bool bar=true)
     {
         // Whoever is frozen keeps the pose of that moment.
+        int sunk=0;
         if(foe.Frozen>0 && lastSeen.TryGetValue(foe,out var still) && still.Name==name){pose=still.Pose;side=still.Side;lift=still.Lift;}
+        else Alive(name,foe,ref pose,side,ref sunk);
         lastSeen[foe]=new(name,pose,side,foe.Enemy,lift,Place,clock,-1);
         // Hold contact on the blade, then catch up with the simulation.
         float knock=Math.Clamp((foe.Flash-.04f)/.12f,0,1);
@@ -124,10 +144,12 @@ public partial class Room
         if(foe.Flash>0 && recoil.LengthSquared()<4)recoil=V.Normalize(foe.Enemy-visit.Feet+new V(.01f,0))*3;
         var feet=foe.Enemy-(foe.Flash>0?recoil*knock*knock:V.Zero);
         int x=(int)MathF.Round(feet.X)-cx,y=(int)MathF.Round(feet.Y)-cy;
-        Pedestal(name,pose,side,x,y,lift,foe.Flash>.09f);
-        Rime(foe,Model(name,pose,side).Body,x-Bestiary.All[name].Width/2,y-Bestiary.All[name].Foot-lift);
-        int crown=Model(name,pose,side).Crown+lift;
-        if(pose.Hit>0 && lift==0)Dust(x-side*8,y,(clock*2.6f)%1,side);
+        Around(name,foe,pose,side,x,y,lift,false);
+        Pedestal(name,pose,side,x,y,lift,foe.Flash>.09f,sunk);
+        if(sunk==0)Rime(foe,Model(name,pose,side).Body,x-Bestiary.All[name].Width/2,y-Bestiary.All[name].Foot-lift);
+        Around(name,foe,pose,side,x,y,lift,true);
+        int crown=Model(name,pose,side).Crown+lift-sunk;
+        if(pose.Hit>0 && lift==0 && !pose.Stands)Dust(x-side*8,y,(clock*2.6f)%1,side);
         if(foe.Flash>0){
             if(lift==0)Dust(x,y,1-foe.Flash/.16f,0);
             Burst(x,y-Math.Min(24,crown/2),foe.Flash/.16f,foe.HeavyHit);
