@@ -206,8 +206,10 @@ public sealed partial class Visit
     /// QUEST_BLESSINGS=8 plays with all of them.</summary>
     static readonly int carryLimit=int.TryParse(Environment.GetEnvironmentVariable("QUEST_BLESSINGS"),out int count) && count>0?count:2;
     // A check that asks for another number gets it for its own fights only, because other checks run beside it.
-    static readonly System.Threading.AsyncLocal<int?> carryOther=new();
-    internal static int CarryLimit {get=>carryOther.Value ?? carryLimit;set=>carryOther.Value=value;}
+    // Each thread keeps the number of the check that it works for, because every frame reads it.
+    static readonly System.Threading.AsyncLocal<int?> carryOther=new(change=>carryHere=change.CurrentValue ?? carryLimit);
+    [ThreadStatic] static int? carryHere;
+    internal static int CarryLimit {get=>carryHere ?? carryLimit;set=>carryOther.Value=value;}
 
     /// <summary>Every blessing won so far. A memory knows only those of its own time.</summary>
     internal Blessing[] Earned=>Blessings.Where(b=>Won(b)>=0).ToArray();
