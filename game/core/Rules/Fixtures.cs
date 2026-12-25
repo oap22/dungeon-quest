@@ -29,6 +29,12 @@ public sealed partial class Visit
             d=far<.01f?Vector2.UnitY:d/far;
             return At+d*1.01f*new Vector2(Wide,Deep);
         }
+        /// <summary>Both points lie well past the same side, so the line between them misses the footprint for sure. False says nothing.</summary>
+        internal bool Beside(Vector2 a,Vector2 b,float margin)
+        {
+            float wide=(Wide+margin)*1.01f,deep=(Deep+margin)*1.01f;
+            return a.X-At.X>wide && b.X-At.X>wide || At.X-a.X>wide && At.X-b.X>wide || a.Y-At.Y>deep && b.Y-At.Y>deep || At.Y-a.Y>deep && At.Y-b.Y>deep;
+        }
         /// <summary>Whether the straight line from a to b misses the footprint.</summary>
         internal bool Misses(Vector2 a,Vector2 b,float margin=0)
         {
@@ -196,7 +202,7 @@ public sealed partial class Visit
         // Someone who already touches a side may slide along it.
         bool Free(Vector2 a,Vector2 b,float margin)
         {
-            foreach(ref readonly var s in solids.AsSpan())if(!s.Misses(a,b,s.Holds(a,margin+.5f) || s.Holds(b,margin+.5f)?0:margin))return false;
+            foreach(ref readonly var s in solids.AsSpan())if(!s.Beside(a,b,margin) && !s.Misses(a,b,s.Holds(a,margin+.5f) || s.Holds(b,margin+.5f)?0:margin))return false;
             return true;
         }
         return maze=new Trail(new(Arena.Left,Arena.Top),new(Arena.Right,Arena.Bottom),p=>Array.Exists(solids,s=>s.Holds(p,3)),Free);
