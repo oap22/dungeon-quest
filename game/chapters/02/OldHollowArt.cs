@@ -170,7 +170,7 @@ public partial class Room
         int x=(int)MathF.Round(loop.At.X),y=(int)MathF.Round(loop.At.Y);
         float p=loop.Progress,reach=HollowSeam.Reach;
         if(loop.State==Stitch.Dust){
-            for(int i=0;i<48;i++)if(i%4!=0){float a=i*MathF.Tau/48;Box(x+(int)(reach*MathF.Cos(a)),y+(int)(reach*.6f*MathF.Sin(a)),2,2,Warning(p));}
+            Foretell(Omen.Spot(loop.At,reach,.6f),Matter.Thread,p);
             // The ground swells and grains run off it.
             int rise=(int)(2+6*p);
             for(int j=0;j<=rise;j++){int w=(int)(13*MathF.Sqrt(1-j*j/(float)((rise+1)*(rise+1))));Box(x-w,y+2-j,w*2,1,j==rise?"d8c49a":j>rise/2?"a08662":"745e48");}
@@ -255,8 +255,7 @@ public partial class Room
     void HollowChips(V at,float radius,float progress)
     {
         int x=(int)at.X,y=(int)at.Y;
-        for(int i=0;i<60;i++)if(i%4!=0){float a=i*MathF.Tau/60;Box(x+(int)(radius*MathF.Cos(a)),y+(int)(radius*.6f*MathF.Sin(a)),2,1,Warning(progress));}
-        frame.Contact(x,y,(int)(radius*progress*.9f)+1,(int)(radius*progress*.5f)+1,.35f);
+        Foretell(Omen.Spot(at,radius,.6f),Matter.Thread,progress);
         for(int i=0;i<10;i++){
             float fall=(clock*1.7f+i*.37f)%1;
             int u=x+(int)((i*37%100/50f-1)*radius*.8f),v=y+(i%3-1)*4-(int)((1-fall)*70);

@@ -49,44 +49,16 @@ public partial class Room
         }
         if(folk.Joined)Hands(folk);
     }
-    static readonly uint warmBits=Canvas.Bits(warm),brightBits=Canvas.Bits(bright);
-    void Mark(V p,uint ink,float strength)=>frame.Tint((int)MathF.Round(p.X)-cx,(int)MathF.Round(p.Y)-cy,ink,Canvas.Weight(strength));
     void Mark(V p,Color ink,float strength)=>frame.Tint((int)MathF.Round(p.X)-cx,(int)MathF.Round(p.Y)-cy,ink,strength);
 
-    // The wheat colour fills the ground that the scythe will cross. The gap at the feet stays clear.
+    // Wheat stands up in the ground that the scythe will cross. The gap at the feet stays clear.
     void Cut(Reaper one)
     {
         if(!one.Warning && !one.Striking)return;
-        float head=MathF.Atan2(one.Aim.Y,one.Aim.X),blade=MillFolk.Blade(one);
-        bool set=one.Ready>=.5f || one.Striking;
-        scythe??=Sweep();
-        foreach(var (i,j,angle,edge) in scythe){
-            float turn=MathF.IEEERemainder(angle-head,MathF.Tau)*one.Side;
-            if(Math.Abs(turn)>MillFolk.ScytheHalf)continue;
-            var p=one.Body.Enemy+new V(i,j);
-            if(one.Striking){
-                float behind=blade-turn;
-                if(behind is >=0 and <.9f)Mark(p,brightBits,.75f*(1-behind/.9f));
-                else if(edge)Mark(p,warmBits,.5f);
-                continue;
-            }
-            // It fills from the side where the blade starts.
-            bool filled=(turn+MillFolk.ScytheHalf)/(2*MillFolk.ScytheHalf)<one.Ready;
-            if(edge)Mark(p,set?brightBits:warmBits,set?.95f:.7f);
-            else if(filled)Mark(p,warmBits,(i+j&1)==0?.5f:.2f);
-        }
-    }
-    // Every place the scythe can reach, with its angle from the feet.
-    static (int X,int Y,float Angle,bool Edge)[] scythe;
-    static (int,int,float,bool)[] Sweep()
-    {
-        var all=new System.Collections.Generic.List<(int,int,float,bool)>();
-        for(int j=-(int)MillFolk.ScytheFar;j<=MillFolk.ScytheFar;j++)for(int i=-(int)MillFolk.ScytheFar;i<=MillFolk.ScytheFar;i++){
-            float far=MathF.Sqrt(i*i+j*j);
-            if(far<MillFolk.ScytheNear || far>MillFolk.ScytheFar)continue;
-            all.Add((i,j,MathF.Atan2(j,i),far<MillFolk.ScytheNear+1.5f || far>MillFolk.ScytheFar-1.5f));
-        }
-        return all.ToArray();
+        var mark=Omen.Arc(one.Body.Enemy,one.Aim,MillFolk.ScytheFar,MillFolk.ScytheHalf,MillFolk.ScytheNear);
+        if(one.Striking)WheatCut(mark,one.Swept,one.Side);else WheatFill(mark,one.Ready,one.Side);
+        // The aim is fixed at half of the warning, and then the rim is closed.
+        OmenRim(mark,one.Striking?1:one.Ready/.5f);
     }
 
     // The furrow opens along the line of the charge. Behind the horse, the earth stays turned.
