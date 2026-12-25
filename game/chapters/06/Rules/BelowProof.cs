@@ -44,6 +44,9 @@ internal sealed class BelowProof(Visit visit,Action<Visit,string> capture=null)
     internal int Falls,Hits,Blows;
     internal readonly float[] Lost=new float[Below.Count];
     float before;
+    /// <summary>It only says what it would do in "Asked". Somebody else plays, and drinks.</summary>
+    internal bool Plans {get;init;}
+    internal Pad Asked {get;private set;}
     Blow seen;
     void Need(bool ok,string label)
     {
@@ -67,6 +70,7 @@ internal sealed class BelowProof(Visit visit,Action<Visit,string> capture=null)
     }
     void Step(Vector2 move,bool attack=false,bool guard=false,Vector2 aim=default)
     {
+        if(Plans){Asked=new(move,attack,guard,aim);return;}
         V.Step(Tick,move,false,attack:attack,guard:guard,aim:aim);
         Seconds+=Tick;
         if(V.Deep==null)return;
@@ -81,7 +85,7 @@ internal sealed class BelowProof(Visit visit,Action<Visit,string> capture=null)
         if(deep.Blow!=seen){seen=deep.Blow;if(seen is {False:false})Blows++;}
         var b=deep.Blow;
         if(hero.Hearts<=0){Step(default);return;}
-        if(careful && hero.Hearts<hero.MaxHearts*.4f)V.Drink();
+        if(careful && !Plans && hero.Hearts<hero.MaxHearts*.4f)V.Drink();
         if(deep.Now==Below.Part.Walk){
             var to=Below.Middle-V.Feet;
             Step(to.Length()>30?Vector2.Normalize(to):default);

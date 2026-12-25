@@ -109,9 +109,16 @@ static class NetSchool
     /// <summary>What a foe may use against one opponent, over four fights.</summary>
     internal enum Memory { Random, None, Habits, All }
     /// <summary>Hits per minute over the fights after the first one, and in each fight, with one standard error.</summary>
-    internal sealed record Grade(double Hits,double Error,(double Hits,double Error)[] Each,double Seconds,double Kills)
+    internal sealed record Grade(double Hits,double Error,(double Hits,double Error)[] Each,double Seconds,double Kills,Group Moving,Group Stopping)
     {
+        /// <summary>Those who keep moving and those who stop for long are two groups: a boss beats the second one with any net.</summary>
+        internal string Groups=>$"who keep moving: {Moving}; who stop for long: {Stopping}";
         public override string ToString()=>$"{Hits:F2} +- {Error:F2} hits/min (by fight {string.Join(" ",Each.Select(e=>e.Hits.ToString("F2")))}), {Seconds:F0} s, kills {Kills:P1}";
+    }
+    /// <summary>Some of the opponents: how many, the share of their fights that the boss wins, and its hits a minute in all four fights. Each with one standard error.</summary>
+    internal readonly record struct Group(int People,double Kills,double KillsError,double Hits,double Error)
+    {
+        public override string ToString()=>People==0?"nobody":$"{People} players, wins {Kills:P1} +- {KillsError:P1}, {Hits:F2} +- {Error:F2} hits/min";
     }
     /// <summary>New opponents, four fights each. What it learns goes through the save, so the caps of the game hold.</summary>
     internal static Grade Measure(BossSchool.Pupil pupil,Brain brain,int people,int first,Memory memory,bool plain=false,float skill=0,bool real=false)
@@ -125,8 +132,17 @@ static class NetSchool
             double time=rows.Sum(r=>r.Time),rate=rows.Sum(r=>r.Hits)/time;
             return (rate,Math.Sqrt(rows.Sum(r=>Math.Pow(r.Hits-rate*r.Time,2)))/time);
         }
+        Group Only(bool stops)
+        {
+            var some=all.Where((_,k)=>new BossSpar(first+k,plain,skill).Stops==stops).ToArray();
+            if(some.Length==0)return default;
+            var won=some.Select(b=>b.Average(x=>x.Won?1.0:0)).ToArray();
+            double mean=won.Average(),time=some.Sum(b=>b.Sum(x=>(double)x.Seconds))/60,rate=some.Sum(b=>b.Sum(x=>(double)x.Hits))/time;
+            return new(some.Length,mean,Math.Sqrt(won.Sum(w=>(w-mean)*(w-mean)))/some.Length,
+                rate,Math.Sqrt(some.Sum(b=>Math.Pow(b.Sum(x=>(double)x.Hits)-rate*b.Sum(x=>(double)x.Seconds)/60,2)))/time);
+        }
         var (hits,error)=Rate(1,4);
-        return new(hits,error,Enumerable.Range(0,4).Select(n=>Rate(n,n+1)).ToArray(),all.Average(b=>b.Average(x=>x.Seconds)),all.Average(b=>b.Average(x=>x.Won?1.0:0)));
+        return new(hits,error,Enumerable.Range(0,4).Select(n=>Rate(n,n+1)).ToArray(),all.Average(b=>b.Average(x=>x.Seconds)),all.Average(b=>b.Average(x=>x.Won?1.0:0)),Only(false),Only(true));
     }
     /// <summary>Three fights with each of these opponents, written down.</summary>
     internal static List<Step>[] Gather(BossSchool.Pupil pupil,Func<Brain> make,int first,int people,float curiosity)
@@ -304,6 +320,8 @@ static class NetSchool
             var any=Measure(pupil,brain,people,950_000_000,memory,false,0,true);
             var skilled=Measure(pupil,brain,people,950_000_000,memory,false,1,true);
             Console.WriteLine($"    one potion: wins {any.Kills:P1}, against skilled ones {skilled.Kills:P1}");
+            Console.WriteLine($"        anyone, {any.Groups}");
+            Console.WriteLine($"        skilled, {skilled.Groups}");
         }
         Console.WriteLine("  random choices");More(blank,Memory.Random);
         Console.WriteLine("  blank net");More(blank,Memory.All);

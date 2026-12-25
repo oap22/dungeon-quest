@@ -22,8 +22,26 @@ static class BrainChecks
             ["Inputs"]=blank.Inputs,["Outputs"]=blank.Outputs,["Shape"]=new JsonObject{["Hidden"]=blank.Hidden},
             ["Levels"]=new JsonArray(Level("Strong",12,strong),Level("Weak",8,blank))};
     }
+    /// <summary>A practice opponent has the hearts, the blows and the potion of a player at the same point of the story. PracticeRoom.Start is the game's own way to that door.</summary>
+    static void SameAsTheGame()
+    {
+        foreach(var (key,pupil) in BossSchool.Pupils)foreach(bool late in new[]{false,true}){
+            var v=pupil.Door(late);
+            var foe=Array.Find(PracticeRoom.Foes,f=>f.Group==PracticeRoom.Guardians && f.Name==pupil.Plan.Name) ?? throw new Exception(pupil.Plan.Name+" is not in the practice room");
+            var real=PracticeRoom.Start(PracticeRoom.Against(new(),foe) with {Beaten=v.Progress.Victories.Length,Potions=1});
+            Require(v.Hero.MaxHearts==real.Hero.MaxHearts && v.Hero.Hearts==v.Hero.MaxHearts && v.Rank==real.Rank,
+                $"{key}, late {late}: practice has {v.Hero.Hearts} of {v.Hero.MaxHearts} hearts and rank {v.Rank}, the game has {real.Hero.MaxHearts} hearts and rank {real.Rank}");
+            // One potion here, and one that the player of the game drinks.
+            foreach(var one in new[]{v,real})one.Hero.ChangeHealth(1-one.Hero.Hearts);
+            real.Drink();
+            var player=new BossSpar(1){DrinkAt=1,Potions=1};
+            player.Step(v,v.Boss);
+            Require(real.Hero.Hearts>1 && v.Hero.Hearts==real.Hero.Hearts && player.Potions==0,$"{key}, late {late}: a potion gives {v.Hero.Hearts-1} hearts in practice and {real.Hero.Hearts-1} in the game");
+        }
+    }
     internal static void Run()
     {
+        SameAsTheGame();
         var file=BrainFile.Read(Sample().ToJsonString());
         Require(file.Levels.Select(l=>l.Name).SequenceEqual(new[]{"Weak","Strong"}),"levels go from weak to strong");
         var seen=Enumerable.Range(0,file.Inputs).Select(i=>MathF.Sin(i)).ToArray();
