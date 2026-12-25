@@ -9,7 +9,7 @@ using System.Runtime.CompilerServices;
 public partial class UnderPuddle:CountryLayer
 {
     // No road leads here. The last chapter has one floor, and Room draws it.
-    internal override Image Terrain(Visit visit,Image tree,Image meadow)=>tree;
+    internal override Func<LandFacts,Image,Terrain> Painter=>null;
 }
 
 // Under the puddle: dry black glass, seven lights, and a dark village that hangs upside down below the floor.

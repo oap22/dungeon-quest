@@ -301,7 +301,7 @@ public partial class Room
         }
     }
     const float Each=.85f;
-    bool AllDark=>visit.CandlesOut && visit.Current.Chapter==4 && (candleClock<0 || candleClock>=4*Each);
+    bool AllDark(string area)=>visit.CandlesOut && Visit.Country(area).Chapter==4 && (candleClock<0 || candleClock>=4*Each);
     /// <summary>How many of the four lights still burn. When Caelan falls they go out one after another, and then the dark breathes in.</summary>
     int Sconce()
     {

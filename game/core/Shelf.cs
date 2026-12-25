@@ -95,6 +95,57 @@ static class Warmth
         return type==typeof(Canvas) || type==typeof(Outfit)?0:type==typeof(Room)?1:2;
     }
 }
+/// <summary>A few large pictures of one kind. Each is painted from a few facts of the story, and the oldest makes room for a new one.</summary>
+/// <param name="room">How many stay. More than the ones that somebody can walk to next only fill the memory.</param>
+/// <param name="paint">Only looks at the facts, because another thread may run it.</param>
+/// <param name="drop">Gives the memory of a finished picture back, if the collector does not do that alone.</param>
+internal sealed class Several<TFacts,TMade>(int room,Func<TFacts,TMade> paint,Action<TMade> drop=null) where TFacts:struct,IEquatable<TFacts>
+{
+    // The last one is the newest.
+    readonly List<(TFacts Facts,Lazy<TMade> Made)> kept=new();
+    int Find(TFacts facts)
+    {
+        for(int i=kept.Count-1;i>=0;i--)if(kept[i].Facts.Equals(facts))return i;
+        return -1;
+    }
+    /// <summary>Paint it on another thread, unless it is here already.</summary>
+    public void Promise(TFacts now,Shelf shelf)
+    {
+        if(Find(now)>=0)return;
+        var work=Begin(now);
+        shelf.Soon(()=>_=work.Value);
+    }
+    /// <summary>The picture for these facts, for this frame. Waits for the other thread, or paints it here if nobody started.</summary>
+    public TMade For(TFacts now)
+    {
+        int at=Find(now);
+        if(at<0)return Begin(now).Value;
+        var one=kept[at];
+        // The one in use stays the newest, so a promise never throws it away.
+        if(at<kept.Count-1){kept.RemoveAt(at);kept.Add(one);}
+        return one.Made.Value;
+    }
+    public bool Shows(TFacts now)=>Find(now) is >=0 and var at && kept[at].Made.IsValueCreated;
+    /// <summary>Paint something more on another thread, from a picture that was promised before.</summary>
+    public void After(TFacts now,Action<TMade> then,Shelf shelf)
+    {
+        int at=Find(now);
+        if(at<0)return;
+        var made=kept[at].Made;
+        shelf.Soon(()=>then(made.Value));
+    }
+    Lazy<TMade> Begin(TFacts now)
+    {
+        if(kept.Count==room){
+            // Work that another thread still does is left to the collector.
+            if(kept[0].Made.IsValueCreated)drop?.Invoke(kept[0].Made.Value);
+            kept.RemoveAt(0);
+        }
+        Lazy<TMade> made=new(()=>paint(now));
+        kept.Add((now,made));
+        return made;
+    }
+}
 /// <summary>One large picture that is painted from a few facts of the story. Another thread can paint it before somebody walks in.</summary>
 internal sealed class Early<TFacts,TMade>(Func<TFacts,TMade> paint) where TFacts:struct,IEquatable<TFacts>
 {

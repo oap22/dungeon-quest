@@ -145,7 +145,7 @@ internal sealed partial class RiverPaint
 
 public partial class Room
 {
-    partial void PaintFourthHall(RiverPaint paint)
+    static partial void PaintFourthHall(RiverPaint paint,HallLook visit)
     {
         if(visit.Temple.Door=="gardens" && visit.Chamber.Guardian=="Caelan")paint.DinnerHall();
     }

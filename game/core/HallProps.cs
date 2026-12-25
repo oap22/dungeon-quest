@@ -112,10 +112,10 @@ internal sealed partial class RiverPaint
         }
     }
 
-    internal RiverPaint Secret(Visit visit)
+    internal RiverPaint Secret(HallLook visit)
     {
         string door=visit.Temple.Door;
-        bool last=visit.Chamber.Gear!="",calm=visit.Hero.Fight.Cleared;
+        bool last=visit.Chamber.Gear!="",calm=visit.Cleared;
         var s=HallStone.For(door);
         switch(door){
             case "burrow":

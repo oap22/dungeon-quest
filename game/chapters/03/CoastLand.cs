@@ -216,7 +216,7 @@ public partial class Room
     void SeaInStreet()
     {
         int front=(int)visit.WaveFront;
-        if(front<=0 || ((FracturedLands)section).Risen is not {} sea)return;
+        if(front<=0 || ground.Risen is not {} sea)return;
         int shown=Math.Min(front-cy,View.Bottom);
         if(shown>View.Top)frame.BlitRect(sea,new(cx+View.Left,cy+View.Top,View.Width,shown-View.Top),new(View.Left,View.Top));
         for(int i=0;i<60;i++){

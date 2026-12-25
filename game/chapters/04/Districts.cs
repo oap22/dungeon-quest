@@ -5,19 +5,20 @@ using System.Runtime.CompilerServices;
 internal partial class Stonework
 {
     Image tree;
-    internal static Image City(Visit visit,Image tree)
+    internal static Image City(LandFacts facts,Image tree)
     {
-        var area=visit.Progress.Area;
-        var s=new Stonework(new(820,520),visit.Current.Name.Length*139,visit.Progress.Blessed){tree=tree,dark=visit.CandlesOut && visit.Current.Chapter==4};
-        s.Roads(visit.Current,area);
+        var area=facts.Area;
+        var here=Visit.Country(area);
+        var s=new Stonework(new(820,520),here.Name.Length*139,facts.Blessed){tree=tree,dark=facts.Dark && here.Chapter==4};
+        s.Roads(here,area);
         s.District(area);
-        if(visit.Current.East=="keep")s.CastleGate(visit.Progress.CastleOpen);
+        if(here.East=="keep")s.CastleGate(facts.CastleOpen);
         return s.Sunrise();
     }
     // The first clear morning warms every stone.
     Image Sunrise()
     {
-        if(!dawn)return c.Image;
+        if(!dawn)return c.Finished();
         // Each byte of a colour always turns into the same byte.
         var warm=new uint[768];
         for(int i=0;i<256;i++){
@@ -26,7 +27,7 @@ internal partial class Stonework
             warm[i]=p&0xff;warm[256+i]=p&0xff00;warm[512+i]=p&0xff0000;
         }
         foreach(ref uint p in c.Pixels.AsSpan())p=warm[p&255]|warm[256+(p>>8&255)]|warm[512+(p>>16&255)]|0xff000000;
-        return c.Image;
+        return c.Finished();
     }
     internal static bool Roofed(string area)=>area is "library" or "sewers" or "keep";
 

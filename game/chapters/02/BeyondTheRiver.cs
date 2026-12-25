@@ -6,12 +6,12 @@ using System.Threading.Tasks;
 
 public partial class BeyondTheRiver : CountryLayer
 {
-    internal override Image Terrain(Visit visit,Image tree,Image meadow)
-    {
+    internal override Func<LandFacts,Image,Terrain> Painter=>(facts,_)=>{
+        var here=Visit.Country(facts.Area);
         int seed=0;
-        foreach(char c in visit.Current.Name)seed=unchecked(seed*31+c);
-        return new RiverPaint(Visit.District.Width,Visit.District.Height,seed).Landscape(visit);
-    }
+        foreach(char c in here.Name)seed=unchecked(seed*31+c);
+        return new(new RiverPaint(Visit.District.Width,Visit.District.Height,seed).Landscape(facts,here));
+    };
 }
 
 internal sealed partial class RiverPaint
@@ -43,12 +43,11 @@ internal sealed partial class RiverPaint
     }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    void Survey(Visit visit)
+    void Survey(Visit.District here)
     {
         edge=new float[pixels.Length];solid=new bool[pixels.Length];
         var open=new bool[pixels.Length];
         // Roads run on past the map border.
-        var here=visit.Current;
         Parallel.For(0,height,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=0;x<width;x++)
             open[y*width+x]=here.Road(new(Math.Clamp(x,8,width-8),Math.Clamp(y,8,height-8)));});
         // One side writes the ground inside the roads and the other the ground outside.
@@ -170,15 +169,15 @@ internal sealed partial class RiverPaint
         return mask;
     }
 
-    internal Image Landscape(Visit visit)
+    internal Image Landscape(LandFacts facts,Visit.District here)
     {
-        string area=visit.Progress.Area;
-        bool rock=area is "pass" or "ironhaven" or "mines" or "crucible",town=visit.Current.Settlement;
+        string area=facts.Area;
+        bool rock=area is "pass" or "ironhaven" or "mines" or "crucible",town=here.Settlement;
         bool paved=town || area is "grove" or "mines" or "thorncourt",mixed=area=="crossroads";
-        dawn=visit.Progress.Blessed;
-        relieved=dawn || Array.Exists(visit.Progress.Victories,v=>v==(rock?"Varkun":"Sylvaran"));
-        blight=!dawn && visit.Progress.Victories.Length>=2;
-        Survey(visit);
+        dawn=facts.Blessed;
+        relieved=dawn || (rock?facts.Varkun:facts.Sylvaran);
+        blight=!dawn && facts.Two;
+        Survey(here);
         int grass=dawn?0x587a42:relieved?0x4a6b44:blight?0x3f5546:0x46624a,scree=dawn?0x6e6466:0x574f5b;
         int earth=mixed?0x7f6a52:rock?0x6b5d60:area=="deepwood"?0x5d5344:0x6c5d4a;
         var stones=new bool[pixels.Length];
@@ -221,7 +220,7 @@ internal sealed partial class RiverPaint
         }
         Landmarks(area);
         if(area is "pass" or "ironhaven" or "mines")PeaksMarks(area);
-        if(visit.ClosedPass)Rockslide();
+        if(facts.Shut)Rockslide();
         if(blight)Wash(400,230,610,420,0x4e204e,.12);
         return BakeOnce();
     }

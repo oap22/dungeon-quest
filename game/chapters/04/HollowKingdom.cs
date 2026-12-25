@@ -3,11 +3,12 @@ using System;
 
 public partial class HollowKingdom:CountryLayer
 {
-    internal override Image Terrain(Visit visit,Image tree,Image meadow)=>Stonework.City(visit,tree);
+    internal override Func<LandFacts,Image,Terrain> Painter=>(facts,tree)=>new(Stonework.City(facts,tree));
 }
 
 public partial class Room
 {
+    partial void FourthFacts(ref LandFacts facts)=>facts=facts with {Dark=visit.CandlesOut};
     partial void Roofed(ref bool roofed)=>roofed=visit.Map==Visit.Place.Country && Stonework.Roofed(visit.Progress.Area);
     partial void FourthDetails()
     {

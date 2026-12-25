@@ -3,9 +3,39 @@ using System;
 using System.Runtime.CompilerServices;
 using V=System.Numerics.Vector2;
 
+/// <summary>Everything that the walls and the floor of a hall depend on. The masks go north, south, west, east.</summary>
+/// <param name="Taken">The find of this hall is in the pack.</param>
+/// <param name="Cut">One bit for each fitting that has burned away.</param>
+readonly record struct HallFacts(string Area,int Open,int Hidden,bool Taken,bool West,bool East,bool Cleared,bool Blessed,bool Furnished,bool Secret,ulong Cut);
+/// <summary>A hall as its painters see it. It never changes, so another thread can paint from it.</summary>
+internal sealed class HallLook(HallFacts facts)
+{
+    internal readonly string Area=facts.Area;
+    internal readonly Visit.Hall Chamber=Visit.Indoor(facts.Area).Hall;
+    internal readonly Visit.Site Temple=Visit.Indoor(facts.Area).Site;
+    internal readonly Visit.District Current=Visit.Country(facts.Area);
+    internal readonly bool Blessed=facts.Blessed,Cleared=facts.Cleared,Furnished=facts.Furnished;
+    int Way(string id)=>id==Current.North?1:id==Current.South?2:id==Current.West?4:id==Current.East?8:0;
+    internal bool PassageOpen(string id)=>(facts.Open&Way(id))!=0;
+    internal bool Hidden(string id)=>(facts.Hidden&Way(id))!=0;
+    internal bool Marked(string id)=>Visit.Marked(id);
+    internal bool Has(string item)=>item==Chamber.Object?facts.Taken:item switch{"West brazier"=>facts.West,"East brazier"=>facts.East,_=>throw new ArgumentException(item)};
+    internal System.Collections.Generic.IEnumerable<Visit.Fitting> Fittings
+    {
+        get {
+            if(Visit.Layouts.TryGetValue(Area,out var all))
+                for(int i=0;i<all.Length;i++)if((facts.Cut>>i&1)==0)yield return all[i];
+        }
+    }
+}
+
 public partial class Room
 {
-    partial void PaintHall(RiverPaint paint);
+    static partial void PaintHall(RiverPaint paint,HallLook visit);
+    // Bakes of the other chapters for a hall that somebody is about to enter.
+    partial void ThirdAhead(string area);
+    partial void FourthAhead(string area);
+    partial void IceAhead(string area);
     partial void RiverDetails();
     partial void ThirdDetails();
     partial void WealdShot(Bolt shot,ref bool drawn);
@@ -14,27 +44,60 @@ public partial class Room
     partial void SecretDetails();
     // The painted hall, and the same hall with its light on it. The second one is what the player sees.
     Canvas hallShell,hallLit;
-    (string Area,int Doors,bool Claimed,bool Cleared,bool Blessed,int Burnt) hallState;
-    Canvas hallLight;
-    string lightSource;
+    Several<HallFacts,(Canvas Shell,Canvas Lit)> hallBaked;
+    HallFacts HallNow()
+    {
+        var hall=visit.Chamber;
+        var here=visit.Current;
+        bool Open(string id)=>id!="" && visit.PassageOpen(id);
+        int open=(Open(here.North)?1:0)|(Open(here.South)?2:0)|(Open(here.West)?4:0)|(Open(here.East)?8:0);
+        int hidden=(visit.Hidden(here.North)?1:0)|(visit.Hidden(here.South)?2:0)|(visit.Hidden(here.West)?4:0)|(visit.Hidden(here.East)?8:0);
+        return new(visit.Progress.Area,open,hidden,visit.Has(hall.Object),visit.Has("West brazier"),visit.Has("East brazier"),
+            visit.Hero.Fight.Cleared,visit.Progress.Blessed,visit.Furnished,visit.Challenge is SecretTrial,visit.BurnedAway);
+    }
+    static (Canvas,Canvas) BakeHall(HallFacts facts)
+    {
+        var look=new HallLook(facts);
+        var hall=look.Chamber;
+        var paint=new RiverPaint(View.Width,View.Height,107+hall.X*37+hall.Y*179,-View.Left,-View.Top).Shell(look);
+        if(facts.Secret)paint.Secret(look);
+        PaintHall(paint,look);
+        Canvas shell=new(),lit=new();
+        paint.Finish(shell);
+        lit.Blit(shell);lit.Blend(Shaft(look.Temple.Door));
+        return (shell,lit);
+    }
+    /// <summary>A picture of a hall. While the fade hides everything, another thread paints it, and the old one stays in its place.</summary>
+    TMade Veiled<TFacts,TMade>(Several<TFacts,TMade> halls,TFacts now,TMade old) where TFacts:struct,IEquatable<TFacts>
+    {
+        if(!art.Eager || visit.Darkness<1 || halls.Shows(now))return halls.For(now);
+        halls.Promise(now,art);
+        return old;
+    }
+    /// <summary>What stands in for the first hall. It is solid, or the black of the fade would let something through.</summary>
+    static Canvas Night()
+    {
+        var night=new Canvas();
+        Array.Fill(night.Pixels,0xff000000u);
+        return night;
+    }
+    static Tuple<string,Canvas> lastShaft;
     void LightMasonry()
     {
-        frame.Blend(Shaft());
+        frame.Blend(Shaft(visit.Temple.Door));
         Motes();
     }
     /// <summary>One shaft falls from the upper left in three flat steps.</summary>
-    Canvas Shaft()
+    static Canvas Shaft(string door)
     {
-        string door=visit.Temple.Door;
-        if(lightSource==door)return hallLight;
-        lightSource=door;
-        hallLight??=new();
+        // Two threads may both paint it. Then one of the two stays.
+        if(lastShaft is {} known && known.Item1==door)return known.Item2;
+        var light=new Canvas();
         var tint=new Color((uint)HallStone.For(door).Light<<8);
         // The strength is always one of a few steps.
         var inks=new uint[7];
         for(int i=0;i<inks.Length;i++)inks[i]=Canvas.Bits(new Color(tint,.15f*Math.Min(1,i/5f)));
-        var pixels=hallLight.Pixels;
-        Array.Clear(pixels);
+        var pixels=light.Pixels;
         System.Threading.Tasks.Parallel.For(View.Top,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
             // Outside the beam there is nothing to lay.
             int from=Math.Max(View.Left,(int)(y*.55f+38)),to=Math.Min(View.Right,(int)(y*.55f+134));
@@ -44,7 +107,8 @@ public partial class Room
                 if(step>0)pixels[(y-View.Top)*View.Width+x-View.Left]=inks[step];
             }
         });
-        return hallLight;
+        lastShaft=new(door,light);
+        return light;
     }
     void Motes()
     {
@@ -57,19 +121,7 @@ public partial class Room
     void DrawHall()
     {
         var hall=visit.Chamber;
-        int doors=0;
-        foreach(string id in new[]{visit.Current.North,visit.Current.South,visit.Current.West,visit.Current.East})
-            doors=doors*2+(id!="" && visit.PassageOpen(id)?1:0);
-        var state=(visit.Progress.Area,doors,visit.Has(hall.Object),visit.Hero.Fight.Cleared,visit.Progress.Blessed,visit.Burnt+visit.Progress.Opened.Count*16);
-        if(hallState!=state){
-            var paint=new RiverPaint(View.Width,View.Height,107+hall.X*37+hall.Y*179,-View.Left,-View.Top).Shell(visit);
-            if(visit.Challenge is SecretTrial)paint.Secret(visit);
-            PaintHall(paint);
-            paint.Finish(hallShell??=new());
-            hallLit??=new();
-            hallLit.Blit(hallShell);hallLit.Blend(Shaft());
-            hallState=state;
-        }
+        (hallShell,hallLit)=Veiled(hallBaked??=new(2,BakeHall),HallNow(),(hallShell??Night(),hallLit??Night()));
         frame.Blit(hallLit);
         Motes();
         DrawSpoils();

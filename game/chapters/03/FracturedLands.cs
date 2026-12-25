@@ -8,27 +8,20 @@ using System.Runtime.InteropServices;
 
 public partial class FracturedLands : BeyondTheRiver
 {
-    /// <summary>Open water where the sea may sparkle. Empty inland.</summary>
-    internal Vector2I[] Glints=Array.Empty<Vector2I>();
-    /// <summary>The Flooded Quarter with the sea in its street.</summary>
-    internal Image Risen;
-    internal bool[] Ice;
-    internal override Image Terrain(Visit visit,Image tree,Image meadow)
+    internal override Func<LandFacts,Image,Terrain> Painter=>Paint;
+    static Terrain Paint(LandFacts facts,Image tree)
     {
         // Everything that a land is made of. Its district never changes in anything that shows.
-        var (area,away,open)=(visit.Progress.Area,!visit.SeaStill,visit.DoorOpen);
+        var (area,away,open)=(facts.Area,!facts.Still,facts.Open);
         string kept=Room.SharedFile($"land-{area}-{away}-{open}");
         if(kept!=null && File.Exists(kept))return Take(kept);
-        var land=new ThirdLandscape(area,visit.Current,away,open);
-        var image=land.Paint();
-        Glints=land.Glints.ToArray();
-        Ice=land.Ice;
-        Risen?.Dispose();Risen=land.Risen;
-        if(kept!=null)Keep(kept,image);
-        return image;
+        var painter=new ThirdLandscape(area,Visit.Country(area),away,open);
+        var land=new Terrain(painter.Paint()){Glints=painter.Glints.ToArray(),Ice=painter.Ice,Risen=painter.Risen};
+        if(kept!=null)Keep(kept,land);
+        return land;
     }
     // The six orders of a shared story proof visit the same lands again and again, so the first one paints a land for all of them.
-    void Keep(string path,Image image)
+    static void Keep(string path,Terrain land)
     {
         // Another process may look for the file now, so it gets its name when it is whole.
         string part=path+"-"+System.Environment.ProcessId;
@@ -39,13 +32,13 @@ public partial class FracturedLands : BeyondTheRiver
                 file.Write(MemoryMarshal.AsBytes(new ReadOnlySpan<int>(in count)));
                 file.Write(MemoryMarshal.AsBytes<T>(all));
             }
-            Add(Canvas.Read(image).Pixels);
-            Add(Risen==null?null:Canvas.Read(Risen).Pixels);
-            Add(Glints);Add(Ice);
+            Add(Canvas.Read(land.Picture).Pixels);
+            Add(land.Risen==null?null:Canvas.Read(land.Risen).Pixels);
+            Add(land.Glints);Add(land.Ice);
         }
         File.Move(part,path,true);
     }
-    Image Take(string path)
+    static Terrain Take(string path)
     {
         using var file=File.OpenRead(path);
         T[] Next<T>() where T:unmanaged
@@ -58,11 +51,13 @@ public partial class FracturedLands : BeyondTheRiver
             return all;
         }
         static Image Picture(uint[] pixels)=>pixels==null?null:Canvas.Made(new(pixels,Visit.District.Width,Visit.District.Height));
-        var image=Picture(Next<uint>());
-        Risen?.Dispose();Risen=Picture(Next<uint>());
-        Glints=Next<Vector2I>();Ice=Next<bool>();
-        return image;
+        return new(Picture(Next<uint>())){Risen=Picture(Next<uint>()),Glints=Next<Vector2I>(),Ice=Next<bool>()};
     }
+}
+
+public partial class Room
+{
+    partial void ThirdFacts(ref LandFacts facts)=>facts=facts with {Still=visit.SeaStill,Open=visit.DoorOpen};
 }
 
 // Static pixels are baked on district entry. The district owns the entire walk mask.
