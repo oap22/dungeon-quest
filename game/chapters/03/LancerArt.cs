@@ -310,7 +310,7 @@ public partial class Room
         }
     }
     /// <summary>The fog moves in front of the deep. Now and then it is open for a moment, and something looks in.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void DeepFog(float open)
     {
         // A picture starts with the eye where it should be. In play it opens slowly.

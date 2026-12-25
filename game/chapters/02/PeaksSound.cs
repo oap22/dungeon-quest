@@ -7,7 +7,7 @@ public partial class Room
     AudioStreamPlayer beatVoice,pickVoice;
     AudioStreamWav beatSound,lonePick,crewPicks,hammerSound;
     long lastBeat=-1;
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     static AudioStreamWav OneShot(float seconds,Action<float[]> fill)
     {
         var samples=new float[(int)(SoundRate*seconds)];
@@ -29,7 +29,7 @@ public partial class Room
         }
     }
     /// <summary>A pick on rock, heard through a wall. Dull and short, with no ring.</summary>
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     static void Tap(float[] samples,float at,float pitch,float gain)
     {
         int from=(int)(at*SoundRate);
@@ -41,7 +41,7 @@ public partial class Room
             samples[from+i]+=gain*MathF.Min(1,t*250)*(MathF.Exp(-t*42)*MathF.Sin(t*pitch*MathF.Tau)+2.2f*MathF.Exp(-t*60)*low);
         }
     }
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     static void Thump(float[] samples,float at,float gain)
     {
         int from=(int)(at*SoundRate);

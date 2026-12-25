@@ -124,7 +124,7 @@ public partial class Room
 
     static string Edge(Danger blow)=>blow.Progress>.76f && (int)(blow.Left*24)%2==0?"fff6d0":"ffb754";
     /// <summary>Colour the exact ground of a blow. The fill grows until it lands.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void MarkGround(Danger blow,string ink="ffa53c",int roof=Arena.Top-2)
     {
         if(blow.Landed)return;
@@ -149,7 +149,7 @@ public partial class Room
     readonly Ground[] grounds=new Ground[24];
     long groundTurn;
     bool[] groundHeld=System.Array.Empty<bool>();
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     Ground GroundOf(Danger blow,int roof)
     {
         var shape=(blow.Shape,blow.At,blow.To,blow.Size,blow.Hollow,blow.Angle,blow.Half,roof);
@@ -197,7 +197,7 @@ public partial class Room
         return old;
     }
     /// <summary>Which pixels of a row a blow covers. Strips settle all that is clear, and the rule itself settles the pixels near an edge.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void HeldRow(Danger blow,int from,int y,Span<bool> held)
     {
         // Far more than the sums below can be wrong.
@@ -245,7 +245,7 @@ public partial class Room
             Lay(link,foot,(int)MathF.Round(p.X),(int)MathF.Round(p.Y));
         }
     }
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Lay((Image Body,int Crown) model,int foot,int x,int y,bool hurt=false)
     {
         var body=Canvas.Read(hurt?Flash(model.Body):model.Body);

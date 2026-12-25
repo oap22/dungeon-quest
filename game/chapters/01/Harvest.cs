@@ -38,7 +38,7 @@ public partial class Room
         foreach(var (x,y) in new[]{(238,284),(250,286),(244,277),(600,443),(612,445),(606,436),(94,296),(306,508),(317,510)})Sack(x,y);
     }
     static readonly string[] flags={"d8604a","f3d79a","5fa3a8","e6b64c"};
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void Festival()
     {
         if(!visit.AldrenFallen)return;

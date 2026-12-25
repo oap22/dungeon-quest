@@ -10,6 +10,7 @@ using System.Runtime.InteropServices;
 /// frame is modelled again, so the light stays in the upper left. A ramp is five
 /// colours from dark to light. A mark shifts the tone of a pixel from its place on the part.
 /// </remarks>
+[Ready]
 sealed class Clay
 {
     readonly int width,height,side;
@@ -88,7 +89,7 @@ sealed class Clay
         x0=Math.Min(x0,x);x1=Math.Max(x1,x);y0=Math.Min(y0,y);y1=Math.Max(y1,y);
     }
     // Lay the finished part over the older ones with its own outline.
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Set(string ramp)
     {
         if(x1<0)return;
@@ -163,7 +164,7 @@ sealed class Clay
         Set(ramp);
     }
     // A ball is the first of its part, so nothing lies in front of it.
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Strips(float cx,float cy,float rx,float ry,float cos,float sin,float cut,int near,int far,int low,int high,Func<float,float,int> mark)
     {
         // A box that is a little too big does no harm. Set looks at the depth.
@@ -227,7 +228,7 @@ sealed class Clay
         Set(ramp);
     }
     // Each pixel takes its tone once, from the ball that came out on top.
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Shade(int[] owner,Func<float,float,int> mark)
     {
         var beads=Clay.beads;
@@ -241,7 +242,7 @@ sealed class Clay
         }
     }
     // Raise the surface where this ball stands higher, and remember which ball it was.
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Stamp(float cx,float cy,float r,int number,int[] owner)
     {
         int near=Math.Max(0,(int)(cx-r)),far=Math.Min(width-1,(int)(cx+r+1)),low=Math.Max(0,(int)(cy-r)),high=Math.Min(height-1,(int)(cy+r+1));
@@ -362,7 +363,7 @@ sealed class Clay
     }
     /// <summary>Light the outer edge of everything drawn so far. Colours run from the lit side to the shaded side, then inward.</summary>
     /// <param name="keep">Leaves the edge alone where it returns false, so a neck can run on into a body.</param>
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Rime(string lit,string shade,string inner,Func<float,float,bool> keep=null)
     {
         var solid=Array.ConvertAll(paint,c=>c!=0);

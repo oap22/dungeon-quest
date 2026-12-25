@@ -90,7 +90,7 @@ public sealed partial class Canvas
         return all;
     }
     /// <summary>The same as BlendRect of a part of a picture of the same size onto its own place. Solid runs are copied.</summary>
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public void Lay(Canvas board,(short From,short To)[] solid,Godot.Rect2I part)
     {
         part=part.Intersection(Area);

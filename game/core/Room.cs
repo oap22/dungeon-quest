@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using V = System.Numerics.Vector2;
 
+[Ready]
 public partial class Room : SatchelScreen
 {
     // Story proofs of later chapters.

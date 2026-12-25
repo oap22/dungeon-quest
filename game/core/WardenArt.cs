@@ -211,7 +211,7 @@ public partial class Room
     /// <param name="thin">0 is one thick shadow. Near 1 it is a thread in the middle, just before they change places.</param>
     /// <param name="arms">How far its arms reach out, from 0 to 1.</param>
     /// <param name="eyes">The shadow is awake.</param>
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void WardenShadow(V a,V b,float thin=0,float arms=1,bool eyes=true)
     {
         var way=b-a;

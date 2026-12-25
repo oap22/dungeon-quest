@@ -29,7 +29,7 @@ public sealed partial class Canvas
         return ((p&odd)*dusk.Keep>>>8&odd)*rest+rb>>>8&odd|((p&even)*dusk.Keep>>>8&even)*rest+g>>>8&even|p&new Vector<uint>(0xff000000);
     }
     /// <summary>Darken the ground wherever a row of a sprite is solid.</summary>
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     static void DimRow(ReadOnlySpan<uint> body,Span<uint> ground,Dusk dusk,int solid)
     {
         uint least=(uint)solid<<24,blue=(uint)dusk.Blue;
@@ -45,7 +45,7 @@ public sealed partial class Canvas
     }
 
     /// <summary>Darken the ground directly under a body.</summary>
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public void Contact(int x,int y,int rx,int ry,float amount=.42f)
     {
         Dusk near=new(amount),far=new(amount*.62f);
@@ -84,7 +84,7 @@ public sealed partial class Canvas
     /// <param name="feet">Row of the cell that touches the ground.</param>
     /// <param name="amount">Darkness at the feet. The far end is lighter.</param>
     /// <param name="length">Shadow length as a part of the sprite height.</param>
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public void Cast(Image source,Rect2I crop,Vector2I at,int feet,float amount=.38f,float length=.58f,int solid=128)
     {
         var sheet=Read(source);
@@ -131,7 +131,7 @@ public sealed partial class Canvas
     }
 
     /// <summary>Add a pool of light in flat steps, brighter towards the middle.</summary>
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public void Glow(int x,int y,int rx,int ry,Color color,float amount)
     {
         int r=(int)(color.R*255),g=(int)(color.G*255),b=(int)(color.B*255);
@@ -158,17 +158,19 @@ public sealed partial class Canvas
                 Vector<float> down=new(v),seven=new(7f),one=Vector<float>.One,power=new(amount);
                 Vector<uint> red=new((uint)r),green=new((uint)g),blue=new((uint)b),full=new(255),extra=new(24);
                 Vector<float> dither=Dither(x+start,odd);
+                ref uint first=ref MemoryMarshal.GetReference(row);
+                ref float out0=ref MemoryMarshal.GetReference(outs[(start-near)..]);
                 for(int wide=Vector<uint>.Count;n<=row.Length-wide;n+=wide){
-                    var d=one-Vector.SquareRoot(new Vector<float>(outs[(start-near+n)..])+down);
+                    var d=one-Vector.SquareRoot(Vector.LoadUnsafe(ref out0,(nuint)n)+down);
                     if(Vector.LessThanOrEqualAll(d,Vector<float>.Zero))continue;
                     var level=Vector.Floor(d*seven+dither)/seven;
                     var w=Vector.AsVectorUInt32(Vector.ConvertToInt32(Vector.Min(one,level)*power*256f)&Vector.GreaterThan(d,Vector<float>.Zero));
-                    var p=new Vector<uint>(row[n..]);
+                    var p=Vector.LoadUnsafe(ref first,(nuint)n);
                     Vector<uint> R=p&full,G=p>>>8&full,B=p>>>16&full;
                     R=Vector.Min(full,R+((R+extra)*red*w>>>16));
                     G=Vector.Min(full,G+((G+extra)*green*w>>>16));
                     B=Vector.Min(full,B+((B+extra)*blue*w>>>16));
-                    (R|G<<8|B<<16|p&new Vector<uint>(0xff000000)).CopyTo(row[n..]);
+                    (R|G<<8|B<<16|p&new Vector<uint>(0xff000000)).StoreUnsafe(ref first,(nuint)n);
                 }
             }
             for(;n<row.Length;n++){

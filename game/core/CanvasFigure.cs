@@ -30,7 +30,7 @@ public sealed partial class Canvas
     /// <summary>Project the outline of a finished picture onto the ground. See Cast for an engine image.</summary>
     /// <param name="feet">Row of the crop that touches the ground.</param>
     /// <param name="tall">Height of the uncut picture above that row. It sets the length of the shadow.</param>
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public void Cast(Sheet sheet,Rect2I crop,Vector2I at,int feet,int tall,float amount=.38f,float length=.58f,int solid=128)
     {
         int width=sheet.Width,reach=(int)(tall*length);

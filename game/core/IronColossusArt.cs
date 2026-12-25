@@ -256,7 +256,7 @@ public partial class Room
         });
     }
     /// <summary>The small sun: a boiling surface, an iris, and shutters for lids.</summary>
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void Sun(IronColossus machine,int cx,int cy,float after)
     {
         const int R=26;

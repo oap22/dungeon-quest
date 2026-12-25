@@ -262,7 +262,7 @@ public partial class Room
         if(visit.Hidden("mines/7") && visit.Progress.Area=="mines/5")BrokenArch();
     }
     /// <summary>Under the glass something long passes and hides the stars. After the win nothing hides them.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void SkyBelow(float beat)
     {
         bool won=visit.MinesQuiet,blink=won && clock%8.5f is >6.9f and <7.12f;

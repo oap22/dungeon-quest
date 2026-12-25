@@ -57,6 +57,7 @@ public partial class Room
     {
         for(int i=0;i<nearer.Count;i++)nearer[i]();
         nearer.Clear();
+        ReadyAttribute.Begin();
     }
     // A beaten creature breaks into rising flecks where it last stood.
     record struct Stand(string Name,Pose Pose,int Side,V Feet,int Lift,string Place,float Seen,float Fell);

@@ -91,11 +91,14 @@ struct Point2(float x,float y)
 }
 
 /// <summary>The engine's Vector3. Files with many small sums call this one Vector3.</summary>
-struct Point3(float x,float y,float z)
+struct Point3(float x,float y,float z):System.IEquatable<Point3>
 {
     const MethodImplOptions Fast=MethodImplOptions.AggressiveInlining;
     public float X=x,Y=y,Z=z;
     public static Point3 Zero=>default;
+    public readonly bool Equals(Point3 to)=>X.Equals(to.X)&&Y.Equals(to.Y)&&Z.Equals(to.Z);
+    public override readonly bool Equals(object to)=>to is Point3 other&&Equals(other);
+    public override readonly int GetHashCode()=>System.HashCode.Combine(X,Y,Z);
     [MethodImpl(Fast)] public static Point3 operator +(Point3 a,Point3 b)=>new(a.X+b.X,a.Y+b.Y,a.Z+b.Z);
     [MethodImpl(Fast)] public static Point3 operator -(Point3 a,Point3 b)=>new(a.X-b.X,a.Y-b.Y,a.Z-b.Z);
     [MethodImpl(Fast)] public static Point3 operator -(Point3 a)=>new(-a.X,-a.Y,-a.Z);

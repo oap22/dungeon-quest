@@ -17,38 +17,41 @@ public partial class Room
         "160a22 321a48 54306e 7c5296 b48ec4","2a0a14 581824 8c2c34 c05048 f0967a","6a5a68 a898a0 dccfcc f6eee4 ffffff"};
     readonly Color[][] boneInks=new Color[boneRamps.Length][];
     Color[] Bones(int kind)=>boneInks[kind]??=Array.ConvertAll(boneRamps[kind].Split(' '),Canvas.Ink);
+    readonly uint[][] boneBits=new uint[boneRamps.Length][];
     /// <summary>A round limb along a curve through the joints. X, Y and Z are the place on the screen and the radius.</summary>
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void Bone(int kind,bool ribs,params Vector3[] p)
     {
-        var ink=Bones(kind);
-        var night=Canvas.Ink("10111e");
-        Vector3 At(int i)=>p[Math.Clamp(i,0,p.Length-1)];
-        Vector3 Curve(int k,float t)
-        {
-            Vector3 a=At(k-1),b=At(k),c=At(k+1),d=At(k+2);
-            return .5f*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t);
-        }
+        var ink=boneBits[kind]??=Array.ConvertAll(Bones(kind),Canvas.Bits);
+        uint night=Canvas.Bits("10111e");
+        uint[] to=frame.Pixels;
+        int wide=frame.Width,high=frame.Height,ox=frame.OffsetX,oy=frame.OffsetY;
+        System.Numerics.Vector3 At(int i){var v=p[Math.Clamp(i,0,p.Length-1)];return new(v.X,v.Y,v.Z);}
         for(int pass=0;pass<2;pass++){
             float run=0;
             for(int k=0;k<p.Length-1;k++){
                 var gap=p[k+1]-p[k];
                 int steps=Math.Max(2,(int)(1.7f*MathF.Sqrt(gap.X*gap.X+gap.Y*gap.Y)));
-                var last=Curve(k,0);
+                System.Numerics.Vector3 a=At(k-1),b=At(k),c=At(k+1),d=At(k+2);
+                System.Numerics.Vector3 b2=2*b,ca=c-a,bend=2*a-5*b+4*c-d,twist=3*b-a-3*c+d;
+                System.Numerics.Vector3 Curve(float t)=>.5f*(b2+ca*t+bend*t*t+twist*t*t*t);
+                var last=Curve(0);
                 for(int i=1;i<=steps;i++){
-                    var here=Curve(k,i/(float)steps);
+                    var here=Curve(i/(float)steps);
                     float dx=here.X-last.X,dy=here.Y-last.Y,length=MathF.Max(.001f,MathF.Sqrt(dx*dx+dy*dy));
                     run+=length;last=here;
                     float nx=-dy/length,ny=dx/length,r=Math.Max(.5f,here.Z)+(pass==0?1:0);
                     for(float v=-r;v<=r;v+=.6f){
-                        int x=(int)MathF.Round(here.X+nx*v),y=(int)MathF.Round(here.Y+ny*v);
-                        if(pass==0){frame.SetPixel(x,y,night);continue;}
+                        int x=(int)MathF.Round(here.X+nx*v)+ox,y=(int)MathF.Round(here.Y+ny*v)+oy;
+                        if((uint)x>=(uint)wide||(uint)y>=(uint)high)continue;
+                        int at=y*wide+x;
+                        if(pass==0){to[at]=night;continue;}
                         float q=v/r,l=(nx*boneLight.X+ny*boneLight.Y)*q+MathF.Sqrt(Math.Max(0,1-q*q))*.54f;
                         int tone=l>.78f?4:l>.5f?3:l>.14f?2:l>-.2f?1:0;
                         if(ribs && run%6<1.1f)tone--;
                         // Bark has furrows that run along the limb and waver.
                         if(kind is 3 or 5 && !ribs && (q*3.2f+MathF.Sin(run*.11f)*.7f+MathF.Sin(run*.037f+q)*.8f+20)%1<.3f)tone--;
-                        frame.SetPixel(x,y,ink[Math.Clamp(tone,0,4)]);
+                        to[at]=ink[Math.Clamp(tone,0,4)];
                     }
                 }
             }

@@ -117,15 +117,15 @@ static partial class Bestiary
 public partial class Room
 {
     /// <summary>Fog: pale, woven, and never the same twice.</summary>
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void Mist(float cx,float cy,float rx,float ry,float amount,string hex="9fc4cc")
     {
-        var ink=Canvas.Ink(hex);
+        uint ink=Canvas.Bits(hex);
         for(int j=(int)-ry;j<=ry;j++)for(int i=(int)-rx;i<=rx;i++){
             float d=1-(i*i/(rx*rx)+j*j/(ry*ry));if(d<=0)continue;
             int x=(int)cx+i,y=(int)cy+j;
             float level=MathF.Floor(d*5+(((x&1)*2+(y&1)*3)&3)*.25f+MathF.Sin(x*.09f+clock)*.4f)/5;
-            if(level>0)frame.Tint(x,y,ink,Math.Min(1,level)*amount);
+            if(level>0)frame.Tint(x,y,ink,Canvas.Weight(Math.Min(1,level)*amount));
         }
     }
     void DrawSilas(SilasBlackwake man)
