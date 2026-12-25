@@ -51,6 +51,51 @@ public sealed partial class Canvas
         if(i>=0)pixels[i]=Darken(pixels[i],amount);
     }
 
+    /// <summary>Set one pixel to a finished colour.</summary>
+    public void Dot(int x,int y,uint color)
+    {
+        int i=At(x,y);
+        if(i>=0)pixels[i]=color;
+    }
+    static Vector<uint> Trip(Vector<uint> bytes,Vector<float> keep)=>Vector.AsVectorUInt32(Vector.ConvertToInt32(
+        Vector.ConvertToSingle(Vector.AsVectorInt32(bytes))/new Vector<float>(255f)*keep*new Vector<float>(255f)));
+    /// <summary>Darken a run of pixels with the rounding of Color.Darkened. The amount goes from 0 to 1.</summary>
+    public void DarkenRow(int x,int y,int width,float amount)
+    {
+        x+=left;y+=top;
+        if((uint)y>=(uint)Height)return;
+        int from=Math.Max(0,x),count=Math.Min(Width,x+width)-from,n=0;
+        if(count<=0)return;
+        var row=pixels.AsSpan(y*Width+from,count);
+        var low=new Vector<uint>(255);var keep=new Vector<float>(1-amount);
+        for(int wide=Vector<uint>.Count;n<=count-wide;n+=wide){
+            var p=new Vector<uint>(row[n..]);
+            (Trip(p&low,keep)|Trip(p>>>8&low,keep)<<8|Trip(p>>>16&low,keep)<<16|Trip(p>>>24,Vector<float>.One)<<24).CopyTo(row[n..]);
+        }
+        for(;n<count;n++)row[n]=Darken(row[n],amount);
+    }
+    static Vector<uint> Meet(Vector<uint> under,Vector<uint> over,Vector<float> amount)
+    {
+        var full=new Vector<float>(255f);
+        Vector<float> a=Vector.ConvertToSingle(Vector.AsVectorInt32(under))/full,b=Vector.ConvertToSingle(Vector.AsVectorInt32(over))/full;
+        return Vector.AsVectorUInt32(Vector.ConvertToInt32((a+(b-a)*amount)*full));
+    }
+    /// <summary>Lerp a run of pixels towards another run, each by its own part from 0 to 1. A part of 0 leaves the pixel alone.</summary>
+    public void FadeRow(int x,int y,ReadOnlySpan<uint> over,ReadOnlySpan<float> parts)
+    {
+        x+=left;y+=top;
+        if((uint)y>=(uint)Height || x<0 || x+over.Length>Width)return;
+        var row=pixels.AsSpan(y*Width+x,over.Length);
+        var low=new Vector<uint>(255);
+        int n=0;
+        for(int wide=Vector<uint>.Count;n<=row.Length-wide;n+=wide){
+            Vector<uint> p=new(row[n..]),q=new(over[n..]);var part=new Vector<float>(parts[n..]);
+            var made=Meet(p&low,q&low,part)|Meet(p>>>8&low,q>>>8&low,part)<<8|Meet(p>>>16&low,q>>>16&low,part)<<16|Meet(p>>>24,q>>>24,part)<<24;
+            Vector.ConditionalSelect(Vector.AsVectorUInt32(Vector.GreaterThan(part,Vector<float>.Zero)),made,p).CopyTo(row[n..]);
+        }
+        for(;n<row.Length;n++)if(parts[n]>0)row[n]=Fade(row[n],Quad(over[n]),parts[n]);
+    }
+
     // How dark each window corner is for one amount: the lost light in the low byte, the night blue in the high byte.
     ushort[] rim;
     byte[] rimLevel;

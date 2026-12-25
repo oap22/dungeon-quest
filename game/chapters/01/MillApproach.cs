@@ -182,7 +182,7 @@ partial class Mill
                 if(layer==2 && i%5<3)Room.Dab(grip,p.X-w/2,p.Y-w/2,1,1,"9c5a48");
             }
         }
-        img.BlendRect(grip.Image,new(0,0,160,190),new(44,20));
+        img.BlendRect(grip,new(0,0,160,190),new(44,20));
         // Light crawls up every root and gathers at its tip.
         for(int k=0;k<roots.Length;k++){
             for(int j=0;j<3;j++){

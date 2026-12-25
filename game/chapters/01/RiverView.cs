@@ -9,9 +9,20 @@ public partial class Room
     const int RiverMargin=290,RiverWidth=1120,Falls=1190;
     static int Bend(int y)=>(int)Visit.RiverCenter(y);
     // The near waterline stays clear of the walking lane, which ends at 105.
-    static int Shore(int y)=>Bend(y)+111+(int)(Noise(y,7,23)*7+Noise(y,8,7)*3-Visit.StreamMouth(y));
+    static int Shore(int y)=>(uint)(y-ShoreTop)<(uint)shores.Length?shores[y-ShoreTop].Near:ShoreAt(y);
+    static int FarShore(int y)=>(uint)(y-ShoreTop)<(uint)shores.Length?shores[y-ShoreTop].Far:FarShoreAt(y);
+    // Both waterlines for every row, because the paint and the current ask for the same rows many times.
+    const int ShoreTop=-RiverMargin*2;
+    static readonly (int Near,int Far)[] shores=ShoreRows();
+    static (int,int)[] ShoreRows()
+    {
+        var all=new (int,int)[Visit.RiverLength+RiverMargin*4];
+        System.Threading.Tasks.Parallel.For(0,all.Length,i=>all[i]=(ShoreAt(i+ShoreTop),FarShoreAt(i+ShoreTop)));
+        return all;
+    }
+    static int ShoreAt(int y)=>Bend(y)+111+(int)(Noise(y,7,23)*7+Noise(y,8,7)*3-Visit.StreamMouth(y));
     // The far bank comes close at the old waterfall.
-    static int FarShore(int y)
+    static int FarShoreAt(int y)
     {
         float near=Math.Clamp(1-Math.Max(960-y,y-Falls-10)/70f,0,1);
         near=near*near*(3-2*near);
@@ -457,6 +468,7 @@ public partial class Room
     void WaterLight()
     {
         int drift=(int)(clock*17);
+        uint glint=Canvas.Bits("b8dcd6");
         for(int j=-1;j<24;j++){
             int row=(int)Math.Floor((cy+View.Top-drift)/17.0)+j;
             for(int k=0;k<5;k++){
@@ -464,12 +476,13 @@ public partial class Room
                 if(Visit.Footbridge(y) && k<2){
                     int b=Bend(y)-62-seed/16%180;
                     var (top,bottom)=Stream(b-Bend(y));
-                    if(y>top+14 && y<bottom-4)for(int i=0;i<w;i++)frame.Tint(b+i-cx,y-cy,Canvas.Bits("b8dcd6"),Canvas.Part(.45f));
+                    if(y>top+14 && y<bottom-4)frame.TintRow(b-cx,y-cy,w,glint,Canvas.Part(.45f));
                     continue;
                 }
                 int from=Shore(y)+20,x=from+seed/16%400;
                 if(x+w>FarShore(y)-6 || x-from<48 && y is >1160 and <1222)continue;
-                for(int i=0;i<w;i++)frame.Tint(x+i-cx,y-cy,Canvas.Bits("b8dcd6"),Canvas.Part(i is 0 || i==w-1?.2f:.42f));
+                frame.Tint(x-cx,y-cy,glint,Canvas.Part(.2f));frame.Tint(x+w-1-cx,y-cy,glint,Canvas.Part(.2f));
+                frame.TintRow(x+1-cx,y-cy,w-2,glint,Canvas.Part(.42f));
             }
         }
         for(int i=0;i<11;i++){
@@ -486,10 +499,20 @@ public partial class Room
     }
     // The creek bends straight before the rim, so its current runs into the drop.
     static int Creek(int up)=>(int)(.75f*up*up/(up+45f)+6*MathF.Sin(up/19f)*Math.Clamp((up-20)/50f,0,1));
-    // One set of strands runs down the creek, over a rounded rim and into the pool.
-    void FallingWater(int middle,int head)
+    // One place in the falling water. Lit is how much of each period is a bright streak.
+    readonly record struct Wisp(short Across,short Down,short Tone,short Flow,short Period,short Lit,short Bright,short Lane,short Strand);
+    static Wisp[] falls;
+    static readonly (float Cos,float Sin)[] round=Round();
+    static (float,float)[] Round()
     {
-        string[] water={"2b5466","3b7480","4f8a97","6ba5ae","93c4c5","c4e2dc","eef9f3"};
+        var all=new (float,float)[90];
+        for(int a=0;a<90;a++){float angle=a*MathF.Tau/90;all[a]=(MathF.Cos(angle),MathF.Sin(angle));}
+        return all;
+    }
+    static readonly uint[] fallInks=Array.ConvertAll(new[]{"2b5466","3b7480","4f8a97","6ba5ae","93c4c5","c4e2dc","eef9f3"},Canvas.Bits);
+    static Wisp[] Strands()
+    {
+        var all=new System.Collections.Generic.List<Wisp>();
         for(int j=-34;j<101;j++){
             // The sides pinch in the notch, then roll outward and down.
             float turn=Math.Clamp(j/15f,0,1),half=j<0?13+5*Math.Clamp(-j/24f,0,1):13+5.5f*MathF.Sqrt(turn*(2-turn))+j*.045f;
@@ -498,29 +521,43 @@ public partial class Room
                 float across=i/half;
                 int rim=(int)(9*MathF.Pow(Math.Abs(across),3))+Hash(i+40,76)%2,length=94+Hash((i+40)/3,72)%7-(int)(5*across*across);
                 if(j>length)continue;
-                int x=middle+i+bend,lane=(int)(across*18)+44+(int)(Noise(Math.Max(0,j),73,23)*3),strand=lane/3,s=Hash(strand,74);
+                int lane=(int)(across*18)+44+(int)(Noise(Math.Max(0,j),73,23)*3),strand=lane/3,s=Hash(strand,74);
                 // Water speeds up at the rim, so its streaks grow longer below it.
                 float speed=j<rim?.45f:1;
-                int period=27+s%19,flow=Mathf.PosMod((int)((j-rim)/speed)-(int)(clock*(62+s%31))+s%97,period);
-                int tone=1+(j>rim+9+s%9?1:0)+(j>rim+3 && s/7%3==0?1:0);
-                if(flow<8+s%9 && (j>rim || s%2==0)){tone++;if(lane%3==1 && flow>1)tone+=j>rim+5?2:1;}
+                int tone=1+(j>rim+9+s%9?1:0)+(j>rim+3 && s/7%3==0?1:0),lit=j>rim || s%2==0?8+s%9:0,bright=lane%3==1?j>rim+5?2:1:0;
                 if(j>rim && Math.Abs(across)>.84f)tone--;
                 // The curl shades the water just under it.
                 if(j>rim+3 && j<rim+8+s%4)tone--;
-                if(j==rim && s%4!=0 || j==rim+1 && s%4==1)tone=s%3==0?5:4;
-                if(j>84)tone+=Hash(lane,(j-(int)(clock*50))>>1)%3==0?2:0;
-                if(j<0 && tone<2)continue;
-                Box(x,head+j,1,1,water[Math.Clamp(tone,0,6)]);
+                if(j==rim && s%4!=0 || j==rim+1 && s%4==1){tone=s%3==0?5:4;lit=0;}
+                all.Add(new((short)(i+bend),(short)j,(short)tone,(short)((int)((j-rim)/speed)+s%97),(short)(27+s%19),(short)lit,(short)bright,(short)lane,(short)strand));
             }
+        }
+        return all.ToArray();
+    }
+    // One set of strands runs down the creek, over a rounded rim and into the pool.
+    void FallingWater(int middle,int head)
+    {
+        falls??=Strands();
+        // Every strand has its own pace.
+        Span<int> run=stackalloc int[64];
+        for(int k=0;k<64;k++)run[k]=(int)(clock*(62+Hash(k,74)%31));
+        int foam=(int)(clock*50);
+        foreach(var w in falls){
+            int tone=w.Tone;
+            if(w.Lit>0 && Mathf.PosMod(w.Flow-run[w.Strand],w.Period) is var flow && flow<w.Lit){tone++;if(flow>1)tone+=w.Bright;}
+            if(w.Down>84)tone+=Hash(w.Lane,(w.Down-foam)>>1)%3==0?2:0;
+            if(w.Down<0 && tone<2)continue;
+            frame.Dot(middle+w.Across,head+w.Down,fallInks[Math.Clamp(tone,0,6)]);
         }
         // Rings push out across the pool.
         for(int k=0;k<3;k++){
             float t=(clock*.34f+k/3f)%1;
             float rx=20+27*t,ry=5+13*t;
+            uint pale=Canvas.Bits("cfeae2");int part=Canvas.Part(.7f*(1-t));
             for(int a=0;a<90;a++){
-                float angle=a*MathF.Tau/90;
-                if(MathF.Sin(angle)<-.15f || (a/5+k)%4==0)continue;
-                frame.Tint(middle+(int)(rx*MathF.Cos(angle)),head+101+(int)(ry*MathF.Sin(angle)),Canvas.Bits("cfeae2"),Canvas.Part(.7f*(1-t)));
+                var (cos,sin)=round[a];
+                if(sin<-.15f || (a/5+k)%4==0)continue;
+                frame.Tint(middle+(int)(rx*cos),head+101+(int)(ry*sin),pale,part);
             }
         }
         // Foam boils at the foot, then thin mist climbs the rock.
@@ -537,8 +574,9 @@ public partial class Room
             float t=(clock*(.55f+i%3*.12f)+i*.271f)%1;
             int x=middle-19+i*11%39+(int)((i%2==0?-1:1)*t*13),y=head+96-(int)(t*(1.25f-t)*46);
             int r=2+(int)(4*t);
+            uint puff=Canvas.Bits("dff2ea");int part=Canvas.Part(.26f*(1-t));
             for(int b=-r/2;b<=r/2;b++)for(int a=-r;a<=r;a++)
-                if(a*a+b*b*4<=r*r)frame.Tint(x+a,y+b,Canvas.Bits("dff2ea"),Canvas.Part(.26f*(1-t)));
+                if(a*a+b*b*4<=r*r)frame.Tint(x+a,y+b,puff,part);
             frame.Tint(x+3,y-5,0xffffffff,Canvas.Part(.8f*(1-t)));
         }
     }

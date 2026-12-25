@@ -380,6 +380,7 @@ public partial class Room
         if(dusk==0)return;
         float breath=1+.05f*MathF.Sin(clock*5)+.03f*MathF.Sin(clock*13);
         Color warm=new("ffb45a");
+        uint streak=Canvas.Bits(warm);
         void Pool(int x,int y,int rx,int ry,float amount)
         {
             x-=cx;y-=cy;
@@ -387,9 +388,9 @@ public partial class Room
             frame.Glow(x,y,rx,ry,warm,amount*dusk*breath);
             // Broken streaks on the wet ground below the light.
             for(int j=0;j<4;j++){
-                int w=rx/3-j*2;
+                int w=rx/3-j*2,sway=(int)(MathF.Sin(clock*2+j)*1.5f),part=Canvas.Part(.2f*amount*dusk);
                 if(w>1)for(int i=-w;i<w;i++)
-                    if((i+j*3+100)%7<5)frame.Tint(x+i+(int)(MathF.Sin(clock*2+j)*1.5f),y+ry/3+j*3,warm,.2f*amount*dusk);
+                    if((i+j*3+100)%7<5)frame.Tint(x+i+sway,y+ry/3+j*3,streak,part);
             }
         }
         if(visit.Starving){
@@ -477,8 +478,9 @@ public partial class Room
             // Smoke from every chimney on the green finds the mill road.
             float drift=visit.Map==Visit.Place.Green && !visit.Progress.Blessed?Math.Clamp((387-x)*.32f,-60,60):26;
             int a=x-cx+(int)(t*drift+MathF.Sin(clock*.8f+i*2)*3*t),b=y-cy-(int)(t*44);
+            uint lit=Canvas.Bits("b6b3bd"),dull=Canvas.Bits("77748a");int part=Canvas.Part(.34f*(1-t));
             for(int j=-r;j<=r;j++)for(int k=-r;k<=r;k++)
-                if(k*k+j*j*2<=r*r)frame.Tint(a+k,b+j,Canvas.Bits(j<0 && k<1?"b6b3bd":"77748a"),Canvas.Part(.34f*(1-t)));
+                if(k*k+j*j*2<=r*r)frame.Tint(a+k,b+j,j<0 && k<1?lit:dull,part);
         }
     }
 
