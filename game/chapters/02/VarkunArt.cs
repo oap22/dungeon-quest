@@ -118,13 +118,6 @@ static partial class Bestiary
 public partial class Room
 {
     const float StarBodyWidth=HeartRing.Body;
-    static readonly System.Numerics.Vector<float> steps=Steps();
-    static System.Numerics.Vector<float> Steps()
-    {
-        var all=new float[System.Numerics.Vector<float>.Count];
-        for(int i=0;i<all.Length;i++)all[i]=i;
-        return new(all);
-    }
     float[] bodyNear;int[] bodyAt;int bodyX0,bodyX1,bodyY0,bodyY1;
     static float Speck(int a,int b)
     {
@@ -163,7 +156,7 @@ public partial class Room
                 int x=Math.Max(x0,(int)MathF.Ceiling(cx-half)),at=y*wide+x;
                 var middle=new System.Numerics.Vector<float>(cx);
                 for(;x+strip-1<=x1 && x+strip-1<cx+half;x+=strip,at+=strip){
-                    var off=steps+new System.Numerics.Vector<float>(x)-middle;
+                    var off=Waves.Steps+new System.Numerics.Vector<float>(x)-middle;
                     var far=(off*off+new System.Numerics.Vector<float>(dy))*per;
                     var old=new System.Numerics.Vector<float>(bodyNear,at);
                     var closer=System.Numerics.Vector.LessThan(far,old);
@@ -272,6 +265,27 @@ public partial class Room
     /// <summary>The whole of him around the heart, with his head over his own tail.</summary>
     void StarRing(V head,int side,float tilt,int mode,float rim,float ice,float[] shut,IReadOnlyList<StarLight> lights)
     {
+        if(!ringWay.Is(head,side,tilt,shut,lights))RingWay(head,side,tilt,shut,lights);
+        StarBody(ringWay.Tail,rim,ice,ringWay.TailLights,240,ringWay.Length,true);
+        StarBody(ringWay.Front,rim,ice,ringWay.FrontLights,0,0,true);
+        StarHead(head,side,tilt,mode);
+    }
+    /// <summary>The two lines of the last ring. They stay as long as his head, the closing sides and the stars do.</summary>
+    sealed class Ringed
+    {
+        internal V Head;internal int Side;internal float Tilt,Length;
+        internal float[] Shut={};internal StarLight[] Lights={};
+        internal List<V> Front,Tail;internal List<StarLight> FrontLights,TailLights;
+        internal bool Is(V head,int side,float tilt,float[] shut,IReadOnlyList<StarLight> lights)
+        {
+            if(Front==null||Head!=head||Side!=side||Tilt!=tilt||!shut.AsSpan().SequenceEqual(Shut)||Lights.Length!=lights.Count)return false;
+            for(int i=0;i<Lights.Length;i++)if(Lights[i]!=lights[i])return false;
+            return true;
+        }
+    }
+    readonly Ringed ringWay=new();
+    void RingWay(V head,int side,float tilt,float[] shut,IReadOnlyList<StarLight> lights)
+    {
         const float neck=.2f,split=.62f;
         float start=side<0?neck:1-neck,mid=side<0?split:1-split,end=side<0?1.1f:-.1f;
         var front=StarNeck(head,side,tilt,start,shut);
@@ -279,9 +293,10 @@ public partial class Room
         float length=0;
         for(int i=1;i<front.Count;i++)length+=V.Distance(front[i],front[i-1]);
         var tail=HeartRing.Line(mid,end,shut);
-        StarBody(tail,rim,ice,Near(lights,tail),240,length,true);
-        StarBody(front,rim,ice,Near(lights,front),0,0,true);
-        StarHead(head,side,tilt,mode);
+        var all=new StarLight[lights.Count];
+        for(int i=0;i<all.Length;i++)all[i]=lights[i];
+        (ringWay.Head,ringWay.Side,ringWay.Tilt,ringWay.Length,ringWay.Shut,ringWay.Lights)=(head,side,tilt,length,(float[])shut.Clone(),all);
+        (ringWay.Front,ringWay.Tail,ringWay.FrontLights,ringWay.TailLights)=(front,tail,Near(lights,front),Near(lights,tail));
     }
     // A point every four pixels is enough to draw from.
     static IReadOnlyList<V> Thin(IReadOnlyList<V> line)
