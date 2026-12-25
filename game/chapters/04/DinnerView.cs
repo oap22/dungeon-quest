@@ -81,6 +81,7 @@ public partial class Room
             _=>new(t.Moving?walk:idle,t.Hushing?Bestiary.Hurries:t.Part==1?Bestiary.Guarded:Bestiary.Unguarded)};
     }
     /// <summary>The exact ground of one blow. After the dark it is drawn again, but not over the people.</summary>
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void MarkGround(DinnerTrial.Mark one,float fill,bool over=false)
     {
         const int n=MarkWide;

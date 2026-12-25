@@ -1,8 +1,8 @@
 using Godot;
 using System;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using Vector3=Godot.Vector3;
 
 /// <summary>Models one creature frame from rounded parts and shades them in flat tones.</summary>
 /// <remarks>
@@ -10,6 +10,7 @@ using Vector3=Godot.Vector3;
 /// frame is modelled again, so the light stays in the upper left. A ramp is five
 /// colours from dark to light. A mark shifts the tone of a pixel from its place on the part.
 /// </remarks>
+[Ready]
 sealed class Clay
 {
     readonly int width,height,side;
@@ -19,14 +20,15 @@ sealed class Clay
     readonly uint[] paint;
     // The part in work. Outside the box of its marks every depth is -1.
     readonly float[] depth;
-    readonly sbyte[] tone;
+    readonly int[] tone;
     int x0,y0,x1,y1;
     /// <summary>A soft part melts into the older parts and keeps only its outer outline.</summary>
     public bool Soft;
     /// <summary>Enlarges every part of a grand specimen.</summary>
     public float Scale=1;
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string,uint[]> ramps=new();
-    static readonly Vector3 light=new(-.52f,-.66f,.54f);
+    // The light comes from the upper left and a little from the front.
+    const float LightX=-.52f,LightY=-.66f,LightZ=.54f;
 
     public Clay(int width,int height,int foot,int side=1)
     {
@@ -34,11 +36,11 @@ sealed class Clay
         left=width/2;top=foot;
         paint=new uint[width*height];
         // The work space goes back when the frame is baked, so the next creature starts at once.
-        (depth,tone)=space is {} had && had.Depth.Length>=width*height?had:(Blank(width*height),new sbyte[width*height]);
+        (depth,tone)=space is {} had && had.Depth.Length>=width*height?had:(Blank(width*height),new int[width*height]);
         space=null;
         Unmark();
     }
-    [ThreadStatic] static (float[] Depth,sbyte[] Tone)? space;
+    [ThreadStatic] static (float[] Depth,int[] Tone)? space;
     static float[] Blank(int size)
     {
         var all=new float[size];
@@ -67,34 +69,75 @@ sealed class Clay
     }
     static int Tone(float x,float y,float z)
     {
-        float l=x*light.X+y*light.Y+z*light.Z;
+        float l=x*LightX+y*LightY+z*LightZ;
         return l>.9f?4:l>.66f?3:l>.24f?2:l>-.14f?1:0;
+    }
+    // The same for a strip. Each step that the light passes adds one, and a comparison that holds is -1.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    static Vector<int> Tone(Vector<float> x,Vector<float> y,Vector<float> z)
+    {
+        var l=x*new Vector<float>(LightX)+y*new Vector<float>(LightY)+z*new Vector<float>(LightZ);
+        return -(Vector.GreaterThan(l,new Vector<float>(.9f))+Vector.GreaterThan(l,new Vector<float>(.66f))
+            +Vector.GreaterThan(l,new Vector<float>(.24f))+Vector.GreaterThan(l,new Vector<float>(-.14f)));
     }
     void Mark(int x,int y,float z,int value)
     {
         int i=y*width+x;
         if(z<=depth[i])return;
         depth[i]=z;
-        tone[i]=(sbyte)Math.Clamp(value,0,4);
+        tone[i]=Math.Clamp(value,0,4);
         x0=Math.Min(x0,x);x1=Math.Max(x1,x);y0=Math.Min(y0,y);y1=Math.Max(y1,y);
     }
     // Lay the finished part over the older ones with its own outline.
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Set(string ramp)
     {
         if(x1<0)return;
         var ink=Ramp(ramp);
-        for(int y=Math.Max(0,y0-1);y<=Math.Min(height-1,y1+1);y++)
-            for(int x=Math.Max(0,x0-1);x<=Math.Min(width-1,x1+1);x++){
-                int i=y*width+x;
-                if(depth[i]>=0){paint[i]=ink[tone[i]];continue;}
-                bool under=x>0 && depth[i-1]>=0 || y>0 && depth[i-width]>=0,over=x<width-1 && depth[i+1]>=0 || y<height-1 && depth[i+width]>=0;
-                if(!under && !over || Soft && paint[i]!=0 && !under)continue;
-                if(Soft && paint[i]!=0){paint[i]=ink[1];continue;}
+        int near=Math.Max(0,x0-1),far=Math.Min(width-1,x1+1),wide=Vector<int>.Count;
+        Vector<uint> ink0=new(ink[0]),ink1=new(ink[1]),ink2=new(ink[2]),ink3=new(ink[3]),ink4=new(ink[4]),ink5=new(ink[5]),none=Vector<uint>.Zero;
+        var soft=Soft?Vector<uint>.AllBitsSet:none;
+        for(int y=Math.Max(0,y0-1);y<=Math.Min(height-1,y1+1);y++){
+            int row=y*width,x=near;
+            // The first and last columns and rows of the picture have no neighbour on one side.
+            if(y==0 || y==height-1){Edge(row,near,far,y,ink);continue;}
+            if(x==0){Edge(row,0,0,y,ink);x=1;}
+            int end=Math.Min(far,width-2);
+            for(;x+wide-1<=end;x+=wide){
+                int i=row+x;
+                var here=In(i);
+                var under=In(i-1)|In(i-width);
+                var over=In(i+1)|In(i+width);
+                if((here|under|over)==none)continue;
+                var had=new Vector<uint>(paint,i);
+                var empty=Vector.Equals(had,none);
+                var shade=new Vector<uint>(MemoryMarshal.Cast<int,uint>(tone.AsSpan(i,wide)));
+                var body=Vector.ConditionalSelect(Vector.Equals(shade,none),ink0,Vector.ConditionalSelect(Vector.Equals(shade,Vector<uint>.One),ink1,
+                    Vector.ConditionalSelect(Vector.Equals(shade,new(2u)),ink2,Vector.ConditionalSelect(Vector.Equals(shade,new(3u)),ink3,ink4))));
                 // Only the shaded side cuts a full dark line into a neighbour.
-                paint[i]=paint[i]==0 || under?ink[5]:ink[0];
+                var line=Vector.ConditionalSelect(empty|under,ink5,ink0);
+                // A soft part leaves the lit side of a neighbour alone and only darkens the other.
+                var melts=Vector.AndNot(soft,empty);
+                line=Vector.ConditionalSelect(melts,Vector.ConditionalSelect(under,ink1,had),line);
+                Vector.ConditionalSelect(here,body,Vector.ConditionalSelect(under|over,line,had)).CopyTo(paint,i);
             }
+            if(x<=far)Edge(row,x,far,y,ink);
+        }
         for(int y=y0;y<=y1;y++)Array.Fill(depth,-1,y*width+x0,x1-x0+1);
         Unmark();
+    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    Vector<uint> In(int i)=>Vector.AsVectorUInt32(Vector.GreaterThanOrEqual(new Vector<float>(depth,i),Vector<float>.Zero));
+    void Edge(int row,int from,int to,int y,uint[] ink)
+    {
+        for(int x=from;x<=to;x++){
+            int i=row+x;
+            if(depth[i]>=0){paint[i]=ink[tone[i]];continue;}
+            bool under=x>0 && depth[i-1]>=0 || y>0 && depth[i-width]>=0,over=x<width-1 && depth[i+1]>=0 || y<height-1 && depth[i+width]>=0;
+            if(!under && !over || Soft && paint[i]!=0 && !under)continue;
+            if(Soft && paint[i]!=0){paint[i]=ink[1];continue;}
+            paint[i]=paint[i]==0 || under?ink[5]:ink[0];
+        }
     }
 
     /// <summary>An ellipsoid. A cut below 1 flattens its lower side.</summary>
@@ -103,8 +146,15 @@ sealed class Clay
         x*=Scale;y*=Scale;rx*=Scale;ry*=Scale;
         float cx=left+x*side,cy=top+y,cos=MathF.Cos(turn*side),sin=MathF.Sin(turn*side);
         int reach=(int)MathF.Ceiling(Math.Max(rx,ry))+1;
-        for(int j=Math.Max(0,(int)cy-reach);j<=Math.Min(height-1,(int)cy+reach);j++)
-            for(int i=Math.Max(0,(int)cx-reach);i<=Math.Min(width-1,(int)cx+reach);i++){
+        int near=Math.Max(0,(int)cx-reach),far=Math.Min(width-1,(int)cx+reach),low=Math.Max(0,(int)cy-reach),high=Math.Min(height-1,(int)cy+reach);
+        if(far<near || high<low){Set(ramp);return;}
+        if(width>=Vector<float>.Count){
+            Strips(cx,cy,rx,ry,cos,sin,cut,near,far,low,high,mark);
+            Set(ramp);
+            return;
+        }
+        for(int j=low;j<=high;j++)
+            for(int i=near;i<=far;i++){
                 float dx=i-cx,dy=j-cy,a=(dx*cos+dy*sin)/rx,b=(dy*cos-dx*sin)/ry,d=a*a+b*b;
                 if(d>1 || b>cut)continue;
                 float z=MathF.Sqrt(1-d);
@@ -112,6 +162,42 @@ sealed class Clay
                 Mark(i,j,z,Tone(a*cos-b*sin,a*sin+b*cos,z)+(mark?.Invoke(a*side,b)??0));
             }
         Set(ramp);
+    }
+    // A ball is the first of its part, so nothing lies in front of it.
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    void Strips(float cx,float cy,float rx,float ry,float cos,float sin,float cut,int near,int far,int low,int high,Func<float,float,int> mark)
+    {
+        // A box that is a little too big does no harm. Set looks at the depth.
+        (x0,x1,y0,y1)=(near,far,low,high);
+        int wide=Vector<float>.Count;
+        Vector<float> middle=new(cx),one=Vector<float>.One,c=new(cos),s=new(sin),across=new(rx),down=new(ry),flat=new(cut);
+        var count=Count;
+        Span<float> us=stackalloc float[wide],vs=stackalloc float[wide];
+        for(int j=low;j<=high;j++){
+            int row=j*width;
+            var dy=new Vector<float>(j-cy);
+            // At the edge of the picture the last strip moves back over pixels that are done, and does them again.
+            for(int i=near;i<=far;i+=wide){
+                int x=Math.Min(i,width-wide);
+                var columns=count+new Vector<int>(x);
+                var dx=Vector.ConvertToSingle(columns)-middle;
+                Vector<float> a=(dx*c+dy*s)/across,b=(dy*c-dx*s)/down,d=a*a+b*b;
+                // Written this way round, a ball without a size behaves as it does pixel by pixel.
+                var skip=Vector.GreaterThan(d,one)|Vector.GreaterThan(b,flat);
+                if(skip==Vector<int>.AllBitsSet)continue;
+                var z=Vector.SquareRoot(one-d);
+                var had=new Vector<float>(depth,row+x);
+                if(x+wide-1>far)skip|=Vector.LessThan(columns,new(i))|Vector.GreaterThan(columns,new(far));
+                var shade=Tone(a*c-b*s,a*s+b*c,z);
+                if(mark!=null){
+                    a.CopyTo(us);b.CopyTo(vs);
+                    for(int k=0;k<wide;k++)if(skip[k]==0)shade=Vector.WithElement(shade,k,shade[k]+mark(us[k]*side,vs[k]));
+                    shade=Vector.Min(Vector.Max(shade,Vector<int>.Zero),new(4));
+                }
+                Vector.ConditionalSelect(skip,had,z).CopyTo(depth,row+x);
+                Vector.ConditionalSelect(skip,new Vector<int>(tone,row+x),shade).CopyTo(tone,row+x);
+            }
+        }
     }
     // One ball of a limb. A limb is a close row of them.
     record struct Bead(float X,float Y,float R,float Along,float Px,float Py);
@@ -122,7 +208,7 @@ sealed class Clay
     {
         int joints=p.Length/3-1,count=0;
         if(Scale!=1)p=Array.ConvertAll(p,v=>v*Scale);
-        beads??=new Bead[256];
+        var beads=Clay.beads??=new Bead[256];
         if(nearest==null || nearest.Length<depth.Length)nearest=new int[depth.Length];
         int[] owner=nearest;
         for(int k=0;k<joints;k++){
@@ -131,24 +217,32 @@ sealed class Clay
             int steps=1+(int)(1.5f*Math.Max(Math.Abs(bx-ax),Math.Abs(by-ay)));
             float length=MathF.Max(.01f,MathF.Sqrt((bx-ax)*(bx-ax)+(by-ay)*(by-ay)));
             float px=-(by-ay)/length,py=(bx-ax)/length;
-            if(count+steps+1>beads.Length)Array.Resize(ref beads,Math.Max(beads.Length*2,count+steps+1));
+            if(count+steps+1>beads.Length){Array.Resize(ref beads,Math.Max(beads.Length*2,count+steps+1));Clay.beads=beads;}
             for(int s=0;s<=steps;s++){
                 float t=s/(float)steps,cx=ax+(bx-ax)*t,cy=ay+(by-ay)*t,r=p[n+2]+(p[n+5]-p[n+2])*t;
                 beads[count]=new(cx,cy,r,(k+t)/joints,px,py);
                 Stamp(cx,cy,r,count++,owner);
             }
         }
-        // Each pixel takes its tone once, from the ball that came out on top.
+        if(x1>=0)Shade(owner,mark);
+        Set(ramp);
+    }
+    // Each pixel takes its tone once, from the ball that came out on top.
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    void Shade(int[] owner,Func<float,float,int> mark)
+    {
+        var beads=Clay.beads;
         for(int j=y0;j<=y1;j++)for(int i=x0;i<=x1;i++){
             int at=j*width+i;
             if(depth[at]==-1)continue;
             ref var b=ref beads[owner[at]];
             float dx=(i-b.X)/b.R,dy=(j-b.Y)/b.R,z=MathF.Sqrt(1-(dx*dx+dy*dy));
-            tone[at]=(sbyte)Math.Clamp(Tone(dx,dy,z)+(mark?.Invoke(b.Along,(dx*b.Px+dy*b.Py)*side)??0),0,4);
+            int shade=Tone(dx,dy,z);
+            tone[at]=mark==null?shade:Math.Clamp(shade+mark(b.Along,(dx*b.Px+dy*b.Py)*side),0,4);
         }
-        Set(ramp);
     }
     // Raise the surface where this ball stands higher, and remember which ball it was.
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Stamp(float cx,float cy,float r,int number,int[] owner)
     {
         int near=Math.Max(0,(int)(cx-r)),far=Math.Min(width-1,(int)(cx+r+1)),low=Math.Max(0,(int)(cy-r)),high=Math.Min(height-1,(int)(cy+r+1));
@@ -159,7 +253,7 @@ sealed class Clay
         // A ball without a size divides by zero, so it keeps to the plain loop and its own few pixels.
         bool plain=r<.01f || width<wide;
         Vector<float> middle=new(cx),radius=new(r),one=Vector<float>.One;
-        var name=new Vector<int>(number);
+        Vector<int> name=new(number),count=Count;
         for(int j=low;j<=high;j++){
             float dy=(j-cy)/r;
             int row=j*width;
@@ -177,7 +271,7 @@ sealed class Clay
             // The strips may run past the ball, where nothing can change. At the edge of the picture the last one moves back.
             for(int i=near;i<=far;i+=wide){
                 int x=Math.Min(i,width-wide);
-                var across=(Vector.ConvertToSingle(Count+new Vector<int>(x))-middle)/radius;
+                var across=(Vector.ConvertToSingle(count+new Vector<int>(x))-middle)/radius;
                 var dist=across*across+down;
                 var had=new Vector<float>(depth,row+x);
                 var z=Vector.SquareRoot(one-dist)*radius;
@@ -269,6 +363,7 @@ sealed class Clay
     }
     /// <summary>Light the outer edge of everything drawn so far. Colours run from the lit side to the shaded side, then inward.</summary>
     /// <param name="keep">Leaves the edge alone where it returns false, so a neck can run on into a body.</param>
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Rime(string lit,string shade,string inner,Func<float,float,bool> keep=null)
     {
         var solid=Array.ConvertAll(paint,c=>c!=0);
@@ -284,8 +379,13 @@ sealed class Clay
     /// <summary>The finished frame. Nothing can be added after this.</summary>
     public Image Bake()
     {
+        return Canvas.Finish(Done());
+    }
+    /// <summary>The same as plain pixels, which any thread can make.</summary>
+    public Canvas.Sheet Done()
+    {
         space=(depth,tone);
-        return Canvas.Finish(new(paint,width,height));
+        return new(paint,width,height);
     }
     public int Crown
     {

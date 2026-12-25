@@ -19,6 +19,7 @@ public partial class Room
         }
     }
     readonly Canvas[] thirdAurora=new Canvas[48];
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     static Canvas Aurora(float turn)
     {
         // One frame of a loop. The light thins out toward both walls.

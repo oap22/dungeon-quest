@@ -3,6 +3,7 @@ using System;
 using System.Runtime.CompilerServices;
 using System.Collections.Generic;
 using N=System.Numerics.Vector3;
+using Vector3=Point3;
 using V=System.Numerics.Vector2;
 
 static partial class Bestiary
@@ -69,6 +70,7 @@ public partial class Room
     int[] limbMark;int limbStamp;
     /// <summary>A long limb of old wood: ridges along it, swollen joints, knots, and moss where the rain falls.</summary>
     /// <param name="kind">3 is bark and 2 was struck just now.</param>
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void HollowLimb(int kind,int seed,ReadOnlySpan<Vector3> p)
     {
         WoodLimb limb=limbs[0];
@@ -101,7 +103,7 @@ public partial class Room
             if(BarkSpot(n,seed+70)<.6f){int f=(int)MathF.Round(MathF.Sin(clock*2+n));Box((int)e.X+f-1,(int)e.Y-1,4,3,"1a140c");Box((int)e.X+f,(int)e.Y-1,2,2,"a8743c");Box((int)e.X+f,(int)e.Y-1,1,1,"d8a458");}
         }
     }
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void GrowLimb(WoodLimb limb)
     {
         var p=limb.Joints;int kind=limb.Kind,seed=limb.Seed;

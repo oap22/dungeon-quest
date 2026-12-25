@@ -70,6 +70,7 @@ public partial class Room
         old.Line=((List<V>)Thin(old.Whole)).ToArray();
         return old;
     }
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Trace(StarSkin c)
     {
         float taper=c.Taper;
@@ -243,7 +244,7 @@ public partial class Room
         c.Baked=true;
     }
     /// <summary>Lay a kept body on the picture, with the clouds where the clock has them.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Lay(StarSkin c)
     {
         float now=clock,turnA=now*.3f,turnB=now*.17f;

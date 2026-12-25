@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 /// <summary>Sines for whole rows of pixels.</summary>
 static class Wave
@@ -15,6 +16,7 @@ static class Wave
     }
     /// <summary>A quick sine that is off by less than Slack.</summary>
     /// <remarks>Good for a first look. When the result decides something and lies close to the limit, ask Exact again.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Vector<float> Near(Vector<float> x)
     {
         if(!Vector.LessThanAll(Vector.Abs(x),F(50000)))return Exact(x);

@@ -11,6 +11,7 @@ using Godot;
 /// Drawing outside the edges is safe. Pixels are RGBA bytes in one uint, so
 /// thousands of small strokes, shadows and lights never cross into the engine.
 /// </remarks>
+[Ready]
 public sealed partial class Canvas
 {
     public static Rect2I Window=>new(View.Left,View.Top,View.Width,View.Height);
@@ -197,6 +198,7 @@ public sealed partial class Canvas
         return rb|g|a&0xff000000;
     }
 
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Copy(uint[] source,int width,int height,Rect2I crop,Vector2I at,bool blend)
     {
         int sx=crop.Position.X,sy=crop.Position.Y,x=at.X+left,y=at.Y+top;

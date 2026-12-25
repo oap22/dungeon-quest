@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using Vector3=Point3;
 using V=System.Numerics.Vector2;
 
 static partial class Bestiary

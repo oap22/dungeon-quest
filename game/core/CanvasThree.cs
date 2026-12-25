@@ -27,6 +27,7 @@ public sealed partial class Canvas
     /// <param name="feet">Row of the picture that touches the ground.</param>
     public void Cast(Canvas source,int x,int y,int feet,float amount,float length)=>Cast(source,0,0,source.Width,x,y,feet,amount,length);
     /// <summary>The same for a part of the picture. Its corner is counted from the corner of the pixels.</summary>
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public void Cast(Canvas source,int column,int line0,int width,int x,int y,int feet,float amount,float length)
     {
         int reach=(int)(feet*length);
@@ -40,7 +41,7 @@ public sealed partial class Canvas
             var dusk=new Dusk(amount*(1-.45f*row/reach));
             var body=source.pixels.AsSpan((line0+from)*source.Width+column+first,last-first);
             var ground=pixels.AsSpan(line*Width+edge+first,last-first);
-            for(int i=0;i<body.Length;i++)if(body[i]>>24>=128)ground[i]=Dim(ground[i],dusk);
+            DimRow(body,ground,dusk,128);
         }
     }
     /// <summary>Blend finished pixels, each with its own weight from 0 to 256.</summary>

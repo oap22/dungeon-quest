@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 
 // Whole rows of the land at once. The sums are the plain ones, so the ground stays the same to the last pixel.
+[Ready]
 internal sealed partial class ThirdLandscape
 {
     static Vector<float> F(float v)=>new(v);
@@ -33,7 +34,7 @@ internal sealed partial class ThirdLandscape
         return plane;
     }
     /// <summary>The number of the nearest step to the upper left that is marked, or 0. A row at a time.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void Shade(byte[] plane,int y,int last,int rise,bool clamp,Span<byte> to)
     {
         to.Clear();

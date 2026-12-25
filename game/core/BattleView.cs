@@ -93,6 +93,7 @@ public partial class Room
         cx=ox;cy=oy;
     }
 
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     static Image Struck(Image sheet)
     {
         var from=Canvas.Read(sheet);

@@ -91,6 +91,7 @@ public partial class Room
         if(look==ArmLook.Spent)Ring(tip+new V(-d*4,-3),22+1.5f*MathF.Sin(clock*6),"ffd25e");
     }
     /// <summary>The circle that an arm is about to press. Progress runs from 0 to 1.</summary>
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void PressWarning(V at,float progress)
     {
         Foretell(Omen.Spot(at,DeepArms.Press),Matter.Suckers,progress);
@@ -110,6 +111,7 @@ public partial class Room
     /// <summary>The grey chest in the floor. It is the clock of the whole fight.</summary>
     /// <param name="breath">0 is empty. 1 is full.</param>
     /// <param name="held">It has stopped. The veins stand out.</param>
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void GreyChest(float breath,bool held)
     {
         float wide=DeepArms.ChestWide-5+9*breath,high=DeepArms.ChestHigh-3+6*breath,swell=6+12*breath;
@@ -147,6 +149,7 @@ public partial class Room
     float[] chestGrain;
     readonly float[] chestTops=new float[chestWide],chestLows=new float[chestWide],chestU=new float[chestWide],chestRound=new float[chestWide],
         chestBow=new float[chestWide],chestCage=new float[chestWide],chestBelly=new float[chestWide],chestPlate=new float[chestWide],chestLine=new float[chestWide];
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void ChestSkin(float breath,bool held,float wide,float high,float swell,int x0,int x1,int y0,int y1)
     {
         if(chestGrain==null){
@@ -231,6 +234,7 @@ public partial class Room
     }
     /// <summary>Mist at the edge of the chest. It is drawn in on a breath in, and blown out on a breath out.</summary>
     /// <param name="flow">1 is out, -1 is in, 0 is held.</param>
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void ChestAir(float flow)
     {
         if(flow==0)return;
@@ -275,6 +279,7 @@ public partial class Room
     /// <param name="bank">The fog is much thicker above this height on the screen. The face hides there.</param>
     /// <param name="clear">Fills one row with how much each place is blown clear, from 0 to 1. False when the row stays as it is.</param>
     /// <param name="still">The air has stopped.</param>
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void DeepFog(float level,float bank,Func<int,float[],bool> clear=null,bool still=false)
     {
         var noise=Fog();
