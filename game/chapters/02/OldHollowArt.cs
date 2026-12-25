@@ -194,7 +194,7 @@ public partial class Room
             Box(x+(int)(20*MathF.Cos(a))-1,y+3+(int)(9*MathF.Sin(a)),2,1,(i+(int)(clock*8))%4==0?"fffbe0":"ffd25e");
         }
         Box(x-(int)wide-4,y+4,8,2,"16100f");Box(x+(int)wide-4,y+4,8,2,"16100f");
-        HollowLimb(kind,x/7,new(x-wide,y+5,3),new(x-wide+1,y-high*.62f,3.1f),new(x,y-high,3),new(x+wide-1,y-high*.62f,3),new(x+wide,y+5,2.8f));
+        HollowLimb(kind,x/7,stackalloc Vector3[]{new(x-wide,y+5,3),new(x-wide+1,y-high*.62f,3.1f),new(x,y-high,3),new(x+wide-1,y-high*.62f,3),new(x+wide,y+5,2.8f)});
     }
     /// <summary>The one long root that sews. It leaves the trunk at the shoulder and ends in a needle.</summary>
     /// <param name="tip">Where the needle points on the ground.</param>
@@ -209,7 +209,7 @@ public partial class Room
         frame.Contact((int)x,(int)tip.Y+2,(int)Math.Max(4,12-height*.12f),4,.4f);
         var shoulder=new V(body.X+far*.52f,sy-15-.04f*MathF.Abs(far)+breath*.6f);
         var knee=new V(body.X+far+d*8,Math.Min(sy-4,neck-14)+breath);
-        HollowLimb(wood,1,new(sx-8*d,sy+5,9),new(shoulder.X,shoulder.Y,7.4f),new((shoulder.X*.4f+knee.X*.6f),(shoulder.Y+knee.Y)/2-7,6.2f),new(knee.X,knee.Y,5.6f),new((knee.X+x)/2+d*5,(knee.Y+neck)/2+4,4.4f),new(x+d*2,neck,3.3f));
+        HollowLimb(wood,1,stackalloc Vector3[]{new(sx-8*d,sy+5,9),new(shoulder.X,shoulder.Y,7.4f),new((shoulder.X*.4f+knee.X*.6f),(shoulder.Y+knee.Y)/2-7,6.2f),new(knee.X,knee.Y,5.6f),new((knee.X+x)/2+d*5,(knee.Y+neck)/2+4,4.4f),new(x+d*2,neck,3.3f)});
         // Old burls and a few hair roots.
         Bone(wood,false,new(knee.X+d*3,knee.Y,2),new(knee.X+d*12,knee.Y-5,1.4f),new(knee.X+d*17,knee.Y-3,.6f));
         Bone(wood,false,new(shoulder.X,shoulder.Y+5,2),new(shoulder.X+d*4,shoulder.Y+14,1.3f),new(shoulder.X+d*1,shoulder.Y+20,.6f));
@@ -239,7 +239,7 @@ public partial class Room
         if(low)frame.Contact((int)end.X,(int)end.Y+4,20,6,.35f);
         var elbow=new V(sx+(end.X-sx)*.5f-8-10*back,Math.Min(sy,end.Y)-6-14*back+MathF.Sin(clock*1.4f));
         var last=new V(sx+(end.X-sx)*.88f-6,(elbow.Y+end.Y)/2+(low?8:2));
-        HollowLimb(wood,4,new(sx+10,sy+6,7.4f),new((sx+elbow.X)/2,(sy+elbow.Y)/2+3,6.6f),new(elbow.X,elbow.Y,5.4f),new((elbow.X+last.X)/2-3,(elbow.Y+last.Y)/2-4,4.8f),new(last.X,last.Y,4),new(end.X,end.Y-3,2.8f));
+        HollowLimb(wood,4,stackalloc Vector3[]{new(sx+10,sy+6,7.4f),new((sx+elbow.X)/2,(sy+elbow.Y)/2+3,6.6f),new(elbow.X,elbow.Y,5.4f),new((elbow.X+last.X)/2-3,(elbow.Y+last.Y)/2-4,4.8f),new(last.X,last.Y,4),new(end.X,end.Y-3,2.8f)});
         // Side twigs, and a rake of them at the end.
         Bone(wood,false,new(elbow.X,elbow.Y-2,2.8f),new(elbow.X-8,elbow.Y-13,2),new(elbow.X-5,elbow.Y-24,.7f));
         Bone(wood,false,new(last.X,last.Y,2.4f),new(last.X-13,last.Y+1,1.6f),new(last.X-21,last.Y+8,.6f));
