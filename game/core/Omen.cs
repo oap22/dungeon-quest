@@ -100,6 +100,76 @@ internal readonly record struct Omen
     }
 }
 
+/// <summary>The numbers of one mark for each of its pixels. They stay the same while the mark stands still, so they are worked out once.</summary>
+internal sealed class OmenGround
+{
+    internal readonly Omen Mark;
+    internal readonly int Left,Top,Wide,High;
+    /// <summary>Pixels to the edge, and how far along the blow, for each pixel.</summary>
+    internal readonly float[] Depth,Along;
+    float[] turn;
+    /// <summary>The dark line under the rim.</summary>
+    internal readonly (int X,int Y,float Strength)[] Dark;
+    /// <summary>The rim itself, with the pixel inside it and the way walked, for the dashes.</summary>
+    internal readonly (V At,V Inner,float Walked)[] Rim;
+
+    internal OmenGround(Omen mark)
+    {
+        Mark=mark;
+        var (left,top,right,bottom)=mark.Box;
+        Left=left;Top=top;Wide=right-left+1;High=bottom-top+1;
+        Depth=new float[Wide*High];Along=new float[Wide*High];
+        if(mark.Shape==Omen.Form.Band)
+            // A band is level, so each column has one Along and each row has one Depth.
+            for(int x=0;x<Wide;x++){
+                float along=mark.Along(Pixel(x));
+                for(int y=0;y<High;y++){Along[y*Wide+x]=along;Depth[y*Wide+x]=along is <0 or >1?-9:mark.Wide-MathF.Abs(top+y-mark.At.Y);}
+            }
+        else for(int i=0;i<Depth.Length;i++){
+            var p=Pixel(i);
+            Depth[i]=mark.Depth(p);
+            if(Depth[i]>0)Along[i]=mark.Along(p);
+        }
+        // Every step of the edge darkens nine pixels. Here each pixel keeps the sum.
+        var light=new float[Depth.Length];
+        Array.Fill(light,1);
+        foreach(var (at,_) in mark.Edge(1))for(int v=-1;v<=1;v++)for(int u=-1;u<=1;u++){
+            int x=(int)MathF.Round(at.X+u)-left,y=(int)MathF.Round(at.Y+v)-top;
+            if(x>=0 && y>=0 && x<Wide && y<High)light[y*Wide+x]*=.66f;
+        }
+        var under=new List<(int,int,float)>();
+        for(int i=0;i<light.Length;i++)if(light[i]<1)under.Add((left+i%Wide,top+i/Wide,1-light[i]));
+        Dark=under.ToArray();
+        var rim=new List<(V,V,float)>();
+        float walked=0;
+        V? last=null;
+        foreach(var (at,inward) in mark.Edge(.7f)){
+            // Band and line give their two sides in turn, so their dashes follow the way and not the walk.
+            walked=mark.Shape is Omen.Form.Band or Omen.Form.Line?V.Dot(at-mark.At,mark.Way):last is {} before && V.Distance(before,at)<3?walked+V.Distance(before,at):0;
+            last=at;
+            rim.Add((at,at+inward,walked));
+        }
+        Rim=rim.ToArray();
+    }
+    V Pixel(int i)=>new(Left+i%Wide,Top+i/Wide);
+    /// <summary>The angle from the middle of the blow, for each pixel of the ground.</summary>
+    internal float[] Turn
+    {
+        get{
+            if(turn!=null)return turn;
+            turn=new float[Depth.Length];
+            for(int i=0;i<turn.Length;i++)if(Depth[i]>0)turn[i]=Mark.Turn(Pixel(i));
+            return turn;
+        }
+    }
+    /// <summary>Is this place inside, clear of the rim?</summary>
+    internal bool Clear(V p)
+    {
+        int x=(int)MathF.Round(p.X)-Left,y=(int)MathF.Round(p.Y)-Top;
+        return x>=0 && y>=0 && x<Wide && y<High && Depth[y*Wide+x]>1.5f;
+    }
+}
+
 // One signal for every foe, in the material of that foe.
 // The rim is the exact ground. It starts as amber dashes on a dark line. The gaps close while the blow comes near,
 // and the closed rim turns pale and thick just before it lands. So the shape tells the time, also without colour,
@@ -133,43 +203,49 @@ public partial class Room
         bool shut=closed>=1;
         const int dash=14;
         float gap=7*(1-Math.Clamp(closed,0,1));
+        var on=Study(mark);
         // The dark line first, so that no part of it covers the light one.
-        foreach(var (at,_) in mark.Edge(1))for(int v=-1;v<=1;v++)for(int u=-1;u<=1;u++)OmenDot(at+new V(u,v),omenDark,.34f);
-        float walked=0;
-        V? last=null;
-        foreach(var (at,inward) in mark.Edge(.7f)){
-            // Band and line give their two sides in turn, so their dashes follow the way and not the walk.
-            walked=mark.Shape is Omen.Form.Band or Omen.Form.Line?V.Dot(at-mark.At,mark.Way):last is {} before && V.Distance(before,at)<3?walked+V.Distance(before,at):0;
-            last=at;
+        foreach(var (x,y,strength) in on.Dark)frame.Tint(x-cx,y-cy,omenDark,strength);
+        foreach(var (at,inner,walked) in on.Rim){
             if(!shut && walked%dash>dash-gap)continue;
             OmenDot(at,shut?omenPale:omenAmber,1);
-            if(shut)OmenDot(at+inward,omenAmber,.9f);
+            if(shut)OmenDot(inner,omenAmber,.9f);
         }
+    }
+    readonly List<OmenGround> omenGrounds=new();
+    /// <summary>The ground of a mark. The last few are kept.</summary>
+    OmenGround Study(Omen mark)
+    {
+        for(int i=omenGrounds.Count-1;i>=0;i--)if(omenGrounds[i].Mark==mark)return omenGrounds[i];
+        if(omenGrounds.Count>=24)omenGrounds.RemoveAt(0);
+        var one=new OmenGround(mark);
+        omenGrounds.Add(one);
+        return one;
     }
     void OmenDot(V p,Color ink,float strength)=>Ink(p,ink,strength);
     void OmenDot(V p,string ink,float strength=1)=>Ink(p,Canvas.Ink(ink),strength);
     /// <summary>A dot of the material. It stays inside the rim.</summary>
-    void OmenIn(Omen mark,V p,string ink,float strength=1)
+    void OmenIn(OmenGround on,V p,string ink,float strength=1)
     {
-        if(mark.Depth(p)>1.5f)Ink(p,Canvas.Ink(ink),strength);
+        if(on.Clear(p))Ink(p,Canvas.Ink(ink),strength);
     }
-    void OmenStroke(Omen mark,V from,V to,string ink,float strength=1)
+    void OmenStroke(OmenGround on,V from,V to,string ink,float strength=1)
     {
         float far=V.Distance(from,to);
-        for(float i=0;i<=far;i+=.8f)OmenIn(mark,V.Lerp(from,to,far<.1f?0:i/far),ink,strength);
+        for(float i=0;i<=far;i+=.8f)OmenIn(on,V.Lerp(from,to,far<.1f?0:i/far),ink,strength);
     }
     /// <summary>Darken the ground where the blow has already come, so the rim and the material stand out on every floor.</summary>
-    /// <param name="grown">0 to 1 for a place: below ready it is filled.</param>
-    void OmenShade(Omen mark,string ink,float weak,float strong,float ready,Func<V,float> grown)
+    /// <param name="grown">0 to 1 for a pixel of the ground: below ready it is filled.</param>
+    void OmenShade(OmenGround on,string ink,float weak,float strong,float ready,Func<int,float> grown)
     {
         var tone=Canvas.Ink(ink);
-        var (left,top,right,bottom)=mark.Box;
-        for(int y=Math.Max(top,cy+View.Top);y<=Math.Min(bottom,cy+View.Bottom);y++)for(int x=Math.Max(left,cx+View.Left);x<=Math.Min(right,cx+View.Right);x++){
-            var p=new V(x,y);
-            if(mark.Depth(p)<=0)continue;
+        int left=Math.Max(on.Left,cx+View.Left),right=Math.Min(on.Left+on.Wide-1,cx+View.Right);
+        for(int y=Math.Max(on.Top,cy+View.Top);y<=Math.Min(on.Top+on.High-1,cy+View.Bottom);y++)for(int x=left;x<=right;x++){
+            int i=(y-on.Top)*on.Wide+x-on.Left;
+            if(on.Depth[i]<=0)continue;
             // A dithered front, in the pixel style of the rest.
-            float front=(ready-grown(p))*14+((x&1)*2+(y&1)*3&3)*.25f;
-            Ink(p,tone,front>1?strong:front>.5f?(weak+strong)/2:weak);
+            float front=(ready-grown(i))*14+((x&1)*2+(y&1)*3&3)*.25f;
+            frame.Tint(x-cx,y-cy,tone,front>1?strong:front>.5f?(weak+strong)/2:weak);
         }
     }
     /// <summary>A steady random number from 0 to 1.</summary>

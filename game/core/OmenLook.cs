@@ -1,12 +1,14 @@
 using Godot;
 using System;
 using System.IO;
+using System.Linq;
 using V=System.Numerics.Vector2;
 
 public partial class Room
 {
     // QUEST_LOOK="outdir omens FOE PART FROM TO RATE [calm]": films any fight of the practice room, to review its attack warnings.
     // Write _ for a space in the name. PART starts at 1. Against a boss a careful player fights. Against others the traveller walks up, stands still and looks away. With "calm" nobody strikes, so a boss lives long enough to show every attack.
+    // At the end it prints how long the frames took to draw. times.txt has each frame, in milliseconds.
     void OmenLook(string folder,string[] words)
     {
         mill=null;titleActive=false;paused=false;
@@ -27,14 +29,20 @@ public partial class Room
             var gap=close.Enemy-visit.Feet;
             return gap.Length()>58?new(){Move=V.Normalize(gap)}:new(){Aim=-V.Normalize(gap)};
         }
+        var took=new System.Collections.Generic.List<double>();
         for(int i=0;i<to*60;i++){
             visit.Hero.ChangeHealth(9);
             var act=visit.Challenge is IBossFight boss?Footwork.Careful(visit,boss):visit.Shrine is IBossFight shrine?Footwork.Careful(visit,shrine):Near();
             visit.Step(1f/60,act.Move,false,attack:act.Attack && !calm,guard:act.Guard,aim:act.Aim);
             clock+=1f/60;
             if(i<from*60 || i%every!=0)continue;
+            long began=System.Diagnostics.Stopwatch.GetTimestamp();
             Render();
+            took.Add(System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds);
             frame.SavePng(Path.Combine(folder,$"{i:00000}.png"));
         }
+        File.WriteAllLines(Path.Combine(folder,"times.txt"),took.Select(t=>$"{t:0.000}"));
+        took.Sort();
+        if(took.Count>0)GD.Print($"{foe.Name}: middle frame {took[took.Count/2]:0.0} ms, average {took.Average():0.0} ms, slowest 1 in 20 {took[took.Count*19/20]:0.0} ms");
     }
 }
