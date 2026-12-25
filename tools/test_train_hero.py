@@ -30,6 +30,7 @@ class Pretend:
         self.seen, self.last = np.empty((count, SIZE), np.float32), np.empty((count, SIZE), np.float32)
         self.allowed = np.empty((count, 15), np.uint8)
         self.reward, self.ends = np.zeros(count, np.float32), np.zeros(count, np.int32)
+        self.past = []
         self.reset(seed)
 
     def reset(self, seed=0):
@@ -45,6 +46,7 @@ class Pretend:
         self.last[:] = self.dice.random(self.last.shape)
         self.reward[:] = self.dice.random(self.count) + presses.sum(1) / 10
         self.ends[:] = self.dice.choice(4, self.count, p=[.6, .1, .1, .2])
+        self.past.append((self.reward.copy(), self.ends.copy(), self.last.copy()))
         self.show()
 
     def script(self):
@@ -155,6 +157,16 @@ class TrainHeroTests(unittest.TestCase):
                 weights.append(torch.cat([p.detach().flatten() for p in t.net.parameters()]))
             self.assertTrue(torch.equal(*weights), more)
 
+    def test_halves_put_each_reward_and_each_cut_at_its_own_fight(self):
+        t = trainer(halves=True)
+        data = {key: value.unflatten(0, (8, 12)) for key, value in t.fight()[0].items()}
+        reward, ends, last = (torch.from_numpy(np.concatenate([np.stack([step[i] for step in env.past]) for env in t.envs], 1)) for i in range(3))
+        self.assertTrue(torch.equal(data["reward"], reward) and torch.equal(data["ended"], ends != 0))
+        late = ends == 3
+        self.assertTrue(late[:, t.spans[0]].any() and late[:, t.spans[1]].any())
+        with torch.no_grad():
+            self.assertTrue(torch.allclose(data["after"][late], t.net.worth(last[late], data["boss"][late]), atol=1e-5))
+
     def test_other_arithmetic_learns_nearly_the_same(self):
         weights = []
         for more in ({}, dict(fused=True), dict(short_floats=True), dict(pin=True)):
@@ -165,6 +177,20 @@ class TrainHeroTests(unittest.TestCase):
         self.assertTrue(torch.allclose(weights[0], weights[1], atol=1e-4))
         self.assertLess((weights[0] - weights[2]).abs().mean(), 2e-3)
         self.assertTrue(torch.equal(weights[0], weights[3]))
+
+    def test_a_resumed_run_uses_the_form_of_adam_it_asks_for(self):
+        for first, then in ((False, True), (True, False)):
+            with tempfile.TemporaryDirectory() as folder:
+                old, new = trainer(fused=first), trainer(fused=then)
+                old.folder = new.folder = pathlib.Path(folder)
+                old.learn(old.fight()[0])
+                old.save("last.pt", adam=old.adam.state_dict())
+                new.resume()
+            self.assertEqual(bool(new.adam.param_groups[0]["fused"]), then)
+            for a, b in zip(old.net.parameters(), new.net.parameters()):
+                for key in ("step", "exp_avg", "exp_avg_sq"):
+                    self.assertTrue(torch.equal(old.adam.state[a][key], new.adam.state[b][key]))
+            self.assertTrue(np.isfinite(new.learn(new.fight()[0])).all())
 
     @unittest.skipUnless((hero_env.BUILT / "Checks.dll").exists(), "needs the built rules")
     def test_a_finished_fight_rests(self):

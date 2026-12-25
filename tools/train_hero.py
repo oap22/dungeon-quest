@@ -310,6 +310,11 @@ class Trainer:
         if state["bosses"] != self.env.bosses:
             raise SystemExit("This run was for other bosses: " + ", ".join(state["bosses"]))
         self.net.load_state_dict(state["net"])
+        # The saved state also holds the form of Adam it was made with. What this run asks for counts, and only the fused form counts its steps on the card.
+        for group in state["adam"]["param_groups"]:
+            group["fused"] = self.adam.defaults["fused"]
+        for kept in state["adam"]["state"].values():
+            kept["step"] = kept["step"].cpu()
         self.adam.load_state_dict(state["adam"])
         self.done, self.best = state["done"], state["best"]
         # New fights, not the first ones again.
