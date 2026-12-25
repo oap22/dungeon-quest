@@ -111,15 +111,34 @@ static partial class Bestiary
                 c.Tube(cloth,d>0?Far:null,ax,ay,3.3f*b,u,v,3*b,gx-MathF.Cos(turn)*2.4f,gy-MathF.Sin(turn)*2.4f,2.4f*b);
                 if(d<0){c.Ball(ax-.6f,ay+1.4f,3.7f*b,2.6f*b,Velvet,-.5f);c.Ball(ax+.4f,ay-1.4f,4.4f*b,3*b,Velvet,-.45f);}
                 else c.Ball(ax+1.4f,ay+1,3.4f*b,2.6f*b,Velvet,.45f,Far);
-                if(sits<=0)Glove(gx,gy,turn,d);
+                if(sits<=0 && covers>.9f)Hidden(d);
+                else if(sits<=0)Glove(gx,gy,turn,d);
                 else if(sits<.5f)c.Ball(gx,gy,2.4f,2.2f,Velvet,0,d>0?Far:null);
             }
             if(sits<.5f)return;
             // The knees come forward, and between them one hand lies in the other.
             Folded(1);Folded(-1);
-            for(int d=-1;d<=1;d+=2)c.Ball(d*(3.4f+7*sits)*b,hip*.5f-4.5f*sits,3.3f*b,3*b,cloth,0,d<0?(u,v)=>v<0?1:0:null);
-            c.Ball(lean+2.6f,hip-1.5f,2.6f,2,Velvet,0,Far);c.Ball(lean-.6f,hip-.8f,3.2f,2.1f,Velvet);
-            for(int i=0;i<3;i++)c.Dot(lean-.6f+i*1.5f,hip+.2f,1,1,Tones(Velvet,1));
+            // The lap is lit from above. Below it there is only shade.
+            float knees=(3.4f+7*sits)*b,lap=hip*.5f-4.5f*sits;
+            c.Plate("0c0a18 150e28 1a1230 251a42 251a42",1,-knees+3,lap+2,knees-3,lap+2,knees-4,-1.5f,-knees+4,-1.5f);
+            for(int d=1;d>=-1;d-=2)c.Ball(d*(knees*.5f+2.3f),lap+.4f,knees*.5f+.6f,3.1f,"251a42 3a2a60 584484 7664a4 9484c0",d*-.3f,(u,v)=>v<.2f?1:0);
+            c.Plate("251a42 533a86 7a5cb0 ab92d8 c8b4ea",3,lean-3,lap-1.6f,lean+2,lap-2.4f,lean+4,lap-.4f,lean+2.6f,lap+1.4f,lean-1.6f,lap+1.6f);
+            c.Line(lean-1,lap+.4f,lean+2.4f,lap-.6f,"533a86");
+        }
+        // A hand flat against the face: the light back of a glove, fingers of uneven length, and shade on the lower right.
+        void Hidden(int d)
+        {
+            // The palm also tells which side of the screen is the right one.
+            int right=1;
+            float middle=MathF.Round(x+1.6f)+d*4,tips=MathF.Round(y-1+covers);
+            c.Plate(Velvet,2,Turned((u,v,way)=>{right=(int)way;return 0;}),middle-2,tips+4,middle+2,tips+4,middle+3,tips+8,middle+1,tips+11,middle-1,tips+11,middle-3,tips+8);
+            string[] hand={".b.a.","bcac.","bcacb","bcacb","bcacb","bbbbc","bbbcc",".bcc."};
+            for(int j=0;j<hand.Length;j++)for(int i=0;i<5;i++){
+                char ink=hand[j][i];
+                // The longest fingers of both hands are the inner ones.
+                if(ink!='.')c.Dot(middle+(i-2)*-d,tips+j,1,1,ink=='a'?"c8b4ea":ink=='b'?"ab92d8":"7a5cb0");
+            }
+            for(int j=1;j<7;j++)c.Dot(middle+3*right,tips+j+(right==-d?0:1),1,1,"33225c");
         }
         // A hand of five fingers, seen from the back.
         void Glove(float gx,float gy,float turn,int d)
@@ -129,7 +148,7 @@ static partial class Bestiary
             for(int i=0;i<4;i++){
                 float k=(i-1.5f)*1.35f,long1=i is 1 or 2?5.4f:4.4f;
                 float ox=gx-sa*k,oy=gy+ca*k;
-                c.Line(ox+ca*1.2f,oy+sa*1.2f,ox+ca*long1,oy+sa*long1,Tones(Velvet,(i&1)==0?3:1));
+                c.Line(ox+ca*1.2f,oy+sa*1.2f,ox+ca*long1,oy+sa*long1,Tones(Velvet,(i&1)==0?4:2));
             }
             // The thumb.
             float way=sa<0?-d:d*.6f;
@@ -177,7 +196,8 @@ static partial class Bestiary
     // For one second they are people again, dressed for the ball.
     static void Written(Clay c,Pose p,int who)=>Dancer(c,p,who,false);
     /// <param name="empty">Only the shape of the clothes, with nobody's face in it.</param>
-    static void Dancer(Clay c,Pose p,int who,bool empty)
+    /// <param name="line">The arms hang clear of the waist, so that an outline round the clothes can go between them.</param>
+    static void Dancer(Clay c,Pose p,int who,bool empty,bool line=false)
     {
         string skin=empty?"33225c 6a4c9c 9c80c8 d0bce8 f4ecff":"6a3a34 a8645a d89a80 f2c4a4 ffe6cc";
         string gown=empty?Velvet:new[]{"3a1420 6a2034 a83248 d85a60 ffa08c","14304a 20507a 3478a8 60a8d0 a8e0f0","4a3410 7a5a18 b88a28 e4bc4c fff0a0"}[who];
@@ -189,7 +209,13 @@ static partial class Bestiary
         // The first and the last wear a long gown. The second wears a coat and light breeches.
         bool coat=who==1;
         // The skirt follows a sweep, and swings the other way when the arm has passed.
-        float thrown=down?first?-2:3:0,shoulder=down?first?3:1:0;
+        float thrown=down?first?-2:2:0,shoulder=down?3:0;
+        // At the end of a deep blow the body has turned, and the head looks after the hand.
+        bool turned=down && !first;
+        if(turned){lean=-3;waist=-1;}
+        int looks=turned?-1:1;
+        // A small figure needs more air between sleeve and waist, because its line is not thinner.
+        float clear=line?2.8f+3.2f*(1/k-1):0;
         void Hand(float hx,float hy,float a,bool open,bool far)
         {
             c.Ball(hx,hy,1.9f,1.8f,skin,0,far?Far:null);
@@ -199,10 +225,11 @@ static partial class Bestiary
         }
         // The far arm, with a cuff of lace. For a blow it goes up beside the head, with air between them.
         float lifts=MathF.Sqrt(w),out1=w>0?3*MathF.Sin(lifts*MathF.PI):0;
-        float qx=lean-12-3.5f*lifts-out1,qy=y+23-22*lifts+s*.4f;
-        c.Tube(gown,Far,lean-5,y+12,3,lean-11-3*lifts,y+18-7.5f*lifts,2.6f,qx,qy,2.1f);
-        c.Ball(qx,qy+1.2f-2.6f*lifts,2.4f,1.5f,lace,0,Far);
-        Hand(qx+.3f*lifts,qy+3-7*lifts,w>0?-1.75f:1.7f,w>0,true);
+        float air=clear*(1-lifts),qx=lean-12-3.5f*lifts-out1-air,qy=y+23-22*lifts+s*.4f-air*.6f;
+        c.Tube(gown,Far,lean-5-air*.3f,y+12,line?2.4f:3,lean-11-3*lifts-air*1.1f,y+18-7.5f*lifts,line?2:2.6f,qx,qy,line?1.7f:2.1f);
+        if(!line)c.Ball(qx,qy+1.2f-2.6f*lifts,2.4f,1.5f,lace,0,Far);
+        if(!line)Hand(qx+.3f*lifts,qy+3-7*lifts,w>0?-1.75f:1.7f,w>0,true);
+        else if(w<=0)c.Ball(qx+.4f,qy+2.6f,1.3f,1.6f,skin);
         int Folds(float u,float v,float way)
         {
             float t=Math.Clamp((v/k+23)/22,0,1),half=4+8.3f*t,x=(u/k-waist*(1-t)-s*.12f*t-thrown*t*t)/half*way,tone=0;
@@ -221,13 +248,14 @@ static partial class Bestiary
         }
         if(coat){
             foreach(int d in new[]{-1,1}){
-                float foot=d*3.4f+d*s;
+                float foot=d*(line?5:3.4f)+d*s;
+                if(line){c.Tube(lace,d*3.4f,-14,2.4f,d*4.4f+d*s*.6f,-8,1.8f,foot,-3,1.4f);c.Ball(foot+.8f,-1.4f,2.2f,1.3f,hair);continue;}
                 c.Tube(lace,d<0?Far:null,d*3,-14,3,d*3+d*s*.6f,-8,2.5f,foot,-4,1.9f);
                 c.Line(d*3+d*s*.6f-2,-8,d*3+d*s*.6f+2,-8,Tones(lace,0));
                 c.Ball(foot+1.6f,-2,3.2f,1.7f,empty?hair:"120a14 2a1c28 463444 6a5668 988496");c.Dot(foot+2,-3,1,1,Tones(lace,3));
             }
             // Long tails behind, a waistcoat, and the coat open over it.
-            c.Plate(gown,1,waist-5,-22,waist+1,-22,-1-s*.3f,-7,-5-s*.5f,-5,-10-s*.4f-h,-8);
+            if(!line)c.Plate(gown,1,waist-5,-22,waist+1,-22,-1-s*.3f,-7,-5-s*.5f,-5,-10-s*.4f-h,-8);
             c.Plate(gown,3,Turned((u,v,way)=>{float x=u/k-lean*.8f,t=(v/k-y-8)/24;return Bodice(u,v,way)+(t>.55f && Math.Abs(x)<1.1f?-2:t>.55f && x*way is >1.1f and <2.4f?1:0);}),
                 lean-5.6f,y+8,lean+5.6f,y+8,lean+6.4f,y+12,waist+4.8f,-21,8,-9,3.4f,-10,.8f,-16,-1.6f,-10,-8,-9,waist-4.8f,-21,lean-6.4f,y+12);
             c.Plate(lace,2,lean-1,y+9,lean+4,y+9,waist+2.6f,-20,waist+.6f,-20);
@@ -236,25 +264,32 @@ static partial class Bestiary
             c.Ball(lean+1.5f,y+9.4f,2.6f,2.1f,lace);c.Dot(lean+1.5f,y+11,1,2,Tones(lace,2));
         }else{
             // A pale underskirt shows below the hem.
-            c.Plate(lace,1,-10-s*.5f+thrown,-4,10+s*.5f+thrown,-4,11+s*.6f+thrown,-.5f,5+thrown,.8f,-5+thrown,.8f,-11-s*.6f+thrown,-.5f);
-            c.Plate(gown,3,Turned(Folds),waist-4,-23,waist+4,-23,7.4f+s*.2f+thrown*.2f,-14,9.6f+s*.3f+thrown*.5f,-8,12+s*.6f+thrown,-2.4f,7+thrown,-1,2+thrown,-.6f,-3+thrown,-.8f,-8+thrown,-1.2f,-12-s*.6f+thrown,-2.4f,-9.6f-s*.3f+thrown*.5f,-8,-7.4f-s*.2f+thrown*.2f,-14);
-            for(int i=-10;i<=10;i+=2){float edge=-3.2f+(1-i*i/121f)*1.8f;c.Dot(i*(1+s*.05f)+thrown,edge,1,1,Tones(lace,i>4?1:3));c.Dot(i*(1+s*.05f)+1+thrown,edge+1,1,1,Tones(lace,i>4?0:2));}
+            if(!line)c.Plate(lace,1,-10-s*.5f+thrown,-4,10+s*.5f+thrown,-4,11+s*.6f+thrown,-.5f,5+thrown,.8f,-5+thrown,.8f,-11-s*.6f+thrown,-.5f);
+            // The line between the hands is a slim one.
+            if(line)c.Plate(gown,3,waist-3.4f,-23,waist+3.4f,-23,5.4f+thrown*.2f,-16,7.6f+s*.2f,-10,11.4f+s*.6f,-2.4f,7,-1,-7,-1,-11.4f-s*.6f,-2.4f,-7.6f-s*.2f,-10,-5.4f,-16);
+            else c.Plate(gown,3,Turned(Folds),waist-4,-23,waist+4,-23,7.4f+s*.2f+thrown*.2f,-14,9.6f+s*.3f+thrown*.5f,-8,12+s*.6f+thrown,-2.4f,7+thrown,-1,2+thrown,-.6f,-3+thrown,-.8f,-8+thrown,-1.2f,-12-s*.6f+thrown,-2.4f,-9.6f-s*.3f+thrown*.5f,-8,-7.4f-s*.2f+thrown*.2f,-14);
+            if(!line)for(int i=-10;i<=10;i+=2){float edge=-3.2f+(1-i*i/121f)*1.8f;c.Dot(i*(1+s*.05f)+thrown,edge,1,1,Tones(lace,i>4?1:3));c.Dot(i*(1+s*.05f)+1+thrown,edge+1,1,1,Tones(lace,i>4?0:2));}
             c.Plate(gown,3,Turned(Bodice),lean-5,y+8,lean+5,y+8,lean+6,y+12,waist+3.8f,-22,waist-3.8f,-22,lean-6,y+12);
             c.Ball(lean+1.2f,y+8.6f,3.6f,2,skin);
             for(int i=-3;i<=4;i++)c.Dot(lean+.6f+i,y+10.4f-(i-.5f)*(i-.5f)*.16f,1,1,Tones(lace,i>2?2:3));
             // The sash is tied behind, and its two ends hang down.
-            c.Tube(gown,Far,waist-4.4f,-22.4f,1.7f,waist,-21.6f,1.9f,waist+4.4f,-22.4f,1.7f);
-            c.Tube(gown,Far,waist-5,-22,1.5f,waist-7-s*.3f-h,-17,1.4f,waist-7.4f-s*.6f-2*h,-12,.9f);c.Ball(waist-5.4f,-22.4f,2.1f,1.7f,gown);
+            if(!line)c.Tube(gown,Far,waist-4.4f,-22.4f,1.7f,waist,-21.6f,1.9f,waist+4.4f,-22.4f,1.7f);
+            if(!line)c.Tube(gown,Far,waist-5,-22,1.5f,waist-7-s*.3f-h,-17,1.4f,waist-7.4f-s*.6f-2*h,-12,.9f);if(!line)c.Ball(waist-5.4f,-22.4f,2.1f,1.7f,gown);
         }
         // The near arm: a puffed sleeve, a cuff and an open hand.
         float ex,ey,hx,hy,a;
-        if(down)(ex,ey,hx,hy,a)=first?(lean+12,-20,lean+17,-11,.95f):(lean+5,-15,lean-11,-9,2.75f);
+        if(down)(ex,ey,hx,hy,a)=first?(lean+12,-20,lean+17,-11,.95f):(lean-5,-17.5f,lean-14.5f,-12,2.6f);
         else if(up)(ex,ey,hx,hy,a)=first?(lean+12,y+10,lean+17,y+1,-1.0f):(lean+12,y+12,lean+18,y+6,-.6f);
         else if(back)(ex,ey,hx,hy,a)=(lean+9.5f,y+18,lean+8.5f,y+24,1.5f);
         else(ex,ey,hx,hy,a)=(lean+10+2*h,y+18-3*h,lean+11+12*h,y+25-11*h+s*.4f,strikes?.05f:1.45f);
-        c.Tube(gown,lean+6,y+12+shoulder,3,ex,ey,2.5f,hx-MathF.Cos(a)*2.4f,hy-MathF.Sin(a)*2.4f,2.1f);
-        c.Ball(hx-MathF.Cos(a)*2,hy-MathF.Sin(a)*2,1.5f+.9f*MathF.Abs(MathF.Sin(a)),1.5f+.9f*MathF.Abs(MathF.Cos(a)),lace);
-        Hand(hx,hy,a,strikes,false);
+        if(line){ex+=clear*1.1f;hx+=clear;hy-=clear*.6f;}
+        float near=lean+(turned?3:6);
+        // The loose sleeve comes after the forearm.
+        if(turned)c.Plate(gown,1,ex+1,ey-1,hx+4,hy-1,hx+7,hy+2.6f,ex+2.4f,ey+5.4f);
+        c.Tube(gown,near,y+12+shoulder,line?2.4f:3,ex,ey,line?2:2.5f,hx-MathF.Cos(a)*2.4f,hy-MathF.Sin(a)*2.4f,line?1.7f:2.1f);
+        if(line)c.Ball(hx-.4f,hy,1.3f,1.6f,skin);
+        else c.Ball(hx-MathF.Cos(a)*2,hy-MathF.Sin(a)*2,1.5f+.9f*MathF.Abs(MathF.Sin(a)),1.5f+.9f*MathF.Abs(MathF.Cos(a)),lace);
+        if(!line)Hand(hx,hy,a,strikes,false);
         // While it is there, the arm that strikes is the brightest part.
         if(empty && strikes){
             float ox=hx-ex,oy=hy-ey,l=MathF.Sqrt(ox*ox+oy*oy),nx=oy/l,ny=-ox/l;
@@ -262,14 +297,14 @@ static partial class Bestiary
             c.Line(ex+nx*2.2f,ey+ny*2.2f,hx-ox/l*3+nx*1.9f,hy-oy/l*3+ny*1.9f,"ffffff");
             c.Line(ex+nx*1.2f,ey+ny*1.2f,hx-ox/l*3+nx*.9f,hy-oy/l*3+ny*.9f,"d8c8f0");
         }
-        c.Ball(lean+6.2f,y+11.4f+shoulder,3.7f,3.3f,gown,0,(u,v)=>(int)MathF.Floor(u*3+30)%3==0?-1:0);
+        c.Ball(near+.2f,y+11.4f+shoulder,3.7f,3.3f,gown,0,(u,v)=>(int)MathF.Floor(u*3+30)%3==0?-1:0);
         c.Ball(lean-5.6f,y+11.6f,3.3f,3,gown,0,Far);
         // Hair: a bun, a cropped head or a small knot, and one bright band where the light falls.
-        if(!coat)c.Ball(lean-3,y-7,3.6f,3.2f,hair,0,Fell);
-        c.Ball(lean-1,y-1,6.4f,6.8f,hair,0,(u,v)=>(int)MathF.Floor(u*9+v*5+40)%4==0?-1:0);
-        c.Ball(lean+1.6f,y+1.2f,4.6f,5.4f,empty?Velvet:skin,0,empty?Far:(u,v)=>v<.35f?1:0);
-        if(coat)c.Tube(hair,lean-3,y-4.6f,1.7f,lean+1,y-5.6f,1.6f,lean+3.4f,y-4.4f,.9f);
-        else{c.Tube(hair,lean-4,y-3.6f,1.8f,lean+1,y-5.8f,1.9f,lean+5.2f,y-3.6f,1);c.Tube(hair,lean-4.8f,y-2,1.6f,lean-4.6f,y+3.4f,.9f);}
+        if(!coat)c.Ball(lean-3*looks,y-7,3.6f,3.2f,hair,0,Fell);
+        c.Ball(lean-looks,y-1,6.4f,6.8f,hair,0,(u,v)=>(int)MathF.Floor(u*9+v*5+40)%4==0?-1:0);
+        c.Ball(lean+1.6f*looks,y+1.2f,4.6f,5.4f,empty?Velvet:skin,0,empty?Far:(u,v)=>v<.35f?1:0);
+        if(coat)c.Tube(hair,lean-3*looks,y-4.6f,1.7f,lean+looks,y-5.6f,1.6f,lean+3.4f*looks,y-4.4f,.9f);
+        else{c.Tube(hair,lean-4*looks,y-3.6f,1.8f,lean+looks,y-5.8f,1.9f,lean+5.2f*looks,y-3.6f,1);c.Tube(hair,lean-4.8f*looks,y-2,1.6f,lean-4.6f*looks,y+3.4f,.9f);}
         c.Line(lean-4,y-5,lean,y-6,Tones(hair,4));c.Line(lean+1,y-6,lean+3,y-5,Tones(hair,3));
         if(empty)return;
         c.Dot(lean+2,y+1,1,2,"2a1420");c.Dot(lean+5,y+1,1,2,"2a1420");c.Dot(lean+3,y+4,2,1,"b04a50");
@@ -286,7 +321,7 @@ static partial class Bestiary
         const int wide=92,high=92,foot=82;
         // The line follows the clothes of the person that it was.
         var model=new Clay(wide,high,foot){Scale=c.Scale};
-        Dancer(model,p,who,true);
+        Dancer(model,p,who,true,!solid);
         if(solid)Dancer(c,p,who,true);
         var body=new Canvas(model.Bake());
         bool In(int x,int y)=>x>=0 && y>=0 && x<wide && y<high && body.GetPixel(x,y).A>0;
@@ -295,10 +330,10 @@ static partial class Bestiary
         if(!solid){
             float lean=-3*p.Wind+(p.Frame==Recovers?2:0),head=-42+p.Breath+(p.Frame==Recovers?1:0),s=p.Step*3;
             string seam=p.Wind>0?"c8ac98":"8f82b0";
-            c.Line(lean*.6f-4,-21.5f,lean*.6f+4,-21.5f,seam);
-            if(who<2){
+            c.Line(lean*.6f-3,-21.5f,lean*.6f+3,-21.5f,seam);
+            if(who==0){
                 c.Line(lean-1,head+6,lean+1,head+7,seam);c.Line(lean+1,head+7,lean+5,head+6,seam);
-                if(who==1)c.Line(lean*.6f+.8f,-18,.8f,-11,seam);else c.Line(lean*.6f+1,-17,3+s*.3f,-6,seam);
+                c.Line(lean*.6f+1,-16,3+s*.3f,-7,seam);
             }
         }
         // Once round the edge, so that the gaps can walk along it.
@@ -316,14 +351,31 @@ static partial class Bestiary
             if(i==8)break;
             at=(at.X+dx[way],at.Y+dy[way]);
         }while(at!=start && line.Count<900);
+        // The hand that warns is drawn by itself, from the wrist up.
+        float lifts=MathF.Sqrt(p.Wind),middle=wide/2-3*p.Wind*c.Scale;
+        int palmX=(int)MathF.Round(wide/2+(-3*p.Wind-12-3.5f*lifts-3*MathF.Sin(lifts*MathF.PI))*c.Scale),palmY=(int)MathF.Round(foot+(-19-23*lifts-(1-lifts))*c.Scale);
+        // The inner edge of a sleeve or a leg: floor lies between it and the body.
+        bool Inner(int x,int y)
+        {
+            int to=x<middle?1:-1;
+            if(In(x+to,y))return false;
+            for(int j=2;j<9;j++)if(In(x+to*j,y))return true;
+            return false;
+        }
         for(int pass=0;pass<2;pass++)for(int i=0;i<line.Count;i++){
             var (x,y)=line[i];
+            if(p.Wind>0 && x<palmX+5 && y<=palmY)continue;
             // The lifted arm stays whole for as long as it warns.
             bool arm=p.Wind>0 && x<wide/2+(-8-3*p.Wind)*c.Scale && y<foot-30*c.Scale;
-            if(!solid && !arm && (i+p.Frame*1.5f)%12>8)continue;
+            if(!solid && !arm && (i+p.Frame*1.5f)%12>8 && !Inner(x,y))continue;
             if(pass==1){Put(x,y,ink);continue;}
-            if(solid)continue;
+            if(solid || Inner(x,y))continue;
             Put(x,y+1,faint);if(c.Scale>.6f)Put(x+1,y,faint);
+        }
+        if(p.Wind>0){
+            // A palm, three fingers with air between them, and the thumb.
+            string[] shape=c.Scale>.6f?new[]{"..#....","#.#.#..","#.#.#..","#.#.#..","#...#.#","#...##.","#...#.."}:new[]{"..#...","#.#.#.","#.#.#.","#...##","#...#."};
+            for(int j=0;j<shape.Length;j++)for(int i=0;i<shape[j].Length;i++)if(shape[j][i]=='#')Put(palmX-2+i,palmY+1-shape.Length+j,ink);
         }
         if(solid)for(int i=0;i<line.Count;i++){var (x,y)=line[i];if(!In(x+1,y) || !In(x,y+1))Put(x,y,faint);}
         // Pieces of it come away.
