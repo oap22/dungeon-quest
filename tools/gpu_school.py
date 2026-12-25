@@ -9,7 +9,7 @@ All fights run in C# (checks/FightJobs.cs), and so does every measurement. Only 
 checks that it gives the same answers as Graph.cs. The runs have the same form as those of tools/train_designs.sh:
 WORKDIR/runs/DESIGN/seedN/roundM.json, so QUEST_PUBLISH reads them too. A run with another setting has it in its name (DESIGN@rate60).
 """
-import argparse, base64, csv, gc, json, math, os, struct, subprocess, sys, time
+import argparse, base64, csv, gc, json, math, os, signal, struct, subprocess, sys, time
 import numpy as np
 import torch
 
@@ -302,18 +302,44 @@ class Group:
 
 
 # ---- C# does all the fighting.
-def fight(args, jobs, name):
-    if not jobs: return
-    file = f"{args.work}/{name}.jobs.json"
-    with open(file, "w") as f: json.dump(jobs, f)
-    subprocess.run(["dotnet", args.checks], env=dict(os.environ, QUEST_BOSS=args.boss, QUEST_JOBS=file), check=True)
-    os.remove(file)
+class Ring:
+    """One C# process that fights for the whole run. It starts once, and it can fight for one design while the card learns another."""
+    def __init__(self, args): self.args, self.child, self.done = args, None, set()
+
+    def ask(self, jobs):
+        """Puts these jobs behind the others and goes on at once. No job may read what another one in the ring writes."""
+        if not jobs: return
+        if self.child is None:
+            # Two kinds of compiled code: quick at first, and later fitted to what the fights do most. The fights stay the same.
+            env = dict({"DOTNET_TieredCompilation": "1", "DOTNET_TieredPGO": "1"}, **os.environ)
+            # The fights give way to this process, so that the card never waits for a core.
+            self.child = subprocess.Popen(["nice", "-n", "5", "dotnet", self.args.checks], env=dict(env, QUEST_BOSS=self.args.boss, QUEST_JOBS="-"),
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.child.stdin.write(json.dumps(jobs) + "\n"); self.child.stdin.flush()
+
+    def wait(self, files):
+        """Until all these files are there."""
+        while not self.done.issuperset(files):
+            line = self.child.stdout.readline()
+            if not line: sys.exit(f"The fights stopped with code {self.child.wait()}")
+            if line.startswith("done "): self.done.add(line[5:].rstrip("\n"))
+            else: print(line, end="", flush=True)
+        self.done.difference_update(files)
+
+    def fight(self, jobs):
+        self.ask(jobs); self.wait([j["Out"] for j in jobs])
+
+    def close(self, stop=False):
+        if self.child is None: return
+        if stop: self.child.kill()
+        else: self.child.stdin.close()
+        self.child.wait(); self.child = None
 
 
 def net(plan, run, level): return dict(Kind=plan["Kind"], Shape=plan["Shape"], Net=f"{run['home']}/round{level}.json")
 
 
-def test(args, info, pool):
+def test(args, ring, info, pool):
     """Gives random nets of every design to both sides, and compares every answer."""
     ok = True
     shelf = pool.take(torch.arange(min(300, pool.n)))
@@ -327,7 +353,7 @@ def test(args, info, pool):
     for plan in info["Plans"]:
         w = torch.rand(1, plan["Weights"], generator=torch.Generator().manual_seed(5)) - .5
         with open(f"{args.work}/t.json", "w") as f: json.dump({"Weights": base64.b64encode(w.numpy().astype("<f4").tobytes()).decode()}, f)
-        fight(args, [dict(Do="answers", Out=f"{args.work}/t.out", Kind=plan["Kind"], Shape=plan["Shape"], Net=f"{args.work}/t.json", Pool=f"{args.work}/few")], "t")
+        ring.fight([dict(Do="answers", Out=f"{args.work}/t.out", Kind=plan["Kind"], Shape=plan["Shape"], Net=f"{args.work}/t.json", Pool=f"{args.work}/few")])
         theirs = np.fromfile(f"{args.work}/t.out", "<f4")
         with torch.no_grad():
             d = deal((pile([[shelf]]), torch.zeros(1, dtype=torch.long, device=GPU)), torch.arange(shelf.n, device=GPU).unsqueeze(0), info["Outputs"])
@@ -370,19 +396,28 @@ def main():
     FULL[0] = args.batch
     os.makedirs(args.work + "/pools", exist_ok=True)
     same_settings(args)
+    ring = Ring(args)
+    # A run that is told to stop takes its fights with it. Otherwise they would go on writing into a folder that the next start uses.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    try: school(args, ring)
+    except BaseException: ring.close(stop=True); raise
+    ring.close()
+
+
+def school(args, ring):
+    # Fights: only the time that this process waits for them. They go on while the card learns.
     clock = {"learning": 0., "fights": 0., "reading": 0.}
     def timed(what, job):
         begin = time.time(); r = job(); torch.cuda.synchronize(); clock[what] += time.time() - begin; return r
-    fight(args, [dict(Do="plans", Out=args.work + "/plans.json")], "plans")
+    ring.fight([dict(Do="plans", Out=args.work + "/plans.json")])
     info = json.load(open(args.work + "/plans.json"))
     plans = {x["File"]: x for x in info["Plans"]}
-    for s in args.seeds:
-        if not os.path.exists(f"{args.work}/pools/{s}"):
-            timed("fights", lambda: subprocess.run(["dotnet", args.checks], env=dict(os.environ, QUEST_BOSS=args.boss, QUEST_SEED=str(s), QUEST_GATHER=f"{args.work}/pools/{s}.part"), check=True))
-            os.rename(f"{args.work}/pools/{s}.part", f"{args.work}/pools/{s}")
+    # Random choices, so these need no net. The same fights as those of QUEST_GATHER.
+    missing = [s for s in args.seeds if not os.path.exists(f"{args.work}/pools/{s}")]
+    timed("fights", lambda: ring.fight([dict(Do="gather", Out=f"{args.work}/pools/{s}", First=s * 1_000_000, People=int(os.environ.get("QUEST_PEOPLE") or 6000), Curiosity=1) for s in missing]))
     load = lambda f: Shelf(f, info["Inputs"], info["Outputs"])
     pools = timed("reading", lambda: [load(f"{args.work}/pools/{s}") for s in args.seeds])
-    if args.test: return test(args, info, pools[0])
+    if args.test: return test(args, ring, info, pools[0])
     usual = args.rates == [30] and (args.passes, args.batch, args.rounds, args.people, args.curiosity) == (4, 16, 2, 1000, 35)
     size_ = min(x.n for x in pools)
     ends = [min(40, size_), min(400, size_), size_]
@@ -393,6 +428,12 @@ def main():
         runs = [dict(seed=s, rate=r, home=f"{args.work}/runs/{name}{'' if usual else f'@rate{r}-passes{args.passes}-batch{args.batch}'}/seed{s}") for r in args.rates for s in args.seeds]
         if all(os.path.exists(f"{r['home']}/grade.json") for r in runs): continue
         groups.append(Group(plans[name], info, runs, args))
+    def next_fights(g, level):
+        """The fights of this design for a level, as soon as its nets of the level before are there. After the last level, the measurement."""
+        if level < len(ends):
+            for r in g.runs: r["fresh"] = f"{r['home']}/fights{level + 1}"
+            ring.ask([dict(net(g.plan, r, level), Do="gather", Out=r["fresh"], First=r["seed"] * 1_000_000 + 500_000 + ends[level - 1], People=args.people, Curiosity=args.curiosity / 100) for r in g.runs])
+        else: ring.ask([dict(net(g.plan, r, level), Do="grade", Out=r["home"] + "/score.json", First=880_000_000, People=args.judges) for r in g.runs])
     place = lambda g: torch.tensor([args.seeds.index(r["seed"]) for r in g.runs], device=GPU)
     # The first three levels learn from random choices, which all designs of a seed share.
     tests = pile([[x.take(k[k % 20 <= 1])] for x in pools])
@@ -403,6 +444,7 @@ def main():
         for g in groups:
             e = timed("learning", lambda: g.learn(level, (shelf, place(g), len(books)), (tests, place(g))))
             g.save(level, ends[level] * 3, e)
+            if level == 2: next_fights(g, 3)
             print(f"{g.plan['File']} level {level + 1}: exam error {', '.join(f'{x:.4f}' for x in e.tolist())}", flush=True)
     # Then every net fights for itself.
     del shelf, tests
@@ -410,13 +452,8 @@ def main():
     del pools
     own = {}
     for level in range(3, len(ends)):
-        jobs = []
         for g in groups:
-            for r in g.runs:
-                r["fresh"] = f"{r['home']}/fights{level + 1}"
-                jobs.append(dict(net(g.plan, r, level), Do="gather", Out=r["fresh"], First=r["seed"] * 1_000_000 + 500_000 + ends[level - 1], People=args.people, Curiosity=args.curiosity / 100))
-        timed("fights", lambda: fight(args, jobs, f"gather{level + 1}"))
-        for g in groups:
+            timed("fights", lambda: ring.wait([r["fresh"] for r in g.runs]))
             shelves, exams = [], []
             for r in g.runs:
                 fresh = timed("reading", lambda: load(r["fresh"])); os.remove(r["fresh"])
@@ -428,18 +465,21 @@ def main():
             e = timed("learning", lambda: g.learn(level, (shelves, each, books), (exams, each)))
             del shelves, exams
             g.save(level, ends[level] * 3, e)
+            next_fights(g, level + 1)
             print(f"{g.plan['File']} level {level + 1}: exam error {', '.join(f'{x:.4f}' for x in e.tolist())}", flush=True)
-    jobs = [dict(net(g.plan, r, len(ends)), Do="grade", Out=r["home"] + "/grade.json", First=880_000_000, People=args.judges) for g in groups for r in g.runs]
-    timed("fights", lambda: fight(args, jobs, "grade"))
     for g in groups:
+        timed("fights", lambda: ring.wait([r["home"] + "/score.json" for r in g.runs]))
         g.write_curves()
         hits = []
         for r in g.runs:
-            grade = json.load(open(r["home"] + "/grade.json")); hits.append(grade["Hits"])
+            grade = json.load(open(r["home"] + "/score.json")); hits.append(grade["Hits"])
             last = f"{r['home']}/round{len(ends)}.json"
-            page = json.load(open(last)); page["Hits"] = grade["Hits"]; json.dump(page, open(last, "w"))
+            page = json.load(open(last)); page["Hits"] = grade["Hits"]
+            with open(last, "w") as f: json.dump(page, f)
+            # The next start of a stopped run skips every run with a grade, so this name comes last, when all the rest is there.
+            os.replace(r["home"] + "/score.json", r["home"] + "/grade.json")
         print(f"{g.plan['File']}: {', '.join(f'{h:.2f}' for h in hits)} hits a minute", flush=True)
-    print("time: " + ", ".join(f"{a} {b:.0f} s" for a, b in clock.items()) + f". GPU memory {torch.cuda.max_memory_allocated() / 1e9:.1f} GB")
+    print("time: " + ", ".join(f"{a} {b:.0f} s" for a, b in clock.items()).replace("fights", "waiting for fights") + f". GPU memory {torch.cuda.max_memory_allocated() / 1e9:.1f} GB")
 
 
 if __name__ == "__main__": main()

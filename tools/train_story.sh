@@ -18,6 +18,8 @@ cd "$root"
 # The Mac keeps its SDK in the repo. Another machine can have its own.
 if [ -d runtime/sdk ]; then . ./env.sh; fi
 dotnet build -c Release checks
+# The runs are long, so the runtime may study the code while it fights. The results stay the same.
+export DOTNET_TieredCompilation="${DOTNET_TieredCompilation:-1}" DOTNET_TieredPGO="${DOTNET_TieredPGO:-1}"
 export DOTNET_gcServer=1 QUEST_ROUNDS="${QUEST_ROUNDS:-6}" QUEST_PEOPLE="${QUEST_PEOPLE:-2000}" QUEST_SKILL="${QUEST_SKILL:-0-100}"
 school() { dotnet run -c Release --no-build --project checks; }
 for boss in "$@"; do

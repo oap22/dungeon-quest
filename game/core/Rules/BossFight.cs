@@ -76,6 +76,14 @@ internal static class Footwork
         for(int i=0;i<ways;i++){float a=i*MathF.Tau/ways;fan[i]=new(MathF.Cos(a),MathF.Sin(a));}
         return fan;
     }
+    /// <summary>True if one of these threats covers the ground. The last one that did usually covers the next point too, so it is asked first.</summary>
+    internal static bool Danger(List<Threat> threats,Vector2 p,ref int last)
+    {
+        var all=System.Runtime.InteropServices.CollectionsMarshal.AsSpan(threats);
+        if(last<all.Length && all[last].Fight.Covers(all[last],p))return true;
+        for(int i=0;i<all.Length;i++)if(i!=last && all[i].Fight.Covers(all[i],p)){last=i;return true;}
+        return false;
+    }
     static bool Bad<T>(ref T land,Vector2 p) where T:struct,ILand=>
         land.Danger(p) || land.Danger(p+new Vector2(5,0)) || land.Danger(p-new Vector2(5,0)) || land.Danger(p+new Vector2(0,5)) || land.Danger(p-new Vector2(0,5));
     /// <summary>A first step into a wall goes nowhere, however little of it is in the way. A traveller moves on one axis at a time.</summary>
@@ -135,26 +143,30 @@ internal static class Footwork
         return default;
     }
     /// <summary>The ground of a fight as a careful player reads it.</summary>
-    readonly struct Marked(List<Threat> threats,Encounter battle,Vector2 feet):ILand
+    struct Marked(List<Threat> threats,Visit v,Encounter battle,Vector2 feet):ILand
     {
-        public bool Danger(Vector2 p)
-        {
-            foreach(ref readonly var one in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(threats))if(one.Fight.Covers(one,p))return true;
-            return false;
-        }
-        public bool Lands(Vector2 p,float time)
+        int last;
+        bool held;
+        public bool Danger(Vector2 p)=>Footwork.Danger(threats,p,ref last);
+        public readonly bool Lands(Vector2 p,float time)
         {
             foreach(ref readonly var one in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(threats))if(MathF.Abs(one.In-time)<.12f && one.Fight.Covers(one,p))return true;
             return false;
         }
         /// <summary>True if a blow falls here in less than .7 seconds.</summary>
-        internal bool Soon(Vector2 p)
+        internal readonly bool Soon(Vector2 p)
         {
             foreach(ref readonly var one in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(threats))if(one.In<.7f && one.Fight.Covers(one,p))return true;
             return false;
         }
         // Steps that a body in the way would stop are no way out.
-        public Vector2 Ground(Vector2 p)=>battle.Clear(p,feet)?battle.Constrain(p):p+Vector2.One*9;
+        public Vector2 Ground(Vector2 p)
+        {
+            // Most frames ask for no ground, so the floor is only read when one does.
+            if(!held){held=true;v.HoldFloor();}
+            return battle.Clear(p,feet)?battle.Constrain(p):p+Vector2.One*9;
+        }
+        internal readonly void Leave(){if(held)v.LetFloor();}
     }
     [ThreadStatic] static List<Threat> read;
     internal static Vector2 Pace(Visit v)
@@ -167,15 +179,14 @@ internal static class Footwork
         var feet=v.Hero.Feet;
         var threats=read??=new();
         threats.Clear();fight.Threats(threats);
-        var land=new Marked(threats,v.Hero.Fight,feet);
+        var land=new Marked(threats,v,v.Hero.Fight,feet);
         // Two short of the longest reach that a dagger has, because a foe that moves away is soon too far.
         float reach=Math.Max(23,WeaponCombat.For(v.Gear.Item(Inventory.WeaponSlot)).Range-6);
         var target=fight.Target;
         var goal=target ?? fight.Post;
         var step=fight.Path(feet,goal);
-        v.HoldFloor();
         var move=Way(ref land,feet,step,step!=goal?1:target==null?6:Math.Min(26,reach),pace:Pace(v),lands:true);
-        v.LetFloor();
+        land.Leave();
         var aim=goal-feet;
         // A long weapon reaches from far away, so leaving in time comes before another swing.
         bool safe=!land.Soon(feet);
