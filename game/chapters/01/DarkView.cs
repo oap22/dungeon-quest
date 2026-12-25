@@ -104,7 +104,7 @@ public partial class Room
             for(int x=px-rx;x<px+rx;x++){
                 int yy=y+(int)(Noise(x+cx,row*91,60)*16);
                 float u=(x-px)/(float)rx,w=(yy-py)/(float)ry,d=u*u+w*w;
-                if(d<1){frame.Tint(x,yy,Colors.Black,.4f*(1-d)*lanternGlow);frame.Tint(x,yy+1,Canvas.Ink("b98a5c"),.16f*(1-d)*lanternGlow);}
+                if(d<1){frame.Tint(x,yy,0xff000000,Canvas.Part(.4f*(1-d)*lanternGlow));frame.Tint(x,yy+1,Canvas.Bits("b98a5c"),Canvas.Part(.16f*(1-d)*lanternGlow));}
             }
         }
         for(int k=-3;k<=3;k++){
@@ -112,7 +112,7 @@ public partial class Room
             for(int y=py-ry;y<py+ry;y++){
                 int xx=x+(int)(Noise(column*77,y+cy,48)*18);
                 float u=(xx-px)/(float)rx,w=(y-py)/(float)ry,d=u*u+w*w;
-                if(d<1)frame.Tint(xx,y,Colors.Black,.5f*(1-d)*lanternGlow);
+                if(d<1)frame.Tint(xx,y,0xff000000,Canvas.Part(.5f*(1-d)*lanternGlow));
             }
         }
     }
@@ -124,14 +124,14 @@ public partial class Room
         int x=DarkX+(int)at.X,y=135+(int)at.Y;
         float flicker=glow*(.85f+.15f*MathF.Sin(clock*(2.1f+i*.3f)+i*2));
         frame.Glow(x,y,26,20,Canvas.Ink("ff9a3c"),.8f*flicker);
-        for(int j=-2;j<=2;j++)for(int k=-2;k<=2;k++)if(k*k+j*j<=5)frame.Tint(x+k,y+j,Canvas.Ink("f08a30"),.8f*flicker);
-        frame.Tint(x-1,y,Canvas.Ink("ffb648"),flicker);frame.Tint(x+1,y,Canvas.Ink("ffb648"),flicker);
-        frame.Tint(x,y-1,Canvas.Ink("ffb648"),flicker);frame.Tint(x,y+1,Canvas.Ink("ff8a30"),flicker);
-        frame.Tint(x,y,Canvas.Ink("fff0c0"),flicker);
+        for(int j=-2;j<=2;j++)for(int k=-2;k<=2;k++)if(k*k+j*j<=5)frame.Tint(x+k,y+j,Canvas.Bits("f08a30"),Canvas.Part(.8f*flicker));
+        frame.Tint(x-1,y,Canvas.Bits("ffb648"),Canvas.Part(flicker));frame.Tint(x+1,y,Canvas.Bits("ffb648"),Canvas.Part(flicker));
+        frame.Tint(x,y-1,Canvas.Bits("ffb648"),Canvas.Part(flicker));frame.Tint(x,y+1,Canvas.Bits("ff8a30"),Canvas.Part(flicker));
+        frame.Tint(x,y,Canvas.Bits("fff0c0"),Canvas.Part(flicker));
         // Its own small mark on the wet stone.
         for(int j=0;j<11;j++){
             int sway=(int)MathF.Round(1.4f*MathF.Sin(j*1.9f+darkRain*5+i));
-            for(int k=-1;k<=1;k++)frame.Tint(x+sway+k,y+9+j*2,Canvas.Ink("e08a3c"),(k==0?.6f:.25f)*flicker*(1-j/11f));
+            for(int k=-1;k<=1;k++)frame.Tint(x+sway+k,y+9+j*2,Canvas.Bits("e08a3c"),Canvas.Part((k==0?.6f:.25f)*flicker*(1-j/11f)));
         }
     }
     void Reflection(FirstFight v,int px,int py)
@@ -198,7 +198,7 @@ public partial class Room
                     var rim=root+toward*s+across*(bend+side*(w+1));
                     int x=(int)MathF.Round(rim.X),y=(int)MathF.Round(rim.Y);
                     float u=(x-px)/132f,q=(y-py)/92f,light=Math.Max(0,1-u*u-q*q);
-                    frame.Tint(x,y,Canvas.Ink(hurt?"fff3c8":v.Phase==FirstFight.Move.Strike?"d8c8f0":"57486e"),(hurt?.9f:.75f)*light);
+                    frame.Tint(x,y,Canvas.Bits(hurt?"fff3c8":v.Phase==FirstFight.Move.Strike?"d8c8f0":"57486e"),Canvas.Part((hurt?.9f:.75f)*light));
                 }
             }
         }
@@ -207,7 +207,7 @@ public partial class Room
                 float lane=from+(to-from)*(f+.5f)/count;
                 for(float s=46;s>-back;s-=1){
                     var at=root+toward*s+across*lane;
-                    frame.Tint((int)at.X,(int)at.Y,Canvas.Ink("f2ecff"),.75f*(1-v.Time/.14f));
+                    frame.Tint((int)at.X,(int)at.Y,Canvas.Bits("f2ecff"),Canvas.Part(.75f*(1-v.Time/.14f)));
                 }
             }
         if(hurt){
@@ -226,7 +226,7 @@ public partial class Room
             int r=1+(int)(age*7);
             for(int a=0;a<16;a++){
                 float angle=a*MathF.Tau/16;
-                frame.Tint(x+(int)MathF.Round(r*MathF.Cos(angle)),y+(int)MathF.Round(r*.5f*MathF.Sin(angle)),Canvas.Ink("ffd9a0"),light*.42f);
+                frame.Tint(x+(int)MathF.Round(r*MathF.Cos(angle)),y+(int)MathF.Round(r*.5f*MathF.Sin(angle)),Canvas.Bits("ffd9a0"),Canvas.Part(light*.42f));
             }
         }
     }
@@ -291,7 +291,7 @@ public partial class Room
         for(int i=0;i<240;i++){
             int near=i%3,x=View.Left+Hash(i,17)%View.Width;
             int y=View.Top-9+Mathf.PosMod(Hash(i,18)+(int)(darkRain*(210+near*70)),View.Height+10);
-            for(int j=0;j<4+near*2;j++)frame.Tint(x,y+j,Canvas.Ink("b9dcf0"),.1f+near*.04f);
+            for(int j=0;j<4+near*2;j++)frame.Tint(x,y+j,Canvas.Bits("b9dcf0"),Canvas.Part(.1f+near*.04f));
         }
     }
 }

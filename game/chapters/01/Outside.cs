@@ -7,12 +7,17 @@ public partial class Room
     partial void Roofed(ref bool roofed);
     void Outline(string key,int x,int y,Rect2I source)
     {
-        var img=art[key];
-        var color=new Color("ffdd78");
-        for(int j=0;j<source.Size.Y;j++)for(int i=0;i<source.Size.X;i++){
-            if(img.GetPixel(source.Position.X+i,source.Position.Y+j).A<.4f)continue;
-            int a=x+i-cx,b=y+j-cy;
-            frame.FillRect(new(a-1,b-1,3,3),color);
+        var sheet=Canvas.Read(art[key]);
+        uint color=Canvas.Bits("ffdd78");
+        for(int j=0;j<source.Size.Y;j++){
+            var row=sheet.Pixels.AsSpan((source.Position.Y+j)*sheet.Width+source.Position.X,source.Size.X);
+            for(int i=0;i<row.Length;i++){
+                // Solid parts only: 102 of 255 is .4.
+                if(row[i]>>24<102)continue;
+                int from=i;
+                while(i+1<row.Length && row[i+1]>>24>=102)i++;
+                frame.FillRect(x+from-cx-1,y+j-cy-1,i-from+3,3,color);
+            }
         }
     }
     void Person(string who,string id,int x,int y,int row=0,int pose=-1)
@@ -49,16 +54,26 @@ public partial class Room
         }
         source.Dispose();
     }
+    // The faded crowns by name and step, so a frame builds no names.
+    readonly System.Collections.Generic.Dictionary<string,Canvas.Sheet[]> crowns=new();
+    Canvas.Sheet Crown(string key,int step)
+    {
+        if(!crowns.TryGetValue(key,out var all))crowns[key]=all=new Canvas.Sheet[11];
+        return all[step]??=Canvas.Read(art[key+step]);
+    }
     void Trees(bool foreground,bool bridge)
     {
         var feet=visit.Feet;
         void Draw(string key,int x,int y,int left,int top,int radius,int height){
             if((feet.Y<y)!=foreground)return;
+            // Every crown is smaller than this. The rest are out of sight.
+            if(left-cx>=View.Right || top-cy>=View.Bottom || left-cx<=View.Left-240 || top-cy<=View.Top-200)return;
             float edge=Math.Min(radius+12-Math.Abs(feet.X-x),feet.Y-y+height);
             float fade=Math.Clamp(edge/20,0,1);
             fade*=Math.Clamp((y-feet.Y)/12,0,1);
 
-            Stamp(key+(int)Math.Round(10*fade),left,top);
+            var crown=Crown(key,(int)Math.Round(10*fade));
+            frame.BlendRect(crown,new(0,0,crown.Width,crown.Height),new(left-cx,top-cy));
         }
         if(bridge){
             Draw("west",83,174,0,0,92,151);
@@ -90,23 +105,23 @@ public partial class Room
         for(int x=96;x<374;x++){
             if(x is >150 and <318)continue;
             int deep=8+(int)(Noise(x,3,13)*12);
-            for(int j=0;j<deep;j++)g.Tint(x,318+j,Canvas.Ink("12142b"),.5f-.4f*j/deep);
+            for(int j=0;j<deep;j++)g.Tint(x,318+j,Canvas.Bits("12142b"),Canvas.Part(.5f-.4f*j/deep));
         }
         g.BlendRect(art["bridge"],new(0,0,720,318),Vector2I.Zero);
         // Water darkens below the arch. The parapet shades the road surface.
         for(int x=140;x<330;x++)for(int y=262;y<330;y++){
             float d=(y-262)/68f;
-            if(art["bridge"].GetPixel(x,y).A<.1f && y<300)g.Tint(x,y,Canvas.Ink("0c1a30"),.55f*(1-d));
+            if(art["bridge"].GetPixel(x,y).A<.1f && y<300)g.Tint(x,y,Canvas.Bits("0c1a30"),Canvas.Part(.55f*(1-d)));
         }
         for(int x=98;x<372;x++)for(int j=0;j<5;j++)
-            g.Tint(x,205-(int)(9*MathF.Sin((x-98)/274f*MathF.PI))+j,Canvas.Ink("14152c"),.34f-j*.06f);
+            g.Tint(x,205-(int)(9*MathF.Sin((x-98)/274f*MathF.PI))+j,Canvas.Bits("14152c"),Canvas.Part(.34f-j*.06f));
         g.Cast(art["west"],new(0,0,182,176),new(0,0),176,.34f,.24f);
         g.Cast(art["east"],new(278,0,190,174),new(278,0),174,.34f,.24f);
         g.CastBlock(438,196,206,62,44,.4f);
         // The porch side of the inn and the lane share worn earth and loose stones.
         for(int x=440;x<645;x++){
             if(x is >522 and <570)continue;
-            g.Tint(x,200,Canvas.Ink("14152c"),.3f);g.Tint(x,201,Canvas.Ink("14152c"),.2f);
+            g.Tint(x,200,Canvas.Bits("14152c"),Canvas.Part(.3f));g.Tint(x,201,Canvas.Bits("14152c"),Canvas.Part(.2f));
         }
         Lay("inn");
         if(roadsideState.Boarded)BoardedWindow(g,587,150);
@@ -133,10 +148,10 @@ public partial class Room
             int edge=288+(int)(Noise(x,1,46)*12+Noise(x,2,11)*5);
             for(int y=edge;y<360;y++){
                 int deep=y-edge;
-                if(deep<2){g.Tint(x,y,Canvas.Ink(deep==0?"a9cfcf":"24414f"),.75f);continue;}
+                if(deep<2){g.Tint(x,y,Canvas.Bits(deep==0?"a9cfcf":"24414f"),Canvas.Part(.75f));continue;}
                 float cover=Math.Min(.86f,.5f+deep*.012f);
-                g.Tint(x,y,Canvas.Ink(Noise(x,y*3,31)>.55f?"2f6375":"28566b"),cover);
-                if(Hash(x/9,y)%23==0)g.Tint(x,y,Canvas.Ink("8fbcc0"),.6f);
+                g.Tint(x,y,Canvas.Bits(Noise(x,y*3,31)>.55f?"2f6375":"28566b"),Canvas.Part(cover));
+                if(Hash(x/9,y)%23==0)g.Tint(x,y,Canvas.Bits("8fbcc0"),Canvas.Part(.6f));
             }
         }
     }
@@ -167,7 +182,7 @@ public partial class Room
             if(visit.Flooded){
                 lift=42;
                 int x=491-cx,y=212-cy;
-                for(int j=0;j<9;j++)for(int i=-34;i<36;i++)frame.Tint(x+i+3,y-40+j,Canvas.Ink("12142b"),.5f-j*.05f);
+                for(int j=0;j<9;j++)frame.TintRow(x-31,y-40+j,70,Canvas.Bits("12142b"),Canvas.Part(.5f-j*.05f));
                 for(int i=0;i<7;i++){
                     Box(x-34+i*10,y-61,10,18,i%2==0?"964434":"deb870");
                     Box(x-34+i*10,y-59,10,5,i%2==0?"b4584a":"f3d79a");
@@ -177,7 +192,7 @@ public partial class Room
                 for(int j=0;j<34;j++){
                     int a=Hash(j,51)%720+(int)(4*MathF.Sin(clock+j)),b=306+Hash(j,52)%50;
                     if(a is >90 and <376)continue;
-                    for(int i=0;i<5+j%7;i++)frame.Tint(a+i-cx,b-cy,Colors.LightCyan,.3f);
+                    frame.TintRow(a-cx,b-cy,5+j%7,Canvas.Bits(Colors.LightCyan),Canvas.Part(.3f));
                 }
             }else if(visit.Progress.Blessed){
                 int stage=visit.Progress.Farewell;
@@ -237,7 +252,7 @@ public partial class Room
                 x+=(int)MathF.Round(3*MathF.Sin(i+clock*MathF.Tau/4))-cx;
                 y-=cy;
                 if(y<View.Top || y>=View.Bottom)continue;
-                for(int j=x;j<x+6;j++)frame.Tint(j,y,Colors.White,.13f);
+                frame.TintRow(x,y,6,0xffffffff,Canvas.Part(.13f));
             }
             if(cx+View.Right>840)EastWater();
             BridgeBehind();FarBank();
@@ -282,7 +297,7 @@ public partial class Room
             }
         }
         Trees(true,bridge);
-        Evening();Corners();
+        EveningCorners();
         VillageWeatherDetails(bridge);
         if(visit.Map==Visit.Place.Green){GreenLifeDetails();Festival();BridgeLight();}
         Sprinkle(bridge);
@@ -297,16 +312,23 @@ public partial class Room
     void Evening()
     {
         var (red,green,blue)=Sky();
-        frame.Grade(red,green,blue);
+        frame.Evening(red,green,blue,0);
     }
+    float CornerShade=>visit.Fallen>0 && !visit.Progress.Blessed?.3f+Math.Min(.3f,visit.Fallen*.043f):0;
     void Corners()
     {
-        if(visit.Fallen>0 && !visit.Progress.Blessed)frame.Vignette(.3f+Math.Min(.3f,visit.Fallen*.043f));
+        if(CornerShade is >0 and var dark)frame.Corners(dark);
+    }
+    // The same as Evening and then Corners, in one walk over the picture.
+    void EveningCorners()
+    {
+        var (red,green,blue)=Sky();
+        frame.Evening(red,green,blue,CornerShade);
     }
     void Sprinkle(bool bridge)
     {
-        var water=new Color("c5e5f2");
-        void Drop(int x,int y,float amount)=>frame.Tint(x,y,water,amount);
+        uint water=Canvas.Bits("c5e5f2");
+        void Drop(int x,int y,float amount)=>frame.Tint(x,y,water,Canvas.Part(amount));
         // World fixed weather wraps around the window.
         static int Across(double x)=>View.Left+Mathf.PosMod((int)x,View.Width);
         static int Down(double y)=>View.Top-7+Mathf.PosMod((int)y,View.Height+8);
@@ -343,13 +365,25 @@ public partial class Room
         if(roofed)return;
         // In the famine the rain comes straight down. Nothing blows the wheat over.
         int slant=visit.Starving && visit.Map!=Visit.Place.Mill?0:1;
+        // Five speeds, five lengths and two strengths of drop, each worked out once.
+        Span<int> falls=stackalloc int[5],weights=stackalloc int[5*7*2];
+        for(int k=0;k<5;k++){
+            falls[k]=(int)(clock*(115+k*17));
+            for(int j=0;j<3+k;j++)for(int near=0;near<2;near++)
+                weights[(k*7+j)*2+near]=Canvas.Part((.18f+.36f*j/(3+k))*(near==0?1:.68f));
+        }
+        var pixels=frame.Pixels;
+        int wide=frame.Width,high=frame.Height;
         for(int i=0;i<187+visit.Fallen*224;i++){
-            int fall=(int)(clock*(115+i%5*17));
-            int y=Down(i*193+fall-cy);
-            int x=Across(i*83-cx-slant*fall/5);
-            int length=3+i%5;
-            for(int j=0;j<length;j++)
-                Drop(x-slant*j/4,y+j,(.18f+.36f*j/length)*(i%3==0?1:.68f));
+            int k=i%5,fall=falls[k],near=i%3==0?0:1;
+            int y=View.Top-7+Mathf.PosMod(i*193+fall-cy,View.Height+8)+frame.OffsetY;
+            int x=View.Left+Mathf.PosMod(i*83-cx-slant*fall/5,View.Width)+frame.OffsetX;
+            for(int j=0;j<3+k;j++){
+                int u=x-slant*j/4,v=y+j;
+                if((uint)u>=(uint)wide || (uint)v>=(uint)high)continue;
+                ref uint at=ref pixels[v*wide+u];
+                at=Canvas.Mix(at,water,weights[(k*7+j)*2+near]);
+            }
         }
         void Ripple(int x,int y){
             float age=(clock*1.6f+x*.17f)%1;

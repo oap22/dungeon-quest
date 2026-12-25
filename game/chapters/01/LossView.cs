@@ -6,33 +6,60 @@ using System.Collections.Generic;
 // and wheat that turns to whoever stands beside it.
 public partial class Room
 {
-    // Plain parts of a stalk, kept by shape, so a whole field can move every frame.
-    static readonly Dictionary<(int Lean,int Tall,int Seed),(int X,int Y,Color Ink)[]> stalks=new();
-    static (int X,int Y,Color Ink)[] StalkParts(int lean,int tall,int seed)
+    // Pixels of a stalk, kept by shape, so a whole field can move every frame. Each place holds only the ink that ends on top.
+    readonly record struct Stem(int Left,int Right,int Top,int Bottom,(short X,short Y,uint Ink)[] Parts);
+    static readonly Dictionary<int,Stem> stalks=new();
+    static readonly string[] stalkInks={"5b4128","80602f","b98d3f","a67c36","93713a","ffe697","eebb50","d79d3b","9d6b2b","f3cd6c","f8dc8c"};
+    static readonly uint[] litInks=Array.ConvertAll(stalkInks,Canvas.Bits);
+    static Stem StalkParts(int lean,int tall,int seed)
     {
-        if(stalks.TryGetValue((lean,tall,seed),out var parts))return parts;
-        var made=new List<(int,int,Color)>();
-        void Dot(int a,int b,string hex)=>made.Add((a,b,Canvas.Ink(hex)));
+        int key=(lean+512)*65536+(tall+512)*16+seed;
+        if(stalks.TryGetValue(key,out var stem))return stem;
+        var made=new Dictionary<(int Y,int X),int>();
+        void Dot(int a,int b,int ink)=>made[(b,a)]=ink;
         int At(int k)=>(int)MathF.Round(lean*MathF.Pow(k/(float)tall,1.8f));
         for(int k=0;k<tall;k++)
-            Dot(At(k),-k,k<tall/4?"5b4128":k<tall/2?"80602f":seed%3==0?"b98d3f":"a67c36");
-        if(seed%4==0)for(int k=0;k<9;k++)Dot(At(tall/2)-k/2-1,-tall/2-k,"93713a");
+            Dot(At(k),-k,k<tall/4?0:k<tall/2?1:seed%3==0?2:3);
+        if(seed%4==0)for(int k=0;k<9;k++)Dot(At(tall/2)-k/2-1,-tall/2-k,4);
         int head=10+seed%4,side=lean>0?1:-1;
         for(int k=0;k<head;k++){
             int a=At(tall-head+k+2)+side*k/5,b=-tall-k/2+head/2-(k-head/2);
             int half=k==0 || k==head-1?0:1;
-            for(int i=-half;i<=half;i++)Dot(a+i,b,i<0?"ffe697":i==0?k%2==0?"eebb50":"d79d3b":"9d6b2b");
-            if(k%3==1)Dot(a+side*2,b-1,"f3cd6c");
+            for(int i=-half;i<=half;i++)Dot(a+i,b,i<0?5:i==0?k%2==0?6:7:8);
+            if(k%3==1)Dot(a+side*2,b-1,9);
         }
-        for(int k=0;k<4;k++)Dot(At(tall)+side*(2+k/2),-tall-head/2-k,"f8dc8c");
-        return stalks[(lean,tall,seed)]=made.ToArray();
+        for(int k=0;k<4;k++)Dot(At(tall)+side*(2+k/2),-tall-head/2-k,10);
+        var parts=new (short X,short Y,uint Ink)[made.Count];
+        int n=0,left=0,right=0,top=0,bottom=0;
+        foreach(var ((b,a),ink) in made){
+            parts[n++]=((short)a,(short)b,(uint)ink);
+            left=Math.Min(left,a);right=Math.Max(right,a);top=Math.Min(top,b);bottom=Math.Max(bottom,b);
+        }
+        Array.Sort(parts,(p,q)=>p.Y!=q.Y?p.Y-q.Y:p.X-q.X);
+        // A slow drift through every shape must not fill the memory.
+        if(stalks.Count>=20000)stalks.Clear();
+        return stalks[key]=new(left,right,top,bottom,parts);
     }
     /// <summary>One stalk taller than the traveller. No wind moves it.</summary>
     internal static void Stalk(Canvas g,int x,int y,int tall,float lean,int seed,float shade=0)
     {
+        if(shade<=0){Stalk(g,x,y,StalkParts((int)MathF.Round(lean),tall,seed%12),litInks);return;}
         var dark=Canvas.Ink("2a2030");
-        foreach(var (a,b,ink) in StalkParts((int)MathF.Round(lean),tall,seed%12))
-            g.SetPixel(x+a,y+b,shade>0?ink.Lerp(dark,shade):ink);
+        Span<uint> inks=stackalloc uint[stalkInks.Length];
+        for(int i=0;i<inks.Length;i++)inks[i]=Canvas.Bits(Canvas.Ink(stalkInks[i]).Lerp(dark,shade));
+        Stalk(g,x,y,StalkParts((int)MathF.Round(lean),tall,seed%12),inks);
+    }
+    static void Stalk(Canvas g,int x,int y,in Stem stem,ReadOnlySpan<uint> inks)
+    {
+        x+=g.OffsetX;y+=g.OffsetY;
+        int width=g.Width,height=g.Height;
+        if(x+stem.Right<0 || x+stem.Left>=width || y+stem.Bottom<0 || y+stem.Top>=height)return;
+        var pixels=g.Pixels;
+        bool whole=x+stem.Left>=0 && x+stem.Right<width && y+stem.Top>=0 && y+stem.Bottom<height;
+        foreach(var (a,b,ink) in stem.Parts){
+            int u=x+a,v=y+b;
+            if(whole || (uint)u<(uint)width && (uint)v<(uint)height)pixels[v*width+u]=inks[(int)ink];
+        }
     }
 
     // The fields of the green: both sides of the mill road. Roofs and water stay clear.
@@ -57,6 +84,14 @@ public partial class Room
         for(int y=52;y<=196;y+=6)for(int x=Woods+6+Hash(y,5)%9;x<Village1;x+=3+Hash(x,y)%2)
             if(x>=from && x<=to && !(y>184 && x is >722 and <756))plant(x,y,Hash(x*3,y));
     }
+    // Where every stalk of a field stands, from back to front. The fields never move.
+    static (int X,int Y,int Seed)[] greenField,roadField,roadFrontField;
+    static (int X,int Y,int Seed)[] Sown(Action<Action<int,int,int>> sow)
+    {
+        var all=new List<(int,int,int)>();
+        sow((x,y,s)=>all.Add((x,y,s)));
+        return all.ToArray();
+    }
     // Draw the stalks that move over the still field: a few, then a ring, then every one of them.
     void LeaningWheat(bool front=false)
     {
@@ -65,11 +100,15 @@ public partial class Room
         if(pull<=0 && !wind || green && cy+View.Top>140)return;
         bool few=visit.WheatFew,all=visit.WheatAll || wind;
         int px=(int)visit.Feet.X,py=(int)visit.Feet.Y,reach=few?150:120;
-        void Plant(int x,int y,int s){
+        int from=all?cx+View.Left-30:px-reach,to=all?cx+View.Right+30:px+reach;
+        var field=green?greenField??=Sown(plant=>GreenWheat(-6,902,plant)):
+            front?roadFrontField??=Sown(plant=>RoadWheat(true,FieldFrom,FieldTo,plant)):roadField??=Sown(plant=>RoadWheat(false,FieldFrom,FieldTo,plant));
+        foreach(var (x,y,s) in field){
+            if(x<from || x>to)continue;
             float dx=px-x,dy=py-y;
-            if(few && s/16%6!=0)return;
+            if(few && s/16%6!=0)continue;
             float near=all?1:Math.Clamp((reach-MathF.Sqrt(dx*dx+dy*dy*.4f))/45,0,1);
-            if(near<=0)return;
+            if(near<=0)continue;
             int tall=50+s%11,lean;
             if(wind)lean=(int)(3+4*MathF.Sin(clock*1.7f-x*.021f+y*.012f));
             else{
@@ -79,10 +118,8 @@ public partial class Room
                 tall-=(int)(12*turn*(1-Math.Clamp(Math.Abs(dx)/60,0,1)));
             }
             if(green)tall=Math.Min(tall,y+30);
-            Stalk(frame,x-cx,y-cy,tall,lean/2*2,s);
+            Stalk(frame,x-cx,y-cy,StalkParts(lean/2*2,tall,s%12),litInks);
         }
-        int from=all?cx+View.Left-30:px-reach,to=all?cx+View.Right+30:px+reach;
-        if(green)GreenWheat(from,to,Plant);else RoadWheat(front,from,to,Plant);
     }
 
     /// <summary>The house with the blue door was never here. Only its bowl is left.</summary>
@@ -101,7 +138,7 @@ public partial class Room
                 if(Hash(i,y)%4==0)Dab(g,x+i,y+3+Hash(y,i)%3,2,1,"33232a");
             }
         }
-        for(int j=foot-56;j<foot;j++)for(int i=68;i<92;i++)if(Noise(i,j,6)>.3f)g.Tint(x+i,j,Canvas.Ink("b19264"),.7f);
+        for(int j=foot-56;j<foot;j++)for(int i=68;i<92;i++)if(Noise(i,j,6)>.3f)g.Tint(x+i,j,Canvas.Bits("b19264"),Canvas.Part(.7f));
         void Flower(int a,int b,int tall,int s,string petal){
             Dab(g,a,b-tall,1,tall+1,"3f6a38");Dab(g,a-3,b-tall/2,3,2,"7fb04a");Dab(g,a+1,b-tall/2-3,3,2,"5f8a3b");Dab(g,a-2,b-2,5,2,"486c3c");
             Disc(g,a,b-tall-2,3,3,"3a2526");Disc(g,a,b-tall-2,2,2,petal);Dab(g,a-1,b-tall-4,2,1,"fff0c8");Dab(g,a,b-tall-2,1,1,"5e3526");
@@ -147,7 +184,7 @@ public partial class Room
     {
         void Dark(int left,int top,int right,int bottom)
         {
-            for(int y=top;y<bottom;y++)for(int x=left;x<right;x++)if(g.GetPixel(x,y) is {R:>.74f,G:>.5f,B:<.72f})g.SetPixel(x,y,Canvas.Ink("343a52"));
+            for(int y=top;y<bottom;y++)for(int x=left;x<right;x++)if(g.GetPixel(x,y) is {R:>.74f,G:>.5f,B:<.72f})g.FillRect(x,y,1,1,Canvas.Bits("343a52"));
         }
         Dark(114,184,266,204);Dark(163,226,220,244);Dark(498,177,560,216);Dark(558,235,574,256);
         Dab(g,174,230,34,33,"1c1420");

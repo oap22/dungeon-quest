@@ -135,7 +135,7 @@ public partial class Room
             Dab(g,x,y,3,1,Hash(y>>2,4)%3==0?"80603f":"6a4c39");
             Dab(g,x+3,y,2,1,"3c2f33");
             // The bank stands above the river and shades it to the right.
-            for(int i=0;i<11;i++)g.Tint(x+5+i,y,Canvas.Ink("12203a"),i<7?.5f:.28f);
+            for(int i=0;i<11;i++)g.Tint(x+5+i,y,Canvas.Bits("12203a"),Canvas.Part(i<7?.5f:.28f));
             if(Hash(y/7,5)%3!=0)Dab(g,x+15+Hash(y/7,6)%4+(y%7<4?0:1),y,1+(y%7==3?2:0),1,"9cc8bf");
             Dab(g,far-2,y,2,1,"8fbcb0");
             Dab(g,far,y,3,1,"5a4438");Dab(g,far+3,y,3,1,Hash(y>>1,8)%3==0?"9db04f":"55793a");
@@ -176,7 +176,7 @@ public partial class Room
                 int skin=x-Face(y);
                 if(skin<0){
                     if(skin>-3 && y<1112 || skin==-1 && Noise(y,30,6)>.52f)Dab(g,x,y,1,1,"8fbcb0");
-                    else if(skin>-9)g.Tint(x,y,Canvas.Ink("12203a"),skin>-5?.45f:.25f);
+                    else if(skin>-9)g.Tint(x,y,Canvas.Bits("12203a"),Canvas.Part(skin>-5?.45f:.25f));
                     continue;
                 }
                 // Broken ribs of rock: left faces catch the light, ledges break the fall.
@@ -193,8 +193,8 @@ public partial class Room
             hang=Math.Min(hang,2+(x-corner)/2);
             Dab(g,x,top-2,1,hang,"5f8a3b");Dab(g,x,top-2,1,2,"9db04f");
             Dab(g,x,top+hang-2,1,1,"2f4a35");
-            for(int j=0;j<5;j++)g.Tint(x,top+hang-1+j,Canvas.Ink("111c2f"),.4f-j*.07f);
-            for(int j=0;j<14;j++)g.Tint(x,foot+j,Canvas.Ink("12203a"),.5f-j*.034f);
+            for(int j=0;j<5;j++)g.Tint(x,top+hang-1+j,Canvas.Bits("111c2f"),Canvas.Part(.4f-j*.07f));
+            for(int j=0;j<14;j++)g.Tint(x,foot+j,Canvas.Bits("12203a"),Canvas.Part(.5f-j*.034f));
         }
         // A creek narrows into a notch in the rim and quickens before the drop.
         for(int y=930;y<1109;y++){
@@ -213,7 +213,7 @@ public partial class Room
         // Wet rock darkens on both sides of the water, with moss where the spray lands.
         for(int side=-1;side<=1;side+=2)for(int j=0;j<98;j++){
             int edge=bend+218+side*(19+j/20),reach=5+(int)(Noise(j,61+side,9)*9);
-            for(int i=0;i<reach;i++)g.Tint(edge+side*i,1106+j,Canvas.Ink("111c2f"),i<reach/2?.62f:.34f);
+            for(int i=0;i<reach;i++)g.Tint(edge+side*i,1106+j,Canvas.Bits("111c2f"),Canvas.Part(i<reach/2?.62f:.34f));
             if(Noise(j,64+side,7)>.6f)Dab(g,edge+side*(4+Hash(j>>2,65)%4),1106+j,3,1,j%5<2?"6f913f":"3f6a45");
         }
         // Shoulders of stone frame the notch and the pool.
@@ -228,7 +228,7 @@ public partial class Room
             int x=Bend(top)+a,z=Bend(bottom)+a;
             Dab(g,x,top-3,1,3,(a&3)==0?"9db04f":"5f8a3b");
             Dab(g,x,top,1,4,"6a4c39");Dab(g,x,top+4,1,2,"3c2f33");
-            for(int j=0;j<9;j++)g.Tint(x,top+6+j,Canvas.Ink("12203a"),j<5?.5f:.28f);
+            for(int j=0;j<9;j++)g.Tint(x,top+6+j,Canvas.Bits("12203a"),Canvas.Part(j<5?.5f:.28f));
             Dab(g,z,bottom-1,1,1,"8fbcb0");Dab(g,z,bottom,1,2,"5a4438");Dab(g,z,bottom+2,1,2,(a&3)==1?"9db04f":"5f8a3b");
             if(a%11==0 && Math.Abs(a)>52){
                 int s=Hash(a,27);
@@ -250,7 +250,7 @@ public partial class Room
             }
         }
         // Bridge shadow on the water, then beams, boards, rails and posts.
-        for(int y=640;y<=762;y++)for(int i=0;i<14;i++)g.Tint(Bend(y)+44+i,y,Canvas.Ink("0f1a33"),i<10?.55f:.3f);
+        for(int y=640;y<=762;y++)for(int i=0;i<14;i++)g.Tint(Bend(y)+44+i,y,Canvas.Bits("0f1a33"),Canvas.Part(i<10?.55f:.3f));
         for(int y=634;y<=754;y++){
             int x=Bend(y),v=(y-634)%9,board=(y-634)/9;
             Dab(g,x-44,y,89,1,"33222a");
@@ -259,7 +259,7 @@ public partial class Room
             if(v==3)Dab(g,x-30+Hash(board,31)%40,y,9+board%7,1,wood[3]);
             if(v==5)Dab(g,x-22+Hash(board,32)%40,y,6,1,wood[0]);
             if(v==2){Dab(g,x-33,y,2,2,"4a3030");Dab(g,x+32,y,2,2,"4a3030");Dab(g,x-33,y,1,1,"e6c08c");Dab(g,x+32,y,1,1,"e6c08c");}
-            for(int i=0;i<6;i++)g.Tint(x-37+i,y,Canvas.Ink("1b1830"),.42f-i*.05f);
+            for(int i=0;i<6;i++)g.Tint(x-37+i,y,Canvas.Bits("1b1830"),Canvas.Part(.42f-i*.05f));
             foreach(int k in new[]{-44,39}){
                 Dab(g,x+k,y,6,1,"3c2529");Dab(g,x+k+1,y,3,1,"8a5a38");Dab(g,x+k+1,y,1,1,"c89058");
             }
@@ -277,7 +277,7 @@ public partial class Room
     {
         // The landing reaches from the near shore towards the spray.
         int pier=Bend(Falls)+100;
-        for(int x=pier;x<pier+62;x++)for(int j=0;j<9;j++)g.Tint(x+3,1210+j,Canvas.Ink("0f1a33"),.55f-j*.04f);
+        for(int x=pier;x<pier+62;x++)for(int j=0;j<9;j++)g.Tint(x+3,1210+j,Canvas.Bits("0f1a33"),Canvas.Part(.55f-j*.04f));
         for(int j=0;j<10;j++){
             int x=pier+j*6;
             Dab(g,x,1170,6,39,"33222a");
@@ -322,7 +322,7 @@ public partial class Room
         for(int y=left;y<end;y++){
             if(y is >500 and <2310)continue;
             int x=Bend(y)-119;
-            for(int i=0;i<5;i++)g.Tint(x+8+i,y,Canvas.Ink("1d2440"),.3f);
+            for(int i=0;i<5;i++)g.Tint(x+8+i,y,Canvas.Bits("1d2440"),Canvas.Part(.3f));
             foreach(int k in new[]{0,6}){Dab(g,x+k,y,3,1,"4a2f2b");Dab(g,x+k,y,2,1,k==0?"b57d4c":"936039");}
         }
         for(int y=left+13;y<end;y+=26){
@@ -347,7 +347,7 @@ public partial class Room
                 int s=Hash(x+bend*0,y),a=x+s%(grain?4:9),b=y+s/16%(grain?4:7);
                 if(grain?Noise(x,y,46)<.3f:Noise(x,y,60)<.2f || s%9==0)continue;
                 if(grain){
-                    for(int i=0;i<4;i++)g.Tint(a+2+i,b+1,Canvas.Ink("2b2333"),.45f);
+                    for(int i=0;i<4;i++)g.Tint(a+2+i,b+1,Canvas.Bits("2b2333"),Canvas.Part(.45f));
                     for(int k=0;k<3;k++){
                         int c=a+k*2,d=b-(s>>k)%3,lean=(s>>k&1);
                         Dab(g,c,d-6,1,8,"7c6034");
@@ -355,7 +355,7 @@ public partial class Room
                     }
                     continue;
                 }
-                for(int i=0;i<9;i++)for(int j=0;j<2;j++)g.Tint(a-1+i+j,b+j,Canvas.Ink("1a2a35"),.45f);
+                for(int i=0;i<9;i++)for(int j=0;j<2;j++)g.Tint(a-1+i+j,b+j,Canvas.Bits("1a2a35"),Canvas.Part(.45f));
                 // Taller plants grow in patches. Some heads are young, some hang in shade.
                 float patch=Noise(x,y+300,70);
                 int tall=9+(int)(patch*13)+s%5,face=b-tall,size=s%7<2?3:s%5==0?4:5;
@@ -464,12 +464,12 @@ public partial class Room
                 if(Visit.Footbridge(y) && k<2){
                     int b=Bend(y)-62-seed/16%180;
                     var (top,bottom)=Stream(b-Bend(y));
-                    if(y>top+14 && y<bottom-4)for(int i=0;i<w;i++)frame.Tint(b+i-cx,y-cy,Canvas.Ink("b8dcd6"),.45f);
+                    if(y>top+14 && y<bottom-4)for(int i=0;i<w;i++)frame.Tint(b+i-cx,y-cy,Canvas.Bits("b8dcd6"),Canvas.Part(.45f));
                     continue;
                 }
                 int from=Shore(y)+20,x=from+seed/16%400;
                 if(x+w>FarShore(y)-6 || x-from<48 && y is >1160 and <1222)continue;
-                for(int i=0;i<w;i++)frame.Tint(x+i-cx,y-cy,Canvas.Ink("b8dcd6"),i is 0 || i==w-1?.2f:.42f);
+                for(int i=0;i<w;i++)frame.Tint(x+i-cx,y-cy,Canvas.Bits("b8dcd6"),Canvas.Part(i is 0 || i==w-1?.2f:.42f));
             }
         }
         for(int i=0;i<11;i++){
@@ -520,7 +520,7 @@ public partial class Room
             for(int a=0;a<90;a++){
                 float angle=a*MathF.Tau/90;
                 if(MathF.Sin(angle)<-.15f || (a/5+k)%4==0)continue;
-                frame.Tint(middle+(int)(rx*MathF.Cos(angle)),head+101+(int)(ry*MathF.Sin(angle)),Canvas.Ink("cfeae2"),.7f*(1-t));
+                frame.Tint(middle+(int)(rx*MathF.Cos(angle)),head+101+(int)(ry*MathF.Sin(angle)),Canvas.Bits("cfeae2"),Canvas.Part(.7f*(1-t)));
             }
         }
         // Foam boils at the foot, then thin mist climbs the rock.
@@ -538,8 +538,8 @@ public partial class Room
             int x=middle-19+i*11%39+(int)((i%2==0?-1:1)*t*13),y=head+96-(int)(t*(1.25f-t)*46);
             int r=2+(int)(4*t);
             for(int b=-r/2;b<=r/2;b++)for(int a=-r;a<=r;a++)
-                if(a*a+b*b*4<=r*r)frame.Tint(x+a,y+b,Canvas.Ink("dff2ea"),.26f*(1-t));
-            frame.Tint(x+3,y-5,Colors.White,.8f*(1-t));
+                if(a*a+b*b*4<=r*r)frame.Tint(x+a,y+b,Canvas.Bits("dff2ea"),Canvas.Part(.26f*(1-t)));
+            frame.Tint(x+3,y-5,0xffffffff,Canvas.Part(.8f*(1-t)));
         }
     }
     void DrawRiverChest()

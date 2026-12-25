@@ -211,7 +211,7 @@ public partial class Room
         int x=(int)center.X,y=(int)center.Y;
         float dark=radius*(.35f+.65f*progress);
         for(int j=-(int)(radius*.6f);j<=radius*.6f;j++)for(int i=-(int)radius;i<=radius;i++)
-            if(i*i/(dark*dark)+j*j/(dark*dark*.36f)<=1)frame.Tint(x+i,y+j,Canvas.Ink("07060d"),.35f+.35f*progress);
+            if(i*i/(dark*dark)+j*j/(dark*dark*.36f)<=1)frame.Tint(x+i,y+j,Canvas.Bits("07060d"),Canvas.Part(.35f+.35f*progress));
         bool near=progress>.75f && (int)(clock*16)%2==0;
         for(int i=0;i<72;i++)if(i%4!=0){float a=i*MathF.Tau/72;Box(x+(int)(radius*MathF.Cos(a)),y+(int)(radius*.6f*MathF.Sin(a)),2,1,near?"fff6d0":"ffb754");}
         for(int i=0;i<8;i++){float fall=(clock*2+i*.37f)%1;Box(x-(int)(radius*.7f)+i*(int)(radius*.2f),y-60+(int)(fall*60),2,2,i%2==0?"9a8f80":"6d6470");}

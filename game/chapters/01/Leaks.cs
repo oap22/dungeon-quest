@@ -78,7 +78,7 @@ partial class Mill
                         Tint(p.X+x,p.Y+y,Colors.LightCyan,opacity*(y>=0?1:.62f));
                     }
                 }
-                if (age==0) img.SetPixel(p.X,p.Y,Colors.White);
+                if (age==0) img.FillRect(p.X,p.Y,1,1,0xffffffff);
                 if (age<7)
                 {
                     for (int side=-1;side<=1;side+=2)
