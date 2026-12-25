@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Training;
@@ -40,7 +41,7 @@ static class HeroChecks
         Require(names.Distinct().Count()==names.Length && new[]{"Aldren","Old Hollow","Varkun","Nerath","Azhar","Ylvara","Caelan","Auren","The thing below","Mudbell"}.Concat(BoutChecks.Rooms.Select(r=>r.Name)).All(names.Contains),
             "every boss is there: "+string.Join(", ",names));
         Require(HeroSight.Names().Length==HeroSight.Size,"a name for each number");
-        Repeats();Pays();Blind();Marked();
+        Repeats();Pays();Blind();Marked();Maps();
         // The careful script wins every fight with the buttons that the agent has, and random presses do not.
         var good=Play(8,true);
         string all=string.Join(", ",names.Zip(good,(n,r)=>$"{n} {r.Won}"));
@@ -148,5 +149,69 @@ static class HeroChecks
         string table=string.Join(", ",all.Select(r=>$"{r.Name} {r.Bare}/{r.Hits}"));
         Require(all.All(r=>r.Hits>3),"nothing hits a wanderer: "+table);
         Require(all.All(r=>r.Bare<=r.Hits*.1f),"blows without a mark: "+table);
+    }
+    /// <summary>The two maps skip what cannot matter. They must be the same as when every mark and the floor are asked for every cell.</summary>
+    static void Maps()
+    {
+        static void Same(ReadOnlySpan<float> fast,ReadOnlySpan<float> plain,string what)
+        {
+            for(int i=0;i<fast.Length;i++)if(fast[i]!=plain[i])throw new Exception($"Hero check: {what} differ in row {i/HeroSight.Side}, cell {i%HeroSight.Side}: {fast[i]} and not {plain[i]}");
+        }
+        static void Plain(List<HeroMark> marks,Encounter battle,Vector2 feet,Span<float> blow,Span<float> wall)
+        {
+            blow.Clear();wall.Clear();
+            for(int i=0;i<HeroSight.Cells;i++){
+                var p=feet+new Vector2(i%HeroSight.Side-HeroSight.Side/2,i/HeroSight.Side-HeroSight.Side/2)*HeroSight.Cell;
+                if(battle!=null && Vector2.DistanceSquared(battle.Constrain(p),p)>.25f){wall[i]=1;continue;}
+                float least=float.MaxValue;
+                foreach(var m in marks)if(m.In<least && m.Covers(p))least=m.In;
+                if(least<float.MaxValue)blow[i]=HeroSight.Soon(least);
+            }
+        }
+        var met=new System.Collections.Concurrent.ConcurrentDictionary<(string,int),bool>();
+        names.AsParallel().ForAll(name=>{
+            var batch=Batch(6,31,new[]{name},HeroSight.Weapons,1,60,true);
+            var dice=new Random(7);
+            var marks=new List<HeroMark>();
+            float[] seen=new float[HeroSight.Size],blow=new float[HeroSight.Cells],wall=new float[HeroSight.Cells];
+            for(int n=0;n<240;n++){
+                if(n%3==0)Press(batch,dice);
+                // Half of the travellers play well, because some blows come only late or from close by.
+                batch.Script();
+                for(int i=1;i<6;i+=2){batch.Actions[i*2]=batch.Scripted[i*2];batch.Actions[i*2+1]=batch.Scripted[i*2+1];}
+                batch.Step();
+                for(int i=n%3;i<6;i+=3){
+                    var v=batch.Fight(i).Game;
+                    // The edges and corners of the room too, where the traveller seldom stands.
+                    var feet=n%2==0?v.Hero.Feet:new Vector2(dice.Next(-20,500)+dice.NextSingle(),dice.Next(5,285)+dice.NextSingle());
+                    if(v.Boss is {} boss)foreach(var t in ThreatReader.Now(boss))met[(name,t.Kind)]=true;
+                    HeroSight.Marks(v,marks);
+                    Plain(marks,v.Hero.Fight,feet,blow,wall);
+                    Array.Clear(seen);
+                    HeroSight.Maps(v,marks,feet,seen.AsSpan(HeroSight.Facts));
+                    Same(seen.AsSpan(HeroSight.Facts,HeroSight.Cells),blow,"the blows of "+name);
+                    Same(seen.AsSpan(HeroSight.Facts+HeroSight.Cells),wall,"the walls of "+name);
+                }
+            }
+        });
+        // The maps know the size of each of these shapes, so a kind that never came up was never compared.
+        foreach(var (name,kinds) in new[]{("Aldren",3),("Old Hollow",4),("Varkun",5),("Nerath",5),("Azhar",5),("Ylvara",4)})
+            for(int kind=0;kind<kinds;kind++)Require(met.ContainsKey((name,kind)),$"the maps never saw blow {kind} of {name}");
+        // Every shape of a blow, also those that no boss uses today.
+        var some=new Random(12);
+        float Any(float low,float high)=>low+some.NextSingle()*(high-low);
+        float[] fast=new float[HeroSight.Cells],slow=new float[HeroSight.Cells],none=new float[HeroSight.Cells];
+        for(int n=0;n<6000;n++){
+            var marks=new List<HeroMark>();
+            for(int i=n%3;i>=0;i--){
+                Vector2 at=new(Any(-60,540),Any(-40,320)),to=n%7==0?at:new(Any(-60,540),Any(-40,320));
+                marks.Add(some.Next(4)==0?new(at,to-at,Any(5,60),Any(-1,3)):new(new Danger{Shape=(Danger.Form)some.Next(3),At=at,To=to,Size=Any(1,140),Hollow=some.Next(3)==0?Any(1,60):0,Angle=Any(-7,7),Half=Any(.05f,3.3f),Left=Any(-1,3)}));
+            }
+            var feet=new Vector2(Any(0,480),Any(20,270));
+            Plain(marks,null,feet,slow,none);
+            Array.Clear(fast);
+            HeroGround.Blows(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(marks),feet,fast);
+            Same(fast,slow,"the shapes of a blow");
+        }
     }
 }
