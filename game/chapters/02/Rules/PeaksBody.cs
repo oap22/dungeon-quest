@@ -19,7 +19,7 @@ public sealed partial class Visit
             if(!Holds(WarmStone) || Map!=Place.Country)return 0;
             float Near(Vector2 at,float far)=>Math.Clamp(1-Vector2.Distance(Feet,at)/far,0,1);
             if(HiddenDoor is {} door)return .25f+.75f*Near(door.At,240);
-            foreach(var (id,area) in SecretHomes)if(Chamber==null && area==Progress.Area && !Progress.Visited.Contains(id+"/0"))
+            foreach(var (id,area) in SecretHomes)if(Chamber is null && area==Progress.Area && !Progress.Visited.Contains(id+"/0"))
                 return Near(Stair,260);
             return 0;
         }

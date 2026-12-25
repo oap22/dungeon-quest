@@ -11,7 +11,7 @@ internal sealed class Trail(Vector2 low,Vector2 high,Func<Vector2,bool> blocked,
     readonly int columns=(int)(high.X-low.X)/Cell+1,rows=(int)(high.Y-low.Y)/Cell+1,wide=(int)(high.X-low.X)/Cell+3;
     // Steps from each square to the goal. -1 is not known, and a wall stays at the largest number.
     int[] far;
-    // The same before anyone has walked. Whether a square is solid does not change while this trail lives.
+    // The same before anyone has walked, and -2 until somebody first asks for the square. After that the answer stays while this trail lives.
     int[] bare;
     Vector2[] middles;
     int aim=-1,sight;
@@ -27,8 +27,13 @@ internal sealed class Trail(Vector2 low,Vector2 high,Func<Vector2,bool> blocked,
         for(int y=0;y<rows;y++)for(int x=0;x<columns;x++){
             int k=(y+1)*wide+x+1;
             middles[k]=new(Math.Min(high.X,low.X+x*Cell),Math.Min(high.Y,low.Y+y*Cell));
-            if(!blocked(middles[k]))bare[k]=-1;
+            bare[k]=-2;
         }
+    }
+    bool Open(int k)
+    {
+        if(bare[k]==-2)bare[k]=blocked(middles[k])?int.MaxValue:-1;
+        return bare[k]<0;
     }
     // Two goals in one square can have other squares in sight. A trail that is asked again must answer like a new one.
     Vector2 exact;
@@ -46,7 +51,7 @@ internal sealed class Trail(Vector2 low,Vector2 high,Func<Vector2,bool> blocked,
         for(int y=-2,bit=0;y<=2;y++)for(int x=-2;x<=2;x++,bit++){
             if((x|y)==0 || column+x<1 || column+x>columns || row+y<1 || row+y>rows)continue;
             int n=start+y*wide+x;
-            if(bare[n]<0 && free(middles[n],goal,0))seen|=1<<bit;
+            if(Open(n) && free(middles[n],goal,0))seen|=1<<bit;
         }
         // The steps come only from the square of the goal and from the squares in its sight.
         if(aim==start && sight==seen)return;
@@ -61,10 +66,15 @@ internal sealed class Trail(Vector2 low,Vector2 high,Func<Vector2,bool> blocked,
         }
         while(first<last){
             int k=next[first++],then=steps[k]+1;
-            if(steps[k-1]<0){steps[k-1]=then;next[last++]=k-1;}
-            if(steps[k+1]<0){steps[k+1]=then;next[last++]=k+1;}
-            if(steps[k-wide]<0){steps[k-wide]=then;next[last++]=k-wide;}
-            if(steps[k+wide]<0){steps[k+wide]=then;next[last++]=k+wide;}
+            if(steps[k-1]<0)Enter(k-1);
+            if(steps[k+1]<0)Enter(k+1);
+            if(steps[k-wide]<0)Enter(k-wide);
+            if(steps[k+wide]<0)Enter(k+wide);
+            void Enter(int n)
+            {
+                if(steps[n]==-2 && !Open(n)){steps[n]=int.MaxValue;return;}
+                steps[n]=then;next[last++]=n;
+            }
         }
     }
     /// <summary>The direction to walk now. Straight on when nothing is in between, and null when there is no way.</summary>
@@ -114,7 +124,7 @@ internal sealed class Trail(Vector2 low,Vector2 high,Func<Vector2,bool> blocked,
         int near=-1;
         float least=0;
         for(int k=0;k<far.Length;k++){
-            if(!Known(k) || bare[k]>=0)continue;
+            if(!Known(k) || !Open(k))continue;
             float gap=Vector2.DistanceSquared(middles[k],goal);
             if(near<0 || gap<least)(near,least)=(k,gap);
         }

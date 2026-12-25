@@ -16,7 +16,7 @@ public sealed partial class Visit
         get {
             if(Map!=Place.Country)return null;
             // Asked many times in every frame, nearly always about the same place.
-            if(!ReferenceEquals(lastArea,Progress.Area) || lastHall==null){
+            if(!ReferenceEquals(lastArea,Progress.Area) || lastHall is null){
                 lastHall=chambers.TryGetValue(Progress.Area,out var pair)?pair.Hall:null;
                 lastArea=Progress.Area;
             }
