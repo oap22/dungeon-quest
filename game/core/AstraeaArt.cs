@@ -303,7 +303,17 @@ public partial class Room
             b.Box(x,y,1,1,ice[tone]);
         }
         // What hangs above is mirrored in a few short lines.
-        foreach(int h in new[]{88,392,240})for(int y=Edge+12;y<Arena.Bottom-8;y+=7){int w=4+(y*5+h)%9;if(!night[(y-Up)*Wide+h-Left])b.Box(h-w/2+(y*3)%5-2,y,w,1,"5a8cc4");}
+        foreach(var (h,first) in new[]{(78,94),(98,176),(388,98),(401,168),(390,236),(246,104)}){
+            int x=h,y=first,count=3+(h+first)%3;
+            for(int q=0;q<count;q++){
+                int w=new[]{9,5,11,3,7}[(q+h)%5],at=x-w/2;x+=q%2==0?3:-2;
+                bool clear=true;
+                for(int i=-1;i<=w;i++){int from=(y-Up)*Wide+at+i-Left;if(night[from] || b.Sheet.GetPixel(at+i,y)!=b.Sheet.GetPixel(at,y))clear=false;}
+                if(clear)b.Box(at,y,w,1,"5a8cc4");
+                y+=4+(q*3+h)%5;
+            }
+        }
+        var far=new Random(41);
         var seen=new bool[Wide*High];var open=new System.Collections.Generic.Stack<int>();
         for(int from=0;from<night.Length;from++){
             if(!night[from]||seen[from])continue;
@@ -317,8 +327,18 @@ public partial class Room
             foreach(int at in pool){
                 int i=at%Wide,j=at/Wide,x=Left+i,y=Up+j;
                 // A skin of ice: a pale edge at the upper left, and a dark one across from it.
-                string ink=!In(i-1,j)||!In(i,j-1)?"8ab8dc":!In(i-2,j)||!In(i,j-2)?"24407c":!In(i+1,j)||!In(i,j+1)?"0a0f2c":(x*11+y*17)%37==0&&(x+y)%3==0?"b9c4ff":"111946";
+                string ink=!In(i-1,j)||!In(i,j-1)?"8ab8dc":!In(i-2,j)||!In(i,j-2)?"24407c":!In(i+1,j)||!In(i,j+1)?"0a0f2c":"111946";
                 b.Box(x,y,1,1,ink);
+            }
+            // The stars below stand in small groups. Between them it is dark.
+            for(int g=0;g<Math.Clamp(pool.Count/420,1,4);g++){
+                int heart=pool[far.Next(pool.Count)],lights=far.Next(3,7);
+                for(int q=0;q<lights;q++){
+                    int i=heart%Wide+far.Next(-11,12),j=heart/Wide+far.Next(-7,8);
+                    if(!In(i,j)||!In(i-3,j)||!In(i+3,j)||!In(i,j-3)||!In(i,j+3))continue;
+                    if(q==0 && pool.Count>900 && g==0){b.Box(Left+i-1,Up+j,3,1,"6f80c8");b.Box(Left+i,Up+j-1,1,3,"6f80c8");b.Box(Left+i,Up+j,1,1,"ffffff");}
+                    else b.Box(Left+i,Up+j,1,1,q%3==1?"b9c4ff":"5a68b0");
+                }
             }
             if(pool.Count<420)continue;
             int cx=(int)(mx/pool.Count),cy=(int)(my/pool.Count);

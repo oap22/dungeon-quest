@@ -15,14 +15,15 @@ static partial class Bestiary
         All["Lyra"]=new(190,140,122,15,Lyra);
     }
     /// <summary>More frames than <see cref="Pose"/> has: a breath of eight, two of a run, and two of the stop after it.</summary>
-    internal const int Runs=24,Stops=26;
+    internal const int Runs=24,Stops=26,Turns=28;
     static (float Step,float Lift,float Wind,float Hit,float Breath) Bear(Pose p)=>p.Frame switch{
+        Turns=>(0,0,0,0,1),
         >=Stops=>(0,0,0,p.Frame==Stops?.75f:0,0),
         >=Runs=>(0,0,0,1,0),
         >=Calm=>(0,0,0,0,(1-MathF.Cos((p.Frame-Calm)*MathF.Tau/8))*1.6f),
         _=>(p.Step,p.Lift,p.Wind,p.Hit,p.Breath)};
     /// <summary>How far a loose part has swung in the breath. A part that hangs lower comes later.</summary>
-    static float Swing(Pose p,float late,float size)=>p.Frame>=Runs?(p.Frame%2==0?size:-size):p.Frame>=Calm?size*MathF.Sin((p.Frame-Calm-late)*MathF.Tau/8):0;
+    static float Swing(Pose p,float late,float size)=>p.Frame==Turns?-size:p.Frame>=Runs?(p.Frame%2==0?size:-size):p.Frame>=Calm?size*MathF.Sin((p.Frame-Calm-late)*MathF.Tau/8):0;
     static int Folds(float u,float v)=>(int)MathF.Floor(v*3+u*1.5f+30)%3==0?-1:0;
     static void WardenLeg(Clay c,float hipX,float hip,float knee,float rise,float foot,float up,float r,bool far)
     {
@@ -76,7 +77,7 @@ static partial class Bestiary
             c.Tube(Vow,sx+d*10,sy-5,1.4f,sx+d*17,sy-7,1.8f,sx+d*23,sy-3,1.2f);
             c.Ball(sx+d*17,sy-2,2.6f,2.6f,Vow);
         }
-        Helm(c,p,sx+1+(down?4:dazed?-1:h*3),sy-13+(down?7:0)+2*w,1.08f,down,dazed,w>0||h>0);
+        Helm(c,p,sx+1+(down?4:dazed?-1:h*3)-(p.Frame==Turns?2:0),sy-13+(down?7:0)+2*w,1.08f,down,dazed,w>0||h>0);
         if(!down&&mode==Alone&&w>0)Sword();
         float ox=sx-14,oy=sy+5,mx=(ox+gx)/2-(w>0?5:3),my=(oy+gy)/2+3;
         c.Tube(Bright,ox,oy,5.6f,mx,my,4.8f,gx,gy,3.9f);c.Ball(mx,my,4.8f,4.6f,Bright);c.Spike(Vow,mx-1,my+1,2.6f,5,3,3);
@@ -86,7 +87,7 @@ static partial class Bestiary
         float bx=down?28:dazed?sx+25:sx+15-3*w+8*h,by=down?-14:dazed?sy+30:sy+14+5*w+3*h+Swing(p,2,.9f),tilt=down?1.15f:dazed?.55f:.10f*w+.16f*h;
         c.Tube(BrightFar,sx+13,sy+5,5.2f,(sx+13+bx)/2+3,(sy+5+by)/2+3,4.6f,bx,by,3.8f);
         // When he is down, his sister has it.
-        if(!down)Greatshield(c,bx,by,tilt,1);else c.Ball(bx-6,by+6,4,3.6f,BrightFar);
+        if(p.Frame==Turns)Greatshield(c,sx+9,sy+13,0,1,.34f);else if(!down)Greatshield(c,bx,by,tilt,1);else c.Ball(bx-6,by+6,4,3.6f,BrightFar);
     }
     static void Saber(Clay c,float gx,float gy,float a,float length)
     {
@@ -103,21 +104,22 @@ static partial class Bestiary
         c.Plate("3a4660 7e92b0 bcd0e0 eef8ff ffffff",2,edge);
     }
     /// <summary>The greatshield. The model is also used alone, when it lies on the floor.</summary>
-    static void Greatshield(Clay c,float x,float y,float tilt,float size)
+    /// <param name="face">1 shows the whole front. A small number shows it from the edge.</param>
+    static void Greatshield(Clay c,float x,float y,float tilt,float size,float face=1)
     {
         float cos=MathF.Cos(tilt),sin=MathF.Sin(tilt);
         float[] At(params float[] q)
         {
             var o=new float[q.Length];
-            for(int i=0;i<q.Length;i+=2){float a=q[i]*size,b=q[i+1]*size;o[i]=x+a*cos-b*sin;o[i+1]=y+a*sin+b*cos;}
+            for(int i=0;i<q.Length;i+=2){float a=q[i]*size*face,b=q[i+1]*size;o[i]=x+a*cos-b*sin;o[i+1]=y+a*sin+b*cos;}
             return o;
         }
-        (float U,float V) Own(float u,float v){u-=x;v-=y;return ((u*cos+v*sin)/size,(v*cos-u*sin)/size);}
+        (float U,float V) Own(float u,float v){u-=x;v-=y;return ((u*cos+v*sin)/size/face,(v*cos-u*sin)/size);}
         c.Plate(Vow,2,At(-15,-22,-6,-25,6,-25,15,-22,16,8,11,20,0,29,-11,20,-16,8));
         c.Plate(Bright,2,(u,v)=>{var (a,b)=Own(u,v);return (a<-7?1:a>7?-1:0)+((int)(a*2+b*3+400)%23==0?-1:0);},At(-13,-20,-5,-23,5,-23,13,-20,14,7,9.5f,18,0,26,-9.5f,18,-14,7));
         // A cross of gold, a boss in the middle, and rivets on the rim.
         c.Plate(Vow,2,At(-2.6f,-22,2.6f,-22,2.6f,24,0,26,-2.6f,24));c.Plate(Vow,2,At(-13,-7,13,-7,13,-2,-13,-2));
-        c.Ball(x+4.5f*sin,y-4.5f*cos,5.4f*size,5.4f*size,Vow);c.Ball(x+4.5f*sin-.6f,y-4.5f*cos-.6f,3,3,TealCape);
+        c.Ball(x+4.5f*sin,y-4.5f*cos,5.4f*size*face,5.4f*size,Vow);c.Ball(x+4.5f*sin-.6f,y-4.5f*cos-.6f,3*face,3,TealCape);
         foreach(var (a,b) in new[]{(-14f,-17f),(14f,-17f),(-14.6f,0f),(14.6f,0f),(-12f,15f),(12f,15f)}){var q=At(a,b);c.Dot(q[0],q[1],1,1,"fff6c8");}
         // The dents that only one person ever gave him.
         foreach(var (a,b,e,f) in new[]{(-10f,-16f,-5f,-11f),(6f,3f,11f,10f),(-9f,5f,-5f,14f)}){var q=At(a,b,e,f);c.Line(q[0],q[1],q[2],q[3],"3e4a62");c.Line(q[0]+1,q[1],q[2]+1,q[3],"f4fafc");}
@@ -204,6 +206,8 @@ public partial class Room
     }
     /// <summary>One Warden.</summary>
     /// <param name="sunk">0 stands on the floor. 1 is all the way inside the shadow. Use it for the change of places.</param>
+    /// <summary>The way each Warden looked last, and since when.</summary>
+    readonly (int Side,float Since)[] turned=new (int,float)[2];
     void DrawWarden(string name,V at,int side,Pose pose,float sunk=0,bool hurt=false)
     {
         var kind=Bestiary.All[name];
@@ -215,6 +219,11 @@ public partial class Room
             else if(pose.Frame==11 && pose.Rank!=Bestiary.Alone)pose=new(Bestiary.Runs+((int)(clock*12)&1),pose.Rank);
             else if(pose.Frame==12)pose=new(Bestiary.Stops+(held<.09f?0:1),pose.Rank);
         }
+        // Aldric cannot flip a shield like that at once. For a moment it is seen from the edge, and the plume still blows the old way.
+        ref var last=ref turned[who];
+        if(last.Side==0 || clock<last.Since)last=(side,-9);
+        if(last.Side!=side)last=(side,clock);
+        if(who==0 && clock-last.Since<.08f && sunk<=0 && pose.Rank is Bestiary.Keeps or Bestiary.Alone && pose.Frame is not (11 or 12)){pose=new(Bestiary.Turns,Bestiary.Keeps);side=-side;}
         var body=Model(name,pose,side).Body;
         if(hurt)body=Flash(body);
         int down=(int)(sunk*96),shown=kind.Foot+4-down;

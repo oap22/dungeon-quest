@@ -29,13 +29,18 @@ internal partial class Stonework
     }
     void Worn(int x,int y,int w,int h,float d){for(int j=0;j<h;j++)for(int i=0;i<w;i++)Wear(x+i,y+j,d);}
     /// <summary>Turn brass that was laid into the floor to pale stone, two tones above what lies round it.</summary>
-    void Dull(int x0,int y0,int x1,int y1,Func<int,int,bool> inside,int dx,int dy)
+    bool Dull(int x0,int y0,int x1,int y1,Func<int,int,bool> inside,int dx,int dy)
     {
+        // Where there is no brass left, there is nothing to mend.
+        bool Brass(int x,int y){var p=c.GetPixel(x,y);return p.R-p.B>.09f && p.R-p.G>.03f;}
+        bool gold=false;
         // Read first, so that a mended pixel is never the pattern for the next.
         var made=new System.Collections.Generic.List<(int X,int Y,Color Ink)>();
-        for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++)if(inside(x,y))made.Add((x,y,c.GetPixel(x+dx,y+dy)));
+        for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++)if(inside(x,y)){gold|=Brass(x,y);made.Add((x,y,c.GetPixel(x+dx,y+dy)));}
+        if(!gold)return false;
         foreach(var (x,y,ink) in made)c.SetPixel(x,y,ink);
         foreach(var (x,y,_) in made)Wear(x,y,17);
+        return true;
     }
     void Trial(string room)
     {
@@ -43,7 +48,7 @@ internal partial class Stonework
         foreach(int y in new[]{28,262})foreach(int x in new[]{6,292})Dull(x,y,x+181,y+1,(a,b)=>true,0,4);
         foreach(int x in new[]{6,472})foreach(int y in new[]{28,186})Dull(x,y,x+1,y+75,(a,b)=>true,4,0);
         foreach(int x in new[]{7,473})foreach(int y in new[]{29,263}){
-            Dull(x-6,y-6,x+6,y+6,(a,b)=>(a-x)*(a-x)+(b-y)*(b-y)<=42,x<240?14:-14,0);
+            if(!Dull(x-6,y-6,x+6,y+6,(a,b)=>(a-x)*(a-x)+(b-y)*(b-y)<=42,x<240?14:-14,0))continue;
             Disc(x,y,4,4,Tone(Stone,-30));Disc(x-1,y-1,3,3,Tone(Stone,8));Rect(x-2,y-3,3,1,Tone(Stone,34));Rect(x,y,1,1,Joint);
         }
         // The ring keeps its shape in worn stone. Each pixel borrows from the first plain floor farther out.

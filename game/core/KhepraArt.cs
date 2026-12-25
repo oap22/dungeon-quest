@@ -383,18 +383,32 @@ public partial class Room
             float light=1.9f+dune*.32f+(ripple>.75f?.55f:ripple<-.8f?-.5f:0)+Math.Max(0,1.05f-d)*1.05f-(y<Foot+12?(Foot+12-y)*.09f:0)+(((x&1)*2+(y&1)*3)&3)*.25f-.37f;
             b.Box(x,y,1,1,sand[Math.Clamp((int)light,0,5)]);
         }
-        // It has run over the foot of the wall on both sides, and nobody has swept it back.
-        for(int y=Foot-3;y<=Arena.Bottom+2;y++)for(int d=-1;d<=1;d+=2){
-            float over=5.6f+2*MathF.Sin(y*.083f+d)+1.7f*MathF.Sin(y*.21f+d*2)+MathF.Sin(y*.47f);
-            int w=Math.Clamp((int)over-(y<Foot?Foot-y:0),0,9);
-            for(int k=0;k<w;k++){
-                int x=d<0?L-1-k:R+k;
-                // The crest catches the light on the left. Under it the sand is in shade.
-                string ink=k==w-1?d<0?MathF.Sin(y*.37f)>.1f?"d8b074":"a47848":"86644e":k==w-2?d<0?"c89a5c":"7e573f":k<2?"5a3c38":MathF.Sin(y*.62f+x*.3f)>.5f?"a47848":"7e573f";
-                b.Box(x,y,1,1,ink);
-            }
-            if(w>0){int x=d<0?L-1-w:R+w;if(d>0 || y%5<3)b.Box(x,y,1,1,"2a1a24");}
+        // The foot of the wall is plain stone, and the floor is dark beside it.
+        for(int y=Foot;y<=Arena.Bottom+4;y++)for(int d=-1;d<=1;d+=2)for(int k=0;k<6;k++){
+            int x=d<0?L-1-k:R+k;bool joint=(y+4)%23==0;
+            b.Box(x,y,1,1,k<2?"1c1424":joint?"231a2c":k==5?d<0?"554360":"2b2034":(y+4)%23==1?"4c3c56":d<0?"3a2e44":"443650");
         }
+        for(int y=Foot;y<=Arena.Bottom+1;y++)for(int k=0;k<2;k++){b.Sheet.Tint(L+k,y,Canvas.Ink("150f1e"),k==0?.6f:.3f);b.Sheet.Tint(R-1-k,y,Canvas.Ink("150f1e"),k==0?.45f:.2f);}
+        // Here and there the wind has carried the floor up against it. The ripples run on into each drift.
+        foreach(var (d,y0,len,wide) in new[]{(-1,Foot,42,7),(-1,140,24,3),(-1,176,50,6),(-1,244,34,5),(1,92,26,3),(1,128,50,7),(1,200,22,2),(1,232,46,6)})
+            for(int j=0;j<len;j++){
+                // Steep where the wind comes from, then a long tail.
+                float t=(j+.5f)/len,lift=t<.3f?MathF.Sin(t/.3f*MathF.PI/2):MathF.Pow(1-(t-.3f)/.7f,1.3f);
+                if(y0==Foot && t<.3f)lift=1;
+                int y=y0+j,up=(int)MathF.Round(wide*lift+(lift is >.2f and <.95f?.8f*MathF.Sin(y*.8f):0)),down=(int)(wide*1.5f*lift);
+                bool sun=t<.45f;
+                for(int k=-down;k<up;k++){
+                    int x=d<0?L-1-k:R+k,from=d<0?L+3+Math.Abs(k):R-4-Math.Abs(k);
+                    var under=b.Sheet.GetPixel(from,y);
+                    int tone=0;for(int i=1;i<5;i++)if(under.R>Canvas.Ink(sand[i]).R-.02f)tone=i;
+                    if(k==up-1)tone=1;
+                    else if(k>=up-3)tone=sun?4:Math.Max(2,tone);
+                    else if(k>=0 || k>-down/2)tone=Math.Clamp(tone+(sun?1:0),2,4);
+                    else if((x+y&1)==0)tone=Math.Clamp(tone+(sun?1:0),1,4);
+                    b.Box(x,y,1,1,sand[tone]);
+                }
+                if(up>0)b.Box(d<0?L-1-up:R+up,y,1,1,"1c1424");
+            }
         // Moonlight falls in a soft square.
         for(int y=Foot;y<=Arena.Bottom;y++)for(int x=130;x<350;x++)if(MathF.Abs(x-240-(y-170)*.12f)<86 && ((x&1)*2+(y&1)*3&3)<2)b.Sheet.Tint(x,y,Canvas.Ink("b8c8ff"),.1f);
         foreach(int f in new[]{64,416}){

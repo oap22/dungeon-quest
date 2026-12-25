@@ -215,7 +215,12 @@ public partial class Room
         for(int i=0;i<seats.Length;i++){
             var (x,y)=seats[i];int k=i;
             bool wild=king.State is RatKing.Do.Crash or RatKing.Do.Stuck || king.Beaten && !king.Past;
-            int beat=king.Past?0:(int)(clock*(wild?14:6)+i*3)&7;
+            int beat=(int)(clock*(wild?14:6)+i*3)&7;
+            if(king.Past){
+                // The fight is over. Each of them bobs once, then it looks about for a while.
+                float own=clock*3+i*2.7f;int turn=(int)own%(12+i%3);
+                beat=turn<8?turn:(int)(own/7)%5==i && turn>9?6:0;
+            }
             Sorted(y,()=>Plant(Sculpt($"squire{k%3}-{beat}",56,52,42,visit.Feet.X<x?-1:1,c=>Bestiary.Squire(c,beat,k%3)),42,x,y,8));
         }
         if(king.Squeeze>=1)return;
@@ -263,6 +268,8 @@ public partial class Room
         if(king.Dizzy>0)return ($"dizzy{beat}",new(wave*3,5,wave,Head:wave*3,Slip:1,Mouth:.35f,NearX:-30,NearY:-24,FarX:36,FarY:-26,Shut:true));
         switch(king.State){
             case RatKing.Do.Tuck:return ($"tuck{q}",new(-6-8*t,6+16*t,Nod:14*t,Head:-8*t,NearX:-10+22*t,NearY:-40,FarX:30-14*t,FarY:-42,Mouth:.7f*(1-t),Stare:true));
+            // The ball comes open: feet out first, and the crown last.
+            case RatKing.Do.Crash when king.T<.08f:return ("unroll",new(-11,17,Nod:9,Head:-7,Step:1.2f,NearX:-4,NearY:-30,FarX:30,FarY:-34,Slip:.7f,Mouth:.5f,Stare:true));
             case RatKing.Do.Crash:return ($"crash{beat}",new(wave*3-4,9,wave,Head:wave*4,Nod:wave*2,Slip:1,Mouth:.5f,NearX:-32,NearY:-20,FarX:38,FarY:-22,Shut:true));
             case RatKing.Do.Bow:return ($"bow{q}",new(6+14*t,2+4*t,Head:4+10*t,Nod:22*t,NearX:-26-10*t,NearY:-44-14*t,FarX:36+4*t,FarY:-44+8*t,Fork:-1.2f+1.15f*t,Slip:.25f*t));
             case RatKing.Do.Charge:return ($"charge{stride}",new(18,4+MathF.Abs(step)*2,Step:step*1.5f,Head:4,Nod:8,Mouth:.8f,NearX:14,NearY:-40,FarX:44,FarY:-42,Fork:-.02f,Stare:true));

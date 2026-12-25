@@ -94,13 +94,19 @@ public partial class Room
         int left=Math.Clamp((int)x-wide/2,View.Left+4,View.Right-wide-4),top=Math.Max(View.Top+4,(int)y-20);
         // The hearts and the name of the room stay free.
         if(left<View.Left+80 || left+wide>View.Right-140)top=Math.Max(top,View.Top+24);
+        bool plate=left+wide>View.Right-140;
+        if(plate)top=Math.Max(top,View.Top+32);
         int rise=(int)(3*Math.Max(0,1-bout.CryAge*8)),tip=Math.Clamp((int)x,left+8,left+wide-9);
+        // There is no room over a head so near the wall. Then the words stand beside it, toward the middle of the hall.
+        int beside=top+20>y+8?x>240?-1:1:0;
+        if(beside!=0){left=(int)x+(beside<0?-wide-44:44);top=Math.Max(View.Top+32,(int)y+2);}
         top+=rise;
         nearer.Add(()=>{
             Box(left+1,top-1,wide-2,19,"1a1220");Box(left-1,top+1,wide+2,15,"1a1220");
             Box(left+1,top,wide-2,17,"f6e7c4");Box(left,top+1,wide,15,"f6e7c4");
             Box(left+2,top+15,wide-4,1,"cda878");Box(left+2,top+1,wide-4,1,"fffbe8");
-            for(int i=0;i<5;i++){Box(tip-4+i,top+17+i,9-2*i,1,"1a1220");if(i<4)Box(tip-3+i,top+16+i,7-2*i,1,"f6e7c4");}
+            if(beside!=0){for(int i=0;i<5;i++){int a=beside<0?left+wide+i:left-1-i;Box(a,top+4+i,1,9-2*i,"1a1220");if(i<4)Box(a+beside,top+5+i,1,7-2*i,"f6e7c4");}}
+            else for(int i=0;i<5;i++){Box(tip-4+i,top+17+i,9-2*i,1,"1a1220");if(i<4)Box(tip-3+i,top+16+i,7-2*i,1,"f6e7c4");}
             Label(text,left+7,top+4,"dark");
         });
     }

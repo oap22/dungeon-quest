@@ -32,6 +32,35 @@ public partial class Room
         if(!visit.Challenge.SortsFurniture)foreach(var (y,draw) in Furniture())Sorted(y,draw);
     }
 
+    static readonly Image[] blazes=new Image[4];
+    /// <summary>One of four pictures of a coal fire behind its grate. The tall tongue stands left of the middle.</summary>
+    static Image Blaze(int step)
+    {
+        if(blazes[step]!=null)return blazes[step];
+        var fire=new byte[30*24*4];
+        void Dot(int x,int y,int ink){if(x is <0 or >=30 || y is <0 or >=24)return;int at=(y*30+x)*4;fire[at]=(byte)(ink>>16);fire[at+1]=(byte)(ink>>8);fire[at+2]=(byte)ink;fire[at+3]=255;}
+        // Foot, height and lean of the three tongues, then of their hotter hearts.
+        (float X,float H,float Lean,float W)[] tongues=step switch{
+            0=>new[]{(11f,16f,2f,5f),(18f,10f,-1f,4f),(23f,7f,2f,3f),(6f,8f,-1f,3f)},
+            1=>new[]{(11f,17f,-1f,4.6f),(18f,11f,2f,4f),(23f,6f,0f,3f),(6f,7f,1f,3f)},
+            2=>new[]{(11f,14f,-3f,5f),(18f,12f,1f,4.2f),(23f,8f,-1f,3f),(6f,6f,-1f,3f)},
+            _=>new[]{(11f,15f,1f,5.2f),(18f,9f,-2f,4f),(23f,9f,1f,3f),(6f,9f,0f,3f)}};
+        foreach(var (scale,ink) in new[]{(1f,0x8e2c1c),(.72f,0xd8542a),(.42f,0xff9a4c),(.2f,0xffd9a0)})
+            foreach(var (x,h,lean,w) in tongues){
+                float tall=h*scale;
+                for(int j=0;j<tall;j++){
+                    // A tongue is round at its foot and swings to a point.
+                    float t=j/tall,half=(w*(scale*.6f+.4f)-(scale<.9f?1:0))*MathF.Pow(1-t,.75f)*(j==0?.8f:1),at=x+lean*t*t*(h/16)*2.2f;
+                    for(int i=(int)MathF.Round(at-half);i<=(int)MathF.Round(at+half-.6f);i++)Dot(i,18-j,ink);
+                }
+            }
+        foreach(var (x,r) in new[]{(6,3),(12,4),(18,3),(24,3)}){
+            for(int j=-r+1;j<r;j++)for(int i=-r;i<=r;i++)if(i*i+j*j<=r*r)Dot(x+i,19+j,j==-r+1||i*i+j*j>r*r-3?j<0?0xc8482a:0x2a141c:i+j<-1?0x7c2f24:0x45202a);
+            if((x/6+step)%4<2)Dot(x-1,18,0xff9a4c);
+        }
+        for(int x=3;x<30;x+=6)for(int y=9;y<20;y++){Dot(x,y,0x231821);Dot(x+1,y,y%5==0?0x231821:0x3c2a32);}
+        return blazes[step]=Image.CreateFromData(30,24,false,Image.Format.Rgba8,fire);
+    }
     static readonly string[] Falling={"4f97a8","8ccbd0","b9e2e0","2f6a80"};
     void SecretLife()
     {
@@ -49,11 +78,8 @@ public partial class Room
                     for(int i=0;i<3;i++){float p=(t*.5f+i/3f)%1;int r=(int)(wide/2*p)+8;Box(x+wide/2-r,y+high+3+(int)(5*p),5,1,p<.7f?"8ccbd0":"4f8a9c");Box(x+wide/2+r-4,y+high+3+(int)(5*p),5,1,p<.7f?"8ccbd0":"4f8a9c");}
                     break;
                 case RiverPaint.Alive.Coal:
-                    if(high==0 && wide==0)for(int i=-6;i<6;i++){
-                        int beat=(int)(t*8+i*i*3+i)%3,h=8+(i*5+30)%7-Math.Abs(i)/2+beat*2;
-                        Box(x+i*2,y-h,2,h,"b8401e");Box(x+i*2,y-h*2/3,2,h*2/3,"e8622c");Box(x+i*2,y-h/3,2,h/3,"ffa85a");
-                    }else for(int i=0;i<3;i++)Box(x-2+i%2*2,y-12+(int)(t*26+i*5)%13,1,3,i==0?"ffc07a":"e8622c");
-                    if(wide==0)for(int i=-12;i<=12;i+=6)Box(x+i,y-10,2,10,"231821");
+                    if(wide==0)frame.BlendRect(Blaze((int)(t*7.5f)&3),new(0,0,30,24),new(x-15,y-19));
+                    else for(int i=0;i<3;i++)Box(x-2+i%2*2,y-12+(int)(t*26+i*5)%13,1,3,i==0?"ffc07a":"e8622c");
                     for(int i=0;i<2;i++){float p=(t*.42f+i*.5f)%1;if(p<.8f)Box(x+(int)(7*MathF.Sin(p*7+i*3+x)),y-10-(int)(p*30),1,1,p<.4f?"ffc07a":"c8502a");}
                     break;
                 case RiverPaint.Alive.Melt:
@@ -76,11 +102,22 @@ public partial class Room
                     int sway=(int)MathF.Round(1.3f*MathF.Sin(t*1.1f));
                     Box(x,y-14,1,9,"3f4c36");Box(x+sway/2,y-5,1,5,"3f4c36");Box(x+sway-1,y,4,3,"192930");Box(x+sway-1,y,3,2,"52703e");Box(x+sway-1,y,2,1,"91a451");Box(x-sway-2,y-6,3,2,"375540");Box(x-sway-2,y-6,1,1,"91a451");
                     break;}
-                case RiverPaint.Alive.Sand:
-                    Box(x,y,1,high,"a47c50");Box(x+1,y+high/3,1,high-high/3,"8a6844");
-                    for(int i=0;i<5;i++){int b=(int)(t*44+i*high/5f)%high;Box(x+(b>high/2?i%2:0),y+b,1,2,"dcb880");}
-                    Box(x-3,y+high-1,8,2,"b58a58");Box(x-2,y+high-2,4,1,"dcb47a");
-                    break;
+                case RiverPaint.Alive.Sand:{
+                    // Some of the leaks run all the time. Others stop, and then the last grains fall.
+                    float run=wide==0?0:t%(5+wide),stop=2.2f+wide*.6f;
+                    int first=run<stop?0:(int)((run-stop)*60),last=wide>0 && run<.6f?(int)(run*70):high;
+                    last=Math.Min(high,last);
+                    if(first<last){
+                        Box(x,y+first,1,last-first,"a47c50");if(first<high/3 && last>high/3)Box(x+1,y+high/3,1,last-high/3,"8a6844");
+                        for(int i=0;i<5;i++){int b=(int)(t*44+i*high/5f)%high;if(b>=first && b<last-1)Box(x+(b>high/2?i%2:0),y+b,1,2,"dcb880");}
+                    }
+                    Box(x-4,y+high-1,10,2,"8a6844");Box(x-3,y+high-1,7,1,"b58a58");Box(x-2,y+high-2,4,1,"dcb47a");
+                    break;}
+                case RiverPaint.Alive.Star:{
+                    // One painted star after another is bright for a moment.
+                    float p=(clock+x*.37f)%5.2f/.9f;
+                    if(p<1){int r=p is >.3f and <.7f?3:2;Box(x-r,y,2*r+1,1,"8fa6d8");Box(x,y-r,1,2*r+1,"8fa6d8");Box(x-1,y,3,1,"ffffff");Box(x,y-1,1,3,"ffffff");}
+                    break;}
                 case RiverPaint.Alive.Glint:{
                     float p=t%2.4f/.5f;
                     if(p<1){int b=y+3+(int)(p*(high-6));Box(x-1,b,3,2,"ffffff");Box(x-3,b+1,2,1,"e4fbff");if(p is >.3f and <.7f){Box(x,b-3,1,8,"ffffff");Box(x-4,b,9,1,"e4fbff");}}

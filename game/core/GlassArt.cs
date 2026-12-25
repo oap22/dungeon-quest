@@ -15,6 +15,8 @@ static partial class Bestiary
     static readonly string[] GlassArms={"sword","rusty-sword","briar","axe","hammer","trident","crescent","winter","saber","rapier","thornlash","maul","fang","sting","starfall","dawnbringer","needle"};
     /// <summary>The first of eight frames in which a fighter only breathes.</summary>
     internal const int Calm=16;
+    /// <summary>One moment between the rest and the windup. The blade passes the hip and points back.</summary>
+    internal const int Halfway=28;
     static void Glass()
     {
         foreach(string arm in GlassArms)All["Glass "+arm]=new(190,150,128,14,(c,p)=>GlassKnight(c,p,arm));
@@ -28,10 +30,10 @@ static partial class Bestiary
         bool noShield=(gone&LostShield)>0,noCape=(gone&LostCape)>0,noChest=(gone&LostChest)>0,noWeapon=(gone&LostWeapon)>0,never=(gone&NoShield)>0;
         bool block=state==Blocks,open=state==Cracks,back=state==FromBehind,ends=state==Shatters;
         // The eight steps of its breath. The chest goes first. The shield arm and the hair come one step later.
-        bool calm=p.Frame>=Calm;
+        bool calm=p.Frame is >=Calm and <Calm+8,mid=p.Frame==Halfway;
         float Swell(float late,float size)=>calm?size*.5f*(1-MathF.Cos((p.Frame-late)*MathF.Tau/8)):0;
         float Drift(float late,float size)=>calm?size*MathF.Sin((p.Frame-late)*MathF.Tau/8):0;
-        float s=p.Step,w=p.Wind,h=p.Hit,lean=ends?6:open?-5:-5*w+11*h+(block?3:0),dip=(ends?18:open?4:block?4:0)+3*w+5*h+p.Breath*.4f;
+        float s=p.Step,w=mid?.3f:p.Wind,h=p.Hit,lean=ends?6:open?-5:-5*w+11*h+(block?3:0),dip=(ends?18:open?4:block?4:0)+3*w+5*h+p.Breath*.4f;
         float hip=-28+dip*.7f,sx=lean,sy=-50+dip+Swell(0,1.5f);
         string body=noChest?Sky:Pane,far=noChest?Sky:PaneFar;
         void Stars(float x,float y,float rx,float ry,int count,int seed)
@@ -112,6 +114,7 @@ static partial class Bestiary
             if(block)return (sx-13,sy+20,2.2f);
             if(open)return (sx-15,sy+25+s*.5f,1.75f);
             if(back)return (sx-14,sy+24,1.9f);
+            if(mid)return bow?(sx-1,sy+13,.25f):pole?(sx-15,sy+13,-.6f):(sx-17,sy+18,3.1f);
             if(bow)return h>0?(sx+17,sy+5,0):w>0?(sx+15,sy+5-3*w,0):(sx-12,sy+20,.5f);
             if(pole)return h>0?(sx+15,sy+9,.05f):w>0?(sx-13-5*w,sy+8,.02f-.1f*w):(sx-13,sy+16,-1.2f);
             if(h>=1)return (sx+20,sy+7,.08f);
@@ -187,7 +190,8 @@ public partial class Room
         string name="Glass "+weapon;
         if(!Bestiary.All.TryGetValue(name,out var kind))kind=Bestiary.All[name="Glass sword"];
         // Between its blows it breathes. The chapter gives only two frames for that.
-        var (still,_)=Bearing(2,at,pose.Frame);
+        var (still,held)=Bearing(2,at,pose.Frame);
+        if(pose.Frame==8 && held<.07f)pose=new(Bestiary.Halfway,pose.Rank);
         bool calm=pose.Frame is 2 or 3 && (still || pose.Frame!=((int)(clock*8)&7));
         if(calm)pose=new(Bestiary.Calm+((int)(clock*6)&7),pose.Rank);
         var body=Model(name,pose,side).Body;

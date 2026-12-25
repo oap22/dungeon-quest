@@ -268,6 +268,14 @@ public partial class Room
                     SirVeyron.Arm.Staff=>swing?new(arm,aim-MathF.PI/2+MathF.PI*t,6+u*6,-35+v*6,Lean:u*4,Sink:3,Step:MathF.Sin(t*3)):new(arm,aim-MathF.PI/2-.5f*t,2-u*5*t,-38,Lean:-u*3*t,Sink:2,Step:-.4f),
                     _=>swing?((man.Stroke&1)==0?new(arm,0,8+u*18,-37+v*14,-4,-34,u*7,5,1.5f):new(arm,0,-6,-33,10+u*17,-37+v*14,u*7,5,-1.5f)):((man.Stroke&1)==0?new(arm,0,-6-8*t,-37,16,-41,-3*t,6,.9f):new(arm,0,13,-41,-2-6*t,-37,-3*t,6,-.9f)),
                 };
+                if(!swing && man.T<.07f){
+                    // Halfway from the way he carries it to the way he lifts it.
+                    var rest=Carry(arm,0,0);
+                    float lift=MathF.IEEERemainder(act.A-rest.A,MathF.Tau);
+                    // A sword goes up behind him, not across the shield.
+                    if(arm==SirVeyron.Arm.Sword && lift<-1.4f)lift+=MathF.Tau;
+                    return ($"{arm}in-{turn}-{man.Stroke&1}",act with{A=rest.A+lift*.5f,HandX=(rest.HandX+act.HandX)/2-2,HandY=(rest.HandY+act.HandY)/2+2,OffX=(rest.OffX+act.OffX)/2,OffY=(rest.OffY+act.OffY)/2,Lean=(rest.Lean+act.Lean)/2,Step=act.Step/2});
+                }
                 return ($"{arm}{(swing?"s":"w")}{f}-{turn}-{man.Stroke&1}",f==5?act with{Sink=act.Sink+2.4f,Breath=.4f}:act);
             case SirVeyron.Do.Rest:
                 // After a long series he breathes hard and leans on what he holds.

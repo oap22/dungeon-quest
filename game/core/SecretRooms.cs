@@ -5,7 +5,7 @@ using System.Collections.Generic;
 // The shell stays the same. Every piece hangs on the back wall or hugs the outer edge of the floor.
 internal sealed partial class RiverPaint
 {
-    internal enum Alive { Fall, Coal, Melt, Porthole, Drip, Petal, Leaf, Sand, Glint, Tail, Belt, Spore, Lamp, Pool, Water, Thread }
+    internal enum Alive { Fall, Coal, Melt, Porthole, Drip, Petal, Leaf, Sand, Glint, Tail, Belt, Spore, Lamp, Pool, Water, Thread, Star }
     /// <summary>Places that move after the bake. Wide and High say how far.</summary>
     internal readonly List<(Alive Kind,int X,int Y,int Wide,int High)> Lively=new();
     void Lives(Alive kind,int x,int y,int wide=0,int high=0)=>Lively.Add((kind,x,y,wide,high));
@@ -52,8 +52,13 @@ internal sealed partial class RiverPaint
     void Nudge(int x,int y,int d)
     {
         x+=left;y+=top;
-        if((uint)x<(uint)width && (uint)y<(uint)height)pixels[y*width+x]=Shade(pixels[y*width+x],d);
+        if((uint)x>=(uint)width || (uint)y>=(uint)height)return;
+        // Neighbours mostly have the same tone, so the last answer often fits again.
+        ref int c=ref pixels[y*width+x];
+        if(c!=nudged.From || d!=nudged.By)nudged=(c,d,Shade(c,d));
+        c=nudged.To;
     }
+    (int From,int By,int To) nudged=(-1,0,0);
 
     // ---- The Forgotten Burrow
     // Feet have packed the earth between the doors that are really there.
@@ -93,10 +98,15 @@ internal sealed partial class RiverPaint
                 }
             }
         }
+        double[] Table(int n,int from,double k,bool cos){var q=new double[n];for(int i=0;i<n;i++)q[i]=cos?Math.Cos((from+i)*k):Math.Sin((from+i)*k);return q;}
+        int across0=R+1-L,down0=B+1-T;
+        double[] ax=Table(across0,L,.13,false),bx=Table(across0,L,.13,true),cx=Table(across0,L,.31,false),dx=Table(across0,L,.31,true),
+            ay=Table(down0,T,.09,false),by=Table(down0,T,.09,true),cy=Table(down0,T,.27,false),dy=Table(down0,T,.27,true);
         for(int y=T+7;y<=B;y++)for(int x=L+2;x<=R;x++){
             float at=near[(y-T)*(R+1-L)+x-L];
             if(at>28.4f)continue;
-            double e=at+2.6*Math.Sin(x*.13+y*.09)+1.7*Math.Sin(x*.31-y*.27);
+            // Only the edge of the path is uneven.
+            double e=at<10.7f?0:at+2.6*(ax[x-L]*by[y-T]+bx[x-L]*ay[y-T])+1.7*(cx[x-L]*dy[y-T]-dx[x-L]*cy[y-T]);
             if(e<24)Nudge(x,y,e<15?8:e<21?4:-6);
         }
     }
@@ -127,15 +137,46 @@ internal sealed partial class RiverPaint
         Wash(m,T+18,w,34,0x7cc4d4,.2);
         Lives(Alive.Fall,x,Crown+4,w,foot-Crown-4);
     }
-    // Rounded stones of a stream that no longer runs.
-    void Pebbles(int y0,int y1)
+    // The bed of a stream that no longer runs. It comes out of the drain, turns to the wall and follows it down.
+    void DryBed(int drain)
     {
-        for(int y=y0;y<y1;y++){int w=15+(int)(4*Math.Sin(y*.06)+2*Math.Sin(y*.19));for(int x=L;x<L+w;x++)Nudge(x,y,x>L+w-3?-12:-22);}
-        for(int y=y0+4;y<y1-3;y+=7)for(int k=0;k<2;k++){
-            int x=L+4+k*8+Next(4),b=y+Next(4),r=2+Next(3),h=Math.Max(1,r*2/3),c=new[]{0x5d5f62,0x6b645a,0x4f5459,0x74706a}[Next(4)];
-            Disc(x+1,b+1,r+1,h+1,0x2c2527);Disc(x,b,r,h,c);Rect(x-r+1,b-h,r,1,Shade(c,30));Rect(x-1,b+h,r,1,Shade(c,-24));
+        double Way(int y){double t=Math.Clamp((y-T-4)/58.0,0,1);return 1-t*t*(3-2*t);}
+        int Near(int y){double k=Way(y);return k<=0?L:(int)(L+(drain-6-L)*k);}
+        int Far(int y){double k=Way(y);return (int)(L+17+5*Math.Sin(y*.043+1)+3*Math.Sin(y*.11)+(y>B-34?(y-B+34)*.2:0)+(drain-L-9)*k);}
+        int lip=Shade(0x574337,30),bank=0x33282a;
+        int[] silt={0x443632,0x4e3f38,0x5a493f};
+        for(int y=T+3;y<=B;y++){
+            int a=Near(y),b=Far(y);
+            for(int x=a;x<b;x++){
+                double at=(x-a)/(double)(b-a),low=Math.Sin(y*.05+at*3)+.7*Math.Sin(y*.021+at*5+2);
+                Rect(x,y,1,1,x<a+2 || x>=b-2?bank:silt[low>.75?2:low>-.55?1:0]);
+            }
+            Rect(b,y,1,1,lip);if(a>L)Rect(a-1,y,1,1,Shade(0x574337,-14));
+            if(y<T+13)Dusk(a,y,b-a,1,.35);
         }
-        for(int y=y0+5;y<y1-3;y+=5)Rect(L+3+Next(16),y,2,1,0x7a7268);
+        // Three long lines show which way it went.
+        for(int k=0;k<3;k++)for(int y=T+8;y<B-4;y++){
+            if((y+k*37)%83>58-k*9)continue;
+            int a=Near(y),b=Far(y),x=a+3+(int)((b-a-7)*(.2+.3*k)+1.4*Math.Sin(y*.07+k));
+            Rect(x,y,1,1,k==1?0x75614f:0x695547);
+        }
+        void Cobble(int x,int y,int r,int c)
+        {
+            // Half of it is under the silt.
+            int h=r*2/3+1;
+            for(int j=-h;j<=h/2;j++){
+                int w=(int)(r*Math.Sqrt(1-j*j/(double)(h*h+1)));
+                Rect(x-w-1,y+j,2*w+3,1,0x2c2427);Rect(x-w,y+j,2*w+1,1,j<-h/3?Shade(c,16):j<h/4?c:Shade(c,-24));
+                if(j<0)Rect(x+w/2,y+j,w-w/2+1,1,Shade(c,j<-h/3?0:-14));
+            }
+            Rect(x-r/2,y-h,Math.Max(1,r-1),1,Shade(c,40));Rect(x-r,y+h/2+1,2*r+2,1,0x5a493f);
+        }
+        foreach(var (y,at,r,few) in new[]{(T+27,.55,5,3),(T+74,.45,6,5),(T+128,.7,4,2),(T+171,.4,7,6),(T+226,.6,5,4)}){
+            int a=Near(y),b=Far(y),x=a+3+r+(int)((b-a-2*r-6)*at);
+            Cobble(x,y,r,0x74655a);
+            // The small ones ended up below the big one.
+            for(int i=0;i<few;i++){int v=y+r+2+i/2*5+Next(2),u=Math.Clamp(x-4+i%2*7+Next(3)-1,Near(v)+4,Far(v)-5);Cobble(u,v,2+(i+few)%2,new[]{0x6b5c50,0x7d6c5c,0x5f5450}[i%3]);}
+        }
     }
     void Grate(int x,int y,int r,int iron,int inside=0x0d0d16)
     {
@@ -239,7 +280,7 @@ internal sealed partial class RiverPaint
             case "Streambed":
                 Grate(40,-10,13,0x6a655e);
                 for(int y=T-6;y<T+8;y++)Rect(35+(int)(2*Math.Sin(y)),y,10,1,y%4==0?0x3c3432:0x4a3e39);
-                Pebbles(T+8,B+1);
+                DryBed(40);
                 for(int i=0;i<16;i++){int x=344+i*7%27,q=x+(x-357)/2,h=16+Next(13);Line(x+1,T+3,q+1,T+2-h,0x33291f,1);Line(x,T+3,q,T+2-h,Shade(0x7a6d48,Next(30)-18),1);if(i%4==0){Rect(q-1,T-h-3,3,6,0x3a2820);Rect(q-1,T-h-3,1,6,0x7a5a3c);}}
                 Jar(456,T+10,18,0x7d6a86,0xc9b088);Barrel(472,T+15,0x7a5338);
                 RatHole(130);
@@ -671,7 +712,7 @@ internal sealed partial class RiverPaint
         for(int j=0;j<h;j++)for(int i=0;i<w;i+=2)if((i/2+j)%2==0 && Math.Abs(j-h*.5-5*Math.Sin(i*.05+seed))<3)Rect(x+i,y+j,2,1,0x1f2b54);
         for(int i=0;i<w/3;i++)Rect(x+2+Next(w-4),y+2+Next(h-4),1,1,0x5f74a8);
         // A few larger lights in a loose arc. No line joins them.
-        for(int i=0;i<w/11;i++){int a=x+7+i*11,b=y+h/2+(int)(7*Math.Sin(i*1.1+seed));Rect(a-1,b,3,1,0xb8c8e4);Rect(a,b-1,1,3,0xb8c8e4);Rect(a,b,1,1,0xffffff);}
+        for(int i=0;i<w/11;i++){int a=x+7+i*11,b=y+h/2+(int)(7*Math.Sin(i*1.1+seed));Rect(a-1,b,3,1,0xb8c8e4);Rect(a,b-1,1,3,0xb8c8e4);Rect(a,b,1,1,0xffffff);if((i+seed)%3==1)Lives(Alive.Star,a,b,seed);}
     }
     void VenomDrain(int x)
     {
@@ -709,8 +750,56 @@ internal sealed partial class RiverPaint
         for(int i=0;i<3;i++)Line(x+i*d*5,y-2,x+i*d*5-3,y+2,Shade(c,-20));
         Line(x+d*(n*6-4),y-5,x+d*(n*6+2),y-12,Shade(c,-10),2);Line(x+d*(n*6+2),y-12,x+d*(n*6-3),y-15,c,2);
     }
+    // Sand has come in along the walls. It lies highest in the corners, and it runs out before each door.
+    void Sandbanks()
+    {
+        int Old(int i,int middle,int reach)=>Math.Abs(i-middle)<44?0:(int)(3+3*Math.Sin(i*.061+seed)+2*Math.Sin(i*.17)+Math.Max(0,Math.Abs(i-middle)-reach)*.2);
+        // 0 is the back wall, 1 the near wall, 2 the left wall and 3 the right wall.
+        for(int wall=0;wall<4;wall++){
+            bool flat=wall<2;
+            int from=flat?L:T,to=flat?R:B,shift=wall==0?0:wall==1?91:31,middle=wall==0?240:wall==1?331:176,reach=wall==0?170:wall==1?180:60;
+            var high=new int[to-from+1];
+            for(int i=from;i<=to;i++){
+                double swell=2.2+3.4*Math.Sin(i*.043+seed*1.7+wall*2)+1.6*Math.Sin(i*.109+wall),corner=Math.Max(0,Math.Abs(i+shift-middle)-reach)*.2,door=Math.Clamp((Math.Abs(i+shift-middle)-46)/26.0,0,1);
+                high[i-from]=(int)((swell+corner)*door);
+            }
+            (int X,int Y) Spot(int i,int k)=>wall==0?(i,T+k):wall==1?(i,B-k):wall==2?(L+k,i):(R-k,i);
+            int Get(int i,int k){var (x,y)=Spot(i,k);return pixels[(y+top)*width+x+left];}
+            // Light comes from the upper left. The banks of the back wall and of the left wall lie in the shade of it.
+            int c=wall==0?Shade(0xb58a58,-42):wall==2?Shade(0xb58a58,-34):0xb58a58;
+            for(int i=from;i<=to;i++){
+                int was=Old(i+shift,middle,reach)+2,h=high[i-from];
+                if(was>2)for(int k=0;k<was;k++){var (x,y)=Spot(i,k);Rect(x,y,1,1,Get(i,2*was-k));}
+                for(int k=0;k<2;k++){var (x,y)=Spot(i,k);Dim(x,y,.4);}
+                if(h<=0)continue;
+                // The near side of each hump faces the light. The far side turns away from it.
+                int slope=high[Math.Min(to-from,i-from+5)]-high[Math.Max(0,i-from-5)];
+                int lit=wall is 1 or 3?slope>0?Math.Max(2,h/3):1:slope>1?2:0;
+                for(int k=0;k<h;k++){
+                    var (x,y)=Spot(i,k);
+                    int tone=k<Math.Min(3,h/3)?-34:k>=h-lit?wall is 1 or 3?26:16:slope<-1 && k>=h-2?-20:0;
+                    Rect(x,y,1,1,Shade(c,tone));
+                }
+                {var (x,y)=Spot(i,h);if(wall is 0 or 2)Dim(x,y,.3);}
+            }
+            // A few grains have gone farther.
+            for(int i=from+6;i<=to-6;i++){
+                int h=high[i-from];
+                if(h!=1 || high[i-from-1]==1 && high[i-from+1]==1)continue;
+                int d=high[i-from-1]>1?1:-1;
+                for(int n=0;n<4;n++){var (x,y)=Spot(Math.Clamp(i+d*(2+n*3+Next(3)),from,to),1+Next(4));Rect(x,y,1,1,Shade(c,n%2==0?22:-8));}
+            }
+        }
+    }
     void SunRoom(string room)
     {
+        Sandbanks();
+        // Each room has its own leaks in the roof. Under the painted stars there are none.
+        switch(room){
+            case "Sun Door":Lives(Alive.Sand,175,Crown+3,0,T-Crown);Lives(Alive.Sand,304,Crown+3,2,T-Crown);break;
+            case "Poison Walk":Lives(Alive.Sand,73,Crown+3,3,T-Crown);Lives(Alive.Sand,330,Crown+3,0,T-Crown);break;
+            case "Dormant Nest":Lives(Alive.Sand,292,Crown+3,4,T-Crown);break;
+        }
         switch(room){
             case "Sun Door":
                 foreach(int x in Bays)Scarab(x-3);
@@ -739,7 +828,6 @@ internal sealed partial class RiverPaint
                 for(int i=0;i<4;i++){Disc(4+i*9,B-7-i%2*4,4,5,Ink);Disc(4+i*9,B-7-i%2*4,3,4,0xb8a88c);Rect(2+i*9,B-10-i%2*4,2,2,0xeadcc0);}
                 break;
         }
-        Lives(Alive.Sand,90,Crown+3,0,T-Crown);Lives(Alive.Sand,398,Crown+3,0,T-Crown);
     }
 
     // ---- The Crystal Abyss
@@ -774,16 +862,27 @@ internal sealed partial class RiverPaint
     {
         // Ice so smooth that the wall lies in it. It is still floor.
         int c=Shade(s.Floor,16);
+        int foot=Shade(c,-22),low=Shade(c,-6),lit=Shade(c,6),wide=R+1-L;
+        // Nothing on the floor is as blue as the crystals that grow out of it, so they stay whole.
+        var grown=new bool[wide*(B+1-T)];
         for(int y=T+2;y<=B;y++)for(int x=L;x<=R;x++){
-            int e=Math.Min(Math.Min(x-L,R-x),Math.Min(y-T-2,B-y));
-            if(e>=depth+5)continue;
-            double wave=depth+3*Math.Sin(x*.05+y*.04)+2*Math.Sin(x*.13-y*.09);
-            if(e>=wave)continue;
-            if(e>=wave-1){Repave(x,y,0x7396b4);continue;}
+            int across=Math.Min(x-L,R-x),e=Math.Min(across,Math.Min(y-T-2,B-y));
+            // The middle of the floor stays as it is.
+            if(e>=depth+5){x=R-depth-5;continue;}
+            ref int at=ref pixels[(y+top)*width+x+left];
+            int cell=(y-T)*wide+x-L;
+            if((at&255)>=0x8c){grown[cell]=true;continue;}
+            if(e>=depth-5){
+                double wave=depth+3*Math.Sin(x*.05+y*.04)+2*Math.Sin(x*.13-y*.09);
+                if(e>=wave)continue;
+                at=e>=wave-1?0x7396b4:0;
+            }else at=0;
             int k=(x+y*2+800)%120;
-            Repave(x,y,k<5?0x5f83a6:k is >8 and <11?0x557698:e<6?Shade(c,-22):e<13?Shade(c,-6):Shade(c,6));
+            if(at==0)at=k<5?0x5f83a6:k is >8 and <11?0x557698:e<6?foot:e<13?low:lit;
+            // A crystal keeps its foot dark on the new ice.
+            if(y>T+3 && (grown[cell-wide] || x>L+1 && grown[cell-wide-2]))Dim(x,y,.42);
         }
-        for(int x=L;x<=R;x++)for(int y=T+2;y<T+14;y++)Dim(x,y,y<T+5?.45:.24);
+        for(int x=L;x<=R;x++)for(int y=T+2;y<T+14;y++)if(!grown[(y-T)*wide+x-L])Dim(x,y,y<T+5?.45:.24);
     }
     void Thread(int x,int y,int a,int b,int sag)
     {
