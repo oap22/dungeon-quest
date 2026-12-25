@@ -90,6 +90,7 @@ internal sealed partial class RiverPaint
     internal Image Landscape(Visit visit)
     {
         string area=visit.Progress.Area;
+        Sprigs.Clear();
         bool rock=area is "pass" or "ironhaven" or "mines" or "crucible",town=visit.Current.Settlement;
         bool paved=town || area is "grove" or "mines" or "thorncourt",mixed=area=="crossroads";
         dawn=visit.Progress.Blessed;
@@ -130,6 +131,7 @@ internal sealed partial class RiverPaint
         Landmarks(area);
         if(area is "pass" or "ironhaven" or "mines")PeaksMarks(area);
         if(visit.ClosedPass)Rockslide();
+        Settle();
         if(blight)Wash(400,230,610,420,0x4e204e,.12);
         return Bake();
     }
@@ -256,8 +258,20 @@ internal sealed partial class RiverPaint
     void Woods(string area,Func<int,int,bool> stony)
     {
         bool deep=area=="deepwood";
-        for(int y=14;y<height+90;y+=deep?25:21)for(int x=-14;x<width+30;x+=deep?39:32){
+        // A few places where one can look in between the trunks.
+        var gaps=new List<(int X,int Y)>();var random=new Random(seed*13+7);
+        for(int y=70;y<height;y+=118)for(int x=60;x<width;x+=190){
+            int a=x+random.Next(130)-65,b=y+random.Next(70)-35;
+            if(Edge(a,b) is <-34 && Edge(a,b-40)<-20 && !Kept(area,a,b,20) && !stony(a,b))gaps.Add((a,b));
+        }
+        var trees=new List<(int A,int B,int H,int Hue,bool Fir)>();
+        foreach(var (a,b) in gaps)Stand(b-3,()=>Hollow(a,b));
+        for(int y=14,row=0;y<height+90;y+=deep?25:21,row++)for(int x=-14,line=0;x<width+30;x+=deep?39:32,line++){
             int a=x+Next(26)-13,b=y+Next(14)-7,h=(deep?74:54)+Next(deep?44:34);
+            // Every second tree of a row stands lower, so the crowns lie like bricks. Heights and greens change with it.
+            int hue=(line&1)+2*(row&1);
+            if((line&1)==1)b+=8+(line*5+row*3)%6;
+            h=h*(((line+row*2)%3) switch{0=>84,1=>98,_=>112})/100;
             bool behind=b<116 && area is "elderhollow" or "grove";
             if(Edge(a,b)>-14 || stony(a,b) || area=="crossroads" && b>424)continue;
             if(!behind && (Kept(area,a,b,13) || Kept(area,a,b-h/2,12)))continue;
@@ -266,10 +280,99 @@ internal sealed partial class RiverPaint
             // A few glades keep the forest from becoming a wall.
             if(Noise(a,b,70)<-.62f && Edge(a,b)<-34){Glade(a,b);continue;}
             bool fir=Noise(a+300,b,58)>(deep?.35f:.12f);
+            // A tree stands whole or not at all. Close to the road the undergrowth takes its place.
+            while(h>=38 && !(fir?Fits(a,b,h+12,h/3):Fits(a,b,h,h/2+3)))h-=6;
+            bool shut=false;
+            foreach(var (u,v) in gaps){
+                // A crown in front makes room by growing smaller, or by moving to the side.
+                if(b<v-6 || b-h>v || Math.Abs(a-u)>h/2+11)continue;
+                if(b-v>=44)h=Math.Min(h,b-v);
+                else if(h/2+11-Math.Abs(a-u)<13)a+=Math.Sign(a-u)*(h/2+11-Math.Abs(a-u));
+                else shut=true;
+            }
+            if(shut)continue;
+            if(h<38){
+                int low=7+Next(5);
+                if(Edge(a,b-low*2)<-1 && Edge(a-low,b)<-1 && Edge(a+low,b)<-1){if(Next(3)==0)Stand(b,()=>Fern(a,b,low+7));else Stand(b,()=>Bush(a,b,low));}
+                continue;
+            }
+            trees.Add((a,b,h,hue,fir));
+        }
+        // From the front to the back. A crown that would only show a thin rim is left out.
+        trees.Sort((p,q)=>q.B!=p.B?q.B-p.B:p.A-q.A);
+        var covered=new bool[pixels.Length];
+        foreach(var (a,b,h,hue,fir) in trees){
+            int all=0,free=0;
+            for(int pass=0;pass<2;pass++){
+                int tall=fir?h+12:h;
+                for(int j=0;j<tall*7/8;j++){
+                    double t=(j-tall*.44)/(tall*.4);
+                    int y=b-tall+j,half=fir?j*2/5:(int)((h/2+2)*Math.Sqrt(Math.Max(0,1-t*t)));
+                    if(y<0 || y>=height)continue;
+                    for(int x=Math.Max(0,a-half);x<=Math.Min(width-1,a+half);x++)
+                        if(pass==1)covered[y*width+x]=true;else{all++;if(!covered[y*width+x])free++;}
+                }
+                if(pass==0 && free<all*(fir?.4:.46))break;
+            }
+            if(free<all*(fir?.4:.46))continue;
             Ground(a+h/5,b+2,h/3,h/9,.5);
             int far=(int)Math.Clamp((Edge(a,b)+46)*.28f,-17,0);
-            Stand(b,()=>{if(fir)Fir(a,b,h+12,far);else Oak(a,b,h,far);});
+            Stand(b,()=>{if(fir)Fir(a,b,h+12,far,hue);else Oak(a,b,h,far,false,hue);});
         }
+    }
+    /// <summary>Dark forest floor between a few trunks. They run up behind the crowns that stand over them.</summary>
+    void Hollow(int x,int y)
+    {
+        var random=new Random(x*31+y*17+seed);
+        int floor=Shade(dawn?0x587a42:relieved?0x4a6b44:0x3f5546,-62),leaf=Leaf(false),kind=((x/7+y/5)%4+4)%4,high=24+random.Next(9);
+        // Leaves that were painted before stay in front of the trunks.
+        const int half=22,up=44;
+        var old=new int[half*2+1,up+1];var crown=new bool[half*2+1,up+1];
+        for(int j=0;j<=up;j++)for(int i=-half;i<=half;i++){int k=Math.Clamp(y-j,0,height-1)*width+Math.Clamp(x+i,0,width-1);old[i+half,j]=pixels[k];crown[i+half,j]=solid[k] && (pixels[k]>>8&255)>(pixels[k]>>16)+3;}
+        // A trunk needs a crown over it. Without one it broke long ago, and pale splinters stand on the stub.
+        bool Under(int a){int i=Math.Clamp(a-x+half,1,half*2-1),j=high-2;return crown[i-1,j] && crown[i+1,j] && crown[i,j+4];}
+        bool stub=false;
+        void Stub(int s,int b,int h,int far)
+        {
+            if(stub)return;
+            stub=true;Bole(s,b,h,7,0,far,true);
+            for(int i=-3;i<=3;i++){int t=((i*5+x)%4+4)%4;Rect(s+i,b-h-t,1,t+1,Shade(0x9a7452,i<1?-8:-34));Rect(s+i,b-h-t-1,1,1,Ink);}
+        }
+        for(int j=-high-3;j<=9;j++)for(int i=-15;i<=15;i++){
+            float d=i*i/225f+(j+8)*(j+8)/(j<-8 && Under(x)?high*high*.95f:330f)+.25f*Lattice((x+i)/4,(y+j)/3);
+            if(d<1)Rect(x+i,y+j,1,1,d>.75f?Shade(floor,-16):j<-9?Shade(floor,-26):Lattice((x+i)/5,(y+j)/2)>.5f?Shade(floor,12):floor);
+        }
+        void Bole(int a,int b,int tall,int w,int lean,int far,bool broken=false){
+            if(!broken && !Under(a+lean)){Stub(a,b,12+(a+b)%5,-18);return;}
+            // A trunk that may lean. The left side is lit.
+            int c=Shade(0x6a4a3a,far);
+            for(int j=0;j<tall;j++){
+                int flare=j<5?(5-j)*(5-j)/8:0,at=a+lean*j/tall,west=w/2+flare,wide=w+flare*2;
+                if(Edge(at,b-j)>-3)continue;
+                Rect(at-west-1,b-j,wide+2,1,Ink);Rect(at-west,b-j,wide,1,Shade(c,-22));Rect(at-west,b-j,Math.Max(1,wide/2),1,Shade(c,20));
+                if(j%6<2 && w>3)Rect(at,b-j,1,1,Shade(c,-34));
+            }
+        }
+        int top=high+8,turn=random.Next(2)*2-1;
+        switch(kind){
+            case 0:Bole(x-1+turn*3,y-1,top,9,0,-20);break;
+            case 1:Bole(x+4+random.Next(3),y-6,top-5,4,-4-random.Next(3),-40);Bole(x-6-random.Next(3),y-1,top,5,4,-22);break;
+            case 2:Bole(x-turn*2,y-9,top-8,3,0,-46);Bole(x-9,y-3,top-2,4,1,-30);Bole(x+9,y-1,top,4,-1,-22);break;
+            default:
+                Bole(x-turn*7,y-5,top-4,4,0,-36);
+                Stub(x+turn*5,y-1,11+random.Next(5),-18);
+                break;
+        }
+        // The lower edge of the crowns: ragged, in two dark leaf tones.
+        for(int i=-half;i<=half;i++){
+            int hem=high-4-(int)(2.6f*Lattice((x+i)/5,y+61)+1.6f*Lattice((x+i)/2,y+62))+i*i/60;
+            for(int j=Math.Max(0,hem);j<=up;j++){
+                int k=(y-j)*width+x+i;
+                if(y-j<0 || (uint)(x+i)>=(uint)width || pixels[k]==old[i+half,j] || !crown[i+half,j])continue;
+                pixels[k]=j-hem<1?Shade(leaf,-92):j-hem<4?Shade(leaf,-66):j-hem<7?Shade(leaf,Lattice((x+i)/3,(y-j)/2)>.1f?-44:-60):old[i+half,j];
+            }
+        }
+        Rect(x+1,y+3,4,1,Shade(floor,34));Rect(x+2,y+2,2,1,Shade(floor,46));Rect(x-11,y+4,5,1,Shade(floor,28));
     }
     void Glade(int x,int y)
     {
@@ -287,6 +390,8 @@ internal sealed partial class RiverPaint
     void Verge(string area,Func<int,int,bool> stony)
     {
         var used=new List<(int X,int Y)>();
+        // Stones lie in groups: a large one, one or two small ones, then a gap.
+        var heaps=new Dictionary<(int,int),int>();
         for(int i=0;i<5200;i++){
             int x=Next(width),y=Next(height);
             float d=Edge(x,y);
@@ -297,7 +402,16 @@ internal sealed partial class RiverPaint
             if(used.Exists(p=>Math.Abs(p.X-x)<13 && Math.Abs(p.Y-y)<8))continue;
             used.Add((x,y));
             int pick=Next(10);
-            if(stone && pick<8 || pick==0)Stand(y,()=>Boulder(x,y,size+2));
+            // On bare rock the green keeps to a few places.
+            if(stone && pick>=8 && Lattice(x/74,y/44+40)<.1f)continue;
+            if(stone && pick<8 || pick==0){
+                var heap=(x/46,y/30);
+                int laid=heaps.GetValueOrDefault(heap);
+                if(stone && (laid>2 || Lattice(x/46,y/30+90)<-.3f))continue;
+                heaps[heap]=laid+1;
+                int r=!stone?size+1:laid==0?9+size/3:4+size/4;
+                Stand(y,()=>Boulder(x,y,r));
+            }
             else if(pick<5)Stand(y,()=>Bush(x,y,size+1));
             else if(pick<8)Stand(y,()=>Fern(x,y,size+6));
             else if(area is "deepwood" or "mossroad" or "grove")Stand(y,()=>Mushrooms(x,y));

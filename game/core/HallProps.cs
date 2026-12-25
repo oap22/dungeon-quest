@@ -51,24 +51,31 @@ internal sealed partial class RiverPaint
     void Hearth(int x,int hot,bool flooded=false)
     {
         // Set into the wall. Coals light the floor in front.
+        Dusk(x+22,T-34,6,36,.4);
         Rect(x-22,T-38,44,38,Ink);Rect(x-21,T-37,42,37,0x4d4049);Rect(x-21,T-37,42,2,0x8c7470);
-        Rect(x-15,T-27,30,27,0x1d0f18);
+        for(int j=0;j<3;j++)foreach(int a in new[]{x-21,x+15}){Rect(a,T-28+j*9,6,1,0x2c232b);Rect(a,T-27+j*9,1,8,a<x?0x7a6668:0x5b4a50);}
+        Rect(x+15,T-35,6,35,0x3a2f38);
+        Rect(x-15,T-27,30,27,0x1d0f18);Rect(x-15,T-27,2,27,0x120910);
         if(flooded){
             Rect(x-15,T-14,30,14,Shade(hot,-44));Rect(x-15,T-14,30,2,Shade(hot,40));
             for(int i=0;i<6;i++)Rect(x-13+Next(20),T-11+i*2,6,1,Shade(hot,i%2*30-12));
             Rect(x-3,T-27,6,14,Shade(hot,-14));Rect(x-2,T-27,2,14,Shade(hot,58));Rect(x-7,T-14,14,2,0xd8f6f0);
-        }else for(int i=-14;i<14;i+=2){int h=7+Next(13);Rect(x+i,T-h,2,h,Shade(hot,-34));Rect(x+i,T-h*2/3,2,h*2/3,hot);Rect(x+i,T-h/3,2,h/3,Shade(hot,70));}
+        }else HearthFlame.Draw(x,T,x&3,(a,b,w,h,c)=>Rect(a,b,w,h,Tone(c,hot)));
         for(int i=-12;i<=12;i+=6)Rect(x+i,T-13,2,13,0x231821);
-        Rect(x-18,T-30,36,3,0x6d5a5c);Rect(x-18,T-2,36,5,0x5b4a50);Rect(x-18,T-2,36,1,0x9a7a68);
+        Rect(x-18,T-30,36,3,0x6d5a5c);Rect(x-18,T-30,36,1,0x9a7a68);Rect(x-18,T-2,36,5,0x5b4a50);Rect(x-18,T-2,36,1,0x9a7a68);
         Wash(x,T+4,58,38,hot,.36);
+        static int Tone(int step,int hot)=>step switch{0=>Shade(hot,-52),1=>hot,2=>Shade(hot,44),_=>Shade(hot,-78)};
     }
     // A channel runs beside each side wall and stops at the doors.
     void Channels(int hot)
     {
         foreach(int x in new[]{L+3,R-11})foreach(var (a,b) in new[]{(T+22,92),(192,B-34)}){
-            Rect(x-2,a-1,12,b-a+2,Ink);Rect(x-2,a-1,1,b-a+2,0x8a6a66);
-            Rect(x,a+1,8,b-a-2,Shade(hot,-48));Rect(x+2,a+3,4,b-a-6,hot);
-            for(int y=a+5;y<b-6;y+=11)Rect(x+2+Next(2),y,3,5,Shade(hot,62));
+            Dusk(x+10,a+2,4,b-a,.4);
+            Rect(x-3,a-2,14,b-a+4,Ink);Rect(x-3,a-2,13,b-a+3,0x5b4a50);Rect(x-3,a-2,13,1,0x9a7a68);Rect(x-3,a-2,1,b-a+3,0x8a6a66);
+            for(int y=a+12;y<b;y+=17){Rect(x-3,y,2,1,Ink);Rect(x+8,y,2,1,Ink);}
+            Rect(x-1,a,10,b-a,Ink);Rect(x,a+1,8,b-a-2,Shade(hot,-48));Rect(x+1,a+2,6,b-a-4,hot);
+            // Crust floats on it and leaves bright gaps.
+            for(int y=a+3,i=0;y<b-7;y+=9,i++){Rect(x+1+i%2,y,5,6,Shade(hot,-72));Rect(x+1+i%2,y,5,1,Shade(hot,-44));}
             Wash(x+4,(a+b)/2,24,(b-a)/2+8,hot,.26);
         }
     }
@@ -178,5 +185,28 @@ internal sealed partial class RiverPaint
                 break;
         }
         return this;
+    }
+}
+
+/// <summary>The fire behind a grate. The painted hall and the moving picture share its shape.</summary>
+static class HearthFlame
+{
+    /// <summary>Put gets a box and a step: 0 dark red, 1 body, 2 core, 3 embers.</summary>
+    internal static void Draw(int x,int floor,int step,Action<int,int,int,int,int> put)
+    {
+        for(int i=0;i<3;i++){
+            int beat=(step*3+i*5)%4,high=(i==1?17:12)+beat switch{0=>0,1=>4,2=>6,_=>2},lean=beat switch{0=>-2,1=>0,2=>3,_=>1},cx=x-9+i*9;
+            for(int layer=0;layer<3;layer++){
+                int h=high*(layer==0?100:layer==1?72:40)/100,wide=6-layer*2;
+                for(int j=0;j<h;j++){
+                    float t=j/(float)h;
+                    int w=(int)MathF.Round(wide*(1-t*t)),a=cx+(int)(lean*t*t);
+                    if(w>0)put(Math.Max(x-15,a-w),floor-1-j,Math.Min(x+15,a+w)-Math.Max(x-15,a-w),1,layer);
+                }
+            }
+            // The tip breaks off.
+            if(beat>1)put(cx+lean+1,floor-high-3-beat%2*2,1,2,1);
+        }
+        for(int i=0;i<7;i++)put(x-14+i*4,floor-3-(i*5+step)%2,4,3,(i+step)%3==0?1:3);
     }
 }

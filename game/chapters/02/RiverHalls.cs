@@ -6,55 +6,41 @@ public partial class Room
     partial void PaintHall(RiverPaint paint){if(visit.Challenge is RiverTrial or HollowTrial or HeartTrial)paint.Interior(visit);PaintThirdHall(paint);PaintFourthHall(paint);}
     partial void PaintThirdHall(RiverPaint paint);
     partial void PaintFourthHall(RiverPaint paint);
-    // The fittings are part of the baked hall. Only water and sparks move.
-    void RiverMotion(bool wood)
-    {
-        BodyMotion();
-        var hall=visit.Chamber;
-        if(hall.Object=="Water release" && visit.Has(hall.Object)){
-            for(int i=0;i<24;i++){
-                int x=i%2==0?Arena.Left+6:Arena.Right-9;
-                int y=(i*11+(int)(clock*43))%98;
-                Box(x+i*7%4,y<50?y+36:y+146,2,4,"b9f0ea");
-            }
-        }
-        for(int i=0;i<18;i++){
-            int x=(i%2==0?Arena.Left+8:Arena.Right-46)+i*31%38,y=246-(int)(clock*14+i*37)%212;
-            Box(x,y,1,2,wood?"90ae6f":"d88449");
-        }
-    }
 }
 
 internal sealed partial class RiverPaint
 {
-    void Wheel(int x,int y,int r,int metal)
-    {
-        for(int i=0;i<16;i++){
-            double angle=i*Math.PI/8;
-            int a=x+(int)(Math.Cos(angle)*r),b=y+(int)(Math.Sin(angle)*r);
-            Beam(a-3,b-3,7,7,metal);
-        }
-        Disc(x,y,r,r,Ink);Disc(x,y-1,r-2,r-2,metal);Disc(x,y,r-5,r-5,Ink);
-        for(int i=0;i<8;i++){
-            double angle=i*Math.PI/4;
-            Line(x,y,x+(int)(Math.Cos(angle)*(r-3)),y+(int)(Math.Sin(angle)*(r-3)),metal,2);
-        }
-        Disc(x,y,6,6,Ink);Disc(x,y,4,4,Shade(metal,36));Disc(x,y,2,2,Ink);
-    }
-    void Deck(int c)
+    void Deck(int c,bool worn=false)
     {
         // Loose boards laid over the stone, inside the inset course.
         int x0=L+34,x1=R-34,y0=T+38,y1=B-30;
-        Rect(x0-2,y0-1,x1-x0+4,y1-y0+4,Shade(c,-84));Rect(x0,y0,x1-x0,y1-y0,Shade(c,-40));
-        for(int y=y0;y<y1;y+=10)for(int x=x0-Next(60);x<x1;){
+        // The deck stands a little above the stone and shows its front edge.
+        Dusk(x0+5,y1+3,x1-x0,4,.5);Dusk(x1+1,y0+6,5,y1-y0-2,.45);
+        Rect(x0-2,y0-1,x1-x0+4,y1-y0+5,Shade(c,-84));Rect(x0,y0,x1-x0,y1-y0,Shade(c,-40));
+        for(int y=y0,row=0;y<y1;y+=10,row++)for(int x=x0-Next(60);x<x1;){
             int len=64+Next(72),a=Math.Max(x,x0),q=Math.Min(x+len,x1)-a-1,h=Math.Min(9,y1-y),t=Shade(c,Next(13)-6);
             x+=len;
             if(q<2)continue;
+            // One board in ten is newer or older. Some ends at the border have broken off.
+            int odd=Lattice(a/3,y);
+            if(odd>78)t=Shade(c,15);else if(odd<-82)t=Shade(c,-17);
+            int cut=(a==x0 || a+q>=x1-1) && Math.Abs(odd)%10>5?3+Math.Abs(odd)%5:0;
+            if(a==x0){a+=cut;q-=cut;}else if(a+q>=x1-1)q-=cut;
+            if(q<2)continue;
             Rect(a,y,q,h,t);Rect(a,y,q,1,Shade(t,15));Rect(a,y+h-1,q,1,Shade(t,-16));
+            if(worn){
+                // Feet and carts have worn a pale lane from door to door.
+                int from=Math.Max(a,218-Math.Abs(odd)%9),to=Math.Min(a+q,262+Math.Abs(odd)%7);
+                if(to>from){Rect(from,y+1,to-from,h-2,Shade(t,8));Rect(from,y+h-1,to-from,1,Shade(t,-7));}
+            }
             for(int j=0;j<2;j++)Rect(a+Next(Math.Max(1,q-15)),y+3+j*3,7+Next(8),1,Shade(t,-10));
             Rect(a+2,y+4,2,2,Shade(t,-40));Rect(a+q-4,y+4,2,2,Shade(t,-40));
+            if(odd>60 && q>40){int u=a+q/2;for(int j=0;j<18;j++)Rect(u+j,y+5+(j%7==6?1:0),1,1,Shade(t,-38));}
         }
+        for(int x=x0;x<x1;x+=38+Math.Abs(Lattice(x,3))%19){Rect(x,y1,1,3,Shade(c,-84));}
+        Rect(x0,y1-1,x1-x0,1,Shade(c,26));Rect(x0,y1,x1-x0,3,Shade(c,-52));
         Dusk(x0,y0,x1-x0,2,.4);Dusk(x0,y0,2,y1-y0,.3);
+        int Lattice(int u,int v)=>(int)(this.Lattice(u,v)*100);
     }
     void Niche(int x,int glow)
     {
@@ -62,7 +48,7 @@ internal sealed partial class RiverPaint
         Rect(x-17,T-5,34,5,0x9a8c6a);Rect(x-17,T-5,34,1,0xc9bb8f);Rect(x-17,T-1,34,2,0x3c3a38);
         for(int j=0;j<12;j++){int w=(j<4?j:11-j)/2+1;Rect(x-w,T-21+j,w,1,Shade(glow,46));Rect(x,T-21+j,w,1,Shade(glow,-18));}
         Beam(x-6,T-10,12,5,0xa8824a);
-        foreach(int a in new[]{x-13,x+11}){Rect(a,T-11,3,6,0xd8cba6);Rect(a+1,T-14,1,3,0xffd98a);}
+        foreach(int a in new[]{x-13,x+11}){Rect(a,T-11,3,6,0xd8cba6);Rect(a+1,T-14,1,3,0xffd98a);Lights.Add((a+1,T-14,1));}
         Wash(x,T+3,34,30,glow,.26);
     }
     void Fern(int x,int y,int h)
@@ -73,6 +59,7 @@ internal sealed partial class RiverPaint
             int a=x+(int)(i*3*t),b=y-(int)(h*t*(1.25-t*.6)*(1-Math.Abs(i)*.1));
             Rect(a-(j%3==0?2:0),b,j%3==0?4:2,1,Shade(i<0?0x5d8a56:0x3f6a4a,(int)(t*20)-8));
         }
+        Note(x-h,y-h,h*2,h*2/3,x,y-h/2,0);
     }
     void Cart(int x,int y)
     {
@@ -103,7 +90,9 @@ internal sealed partial class RiverPaint
         string room=hall.Name;
         bool wood=visit.Temple.Door=="grove",active=visit.Has(hall.Object),still=visit.Hero.Fight.Cleared;
         var s=HallStone.For(visit);
-        if(room is "Mine Lift" or "Survey Office" or "Archive" or "Silent Threshold")Deck(wood?0x4f463b:0x54433f);
+        Lights.Clear();
+        if(room is "Mine Lift" or "Survey Office" or "Archive" or "Silent Threshold")Deck(wood?0x4f463b:0x54433f,!wood);
+        if(!wood)MineFloor(room);
         if(room is "Atrium" or "Hall of Offerings" or "Western Shrine" or "Crown of Roots"){
             for(int i=0;i<720;i++){
                 double a=i*Math.PI/360;
@@ -132,7 +121,7 @@ internal sealed partial class RiverPaint
                 break;
             case "Hall of Offerings":
                 foreach(int x in Bays)Niche(x,0x6fd0a4);
-                foreach(int x in new[]{85,394})for(int i=0;i<4;i++){int a=x+i*6-9,b=T+9+i%2*4;Ground(a+1,b,4,2);Rect(a-1,b-5-i%3*2,3,6+i%3*2,0xd9ccaa);Rect(a,b-8-i%3*2,1,3,0xffdc90);}
+                foreach(int x in new[]{85,394})for(int i=0;i<4;i++){int a=x+i*6-9,b=T+9+i%2*4;Ground(a+1,b,4,2);Rect(a-1,b-5-i%3*2,3,6+i%3*2,0xd9ccaa);Rect(a,b-8-i%3*2,1,3,0xffdc90);Lights.Add((a,b-8-i%3*2,1));}
                 foreach(int x in new[]{85,394})Wash(x,T+12,30,18,0xffc26a,.24);
                 Fern(0,B-5,17);Fern(478,B-5,17);
                 break;
@@ -176,8 +165,8 @@ internal sealed partial class RiverPaint
                 break;
             case "Crown of Roots":CarvedVillage(still);break;
             case "Mine Lift":
-                foreach(int x in Bays){Dusk(x-16,T-32,44,34,.25);Wheel(x,T-18,17,0x96603f);Rect(x-1,Crown,2,9,0xb7a184);}
-                Cart(8,T+27);Cart(471,B-7);Crate(448,T+19,33,15,0x7a573f);Crate(454,T-2,18,9,0x6b4d3c);Barrel(89,T+13,0x75513a);
+                foreach(int x in Bays)Mount(x,T-18,17,true);
+                Cart(8,T+27);Cart(471,B-7);Crate(448,T+19,33,15,0x7a573f);Crate(461,T-2,16,9,0x6b4d3c);Barrel(89,T+13,0x75513a);
                 for(int i=0;i<3;i++){Disc(12,B-8-i*2,14-i*2,5,Ink);Disc(12,B-9-i*2,13-i*2,4,Shade(0xa08050,i*9-12));}
                 break;
             case "Survey Office":
@@ -198,7 +187,8 @@ internal sealed partial class RiverPaint
                 Barrel(88,T+13,0x5f4a40,true);Barrel(394,T+13,0x5f4a40,true);Crate(23,B-6,28,12,0x6b5050);
                 break;
             case "Copper Press":
-                foreach(int x in Bays){Dusk(x-18,T-30,46,34,.25);Wheel(x,T-15,x is 43 or 437?21:14,0xa06645);}
+                foreach(var (x,y,r,_,_) in PressGears)Mount(x,y,r,false);
+                foreach(int d in new[]{-1,1}){int x=240+d*190;Line(x,T-31,240+d*230,T-31,Ink,3);Line(x,T-30,240+d*230,T-30,0x6b4a3a);Line(x,T-9,240+d*230,T-15,Ink,3);Line(x,T-8,240+d*230,T-14,0x6b4a3a);}
                 foreach(int x in new[]{4,476}){
                     Slant(x-14,T+32,28,10,16);Beam(x-15,T+18,30,14,0x5b5360);Beam(x-12,T-26,7,46,0x6b5f66);Beam(x+5,T-26,7,46,0x6b5f66);
                     Beam(x-15,T-32,30,11,0x74503f);Beam(x-9,active?T+7:T-9,18,11,0xb0704a);Rect(x-2,T-21,4,active?28:13,0xc0b8b4);
@@ -207,7 +197,7 @@ internal sealed partial class RiverPaint
                 for(int i=0;i<5;i++)Rect(8+i*5,B-26-i%2,4,3,Shade(0xc0794c,i*7-10));
                 break;
             case "Obsidian Bridge":
-                foreach(int x in new[]{43,125,355,437}){Dusk(x-14,T-30,38,32,.25);Wheel(x,T-18,15,0x8d5b42);for(int j=0;j<6;j++)Beam(x+15,Crown+2+j*6,5,6,0x7a6f76);}
+                foreach(int x in new[]{43,125,355,437})Mount(x,T-19,13,false);
                 // Iron girders reach out over the sky and stop.
                 foreach(int x in new[]{L+1,R-24})foreach(int y in new[]{T+26,B-24}){
                     Dusk(x+3,y+9,26,5,.4);Beam(x-1,y,25,9,0x4a4458);for(int i=3;i<22;i+=6)Rect(x+i,y+3,2,2,0x9a92a8);
@@ -217,7 +207,7 @@ internal sealed partial class RiverPaint
             case "Caldera":StarForge(still);break;
         }
         // Lamps hang on the piers and light the wall and the floor below them.
-        foreach(int x in new[]{L+12,86,394,R-12})if(room!="Caldera" && (room!="Hanging Gardens" || x is 86 or 394)){Lamp(x,Crown+19);Wash(x,T+10,30,16,Gold,.13);}
+        foreach(int x in new[]{L+12,86,394,R-12})if(room!="Caldera" && (room!="Hanging Gardens" || x is 86 or 394)){Lamp(x,Crown+19);Lights.Add((x,Crown+19,0));Wash(x,T+10,30,16,Gold,.13);}
         // A recessed ring marks where the hall's object stands. Room draws the object itself.
         if(hall.Object is not ("" or "Thorns") && (still || visit.Furnished)){
             Ground(243,134,39,14,.4);

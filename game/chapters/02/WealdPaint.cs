@@ -3,26 +3,77 @@ using System;
 // The rockslide that shuts the north road. Painted once with the ground.
 internal sealed partial class RiverPaint
 {
-    void Rock(int x,int y,int r,int c)
+    /// <summary>
+    /// A squared block that has fallen and lies turned. Half and deep are its sides, tall its height, turn its angle.
+    /// Tilt lifts the left end (below zero) or the right one.
+    /// </summary>
+    void Block(int x,int y,int half,int deep,int tall,double turn,int tilt,int c)
     {
-        int tall=r+Next(r/3+1),lean=Next(7)-3;
-        // Each side breaks at its own height, so no two stones share an outline.
-        double west=.25+Next(50)/100.0,rise=.25+Next(50)/100.0;
-        double Side(double t,double knee)=>t<knee?1-.1*t/knee:.9-(t-knee)/(1-knee)*(.45+.35*(1-knee));
-        Ground(x+r/3,y+1,r+4,Math.Max(3,r/3),.55);
-        for(int j=0;j<=tall;j++){
-            double t=j/(double)tall;
-            // Broad shoulders and a flat top read as broken stone.
-            int a=x+lean*j/tall,b=y-j,from=a-(int)(r*Side(t,west)),to=a+(int)(r*Side(t,rise));
-            Rect(from-1,b,to-from+3,1,Ink);
-            int ridge=from+(to-from)*2/5+(int)(t*r*.3),step=j>tall*3/4?22:j<tall/5?-20:0;
-            Rect(from,b,ridge-from,1,Shade(c,(from>a-r*.8?34:20)+step));
-            Rect(ridge,b,to-ridge+1,1,Shade(c,(to<a+r*.8?-10:-26)+step));
+        // One corner has broken away. The view looks down at a slant, so depth is shorter than width.
+        double[] us={-half,half,half,half*.55,-half},vs={-deep,-deep,deep*.35,deep,deep};
+        int n=us.Length;var gx=new double[n];var gy=new double[n];var ty=new double[n];
+        double co=Math.Cos(turn),si=Math.Sin(turn),low=0;
+        for(int i=0;i<n;i++){
+            gx[i]=us[i]*co-vs[i]*si;gy[i]=(us[i]*si+vs[i]*co)*.58;low=Math.Max(low,gy[i]);
         }
-        // One crack runs down from the crown.
-        int u=x+lean+r/6;
-        for(int j=2;j<tall*2/3;j++){if(j%4==0)u+=Next(3)-1;Rect(u,y-tall+j,1,1,Shade(c,-58));}
-        for(int i=0;i<r/3;i++)Rect(x-r+3+Next(r),y-3-Next(tall*2/3),2,1,Shade(c,34));
+        for(int i=0;i<n;i++){gx[i]+=x;gy[i]+=y-low;ty[i]=gy[i]-tall-tilt*(gx[i]-x)/half;}
+        int line=Shade(c,-86),from=(int)Math.Floor(System.Linq.Enumerable.Min(gx)),to=(int)Math.Ceiling(System.Linq.Enumerable.Max(gx));
+        // The top and the foot of every column. North is the back edge of the top, south its front edge.
+        var north=new int[to-from+1];var south=new int[to-from+1];var foot=new int[to-from+1];var tone=new int[to-from+1];var seam=new bool[to-from+1];
+        for(int q=from;q<=to;q++){
+            double back=1e9,front=-1e9,ground=-1e9;int look=0,at=-1;
+            for(int i=0;i<n;i++){
+                int j=(i+1)%n;double u=Math.Min(gx[i],gx[j]),v=Math.Max(gx[i],gx[j]);
+                if(q<u-.5 || q>v+.5 || v-u<.01)continue;
+                double t=Math.Clamp((q-gx[i])/(gx[j]-gx[i]),0,1),top=ty[i]+(ty[j]-ty[i])*t,floor=gy[i]+(gy[j]-gy[i])*t;
+                back=Math.Min(back,top);front=Math.Max(front,top);
+                if(floor>ground){ground=floor;at=i;double slope=(gy[j]-gy[i])/(gx[j]-gx[i]);look=slope>.2?14:slope<-.2?-34:-9;}
+            }
+            int k=q-from;
+            // Broken stone has no straight edge. It runs in short steps.
+            north[k]=(int)Math.Round(back+Lattice(q/4,y)*.9);south[k]=Math.Max(north[k]+1,(int)Math.Round(front+Lattice(q/5,y+3)*.8));foot[k]=(int)Math.Round(ground+Lattice(q/5,y+7)*.9);tone[k]=look;
+            seam[k]=k>0 && tone[k-1]!=look;
+        }
+        // Night blue under it and to the lower right.
+        BlockShade(from,north,foot);
+        for(int k=0;k<north.Length;k++){Rect(from+k-1,north[k]-1,3,foot[k]-north[k]+3,line);}
+        for(int k=0;k<north.Length;k++){
+            int q=from+k;
+            Rect(q,north[k],1,south[k]-north[k]+1,Shade(c,28));
+            // The upper left part of the top takes the most light.
+            if(k<north.Length*3/5)Rect(q,north[k],1,Math.Max(1,(south[k]-north[k])*2/5),Shade(c,42));
+            Rect(q,south[k],1,foot[k]-south[k]+1,Shade(c,tone[k]));
+            Rect(q,south[k],1,1,Shade(c,tone[k]>0?58:44));
+            Rect(q,foot[k]-Math.Max(1,tall/7),1,Math.Max(1,tall/7)+1,Shade(c,tone[k]-20));
+            if(seam[k])Rect(q,south[k]+1,1,Math.Max(0,foot[k]-south[k]-1),Shade(c,tone[k]>tone[k-1]?tone[k]:-50));
+        }
+        if(half<9)return;
+        // A crack goes over the front edge, and a flake has come off one face.
+        int a=north.Length*(3+Next(3))/8;
+        for(int j=-3;j<tall*3/5;j++){int k=Math.Clamp(a+j/4%2+j/6,0,north.Length-1);Rect(from+k,south[k]+j,1,1,Shade(c,j<0?-12:-58));}
+        int b=north.Length/8+Next(Math.Max(1,north.Length/5)),wide=half/2;
+        for(int i=0;i<wide;i++){int k=Math.Min(north.Length-1,b+i),d=tall/2+i/4+i/3%2;if(d<foot[k]-south[k]-3){Rect(from+k,south[k]+d,1,1,Shade(c,-48));Rect(from+k,south[k]+d+1,1,1,Shade(c,tone[k]+16));}}
+    }
+    // One closed shape in two flat steps. Near the stone it is dark, further out half as much.
+    void BlockShade(int from,int[] north,int[] foot)
+    {
+        int high=height,low=0,end=north.Length-1;
+        // A column at the very end can lie outside the block.
+        foreach(int f in foot)if(f>0){high=Math.Min(high,f-9);low=Math.Max(low,f+4);}
+        for(int y=high;y<=low;y++){
+            // Where the stone stands in this row, and how far its shade goes to the right.
+            int first=-1,last=-1;
+            for(int k=0;k<=end;k++){
+                if(foot[k]<y-4 || north[k]+4>y)continue;
+                if(first<0)first=k;
+                last=k;
+            }
+            if(first<0)continue;
+            // Under the front edge it slips to the right, and at the back it starts late.
+            int under=0;while(under<4 && last>=0 && foot[last]<y-under)under++;
+            int slip=Math.Max(0,y-low+5),rise=Math.Min(9,(y-high)*2),step=(int)(Lattice(y/3,from)*1.4f);
+            for(int a=first+slip*2;a<=last+rise+step-slip;a++)Dim(from+a,y,a<=last+4-slip?.46:.24);
+        }
     }
     void Splinter(int x,int y,int a,int b,int size)
     {
@@ -53,17 +104,34 @@ internal sealed partial class RiverPaint
         }
         Dusk(352,146,118,6,.35);
         Splinter(372,58,352,24,6);
-        foreach(var (x,y,r) in new[]{(532,40,12),(515,64,14),(366,66,19),(404,60,22),(444,64,24),(482,72,20)})Rock(x,y,r,Shade(stone,Next(17)-10));
-        void Rubble(int y,int n){for(int i=0;i<n;i++)Rock(346+(i*138+Next(90))/n,y+Next(9)-4,5+Next(4),Shade(stone,Next(23)-16));}
-        Rubble(77,9);
-        Splinter(424,86,466,38,7);Splinter(392,92,358,66,6);
-        foreach(var (x,y,r) in new[]{(352,96,18),(388,98,25),(432,102,28),(474,104,22),(500,98,13)})Rock(x,y,r,Shade(stone,Next(17)-8));
-        Rubble(114,9);
+        int Tone(int spread=15)=>Shade(stone,Next(spread)-spread/2);
+        void Rubble(int x,int y,int n,int wide){
+            for(int i=0;i<n;i++){
+                int a=x+Next(wide),b=y+Next(11)-5,r=3+Next(4);
+                if(i%3==0)Chips(a,b,Tone());else Block(a,b,r,r-1,r,Next(30)/10.0-1.5,Next(3)-1,Tone(21));
+            }
+        }
+        // The pile comes out of the scar on the right, and the largest blocks have run the furthest.
+        Rubble(528,30,5,26);
+        Block(545,38,11,8,9,.5,2,Tone());Block(521,52,14,10,13,-.4,-3,Tone());
+        Block(371,60,15,10,13,.35,3,Tone());Block(404,54,11,9,10,-.7,2,Tone());
+        Rubble(420,58,6,60);
+        Block(487,76,19,12,18,.3,4,Tone());Block(447,69,13,11,15,-.55,-3,Tone());
+        Splinter(424,86,466,38,7);
+        Block(355,94,13,10,12,-.5,3,Tone());
+        Rubble(366,82,6,34);Rubble(494,92,5,14);
+        Block(427,108,29,17,27,-.24,-5,Tone(9));
+        Splinter(392,92,358,66,6);
+        Block(476,115,25,17,30,.42,6,Tone(9));
+        Rubble(440,118,6,28);
+        Rubble(346,112,5,30);
         // A whole pine came down with the hill.
         Fallen(350,124,92);
         Splinter(446,122,488,86,6);
-        foreach(var (x,y,r) in new[]{(348,130,16),(376,134,20),(412,136,18),(446,134,22),(478,132,18)})Rock(x,y,r,Shade(stone,Next(17)-4));
-        foreach(var (x,y,r) in new[]{(341,146,8),(361,149,10),(384,150,8),(402,151,6),(430,150,9),(452,151,7),(469,149,11),(488,145,8)})Rock(x,y,r,Shade(stone,Next(17)));
+        Block(383,142,24,15,20,.2,-4,Tone(9));
+        Block(436,140,14,11,13,-.6,3,Tone());Block(462,146,11,8,10,.5,-2,Tone());Block(490,142,14,10,15,-.3,3,Tone());
+        Block(352,144,10,8,9,-.4,2,Tone());
+        Rubble(404,146,7,30);Rubble(470,150,6,26);Rubble(342,149,4,20);
         for(int i=0;i<34;i++){int x=346+Next(140),y=149+Next(9);Rect(x,y+1,4,2,Shade(0x7f6a52,-46));Rect(x,y,3,2,Shade(stone,Next(30)-8));}
     }
 }
