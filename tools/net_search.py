@@ -133,8 +133,8 @@ def gain(results, one, other, seeds, field=0):
     return sum(means) / len(means), math.sqrt(sum(max(e, least) for e in errors)) / len(errors)
 
 
-def children(best, tried, dice):
-    """Changes of one thing, or sometimes two, that were not tried from this recipe before."""
+def children(best, tried, dice, designs=TRIES):
+    """Changes of one thing, or sometimes two, that were not tried from this recipe before. At most so many of the single changes are another net design."""
     all_ = []
     for kind, shape in NETS:
         if (kind, shape) != (best["Kind"], best["Shape"]):
@@ -143,6 +143,8 @@ def children(best, tried, dice):
         all_ += [dict(best, **{knob: v}) for v in values if v != best[knob]]
     fresh = [r for r in all_ if name_of(r) not in tried]
     dice.shuffle(fresh)
+    nets = [r for r in fresh if (r["Kind"], r["Shape"]) != (best["Kind"], best["Shape"])]
+    fresh = [r for r in fresh if r not in nets[designs:]]
     picked = fresh[:TRIES - 2]
     while len(picked) < TRIES:
         a, b = dice.sample(all_, 2)
@@ -166,7 +168,7 @@ def climb(work):
         s = lab.state
         g, best = s["generation"], s["best"]
         dice = random.Random(g)
-        picked = children(best, s["tried"], dice)
+        picked = children(best, s["tried"], dice, TRIES if g < 2 else 1)  # 880 nets on eight bosses: the design changes about 1 % of the hits
         players = SEARCH_PLAYERS + g * 2 * JUDGES
         seeds = [100 + (g * (SHORT + LONG) + i) % 500 for i in range(SHORT)]
         results = lab.run([best] + picked, seeds, players, f"g{g}a")
