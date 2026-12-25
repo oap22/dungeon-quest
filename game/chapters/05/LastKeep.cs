@@ -11,7 +11,7 @@ public partial class Room
     partial void FifthDetails()
     {
         // BoutView draws the boss on top of the hall.
-        if(visit.Challenge is PerfectKnight or Castellan)DrawRelief();
+        if(visit.Challenge is PerfectKnight)DrawRelief();
         if(visit.Challenge is MemoryTrial memory){MemoryScene(memory);return;}
         if(visit.Challenge is not RoyalTrial t)return;
         DrawRelief();

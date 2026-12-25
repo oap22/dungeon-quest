@@ -25,11 +25,6 @@ internal partial class Stonework
                 Slabs(L,T,w,h,ground,20);
                 CarpetBands();
                 return true;
-            case "Empty Throne":
-                // Colder than the rooms around it. Nobody has lit a fire here since he left.
-                // The marks of the Castellan's weapons need a deep floor, by night and by day.
-                Slabs(L,T,w,h,ground=dawn?0x67596a:0x4a4153,28,true);Border(18,Tone(ground,-8));
-                return true;
         }
         return false;
     }

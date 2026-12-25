@@ -89,8 +89,7 @@ internal partial class Stonework
         laid.Clear();
         if(!Ground(h.Name) && (!keep || !Paved(h.Name)))Slabs(L,T,Rt-L,B-T,floor,keep && !crypt?24:20,keep);
         bool ledgers=!keep && !arms;
-        // The Castellan's hall brings its own carpet, with a frayed edge.
-        if(keep && !crypt && h.Name!="Empty Throne")Carpet(192,T,288,B,dawn?0x9c3a4a:0x7a2c44);
+        if(keep && !crypt)Carpet(192,T,288,B,dawn?0x9c3a4a:0x7a2c44);
         else if(h.Name is "Cathedral Gates" or "Hall of Records" or "Grand Cathedral" or "Knight's Chapel" or "Hall of Heroes")
             Carpet(196,T,284,visit.Current.South==""?262:B,dawn?0x56709c:0x3f4c74);
         aisle=c.GetPixel(240,200)!=Hue(ground) && (keep && !crypt || h.Name is "Cathedral Gates" or "Hall of Records");
@@ -340,8 +339,6 @@ internal partial class Stonework
         if(h.Name=="Memorial Hall")return;
         for(int i=0;i<at.Length;i+=2){
             int x=at[i]+R(12)-6,y=at[i+1]+R(8)-4;
-            // Only the edge of the throne room is worn. Its middle stays free for the fight.
-            if(h.Name=="Empty Throne" && x is >34 and <430 && y is >34 and <240)continue;
             switch(h.Name){
                 case "Forbidden Archives": case "Hall of Records": case "Trial Register":
                     Shade(x+1,y+1,10,8,.4);Rect(x,y,10,7,0xcdb994);Rect(x,y,10,1,0xeadbb6);for(int j=2;j<6;j+=2)Rect(x+2,y+j,5+R(2),1,0x8a755f);
@@ -451,14 +448,11 @@ internal partial class Stonework
                     break;
                 case "Hall of Heroes": case "Empty Throne": case "Grand Cathedral":
                     foreach(int x in four){
-                        // The throne and the curtains stand in front of this wall. One window shows between each pair.
-                        if(h.Name=="Empty Throne" && x!=(side==0?four[1]:four[2]))continue;
-                        if(h.Name=="Empty Throne"){Lancet(side==0?63:417,1,40,9,pane);continue;}
                         if(x==four[1] || x==four[2])Lancet(x,1,40,14,pane);
                         else if(h.Name=="Hall of Heroes")Effigy(x,side*2+(x==four[0]?0:1));
                         else Banner(x,-36,43,keep?Wine:0x41578a,13);
                     }
-                    three=h.Name=="Empty Throne"?new[]{side==0?63:417}:new[]{four[1],four[2]};
+                    three=new[]{four[1],four[2]};
                     break;
                 case "Gilded Vestibule": case "Gallery of Eyes":
                     if(side==1)Pictures(h.Name=="Gallery of Eyes");
