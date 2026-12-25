@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Threading.Tasks;
 using V=System.Numerics.Vector2;
 using System.Runtime.CompilerServices;
 
@@ -366,13 +367,13 @@ public partial class Room
         const int L=Arena.Left,R=Arena.Right,Foot=76;
         var random=new Random(9);
         string[] brick={"1a1119","2a1920","3f242a","5a3432","7a4a3c"};
-        for(int y=-45;y<Foot;y++)for(int x=L;x<R;x++){
+        Parallel.For(-45,Foot,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=L;x<R;x++){
             int row=(y+90)/9,off=row%2*9,col=(x+90+off)/18;bool joint=(y+90)%9==0||(x+90+off)%18==0;
             // Heat from the four furnaces climbs the bricks.
             float heat=0;foreach(int f in new[]{28,100,380,452}){float dx=(x-f)/34f,dy=(y-46)/40f;heat+=MathF.Max(0,1-dx*dx-dy*dy)*1.9f;}
             float light=1.1f+(row*7+col*5)%5*.13f+heat+(((x&1)*2+(y&1)*3)&3)*.24f-(y<-20?.6f:0);
             b.Box(x,y,1,1,joint?light>2.4f?"3f1c20":"120b12":brick[Math.Clamp((int)light,0,4)]);
-        }
+        }});
         // Great wheels stand still behind the machine.
         void Wheel(float cx,float cy,float r,int teeth,string rim,string face,string dark)
         {
@@ -420,7 +421,7 @@ public partial class Room
         }
         // Floor plates, each one worn in its own way.
         string[] iron={"17141d","242029","332c34","463b3f","60504a"};
-        for(int y=Foot;y<=Arena.Bottom+2;y++)for(int x=L;x<R;x++){
+        Parallel.For(Foot,Arena.Bottom+3,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=L;x<R;x++){
             int col=(x+40)/40,row=(y-Foot)/34,u=(x+40)%40,v=(y-Foot)%34;
             float n=MathF.Sin(x*.05f+MathF.Sin(y*.07f)*2)+MathF.Sin(y*.09f+x*.021f);
             float d=(x-240)*(x-240)/52000f+(y-130)*(y-130)/17000f;
@@ -431,7 +432,7 @@ public partial class Room
             else if((col+row)%3!=1 && u>5 && u<36 && v>5 && v<30 && ((x+y)%12==0 && (x-y+400)%12<5 || (x-y+400)%12==0 && (x+y)%12>6))ink=iron[Math.Clamp((int)light+1,0,4)];
             if((u is 3 or 4 or 37 or 38)&&(v is 3 or 4 or 31 or 32))ink=u is 3 or 37&&v is 3 or 31?"827f88":"120f17";
             b.Box(x,y,1,1,ink);
-        }
+        }});
         // Two channels of melt under a grate, left and right.
         foreach(int cx in new[]{26,454}){
             for(int y=Foot;y<=Arena.Bottom+2;y++)for(int i=-9;i<=9;i++){

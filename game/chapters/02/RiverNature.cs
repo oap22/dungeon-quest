@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 
@@ -128,17 +129,39 @@ internal sealed partial class RiverPaint
         Disc(x,y-7,4,6,Ink);Disc(x,y-7,3,5,0xb18858);Disc(x,y-7,1,3,0x86603f);
     }
 
+    // How the noise runs up a face. It is the same for every column: the square of the lattice, and how far into it.
+    const int climb=128,tiers=24;
+    readonly struct Face(int cell,float up,float down)
+    {
+        internal readonly int Cell=cell;
+        internal readonly float Up=up,Down=down;
+    }
+    static readonly Face[] faces=Faces();
+    static Face[] Faces()
+    {
+        var all=new Face[tiers*climb];
+        for(int i=0;i<all.Length;i++){
+            float y=(i/climb*71+i%climb*.3f)/29;
+            int b=(int)MathF.Floor(y);
+            float v=y-b;
+            v*=v*(3-2*v);
+            all[i]=new(b,1-v,v);
+        }
+        return all;
+    }
     // Each column climbs in steps. A face turned left is lit, a face turned right is not.
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    void Cliff(int x,ReadOnlySpan<bool> stone,Span<int> tones,int c,bool red,bool high)
+    void Cliff(int x,ReadOnlySpan<bool> stone,Span<int> tones,int c,bool red,bool high,ReadOnlySpan<int> shades,ReadOnlySpan<int> snows)
     {
-        int rise=0,tier=0,tall=0,known=-1,ledge=0,lift=0;
-        Upright right=new(this,x+3,29),left=new(this,x-3,29),grain=new(this,x,9);
+        int rise=0,tier=0,tall=0,known=-1,ledge=0,lift=0,cell=int.MinValue,ninth=-1,speck=0;
+        float rightTop=0,rightLow=0,leftTop=0,leftLow=0;
+        Upright grain=new(this,x,9);
         for(int y=height+36;y>=0;y--){
             if(y<height && !stone[y]){rise=0;tier=0;continue;}
             if(rise==0){
                 tall=(int)(46+20*Noise(x,tier*61+(y<260?0:900),70)+6*Noise(x,tier*37,17));
                 if(y>=height)tall+=20;
+                ninth=-1;
             }
             if(known!=tier){known=tier;ledge=12+(int)(6*Noise(x,tier*53,29));lift=(int)(5*Noise(x,tier*19,31));}
             if(y<height){
@@ -147,15 +170,39 @@ internal sealed partial class RiverPaint
                 if(rise>=tall-ledge && rise<tall || y>8 && !stone[y-7]){
                     tone=rim || rise==tall-1?52:grain.At(y)>.2f?27:20;
                 }else{
-                    float turn=right.At(tier*71+rise*.3f)-left.At(tier*71+rise*.3f);
+                    ref readonly Face at=ref faces[tier*climb+rise];
+                    if(at.Cell!=cell){
+                        cell=at.Cell;
+                        (rightTop,rightLow)=Across(x+3,cell);(leftTop,leftLow)=Across(x-3,cell);
+                    }
+                    float turn=rightTop*at.Up+rightLow*at.Down-(leftTop*at.Up+leftLow*at.Down);
                     int face=turn>.07f?-22:turn<-.07f?11:-5,strata=(rise+lift)%12;
                     tone=face-(rise<4?34:rise<9?16:0)+(rise>tall-ledge-3?-20:0)+(strata==0?-22:strata==1?9:0);
-                    if(Lattice(x/3,tier*7+rise/9)>.93f)tone+=16;
+                    if(rise/9!=ninth){ninth=rise/9;speck=Lattice(x/3,tier*7+ninth)>.93f?16:0;}
+                    tone+=speck;
                 }
-                tones[y]=tone>=20 && high?Shade(0xbccada,(tone>40?30:tone>22?6:-12)+far-(blight?22:0)):Shade(red?Cliff(x,y,c):c,tone+far);
+                tones[y]=tone>=20 && high?snows[Math.Max(0,118+(tone>40?30:tone>22?6:-12)+far-(blight?22:0))]:
+                    red?Shade(Cliff(x,y,c),tone+far):shades[Math.Max(0,118+tone+far)];
             }
             if(++rise>=tall){rise=0;tier++;}
         }
+    }
+    // One row of the lattice at a column, mixed for noise of size 29.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    (float Top,float Low) Across(float x,int b)
+    {
+        float along=x/29;
+        int a=(int)MathF.Floor(along);
+        float u=along-a;
+        u*=u*(3-2*u);
+        return (Lattice(a,b)*(1-u)+Lattice(a+1,b)*u,Lattice(a,b+1)*(1-u)+Lattice(a+1,b+1)*u);
+    }
+    // One colour in every tone from black up.
+    static int[] Shades(int c)
+    {
+        var all=new int[256];
+        for(int i=0;i<all.Length;i++)all[i]=Shade(c,i-118);
+        return all;
     }
     void Cliffs(bool[] mask,string area)
     {
@@ -163,21 +210,23 @@ internal sealed partial class RiverPaint
         int c=dawn?0x857a80:blight?0x62566a:0x6c6170;
         bool red=area=="mines",high=area=="pass";
         const int strip=32;
+        int[] shades=Shades(c),snows=Shades(0xbccada);
         Parallel.For(0,(width+strip-1)/strip,[MethodImpl(MethodImplOptions.AggressiveOptimization)](part)=>{
             // Down a column, each pixel is far from the next in memory. A strip is turned on its side first.
             int start=part*strip,many=Math.Min(strip,width-start);
-            var stone=new bool[many*height];
-            var tones=new int[many*height];
+            var stone=ArrayPool<bool>.Shared.Rent(many*height);
+            var tones=ArrayPool<int>.Shared.Rent(many*height);
             for(int y=0;y<height;y++){var row=mask.AsSpan(y*width+start,many);for(int i=0;i<row.Length;i++)stone[i*height+y]=row[i];}
             for(int i=0;i<many;i++){
                 var up=stone.AsSpan(i*height,height);
-                if(up.IndexOf(true)>=0)Cliff(start+i,up,tones.AsSpan(i*height,height),c,red,high);
+                if(up.IndexOf(true)>=0)Cliff(start+i,up,tones.AsSpan(i*height,height),c,red,high,shades,snows);
             }
             for(int y=0;y<height;y++)for(int i=0;i<many;i++){
                 if(!stone[i*height+y])continue;
                 int k=y*width+start+i;
                 pixels[k]=tones[i*height+y];solid[k]=true;
             }
+            ArrayPool<bool>.Shared.Return(stone);ArrayPool<int>.Shared.Return(tones);
         });
         // Pines hold on in small groups.
         for(int i=0;i<34;i++){

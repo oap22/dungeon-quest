@@ -43,7 +43,8 @@ internal sealed partial class RiverPaint
                 for(int b=0;b<count;b++)lines[b*wide+i]=land.Lattice(a,b+first)*(1-u)+land.Lattice(a+1,b+first)*u;
             }
         }
-        static Vector<float> Dots(Vector<int> key)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static Vector<float> Dots(Vector<int> key)
         {
             var h=Vector.AsVectorUInt32(key);
             h=(h^h>>>13)*1274126177;

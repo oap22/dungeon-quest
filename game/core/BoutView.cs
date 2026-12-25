@@ -268,6 +268,9 @@ internal sealed class Brush(Canvas sheet)
 {
     internal readonly Canvas Sheet=sheet;
     internal void Box(int x,int y,int w,int h,string hex)=>Sheet.FillRect(x,y,w,h,Canvas.Bits(hex));
+    /// <summary>One pixel in a finished colour. Large areas ask for their colours once.</summary>
+    internal void Dot(int x,int y,uint ink)=>Sheet.FillRect(x,y,1,1,ink);
+    internal static uint[] Inks(params string[] hexes)=>Array.ConvertAll(hexes,Canvas.Bits);
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal void Oval(float x,float y,float w,float h,string hex)
     {
@@ -296,15 +299,17 @@ internal sealed class Brush(Canvas sheet)
     internal void Sky(Func<int,int,bool> inside,int left,int top,int right,int foot,int seed,string deep="070612",string haze="2a1f4e")
     {
         var random=new Random(seed);
+        // The haze has five steps. The last three inks are stars.
+        var inks=new uint[8];
+        for(int i=0;i<5;i++)inks[i]=Canvas.Bits(Canvas.Ink(deep).Lerp(Canvas.Ink(haze),i/4f*.8f));
+        inks[5]=Canvas.Bits(Canvas.Ink("fff6dc"));inks[6]=Canvas.Bits(Canvas.Ink("9fb4e8"));inks[7]=Canvas.Bits(Canvas.Ink("5a5c92"));
         for(int y=top;y<=foot;y++)for(int x=left;x<=right;x++){
             if(!inside(x,y))continue;
             // Two soft bands of far light run across it.
             float band=MathF.Sin(x*.045f+y*.09f+seed)+.6f*MathF.Sin(x*.11f-y*.05f+seed*2);
             int dither=((x&1)*2+(y&1)*3)&3;
-            float mix=MathF.Floor(Math.Clamp(band*.4f+.1f,0,1)*4+dither*.25f)/4;
-            Sheet.SetPixel(x,y,Canvas.Ink(deep).Lerp(Canvas.Ink(haze),Math.Clamp(mix,0,1)*.8f));
-            int roll=random.Next(190);
-            if(roll<4)Sheet.SetPixel(x,y,Canvas.Ink(roll==0?"fff6dc":roll==1?"9fb4e8":"5a5c92"));
+            int mix=(int)MathF.Floor(Math.Clamp(band*.4f+.1f,0,1)*4+dither*.25f),roll=random.Next(190);
+            Dot(x,y,inks[roll<4?roll<2?5+roll:7:Math.Min(mix,4)]);
         }
     }
 }

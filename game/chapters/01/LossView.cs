@@ -20,6 +20,14 @@ public partial class Room
         common[((lean+32)*64+tall)*12+seed]??=StalkParts(lean,tall,seed):StalkParts(lean,tall,seed);
     static readonly string[] stalkInks={"5b4128","80602f","b98d3f","a67c36","93713a","ffe697","eebb50","d79d3b","9d6b2b","f3cd6c","f8dc8c"};
     static readonly uint[] litInks=Array.ConvertAll(stalkInks,Canvas.Bits);
+    // How far a stalk of each height has bent at every step up, as a part of its lean.
+    static readonly float[][] bows=new float[200][];
+    static float[] Bow(int tall)
+    {
+        var bow=new float[tall+2];
+        for(int k=0;k<bow.Length;k++)bow[k]=MathF.Pow(k/(float)tall,1.8f);
+        return bow;
+    }
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     static Stem StalkParts(int lean,int tall,int seed)
     {
@@ -29,7 +37,8 @@ public partial class Room
         // A stalk has one dot for each step up and fewer than eighty more.
         Span<(int X,int Y,int Ink)> made=tall<200?stackalloc (int,int,int)[tall<0?80:tall+80]:new (int,int,int)[tall+80];
         int count=0;
-        int At(int k)=>(int)MathF.Round(lean*MathF.Pow(k/(float)tall,1.8f));
+        var bow=tall is >0 and <200?bows[tall]??=Bow(tall):null;
+        int At(int k)=>(int)MathF.Round(lean*(bow!=null && (uint)k<(uint)bow.Length?bow[k]:MathF.Pow(k/(float)tall,1.8f)));
         for(int k=0;k<tall;k++)
             made[count++]=(At(k),-k,k<tall/4?0:k<tall/2?1:seed%3==0?2:3);
         if(seed%4==0)for(int k=0;k<9;k++)made[count++]=(At(tall/2)-k/2-1,-tall/2-k,4);

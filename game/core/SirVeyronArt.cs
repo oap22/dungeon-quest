@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Threading.Tasks;
 using V=System.Numerics.Vector2;
 using System.Runtime.CompilerServices;
 
@@ -298,11 +299,11 @@ public partial class Room
     static void MasteryHall(Brush b)
     {
         const int T=Arena.Top;
-        string[] board={"3a2620","4f3428","644333","7a543d","916948"};
+        var board=Brush.Inks("3a2620","4f3428","644333","7a543d","916948");
         var random=new Random(4);
         var tone=new int[40,24];var end=new int[40];
         for(int j=0;j<40;j++){end[j]=random.Next(90);for(int i=0;i<24;i++)tone[j,i]=random.Next(3);}
-        for(int y=T+2;y<=Arena.Bottom+2;y++)for(int x=Arena.Left;x<Arena.Right;x++){
+        Parallel.For(T+2,Arena.Bottom+3,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=Arena.Left;x<Arena.Right;x++){
             int j=(y-T)/13,in1=(y-T)%13,i=(x+100+end[j])/92,u=(x+100+end[j])%92;
             float d=MathF.Sqrt((x-240)*(x-240)/3.4f+(y-168)*(y-168)*1.3f);
             // Worn wood in the ring, candle light by the wall and dark corners.
@@ -311,8 +312,8 @@ public partial class Room
             light+=(((x&1)*2+(y&1)*3)&3)*.22f-.33f;
             if(in1==0)light=.0f;else if(in1==1)light+=.7f;
             if(u==0)light=0;else if(u is 3 or 89 && in1 is 4 or 9 && (u is 3 or 89))light=0;
-            b.Box(x,y,1,1,board[Math.Clamp((int)light,0,4)]);
-        }
+            b.Dot(x,y,board[Math.Clamp((int)light,0,4)]);
+        }});
         // The ring, painted over many times. There are footprints of a master and of a child.
         for(int i=0;i<900;i++){
             float a=i*MathF.Tau/900;

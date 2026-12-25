@@ -1,7 +1,9 @@
 using Godot;
 using System;
+using System.Numerics;
 using V=System.Numerics.Vector2;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 
 // Astraea, the Crystal Weaver. She holds the stars up. Somebody has to.
 static partial class Bestiary
@@ -264,33 +266,84 @@ public partial class Room
         for(int i=0;i<40;i++){float a=i*MathF.Tau/40,r=blow.Size*(.5f+t*1.5f);if(t<.3f)Box((int)(blow.At.X+MathF.Cos(a)*r),(int)(blow.At.Y+MathF.Sin(a)*r*.75f),2,1,near);}
     });
 
+    // The ordered pattern of four grains, for a few pixels of a row.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    static Vector<float> Dither(int x,int y)
+    {
+        var at=new Vector<int>(x)+Vector.ConvertToInt32(Waves.Steps);
+        return Vector.ConvertToSingle(((at&Vector<int>.One)*2+new Vector<int>((y&1)*3))&new Vector<int>(3));
+    }
+    // The tone of a few pixels: the whole part of the light, from 0 to the last one.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    static void Levels(Vector<float> light,int last,Span<int> to)=>
+        Vector.Max(Vector<int>.Zero,Vector.Min(new Vector<int>(last),Vector.ConvertToInt32(light))).CopyTo(to);
+    /// <summary>True when some of the lights are so close to the next tone that the sines of Waves could pick the wrong one.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    static bool Close(Vector<float> light)=>Vector.LessThanAny(Vector.Abs(light-Vector.Floor(light+new Vector<float>(.5f))),new Vector<float>(1e-4f));
+
     // A plate of old ice over nothing. Above it are five holes, and behind each hole there is a sky.
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void StarLoft(Brush b)
     {
         const int L=Arena.Left,R=Arena.Right,Edge=78;
         var random=new Random(77);
-        bool Floor(int x,int y)=>y>=Edge+(int)(MathF.Sin(x*.11f)*2+MathF.Sin(x*.31f)*1.4f) && x>=L-4+(int)(MathF.Sin(y*.13f)*3) && x<R+4+(int)(MathF.Sin(y*.17f+1)*3) && y<=Arena.Bottom+5+(int)(MathF.Sin(x*.09f)*2);
+        // The outline of the plate, for each column and each row, with some room around the picture.
+        const int Spare=48,wide=View.Width+2*Spare,high=View.Height+2*Spare;
+        int[] rim=new int[wide],foot=new int[wide],west=new int[high],east=new int[high];
+        for(int i=0;i<wide;i++){
+            int x=i+View.Left-Spare;
+            rim[i]=Edge+(int)(MathF.Sin(x*.11f)*2+MathF.Sin(x*.31f)*1.4f);foot[i]=Arena.Bottom+5+(int)(MathF.Sin(x*.09f)*2);
+        }
+        for(int i=0;i<high;i++){
+            int y=i+View.Top-Spare;
+            west[i]=L-4+(int)(MathF.Sin(y*.13f)*3);east[i]=R+4+(int)(MathF.Sin(y*.17f+1)*3);
+        }
+        bool Floor(int x,int y)
+        {
+            int i=x-View.Left+Spare,j=y-View.Top+Spare;
+            return y>=rim[i] && y<=foot[i] && x>=west[j] && x<east[j];
+        }
         // The deep: slow clouds of far light.
         string[] deep={"05050f","0a0a20","121338","1f1f56","363078","5a4a9e","8a72c4"};
-        for(int y=View.Top;y<View.Bottom;y++)for(int x=View.Left;x<View.Right;x++){
-            if(y>Arena.Bottom && x is >202 and <278)continue;
-            float u=x*.013f,v=y*.021f,n=MathF.Sin(u*2+MathF.Sin(v*2.2f+u)*1.6f)+MathF.Sin(v*3-u*1.7f+MathF.Sin(u*3.1f)*1.2f)*.8f+MathF.Sin(u*6+v*5)*.25f;
-            float band=1-MathF.Abs(y-10-(x-240)*.08f)/90f;
-            float light=1+n*.75f+Math.Max(0,band)*1.7f+(((x&1)*2+(y&1)*3)&3)*.25f-.3f;
-            b.Box(x,y,1,1,deep[Math.Clamp((int)light,0,6)]);
-        }
+        uint[] far=Array.ConvertAll(deep,Canvas.Bits);
+        var sky=b.Sheet.Pixels;
+        Parallel.For(View.Top,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
+            float Light(int x)
+            {
+                float u=x*.013f,v=y*.021f,n=MathF.Sin(u*2+MathF.Sin(v*2.2f+u)*1.6f)+MathF.Sin(v*3-u*1.7f+MathF.Sin(u*3.1f)*1.2f)*.8f+MathF.Sin(u*6+v*5)*.25f;
+                float band=1-MathF.Abs(y-10-(x-240)*.08f)/90f;
+                return 1+n*.75f+Math.Max(0,band)*1.7f+(((x&1)*2+(y&1)*3)&3)*.25f-.3f;
+            }
+            var row=sky.AsSpan((y-View.Top)*View.Width,View.Width);
+            Span<int> level=stackalloc int[Vector<int>.Count];
+            float v=y*.021f;
+            for(int i=0;i<row.Length;i+=level.Length){
+                int from=Math.Min(i,row.Length-level.Length)+View.Left;
+                var xs=Vector.ConvertToSingle(new Vector<int>(from))+Waves.Steps;
+                var u=xs*.013f;
+                var n=Waves.Sine(u*2f+Waves.Sine(new Vector<float>(v*2.2f)+u)*1.6f)+Waves.Sine(new Vector<float>(v*3)-u*1.7f+Waves.Sine(u*3.1f)*1.2f)*.8f+Waves.Sine(u*6f+new Vector<float>(v*5))*.25f;
+                var band=Vector<float>.One-Vector.Abs(new Vector<float>(y-10)-(xs-new Vector<float>(240f))*.08f)/new Vector<float>(90f);
+                var light=Vector<float>.One+n*.75f+Vector.Max(Vector<float>.Zero,band)*1.7f+Dither(from,y)*.25f-new Vector<float>(.3f);
+                Levels(light,6,level);
+                if(Close(light))for(int k=0;k<level.Length;k++)level[k]=Math.Clamp((int)Light(from+k),0,6);
+                for(int k=0;k<level.Length;k++)row[from-View.Left+k]=far[level[k]];
+            }
+            // Nothing is drawn behind the way out.
+            if(y>Arena.Bottom)row.Slice(203-View.Left,75).Clear();
+        });
         for(int i=0;i<900;i++){int x=random.Next(View.Left,View.Right),y=random.Next(View.Top,View.Bottom);if(y>Arena.Bottom&&x is >200 and <280)continue;b.Box(x,y,1,1,i%6==0?"ffffff":i%5==0?"ffcbec":i%2==0?"9fb4f0":"5a5c9e");if(i%60==0){b.Box(x-2,y,5,1,"9fb4f0");b.Box(x,y-2,1,5,"9fb4f0");b.Box(x-1,y-1,3,3,"e6e4ff");b.Box(x,y,1,1,"ffffff");}}
         // The roof of ice, with teeth.
-        for(int x=View.Left;x<View.Right;x++){
+        uint[] roof=Array.ConvertAll(new[]{"0d1434","1f3170","2f4a90","3f62ac","78a8dc"},Canvas.Bits);
+        uint drip=Canvas.Bits("c2e6fa");
+        Parallel.For(View.Left,View.Right,[MethodImpl(MethodImplOptions.AggressiveOptimization)](x)=>{
             float low=-22+MathF.Sin(x*.05f)*5+MathF.Sin(x*.13f+1)*3;
             int u=(x+200)%23;float tooth=Math.Max(0,(11-Math.Abs(u-11))*(1+(x+200)/23*7%5*.35f)-3);
             foreach(int h in new[]{88,392,14,466,240}){float d=Math.Abs(x-h)/22f;if(d<1){tooth*=d*d;low=Math.Min(low,-20+d*4);}}
             for(int y=View.Top;y<low+tooth;y++){
                 float light=1.2f+(low+tooth-y)*.03f+MathF.Sin(x*.21f+y*.1f)*.5f+(u<9?.35f:-.1f)+MathF.Sin(x*.07f+y*.16f)*.5f+(((x&1)*2+(y&1)*3)&3)*.22f;
-                b.Box(x,y,1,1,y>low+tooth-1.6f?"c2e6fa":new[]{"0d1434","1f3170","2f4a90","3f62ac","78a8dc"}[Math.Clamp((int)light,0,4)]);
+                if(y<View.Bottom)sky[(y-View.Top)*View.Width+x-View.Left]=y>low+tooth-1.6f?drip:roof[Math.Clamp((int)light,0,4)];
             }
-        }
+        });
         foreach(int h in new[]{88,392,14,466,240}){
             for(int y=-45;y<-22;y++)for(int x=h-19;x<=h+19;x++){float d=MathF.Sqrt((x-h)*(x-h)/300f+(y+36)*(y+36)/130f)+MathF.Sin(MathF.Atan2(y+36,x-h)*7)*.06f;if(d<1)b.Box(x,y,1,1,d>.88f?"ffffff":d>.78f?"9682da":(x*7+y*13+400)%41==0?"b9c4ff":"06040f");}
         }
@@ -298,16 +351,44 @@ public partial class Room
         void Grow(int x,int y,float w,float h,float lean,string ramp)=>b.Set(x,y,(int)(w*2+Math.Abs(lean)*h*2+30),(int)h+30,c=>{Bestiary.Shard(c,Bestiary.DeepIce,-w*.9f,0,w*.6f,h*.55f,lean-.2f);Bestiary.Shard(c,ramp,0,2,w,h,lean);Bestiary.Shard(c,Bestiary.Lilac,w*.8f,4,w*.5f,h*.4f,lean+.24f);});
         // The plate: clear in the middle. There are stars under it as well.
         string[] ice={"121c48","1e3470","2f5494","4a7ab8","74a6d6","a8d2ee"};
-        for(int y=Edge-4;y<=Arena.Bottom+8;y++)for(int x=L-8;x<R+8;x++){
-            if(!Floor(x,y))continue;
-            float n=MathF.Sin(x*.034f+MathF.Sin(y*.05f)*2.1f)+MathF.Sin(y*.061f+MathF.Sin(x*.027f)*2.4f)*.8f;
-            float d=(x-240)*(x-240)/52000f+(y-160)*(y-160)/13000f;
-            float light=2.1f+n*.45f+Math.Max(0,1-d)*1.1f-(d>1?(d-1)*.7f:0)+(((x&1)*2+(y&1)*3)&3)*.25f-.37f;
-            // Long soft reflections of what hangs above.
-            foreach(int h in new[]{88,392,240}){float q=MathF.Abs(x-h)/16f;if(q<1)light+=(1-q)*.7f*(MathF.Sin(y*.5f)*.3f+.7f);}
-            b.Box(x,y,1,1,ice[Math.Clamp((int)light,0,5)]);
-            if(n<-1.15f){b.Box(x,y,1,1,(x*11+y*17)%37==0?"b9c4ff":(((x&1)*2+(y&1)*3)&3)<2?"0f1642":"17225a");}
+        uint[] plate=Array.ConvertAll(ice,Canvas.Bits);
+        uint star=Canvas.Bits("b9c4ff"),night=Canvas.Bits("0f1642"),dusk=Canvas.Bits("17225a");
+        const int West=L-8,span=R+8-West;
+        // What only changes from column to column: the bend of the waves, the way to the middle, and the reflections of what hangs above.
+        float[] bend=new float[span],aside=new float[span],hung=new float[span];
+        for(int i=0;i<span;i++){
+            int x=West+i;
+            bend[i]=MathF.Sin(x*.027f)*2.4f;aside[i]=(x-240)*(x-240)/52000f;
+            foreach(int h in new[]{88,392,240}){float q=MathF.Abs(x-h)/16f;if(q<1)hung[i]=(1-q)*.7f;}
         }
+        Parallel.For(Edge-4,Arena.Bottom+9,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
+            float sway=MathF.Sin(y*.05f)*2.1f,down=(y-160)*(y-160)/13000f,shine=MathF.Sin(y*.5f)*.3f+.7f;
+            float Wave(int x)=>MathF.Sin(x*.034f+sway)+MathF.Sin(y*.061f+bend[x-West])*.8f;
+            float Light(int x,float n)
+            {
+                float d=aside[x-West]+down;
+                return 2.1f+n*.45f+Math.Max(0,1-d)*1.1f-(d>1?(d-1)*.7f:0)+(((x&1)*2+(y&1)*3)&3)*.25f-.37f+hung[x-West]*shine;
+            }
+            var row=sky.AsSpan((y-View.Top)*View.Width,View.Width);
+            Span<int> level=stackalloc int[Vector<int>.Count],hole=stackalloc int[Vector<int>.Count];
+            var one=Vector<float>.One;
+            for(int i=0;i<span;i+=level.Length){
+                int k0=Math.Min(i,span-level.Length),from=West+k0;
+                var xs=Vector.ConvertToSingle(new Vector<int>(from))+Waves.Steps;
+                var n=Waves.Sine(xs*.034f+new Vector<float>(sway))+Waves.Sine(new Vector<float>(y*.061f)+new Vector<float>(bend,k0))*.8f;
+                var d=new Vector<float>(aside,k0)+new Vector<float>(down);
+                var light=new Vector<float>(2.1f)+n*.45f+Vector.Max(Vector<float>.Zero,one-d)*1.1f-Vector.Max(Vector<float>.Zero,d-one)*.7f+Dither(from,y)*.25f-new Vector<float>(.37f)+new Vector<float>(hung,k0)*shine;
+                Levels(light,5,level);
+                Vector.LessThan(n,new Vector<float>(-1.15f)).CopyTo(hole);
+                bool close=Close(light) || Vector.LessThanAny(Vector.Abs(n+new Vector<float>(1.15f)),new Vector<float>(1e-4f));
+                for(int k=0;k<level.Length;k++){
+                    int x=from+k;
+                    if(!Floor(x,y))continue;
+                    if(close){float wave=Wave(x);level[k]=Math.Clamp((int)Light(x,wave),0,5);hole[k]=wave<-1.15f?-1:0;}
+                    row[x-View.Left]=hole[k]==0?plate[level[k]]:(x*11+y*17)%37==0?star:(((x&1)*2+(y&1)*3)&3)<2?night:dusk;
+                }
+            }
+        });
         // Old cracks run from the pegs to the middle, and white frost lies on the rim.
         for(int i=0;i<17;i++){
             float x=random.Next(L+30,R-30),y=random.Next(Edge+20,Arena.Bottom-16),a=(float)random.NextDouble()*MathF.Tau;
@@ -315,6 +396,8 @@ public partial class Room
         }
         for(int x=L-8;x<R+8;x++)for(int y=Edge-5;y<=Arena.Bottom+8;y++){
             if(!Floor(x,y))continue;
+            // Far from every side there is nothing to draw.
+            if(x>L+4 && x<R-4 && y==Edge+8)y=Arena.Bottom;
             if(!Floor(x,y-1)||!Floor(x-1,y))b.Box(x,y,1,1,"ffffff");
             else if(!Floor(x,y-3)||!Floor(x-3,y)||!Floor(x+3,y))b.Box(x,y,1,1,(x+y&1)==0?"d6f0fc":"a8d2ee");
             // The broken side of the plate is blue and thick.
