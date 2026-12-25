@@ -28,6 +28,13 @@ public sealed partial class Canvas
         Width=width;Height=height;this.left=left;this.top=top;
         pixels=new uint[width*height];
     }
+    Canvas(uint[] pixels)
+    {
+        Width=View.Width;Height=View.Height;left=-View.Left;top=-View.Top;
+        this.pixels=pixels;
+    }
+    /// <summary>A full window layer with anything in it, for a painter who covers every pixel first.</summary>
+    internal static Canvas Raw()=>new(GC.AllocateUninitializedArray<uint>(View.Width*View.Height));
     /// <summary>Copy an engine image so it can be painted.</summary>
     public Canvas(Image source):this(Read(source)) {}
     Canvas(Sheet source):this(source.Width,source.Height)=>source.Pixels.CopyTo(pixels,0);
