@@ -177,20 +177,34 @@ public partial class Room
             }
         }
     }
+    // How far and which way each pixel lies from the middle of a web. These never change.
+    static readonly (float Far,float Angle)[] webRays=WebRays();
+    static (float,float)[] WebRays()
+    {
+        const int reach=(int)Astraea.Web.Size,side=2*reach+1;
+        var rays=new (float,float)[side*side];
+        for(int j=-reach;j<=reach;j++)for(int i=-reach;i<=reach;i++)rays[(j+reach)*side+i+reach]=(MathF.Sqrt(i*i+j*j),MathF.Atan2(j,i));
+        return rays;
+    }
     void Webbing(Astraea.Web web)
     {
         float grow=Math.Clamp(web.Age*2,0,1),fade=Math.Clamp((Astraea.Web.Seconds-web.Age)*1.6f,0,1),r=Astraea.Web.Size*grow;
-        var at=web.At;var silk=Canvas.Ink("d2c0fc");
+        var at=web.At;
+        uint silk=Canvas.Bits("d2c0fc"),thread=Canvas.Bits("a8c8f8"),mist=Canvas.Bits("9682da");
+        static int Part(float amount)=>(int)(Math.Clamp(amount,0,1)*256);
+        int strong=Part(.9f*fade),middle=Part(.8f*fade),faint=Part(.14f*fade);
+        const int reach=(int)Astraea.Web.Size,side=2*reach+1;
         for(int j=(int)-r;j<=r;j++)for(int i=(int)-r;i<=r;i++){
-            float d=MathF.Sqrt(i*i+j*j);if(d>r || at.Y+j<84)continue;
-            float a=MathF.Atan2(j,i)-web.Turn,spoke=MathF.Abs(MathF.IEEERemainder(a,MathF.Tau/10))*d;
-            // Between two spokes each ring hangs inward.
-            float sag=1+.13f*MathF.Cos(MathF.IEEERemainder(a,MathF.Tau/10)/(MathF.Tau/20)*MathF.PI*.5f)*-1+.13f;
-            float ring=(d*sag)%8.5f;
+            var (d,angle)=webRays[(j+reach)*side+i+reach];
+            if(d>r || at.Y+j<84)continue;
+            float turn=MathF.IEEERemainder(angle-web.Turn,MathF.Tau/10),spoke=MathF.Abs(turn)*d;
             int x=(int)at.X+i,y=(int)at.Y+j;
-            if(spoke<.7f)frame.Tint(x,y,silk,.9f*fade);
-            else if(ring<1.1f)frame.Tint(x,y,Canvas.Ink("a8c8f8"),.8f*fade);
-            else if((i+j&1)==0)frame.Tint(x,y,Canvas.Ink("9682da"),.14f*fade);
+            if(spoke<.7f){frame.Tint(x,y,silk,strong);continue;}
+            // Between two spokes each ring hangs inward.
+            float sag=1+.13f*MathF.Cos(turn/(MathF.Tau/20)*MathF.PI*.5f)*-1+.13f;
+            float ring=(d*sag)%8.5f;
+            if(ring<1.1f)frame.Tint(x,y,thread,middle);
+            else if((i+j&1)==0)frame.Tint(x,y,mist,faint);
         }
         for(int k=0;k<9;k++){float a=k*2.4f,q=r*(.3f+k%4*.2f);if(fade>.5f && (int)(clock*3+k)%5!=0){int x=(int)(at.X+MathF.Cos(a)*q),y=(int)(at.Y+MathF.Sin(a)*q);if(y>84){Box(x,y,2,2,"ffffff");Box(x,y+2,2,1,"7eaee6");}}}
     }

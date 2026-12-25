@@ -12,13 +12,16 @@ public partial class Room
         // Someone who stands behind an anvil is behind it, and so behind everything that lies on it.
         foreach(var p in HeartRing.Anvils){
             if(visit.Feet.Y>=p.Y+6 || visit.Feet.Y<p.Y-44 || Math.Abs(visit.Feet.X-p.X)>44)continue;
-            foreach(var (wide,top,bottom) in new[]{(18,-38,-20),(15,-20,18)}){
-                int x=(int)p.X-wide,y=(int)p.Y+top;
-                var kept=new Godot.Color[wide*2*(bottom-top)];
-                for(int i=0;i<kept.Length;i++)kept[i]=frame.GetPixel(x+i%(wide*2),y+i/(wide*2));
-                nearer.Add(()=>{for(int i=0;i<kept.Length;i++)frame.SetPixel(x+i%(wide*2),y+i/(wide*2),kept[i]);});
-            }
+            KeepAnvil((int)p.X-18,(int)p.Y-38,36,18);
+            KeepAnvil((int)p.X-15,(int)p.Y-20,30,38);
         }
+    }
+    /// <summary>Lay this part of the picture over the traveller again.</summary>
+    void KeepAnvil(int x,int y,int wide,int high)
+    {
+        var kept=new uint[wide*high];
+        for(int j=0;j<high;j++)for(int i=0;i<wide;i++)if(frame.Has(x+i,y+j))kept[j*wide+i]=Canvas.Trip(frame.Pixels[(y+j+frame.OffsetY)*frame.Width+x+i+frame.OffsetX]);
+        nearer.Add(()=>{for(int j=0;j<high;j++)for(int i=0;i<wide;i++)frame.FillRect(x+i,y+j,1,1,kept[j*wide+i]);});
     }
     void HeartFight(HeartTrial t)
     {

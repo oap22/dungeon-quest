@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Runtime.CompilerServices;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
@@ -29,6 +30,7 @@ internal sealed partial class RiverPaint
         return ((h^h>>16)&1023)/511.5f-1;
     }
     /// <summary>Smooth value noise from -1 to 1.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     float Noise(float x,float y,float size)
     {
         x/=size;y/=size;
@@ -39,51 +41,106 @@ internal sealed partial class RiverPaint
         return top*(1-v)+low*v;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Survey(Visit visit)
     {
         edge=new float[pixels.Length];solid=new bool[pixels.Length];
         var open=new bool[pixels.Length];
         // Roads run on past the map border.
-        for(int y=0;y<height;y++)for(int x=0;x<width;x++)
-            open[y*width+x]=visit.Current.Road(new(Math.Clamp(x,8,width-8),Math.Clamp(y,8,height-8)));
-        var gap=new float[pixels.Length];
-        for(int side=0;side<2;side++){
-            for(int i=0;i<gap.Length;i++)gap[i]=open[i]==(side==0)?999:0;
-            void Relax(int k,int from,float step){if(gap[from]+step<gap[k])gap[k]=gap[from]+step;}
-            for(int y=0;y<height;y++)for(int x=0;x<width;x++){
-                int k=y*width+x;
-                if(x>0)Relax(k,k-1,1);
-                if(y>0){Relax(k,k-width,1);if(x>0)Relax(k,k-width-1,1.4f);if(x<width-1)Relax(k,k-width+1,1.4f);}
-            }
-            for(int y=height-1;y>=0;y--)for(int x=width-1;x>=0;x--){
-                int k=y*width+x;
-                if(x<width-1)Relax(k,k+1,1);
-                if(y<height-1){Relax(k,k+width,1);if(x>0)Relax(k,k+width-1,1.4f);if(x<width-1)Relax(k,k+width+1,1.4f);}
-            }
-            for(int i=0;i<gap.Length;i++)if(gap[i]>0)edge[i]=side==0?gap[i]:-gap[i];
-        }
+        var here=visit.Current;
+        Parallel.For(0,height,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=0;x<width;x++)
+            open[y*width+x]=here.Road(new(Math.Clamp(x,8,width-8),Math.Clamp(y,8,height-8)));});
+        // One side writes the ground inside the roads and the other the ground outside.
+        var far=edge;
+        float[] gap=null;
+        Parallel.For(0,2,[MethodImpl(MethodImplOptions.AggressiveOptimization)](side)=>{
+            var mine=Gaps(open,side==0);
+            for(int i=0;i<mine.Length;i++)if(mine[i]>0)far[i]=side==0?mine[i]:-mine[i];
+            if(side==0)gap=mine;
+        });
         // Two box blurs round off the square corners.
         for(int pass=0;pass<4;pass++){
-            bool across=pass%2==0;
-            int lines=across?height:width,count=across?width:height,step=across?1:width,r=8;
-            for(int line=0;line<lines;line++){
-                int start=across?line*width:line;
+            float[] from=edge,to=gap;
+            const int r=8;
+            if(pass%2==0)Parallel.For(0,height,[MethodImpl(MethodImplOptions.AggressiveOptimization)](line)=>{
+                int start=line*width,count=width;
                 float sum=0;
-                float At(int i)=>edge[start+Math.Clamp(i,0,count-1)*step];
+                float At(int i)=>from[start+Math.Clamp(i,0,count-1)];
                 for(int i=-r;i<=r;i++)sum+=At(i);
                 for(int i=0;i<count;i++){
-                    gap[start+i*step]=sum/(2*r+1);
+                    to[start+i]=sum/(2*r+1);
                     sum+=At(i+r+1)-At(i-r);
                 }
+            });
+            else{
+                // Columns are summed side by side, a strip of them at a time.
+                const int strip=128;
+                Parallel.For(0,(width+strip-1)/strip,[MethodImpl(MethodImplOptions.AggressiveOptimization)](part)=>{
+                    int x0=part*strip,n=Math.Min(width,x0+strip)-x0;
+                    Span<float> sum=stackalloc float[n];
+                    sum.Clear();
+                    int Row(int i)=>Math.Clamp(i,0,height-1)*width+x0;
+                    for(int i=-r;i<=r;i++){var add=from.AsSpan(Row(i),n);for(int x=0;x<n;x++)sum[x]+=add[x];}
+                    for(int i=0;i<height;i++){
+                        var line=to.AsSpan(i*width+x0,n);
+                        ReadOnlySpan<float> next=from.AsSpan(Row(i+r+1),n),last=from.AsSpan(Row(i-r),n);
+                        int x=0,lanes=System.Numerics.Vector<float>.Count;
+                        for(;x+lanes<=n;x+=lanes){
+                            var total=new System.Numerics.Vector<float>(sum[x..]);
+                            (total/new System.Numerics.Vector<float>(2*r+1)).CopyTo(line[x..]);
+                            (total+(new System.Numerics.Vector<float>(next[x..])-new System.Numerics.Vector<float>(last[x..]))).CopyTo(sum[x..]);
+                        }
+                        for(;x<n;x++){line[x]=sum[x]/(2*r+1);sum[x]+=next[x]-last[x];}
+                    }
+                });
             }
             (edge,gap)=(gap,edge);
+        }
+    }
+    /// <summary>Steps to the nearest ground of the other kind. Ground of the other kind itself has none.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    float[] Gaps(bool[] open,bool inside)
+    {
+        var gap=new float[open.Length];
+        for(int i=0;i<gap.Length;i++)gap[i]=open[i]==inside?999:0;
+        for(int y=0;y<height;y++){
+            if(y>0)Relax(gap,y*width,(y-1)*width);
+            var row=gap.AsSpan(y*width,width);
+            for(int x=1;x<width;x++)if(row[x-1]+1<row[x])row[x]=row[x-1]+1;
+        }
+        for(int y=height-1;y>=0;y--){
+            if(y<height-1)Relax(gap,y*width,(y+1)*width);
+            var row=gap.AsSpan(y*width,width);
+            for(int x=width-2;x>=0;x--)if(row[x+1]+1<row[x])row[x]=row[x+1]+1;
+        }
+        return gap;
+    }
+    // The three neighbours in the row that is done. The smallest sum wins, whatever the order.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    void Relax(float[] gap,int row,int done)
+    {
+        int lanes=System.Numerics.Vector<float>.Count,x=1;
+        System.Numerics.Vector<float> one=new(1f),slant=new(1.4f);
+        for(;x+lanes<width;x+=lanes){
+            var best=System.Numerics.Vector.Min(new System.Numerics.Vector<float>(gap,row+x),new System.Numerics.Vector<float>(gap,done+x)+one);
+            best=System.Numerics.Vector.Min(best,System.Numerics.Vector.Min(new System.Numerics.Vector<float>(gap,done+x-1),new System.Numerics.Vector<float>(gap,done+x+1))+slant);
+            best.CopyTo(gap,row+x);
+        }
+        One(0);
+        for(;x<width;x++)One(x);
+        void One(int x)
+        {
+            float best=Math.Min(gap[row+x],gap[done+x]+1);
+            if(x>0)best=Math.Min(best,gap[done+x-1]+1.4f);
+            if(x<width-1)best=Math.Min(best,gap[done+x+1]+1.4f);
+            gap[row+x]=best;
         }
     }
 
     bool[] Mask(Func<int,int,bool> inside)
     {
         var mask=new bool[pixels.Length];
-        Parallel.For(0,height,y=>{for(int x=0;x<width;x++)mask[y*width+x]=inside(x,y);});
+        Parallel.For(0,height,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=0;x<width;x++)mask[y*width+x]=inside(x,y);});
         return mask;
     }
 
@@ -98,9 +155,15 @@ internal sealed partial class RiverPaint
         Survey(visit);
         int grass=dawn?0x587a42:relieved?0x4a6b44:blight?0x3f5546:0x46624a,scree=dawn?0x6e6466:0x574f5b;
         int earth=mixed?0x7f6a52:rock?0x6b5d60:area=="deepwood"?0x5d5344:0x6c5d4a;
-        var stones=Mask((x,y)=>rock || mixed && x>478+34*Noise(x,y,46));
+        var stones=new bool[pixels.Length];
+        if(rock)Array.Fill(stones,true);
+        else if(mixed)Parallel.For(0,height,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
+            Span<float> wave=stackalloc float[width];
+            NoiseRow(wave,0,1,y,46);
+            for(int x=0;x<width;x++)stones[y*width+x]=x>478+34*wave[x];
+        });
         bool Stony(int x,int y)=>stones[Math.Clamp(y,0,height-1)*width+Math.Clamp(x,0,width-1)];
-        Ground(grass,scree,earth,paved,Stony);
+        Ground(grass,scree,earth,paved,stones);
         if(paved)Paving(rock?0x6e626a:area=="grove"?0x6a7064:0x6d6a62,town?3:9);
         else Ruts(earth,grass,Stony);
         for(int i=0;i<(paved?8:15);i++){
@@ -109,7 +172,14 @@ internal sealed partial class RiverPaint
         }
         if(area=="crossroads")River();
         if(area=="pass")Chasm();
-        if(rock || mixed)Cliffs(Mask((x,y)=>Stony(x,y) && Edge(x,y)<-7+5*Noise(x,y,15) && !(y>126+7*Noise(x,3,19) && Kept(area,x+(int)(7*Noise(x,y,15)),y+(int)(6*Noise(y,x,13)),-4)) && !(area=="pass" && y>270) && !(mixed && y>418)),area);
+        // Noise stays between -1 and 1, so most of the ground is decided without it.
+        bool plotted=plots.ContainsKey(area);
+        if(rock || mixed)Cliffs(Mask((x,y)=>{
+            int k=y*width+x;
+            if(!stones[k] || edge[k]>-1.9f || area=="pass" && y>270 || mixed && y>418)return false;
+            float wave=Noise(x,y,15);
+            return edge[k]<-7+5*wave && !(plotted && y>118 && y>126+7*Noise(x,3,19) && Kept(area,x+(int)(7*wave),y+(int)(6*Noise(y,x,13)),-4));
+        }),area);
         if(area is "pass" or "ironhaven")Snow(area);
         Verge(area,Stony);
         if(!rock)Woods(area,Stony);
@@ -131,33 +201,40 @@ internal sealed partial class RiverPaint
         if(area is "pass" or "ironhaven" or "mines")PeaksMarks(area);
         if(visit.ClosedPass)Rockslide();
         if(blight)Wash(400,230,610,420,0x4e204e,.12);
-        return Bake();
+        return BakeOnce();
     }
 
-    void Ground(int grass,int scree,int earth,bool paved,Func<int,int,bool> stony)
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    void Ground(int grass,int scree,int earth,bool paved,bool[] stones)
     {
-        Parallel.For(0,height,y=>{for(int x=0;x<width;x++){
-            int k=y*width+x;
-            float d=edge[k],fine=Noise(x,y,7),broad=Noise(x*.7f,y,27);
-            int soil=stony(x,y)?scree:grass;
-            int step=broad>.3f?7:broad<-.32f?-8:0;
-            if(d<-9+5*fine)soil=Shade(soil,Math.Max(stony(x,y)?-24:-54,-22+(int)(d*.55f)));
-            // Mown and trodden bands follow the road.
-            int c=Shade(soil,step+(fine>.62f?6:0));
-            float t=d-(paved?2:9)-(paved?8:11)*Noise(x,y,31)-3*fine;
-            if(t>0){
-                float worn=Noise(x*.5f,y,19);
-                c=Shade(earth,worn>.35f?8:worn<-.35f?-8:0);
-                if(t<2)c=Shade(earth,-34);else if(t<4)c=Shade(earth,-15);
-                else if(t>13)c=Shade(c,6);
-            }else if(t>-1.4f)c=Shade(soil,17);
-            pixels[k]=c;
-        }});
+        // The road has only a few tones.
+        int dark=Shade(earth,-34),dim=Shade(earth,-15);
+        var worns=new int[3];var trodden=new int[3];
+        for(int i=0;i<3;i++){worns[i]=Shade(earth,i*8-8);trodden[i]=Shade(worns[i],6);}
+        Parallel.For(0,height,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
+            Span<float> fines=stackalloc float[width],broads=stackalloc float[width],bends=stackalloc float[width],wears=stackalloc float[width];
+            NoiseRow(fines,0,1,y,7);NoiseRow(broads,0,.7f,y,27);NoiseRow(bends,0,1,y,31);NoiseRow(wears,0,.5f,y,19);
+            for(int x=0;x<width;x++){
+                int k=y*width+x,c;
+                float d=edge[k],fine=fines[x],t=d-(paved?2:9)-(paved?8:11)*bends[x]-3*fine;
+                // Mown and trodden bands follow the road.
+                if(t>0){
+                    int worn=wears[x]>.35f?2:wears[x]<-.35f?0:1;
+                    c=t<2?dark:t<4?dim:t>13?trodden[worn]:worns[worn];
+                }else{
+                    bool stone=stones[k];
+                    int soil=stone?scree:grass;
+                    if(d<-9+5*fine)soil=Shade(soil,Math.Max(stone?-24:-54,-22+(int)(d*.55f)));
+                    c=t>-1.4f?Shade(soil,17):Shade(soil,(broads[x]>.3f?7:broads[x]<-.32f?-8:0)+(fine>.62f?6:0));
+                }
+                pixels[k]=c;
+            }
+        });
         for(int i=0;i<1500;i++){
             int x=Next(width),y=Next(height);
             float d=Edge(x,y);
             if(d<-34)continue;
-            bool road=d>17,stone=stony(x,y);
+            bool road=d>17,stone=stones[y*width+x];
             if(road && paved)continue;
             if(road && i%3==0)Rect(x,y,2+Next(6),1,Shade(earth,Next(2)==0?-17:15));
             else if(road && i%11==0){Rect(x,y,4,3,Shade(earth,-40));Rect(x,y-1,3,2,0x8b8178);Rect(x,y-1,2,1,0xb8aa98);}
@@ -174,6 +251,7 @@ internal sealed partial class RiverPaint
         if((relieved||dawn) && Next(6)==0)Rect(x,y-h,2,2,new[]{0xf0d072,0xe59aa8,0xe8e6d8,0x9fb2ec}[Next(4)]);
     }
     // Whole stones are laid or left out, so the street has a broken edge.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Paving(int stone,int wear)
     {
         for(int y=-4,n=0;y<height;n++){
@@ -229,12 +307,12 @@ internal sealed partial class RiverPaint
     }
     void Shade()
     {
-        for(int y=height-1;y>=0;y--)for(int x=width-1;x>=0;x--){
+        Parallel.For(0,height,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=width-1;x>=0;x--){
             if(solid[y*width+x])continue;
             int near=0;
             for(int k=1;k<=4;k++){int a=x-k*3,b=y-k*2;if(a>=0 && b>=0 && solid[b*width+a]){near=k;break;}}
             if(near>0)Dim(x,y,near<4?.42:.22);
-        }
+        }});
     }
 
     // Parts of the map that belong to a building or landmark.
@@ -284,9 +362,11 @@ internal sealed partial class RiverPaint
         }
     }
     // Bushes, stones and ferns mark where the walkable ground ends.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Verge(string area,Func<int,int,bool> stony)
     {
-        var used=new List<(int X,int Y)>();
+        // The ground around each plant is marked, so that no two stand too close.
+        var used=new bool[pixels.Length];
         for(int i=0;i<5200;i++){
             int x=Next(width),y=Next(height);
             float d=Edge(x,y);
@@ -294,8 +374,8 @@ internal sealed partial class RiverPaint
             bool stone=stony(x,y);
             int size=5+Next(6);
             if(Edge(x,y-size)>-1 || Edge(x-size,y)>0 || Edge(x+size,y)>0)continue;
-            if(used.Exists(p=>Math.Abs(p.X-x)<13 && Math.Abs(p.Y-y)<8))continue;
-            used.Add((x,y));
+            if(used[y*width+x])continue;
+            for(int b=Math.Max(0,y-7);b<=Math.Min(height-1,y+7);b++)used.AsSpan(b*width+Math.Max(0,x-12),Math.Min(width-1,x+12)-Math.Max(0,x-12)+1).Fill(true);
             int pick=Next(10);
             if(stone && pick<8 || pick==0)Stand(y,()=>Boulder(x,y,size+2));
             else if(pick<5)Stand(y,()=>Bush(x,y,size+1));
