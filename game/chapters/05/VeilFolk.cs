@@ -162,6 +162,9 @@ static partial class Bestiary
         float lean=-3*p.Wind+6*p.Hit,s=p.Step*1.5f,y=-40+p.Breath-p.Wind;
         // The far hand keeps the next mask ready.
         float mx=lean+18+5*p.Hit,my=-23+s-3*p.Wind;
+        // For the thrust that hand drops to the hip, out of the way of the needle.
+        bool thrust=p.Hit>0;
+        if(thrust){mx-=9;my+=7;}
         c.Tube(robe,Far,lean+6,y+10,3.6f,lean+12,y+17,3.4f,mx-5,my+2,2.8f);
         c.Plate(robe,2,(u,v)=>(int)MathF.Floor((u-lean*(-v)/40)*.36f+90)%3==0?-1:0,
             lean-8,y+7,lean+8,y+7,11-s*.4f,-12,14-s,-1,7-s,1,1,-1,-6-s,1,-14-s,-1,-11-s*.4f,-12);
@@ -170,7 +173,9 @@ static partial class Bestiary
         c.Ball(lean+2,y,6,7.4f,"07040c 07040c 0c0714 120b1c 1a1028");
         if(p.Wind>0){c.Dot(lean+1,y-1,1,1,"ff6a4a");c.Dot(lean+5,y-1,1,1,"ff6a4a");}
         Mask(c,mx,my,.85f,"");
-        for(int i=0;i<3;i++){c.Line(mx-6,my-4+i*4,mx-9-i%2*2,my-5+i*5,thread);c.Line(mx+6,my-4+i*4,mx+9+i%2,my-4+i*4,thread);}
+        // Its threads stay behind in the air.
+        if(thrust)for(int i=0;i<3;i++){c.Line(mx-5,my-4+i*4,mx-10,my-5+i*4,thread);c.Line(mx-10,my-5+i*4,mx-14+i,my-2+i*4,thread);}
+        else for(int i=0;i<3;i++){c.Line(mx-6,my-4+i*4,mx-9-i%2*2,my-5+i*5,thread);c.Line(mx+6,my-4+i*4,mx+9+i%2,my-4+i*4,thread);}
         // A needle as long as an arm, and the thread that runs to the mask.
         float a=p.Hit>0?0:p.Wind>0?-1f-.7f*p.Wind:1.9f,hx=lean+(p.Hit>0?14:-13-3*p.Wind),hy=p.Hit>0?y+13:y+13-15*p.Wind,u=MathF.Cos(a),v=MathF.Sin(a);
         float ex=hx-u*6,ey=hy-v*6;
@@ -248,15 +253,17 @@ static partial class Bestiary
         }
         if(coat){
             foreach(int d in new[]{-1,1}){
-                float foot=d*(line?5:3.4f)+d*s;
-                if(line){c.Tube(lace,d*3.4f,-14,2.4f,d*4.4f+d*s*.6f,-8,1.8f,foot,-3,1.4f);c.Ball(foot+.8f,-1.4f,2.2f,1.3f,hair);continue;}
+                // Without a body in it, the coat ends at the knee. The shins are lines of their own.
+                if(line)break;
+                float foot=d*3.4f+d*s;
                 c.Tube(lace,d<0?Far:null,d*3,-14,3,d*3+d*s*.6f,-8,2.5f,foot,-4,1.9f);
                 c.Line(d*3+d*s*.6f-2,-8,d*3+d*s*.6f+2,-8,Tones(lace,0));
                 c.Ball(foot+1.6f,-2,3.2f,1.7f,empty?hair:"120a14 2a1c28 463444 6a5668 988496");c.Dot(foot+2,-3,1,1,Tones(lace,3));
             }
             // Long tails behind, a waistcoat, and the coat open over it.
             if(!line)c.Plate(gown,1,waist-5,-22,waist+1,-22,-1-s*.3f,-7,-5-s*.5f,-5,-10-s*.4f-h,-8);
-            c.Plate(gown,3,Turned((u,v,way)=>{float x=u/k-lean*.8f,t=(v/k-y-8)/24;return Bodice(u,v,way)+(t>.55f && Math.Abs(x)<1.1f?-2:t>.55f && x*way is >1.1f and <2.4f?1:0);}),
+            if(line)c.Plate(gown,3,lean-5.6f,y+8,lean+5.6f,y+8,lean+6.4f,y+12,waist+4.4f,-22,5.4f,-17,7.4f+s*.2f,-10.6f,-7.4f-s*.2f,-10.6f,-5.4f,-17,waist-4.4f,-22,lean-6.4f,y+12);
+            else c.Plate(gown,3,Turned((u,v,way)=>{float x=u/k-lean*.8f,t=(v/k-y-8)/24;return Bodice(u,v,way)+(t>.55f && Math.Abs(x)<1.1f?-2:t>.55f && x*way is >1.1f and <2.4f?1:0);}),
                 lean-5.6f,y+8,lean+5.6f,y+8,lean+6.4f,y+12,waist+4.8f,-21,8,-9,3.4f,-10,.8f,-16,-1.6f,-10,-8,-9,waist-4.8f,-21,lean-6.4f,y+12);
             c.Plate(lace,2,lean-1,y+9,lean+4,y+9,waist+2.6f,-20,waist+.6f,-20);
             c.Line(lean-2,y+9,waist-.4f,-20,Tones(gown,4));c.Line(lean+5,y+9,waist+3.4f,-20,Tones(gown,1));
@@ -326,14 +333,16 @@ static partial class Bestiary
         var body=new Canvas(model.Bake());
         bool In(int x,int y)=>x>=0 && y>=0 && x<wide && y<high && body.GetPixel(x,y).A>0;
         void Put(int x,int y,string hue)=>c.Dot((x-wide/2)/c.Scale,(y-foot)/c.Scale,1,1,hue);
-        // Inside, only the chin, the belt and one fold are remembered.
+        float lean=-3*p.Wind+(p.Frame==Recovers?2:0),head=-42+p.Breath+(p.Frame==Recovers?1:0),s=p.Step*3;
+        // Inside, only the belt and one fold are remembered.
         if(!solid){
-            float lean=-3*p.Wind+(p.Frame==Recovers?2:0),head=-42+p.Breath+(p.Frame==Recovers?1:0),s=p.Step*3;
             string seam=p.Wind>0?"c8ac98":"8f82b0";
             c.Line(lean*.6f-3,-21.5f,lean*.6f+3,-21.5f,seam);
-            if(who==0){
-                c.Line(lean-1,head+6,lean+1,head+7,seam);c.Line(lean+1,head+7,lean+5,head+6,seam);
-                c.Line(lean*.6f+1,-16,3+s*.3f,-7,seam);
+            if(who==0)c.Line(lean*.6f+1,-16,3+s*.3f,-7,seam);
+            // The coat is buttoned to the belt. Below it one side lies over the other.
+            if(who==1){
+                for(int i=0;i<3;i++)c.Dot(lean*.8f+1.3f,head+12+i*3,1,1,seam);
+                c.Line(lean*.6f+1.3f,-19,.4f+s*.2f,-13,seam);
             }
         }
         // Once round the edge, so that the gaps can walk along it.
@@ -362,15 +371,57 @@ static partial class Bestiary
             for(int j=2;j<9;j++)if(In(x+to*j,y))return true;
             return false;
         }
-        for(int pass=0;pass<2;pass++)for(int i=0;i<line.Count;i++){
-            var (x,y)=line[i];
-            if(p.Wind>0 && x<palmX+5 && y<=palmY)continue;
-            // The lifted arm stays whole for as long as it warns.
-            bool arm=p.Wind>0 && x<wide/2+(-8-3*p.Wind)*c.Scale && y<foot-30*c.Scale;
-            if(!solid && !arm && (i+p.Frame*1.5f)%12>8 && !Inner(x,y))continue;
-            if(pass==1){Put(x,y,ink);continue;}
-            if(solid || Inner(x,y))continue;
-            Put(x,y+1,faint);if(c.Scale>.6f)Put(x+1,y,faint);
+        if(solid)foreach(var (x,y) in line)Put(x,y,ink);
+        else{
+            // The head is one closed ring, with a chin of its own. It is what holds the loose lines together.
+            bool Head(int x,int y)
+            {
+                if(!In(x,y))return false;
+                float u=(x-wide/2)/c.Scale-lean,v=(y-foot)/c.Scale-head,rim=1/c.Scale;
+                bool Round(float a,float b,float rx,float ry)=>(u-a)*(u-a)/((rx+rim)*(rx+rim))+(v-b)*(v-b)/((ry+rim)*(ry+rim))<=1;
+                return Math.Abs(u)<9.5f && v<1 || Round(-1,-1,6.4f,6.8f) || Round(1.6f,1.2f,4.6f,5.4f);
+            }
+            const byte gap=1,held=2,thick=3;
+            var ways=new byte[(wide+1)*(high+1)];
+            ref byte At(int x,int y)=>ref ways[y*(wide+1)+x];
+            var skull=new bool[(wide+2)*(high+2)];
+            bool Skull(int x,int y)=>skull[(y+1)*(wide+2)+x+1];
+            int chin=foot+(int)((head+9)*c.Scale);
+            for(int y=0;y<=chin;y++)for(int x=0;x<wide;x++)skull[(y+1)*(wide+2)+x+1]=Head(x,y);
+            for(int y=0;y<=chin;y++)for(int x=0;x<wide;x++)
+                if(Skull(x,y) && !(Skull(x-1,y) && Skull(x+1,y) && Skull(x,y-1) && Skull(x,y+1)))At(x,y)=thick;
+            for(int i=0;i<line.Count;i++){
+                var (x,y)=line[i];
+                if(p.Wind>0 && x<palmX+5 && y<=palmY || Skull(x,y))continue;
+                // The lifted arm stays whole for as long as it warns. So do the shoulders, always.
+                bool arm=p.Wind>0 && x<wide/2+(-8-3*p.Wind)*c.Scale && y<foot-30*c.Scale,inner=Inner(x,y);
+                if(!arm && !inner && y>foot+(head+15)*c.Scale && (i+p.Frame*1.5f)%12>=(c.Scale>.9f?10:11)){At(x,y)=Math.Max(At(x,y),gap);continue;}
+                At(x,y)=inner?Math.Max(At(x,y),held):thick;
+            }
+            for(int y=0;y<high;y++)for(int x=0;x<wide;x++)if(At(x,y)>=held)Put(x,y,ink);
+            // The bun sits on the ring.
+            if(who==0)for(int i=0;i<=12;i++){float a=-2.75f+i*.105f;c.Dot(lean-1+6.6f*MathF.Cos(a),head-1+6.8f*MathF.Sin(a),1,1,faint);}
+            // The second row lies on the shaded side, also when the figure looks the other way.
+            int right=1;
+            float u0=float.NaN,v0=0;
+            c.Rime(ink,ink,ink,(u,v)=>{if(v==v0 && !float.IsNaN(u0))right=u>u0?1:-1;u0=u;v0=v;return false;});
+            for(int y=0;y<high;y++)for(int x=1;x<wide;x++){
+                if(At(x,y)!=thick)continue;
+                if(At(x,y+1)==0)Put(x,y+1,faint);
+                if(At(x+right,y)==0)Put(x+right,y,faint);
+            }
+            if(who==1){
+                // Two shins under the hem, with floor between them, and a shoe on each that points the way it walks.
+                int hem=foot-(int)MathF.Round(10*c.Scale);
+                for(int d=-1;d<=1;d+=2){
+                    int stride=(int)MathF.Round(Math.Abs(p.Step)*1.4f),up=p.Frame<8 && p.Lift*d>.5f?1:0;
+                    for(int y=hem;y<foot-1-up;y++){
+                        int x=wide/2+d*3+(int)MathF.Round(stride*(y-hem+1f)/(foot-hem))*d;
+                        Put(x-1,y,ink);Put(x+1,y,faint);
+                    }
+                    for(int i=-1;i<=2;i++)Put(wide/2+d*3+stride*d+i,foot-1-up,ink);
+                }
+            }
         }
         if(p.Wind>0){
             // A palm, three fingers with air between them, and the thumb.
