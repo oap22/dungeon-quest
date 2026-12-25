@@ -29,7 +29,7 @@ public sealed partial class Visit
         get {
             if(Locked)return "";
             if(AtForge)return "Forge";
-            if(Chamber!=null)return RoomPrompt is {Length:>0} room?room:LurePrompt is {Length:>0} bait?bait:SightNear();
+            if(Chamber is not null)return RoomPrompt is {Length:>0} room?room:LurePrompt is {Length:>0} bait?bait:SightNear();
             if(Under)return "";
             if(LastTarget() is {Length:>0} end)return end;
             string night=NightTarget();
@@ -128,7 +128,7 @@ public sealed partial class Visit
     {
         Vector2 target=Map switch {
             Place.Store or Place.Apothecary or Place.Bakery=>Vector2.Zero,
-            Place.Country when Chamber!=null=>Vector2.Zero,
+            Place.Country when Chamber is not null=>Vector2.Zero,
             Place.Country=>View.Hold(Feet-new Vector2(240,146),0,0,820,520),
             Place.Riverside=>Feet-new Vector2(240,148),
             Place.Dark=>Feet-new Vector2(240,150),
@@ -180,7 +180,7 @@ public sealed partial class Visit
         Revival=Math.Max(0,Revival-dt);
         if(WalkingDream){WalkDream(input,dt,talk);return;}
         if(!Locked && talk && NightTarget() is {Length:>0} target && NightTalk(target))return;
-        if(!Locked && Chamber!=null){StepHall(dt,input,talk,attack,guard,aim);return;}
+        if(!Locked && Chamber is not null){StepHall(dt,input,talk,attack,guard,aim);return;}
         if(!Locked && Map==Place.Riverside){
             RiverStep(dt,input,attack,guard,aim,talk);
             return;

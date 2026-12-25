@@ -53,7 +53,7 @@ public sealed partial class Visit
         Progress.Area=destinationArea;
         if(Current.Settlement)Progress.LastInn=Progress.Area;
         if(!Progress.Visited.Contains(Progress.Area))Progress.Visited.Add(Progress.Area);
-        if(Chamber!=null)EnterHall();
+        if(Chamber is not null)EnterHall();
         else {
             Hero.EnterEncounter(null,Feet,Array.IndexOf(Directions,Facing));
             EnterPatrol();
@@ -77,14 +77,14 @@ public sealed partial class Visit
         ValidateWeald();
         ValidateMinds();
         ValidateHaunts();
-        if(Map==Place.Country && Progress.Area!=null && country.ContainsKey(Progress.Area) && Chamber==null)Feet=Clear(Current,Feet);
+        if(Map==Place.Country && Progress.Area!=null && country.ContainsKey(Progress.Area) && Chamber is null)Feet=Clear(Current,Feet);
         if(Progress.Area==null || Progress.Visited==null || Progress.Visited.Count>country.Count ||
            Progress.Visited.Exists(a=>a==null || !country.ContainsKey(a)) ||
            new HashSet<string>(Progress.Visited).Count!=Progress.Visited.Count ||
            Progress.LastInn==null || Progress.LastInn!="home" &&
                (!Progress.Visited.Contains(Progress.LastInn) || !country[Progress.LastInn].Settlement) ||
            !Progress.FirstDream && Progress.Visited.Count!=0 ||
-           Map==Place.Country && (!country.ContainsKey(Progress.Area) || !Progress.FirstDream || !Progress.Visited.Contains(Progress.Area) || (Chamber!=null?FloorPoint(Feet)!=Feet:!Current.Open(Feet))) ||
+           Map==Place.Country && (!country.ContainsKey(Progress.Area) || !Progress.FirstDream || !Progress.Visited.Contains(Progress.Area) || (Chamber is not null?FloorPoint(Feet)!=Feet:!Current.Open(Feet))) ||
            Map!=Place.Country && Progress.Area!="")
             throw new System.IO.InvalidDataException("Invalid road or settlement");
         if(Progress.ElowenBottle && !Progress.Visited.Contains("elderhollow"))throw new System.IO.InvalidDataException("Invalid bottle");

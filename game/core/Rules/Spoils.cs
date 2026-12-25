@@ -63,7 +63,7 @@ public sealed partial class Visit
     {
         if(Array.IndexOf(Boons(),relic)<0)return false;
         Progress.Boon=relic;
-        if(Chamber!=null && Hero.Fight!=null)Hero.Fight.ShotHearts=ShotCost;
+        if(Chamber is not null && Hero.Fight!=null)Hero.Fight.ShotHearts=ShotCost;
         return true;
     }
     float ShotCost=>(Flame && Chamber.Enemy!="Archer"?.5f:1)*(MajorFight?BlowCost(Rank):1);
