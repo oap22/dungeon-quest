@@ -75,6 +75,15 @@ public partial class Room
             if(y<top)continue;
             if(y>bottom+30)break;
             bool straw=kind=="straw";
+            if(kind is "tall" or "strawman" or "panel"){
+                // The place of the picture around the thing, and its size.
+                var (ox,oy,w,h)=kind=="tall"?(22,60,48,66):kind=="panel"?(24,30+TallOver,64,66):(40,66+TallHide,100,80);
+                if(x-ox+w<cx+View.Left || x-ox>cx+View.Right || y-oy>cy+View.Bottom)continue;
+                if(!sways.TryGetValue((kind,seed),out var leaning))leaning=sways[(kind,seed)]=TallPoses(kind,seed);
+                float wave=MathF.Sin(clock*1.1f-wind)+.35f*MathF.Sin(clock*2.7f-wind*2);
+                frame.BlendRect(leaning[2+Math.Clamp((int)MathF.Round(wave*1.7f),-2,2)],kind=="strawman"?new(-40,-66,w,h):new(x-ox,y-oy,w,h),new(x-ox-cx,y-oy-cy));
+                continue;
+            }
             if(y>bottom && !straw || x<cx+View.Left-36 || x>cx+View.Right+36)continue;
             if(!sways.TryGetValue((kind,seed),out var set))set=sways[(kind,seed)]=straw?StrawPoses():BakeSway(kind,seed);
             float gust=MathF.Sin(clock*1.1f-wind)+.35f*MathF.Sin(clock*2.7f-wind*2+seed);
@@ -131,48 +140,51 @@ public partial class Room
         }
     }
 
+    const int FenceStep=26;
+    static bool FenceOpen(int y)=>y is >500 and <2310;
     // Cleft posts with two rails let into them. Each panel is straight, also where the lane bends.
     static void RailFence(Canvas g,int left,int end)
     {
-        static bool Open(int y)=>y is >500 and <2310;
-        const int step=26;
+        const int step=FenceStep;
         // Shadows first. They start at each foot, and the two rails join their ends with a thin broken line.
         for(int y=left+13;y<end;y+=step){
-            if(Open(y))continue;
+            if(FenceOpen(y))continue;
             int x=Bend(y)-119,next=Bend(y+step)-119;
             for(int k=0;k<10;k++)for(int j=0;j<3;j++)
                 g.Tint(x+5+k,y+k/2+j,Canvas.Ink("12182f"),k>7 || j==2?.26f:.46f);
-            if(Open(y+step))continue;
+            if(FenceOpen(y+step))continue;
             for(int j=3;j<step;j++)for(int rail=0;rail<2;rail++){
                 if((j+rail*4+(Hash(y,88)&3))%9>5)continue;
                 g.Tint(x+(int)MathF.Round((next-x)*j/(float)step)+(rail==0?14:10),y+j+(rail==0?6:4),Canvas.Ink("12182f"),.18f);
             }
         }
-        for(int y=left+13;y<end;y+=step){
-            if(Open(y) || Open(y+step))continue;
-            int x=Bend(y)-119,next=Bend(y+step)-119;
-            // The far rail hangs lower. Grass shows between the two, also where the lane runs straight down.
-            for(int side=0;side<2;side++){
-                bool low=side==0==next>x;
-                int u=side==0?-1:5,drop=(low?4:0)+(y/step&1);
-                for(int j=0;j<=step;j++){
-                    int a=x+u+(int)MathF.Round((next-x)*j/(float)step),b=y-10+j+drop;
-                    Dab(g,a,b,1,1,low?"a9723f":"d9a468");Dab(g,a+1,b,1,1,low?"85553a":"a96f41");Dab(g,a+2,b,1,1,"3c2529");
-                    if((j+y)%11==4)Dab(g,a+1,b,1,2,"6f432f");
-                }
-            }
+        for(int y=left+13;y<end;y+=step)
+            if(!FenceOpen(y) && !FenceOpen(y+step))for(int side=0;side<2;side++)FenceRail(g,Bend(y)-119,Bend(y+step)-119,y,side);
+        for(int y=left+13;y<end;y+=step)
+            if(!FenceOpen(y)){int x=Bend(y)-119;FencePost(g,x,y);Tuft(g,x-3,y+3,Hash(y,83));}
+    }
+    // The far rail hangs lower. Grass shows between the two, also where the lane runs straight down.
+    static void FenceRail(Canvas g,int x,int next,int y,int side,bool thin=false)
+    {
+        bool low=side==0==next>x;
+        int u=side==0?-1:5,drop=(low?4:0)+(y/FenceStep&1);
+        for(int j=0;j<=FenceStep;j++){
+            int a=x+u+(int)MathF.Round((next-x)*j/(float)FenceStep),b=y-10+j+drop;
+            Dab(g,a,b,1,1,low?"a9723f":"d9a468");Dab(g,a+1,b,1,1,low?"85553a":"a96f41");Dab(g,a+2,b,1,1,"3c2529");
+            if((j+y)%11==4)Dab(g,a+1,b,1,2,"6f432f");
         }
-        for(int y=left+13;y<end;y+=step){
-            if(Open(y))continue;
-            int x=Bend(y)-119,s=Hash(y,83),top=y-13-s%3;
-            Dab(g,x-1,top,8,y+3-top,"2c1d27");
-            Dab(g,x,top+1,6,y+1-top,"85553a");Dab(g,x,top+1,2,y+1-top,"b07748");Dab(g,x+5,top+1,1,y+1-top,"5f3b2c");
-            // A slanting cut on the top sheds the rain.
-            Dab(g,x,top,6,3,"dcab72");Dab(g,x+4,top,2,1,"2c1d27");Dab(g,x,top+3,6,1,"6f432f");
-            Dab(g,x+2,top+6,1,4,"6f432f");
-            Dab(g,x+3,top+7,3,2,"33222a");Dab(g,x+3,top+9,3,1,"d9a468");
-            Tuft(g,x-3,y+3,s);
-        }
+    }
+    // Rows counts from the top, so that a post can stand in wheat.
+    static void FencePost(Canvas g,int x,int y,int rows=99)
+    {
+        int s=Hash(y,83),top=y-13-s%3;
+        void Cut(int u,int v,int w,int h,string ink){h=Math.Min(h,top+rows-v);if(h>0)Dab(g,u,v,w,h,ink);}
+        Cut(x-1,top,8,y+3-top,"2c1d27");
+        Cut(x,top+1,6,y+1-top,"85553a");Cut(x,top+1,2,y+1-top,"b07748");Cut(x+5,top+1,1,y+1-top,"5f3b2c");
+        // A slanting cut on the top sheds the rain.
+        Cut(x,top,6,3,"dcab72");Cut(x+4,top,2,1,"2c1d27");Cut(x,top+3,6,1,"6f432f");
+        Cut(x+2,top+6,1,4,"6f432f");
+        Cut(x+3,top+7,3,2,"33222a");Cut(x+3,top+9,3,1,"d9a468");
     }
 
     // The coat hem, the straw at both hands and the hat brim hang loose. Post, coat and head never move.

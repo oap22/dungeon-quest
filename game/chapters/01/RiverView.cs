@@ -354,13 +354,11 @@ public partial class Room
                 if(s%3==0){g.Contact(x+3,y,17,4,.4f);g.BlendRect(art["bush"],new(0,0,40,24),new(x-20,y-22));}
             }
         }
+        if(riverHungry)TallShade(g,end);
         RailFence(g,left,end);
         // Tilled rows run beside the fence. Each plant shades the next furrow.
         // In the famine the tall wheat beside the river leans over the fence, up the river.
-        if(riverHungry)for(int y=2330;y<end;y+=6)for(int x=Bend(y)-126-Hash(y,84)%5;x>left-20;x-=3+Hash(x&1023,y)%2){
-            int s=Hash((x+500)*3,y);
-            Stalk(g,x,y+s%4,46+s%13,13+s%8,s,.06f);
-        }
+        if(riverHungry)TallField(g,left,end);
         Wheat(g,left);
         // Each row steps aside from the last one, and no head may cover another.
         var heads=new System.Collections.Generic.List<(int X,int Y)>();
@@ -371,7 +369,7 @@ public partial class Room
                 int s=Hash(x,y),a=x+s%5,b=y+s/16%7;
                 if(Noise(x,y,60)<.2f || s%9==0)continue;
                 // The first two plants of a row stand at the fence and move with the wind.
-                bool moves=x>bend-136-17-17 && !Array.Exists(new[]{3180,2750},v=>b>v-62 && b<v+6 && Math.Abs(a-Bend(v)+151)<34);
+                bool moves=x>bend-136-17-17 && !Array.Exists(strawmen,v=>b>v-62 && b<v+6 && Math.Abs(a-Bend(v)+151)<34);
                 float patch=Noise(x,y+300,70);
                 int seed=s%16+16*Math.Min(4,(int)(patch*5));
                 if(moves){patch=FieldPatch(seed/16);s=seed%16*17+seed%7;}
@@ -383,7 +381,7 @@ public partial class Room
                 else Sunflower(g,a,b,s,patch);
             }
         }
-        foreach(int y in new[]{3180,2750})PlaceScarecrow(g,Bend(y)-151,y);
+        if(!riverHungry)foreach(int y in strawmen)PlaceScarecrow(g,Bend(y)-151,y);
     }
     static void FlowerShade(Canvas g,int a,int b)
     {
@@ -427,10 +425,9 @@ public partial class Room
         Stamp(key,874-40,198-66);
     }
     // While the wheat is empty they stand with their backs to the road and look at the mill.
-    static void Scarecrow(Canvas g,int x,int y,bool away)
+    static void Scarecrow(Canvas g,int x,int y,bool away,bool ground=true)
     {
-        Shadow(g,x-28,y+5,64,.42f,new Rect2I(0,20,56,6),new Rect2I(16,26,24,22),new Rect2I(20,5,18,16),new Rect2I(26,40,5,24));
-        g.Contact(x+1,y+5,7,2,.45f);
+        if(ground)StrawShade(g,x,y);
         Dab(g,x-2,y-48,5,53,"4a2c25");Dab(g,x-1,y-48,1,53,"8a5a3c");
         Dab(g,x-24,y-37,49,4,"553125");Dab(g,x-24,y-37,49,1,"9a6842");
         // The coat that the strawmen wear, with a lit shoulder and ragged hem.
@@ -451,6 +448,19 @@ public partial class Room
         Dab(g,x-9,y-38,18,3,"d3a044");
         Dab(g,x-8,y-54,17,4,"3a2329");Dab(g,x-8,y-54,17,2,"9a6440");Dab(g,x-6,y-60,13,7,"6b4231");Dab(g,x-5,y-60,7,3,"b27b4c");
         Dab(g,x-6,y-55,13,1,"3a2329");
+    }
+
+    // A short shadow of post, coat and arms. It ends in two uneven steps before the fence.
+    static void StrawShade(Canvas g,int x,int y)
+    {
+        var night=Canvas.Ink("12182f");
+        for(int k=0;k<29;k++){
+            int half=k<7?1:k<20?3:k<25?2:1,middle=y+5+k*2/5,tail=k>24?2:0;
+            for(int j=-half+(k%7==3?1:0);j<=half-tail/2;j++)g.Tint(x+k,middle+j,night,k>23 || j==half?.24f:.42f);
+        }
+        // The arms lie across it.
+        for(int k=-9;k<=9;k++)for(int j=0;j<2;j++)g.Tint(x+19+k,y+13+k/4+(k<0?-1:0)+j,night,Math.Abs(k)<5?0:.28f);
+        g.Contact(x+1,y+5,7,2,.45f);
     }
 
     void DrawRiver()
