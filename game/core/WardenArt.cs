@@ -55,10 +55,10 @@ static partial class Bestiary
         if(mode==Alone&&!down){gx=sx-19-3*w+34*h;gy=sy+6-14*w+16*h;angle=-1.9f-.8f*w+2.1f*h;}
         void Sword()
         {
-            float ca=MathF.Cos(angle),sa=MathF.Sin(angle),length=mode==Alone?44:32;
+            float ca=MathF.Cos(angle),sa=MathF.Sin(angle),length=32;
             c.Tube(Strap,gx-ca*7,gy-sa*7,1.7f,gx+ca*3,gy+sa*3,1.7f);c.Ball(gx-ca*9,gy-sa*9,2.4f,2.4f,Vow);
-            // Alone he carries her saber.
-            if(mode==Alone)Saber(c,gx,gy,angle,length);
+            // Alone he carries her saber, and it is the same pearl blade.
+            if(mode==Alone)Saber(c,gx,gy,angle,47);
             else c.Plate("28334a 5a6c88 98acc4 d4e4f0 ffffff",2,(u,v)=>{float k=(u-gx)*-sa+(v-gy)*ca;return k<-.4f?1:k>.8f?-1:0;},gx+ca*4-sa*3,gy+sa*4+ca*3,gx+ca*(length-7)-sa*2.4f,gy+sa*(length-7)+ca*2.4f,gx+ca*length,gy+sa*length,gx+ca*(length-7)+sa*2.4f,gy+sa*(length-7)-ca*2.4f,gx+ca*4+sa*3,gy+sa*4-ca*3);
             c.Tube(Vow,gx+ca*4-sa*6,gy+sa*4+ca*6,1.4f,gx+ca*4,gy+sa*4,2,gx+ca*4+sa*6,gy+sa*4-ca*6,1.4f);
         }
@@ -89,19 +89,16 @@ static partial class Bestiary
         // When he is down, his sister has it.
         if(p.Frame==Turns)Greatshield(c,sx+9,sy+13,0,1,.34f);else if(!down)Greatshield(c,bx,by,tilt,1);else c.Ball(bx-6,by+6,4,3.6f,BrightFar);
     }
-    static void Saber(Clay c,float gx,float gy,float a,float length)
+    /// <summary>Her saber seen from its edge: two pixels of the same pearl, with one light bend to the point.</summary>
+    static void Narrow(Clay c,float gx,float gy)
     {
-        // Long, thin and curved, like the first bit of a moon.
-        const int n=8;
+        const int n=9;
         var edge=new float[(n+1)*4];
         for(int i=0;i<=n;i++){
-            float t=i/(float)n,l=4+(length-4)*t,b=-MathF.Sin(t*1.9f)*5.5f+t*2,wide=(1-t*t)*2.1f+.3f;
-            float X(float k)=>gx+MathF.Cos(a)*l-MathF.Sin(a)*k;
-            float Y(float k)=>gy+MathF.Sin(a)*l+MathF.Cos(a)*k;
-            edge[i*2]=X(b-wide);edge[i*2+1]=Y(b-wide);
-            edge[edge.Length-2-i*2]=X(b+wide);edge[edge.Length-1-i*2]=Y(b+wide);
+            float t=i/(float)n,x=gx+.5f+4*t*t,y=gy-4-50*t,wide=i==n?.6f:1.1f;
+            (edge[i*2],edge[i*2+1],edge[edge.Length-2-i*2],edge[edge.Length-1-i*2])=(x-wide,y,x+wide,y);
         }
-        c.Plate("3a4660 7e92b0 bcd0e0 eef8ff ffffff",2,edge);
+        c.Plate(Pearl,2,edge);
     }
     /// <summary>The greatshield. The model is also used alone, when it lies on the floor.</summary>
     /// <param name="face">1 shows the whole front. A small number shows it from the edge.</param>
@@ -164,7 +161,7 @@ static partial class Bestiary
         // The empty hand is held out for balance.
         float ex=down?sx+16:sx+14-5*w-20*h,ey=down?sy+16:sy+13+2*w-4*h,fx=down?sx+18:dazed?sx+13:sx+21+4*w-46*h,fy=down?-4:dazed?sy+24:sy+5+3*w-3*h+s+Swing(p,1,.8f);
         // In a turn she draws both elbows in.
-        if(turns)(ex,ey,fx,fy)=(sx+13,sy+12,sx+10,sy+17);
+        if(turns)(ex,ey,fx,fy)=(sx+14,sy+13,sx+11,sy+11);
         c.Tube(BrightFar,sx+8,sy+3,3.8f,ex,ey,3.3f,fx,fy,2.7f);c.Ball(ex,ey,3.4f,3.2f,BrightFar);c.Ball(fx,fy,2.9f,2.7f,BrightFar);
         for(int i=-1;i<=1;i++)c.Tube(BrightFar,fx,fy,1.3f,fx+(h>0?-5:5),fy-1+i*2.6f,.8f);
         // Alone she carries his shield on her back, and it is much too big.
@@ -191,12 +188,12 @@ static partial class Bestiary
         float gx,gy,angle;
         if(down)(gx,gy,angle)=(sx-14,-8,.05f);
         else if(dazed)(gx,gy,angle)=(sx-15,sy+25+s,1.85f);
-        else if(turns)(gx,gy,angle)=(sx+9,sy+13,-1.5f);
+        else if(turns)(gx,gy,angle)=(sx+10,sy+6,-1.5f);
         else if(h>0)(gx,gy,angle)=(sx+22+4*h,sy+3,.02f);
         else if(w>0)(gx,gy,angle)=(sx-16-5*w,sy+4-3*w,-.10f*w);
         else(gx,gy,angle)=(sx-15+Swing(p,1,.5f),sy-9+s*.5f+Swing(p,3,.5f),-1.05f+Swing(p,0,.035f));
         float ox=sx-9,oy=sy+3,mx=(ox+gx)/2-(h>0?0:turns?8:6),my=(oy+gy)/2+(h>0?3:6);
-        void Blade(){float ca=MathF.Cos(angle),sa=MathF.Sin(angle);c.Tube(Strap,gx-ca*6,gy-sa*6,1.4f,gx+ca*3,gy+sa*3,1.4f);if(turns)c.Plate("3a4660 7e92b0 bcd0e0 eef8ff ffffff",3,gx-.6f,gy-4,gx+1.6f,gy-4,gx+3.4f,gy-34,gx+4,gy-47,gx+1.4f,gy-34);else Saber(c,gx,gy,angle,47);
+        void Blade(){float ca=MathF.Cos(angle),sa=MathF.Sin(angle);c.Tube(Strap,gx-ca*6,gy-sa*6,1.4f,gx+ca*3,gy+sa*3,1.4f);if(turns)Narrow(c,gx,gy);else Saber(c,gx,gy,angle,47);
             c.Tube(Vow,gx-ca*6,gy-sa*6,1.2f,gx-ca*2-sa*-4.5f,gy-sa*2-ca*4.5f*-1,1.1f,gx+ca*4-sa*3,gy+sa*4+ca*3,1.4f,gx+ca*4+sa*3,gy+sa*4-ca*3,1.2f);}
         if(w>0)Blade();
         c.Tube(Bright,ox,oy,3.9f,mx,my,3.4f,gx,gy,2.8f);c.Ball(mx,my,3.5f,3.3f,Bright);c.Spike(Vow,mx-1,my+1,2.6f,4,2.4f,3);

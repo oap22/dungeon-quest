@@ -48,6 +48,11 @@ internal sealed partial class RiverPaint
         int old=pixels[v*width+u],red=old>>16&255,green=old>>8&255,blue=old&255;
         if(Math.Abs(red-green)<=13 && green-blue<8 || blue-green is >8 and <42 && blue<0x86)pixels[v*width+u]=c;
     }
+    /// <summary>Lay a piece of the same floor from another place over this one.</summary>
+    void Mend(int x,int y,int w,int h,int fromX,int fromY)
+    {
+        for(int b=0;b<h;b++)for(int a=0;a<w;a++)Rect(x+a,y+b,1,1,pixels[(fromY+b+top)*width+fromX+a+left]);
+    }
     /// <summary>Move one baked pixel a few tones.</summary>
     void Nudge(int x,int y,int d)
     {
@@ -427,6 +432,8 @@ internal sealed partial class RiverPaint
                 break;
             case "Marble Walk":
                 MarbleCourse(0x74717a,23);
+                // The marble covers a root of the shell, so its last tip goes too.
+                Mend(L+23,101,12,7,L+23,111);
                 foreach(int x in new[]{184,212,240,268,296})Pilaster(x,T+4,35,0x9a969c);
                 Panel(40,40,0x8c888e,4);Panel(438,40,0x8c888e,9);
                 Bramble(124,T+5,13);Bramble(354,T+5,12);Bramble(2,B-6,13);Bramble(488,B-6,12);
@@ -653,8 +660,19 @@ internal sealed partial class RiverPaint
         for(int i=0;i<3;i++){Disc(x,y-i*2,13-i*2,5,Ink);Disc(x,y-1-i*2,12-i*2,4,Shade(0xa68658,i*9-12));for(int a=-8;a<9;a+=4)Rect(x+a,y+2-i*2,1,1,0x6a5236);}
         Disc(x,y-6,4,1,Ink);
     }
+    // Two equal puddles of the shell lie above each other here. The planks go on over the upper one, and a small one is left behind the beam.
+    void OnePuddle()
+    {
+        for(int y=48;y<=59;y++)for(int x=L+4;x<L+54;x++){
+            Rect(x,y,1,1,pixels[(y+top)*width+x+100+left]);
+            int reach=11+(y/8*5+y/21*3)%4;
+            if(x<L+reach+5)Dim(x,y,x<L+reach?.36:.16);
+        }
+        Puddle(35,53,12);
+    }
     void ShipRoom(string room,HallStone s,bool calm)
     {
+        if(room=="Cargo Manifest")OnePuddle();
         Timbers(s);
         switch(room){
             case "Ghost Gangplank":
@@ -754,7 +772,7 @@ internal sealed partial class RiverPaint
     {
         int Old(int i,int middle,int reach)=>Math.Abs(i-middle)<44?0:(int)(3+3*Math.Sin(i*.061+seed)+2*Math.Sin(i*.17)+Math.Max(0,Math.Abs(i-middle)-reach)*.2);
         // 0 is the back wall, 1 the near wall, 2 the left wall and 3 the right wall.
-        const int Reach=30;
+        const int Reach=30,Plain=19;
         var banks=new int[4][];
         for(int wall=0;wall<4;wall++){
             bool flat=wall<2;
@@ -771,7 +789,16 @@ internal sealed partial class RiverPaint
             int Get(int i,int k){var (x,y)=Spot(i,k);return pixels[(y+top)*width+x+left];}
             for(int i=from;i<=to;i++){
                 int was=Old(i+shift,middle,reach)+2;
-                if(was>2)for(int k=0;k<was;k++){var (x,y)=Spot(i,k);Rect(x,y,1,1,Get(i,2*was-k));}
+                if(was>2)for(int k=0;k<was;k++){
+                    // The floor is mirrored outward. Where that would reach the inlay and its studs, the same course goes on from nearer the middle.
+                    int at=i,mirror=2*was;
+                    while(mirror-k>Plain && at+shift!=middle){
+                        at+=Math.Sign(middle-at-shift)*Math.Min(Math.Abs(middle-at-shift),flat?40:54);
+                        mirror=2*(Old(at+shift,middle,reach)+2);
+                        if(k>=mirror/2)mirror=2*k;
+                    }
+                    var (x,y)=Spot(i,k);Rect(x,y,1,1,Get(at,mirror-k));
+                }
                 for(int k=0;k<2;k++){var (x,y)=Spot(i,k);Dim(x,y,.4);}
             }
         }
