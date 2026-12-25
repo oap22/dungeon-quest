@@ -90,6 +90,7 @@ internal sealed partial class RiverPaint
     internal Image Landscape(Visit visit)
     {
         string area=visit.Progress.Area;
+        Sprigs.Clear();
         bool rock=area is "pass" or "ironhaven" or "mines" or "crucible",town=visit.Current.Settlement;
         bool paved=town || area is "grove" or "mines" or "thorncourt",mixed=area=="crossroads";
         dawn=visit.Progress.Blessed;
@@ -130,6 +131,7 @@ internal sealed partial class RiverPaint
         Landmarks(area);
         if(area is "pass" or "ironhaven" or "mines")PeaksMarks(area);
         if(visit.ClosedPass)Rockslide();
+        Settle();
         if(blight)Wash(400,230,610,420,0x4e204e,.12);
         return Bake();
     }
@@ -266,6 +268,13 @@ internal sealed partial class RiverPaint
             // A few glades keep the forest from becoming a wall.
             if(Noise(a,b,70)<-.62f && Edge(a,b)<-34){Glade(a,b);continue;}
             bool fir=Noise(a+300,b,58)>(deep?.35f:.12f);
+            // A tree stands whole or not at all. Close to the road the undergrowth takes its place.
+            while(h>=38 && !(fir?Fits(a,b,h+12,h/3):Fits(a,b,h,h/2+3)))h-=6;
+            if(h<38){
+                int low=7+Next(5);
+                if(Edge(a,b-low*2)<-1 && Edge(a-low,b)<-1 && Edge(a+low,b)<-1){if(Next(3)==0)Stand(b,()=>Fern(a,b,low+7));else Stand(b,()=>Bush(a,b,low));}
+                continue;
+            }
             Ground(a+h/5,b+2,h/3,h/9,.5);
             int far=(int)Math.Clamp((Edge(a,b)+46)*.28f,-17,0);
             Stand(b,()=>{if(fir)Fir(a,b,h+12,far);else Oak(a,b,h,far);});
@@ -287,6 +296,8 @@ internal sealed partial class RiverPaint
     void Verge(string area,Func<int,int,bool> stony)
     {
         var used=new List<(int X,int Y)>();
+        // Stones lie in groups: a large one, one or two small ones, then a gap.
+        var heaps=new Dictionary<(int,int),int>();
         for(int i=0;i<5200;i++){
             int x=Next(width),y=Next(height);
             float d=Edge(x,y);
@@ -297,7 +308,14 @@ internal sealed partial class RiverPaint
             if(used.Exists(p=>Math.Abs(p.X-x)<13 && Math.Abs(p.Y-y)<8))continue;
             used.Add((x,y));
             int pick=Next(10);
-            if(stone && pick<8 || pick==0)Stand(y,()=>Boulder(x,y,size+2));
+            if(stone && pick<8 || pick==0){
+                var heap=(x/46,y/30);
+                int laid=heaps.GetValueOrDefault(heap);
+                if(stone && (laid>2 || Lattice(x/46,y/30+90)<-.3f))continue;
+                heaps[heap]=laid+1;
+                int r=!stone?size+1:laid==0?9+size/3:4+size/4;
+                Stand(y,()=>Boulder(x,y,r));
+            }
             else if(pick<5)Stand(y,()=>Bush(x,y,size+1));
             else if(pick<8)Stand(y,()=>Fern(x,y,size+6));
             else if(area is "deepwood" or "mossroad" or "grove")Stand(y,()=>Mushrooms(x,y));

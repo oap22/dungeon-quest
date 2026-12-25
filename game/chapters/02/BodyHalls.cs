@@ -148,15 +148,11 @@ internal sealed partial class RiverPaint
             return;
         }
         // Soft dark ground, ridged like a palate. The miners laid boards over it.
-        for(int y=T;y<=B;y++)for(int x=L;x<=R;x++){
-            float ridge=MathF.Sin((y+5*Noise(x,y,37))*.42f);
-            int c=Shade(Meat(x+90,y+400,s.Floor,false),ridge>.75f?8:ridge<-.8f?-9:0);
-            Pix(x,y,c);
-        }
-        for(int i=0;i<9;i++)Vein(L+20+Next(R-L-40),T+20+Next(B-T-40),Next(60)*.1,20+Next(16),Shade(s.Floor,20));
+        Palate(s.Floor);
+        for(int i=0;i<5;i++)Vein(L+20+Next(R-L-40),T+20+Next(B-T-40),Next(60)*.1,20+Next(16),Shade(s.Floor,15));
         void Boards(int x,int y,int w,int h,bool across)
         {
-            Dusk(x+3,y+3,w,h,.35);
+            Dusk(x+3,y+4,w+1,h+1,.45);
             for(int i=0;i<(across?w:h);i+=9){
                 int off=Next(5)-2,c=Shade(0x5b4440,Next(15)-7);
                 if(across){Rect(x+i-1,y+off-1,10,h+2,Ink);Rect(x+i,y+off,8,h,c);Rect(x+i,y+off,1,h,Shade(c,20));Rect(x+i+3,y+off+4,2,2,Shade(c,-30));Rect(x+i+3,y+off+h-6,2,2,Shade(c,-30));}

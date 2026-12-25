@@ -52,6 +52,10 @@ public partial class Room
         float gone=Math.Clamp(clock-lastLife,0,.05f);
         lastLife=clock;
         bool dawn=visit.Progress.Blessed,free=dawn || visit.Progress.Taken.Contains("grove:Relic of Growth");
+        WealdWind(area);
+        if(area=="crossroads")BridgeWater();
+        if(area=="elderhollow")ChimneySmoke(154,24);
+        if(area=="ironhaven")foreach(var (x,y) in new[]{(572,31),(622,52),(671,73)})ChimneySmoke(x,y);
         if(flockArea!=area){flockArea=area;Array.Clear(flown);}
         if(area=="mossroad")for(int i=0;i<(free?5:2);i++){
             float t=clock*.22f+i*1.7f;

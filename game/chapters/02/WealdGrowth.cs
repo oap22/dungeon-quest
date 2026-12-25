@@ -14,19 +14,38 @@ internal sealed partial class RiverPaint
             float t=i/(float)steps,hump=MathF.Sin(t*MathF.PI)*bend+MathF.Sin(t*9+x0)*thick*.35f;
             return((int)(x0+dx*t-dy/far*hump),(int)(y0+dy*t+dx/far*hump),Math.Max(1,(int)MathF.Round(thick*(1-t*.82f))));
         }
+        // Across the root, from the lit side at -1 to the dark side at 1.
+        (int X,int Y) Side(int i,float across)
+        {
+            var (x,y,r)=At(i);var a=At(Math.Max(0,i-3));var b=At(Math.Min(steps,i+3));
+            float u=b.Y-a.Y,v=a.X-b.X,n=MathF.Max(1,MathF.Sqrt(u*u+v*v));
+            if(u+v*1.2f<0){u=-u;v=-v;}
+            return(x+(int)MathF.Round(u/n*r*across),y+(int)MathF.Round(v/n*r*across));
+        }
         int c=RootBark;
-        for(int i=0;i<=steps;i++){var(x,y,r)=At(i);Dusk(x-r+2,y+r/2,r*2+3,r+2,.13);}
+        shade++;
+        for(int i=0;i<=steps;i++){var(x,y,r)=At(i);Shadow(x+2+r/4,y+2+r/3,r+1,r+1);}
         for(int i=0;i<=steps;i++){var(x,y,r)=At(i);Disc(x,y,r+1,r+1,Ink);}
+        for(int i=0;i<=steps;i++){var(x,y,r)=At(i);Disc(x,y,r,r,Shade(c,-40));}
         for(int i=0;i<=steps;i++){
-            var(x,y,r)=At(i);
-            Disc(x,y,r,r,Shade(c,-22));
-            Disc(x-1,y-1,Math.Max(1,r-1),Math.Max(1,r-1),Shade(c,i/5%3==0?-6:4));
+            var(_,_,r)=At(i);
+            if(r<2)continue;
+            var (x,y)=Side(i,-.2f);
+            Disc(x,y,Math.Max(1,r*3/4),Math.Max(1,r*3/4),Shade(c,-8));
         }
         for(int i=0;i<=steps;i++){
-            var(x,y,r)=At(i);
-            // The upper left side catches the light. Rings of bark break it up.
-            if(r>1 && i%9<7)Rect(x-r/2-1,y-r+1,Math.Max(1,r/2),1,Shade(c,34));
-            if(r>3 && i%11==0)Rect(x-r/2,y,r,1,Shade(c,-40));
+            var(_,_,r)=At(i);
+            if(r<4)continue;
+            var (x,y)=Side(i,-.42f);
+            Disc(x,y,Math.Max(1,r/3),Math.Max(1,r/3),Shade(c,12));
+        }
+        for(int i=0;i<=steps;i++){
+            var(_,_,r)=At(i);
+            // The strip of light breaks where the bark folds. Splits run along the root.
+            if(r>1 && i%23<16){var (x,y)=Side(i,-.7f);Rect(x,y,r>6?2:1,1,Shade(c,42));}
+            if(r>3 && (i+9)%31<22){var (x,y)=Side(i,.02f+.12f*MathF.Sin(i*.11f));Rect(x,y,1,1,Shade(c,-56));}
+            if(r>5 && i%27<15){var (x,y)=Side(i,.48f);Rect(x,y,1,1,Shade(c,-72));}
+            if(r>7 && (i+4)%37<13){var (x,y)=Side(i,-.4f);Rect(x,y,1,1,Shade(c,-28));}
         }
         for(int i=6;thorns && i<steps-4;i+=11){
             var(x,y,r)=At(i);
@@ -37,6 +56,37 @@ internal sealed partial class RiverPaint
             }
             int s=i%2==0?-1:1;
             Rect(x,y+s*(r+1)-1,2,3,Ink);Rect(x,y+s*(r+2)-1,1,2,0xb08a94);
+        }
+    }
+    /// <summary>Where a great root comes up: broken ground and a spread foot. Draw it before the root. Way points along the root.</summary>
+    void RootFoot(int x,int y,int thick,int wayX,int wayY,int ground,bool slabs)
+    {
+        // A torn hole, darkest under the root.
+        for(int j=-thick;j<=thick;j++)for(int i=-thick-7;i<=thick+7;i++){
+            float d=i*i/(float)((thick+6)*(thick+6))+j*j/(float)((thick-2)*(thick-2))+.3f*Lattice((x+i)/4,(y+j)/3);
+            if(d<1)Rect(x+i,y+j,1,1,d>.8f?Shade(ground,-52):Shade(0x2b2024,j<0?-20:0));
+        }
+        // Lifted pieces lean away from it.
+        for(int i=0;i<(slabs?7:10);i++){
+            double a=i*Math.Tau/(slabs?7:10)+.3;
+            if(Math.Cos(a)*wayX+Math.Sin(a)*wayY>.75)continue;
+            int u=x+(int)(Math.Cos(a)*(thick+5)),v=y+(int)(Math.Sin(a)*(thick-1)),w=slabs?7+i%3*2:4+i%3,h=slabs?4:3;
+            int t=slabs?Shade(ground,8):Shade(0x5a4638,i%3*7-6);
+            Dusk(u-w/2+2,v+1,w+1,h,.5);
+            Rect(u-w/2-1,v-h,w+2,h+2,Shade(t,-78));Rect(u-w/2,v-h+1,w,h,Shade(t,-22));Rect(u-w/2,v-h+1,w,h-2,t);Rect(u-w/2,v-h+1,w-1,1,Shade(t,30));
+        }
+        // Side roots hold the ground.
+        foreach(float turn in new[]{2.2f,-2.2f,2.9f,-1.3f}){
+            float co=MathF.Cos(turn),si=MathF.Sin(turn),u=wayX*co-wayY*si,v=wayX*si+wayY*co;
+            int length=thick+3+(turn>2.5f?3:0),px=x,py=y;
+            for(int k=1;k<=length;k++){
+                int a=x+(int)(u*k),b=y+(int)(v*k*.7f+k*k*.02f),w=Math.Max(1,(length-k)*(thick/2)/length);
+                Dusk(a+1,b+w,w+2,2,.2);Disc(a,b,w+1,w+1,Ink);
+            }
+            for(int k=1;k<=length;k++){
+                int a=x+(int)(u*k),b=y+(int)(v*k*.7f+k*k*.02f),w=Math.Max(1,(length-k)*(thick/2)/length);
+                Disc(a,b,w,w,Shade(RootBark,-26));Rect(a-w/2-1,b-w+1,Math.Max(1,w),1,Shade(RootBark,16));
+            }
         }
     }
     // Roots push out of the forest towards the road. There are more of them closer to the temple.
@@ -119,11 +169,17 @@ internal sealed partial class RiverPaint
         }
         if(relieved||dawn){Ivy(340,34,20);Ivy(470,34,24);return;}
         foreach(int d in new[]{-1,1}){
+            // Each root has a foot in the forest floor. The temple stands in their grip.
+            RootFoot(410+d*150,150,12,-d,-1,0x46624a,false);RootFoot(410+d*118,196,9,-d,-1,0x46624a,false);
+            RootFoot(410+d*190,214,8,-d,0,0x46624a,false);RootFoot(410+d*170,352,8,-d,0,0x46624a,false);
             GreatRoot(410+d*150,150,410+d*56,22,d*24,12);
             GreatRoot(410+d*118,196,410+d*62,96,d*-18,9);
             GreatRoot(410+d*96,12,410+d*30,33,d*7,7);
             GreatRoot(410+d*190,214,410+d*122,188,d*9,8);
             GreatRoot(410+d*170,352,410+d*104,346,d*-8,8);
+            // Earth has slid back over the great foot, and ferns have taken it.
+            for(int i=0;i<16;i++){int a=410+d*150+Next(34)-17,b=161+Next(6)-Math.Abs(a-410-d*150)/6;Disc(a,b,5,3,0x2c2a26);Disc(a,b-1,4,2,Shade(0x4a4034,Next(18)-9));Rect(a-2,b-3,3,1,0x6d6148);}
+            Fern(410+d*150-15,167,12);Fern(410+d*150+13,168,13);Mushrooms(410+d*150-1,169);
         }
         Wash(410,16,60,30,0x7ce0b8,.25);
     }

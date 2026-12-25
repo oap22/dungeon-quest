@@ -100,7 +100,7 @@ public partial class Room
         foreach(var thing in Visit.Oddments)if(thing.Area==area && !visit.Holds(thing.Name))
             stand((int)thing.At.Y,()=>Oddity(thing.Name,(int)thing.At.X-cx,(int)thing.At.Y-cy));
         FarStands(area,stand);
-        if(area=="ironhaven")stand(214,()=>LampHooks(748-cx,214-cy));
+        if(area=="ironhaven"){stand(214,()=>LampHooks(748-cx,214-cy));stand(180,()=>ForgeFire(500-cx,175-cy));}
         if(area!="mines")return;
         for(int i=0;i<4;i++){
             int y=44+i*44;
@@ -117,6 +117,23 @@ public partial class Room
             for(int i=0;i<3;i++){int a=x-8+i*8,b=y-34+i%2*3;Box(a,b-4,1,4,"241c22");Box(a-1,b,3,4,"ffce6a");}
             frame.Glow(x,y-22,34,26,Canvas.Ink("ff9a4a"),.22f+.22f*Beat());
         });
+    }
+    /// <summary>The open forge of Ironhaven. Its fire is as wide as three hearths.</summary>
+    void ForgeFire(int x,int y)
+    {
+        if(x<View.Left-60 || x>View.Right+60)return;
+        int step=(int)(clock*8);
+        Box(x-22,y-24,44,24,"241019");
+        for(int i=0;i<6;i++){
+            int beat=(step*3+i*5)%4,high=9+i*7%5+(i is 2 or 3?5:0)+beat switch{0=>0,1=>3,2=>5,_=>1},lean=beat switch{0=>-2,1=>0,2=>2,_=>1},middle=x-18+i*7;
+            for(int layer=0;layer<3;layer++){
+                int h=high*(layer==0?100:layer==1?70:38)/100,wide=5-layer*3/2;
+                for(int j=0;j<h;j++){float t=j/(float)h;int w=(int)MathF.Round(wide*(1-t*t)),a=Math.Clamp(middle+(int)(lean*t*t),x-21+w,x+21-w);if(w>0)Box(a-w,y-1-j,w*2,1,layer==0?"a8321e":layer==1?"ef6a2c":"ffc870");}
+            }
+        }
+        for(int i=0;i<9;i++)Box(x-21+i*5,y-3-(i+step)%2,4,3,(i*3+step)%4==0?"ff9a4a":"5a1f1c");
+        for(int i=0;i<4;i++){float t=(clock*.7f+i*.27f)%1;Box(x-15+i*9+(int)(3*MathF.Sin(clock*3+i*2)),y-14-(int)(t*20),1,t<.4f?2:1,t<.5f?"ffd27a":"d8693a");}
+        frame.Glow(x,y+2,52,30,Canvas.Ink("ff6423"),.06f+.06f*(step*7%4)/3f);
     }
     /// <summary>Thirteen hooks. Twelve of them have a name.</summary>
     void LampHooks(int x,int y)

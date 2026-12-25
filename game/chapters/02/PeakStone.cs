@@ -1,0 +1,178 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+
+// Cliffs and loose stones. Every stone has a lit top, a mid left face and a dark right face.
+internal sealed partial class RiverPaint
+{
+    // One block of a cliff step. Out tells how far it stands in front of its neighbours.
+    readonly record struct Crag(int X,int Wide,int Lip,int Out,int Tone,int Lean,int Left,int Right,int Slope,int Cut,bool Plain)
+    {
+        // The front edge leans, and one corner has broken away.
+        internal int Brow(int u)=>Lip+(2*u-Wide)*Slope/(2*Wide)+(Cut>0?Math.Max(0,u-Wide+Cut)*2/3:Math.Max(0,-Cut-u)*2/3);
+    }
+    // The steps lie at fixed heights on the map, so a bend in the road cannot tear them apart.
+    Crag[][] Crags(int steps)
+    {
+        var random=new Random(seed*7+31);
+        var all=new Crag[steps][];
+        for(int k=0;k<steps;k++){
+            var row=new List<Crag>();
+            int last=1,off=7,level=height+34-k*49-random.Next(13);
+            for(int x=-random.Next(50);x<width+40;){
+                int wide=random.Next(4) switch{0=>20+random.Next(10),3=>58+random.Next(18),_=>32+random.Next(20)},mid=x+wide/2;
+                int stand;do stand=random.Next(3);while(stand==last);
+                last=stand;
+                int next;do next=random.Next(23)-(random.Next(7)==0?9:0);while(Math.Abs(next-off)<5);
+                off=next;
+                // The whole hill rises and sinks a little. The blocks do the rest.
+                int lip=level-off-(int)(17*Noise(mid,40,150)),cut=random.Next(3)==0?0:(6+random.Next(9))*(random.Next(3)==0?-1:1);
+                row.Add(new(x,wide,lip,stand,random.Next(3)*5-5,random.Next(5)-2,wide*(16+random.Next(18))/100,wide*(20+random.Next(18))/100,random.Next(11)-5,Math.Abs(cut)>wide/3?0:cut,random.Next(3)==0));
+                x+=wide;
+            }
+            all[k]=row.ToArray();
+        }
+        return all;
+    }
+    void Cliffs(bool[] mask,string area)
+    {
+        bool inside(int x,int y)=>x>=0 && y>=0 && x<width && y<height && mask[y*width+x];
+        int c=dawn?0x857a80:blight?0x62566a:0x6c6170,steps=height/49+3;
+        var crags=Crags(steps);
+        var top=new bool[pixels.Length];
+        Parallel.For(0,width,x=>{
+            var lip=new int[steps];var foot=new int[steps];var at=new int[steps];
+            for(int k=0;k<steps;k++){
+                int i=Array.FindIndex(crags[k],b=>x<b.X+b.Wide);
+                var b=crags[k][i];
+                int u=x-b.X,chip=u<2 || u>=b.Wide-2?2:0;
+                // The front edge is broken in short straight pieces.
+                at[k]=i;lip[k]=b.Brow(u)+chip+(int)(Lattice(x/7,k*9+3)*1.6f);
+                foot[k]=k==0?height+99:lip[k-1]-9-(2-b.Out)*4+(int)(Lattice(x/5,k*9+5)*1.4f);
+                if(foot[k]<lip[k]+16)foot[k]=lip[k]+16;
+            }
+            int ground=-1;
+            for(int y=height-1;y>=0;y--){
+                if(!inside(x,y)){ground=-1;continue;}
+                if(ground<0)ground=y==height-1?height+60:y;
+                int k=0;while(k<steps-1 && y<foot[k+1])k++;
+                bool rim=!inside(x,y-1),brow=!inside(x,Math.Max(0,y-7)) && y>8;
+                // A step that would lie almost on the road belongs to the wall above it.
+                bool ledge=y<lip[k] && ground-lip[k]>17;
+                if(y<lip[k] && !ledge && k<steps-1)k++;
+                var b=crags[k][at[k]];
+                int u=x-b.X,down=Math.Max(0,y-lip[k]),deep=Math.Clamp((int)((-Edge(b.X+b.Wide/2,Math.Clamp(b.Lip,0,height-1))-34)*.11f),0,20);
+                int tone;
+                if(ledge || brow){
+                    int far=foot[Math.Min(k+1,steps-1)];
+                    tone=rim || y==lip[k]-1?47:y<far+3 && !brow?6:Lattice(x/6,y/3)>.55f?26:18;
+                    // The wall above throws its shade on the step.
+                    if(!brow && k<steps-1){var up=crags[k+1][at[k+1]];if(up.Out==0 && y<far+7 && x-up.X>up.Wide/3)tone=-6;}
+                    top[y*width+x]=tone>10;
+                }else{
+                    int jag=(int)(Lattice(k*5+at[k],down/9)*2.4f),left=b.Left+jag+down*b.Lean/11,right=b.Wide-b.Right+jag+down*b.Lean/14;
+                    tone=u<left?13:u<right?-9:-32;
+                    // A few broad flakes, and faces that stay plain.
+                    if(!b.Plain && u>=left && u<right && Lattice((u-left)/11+at[k]*7,down/13+k*5)>.62f)tone+=8;
+                    var prev=at[k]>0?crags[k][at[k]-1]:b;
+                    if(prev.Out>b.Out && u<5+(prev.Out-b.Out)*2+down/12)tone=-44;
+                    if(u>=b.Wide-2)tone=-62;
+                    else if(u==0 && prev.Out<=b.Out)tone=34;
+                    if(y-lip[k]<2)tone-=16;
+                    // Dark foot, against the step below or the road.
+                    int stand=Math.Min(ground,foot[k])-y;
+                    if(stand<3)tone=Math.Min(tone,0)-30;else if(stand<8)tone-=9;
+                }
+                int far2=b.Tone-deep;
+                bool snow=tone>=18 && (ledge || brow) && area=="pass";
+                pixels[y*width+x]=snow?Shade(0xbccada,(tone>40?30:tone>22?6:-4)-deep/2-(blight?22:0)):Shade(Cliff(area,x,y,c),tone+far2);
+                solid[y*width+x]=true;
+            }
+        });
+        // Short cracks and one or two old strata per block. The plain ones rest the eye.
+        var random=new Random(seed*3+5);
+        for(int k=0;k<steps;k++)foreach(var b in crags[k]){
+            int tone=random.Next(3)-1;
+            for(int i=0;i<(b.Plain?1:3);i++){
+                int x=b.X+5+random.Next(Math.Max(1,b.Wide-14)),y=b.Lip+9+random.Next(16),length=7+random.Next(12);
+                bool flat=i==2;
+                for(int j=0;j<length;j++){
+                    if(inside(x,y) && inside(x,y+3) && !top[y*width+x] && y<height-1){
+                        int face=pixels[y*width+x];
+                        Rect(x,y,1,1,Shade(face,-30));
+                        if(flat?j%4!=3:j%3==0){int n=flat?y+1:y,m=flat?x:x+1;if(inside(m,n))Rect(m,n,1,1,Shade(face,13));}
+                    }
+                    if(flat){x++;if(j%5==4)y++;}else{y++;if(j%4==3)x+=tone;}
+                }
+            }
+        }
+        // Whatever stands up here stands on a step.
+        int Step(int x,int y,int half){
+            for(int j=0;j<46 && y+j<height;j++)if(inside(x,y+j) && top[(y+j)*width+x] && inside(x-half,y+j) && inside(x+half,y+j))return y+j+4;
+            return -1;
+        }
+        // Pines hold on in small groups.
+        for(int i=0;i<34;i++){
+            int x=20+Next(width-40),y=40+Next(height);
+            if(area=="mines" && y<250 || !inside(x,y) || !inside(x,y-20) || !inside(x-14,y) || !inside(x+14,y) || Edge(x,y-46)>-18 || Noise(x,y,60)<-.1f)continue;
+            for(int j=0;j<3;j++){
+                int a=x+j*13-13,h=30+Next(26),b=Step(a,y+j%2*7-12,3);
+                if(b>0 && Fits(a,b,h,h/3))Stand(b,()=>Fir(a,b,h,-8));
+            }
+        }
+        // Ore, dead scrub and loose blocks sit on the ledges.
+        for(int i=0;i<210;i++){
+            int x=Next(width),y=Next(height);
+            if(!inside(x,y) || !inside(x+9,y) || !inside(x-9,y-16) || !inside(x,y-18))continue;
+            if(i%3==0){int r=4+Next(6),b=Step(x,y-8,r);if(b>0)Stand(b,()=>Boulder(x,b,r));}
+            else if(i%3==1 && relieved){int r=5+Next(3),b=Step(x,y-8,r);if(b>0)Stand(b,()=>Bush(x,b,r));}
+            else if(i%7==0){int ore=blight?0xb16298:0xc88452;for(int j=0;j<5;j++){int a=x+Next(12)-6,b=y-Next(10);Rect(a,b,3,2,Shade(ore,-40));Rect(a,b,2,1,Shade(ore,28));}}
+        }
+    }
+
+    /// <summary>A broken stone with a flat top. The top is seen from above.</summary>
+    void Stone(int x,int y,int half,int tall,int deep,int lean,int c)
+    {
+        // Contact and a short shade towards the lower right.
+        for(int j=-1;j<=2;j++)Dusk(x-half+2+j,y+j,half*2+4-Math.Abs(j)*2,1,.5);
+        int line=Shade(c,-84),ridge=half*(lean<0?-1:1)/4;
+        for(int j=0;j<tall+deep;j++){
+            bool crown=j>=tall;
+            int bite=j==0?1:0,west=half-bite-(crown?(j-tall)*3/4+1:j*2/Math.Max(3,tall)),east=half-bite-(crown?(j-tall)/2+2:j/Math.Max(2,tall/2));
+            int a=x+lean*j/(tall+deep),b=y-j;
+            if(crown && j==tall+deep-1){west-=2;east-=2;}
+            if(west+east<2)continue;
+            Rect(a-west-1,b,west+east+3,1,line);
+            if(crown){Rect(a-west,b,west+east+1,1,Shade(c,26));Rect(a-west,b,(west+east)/2-(j-tall),1,Shade(c,40));if(j==tall)Rect(a-west,b,west+east+1,1,Shade(c,50));continue;}
+            int split=Math.Clamp(a+ridge+(j/3)%2,a-west+2,a+east-1);
+            Rect(a-west,b,split-a+west,1,Shade(c,j<2?-14:6));
+            Rect(split,b,a+east-split+1,1,Shade(c,j<2?-46:-30));
+        }
+        if(half>5)Rect(x-half+lean/2+3,y-tall-deep,Math.Max(1,half*2-6),1,line);
+    }
+    void Boulder(int x,int y,int r)
+    {
+        int c=Shade(dawn?0x8a8080:0x756b78,Next(17)-9),kind=((x*7+y*13)%5+5)%5,lean=Next(3)-1;
+        // Shrink rather than hang over the road.
+        while(r>3 && (Edge(x-r-1,y)>1 || Edge(x+r+1,y)>1 || Edge(x,y-r)>1))r--;
+        int tall=Math.Max(3,r*4/5),deep=Math.Max(2,r/2);
+        switch(kind){
+            case 0:Stone(x,y,r+2,Math.Max(3,r/2),deep+1,lean,c);break;
+            case 1:Stone(x+r/3,y,Math.Max(3,r-2),tall+r/2,deep,-2,c);break;
+            case 2:
+                Stone(x+r*2/3,y-2,Math.Max(3,r*2/3),tall,deep,1,Shade(c,-7));
+                Stone(x-r/3,y,Math.Max(3,r*2/3),Math.Max(3,r/2),deep,-1,c);
+                break;
+            default:Stone(x,y,r,tall,deep,lean*2,c);break;
+        }
+        if(r>5){
+            // One crack from the edge down.
+            int a=x-r/3+Next(3),b=y-(kind==0?r/2:tall)+1;
+            for(int j=0;j<r/2+1 && b+j<y-1;j++){Rect(a,b+j,1,1,Shade(c,-52));if(j%2==1)a++;}
+        }
+        if(r>7 && Next(2)==0){int b=y-(kind==0?r/2:kind==1?tall+r/2:tall)-deep+1;Rect(x-r/2,b,r/2+2,2,Leaf(false));Rect(x-r/2,b,r/3,1,Shade(Leaf(false),32));}
+        for(int i=0;i<3;i++){int a=x-r-1+Next(r*2+6),b=y+1+Next(2);if(Edge(a,b)>3)continue;Rect(a,b,3,2,Shade(c,-60));Rect(a,b-1,2,2,Shade(c,8));}
+    }
+    /// <summary>True when a whole tree keeps off the road.</summary>
+    bool Fits(int x,int y,int h,int wide)=>Edge(x,y-h)<0 && Edge(x-wide,y-h/2)<0 && Edge(x+wide,y-h/2)<0 && Edge(x-wide*3/4,y-h*4/5)<0 && Edge(x+wide*3/4,y-h*4/5)<0 && Edge(x-wide,y-h/5)<0 && Edge(x+wide,y-h/5)<0;
+}
