@@ -45,16 +45,17 @@ internal sealed class Shelf
     public void Start(bool eager)
     {
         if(Eager=eager)Warmth.Spread(spare.Enqueue);
-        for(int i=Math.Clamp(System.Environment.ProcessorCount-1,1,4);i>0;i--)Hire();
+        for(int i=Math.Clamp(System.Environment.ProcessorCount-1,1,4);i>0;i--)Hire(i==1);
     }
-    void Hire()
+    // One hand takes the spare work too. The others would only take the cores from the game.
+    void Hire(bool patient=false)
     {
         hands.RemoveAll(hand=>hand.IsCompleted);
         hands.Add(Task.Run(()=>{
             while(!closed)
                 try{
                     if(queue.TryDequeue(out var work))_=work.Value;
-                    else if(spare.TryDequeue(out var warm))warm();
+                    else if(patient && spare.TryDequeue(out var warm))warm();
                     else return;
                 }catch(Exception ex){GD.PrintErr(ex);}
         }));
