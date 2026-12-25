@@ -2,6 +2,7 @@
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -31,28 +32,55 @@ def stage(game, target, through=None):
     (target / "chapters/order.txt").write_text("".join(key + "\n" for key in selected))
 
 
-def compile_through(build, through, **options):
+def digest(folder):
+    """One number for the names and the contents of all files in a folder."""
+    total = hashlib.sha256()
+    for file in sorted(folder.rglob("*")):
+        if file.is_file():
+            data = file.read_bytes()
+            total.update(f"{file.relative_to(folder)}\0{len(data)}\0".encode() + data)
+    return total.hexdigest()
+
+
+def compile_through(build, through, *settings, packages=None, **options):
     """Build the selected chapters alone in an empty folder."""
     runtime = ROOT / "runtime"
-    stage(ROOT / "game", build / "game", through)
+    if not (build / "game").exists():
+        stage(ROOT / "game", build / "game", through)
     (build / "runtime").symlink_to(runtime.resolve())
     shutil.copy2(ROOT / "NuGet.Config", build)
     env = dict(os.environ, DOTNET_ROOT=str(runtime / "sdk"), DOTNET_CLI_HOME=str(build),
-               NUGET_PACKAGES=str(build / "packages"), DOTNET_NOLOGO="1",
+               NUGET_PACKAGES=str(packages or build / "packages"), DOTNET_NOLOGO="1",
                DOTNET_CLI_TELEMETRY_OPTOUT="1")
-    return subprocess.run([runtime / "sdk/dotnet", "build", "game"], cwd=build, env=env, **options)
+    return subprocess.run([runtime / "sdk/dotnet", "build", "game", *settings], cwd=build, env=env, **options)
 
 
 def check():
     """Compile every chapter cutoff at once. Core code must never need a later chapter."""
+    # The compiler prints the same for the same files, so a cutoff that passed stays passed until one of its files changes.
+    passed = ROOT / ".local/cutoffs"
+    passed.mkdir(parents=True, exist_ok=True)
+    tools = [Path(__file__), ROOT / "NuGet.Config", *sorted((ROOT / "runtime/sdk/sdk").glob("*/.version"))]
+    made_with = hashlib.sha256(b"".join(file.read_bytes() for file in tools)).hexdigest()
+    count = len((ROOT / "game/chapters/order.txt").read_text().splitlines())
+
     def errors(through):
         with tempfile.TemporaryDirectory() as tmp:
             build = Path(tmp).resolve()
-            done = compile_through(build, through, capture_output=True, text=True)
+            stage(ROOT / "game", build / "game", through)
+            note, state = passed / str(through), made_with + digest(build / "game")
+            if note.is_file() and note.read_text() == state:
+                return []
+            # Only errors count here, so skip what cannot make one: debug files, and the style analyzers except on the whole game.
+            settings = ["-p:DebugType=none", "-p:ProduceReferenceAssembly=false"]
+            if through < count:
+                settings.append("-p:RunAnalyzers=false")
+            done = compile_through(build, through, *settings, packages=ROOT / ".local/packages", capture_output=True, text=True)
             found = {line.strip().replace(str(build) + "/", "").split(" [")[0]
                      for line in done.stdout.splitlines() if ": error " in line}
+            if not found and not done.returncode:
+                note.write_text(state)
             return sorted(found) if found or not done.returncode else ["the build stopped"]
-    count = len((ROOT / "game/chapters/order.txt").read_text().splitlines())
     with ThreadPoolExecutor() as pool:
         results = list(pool.map(errors, range(1, count + 1)))
     for through, found in enumerate(results, 1):
