@@ -31,6 +31,7 @@ if(Environment.GetEnvironmentVariable("QUEST_FOES") is string foes){
     if(Environment.GetEnvironmentVariable("QUEST_PUBLISH") is {Length:>0} models)FoeSchool.Publish(foes,work,models);else FoeSchool.Train(foes,work);
     return;
 }
+if(Environment.GetEnvironmentVariable("QUEST_STORY") is {Length:>0} story){StorySchool.Publish(story);return;}
 if(Environment.GetEnvironmentVariable("QUEST_JOBS") is {Length:>0} jobs){FightJobs.Run(jobs);return;}
 if(Environment.GetEnvironmentVariable("QUEST_CLIMB") is {Length:>0} climbers){HollowClimb.Run(climbers);return;}
 if(Environment.GetEnvironmentVariable("QUEST_GATHER") is {Length:>0} pool){NetSchool.Pool(pool);return;}
