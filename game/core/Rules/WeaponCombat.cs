@@ -27,9 +27,21 @@ public static class WeaponCombat
         new("needle",1,.8f,58,.96f,.5f,0,"")
     };
     static readonly Dictionary<string, int> Places = new(Array.ConvertAll(Profiles, p => KeyValuePair.Create(p.Id, Array.IndexOf(Profiles, p))));
-    public static Profile For(string id)
+    // Every frame asks a few times, so the first place to look comes from the length and two letters of the name.
+    static int Guess(string id) => (id.Length * 5 + id[0] * 7 + id[^1]) & 127;
+    static readonly int[] Guesses = Guessed();
+    static int[] Guessed()
     {
-        return Profiles[id != null && Places.TryGetValue(id, out int at) ? at : 0];
+        var all = new int[128];
+        for (int i = 0; i < Profiles.Length; i++) all[Guess(Profiles[i].Id)] = i;
+        return all;
+    }
+    public static ref readonly Profile For(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return ref Profiles[0];
+        ref readonly var likely = ref Profiles[Guesses[Guess(id)]];
+        if (likely.Id == id) return ref likely;
+        return ref Profiles[Places.TryGetValue(id, out int at) ? at : 0];
     }
     /// <summary>One to five bars for damage, speed and reach on the Gear page. A bow reaches across the room.</summary>
     public static (int Damage, int Speed, int Reach) Rating(string id)

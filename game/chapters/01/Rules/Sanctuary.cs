@@ -46,7 +46,15 @@ internal sealed class Sanctuary:IBossFight
     internal Shade? Shadow {get;private set;}
 
     public int Part=>Broken>=4?3:Broken>=2?2:1;
-    int Broken=>Enumerable.Range(2,4).Count(i=>arms[i].Life<=0);
+    // Asked many times a frame, so it is a plain loop.
+    int Broken
+    {
+        get{
+            int gone=0;
+            for(int i=2;i<6;i++)if(arms[i].Life<=0)gone++;
+            return gone;
+        }
+    }
     internal bool Vulnerable=>Phase is Move.Stuck or Move.Caught or Move.Buried or Move.Hold;
     /// <summary>0 is shut, 1 is open by a crack, 2 is open by one finger.</summary>
     internal float Door {get;private set;}
@@ -337,7 +345,7 @@ internal sealed class Sanctuary:IBossFight
         }
         Place();
         Swings(hero,gear);
-        if(arms.All(a=>a.Life<=0)){Clear();Begin(Move.Bow,BowSeconds);return;}
+        if(Array.TrueForAll(arms,a=>a.Life<=0)){Clear();Begin(Move.Bow,BowSeconds);return;}
         // Poison can break a hand at any moment, so look at the life and not at the blow.
         if(Phase is not (Move.Break or Move.Crack or Move.Settle or Move.Hold) && arms[Fighter].Life<=0){
             Clear();
@@ -462,7 +470,7 @@ internal sealed class Sanctuary:IBossFight
             room.Landed(arm,hero,weapon,away,true);
             return;
         }
-        if(Glance>0 || arms.Any(a=>a.HitThisSwing))return;
+        if(Glance>0 || Array.Exists(arms,a=>a.HitThisSwing))return;
         // Everything else turns the blade.
         var side=Flank(hero.Feet);
         bool hand=!Vulnerable && height<12 && Phase is Move.Reach or Move.Sweep && Reaches(palm,PalmRadius);

@@ -14,6 +14,8 @@ public sealed partial class Visit
         internal bool Holds(Vector2 p,float margin=0)=>Reach(Scale(p,margin),Square)<1;
         internal Vector2 Push(Vector2 p)
         {
+            // Most points lie past one of the sides, and then they are off the oval too.
+            if(Math.Abs(p.X-At.X)>=Wide || Math.Abs(p.Y-At.Y)>=Deep)return p;
             var d=Scale(p);
             if(Square){
                 if(!Holds(p))return p;
@@ -26,6 +28,12 @@ public sealed partial class Visit
             if(far>=1)return p;
             d=far<.01f?Vector2.UnitY:d/far;
             return At+d*1.01f*new Vector2(Wide,Deep);
+        }
+        /// <summary>Both points lie well past the same side, so the line between them misses the footprint for sure. False says nothing.</summary>
+        internal bool Beside(Vector2 a,Vector2 b,float margin)
+        {
+            float wide=(Wide+margin)*1.01f,deep=(Deep+margin)*1.01f;
+            return a.X-At.X>wide && b.X-At.X>wide || At.X-a.X>wide && At.X-b.X>wide || a.Y-At.Y>deep && b.Y-At.Y>deep || At.Y-a.Y>deep && At.Y-b.Y>deep;
         }
         /// <summary>Whether the straight line from a to b misses the footprint.</summary>
         internal bool Misses(Vector2 a,Vector2 b,float margin=0)
@@ -54,23 +62,23 @@ public sealed partial class Visit
     /// <summary>What never changes about a hall. Every step on its floor asks for it.</summary>
     internal readonly record struct HallFacts(Hall Hall,float Built,bool Thorns,Vector2? Hoard,Fitting[] Fittings);
     HallFacts facts;
-    HallFacts Facts(Hall hall)
+    ref readonly HallFacts Facts(Hall hall)
     {
         if(!ReferenceEquals(facts.Hall,hall))
             facts=new(hall,Built(hall.Object),hall.Object=="Thorns",hoards.TryGetValue(Progress.Area,out var at)?at:null,Layouts.GetValueOrDefault(Progress.Area));
-        return facts;
+        return ref facts;
     }
     /// <summary>What stands in this hall now.</summary>
     internal IEnumerable<Fitting> Fittings
     {
         get {
-            if(Chamber==null || !Layouts.TryGetValue(Progress.Area,out var all))return bare;
+            if(Chamber is null || !Layouts.TryGetValue(Progress.Area,out var all))return bare;
             return all.Where(f=>f.Kind!="bramble" || !burnt.Contains(f) && !Has("Thorns"));
         }
     }
     internal int Burnt=>burnt.Count;
     /// <summary>Brambles across a passage that the lantern can reach from here.</summary>
-    internal Fitting BrambleNear=>Chamber==null || !Has("Ember Lantern")?null:
+    internal Fitting BrambleNear=>Chamber is null || !Has("Ember Lantern")?null:
         Fittings.FirstOrDefault(f=>f.Kind=="bramble" && f.Body.Holds(Feet,38));
     internal bool Burn(Fitting bramble)=>burnt.Add(bramble);
 
@@ -95,10 +103,30 @@ public sealed partial class Visit
         return solids;
     }
     readonly List<Solid> standingNow=new();
+    // The hall and the state of its things that the list was made for.
+    Hall standingIn;
+    int standingAs;
+    /// <summary>Fills standingNow. The things on a floor seldom change, so the list is made again only then.</summary>
+    void Stand()
+    {
+        if(Chamber is not {} hall){standingNow.Clear();standingIn=null;return;}
+        ref readonly var known=ref Facts(hall);
+        bool thorns=known.Thorns && !Has("Thorns");
+        bool plinth=!thorns && (Furnished || Available);
+        bool cut=known.Fittings!=null && Has("Thorns");
+        int now=(thorns?1:0)|(plinth?2:0)|(cut?4:0)|burnt.Count<<3;
+        if(now==standingAs && ReferenceEquals(hall,standingIn))return;
+        standingNow.Clear();
+        Stand(standingNow,false);
+        standingIn=hall;standingAs=now;clearFor=new(float.NaN);
+    }
+    // The solids that push: all of them but those that the feet are in.
+    readonly List<Solid> pushing=new();
+    Vector2 clearFor=new(float.NaN);
     void Stand(List<Solid> solids,bool later)
     {
         if(Chamber is not {} hall)return;
-        var known=Facts(hall);
+        ref readonly var known=ref Facts(hall);
         if(Brambles)solids.Add(new(new(Arena.Left,145),34,37));
         else if(Furnished || Available || later && hall.Object is not ("" or "Thorns"))
             solids.Add(new(new(240,126),Math.Max(23,known.Built),12));
@@ -120,23 +148,24 @@ public sealed partial class Visit
         p=FloorPoint(p);
         // A plinth can rise where the hero stands after a fight. Let them walk out.
         // This is asked for many points in every frame, so it uses one list again and again.
-        if(!floorHeld){
-            standingNow.Clear();
-            Stand(standingNow,false);
-        }
+        if(!floorHeld)Stand();
         if(standingNow.Count==0)return p;
         var feet=Hero.Feet;
-        foreach(var solid in standingNow)if(!solid.Holds(feet))p=FloorPoint(solid.Push(p));
+        if(feet!=clearFor){
+            pushing.Clear();
+            foreach(var solid in standingNow)if(!solid.Holds(feet))pushing.Add(solid);
+            clearFor=feet;
+        }
+        foreach(ref readonly var solid in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(pushing))p=FloorPoint(solid.Push(p));
         return p;
     }
     bool floorHeld;
     /// <summary>Until LetFloor, nothing on this floor changes, so Ground looks at its solids only once. For someone who asks about many points and does nothing else.</summary>
-    internal void HoldFloor(){standingNow.Clear();Stand(standingNow,false);floorHeld=true;}
+    internal void HoldFloor(){Stand();floorHeld=true;}
     internal void LetFloor()=>floorHeld=false;
     internal bool ClearWay(Vector2 a,Vector2 b)
     {
-        standingNow.Clear();
-        Stand(standingNow,false);
+        Stand();
         foreach(var solid in standingNow)if(!solid.Misses(a,b))return false;
         return true;
     }
@@ -144,8 +173,7 @@ public sealed partial class Visit
     internal Vector2 Steer(Vector2 from,Vector2 goal)
     {
         if(Chamber is {} hall && Facts(hall).Fittings!=null)return Maze().Way(from,goal) ?? Encounter.Unit(goal-from);
-        standingNow.Clear();
-        Stand(standingNow,false);
+        Stand();
         foreach(var solid in standingNow){
             if(solid.Misses(from,goal,1))continue;
             Vector2 a=solid.Scale(from,Berth),b=solid.Scale(goal,Berth);
@@ -174,7 +202,7 @@ public sealed partial class Visit
         // Someone who already touches a side may slide along it.
         bool Free(Vector2 a,Vector2 b,float margin)
         {
-            foreach(ref readonly var s in solids.AsSpan())if(!s.Misses(a,b,s.Holds(a,margin+.5f) || s.Holds(b,margin+.5f)?0:margin))return false;
+            foreach(ref readonly var s in solids.AsSpan())if(!s.Beside(a,b,margin) && !s.Misses(a,b,s.Holds(a,margin+.5f) || s.Holds(b,margin+.5f)?0:margin))return false;
             return true;
         }
         return maze=new Trail(new(Arena.Left,Arena.Top),new(Arena.Right,Arena.Bottom),p=>Array.Exists(solids,s=>s.Holds(p,3)),Free);

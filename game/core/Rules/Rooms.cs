@@ -22,7 +22,7 @@ public sealed partial class Visit
     bool led;
 
     /// <summary>No door opens while a foe in the room can still fight.</summary>
-    internal bool LockedIn=>Chamber!=null && Hero.Fight?.Cleared==false && !Challenge.Peaceful && !Challenge.Yields;
+    internal bool LockedIn=>Chamber is not null && Hero.Fight?.Cleared==false && !Challenge.Peaceful && !Challenge.Yields;
 
     /// <summary>Hearts and coins on the ground are lost with the traveller. A foe that returns can drop its coin again.</summary>
     void LoseDrops()

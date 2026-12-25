@@ -23,11 +23,12 @@ sealed class BossSpar
     /// <summary>How often it changes its usual side after a hit, because that side did not work.</summary>
     internal float Rethinks=0;
     float hearts;
-    readonly Dictionary<object,float> held=new(),left=new();
-    readonly HashSet<object> trusted=new();
     readonly Random random;
-    readonly Dictionary<object,(float Seen,bool Guard,bool Blind,float Side)> read=new();
-    readonly HashSet<object> met=new();
+    /// <summary>What it knows about one attack. Until is how long it stands still in it, and Left is when it last stood in its ground.</summary>
+    sealed class Note { internal float Seen,Side,Until=float.NaN,Left=float.NaN;internal bool Guard,Blind,Trusted,Met; }
+    readonly Dictionary<object,Note> read=new();
+    /// <summary>The notes of the threats of this frame, in the same order.</summary>
+    readonly List<Note> notes=new();
     readonly List<Threat> threats=new();
     readonly List<(Threat Threat,bool Guard,float Side)> seen=new();
     float clock,swingAt,leapt;
@@ -83,32 +84,35 @@ sealed class BossSpar
         }
         // One list of the threats for the whole frame. Nothing here changes the fight before the step.
         threats.Clear();fight.Threats(threats);
-        seen.Clear();
-        foreach(ref readonly var threat in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(threats)){
+        seen.Clear();notes.Clear();
+        var marked=System.Runtime.InteropServices.CollectionsMarshal.AsSpan(threats);
+        foreach(ref readonly var threat in marked){
             if(!read.TryGetValue(threat.Key,out var note))
-                read[threat.Key]=note=(clock+React+(random.NextDouble()<Greed*.4f && fight.Target!=null?.45f:0),random.NextDouble()<Shield,random.NextDouble()<Slip,random.NextDouble()<Habit?Side:-Side);
-            if(threat.Covers(feet))left[threat.Key]=clock;
-            else if(left.TryGetValue(threat.Key,out float since) && clock-since>Back && !Around(threat,feet))trusted.Add(threat.Key);
-            if(clock>=note.Seen && !note.Blind && !trusted.Contains(threat.Key))seen.Add((threat,note.Guard,note.Side));
+                read[threat.Key]=note=new(){Seen=clock+React+(random.NextDouble()<Greed*.4f && fight.Target!=null?.45f:0),Guard=random.NextDouble()<Shield,Blind=random.NextDouble()<Slip,Side=random.NextDouble()<Habit?Side:-Side};
+            notes.Add(note);
+            if(threat.Covers(feet))note.Left=clock;
+            else if(!note.Trusted && clock-note.Left>Back && !Around(threat,feet))note.Trusted=true;
+            if(clock>=note.Seen && !note.Blind && !note.Trusted)seen.Add((threat,note.Guard,note.Side));
         }
         // Only the spot under its feet is safe. It waits as long as it can bear, never quite the same time, and then it walks on.
-        foreach(ref readonly var threat in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(threats))if(threat.In<=0 && !threat.Covers(feet) && Around(threat,feet)){
-            if(!held.TryGetValue(threat.Key,out float until))held[threat.Key]=until=clock+Patience*(.85f+.3f*(float)random.NextDouble());
-            if(clock<until){v.Step(dt,default,false,aim:Vector2.UnitY);return;}
+        for(int i=0;i<marked.Length;i++)if(marked[i].In<=0 && !marked[i].Covers(feet) && Around(marked[i],feet)){
+            if(float.IsNaN(notes[i].Until))notes[i].Until=clock+Patience*(.85f+.3f*(float)random.NextDouble());
+            if(clock<notes[i].Until){v.Step(dt,default,false,aim:Vector2.UnitY);return;}
             var on=(fight.Target ?? fight.Post)-feet;
             v.Step(dt,on.Length()>1?Vector2.Normalize(on):Vector2.UnitX,false,aim:on);
             return;
         }
         // A reflex: one short dash the usual way, whatever the ground says.
-        if(Reflex>0)foreach(ref readonly var threat in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(threats))if(threat.In<Early && !Around(threat,feet) && !met.Contains(threat.Key) && Near(threat,feet)){
-            met.Add(threat.Key);
+        if(Reflex>0)for(int i=0;i<marked.Length;i++)if(marked[i].In<Early && !notes[i].Met && !Around(marked[i],feet) && Near(marked[i],feet)){
+            ref readonly var threat=ref marked[i];
+            notes[i].Met=true;
             if(random.NextDouble()>=Reflex)continue;
             bool wide=threat.Covers(feet+new Vector2(70,0)) || threat.Covers(feet-new Vector2(70,0));
             int usual=random.NextDouble()<Habit?1:-1;
             leap=wide?new(0,Down*usual):new(Side*usual,0);
             leapt=clock+Leap;
             // Then it has to look again, and that takes as long as the first look.
-            foreach(var key in read.Keys.ToArray())if(read[key].Seen<leapt+React)read[key]=read[key] with{Seen=leapt+React};
+            foreach(var note in read.Values)if(note.Seen<leapt+React)note.Seen=leapt+React;
         }
         if(clock<leapt){v.Step(dt,leap,false,aim:leap);return;}
         // The first blow that will fall here.

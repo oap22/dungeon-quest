@@ -15,7 +15,7 @@ internal static class HeroPad
     internal const int Moves=9;
     internal enum Deed { None,Attack,Guard,Special,Heal,Use }
     internal const int Deeds=6;
-    internal static Vector2 Way(int move)=>move==0?default:new(MathF.Cos((move-1)*MathF.PI/4),MathF.Sin((move-1)*MathF.PI/4));
+    internal static Vector2 Way(int move)=>move==0?default:StreetRun.Way(move-1);
     /// <summary>The nearest of the eight directions. The tiny steps with which a scripted player only turns count as none.</summary>
     internal static int Toward(Vector2 way)=>way.LengthSquared()<StreetRun.StickDeadZoneSquared?0:((int)MathF.Round(MathF.Atan2(way.Y,way.X)*4/MathF.PI)+8)%8+1;
 }
@@ -122,7 +122,7 @@ internal static class HeroSight
         float soonest=float.MaxValue;bool shield=false;
         foreach(var m in marks)if(m.In<soonest && m.Covers(feet)){soonest=m.In;shield=m.Shield;}
         void Put(Span<float> s,float value)=>s[at++]=value;
-        void Look(Span<float> s,int angle){float a=angle*MathF.PI/4;Put(s,MathF.Cos(a));Put(s,MathF.Sin(a));}
+        void Look(Span<float> s,int angle){var way=StreetRun.Way(angle);Put(s,way.X);Put(s,way.Y);}
         void Point(Span<float> s,Vector2? place)
         {
             if(place is not {} p){at+=4;return;}
@@ -153,8 +153,20 @@ internal static class HeroSight
         if(battle!=null){
             // The nearest first. A foe that cannot be marked with the guard button is hidden.
             int n=0;
-            foreach(var foe in battle.Foes.Where(battle.CanMark).OrderBy(f=>Vector2.DistanceSquared(f.Enemy,feet)).Take(Foes)){
-                var s=to.Slice(at+PerFoe*n++,PerFoe);
+            Span<(float Far,int Foe)> near=stackalloc (float,int)[Foes];
+            for(int i=0;i<battle.Foes.Length;i++){
+                if(!battle.CanMark(battle.Foes[i]))continue;
+                float far=Vector2.DistanceSquared(battle.Foes[i].Enemy,feet);
+                int place=n;
+                while(place>0 && far.CompareTo(near[place-1].Far)<0)place--;
+                if(place==Foes)continue;
+                if(n<Foes)n++;
+                near[place..(n-1)].CopyTo(near[(place+1)..]);
+                near[place]=(far,i);
+            }
+            for(int i=0;i<n;i++){
+                var foe=battle.Foes[near[i].Foe];
+                var s=to.Slice(at+PerFoe*i,PerFoe);
                 var d=foe.Enemy-feet;
                 s[0]=1;s[1]=Math.Clamp(d.X/240,-1,1);s[2]=Math.Clamp(d.Y/240,-1,1);s[3]=Math.Min(1,d.Length()/240);
                 s[4]=Math.Min(1,foe.Life/10);s[5]=d.Length()<=profile.Range?1:0;s[6]=foe.Flash>0?1:0;
@@ -162,13 +174,20 @@ internal static class HeroSight
         }
         at+=Foes*PerFoe;
         var blow=to.Slice(at,Cells);var wall=to.Slice(at+Cells,Cells);
-        for(int i=0;i<Cells;i++){
-            var p=feet+new Vector2(i%Side-Side/2,i/Side-Side/2)*Cell;
-            if(battle!=null && Vector2.DistanceSquared(battle.Constrain(p),p)>.25f){wall[i]=1;continue;}
-            float least=float.MaxValue;
-            foreach(var m in marks)if(m.In<least && m.Covers(p))least=m.In;
-            if(least<float.MaxValue)blow[i]=Soon(least);
+        // The first mark that covers a cell is the soonest.
+        for(int i=1;i<marks.Count;i++){
+            var m=marks[i];int j=i;
+            for(;j>0 && marks[j-1].In>m.In;j--)marks[j]=marks[j-1];
+            marks[j]=m;
         }
+        v.HoldFloor();
+        var soon=CollectionsMarshal.AsSpan(marks);
+        for(int y=0,i=0;y<Side;y++)for(int x=0;x<Side;x++,i++){
+            var p=feet+new Vector2(x-Side/2,y-Side/2)*Cell;
+            if(battle!=null && Vector2.DistanceSquared(battle.Constrain(p),p)>.25f){wall[i]=1;continue;}
+            foreach(ref readonly var m in soon)if(m.In<float.MaxValue && m.Covers(p)){blow[i]=Soon(m.In);break;}
+        }
+        v.LetFloor();
     }
 }
 
@@ -217,7 +236,7 @@ internal sealed class HeroFight
     }
     float Life()=>Game.Hero.Fight?.Foes.Sum(f=>f.Life) ?? 0;
     internal int Part=>Game.Boss?.Part ?? (Game.Deep is {} deep?Math.Clamp((int)deep.Now,1,3):Left>2/3f?1:Left>1/3f?2:3);
-    internal bool Prompt=>Game.Chamber!=null && Game.Challenge!=null && Game.RoomPrompt!="";
+    internal bool Prompt=>Game.Chamber is not null && Game.Challenge!=null && Game.RoomPrompt!="";
     internal bool Won=>Game.PracticeWon || Game.Hero.Hearts>0 && !Gone && (Game.Boss is {Alive:false} || Game.Challenge is Bout {Beaten:true});
     bool Gone=>Game.Hero.Fight==null || Game.Transitioning || (Game.Map,Game.Progress.Area)!=door;
     void Measure()

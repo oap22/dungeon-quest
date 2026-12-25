@@ -95,22 +95,32 @@ internal static class Footwork
             Vector2 best=default;float least=float.MaxValue;
             // How far each way was looked at, and whether something ends it: a wall, or another blow that comes first. Nothing was looked at yet while Wall is 0.
             Span<(float Wall,float Blow,bool Ends)> room=stackalloc (float,float,bool)[64];
+            Span<float> across=stackalloc float[64],down=stackalloc float[64],lean=stackalloc float[64],turn=stackalloc float[64],costs=stackalloc float[Vector<float>.Count];
             // A small safe place far away hides between sixteen directions.
             for(int fine=0;fine<2;fine++){
                 var fan=fine==0?sixteen:sixtyFour;
                 var seen=room[..fan.Length];
                 seen.Clear();
-                for(float far=8;far<=(fine==0?150:290) && far<least+70;far+=8)for(int i=0;i<fan.Length;i++){
-                    ref var one=ref seen[i];
-                    if(one.Ends)continue;
-                    var way=fan[i];
-                    var p=feet+way*far;
-                    float cost=far-way.X*side*far*.6f+Vector2.Distance(p,goal)*.05f-Vector2.Dot(way,pace)*20;
-                    if(cost>=least || Bad(ref land,p))continue;
-                    if(one.Wall==0)one=(2,6,!Starts(ref land,feet,way));
-                    for(;one.Wall<=far && !one.Ends;one.Wall+=3){var q=feet+way*one.Wall;one.Ends=!(Vector2.Distance(land.Ground(q),q)<=.5f);}
-                    if(lands)for(;one.Blow<=far && !one.Ends;one.Blow+=6)one.Ends=land.Lands(feet+way*one.Blow,one.Blow/StreetRun.Speed);
-                    if(!one.Ends){least=cost;best=way;}
+                for(int i=0;i<fan.Length;i++){across[i]=fan[i].X;down[i]=fan[i].Y;lean[i]=fan[i].X*side;turn[i]=Vector2.Dot(fan[i],pace)*20;}
+                for(float far=8;far<=(fine==0?150:290) && far<least+70;far+=8)for(int from=0;from<fan.Length;from+=Vector<float>.Count){
+                    // The cost of a few ways at once. Most of them cost too much already.
+                    var gapX=new Vector<float>(feet.X)+new Vector<float>(across[from..])*far-new Vector<float>(goal.X);
+                    var gapY=new Vector<float>(feet.Y)+new Vector<float>(down[from..])*far-new Vector<float>(goal.Y);
+                    var price=new Vector<float>(far)-new Vector<float>(lean[from..])*far*.6f+Vector.SquareRoot(gapX*gapX+gapY*gapY)*.05f-new Vector<float>(turn[from..]);
+                    if(Vector.GreaterThanOrEqualAll(price,new Vector<float>(least)))continue;
+                    price.CopyTo(costs);
+                    for(int lane=0;lane<Vector<float>.Count;lane++){
+                        int i=from+lane;
+                        ref var one=ref seen[i];
+                        float cost=costs[lane];
+                        if(one.Ends || cost>=least)continue;
+                        var way=fan[i];
+                        if(Bad(ref land,feet+way*far))continue;
+                        if(one.Wall==0)one=(2,6,!Starts(ref land,feet,way));
+                        for(;one.Wall<=far && !one.Ends;one.Wall+=3){var q=feet+way*one.Wall;one.Ends=!(Vector2.Distance(land.Ground(q),q)<=.5f);}
+                        if(lands)for(;one.Blow<=far && !one.Ends;one.Blow+=6)one.Ends=land.Lands(feet+way*one.Blow,one.Blow/StreetRun.Speed);
+                        if(!one.Ends){least=cost;best=way;}
+                    }
                 }
                 if(least<float.MaxValue)break;
             }
@@ -149,8 +159,7 @@ internal static class Footwork
     [ThreadStatic] static List<Threat> read;
     internal static Vector2 Pace(Visit v)
     {
-        float a=v.Hero.TravelDirection*MathF.PI/4;
-        return v.Hero.Moving?new(MathF.Cos(a),MathF.Sin(a)):default;
+        return v.Hero.Moving?StreetRun.Way(v.Hero.TravelDirection):default;
     }
     /// <summary>One frame of a careful player who reads every warning.</summary>
     internal static Pad Careful(Visit v,IBossFight fight)

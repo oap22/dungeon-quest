@@ -49,7 +49,7 @@ public sealed partial class Visit
     /// <summary>The name of what can be looked at from here. Nobody looks around in the middle of a fight.</summary>
     string SightNear()
     {
-        if(Map!=Place.Country || Chamber!=null && Hero.Fight?.Cleared==false)return "";
+        if(Map!=Place.Country || Chamber is not null && Hero.Fight?.Cleared==false)return "";
         return OddmentHere is {} thing?"Take the "+thing.Name:SightHere()?.Name??"";
     }
     bool SightStory(string who)
