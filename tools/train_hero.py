@@ -431,7 +431,7 @@ def main():
     a("--cores", type=int, default=0, help="0 uses all")
     a("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     a("--resume", action="store_true")
-    # Faster ways that do not learn the very same net for the same seed.
+    # Faster ways. All but --pin learn another net for the same seed.
     a("--ahead", action="store_true", help="fight the next stretch while the net learns. The net that fights is one round older")
     a("--halves", action="store_true", help="one half of the fights goes on while the card answers the other")
     a("--fused", action="store_true", help="the fused form of Adam, with other rounding")
