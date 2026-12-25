@@ -72,7 +72,9 @@ public partial class Room
             float q=Math.Clamp((age-Jerk-i*.0125f)/(Lands-.05f-Jerk),0,1),drop=q*q;
             // A hand that was deep in the room is flung up on its way back.
             float fling=end[i].Y<from.Y?MathF.Sin(q*MathF.PI)*(6+(from.Y-end[i].Y)*.25f):0;
-            pose[i]=new(from.X+(end[i].X-from.X)*(q+drop)/2,from.Y+(end[i].Y-from.Y)*(fling>0?q:drop)-fling,from.Z+(end[i].Z-from.Z)*q);
+            // An arm that held the door is long. Its forearm swings out over the elbow, so it falls at full length.
+            float swing=fall.Grip==Grip.Hold && i>2?(hand.Arm%2==0?-1:1)*MathF.Sin(q*MathF.PI)*(i==4?40:27):0;
+            pose[i]=new(from.X+(end[i].X-from.X)*(q+drop)/2+swing,from.Y+(end[i].Y-from.Y)*(fling>0?q:drop)-fling,from.Z+(end[i].Z-from.Z)*q);
         }
         float sink=age>Lands?MathF.Sin(Math.Min(1,(age-Lands)/.11f)*MathF.PI):0;
         pose[4].Y+=2*sink;pose[3].Y+=1.4f*sink;pose[2].Y+=.6f*sink;

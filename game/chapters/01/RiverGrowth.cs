@@ -75,6 +75,11 @@ public partial class Room
             if(y<top)continue;
             if(y>bottom+30)break;
             bool straw=kind=="straw";
+            if(kind=="rim"){
+                if(!sways.TryGetValue((kind,seed),out var rim))rim=sways[(kind,seed)]=new[]{FieldEdge(x)};
+                frame.BlendRect(rim[0],new(new(x,RimTop),rim[0].GetSize()),new(x-cx,RimTop-cy));
+                continue;
+            }
             if(kind is "tall" or "strawman" or "panel"){
                 // The place of the picture around the thing, and its size.
                 var (ox,oy,w,h)=kind=="tall"?(22,60,48,66):kind=="panel"?(24,30+TallOver,64,66):(40,66+TallHide,100,80);

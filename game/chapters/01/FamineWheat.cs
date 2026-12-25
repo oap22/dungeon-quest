@@ -10,7 +10,20 @@ public partial class Room
     /// <summary>One plant of the tall field. Edge counts the plants from the fence.</summary>
     readonly record struct TallPlant(int X,int Y,int Tall,int Lean,int Shade,int Seed,int Edge);
     static int TallEdge(int y)=>Bend(y)-126-Hash(y,84)%5;
-    static IEnumerable<TallPlant> TallRow(int y,int left)
+    // The first rows grow under the trees. They stay low, so the trunks behind them stand free of the ears.
+    const int FieldRim=2362,RimTop=2262,RimFoot=2322;
+    /// <summary>Whether the crown of a tree at the north edge shades this ear.</summary>
+    bool UnderCrown(int x,int y,int seed)
+    {
+        if(y>RimFoot+14)return false;
+        foreach(var tree in bankTrees){
+            if(tree.Y<RimTop || tree.X>Bend(tree.Y))continue;
+            float a=(x-tree.X-13)/42f,b=(y-tree.Y-6)/22f;
+            if(a*a+b*b<.78f+(seed&7)*.05f)return true;
+        }
+        return false;
+    }
+    IEnumerable<TallPlant> TallRow(int y,int left)
     {
         int edge=TallEdge(y),row=y/TallStep,n=0;
         for(int x=edge;x>left-20;x-=5+Hash(x&1023,y)%2){
@@ -18,12 +31,14 @@ public partial class Room
             float swell=Noise(x+y/2,y*2-x/3,58);
             // Some rows are lower, so the stems of the row behind it show as a dark line. The line breaks where the field swells.
             int tall=45+s%4+(int)(swell*7)-(row*5%7 is 0 or 3 && Noise(x,y*5,31)>.42f?5:0),lean=14+s/8%5;
+            if(y<FieldRim){int low=(FieldRim-y)/TallStep;tall-=low*3-s/32%4;lean-=low;}
             int shade=swell<.25f?2:swell<.42f?1:0;
             foreach(int v in strawmen){
                 // The coat shades the ears down and to the right of it. The edge of the patch is loose.
                 float a=(x+lean-(Bend(v)-151)-15)/17f,b=(y-tall-v-5)/9f;
                 if(a*a+b*b<.8f+(s&3)*.12f)shade=Math.Min(2,shade+1);
             }
+            if(UnderCrown(x+lean,y-tall+5,s))shade=Math.Min(2,shade+1);
             yield return new(x,y+s/4%4,tall,lean,shade,s,n++);
         }
     }
@@ -66,19 +81,34 @@ public partial class Room
     }
     void TallField(Canvas g,int left,int end)
     {
+        // The trees shade the ground before the plants stand on it. The ears take their own darker tone.
+        foreach(var tree in bankTrees)if(InRim(tree.X,tree.Y))TreeShade(g,tree.X,tree.Y,tree.Key);
         // Bare earth lies under the plants, so no grass shows between them.
         for(int y=TallFrom;y<end;y++)Dab(g,left,y,TallEdge(y/TallStep*TallStep)-4-left,1,"4c3526");
         for(int y=TallFrom;y<end;y+=TallStep){
             foreach(var p in TallRow(y,left))if(p.X<TallEdge(y)-TallStrip)TallEar(g,p);
             Grow(TallEdge(y),y,"tall",y,TallEdge(y),y);
         }
+        // The same ears once more, for the trunks that are drawn after the ground.
+        Grow(left,TallFrom-1,"rim",left,left,TallFrom);
         // What stands in the field is sorted behind the rows that cover its foot.
         foreach(int y in strawmen)Grow(Bend(y)-151,y+TallHide,"strawman",0,Bend(y)-151,y);
+        // Only the tall field reaches its fence. The short wheat upstream ends before it.
         for(int y=-RiverMargin+13;y<end;y+=FenceStep)
-            if(!FenceOpen(y) && !FenceOpen(y+FenceStep) && Bend(y+52)+13>Bend(y))Grow(Bend(y)-119,y+TallOver,"panel",y,Bend(y)-119,y+52);
+            if(y>=TallFrom && !FenceOpen(y) && !FenceOpen(y+FenceStep) && Bend(y+52)+13>Bend(y))Grow(Bend(y)-119,y+TallOver,"panel",y,Bend(y)-119,y+52);
     }
     // How far below its foot a thing is sorted, because the plants there are this much taller.
     const int TallHide=44,TallOver=60;
+    bool InRim(int x,int y)=>riverHungry && y>=RimTop && x<Bend(y);
+    void TreeShade(Canvas g,int x,int y,string key)=>g.Cast(art[key],new(0,0,64,63),new(x-32,y-63),63,.38f,.5f);
+    // The north edge of the field as it looks on the ground, down to where the last roots end.
+    Canvas FieldEdge(int left)
+    {
+        var g=new Canvas(Bend(TallFrom)-left,RimFoot-RimTop,-left,-RimTop);
+        for(int y=TallFrom;y<RimFoot+68;y+=TallStep)
+            foreach(var p in TallRow(y,left))if(p.X<TallEdge(y)-TallStrip)TallEar(g,p);
+        return g;
+    }
     Canvas[] TallPoses(string kind,int seed)
     {
         var poses=new Canvas[5];

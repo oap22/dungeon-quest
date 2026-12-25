@@ -89,8 +89,7 @@ public partial class Room
         Landing(g);
         Roadside(g,left,end);
         bankTrees.Sort((p,q)=>p.Y.CompareTo(q.Y));
-        foreach(var (x,y,key) in bankTrees)
-            g.Cast(art[key],new(0,0,64,63),new(x-32,y-63),63,.38f,.5f);
+        foreach(var (x,y,key) in bankTrees)if(!InRim(x,y))TreeShade(g,x,y,key);
         growing.Sort((p,q)=>p.Y.CompareTo(q.Y));
         return g;
     }
@@ -262,9 +261,12 @@ public partial class Room
         for(int a=-520;a<88;a++){
             var (top,bottom)=Stream(a);
             int x=Bend(top)+a,z=Bend(bottom)+a;
-            Dab(g,x,top-3,1,3,(a&3)==0?"9db04f":"5f8a3b");
-            Dab(g,x,top,1,4,"6a4c39");Dab(g,x,top+4,1,2,"3c2f33");
-            for(int j=0;j<9;j++)g.Tint(x,top+6+j,Canvas.Ink("12203a"),j<5?.5f:.28f);
+            // Before the corner the turf sinks and the bank thins out into the curve of the river bank.
+            int thin=a<69?0:Math.Min(3,(a-65)/5+(a%7==0?1:0)),deep=a<72?9:Math.Max(0,9-(a-69)/2-Hash(a/4,29)%3);
+            for(int j=0;j<thin;j++)Dab(g,x,top-3+j,1,1,"597f3b");
+            Dab(g,x,top-3+thin,1,3,(a&3)==0?"9db04f":"5f8a3b");
+            Dab(g,x,top+thin,1,4-thin,"6a4c39");if(a<84)Dab(g,x,top+4,1,a<76?2:1,"3c2f33");
+            for(int j=a<76?6:a<84?5:4;j<6+deep;j++)g.Tint(x,top+j,Canvas.Ink("12203a"),j<11-(9-deep)/2?.5f:.28f);
             Dab(g,z,bottom-1,1,1,"8fbcb0");Dab(g,z,bottom,1,2,"5a4438");Dab(g,z,bottom+2,1,2,(a&3)==1?"9db04f":"5f8a3b");
             if(a%11==0 && Math.Abs(a)>52){
                 int s=Hash(a,27);
@@ -468,9 +470,10 @@ public partial class Room
         if(riverbed==null || riverHungry!=visit.Starving){riverHungry=visit.Starving;riverbed=Riverbed();}
         frame.BlitRect(riverbed,new(cx+View.Left,cy+View.Top,View.Width,View.Height),Canvas.Window.Position);
         WaterLight();
+        // The wood on the land side ends north of the field, so its trunks stand behind the crops. The far wood stands before the reeds.
+        BankTrees(false);
         Swaying();
-        foreach(var tree in bankTrees)
-            if(tree.Y<=visit.Feet.Y && tree.Y>=cy+View.Top && tree.Y<cy+View.Bottom+80)Stamp(tree.Key,tree.X-32,tree.Y-75);
+        BankTrees(true);
         DrawRiverChest();
         // Tone the scenery only. Foes, warnings and the traveller keep full contrast.
         Evening();
@@ -479,13 +482,22 @@ public partial class Room
         foreach(var tree in bankTrees){
             if(tree.Y<=visit.Feet.Y || tree.Y>=cy+View.Bottom+80)continue;
             bool near=Math.Abs(visit.Feet.X-tree.X)<43 && tree.Y-visit.Feet.Y<80;
-            frame.BlendRect(Dusk(near?tree.Key+"6":tree.Key),new(0,0,64,80),new(tree.X-32-cx,tree.Y-75-cy));
+            // The ears before these trunks are drawn already. Only the crown can hide a traveller.
+            int tall=InRim(tree.X,tree.Y)?60:80;
+            frame.BlendRect(Dusk(near?tree.Key+"6":tree.Key),new(0,0,64,tall),new(tree.X-32-cx,tree.Y-75-cy));
         }
         Corners();
         Sprinkle(false);
         if(visit.AtFalls)Prompt(visit.Spray>0?"Cold spring water":"Catch the spray",Foot(249),visit.Spray<=0);
         DrawHealth();
         if(visit.BesideChest)Prompt("Open chest",Foot(249));
+    }
+    void BankTrees(bool far)
+    {
+        foreach(var tree in bankTrees){
+            bool rim=InRim(tree.X,tree.Y);
+            if(tree.X>Bend(tree.Y)==far && (rim || tree.Y<=visit.Feet.Y) && tree.Y>=cy+View.Top-5 && tree.Y<cy+View.Bottom+80)Stamp(tree.Key,tree.X-32,tree.Y-75);
+        }
     }
     // Crowns in front of the traveller take the evening tone before they are drawn.
     readonly System.Collections.Generic.Dictionary<string,Image> dusk=new();

@@ -165,6 +165,7 @@ partial class Mill
     void Cellar(Canvas img,int f)
     {
         int drain = route.Drain;
+        if(owner.AldrenFallen)PitGear(img,f);
         // Drop the upstream gate before exposing the wet causeway.
         for (int row=0;row<Math.Min(40,drain*2);row++)
         {
