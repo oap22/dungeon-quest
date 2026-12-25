@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
@@ -12,6 +15,8 @@ internal sealed class Shelf
     readonly ConcurrentDictionary<string,Image> ready=new();
     readonly ConcurrentDictionary<string,Lazy<bool>> due=new();
     readonly ConcurrentQueue<Lazy<bool>> queue=new();
+    // For hands that have nothing else to do.
+    readonly ConcurrentQueue<Action> spare=new();
     readonly List<Task> hands=new();
     volatile bool closed;
 
@@ -34,14 +39,81 @@ internal sealed class Shelf
         foreach(string key in keys)due[key]=work;
         queue.Enqueue(work);
     }
+    /// <summary>Somebody plays, so the hands may work ahead. A check or a sheet of pictures ends too soon to gain from it.</summary>
+    public bool Eager{get;private set;}
     /// <summary>Start on the promises. One core stays free for the game.</summary>
-    public void Start()
+    public void Start(bool eager)
     {
-        for(int i=Math.Clamp(System.Environment.ProcessorCount-1,1,4);i>0;i--)hands.Add(Task.Run(()=>{
-            while(!closed && queue.TryDequeue(out var work))
-                try{_=work.Value;}catch(Exception ex){GD.PrintErr(ex);}
+        if(Eager=eager)Warmth.Spread(spare.Enqueue);
+        for(int i=Math.Clamp(System.Environment.ProcessorCount-1,1,4);i>0;i--)Hire(i==1);
+    }
+    // One hand takes the spare work too. The others would only take the cores from the game.
+    void Hire(bool patient=false)
+    {
+        hands.RemoveAll(hand=>hand.IsCompleted);
+        hands.Add(Task.Run(()=>{
+            while(!closed)
+                try{
+                    if(queue.TryDequeue(out var work))_=work.Value;
+                    else if(patient && spare.TryDequeue(out var warm))warm();
+                    else return;
+                }catch(Exception ex){GD.PrintErr(ex);}
         }));
+    }
+    /// <summary>Do some work on another thread while the game goes on. Call it from the game's own thread.</summary>
+    /// <remarks>Name the pictures that it will put on the shelf.</remarks>
+    public void Soon(Action work,params string[] keys)
+    {
+        Later(work,keys);
+        // One hand is enough, so the other cores stay with the game.
+        if(hands.TrueForAll(hand=>hand.IsCompleted))Hire();
     }
     /// <summary>The engine must not close while a thread still talks to it.</summary>
     public void Close(){closed=true;Task.WaitAll(hands.ToArray());}
+}
+/// <summary>Compiles the game's own code before it is needed, so that the first picture of a place does not wait for it.</summary>
+static class Warmth
+{
+    /// <summary>Hand out the work in small parts, with the painters first.</summary>
+    internal static void Spread(Action<Action> later)
+    {
+        later(()=>RuntimeHelpers.RunClassConstructor(typeof(Outfit).TypeHandle));
+        later(()=>{
+            foreach(var type in typeof(Room).Assembly.GetTypes().OrderBy(Turn))
+                if(!type.ContainsGenericParameters && !type.IsSubclassOf(typeof(Delegate)))
+                    foreach(var part in type.GetMethods(all).Concat<MethodBase>(type.GetConstructors(all)).Where(Cold).Chunk(32))
+                        later(()=>{foreach(var method in part)RuntimeHelpers.PrepareMethod(method.MethodHandle);});
+        });
+    }
+    const BindingFlags all=BindingFlags.Instance|BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly;
+    // Code that is tuned from the start is tuned better after its class is ready, so it waits for its first call.
+    static bool Cold(MethodBase method)=>!method.IsAbstract && !method.ContainsGenericParameters && (method.MethodImplementationFlags&MethodImplAttributes.AggressiveOptimization)==0;
+    static int Turn(Type type)
+    {
+        while(type.DeclaringType!=null)type=type.DeclaringType;
+        return type==typeof(Canvas) || type==typeof(Outfit)?0:type==typeof(Room)?1:2;
+    }
+}
+/// <summary>One large picture that is painted from a few facts of the story. Another thread can paint it before somebody walks in.</summary>
+internal sealed class Early<TFacts,TMade>(Func<TFacts,TMade> paint) where TFacts:struct,IEquatable<TFacts>
+{
+    TFacts facts;
+    Lazy<TMade> made;
+    /// <summary>Paint it on another thread, unless this is the picture that is here already.</summary>
+    public void Promise(TFacts now,Shelf shelf)
+    {
+        if(made!=null && facts.Equals(now))return;
+        var work=Begin(now);
+        shelf.Soon(()=>_=work.Value);
+    }
+    /// <summary>The picture for these facts. Waits for the other thread, or paints it here if nobody started.</summary>
+    public TMade For(TFacts now)=>made!=null && facts.Equals(now)?made.Value:Begin(now).Value;
+    /// <summary>Somebody changed the picture by hand, so that it shows new facts.</summary>
+    public void Mend(TFacts now)=>facts=now;
+    public bool Shows(TFacts now)=>made is {IsValueCreated:true} && facts.Equals(now);
+    Lazy<TMade> Begin(TFacts now)
+    {
+        facts=now;
+        return made=new(()=>paint(now));
+    }
 }

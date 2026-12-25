@@ -62,7 +62,7 @@ public partial class Room
             "mari"=>("apothecary","03",214,115),_=>("bakery","05",202,133)
         };
         var key="shops/"+room+(visit.Progress.Blessed?"-dawn":"");
-        if(!art.ContainsKey(key))Load(key,ProjectSettings.GlobalizePath("res://chapters/01/art/"+key+".png"));
+        Stock(key);
         var plate=art[key];
         void Part(int left,int top,int width,int height,int toX,int toY)=>
             frame.BlitRect(plate,new Rect2I(left-View.Left,top-View.Top,width,height),new Vector2I(toX,toY));

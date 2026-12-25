@@ -49,6 +49,7 @@ public partial class Room
         }
         if(folk.Joined)Hands(folk);
     }
+    void Mark(V p,uint ink,float strength)=>frame.Tint((int)MathF.Round(p.X)-cx,(int)MathF.Round(p.Y)-cy,ink,Canvas.Weight(strength));
     void Mark(V p,Color ink,float strength)=>frame.Tint((int)MathF.Round(p.X)-cx,(int)MathF.Round(p.Y)-cy,ink,strength);
 
     // Wheat stands up in the ground that the scythe will cross. The gap at the feet stays clear.

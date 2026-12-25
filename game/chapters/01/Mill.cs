@@ -5,18 +5,29 @@ using System.Collections.Generic;
 partial class Mill
 {
     // The pictures never change, so every visit to the mill shares them.
-    static readonly System.Collections.Concurrent.ConcurrentDictionary<string,Image> art = new();
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string,Lazy<Image>> art = new();
     readonly MillRoute route;
     readonly Visit owner;
     readonly Action<int,int> drawHero;
-    Image Art(string file)
+    static Image Art(string file)=>(art.TryGetValue(file,out var known)?known:art.GetOrAdd(file,new Lazy<Image>(()=>Load(file)))).Value;
+    static Image Load(string file)
     {
-        if (art.TryGetValue(file,out var cached)) return cached;
         var root=file.StartsWith("mill/",StringComparison.Ordinal)?"res://chapters/01/art/":"res://art/";
         var img = Image.LoadFromFile(ProjectSettings.GlobalizePath(root + file + ".png"));
         if (img == null || img.IsEmpty()) throw new Exception(file);
         img.Convert(Image.Format.Rgba8);
-        return art[file] = img;
+        Canvas.Read(img);
+        return img;
+    }
+    static bool stocked;
+    /// <summary>Get the mill ready on another thread, because somebody comes near.</summary>
+    internal static void Stock(Shelf shelf,bool free)
+    {
+        approach.Promise(free,shelf);
+        if (stocked) return;
+        stocked=true;
+        foreach (string name in rooms) shelf.Soon(()=>Art("mill/"+name));
+        shelf.Soon(()=>{foreach (string name in new[]{"flour","shafts","push","deck","plate","weight","map"}) Art("mill/"+name);});
     }
 
     public Mill(Visit visit,Action<int,int> drawHero)
@@ -261,8 +272,7 @@ partial class Mill
         int f=route.Frame,px=route.X,py=route.Y;
         var room=Art("mill/"+rooms[route.Room+1]);
         if(route.Room==-1){
-            if(approach==null || approachFree!=owner.AldrenFallen)approach=Approach(approachFree=owner.AldrenFallen);
-            img.BlitRect(approach,Canvas.Window,Canvas.Window.Position);
+            img.BlitRect(approach.For(owner.AldrenFallen),Canvas.Window,Canvas.Window.Position);
             Outside(img,f);
         }else if(route.Room==0)img.BlitRect(WetEntry(room),Canvas.Window,Canvas.Window.Position);
         else img.BlitRect(room,new(Vector2I.Zero,room.GetSize()),Canvas.Window.Position);

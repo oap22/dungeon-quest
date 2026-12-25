@@ -36,15 +36,14 @@ public partial class Room
         Footing(g,x,foot,HouseWide,x+79);
         if(!lit)Bowl(g,x+79+16,foot+3);
     }
-    (bool Hungry,bool Garden,bool Whole) roadState;
-    Canvas road,roadFront;
+    readonly record struct Houses(bool Hungry,bool Garden,bool Whole);
+    Houses HousesNow=>new(visit.Starving,visit.HouseLost,visit.Restored);
+    Early<Houses,(Canvas Back,Canvas Front)> road;
     const int Woods=430,Village1=1104;
-    void PaintRoad()
+    (Canvas,Canvas) PaintRoad(Houses state)
     {
-        PlantArt();
         const int w=Visit.RoadWidth;
-        var g=road=new Canvas(w,360);
-        roadFront=new Canvas(w,360);
+        Canvas g=new(w,360),front=new(w,360);
         string[] green={"4d7638","597f3b","66903e","7d9f45"},floor={"22382c","2a4431","335238","3d5f3c"},earth={"8f7250","a28259","b19264","c1a275"};
         Spread(0,180,[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] (pair)=>{int y=pair*2;for(int x=-(Hash(y,2)&3);x<w;x+=4){
             float n=Noise(x,y*2,41)*.75f+Noise(x,y*3,10)*.25f+(Hash(x>>2,y)&7)*.016f-.05f;
@@ -67,7 +66,7 @@ public partial class Room
         }
         Puddle(g,612,244,24,6);Puddle(g,930,226,18,5);Puddle(g,1310,240,25,6);Puddle(g,266,250,16,4);
         // The back field. While it is empty, every row bends the same way: up the river.
-        int Lean(int s)=>roadState.Hungry?17+s%8:s%5-2;
+        int Lean(int s)=>state.Hungry?17+s%8:s%5-2;
         for(int y=52;y<=196;y+=6)for(int x=Woods+6+Hash(y,5)%9;x<w;x+=3+Hash(x,y)%2){
             if(x<Woods+60 && Hash(x,y+3)%60>x-Woods)continue;
             if(y>184 && (x is >722 and <756 || x>Village1-24))continue;
@@ -78,7 +77,7 @@ public partial class Room
         for(int x=Woods+30;x<Village1-20;x+=2)if(x is <720 or >758)for(int j=0;j<5;j++)g.Tint(x+j%2,197+j,Canvas.Bits("2a1c20"),Canvas.Weight(.45f-j*.08f));
         for(int y=334;y<424;y+=7)for(int x=Woods+40+Hash(y,6)%7;x<Village1-34;x+=3+Hash(x,y)%2){
             int s=Hash(x*3,y);
-            Stalk(roadFront,x,y+s%4,50+s%13,Lean(s),s,.1f);
+            Stalk(front,x,y+s%4,50+s%13,Lean(s),s,.1f);
         }
         // Forest on both sides of the road.
         void Plant(Canvas target,int x,int y,float shade)
@@ -94,10 +93,10 @@ public partial class Room
             Plant(g,x,y+Hash(x,y)%8,.62f-.25f*Math.Clamp(x/(float)Woods,0,1));
         }
         for(int y=348;y<430;y+=22)for(int x=Hash(y,9)%30;x<Woods+34;x+=33+Hash(x,y)%14)
-            Plant(roadFront,x,y+Hash(x,y)%8,.6f-.22f*Math.Clamp(x/(float)Woods,0,1));
-        Cottage(g,(int)Visit.NextDoor.X-79,203,false,!roadState.Hungry);
-        if(roadState.Garden)Garden(g,(int)Visit.BlueDoor.X-79,203);
-        else Cottage(g,(int)Visit.BlueDoor.X-79,203,true,roadState.Whole);
+            Plant(front,x,y+Hash(x,y)%8,.6f-.22f*Math.Clamp(x/(float)Woods,0,1));
+        Cottage(g,(int)Visit.NextDoor.X-79,203,false,!state.Hungry);
+        if(state.Garden)Garden(g,(int)Visit.BlueDoor.X-79,203);
+        else Cottage(g,(int)Visit.BlueDoor.X-79,203,true,state.Whole);
         Washing(g);
         // The board at the edge of the village.
         int sx=1074,sy=196,wide=Width("WILLOWBROOK")+14;
@@ -106,6 +105,7 @@ public partial class Room
         Dab(g,sx-wide/2,sy-41,wide,17,"2b1b20");Dab(g,sx-wide/2+1,sy-40,wide-2,15,"96694a");Dab(g,sx-wide/2+1,sy-40,wide-2,1,"d9a268");Dab(g,sx-wide/2+1,sy-27,wide-2,2,"6b4430");
         PrintOn(g,"WILLOWBROOK",sx-wide/2+7,sy-37,"dark");
         for(int i=0;i<9;i++)Tuft(g,sx-22+i*5,sy+2+i%3,Hash(i,3));
+        return (g,front);
     }
     const int LineFrom=1290,LineTo=1358;
     static int LineAt(int x){float t=(x-LineFrom)/(float)(LineTo-LineFrom);return 130+(int)(9*4*t*(1-t));}
@@ -127,9 +127,8 @@ public partial class Room
     }
     void DrawRoad()
     {
-        var state=(visit.Starving,visit.HouseLost,visit.Restored);
-        if(road==null || roadState!=state){roadState=state;PaintRoad();}
-        frame.BlitRect(road,new(cx+View.Left,cy+View.Top,View.Width,View.Height),Canvas.Window.Position);
+        var (back,front)=(road??=new(PaintRoad)).For(HousesNow);
+        frame.BlitRect(back,new(cx+View.Left,cy+View.Top,View.Width,View.Height),Canvas.Window.Position);
         // Water runs off the washing. Nobody takes it in.
         for(int i=0;i<9;i++){
             float t=(clock*.9f+i*.31f)%1;
@@ -143,7 +142,7 @@ public partial class Room
         if(behind)Hero();
         if(visit.Starving)RubbingFarmer((int)Visit.FieldEdge.X,(int)Visit.FieldEdge.Y);
         if(!behind)Hero();
-        frame.BlendRect(roadFront,new(cx+View.Left,cy+View.Top,View.Width,View.Height),Canvas.Window.Position);
+        frame.BlendRect(front,new(cx+View.Left,cy+View.Top,View.Width,View.Height),Canvas.Window.Position);
         LeaningWheat(front:true);
         EveningCorners();
         if(visit.Feet.X<Woods+90)frame.Corners(.5f*Math.Clamp((Woods+90-visit.Feet.X)/220f,0,1));

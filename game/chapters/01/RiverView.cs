@@ -45,14 +45,16 @@ public partial class Room
     }
 
     // The waterline, bridge boards and traveller all sample the same path in world space.
+    void TendRiver()
+    {
+        if(riverHungry==visit.Starving)return;
+        riverHungry=visit.Starving;
+        Array.Clear(riverBands);
+        PlantBanks();
+    }
     void ShowRiver()
     {
-        if(riverHungry!=visit.Starving){
-            PlantArt();
-            riverHungry=visit.Starving;
-            Array.Clear(riverBands);
-            PlantBanks();
-        }
+        TendRiver();
         int first=Math.Clamp((cy+View.Top+RiverMargin)/RiverBand,0,riverBands.Length-1),last=Math.Clamp((cy+View.Bottom-1+RiverMargin)/RiverBand,first,riverBands.Length-1);
         // The bands ahead and behind are painted before they come into view.
         for(int k=Math.Max(0,first-2);k<=Math.Min(riverBands.Length-1,last+2);k++)Begin(k);
