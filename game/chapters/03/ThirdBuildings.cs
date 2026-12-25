@@ -118,7 +118,7 @@ internal sealed partial class ThirdLandscape
     }
     void Pier(int x,int y,int w)
     {
-        Dim(x-4,y+2,w+9,14,.42f);
+        Dim(x-4,y+2,w+9,14,.42f);Stands(x-4,y,w+9,17);
         for(int i=0;i<w;i+=23){
             Beam(x+i,y,8,17);B(x+i,y+10,8,4,"33535a");
             for(int u=-5;u<14;u++)Lap(x+i+u,y+16,0,1,.6f);

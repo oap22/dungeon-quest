@@ -25,25 +25,13 @@ internal sealed partial class ThirdLandscape
                 Ribs(471,154,566,137,8,11,31,-5);break;
             case "caravan":
                 for(int i=1;i>=0;i--){
-                    int x=203+i*54,y=159-i*62;
-                    Ground(x,y+16,86,20,18);
-                    Timber(x,y-22,86,23);
-                    for(int j=0;j<38;j++){
-                        int w=Math.Min(46,19+j*2);
-                        B(x+42-w,y-60+j,2*w,1,j%11<2?"804333":j<21?"e0af74":"b4784d");
-                    }
-                    for(int j=0;j<2;j++){
-                        int a=x+16+54*j;
-                        E(a,y,16,16,Ink);E(a,y,13,13,Oak);
-                        for(int k=-1;k<=1;k++)L(a-10*k,y-10,a+10*k,y+10,Honey,2);
-                        E(a,y,4,4,Brass);
-                    }
+                    Wagon(203+i*54,159-i*62,i);
                 }
                 break;
             case "junction":
                 Ground(272,162,78,20,24);
                 for(int i=0;i<3;i++)Stone(272+i*6,151-i*9,75-i*12,10);
-                SevenWheel(309,94);break;
+                SevenWheel(309,94);Mound(502,205);break;
             case "shoals":
                 canvas.CastBlock(515,252,32,16,58,.42f);canvas.Contact(532,250,25,7);
                 for(int i=0;i<3;i++){
@@ -101,6 +89,80 @@ internal sealed partial class ThirdLandscape
                 }
                 break;
         }
+    }
+    // A covered wagon that has stood here for a long time. The cloth sags between four hoops.
+    void Wagon(int x,int y,int n)
+    {
+        const string outline="3a2028";
+        Ground(x,y+16,86,20,18);
+        // Under the body it is dark. The far wheels and the axle beam show there.
+        B(x+4,y-3,78,14,"2a1a26");
+        foreach(int a in new[]{25,79}){E(x+a,y+1,11,12,Ink);E(x+a,y+1,8,9,"3d2630");B(x+a-8,y+1,17,2,"2a1a26");}
+        // The body: a side of three boards between posts, lit on the left.
+        B(x-1,y-22,88,23,Ink);
+        for(int j=0;j<3;j++){
+            B(x,y-21+j*7,86,6,j==2?"6d3d35":"85503d");B(x,y-21+j*7,86,1,j==0?"c98a55":"a96c49");
+            for(int k=0;k<7;k++){int u=(int)(Mixed(k,j+n*3,93)%76);B(x+u,y-18+j*7+k%2*2,4+k%3*2,1,j==2?"57312f":"6d3d35");}
+        }
+        for(int j=1;j<22;j++)for(int u=62;u<86;u++)canvas.Tint(x+u,y-22+j,Canvas.Ink(Night),u>75?.34f:.2f);
+        foreach(int u in new[]{0,28,56,81}){B(x+u-1,y-23,7,25,Ink);B(x+u,y-22,5,23,u>70?"6d3d35":"85503d");B(x+u,y-22,1,23,u>70?"a96c49":"dc9f64");B(x+u+1,y-19,2,2,"efc07c");B(x+u+1,y-5,2,2,"b98050");}
+        Dim(x,y-21,86,3,.42f);
+        // The cover. Its height follows the hoops, and its lower edge hangs down between them.
+        for(int i=-4;i<=89;i++){
+            float across=(i+4)/93f,hoop=MathF.Abs(MathF.Sin((i+4)*MathF.PI/31f));
+            int bulge=(int)(3.4f*hoop),shoulder=across<.16f?(int)((.16f-across)*(.16f-across)*560):across>.84f?(int)((across-.84f)*(across-.84f)*560):0;
+            int top=y-59+shoulder+(3-bulge),low=y-24+(int)(3.4f*hoop);
+            bool rib=(i+4)%31<2;
+            for(int b=top;b<=low;b++){
+                float v=(b-top)/(float)(low-top);
+                // Light on the upper left, a middle, and a side that turns under.
+                float shine=.95f-v*1.05f-MathF.Max(0,across-.55f)*.9f+(hoop-.6f)*.2f;
+                if((i+4)%31 is >1 and <6)shine-=.22f;
+                if((i+4)%31>27)shine+=.12f;
+                // Slack folds run from each hoop to the low point of the edge.
+                int fold=((i+4)%31-15)*((i+4)%31-15)/14;
+                if(v>.45f && Math.Abs(b-(low-fold-2))<1)shine-=.3f;
+                string hue=shine>.74f?"f3cf90":shine>.42f?"e0af74":shine>.12f?"c08a58":shine>-.22f?"96603f":"74463a";
+                if(rib)hue=shine>.42f?"c08a58":"74463a";
+                B(x+i,b,1,1,b==top || b==low || i is -4 or 89?outline:b==top+1 && across<.7f?"ffe3ab":hue);
+            }
+        }
+        // The right end is drawn together with a cord, and it is dark inside.
+        E(x+82,y-37,6,13,outline);E(x+82,y-37,5,12,"74463a");E(x+83,y-36,4,9,"1a1220");
+        for(int k=0;k<7;k++){double a=k*Math.Tau/7;L(x+82+(int)(4*Math.Cos(a)),y-37+(int)(9*Math.Sin(a)),x+82+(int)(6*Math.Cos(a)),y-37+(int)(13*Math.Sin(a)),k is 4 or 5?"c08a58":"52302f");}
+        L(x+82,y-25,x+80,y-14,"e8cfa4");L(x+84,y-25,x+86,y-16,"b99a72");
+        if(n==0){
+            // An old patch, sewn on with big stitches.
+            B(x+16,y-48,10,9,"b07a52");B(x+16,y-48,10,1,"d9a56e");for(int k=0;k<4;k++){B(x+17+k*3,y-49,1,2,"74463a");B(x+17+k*3,y-40,1,2,"74463a");}
+        }
+        // A sack and a rope hang over the side board.
+        int load=n==0?38:12;
+        E(x+load+6,y-19,8,6,outline);E(x+load+6,y-19,7,5,"a97e56");E(x+load+4,y-21,4,2,"dbb380");B(x+load+4,y-26,5,4,outline);B(x+load+5,y-25,3,3,"c79a68");L(x+load+9,y-17,x+load+10,y-15,"7d5a42");
+        for(int k=0;k<17;k++){int b=y-22+(int)(11*MathF.Sin(k*MathF.PI/16));B(x+load+19+k,b,2,3,outline);B(x+load+19+k,b,2,2,k%3==0?"8f7350":"e2c48e");}
+        L(x+load+35,y-20,x+load+36,y-8,"cfae7c",2);
+        for(int j=0;j<2;j++)Wheel(x+16+54*j,y,j*3+n);
+        // Sand has blown against the wheels and lies along the lee.
+        foreach(int a in new[]{x+16,x+70}){
+            for(int i=-20;i<=22;i++){int h=(int)(5.6f*(1-i*i/470f)*(.8f+.4f*Drift(a+i,y,5,95)));if(h<1)continue;B(a+i,y+17-h,1,h,i<4?"c47748":"a4573a");B(a+i,y+17-h,1,1,i<8?"e9ac68":"c47748");}
+        }
+    }
+    // A wheel with a thick rim. Its spokes were set by hand.
+    void Wheel(int x,int y,int seed)
+    {
+        E(x+2,y+1,16,16,Ink);E(x,y,16,16,Ink);
+        E(x+1,y+1,15,15,"57312f");
+        for(int j=-15;j<=15;j++)for(int i=-15;i<=15;i++){
+            float r=MathF.Sqrt(i*i+j*j),facing=r<1?0:-(i*.62f+j*.78f)/r;
+            if(r>14.6f)continue;
+            string hue=r>13.4f?facing>.35f?"e9b271":facing>-.3f?"b06f48":"6d3d35":r>11?facing>.5f?"b06f48":facing>-.4f?"85503d":"6d3d35":r>9.8f?Ink:"2a1a26";
+            B(x+i,y+j,1,1,hue);
+        }
+        for(int k=0;k<8;k++){
+            double a=k*Math.PI/4+.12+((Mixed(k,seed,97)&7)-3.5)*.035;
+            int u=x+(int)Math.Round(10*Math.Cos(a)),v=y+(int)Math.Round(10*Math.Sin(a));
+            L(x+1,y+1,u+1,v+1,"52302f",2);L(x,y,u,v,k is 3 or 4 or 5 or 6?"e0a463":"b06f48",2);
+        }
+        E(x+1,y+1,5,5,Ink);E(x,y,4,4,"85503d");E(x-1,y-1,2,2,"efc07c");B(x-2,y-2,2,1,"ffe3ab");
     }
     // A dry stone wall that stops the gale. Its flag is drawn live.
     void Windbreak(int b)
@@ -160,6 +222,7 @@ internal sealed partial class ThirdLandscape
             Dim(a+5,foot,3,16,.3f);
             for(int u=-4;u<13;u++)Lap(a+u,foot+17,0,1,.58f);
         }
+        Stands(x-4,foot,30,17);
         Beam(x-7,foot-5,36,8);Dim(x-5,foot+3,32,3,.5f);
         int tall=foot-5-top;
         Blocks(x,top,22,tall,9,"1b3341","48626b","426277","95ac9e");
@@ -323,26 +386,26 @@ internal sealed partial class ThirdLandscape
         }
         for(int k=0;k<9;k++){int u=-58+k*14,low=Keel(u);B(x+u,low-4-k%3,3+k%4*2,2,"4d7a62");B(x+u+1,low-5-k%3,3,1,"6fa386");}
         for(int u=-52;u<53;u++)Lap(x+u,Keel(u)+1,0,1,.52f);
-        // Canvas hangs in soft folds, torn along the foot. It is painted in three poses.
+        // Canvas hangs in soft folds, torn along the foot. It is painted in five poses.
         var world=canvas;
-        var poses=new Canvas[3];
+        var poses=new Canvas[5];
         var tears=new int[77];
         for(int j=0;j<77;j++)tears[j]=44+rng.Next(8)-j%17;
-        for(int pose=0;pose<3;pose++){
+        for(int pose=0;pose<5;pose++){
             canvas=poses[pose]=new Canvas(90,64);
             for(int j=0;j<77;j++){
                 if(j%19<2)continue;
-                int h=tears[j]-(pose==1 && j%19>11?1:0),fold=(int)(2*Math.Sin(j*.31+pose*.55)+j*.045);
+                int h=tears[j]-(pose is 0 or 4 && j%19>11?1:0),fold=(int)(2*Math.Sin(j*.31+pose*.35)+j*.045);
                 string body=fold<0?"e6cb99":fold<2?"cda87a":fold<4?"a47a5a":"7c5350";
                 for(int b=0;b<h;b++){
                     // The foot of each strip swings, the head is tied.
-                    int push=(int)MathF.Round((pose-1)*b*b/1500f*(1+j/19%2*.6f));
+                    int push=(int)MathF.Round((pose-2)*b*b/1300f*(1+j/19%2*.6f));
                     string hue=b<3?"6b4644":b>=h-3?"8d6650":j%26 is >8 and <16 && b>=21+j%5 && b<25+j%5?"6b4644":body;
                     B(5+j+push,b,1,1,hue);
                 }
             }
         }
         canvas=world;
-        Moves.Cloth.Add((poses,new(x-43,y-99),3));
+        Moves.Cloth.Add((poses,new(x-43,y-99)));
     }
 }

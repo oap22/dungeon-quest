@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 public partial class FracturedLands : BeyondTheRiver
 {
@@ -99,14 +100,17 @@ internal sealed partial class ThirdLandscape
         int top=land.North!=""?-60:80,bottom=land.South!=""?H+60:440;
         parts.Add(new(left,216,right-left+1,89));parts.Add(new(362,top,97,bottom-top+1));
         Array.Fill(edge,9999);
-        foreach(var r in parts)for(int y=0,i=0;y<H;y++){
-            float v=Math.Max(0,Math.Max(r.Position.Y-y,y-r.End.Y+1));
-            for(int x=0;x<W;x++,i++){
-                float u=Math.Max(0,Math.Max(r.Position.X-x,x-r.End.X+1));
-                float d=u==0?v:v==0?u:MathF.Sqrt(u*u+v*v);
-                if(d<edge[i])edge[i]=d;
+        // The rows do not depend on each other, so all cores can help.
+        Parallel.For(0,H,y=>{
+            foreach(var r in parts){
+                float v=Math.Max(0,Math.Max(r.Position.Y-y,y-r.End.Y+1));
+                for(int x=0,i=y*W;x<W;x++,i++){
+                    float u=Math.Max(0,Math.Max(r.Position.X-x,x-r.End.X+1));
+                    float d=u==0?v:v==0?u:MathF.Sqrt(u*u+v*v);
+                    if(d<edge[i])edge[i]=d;
+                }
             }
-        }
+        });
     }
     float Edge(int x,int y)=>edge[Math.Clamp(y,0,H-1)*W+Math.Clamp(x,0,W-1)];
     int Level(int x,int y)=>level[Math.Clamp(y,0,H-1)*W+Math.Clamp(x,0,W-1)];
@@ -171,8 +175,7 @@ internal sealed partial class ThirdLandscape
         props.Sort((a,b)=>a.Y.CompareTo(b.Y));
         foreach(var prop in props)prop.Draw();
         if(shore!=null){
-            Moves.Foam.RemoveAll(p=>!Clear(shore,p.X,p.Y) || !Clear(shore,p.X+p.U,p.Y+p.V));
-            Glints.RemoveAll(p=>!Clear(shore,p.X,p.Y) || !Clear(shore,p.X+7,p.Y));
+            Mirror(shore);
         }
         Moves.Lamps.RemoveAll(p=>canvas.GetPixel(p.X,p.Y) is not {R:>.97f,G:>.8f});
         if(bare!=null)Built=(Image)canvas.Image.Duplicate();
@@ -189,35 +192,67 @@ internal sealed partial class ThirdLandscape
         float need=area switch{"saltroad"=>.50f,"shoals" or "undertow" or "graveyard"=>.80f,"junction"=>.66f,
             "whitewood" or "frostroad"=>.66f,"frostpass" or "tower" or "caverns"=>.49f,_=>.56f};
         bool built=area is not ("saltroad" or "frostpass" or "whitewood" or "watch" or "caverns" or "frostroad" or "glassdunes");
-        for(int y=0,i=0;y<H;y++)for(int x=0;x<W;x++,i++){
-            float d=Math.Min(edge[i],Edge(x,y+Drop+9));
+        int fall=Drop+9;
+        Parallel.For(0,H,y=>{for(int x=0,i=y*W,low=Math.Min(y+fall,H-1)*W;x<W;x++,i++){
+            float d=Math.Min(edge[i],edge[low+x]);
             if(built)d=Math.Min(d,20+Math.Max(Math.Abs(x-408)-262,y-176));
             if(d<20)continue;
             float v=broad[i]*.74f+mid[i]*.22f+Math.Min(0,(d-52)/75)+Math.Clamp((d-52)/260,0,.3f);
             if(!sea && y>330)v-=.07f;
             if(v>need)level[i]=(byte)(v>need+.21f?2:1);
-        }
+        }});
         // Round the outline until no sliver or narrow cleft is left.
-        for(int step=2;step>0;step--)for(int pass=0;pass<2;pass++){
-            var next=new byte[W*H];
-            for(int way=0;way<2;way++){
-                var from=way==0?level:next;
-                int lines=way==0?H:W,length=way==0?W:H,stride=way==0?1:W,jump=way==0?W:1;
-                var smooth=new byte[W*H];
-                for(int n=0;n<lines;n++){
-                    int sum=0,start=n*jump;
-                    for(int k=-7;k<length+7;k++){
-                        if(k+7<length && (way==0?from[start+(k+7)*stride]>=step:from[start+(k+7)*stride]>0))sum++;
-                        if(k-8>=0 && (way==0?from[start+(k-8)*stride]>=step:from[start+(k-8)*stride]>0))sum--;
-                        if(k>=0 && k<length && sum>(k<7 || k>length-8?4:7))smooth[start+k*stride]=1;
-                    }
-                }
-                next=smooth;
-            }
-            for(int i=0;i<level.Length;i++)if(next[i]>0)level[i]=Math.Max(level[i],(byte)step);else if(level[i]>=step)level[i]=(byte)(step-1);
-        }
+        for(int step=2;step>0;step--)for(int pass=0;pass<2;pass++)Round(step,7);
         rough=(byte[])level.Clone();
-        for(int step=2;step>0;step--){Widen(step);Sweep(step,true);Sweep(step,false);}
+        for(int step=2;step>0;step--){if(sea)Heal(step);Widen(step);Sweep(step,true);Sweep(step,false);Round(step,5);}
+    }
+    // Each pixel follows most of its neighbours in the row, and then in the column.
+    void Round(int step,int reach)
+    {
+        const int strips=10,strip=W/strips;
+        var row=new byte[W*H];
+        // Most strips hold no high ground. Those cost nothing.
+        var before=new bool[strips*H];
+        var after=new bool[strips*H];
+        Parallel.For(0,H,y=>{
+            var line=level.AsSpan(y*W,W);
+            int first=line.IndexOfAnyInRange((byte)step,byte.MaxValue);
+            if(first<0)return;
+            int last=Math.Min(W,line.LastIndexOfAnyInRange((byte)step,byte.MaxValue)+reach+1);
+            first=Math.Max(0,first-reach);
+            var to=row.AsSpan(y*W,W);
+            int sum=0;
+            for(int x=Math.Max(0,first-reach);x<Math.Min(W,first+reach);x++)if(line[x]>=step)sum++;
+            for(int x=first;x<last;x++){
+                if(x+reach<W && line[x+reach]>=step)sum++;
+                if(x>first && x>reach && line[x-reach-1]>=step)sum--;
+                if(sum>(x<reach || x>W-reach-1?reach/2+1:reach))to[x]=1;
+            }
+            for(int n=0;n<strips;n++){
+                before[y*strips+n]=line.Slice(n*strip,strip).IndexOfAnyInRange((byte)step,byte.MaxValue)>=0;
+                after[y*strips+n]=to.Slice(n*strip,strip).IndexOf((byte)1)>=0;
+            }
+        });
+        // The columns of a strip move down together, one row at a time.
+        Parallel.For(0,strips,n=>{
+            var sums=new int[strip];
+            int full=0;
+            void Count(int y,int sign)
+            {
+                if(y<0 || y>=H || !after[y*strips+n])return;
+                full+=sign;
+                var add=row.AsSpan(y*W+n*strip,strip);
+                for(int x=0;x<add.Length;x++)sums[x]+=sign*add[x];
+            }
+            for(int y=0;y<reach;y++)Count(y,1);
+            for(int y=0;y<H;y++){
+                Count(y+reach,1);Count(y-reach-1,-1);
+                if(full==0 && !before[y*strips+n])continue;
+                int least=y<reach || y>H-reach-1?reach/2+1:reach;
+                var to=level.AsSpan(y*W+n*strip,strip);
+                for(int x=0;x<to.Length;x++)if(sums[x]>least){if(to[x]<step)to[x]=(byte)step;}else if(to[x]>=step)to[x]=(byte)(step-1);
+            }
+        });
     }
     // The outline before the last cleaning. It keeps the shared random row, and so every tree, in its place.
     byte[] rough=new byte[W*H];
@@ -227,39 +262,67 @@ internal sealed partial class ThirdLandscape
         const int w=W/4,h=H/4,r=3;
         var high=new bool[w*h];
         for(int y=0;y<h;y++)for(int x=0;x<w;x++)high[y*w+x]=level[(y*4+2)*W+x*4+2]>=step;
-        bool[] Spread(bool[] from,int reach,bool grow)
-        {
-            var to=new bool[w*h];
-            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
-                bool hit=false;
-                for(int b=-reach;b<=reach && !hit;b++)for(int a=-reach;a<=reach && !hit;a++)
-                    hit=a*a+b*b<=reach*reach+1 && (uint)(x+a)<w && (uint)(y+b)<h && from[(y+b)*w+x+a]==grow;
-                to[y*w+x]=hit==grow;
+        var back=Spread(Spread(high,w,r,false),w,r+1,true);
+        for(int y=0,i=0;y<H;y++)for(int x=0;x<W;x++,i++)if(level[i]>=step && !back[Math.Min(y/4,h-1)*w+x/4])level[i]=(byte)(step-1);
+    }
+    // Move the outline of a small mask by a round brush. It grows the true part or the false part.
+    static bool[] Spread(bool[] from,int w,int reach,bool grow)
+    {
+        int h=from.Length/w;
+        var to=new bool[from.Length];
+        Array.Fill(to,!grow);
+        for(int b=-reach;b<=reach;b++){
+            int a=0;
+            while((a+1)*(a+1)+b*b<=reach*reach+1)a++;
+            a=Math.Min(a,reach);
+            for(int y=Math.Max(0,-b);y<Math.Min(h,h-b);y++){
+                // The last found pixel of this row covers its neighbours on both sides.
+                int covered=0,line=(y+b)*w;
+                for(int x=0;x<w;x++){
+                    if(from[line+x]!=grow)continue;
+                    int end=Math.Min(w,x+a+1);
+                    for(int u=Math.Max(covered,x-a);u<end;u++)to[y*w+u]=grow;
+                    covered=end;
+                }
             }
-            return to;
         }
-        var back=Spread(Spread(high,r,false),r+1,true);
-        for(int i=0;i<level.Length;i++)if(level[i]>=step && !back[Math.Min(i/W/4,h-1)*w+i%W/4])level[i]=(byte)(step-1);
+        return to;
     }
     // Take away small islands of high ground and fill small holes in it.
     void Sweep(int step,bool raised)
     {
-        var seen=new bool[W*H];
-        var pile=new int[W*H];
-        for(int n=0;n<level.Length;n++){
-            if(seen[n] || level[n]>=step!=raised)continue;
-            int count=1;
-            pile[0]=n;seen[n]=true;
-            for(int k=0;k<count;k++){
-                int i=pile[k],x=i%W;
-                void Go(int j){if(!seen[j] && level[j]>=step==raised){seen[j]=true;pile[count++]=j;}}
-                if(x>0)Go(i-1);
-                if(x<W-1)Go(i+1);
-                if(i>=W)Go(i-W);
-                if(i<W*(H-1))Go(i+W);
-            }
-            if(count<1900)for(int k=0;k<count;k++)level[pile[k]]=(byte)(raised?step-1:step);
+        // Every row is cut into runs. Runs that touch belong to one piece.
+        var runs=new List<(int From,int To)>();
+        var piece=new List<int>();
+        var size=new List<int>();
+        int Root(int n){while(piece[n]!=n)n=piece[n]=piece[piece[n]];return n;}
+        // How far it is to the next pixel that is high enough, or to the next one that is not.
+        int Next(int from,int to,bool high)
+        {
+            var span=level.AsSpan(from,to-from);
+            return high?span.IndexOfAnyInRange((byte)step,byte.MaxValue):span.IndexOfAnyInRange((byte)0,(byte)(step-1));
         }
+        int above=0,row=0;
+        for(int y=0;y<H;y++){
+            int end=(y+1)*W,first=runs.Count,look=above;
+            for(int i=y*W;i<end;i++){
+                int skip=Next(i,end,raised);
+                if(skip<0)break;
+                int from=i+skip,length=Next(from,end,!raised);
+                i=length<0?end:from+length;
+                int n=runs.Count;
+                runs.Add((from,i));piece.Add(n);size.Add(i-from);
+                while(look<row && runs[look].To+W<=from)look++;
+                for(int k=look;k<row && runs[k].From+W<i;k++){
+                    int a=Root(k),b=Root(n);
+                    if(a!=b){piece[b]=a;size[a]+=size[b];}
+                }
+            }
+            above=first;row=runs.Count;
+        }
+        int least=sea && step==2?700:1900;
+        for(int n=0;n<runs.Count;n++)if(size[Root(n)]<least)
+            Array.Fill(level,(byte)(raised?step-1:step),runs[n].From,runs[n].To-runs[n].From);
     }
     void Ground()
     {
@@ -272,6 +335,8 @@ internal sealed partial class ThirdLandscape
             float slope=(fold[k]-fold[i])*(sea?1.5f:2.1f)+(mid[k]-mid[i])*(sea?.3f:.55f);
             float tone=(sea?1.7f:2.05f)+(broad[i]-.5f)*(sea?1.5f:1.1f)+slope*(sea?1.5f:1.8f)+level[i]*.75f;
             if(sea && edge[i]<34+mid[i]*20)tone+=1-edge[i]/(34+mid[i]*20)+.4f;
+            // Grass on an island grows in patches of three tones.
+            if(sea && level[i]>0){float patch=Drift(x,y*2,34,29);tone=2.75f+(patch>.66f?.8f:patch<.36f?-.9f:0)+slope*.6f+(level[i]-1)*.4f;}
             canvas.SetPixel(x,y,sea && level[i]>0?turf[Math.Clamp((int)(tone-.4f),0,3)]:ink[Math.Clamp((int)(tone+.5f),0,4)]);
         }
         // Short marks follow the folds: ripples, wind lines, grass or swell.
@@ -289,123 +354,6 @@ internal sealed partial class ThirdLandscape
                 B(x,y,w,1,soil[4]);
                 if(n%3==0)B(x+2,y-1,w/2,1,soil[5]);
             }else B(x,y,w,1,soil[1]);
-        }
-    }
-    void Raise(int step)
-    {
-        var drop=new byte[W*H];
-        bool Stands(int x,int y){for(int k=-28;k<=28;k+=4)if(Level(x,y+k)>=step)return true;return false;}
-        // A front that runs almost straight up the picture shows its side, not its face.
-        float Faces(int x,int y)
-        {
-            int Off(int u){for(int k=0;k<17;k++){if(Level(u,y-k)>=step && Level(u,y-k+1)<step)return -k;if(Level(u,y+k)>=step && Level(u,y+k+1)<step)return k;}return 99;}
-            int a=Off(x-6),b=Off(x+6);
-            float steep=a==99 || b==99?Math.Min(Math.Abs(a),Math.Abs(b))/6f+.5f:Math.Max(Math.Abs(a-b)/12f,Math.Max(Math.Abs(a),Math.Abs(b))/9f);
-            return Math.Clamp(2.1f-steep*1.15f,0,1);
-        }
-        // How far a front goes on to one side, up to 24 columns.
-        int Reach(int x,int y,int way)
-        {
-            for(int n=1;n<24;n++){
-                int found=-99;
-                for(int k=0;k<4 && found<-9;k++){
-                    if(x+way*n is <0 or >=W)return 24;
-                    if(y+k<H && drop[(y+k)*W+x+way*n]>7)found=k;else if(y>=k && drop[(y-k)*W+x+way*n]>7)found=-k;
-                }
-                if(found<-9)return n;
-                y+=found;
-            }
-            return 24;
-        }
-        // A step throws its shadow down and to the right, then shows its front.
-        var night=Canvas.Ink(Night);
-        for(int y=0,i=0;y<H;y++)for(int x=0;x<W;x++,i++){
-            if(level[i]>=step)continue;
-            for(int k=2;k<=10;k+=2)if(Level(x-k,y-k/2-3)>=step){
-                canvas.Tint(x,y,night,k>6?(x+y)%2==0?.08f:.2f:.3f);break;
-            }
-        }
-        var ink=Array.ConvertAll(rock,Canvas.Ink);
-        var crease=Field(13,90);
-        for(int x=0;x<W;x++)for(int y=0;y<H-1;y++){
-            int i=y*W+x;
-            if(level[i]<step || level[i+W]>=step)continue;
-            // The front gets lower toward each end, so it curves into the ground.
-            int side=0;
-            while(side<26 && Stands(x-side,y) && Stands(x+side,y))side++;
-            float bend=side/26f;
-            int tall=(int)(Drop*(.72f+mid[i]*.5f)*Mathf.Sqrt(bend*(2-bend))*Faces(x,y));
-            drop[i]=(byte)tall;
-        }
-        for(int x=0;x<W;x++)for(int y=0;y<H-1;y++){
-            int i=y*W+x,tall=drop[i];
-            // A step lower than a boot, or narrower than a cart, is only a drift.
-            if(tall<8)continue;
-            if(Reach(x,y,-1)+Reach(x,y,1)<22){drop[i]=1;continue;}
-            if(sand && tall>13 && Mixed(x,y,23)%90==0)Moves.Crests.Add(new(x,y));
-            for(int j=1;j<=tall && y+j<H;j++){
-                int k=(y+j)*W+x;
-                float face=(crease[Math.Min(x+3,W-1)+(y+j)*W]-crease[k])*4.6f+(fine[k]-.5f)*.9f;
-                int layer=(j+(int)(mid[k]*9))%11;
-                int tone=face>.42f?3:face<-.62f?1:2;
-                if(layer==0)tone=Math.Max(0,tone-1);
-                if(layer==1 && tone==3)tone=4;
-                if(j>tall*3/4)tone=Math.Max(tone-1,0);
-                if(j==1)tone=1;
-                canvas.SetPixel(x,y+j,ink[tone]);
-            }
-            for(int j=1;j<5;j++)canvas.Tint(x,y+tall+j,night,sea?.2f:.5f-j*.08f);
-            if(sea)Lap(x,y+tall+(int)(fine[Math.Min(y+tall,H-1)*W+x]*3),0,1,dry?0:.5f);
-        }
-        string cap=sea?"87a077":sand?"e9ac68":cross?"8fa765":Snow;
-        for(int y=1,i=W;y<H-1;y++)for(int x=0;x<W;x++,i++){
-            if(!sand && rough[i]>=step && rough[i+W]<step)rng.Next(2);
-            if(level[i]<step)continue;
-            bool front=level[i+W]<step,back=level[i-W]<step || x>0 && level[i-1]<step;
-            if(front){
-                int lip=1+(int)(fine[i]*(sand?2:4)),tall=drop[i];
-                if(tall<8){
-                    // Blown snow, sand or turf runs out over the ground.
-                    int run=2+(int)(fine[i]*5);
-                    for(int j=-run/2;j<run;j++)if(j<run-2 || (x+y+j)%2==0)B(x,y+j,1,1,j<0?soil[4]:soil[3]);
-                }else B(x,y-lip+1,1,lip+(sand?0:(int)(Mixed(x,y,3)&1)),cap);
-            }else if(back && Drift(x,y,19,71)>.5f){
-                // The far rim shows only where it stands against darker ground.
-                var here=canvas.GetPixel(x,y+2);var there=canvas.GetPixel(x-2,y-2);
-                if(here.G>there.G+.02f)B(x,y,1,1,sea?"7d9868":Drift(x,y,19,71)>.62f?soil[5]:soil[4]);
-            }
-        }
-        Ends(step,drop);
-        if(sea && area=="saltroad")for(int n=0;n<900;n++){
-            int x=rng.Next(W),y=rng.Next(H);
-            if(Level(x,y)>=step && Level(x+4,y+3)>=step){
-                string blade=n%3==0?"98ad70":n%3==1?"405f4c":"2f4b45";
-                B(x,y-1,1,3,blade);B(x+2,y-2,1,4,blade);B(x+4,y,1,2,blade);
-            }
-        }
-    }
-    // Each end of a front dies into a drift, some rubble or a tuft.
-    void Ends(int step,byte[] drop)
-    {
-        var last=new Vector2I(-99,-99);
-        for(int x=2;x<W-3;x++)for(int y=2;y<H-4;y++){
-            int tall=drop[y*W+x];
-            if(tall is <8 or >13)continue;
-            // Follow the outline one step to each side.
-            bool stops=false;
-            foreach(int d in new[]{-1,1}){
-                int next=0;
-                for(int k=-3;k<=3;k++)if((uint)(y+k)<H)next=Math.Max(next,drop[(y+k)*W+x+d*2]);
-                stops|=next<8;
-            }
-            if(!stops || Math.Abs(last.X-x)+Math.Abs(last.Y-y)<16)continue;
-            last=new(x,y);
-            if(tall>0 && (sea || Edge(x,y+tall)<8))continue;
-            int b=y+tall,kind=(int)(Mixed(x,y,11)%3);
-            for(int k=0;k<3;k++){
-                int u=x-6+k*6,v=b-1+(k*3+kind)%4,r=2+(k+kind)%2;
-                E(u+1,v+1,r+1,Math.Max(1,r/2),rock[0]);E(u,v,r,Math.Max(1,r/2),rock[2]);B(u-r/2,v-r/2,r,1,rock[4]);
-            }
         }
     }
 }

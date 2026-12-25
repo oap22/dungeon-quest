@@ -109,7 +109,7 @@ internal sealed partial class ThirdLandscape
         if(sea)Lift(path,17,false);
         var bare=canvas.Duplicate();
         Lay(stones,row,hues);
-        if(sea){Weather(path);Turned(path);return;}
+        if(sea){Weather(path);return;}
         // The open ground creeps over the outer stones.
         string low=sand?"a35c40":cross?"3b5a48":"a9c4d3";
         for(int y=0,i=0;y<H;y++)for(int x=0;x<W;x++,i++){
@@ -125,7 +125,6 @@ internal sealed partial class ThirdLandscape
             if(!path[i] && path[i-W]){B(x,y,1,2,hues[0]);canvas.Tint(x,y+2,night,.3f);canvas.Tint(x,y+3,night,.2f);}
             else if(!path[i] && path[i-1])for(int j=0;j<3;j++)canvas.Tint(x+j,y,night,.3f-j*.07f);
         }
-        Turned(path);
         if(cross)for(int n=0;n<900;n++){
             int x=rng.Next(W),y=rng.Next(H);
             float d=Edge(x,y);
@@ -146,6 +145,7 @@ internal sealed partial class ThirdLandscape
         }
         for(int x=0;x<W;x++)for(int y=0;y<H-1;y++){
             if(!path[y*W+x] || path[(y+1)*W+x])continue;
+            for(int j=1;j<=tall+(open?3:2) && y+j<H;j++)solid[(y+j)*W+x]=true;
             for(int j=1;j<=tall && y+j<H;j++){
                 if(open){canvas.Tint(x,y+j,night,.72f-j*.018f);continue;}
                 int course=(j-1)/6,joint=(x+course*11+(int)(broad[y*W+x]*30))%19;
@@ -156,7 +156,7 @@ internal sealed partial class ThirdLandscape
             B(x,foot,1,2,open?"0f2a38":"1b2b3c");
             Lap(x,foot+1,0,1);
         }
-        // Wet stone goes under on the other sides. The foam comes and goes there, in runs.
+        // Wet stone goes under on the other sides.
         for(int y=2;y<H;y++)for(int x=2;x<W-2;x++){
             int i=y*W+x;
             if(path[i])continue;

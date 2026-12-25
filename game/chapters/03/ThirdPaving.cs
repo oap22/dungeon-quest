@@ -47,6 +47,19 @@ internal sealed partial class ThirdLandscape
         var solid=new HashSet<(int,int)>();
         foreach(var s in stones)for(int k=2;k<s.Size.X;k+=4)solid.Add(((s.Position.X+k)>>2,s.Position.Y));
         int covered=-1,below=-99;
+        // A stone whose lower or right side meets open ground turns away from the light as a whole.
+        bool Bare(int x,int y)=>x<W && y<H && (!solid.Contains((x>>2,(int)Math.Floor((y+4)/(double)row)*row-4)) || !sea && Crept(x,y));
+        // 0 is an inner stone, 1 an outer one, 2 a crumb that the ground has nearly taken.
+        int Outer(int x,int y,int w,int h)
+        {
+            int open=0,all=0;
+            if(!sea)for(int b=1;b<h;b+=4)for(int a=1;a<w;a+=4){all++;if(Crept(x+a,y+b))open++;}
+            if(open*5>all*2)return 2;
+            int lower=0,right=0,n=0;
+            for(int a=2;a<w-1;a+=4,n++)if(Bare(x+a,y+h+3))lower++;
+            for(int b=3;b<h;b+=5)if(Bare(x+w+5,y+b))right++;
+            return open*8>all || lower*3>n || right>1?1:0;
+        }
         foreach(var s in stones){
             int x=s.Position.X,y=s.Position.Y,w=s.Size.X,mx=x+w/2,my=y+row/2;
             float shift=rng.NextSingle();
@@ -95,6 +108,9 @@ internal sealed partial class ThirdLandscape
 
         void Slab(int x,int y,int w,int h,int tone,bool walked,bool trodden,int glint)
         {
+            int turned=walked?0:Outer(x,y,w,h);
+            if(turned==2){B(x,y,w,h,hues[0]);B(x+1,y+1,w-1,h-1,hues[1]);return;}
+            if(turned==1){tone=Math.Max(1,tone-1);trodden=false;glint=0;}
             string body=hues[tone],under=hues[tone-1],lit=hues[Math.Min(5,tone+1)];
             bool side=Patch(x-5,y+h/2)!=Patch(x+w/2,y+h/2),top=Patch(x+w/2,y-h/2)!=Patch(x+w/2,y+h/2);
             B(x,y,w,h,body);
@@ -111,6 +127,7 @@ internal sealed partial class ThirdLandscape
                 B(x+2,y+h-1,w-2,1,under);B(x+w-1,y+2,1,h-2,under);
                 B(x+1,y+1,1,1,body);B(x+w-1,y+1,1,1,under);
             }
+            if(turned==1){B(x+1,y+h-3,w-1,2,under);B(x+1,y+h-1,w-1,1,hues[0]);}
             if(glint>0)B(x+2,y+1,Math.Min(glint,w-3),1,hues[5]);
         }
     }
@@ -141,15 +158,11 @@ internal sealed partial class ThirdLandscape
             break;
         }
     }
-    // The road falls away a little along its lower and right edge, away from the light.
-    void Turned(bool[] path)
+    // Sand, snow and grass creep over the paving here.
+    bool Crept(int x,int y)
     {
-        var night=Canvas.Ink(Night);
-        for(int y=0,i=0;y<H;y++)for(int x=0;x<W;x++,i++){
-            if(!path[i] || edge[i]>24 || edge[i]==0 && Edge(x+13,y)<=0 && Edge(x,y+13)<=0)continue;
-            int reach=6+(int)(mid[i]*6);
-            bool low=y+reach<H && !path[i+reach*W] || y+4<H && !path[i+4*W],right=x+reach<W && !path[i+reach] || x+4<W && !path[i+4];
-            if(low || right)canvas.Tint(x,y,night,low && right?.24f:.15f);
-        }
+        if((uint)x>=W || (uint)y>=H || Apron(x,y))return false;
+        int i=y*W+x;
+        return edge[i]*.052f+mid[i]*.72f+broad[i]*.35f+fine[i]*.16f>=1;
     }
 }

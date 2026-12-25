@@ -7,7 +7,7 @@ internal sealed partial class ThirdLandscape
     // Paint a prop around (0,0), then lay its shadow on the ground before the prop itself.
     void Put(int x,int y,int half,int tall,Action paint,int foot=0,bool afloat=false)
     {
-        if(afloat && !dry)Ring(x,y,foot);
+        if(afloat && !dry)rings.Add((x,y,foot));
         props.Add((y,()=>{
         var world=canvas;
         var part=canvas=new Canvas(2*half+1,tall+9,half,tall);

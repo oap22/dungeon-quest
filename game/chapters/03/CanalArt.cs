@@ -1,3 +1,4 @@
+using Godot;
 using System;
 
 public partial class Room
@@ -10,10 +11,19 @@ public partial class Room
         void Box(int a,int b,int wide,int high,string hue)=>c.FillRect(new(a,b,wide,high),Canvas.Ink(hue));
         Box(x-5,from,w+10,to-from,"14242e");Box(x-4,from,3,to-from,"6b8b8d");Box(x+w+1,from,3,to-from,"55747a");
         Box(x-4,from,1,to-from,"9dbab0");
-        for(int y=from;y<to;y++)for(int i=0;i<w;i++){
-            // Two depths of water, cut in broad soft shapes.
-            float deep=ThirdLandscape.Drift(x+i,y*2,58,13)*.7f+ThirdLandscape.Drift(x+i,y*2,23,29)*.3f;
-            c.SetPixel(x+i,y,Canvas.Ink(deep>.56f?"113146":deep>.36f?"163b4e":"1a4356"));
+        // Two depths of water, cut in broad soft shapes. Every fourth value is enough, the rest lie on a line between them.
+        Color[] depths={Canvas.Ink("1a4356"),Canvas.Ink("163b4e"),Canvas.Ink("113146")};
+        float Deep(int a,int b)=>ThirdLandscape.Drift(a,b*2,58,13)*.7f+ThirdLandscape.Drift(a,b*2,23,29)*.3f;
+        for(int y=from;y<to;y++){
+            float last=Deep(x,y);
+            for(int i=0;i<w;i+=4){
+                float next=Deep(x+i+4,y);
+                for(int k=0;k<4 && i+k<w;k++){
+                    float deep=last+(next-last)*k/4;
+                    c.SetPixel(x+i+k,y,depths[deep>.56f?2:deep>.36f?1:0]);
+                }
+                last=next;
+            }
         }
         // The north wall of the channel goes down in two courses, with weed where the tide stops.
         const int wall=11;
@@ -33,56 +43,98 @@ public partial class Room
         if(to<Arena.Bottom){Box(x-5,to,w+10,4,"6b8b8d");Box(x-5,to,w+10,1,"9dbab0");for(int i=16;i<w;i+=21)Box(x+i,to,1,4,"2e4d56");}
         return c;
     }
+    static readonly Canvas[] patchesOfLight=new Canvas[12];
+    // A broken patch of window light on the bed, in three sizes of four poses. The channel cuts off what does not fit.
+    static Canvas Patch(int n)
+    {
+        if(patchesOfLight[n]!=null)return patchesOfLight[n];
+        int wide=n/4==0?18:n/4==1?27:36,half=n/4==0?11:n/4==1?15:18;
+        float pose=n%4*MathF.Tau/4;
+        var c=patchesOfLight[n]=new Canvas(wide*2+31,half*2+1,wide+15,half);
+        for(int j=-half;j<=half;j++){
+            if((j+n/4*3+40)%7==0)continue;
+            float t=j/(half+.5f);
+            int reach=(int)(wide*MathF.Sqrt(1-t*t)*(1+.32f*MathF.Sin(j*.8f+pose)))*3/4,shift=(int)(4*MathF.Sin(j*.33f+pose));
+            c.FillRect(new(shift-reach,j,reach*2,1),Canvas.Ink("1c495b"));
+            if((j+n+40)%3==0)c.FillRect(new(shift-reach/2+(j&3),j,Math.Max(3,reach*3/4),1),Canvas.Ink("245a6b"));
+        }
+        return c;
+    }
     void Channel(int x,int w,int from,int to)
     {
-        if(!channels.TryGetValue((x,w,from,to),out var stone))channels[(x,w,from,to)]=stone=ChannelStone(x,w,from,to);
-        frame.Blend(stone);
         const int wall=13;
         int high=to-from-wall,left=x+5,right=x+w;
-        void Wet(int a,int b,int wide,string hue)
+        bool still=visit.SeaStill;
+        // The last breath has stopped the water in here too. Then the light on it is part of the picture.
+        var key=(x,w,from,still?-to:to);
+        if(!channels.TryGetValue(key,out var stone)){
+            channels[key]=stone=ChannelStone(x,w,from,to);
+            if(still)Water(stone,2.6f);
+        }
+        int upper=from>Arena.Top?from-4:from,lower=to<Arena.Bottom?to+4:to;
+        frame.BlitRect(stone,new(x-5,upper,w+10,lower-upper),new(x-5,upper));
+        if(!still){Water(frame,clock);return;}
+        // Only the glints come and go.
+        for(int i=0;i<w*high/1500;i++){
+            uint seed=ThirdLandscape.Mixed(i,x,113);
+            int length=(int)(7*MathF.Sin(clock*1.6f+i*.7f));
+            if(length>0)Box(left+2+(int)(seed%(uint)Math.Max(1,w-16)),from+wall+3+(int)(seed/512%(uint)Math.Max(1,high-6)),length,1,length>5?"a5e2d3":"57a8a7");
+        }
+        void Water(Canvas onto,float time)
         {
-            int start=Math.Max(a,left),end=Math.Min(a+wide,right);
-            if(end>start && b>=from+wall && b<to)Box(start,b,end-start,1,hue);
-        }
-        // Light from the windows wanders over the bed in broken patches.
-        int patches=Math.Max(2,w*high/5200);
-        for(int i=0;i<patches;i++){
-            float run=clock*(5+i%3*2.5f)+i*high/(float)patches,half=11+i*5%8;
-            int middle=x+w*(2+i*5%9)/12+(int)(7*MathF.Sin(clock*.35f+i*2)),y=from+wall+(int)(run%(high+2*half)-half);
-            for(int j=-(int)half;j<=half;j++){
-                if((j+i*3+40)%7==0)continue;
-                float t=j/half;
-                int wide=(int)(w*.17f*MathF.Sqrt(1-t*t)*(1+.35f*MathF.Sin(j*.8f+i+clock*.7f))),shift=(int)(5*MathF.Sin(j*.33f+clock*.9f+i));
-                Wet(middle+shift-wide,y+j,wide*2,"1c495b");
-                if((j+i+40)%3==0)Wet(middle+shift-wide/2+(j&3),y+j,Math.Max(3,wide*3/4),"245a6b");
+            int patches=Math.Max(2,w*high/5200),size=w<90?0:w<140?1:2;
+            for(int i=0;i<patches;i++){
+                var patch=Patch(size*4+((int)(time*1.4f)+i)%4);
+                int wide=patch.Width/2,half=patch.Height/2;
+                float run=time*(5+i%3*2.5f)+i*high/(float)patches;
+                int middle=x+w*(2+i*5%9)/12+(int)(7*MathF.Sin(time*.35f+i*2)),y=from+wall+(int)(run%(high+2*half)-half);
+                int a=Math.Max(left,middle-wide),b=Math.Max(from+wall,y-half),c=Math.Min(right,middle+wide+1),d=Math.Min(to,y+half+1);
+                if(c>a && d>b)onto.BlendRect(patch,new(a-middle,b-y,c-a,d-b),new(a,b));
             }
-        }
-        int count=w*high/760;
-        for(int i=0;i<count;i++){
-            // Each ripple has its own length and pace, and rests between two runs.
-            uint seed=ThirdLandscape.Mixed(i,x,97);
-            float live=MathF.Sin(clock*(.8f+seed%5*.12f)+i*2.3f);
-            if(live<-.1f)continue;
-            int length=(int)((4+seed/7%11)*Math.Min(1,live+.45f));
-            int u=x+6+(int)((seed/64%997+clock*(4+seed%7))%Math.Max(1,w-10)),y=from+wall+3+(int)(seed/16%(uint)Math.Max(1,high-6));
-            Wet(u,y,length,"57a8a7");Wet(u+length/3,y+2,length/2+1,"2f7780");
+            int count=w*high/760;
+            for(int i=0;i<count;i++){
+                // Each ripple has its own length and pace, and rests between two runs.
+                uint seed=ThirdLandscape.Mixed(i,x,97);
+                float live=MathF.Sin(time*(.8f+seed%5*.12f)+i*2.3f);
+                if(live<-.1f)continue;
+                int length=(int)((4+seed/7%11)*Math.Min(1,live+.45f));
+                int u=x+6+(int)((seed/64%997+time*(4+seed%7))%Math.Max(1,w-10)),y=from+wall+3+(int)(seed/16%(uint)Math.Max(1,high-6));
+                Wet(u,y,length,"57a8a7");Wet(u+length/3,y+2,length/2+1,"2f7780");
+            }
+            void Wet(int a,int b,int wide,string hue)
+            {
+                int end=Math.Min(a+wide,right);
+                if(end>a && b<to)onto.FillRect(new(a,b,end-a,1),Canvas.Ink(hue));
+            }
         }
     }
     // Where a pillar stands in the water, a ring goes out from its foot and its image hangs below.
+    static Canvas stillPillar;
     void Reflect(int x,int y)
     {
-        for(int j=0;j<15;j++){
-            int shift=(int)MathF.Round(1.7f*MathF.Sin(j*.9f+clock*2.2f)),half=9-j/6;
-            if(j%4==3)continue;
-            Box(x-half+shift,y+7+j,half,1,j<8?"4a6f76":"335864");Box(x+shift,y+7+j,half,1,j<8?"2e4d56":"234552");
+        if(!visit.SeaStill){Image(Box,x,y,clock);return;}
+        // After the last breath the picture stands. One drawing is enough.
+        if(stillPillar==null){
+            var once=stillPillar=new Canvas(61,30,30,0);
+            Image((a,b,w,h,hue)=>once.FillRect(new(a,b,w,h),Canvas.Ink(hue)),0,0,-1);
         }
-        for(int ring=0;ring<2;ring++){
-            float part=(clock*.45f+ring*.5f)%1;
-            int rx=19+(int)(part*10),ry=8+(int)(part*4);
-            for(int i=-rx;i<=rx;i++){
-                if((i+rx+ring*3)%9>5-(int)(part*4))continue;
-                int down=(int)(ry*MathF.Sqrt(1-i*i/(float)(rx*rx)));
-                Box(x+i,y+1+down,1,1,part<.5f?"8fd0c4":"3f8a8d");
+        frame.BlendRect(stillPillar,new(-30,0,61,30),new(x-30,y));
+        static void Image(Action<int,int,int,int,string> draw,int x,int y,float time)
+        {
+            bool still=time<0;
+            for(int j=0;j<15;j++){
+                int shift=still?0:(int)MathF.Round(1.7f*MathF.Sin(j*.9f+time*2.2f)),half=9-j/6;
+                if(j%4==3)continue;
+                draw(x-half+shift,y+7+j,half,1,j<8?"4a6f76":"335864");draw(x+shift,y+7+j,half,1,j<8?"2e4d56":"234552");
+            }
+            for(int ring=0;ring<(still?1:2);ring++){
+                float part=still?.2f:(time*.45f+ring*.5f)%1;
+                int rx=19+(int)(part*10),ry=8+(int)(part*4);
+                for(int i=-rx;i<=rx;i++){
+                    if((i+rx+ring*3)%9>5-(int)(part*4))continue;
+                    int down=(int)(ry*MathF.Sqrt(1-i*i/(float)(rx*rx)));
+                    draw(x+i,y+1+down,1,1,still?"4d9699":part<.5f?"8fd0c4":"3f8a8d");
+                }
             }
         }
     }

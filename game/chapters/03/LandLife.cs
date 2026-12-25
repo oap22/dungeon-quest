@@ -7,65 +7,41 @@ internal sealed partial class ThirdLandscape
     /// <summary>Places on this land where something small moves.</summary>
     internal sealed class Stir
     {
-        /// <summary>Pixels of the waterline. (U,V) points out to the water, and N says how much foam gathers there.</summary>
-        internal readonly List<(short X,short Y,sbyte U,sbyte V,float N)> Foam=new();
         internal readonly List<Vector2I> Lamps=new(),Tufts=new(),Crests=new();
         /// <summary>Lines in the ice and lit edges of crystal, one point for each pixel.</summary>
         internal readonly List<Vector2I[]> Veins=new();
-        /// <summary>Torn canvas in a few poses. One is laid over the land at a time.</summary>
-        internal readonly List<(Canvas[] Poses,Vector2I At,int Seed)> Cloth=new();
+        /// <summary>Torn canvas, from wind out over no wind to wind in. One pose is laid over the land at a time.</summary>
+        internal readonly List<(Canvas[] Poses,Vector2I At)> Cloth=new();
         internal bool[] Road=new bool[W*H];
         internal bool On(int x,int y)=>(uint)x<W && (uint)y<H && Road[y*W+x];
     }
     internal readonly Stir Moves=new();
-    // One pixel of waterline. A dry shore keeps a broken line of silt instead.
-    void Lap(int x,int y,int u,int v,float least=0)
-    {
-        float n=Math.Max(least,.62f*Drift(x,y,17,31)+.38f*Drift(x,y,6,57));
-        if(!dry)Moves.Foam.Add(((short)x,(short)y,(sbyte)u,(sbyte)v,n));
-        else if(n>.56f)B(x+u,y+v,1,1,n>.66f?"8d8674":"66625c");
-    }
-    void Ring(int x,int y,int foot)
-    {
-        int rx=foot+3,ry=Math.Clamp(foot/4,2,5);
-        for(int i=-rx;i<=rx;i++){
-            int down=(int)MathF.Round(ry*MathF.Sqrt(1-i*i/(float)(rx*rx)));
-            Moves.Foam.Add(((short)(x+i),(short)(y+1+down),0,1,.5f+.22f*Drift(x+i,y,7,19)));
-        }
-    }
-    // True while nothing solid was painted over this water. A shadow may lie on it.
-    bool Clear(Canvas before,int x,int y)
-    {
-        Color a=before.GetPixel(x,y),b=canvas.GetPixel(x,y),n=Canvas.Ink(Night);
-        if(a.B<a.G || a.B<a.R)return false;
-        if(a==b)return true;
-        float t=(a.G-b.G)/Math.Max(.02f,a.G-n.G);
-        return t is >0 and <1.35f && Math.Abs(b.R-a.R-(n.R-a.R)*t)<.05f && Math.Abs(b.B-a.B-(n.B-a.B)*t)<.07f;
-    }
 }
 
 public partial class Room
 {
     static float Part(float v)=>v-MathF.Floor(v);
-    // A seeded number from 0 to 1.
-    static float Lot(int n,int kind)=>(ThirdLandscape.Mixed(n,kind,404)&4095)/4096f;
+    // A seeded number from 0 to 1. Every place has its own row of them.
+    int placeSeed;
+    float Lot(int n,int kind)=>(ThirdLandscape.Mixed(n,kind,404+placeSeed)&4095)/4096f;
     // A place that drifts over the whole land and comes back on the other side.
     (int X,int Y) Blown(int n,float right,float down)=>(
         (int)(Part(Lot(n,1)+right/ThirdLandscape.W)*ThirdLandscape.W)-cx,(int)(Part(Lot(n,2)+down/ThirdLandscape.H)*ThirdLandscape.H)-cy);
     static bool Near(int x,int y,int room=0)=>x>=View.Left-room && x<View.Right+room && y>=View.Top-room && y<View.Bottom+room;
-    /// <summary>Swell, snow, sand and leaves. Each land has one quiet movement, under everybody's feet.</summary>
+    /// <summary>Snow, sand and leaves. Each land has one quiet movement, under everybody's feet.</summary>
     void LandLife(string area)
     {
         if(section is not FracturedLands {Moves:var stir} land)return;
         area=ThirdLandscape.Region(area);
+        placeSeed=0;
+        foreach(char c in area)placeSeed=(placeSeed*31+c)%9973;
         float time=visit.Time;
-        Foam(stir,time);
         if(area=="junction")ForestLife(stir,time);
         else if(area is "caravan" or "glassdunes" or "sunhaven" or "tomb")SandLife(stir,time);
-        else if(area is "frostroad" or "whitewood" or "greyhold" or "watch" or "frostpass" or "tower" or "caverns" or "glacier")SnowLife(stir,time,area=="caverns");
+        else if(area is "frostroad" or "whitewood" or "greyhold" or "watch" or "frostpass" or "tower" or "caverns" or "glacier")SnowLife(stir,time,area);
         foreach(var cloth in stir.Cloth){
-            // There, back, and a rest.
-            int beat=(int)(time*2.6f+cloth.Seed)%8,pose=new[]{0,1,2,2,1,0,0,1}[beat];
+            // Before the victory the wind of the breath fills it. Then there is no wind, and it hangs straight.
+            int middle=cloth.Poses.Length/2,pose=Math.Clamp(middle+(int)MathF.Round(visit.Wind*middle),0,middle*2);
             var art=cloth.Poses[pose];
             if(Near(cloth.At.X-cx,cloth.At.Y-cy,120))frame.BlendRect(art,new(0,0,art.Width,art.Height),cloth.At-new Vector2I(cx,cy));
         }
@@ -75,26 +51,15 @@ public partial class Room
             Box(x-2,y-1,4,6,"f0923f");Box(x-2+(beat==1?1:0),y-(beat is 0 or 3?1:0),beat==2?3:4,beat==4?4:5,"ffd77c");Box(x-1+(beat==3?1:0),y+(beat==0?0:1),2,3,"fff8cd");
         }
     }
-    void Foam(ThirdLandscape.Stir stir,float time)
+    void SnowLife(ThirdLandscape.Stir stir,float time,string area)
     {
-        foreach(var p in stir.Foam){
-            int x=p.X-cx,y=p.Y-cy;
-            if(x<View.Left-2 || x>View.Right+1 || y<View.Top-2 || y>View.Bottom+1)continue;
-            float swell=MathF.Sin(time*1.75f-p.X*.037f-p.Y*.021f),n=p.N+.13f*swell;
-            if(n<.52f)continue;
-            int away=swell>.45f?2:swell>-.35f?1:0;
-            // Foam that runs back breaks into gaps.
-            if(n<.66f && (p.X*7+p.Y*13+away*5)%6<(away==0?3:1))continue;
-            x+=p.U*away;y+=p.V*away;
-            Box(x,y,1,1,n>.63f?"a5dccb":"5fa9a4");
-            if(n>.6f)Box(x+p.U,y+p.V,1,1,n>.74f?"7cc3b8":"3b8389");
-        }
-    }
-    void SnowLife(ThirdLandscape.Stir stir,float time,bool deep)
-    {
-        // A low streamer of snow runs over the drifts now and then.
-        for(int lane=0;lane<4 && !deep;lane++){
-            float turn=time/6.5f+lane*.27f,part=Part(turn);
+        // Thick on the pass and at the tower, thin under the trees and in the caverns.
+        int count=area switch{"frostpass"=>330,"tower"=>300,"whitewood"=>130,"caverns"=>80,"frostroad"=>200,_=>240};
+        float slant=area switch{"frostpass"=>.85f,"tower"=>.62f,"watch"=>.55f,"whitewood"=>.12f,"caverns"=>.1f,_=>.28f+.2f*Lot(0,11)};
+        // A low streamer of snow runs over open ground now and then.
+        int lanes=area switch{"watch"=>5,"frostpass"=>4,"tower"=>3,"glacier"=>2,_=>0};
+        for(int lane=0;lane<lanes;lane++){
+            float turn=time/(5.6f+Lot(lane,12)*2)+lane*.27f+Lot(lane,13),part=Part(turn);
             int n=(int)turn*4+lane;
             if(part>.62f)continue;
             float along=part/.62f,strong=MathF.Sin(along*MathF.PI);
@@ -107,11 +72,12 @@ public partial class Room
         }
         Glimmer(stir,time);
         // Two sizes of flake. The large ones are near and fall faster.
-        for(int n=0;n<(deep?80:270);n++){
+        for(int n=0;n<count;n++){
             bool large=n%3==0;
             float fall=(large?31:19)+Lot(n,3)*8;
-            var (x,y)=Blown(n,time*fall*.42f+5*MathF.Sin(time*.9f+n),time*fall);
-            if(!Near(x,y) || !large && stir.On(x+cx,y+cy) && n%3!=0)continue;
+            var (x,y)=Blown(n,time*fall*slant+5*MathF.Sin(time*.9f+n),time*fall);
+            // Only one flake in three crosses the road, so that warnings stay clear.
+            if(!Near(x,y) || !large && stir.On(x+cx,y+cy))continue;
             Box(x,y,1,1,large?"f4fbff":"c3dae6");
             if(large){Box(x+1,y,1,1,"dcecf4");Box(x,y+1,2,1,"b4cddb");}
         }
@@ -133,7 +99,8 @@ public partial class Room
     void SandLife(ThirdLandscape.Stir stir,float time)
     {
         // A gust crosses the land from the left. In between the sand lies nearly still.
-        float Gust(int x)=>Math.Clamp(MathF.Sin(time*.9f-x*.006f)+.45f*MathF.Sin(time*2.1f-x*.004f+1)+.12f,0,1);
+        float early=time+Lot(0,14)*7;
+        float Gust(int x)=>Math.Clamp(MathF.Sin(early*.9f-x*.006f)+.45f*MathF.Sin(early*2.1f-x*.004f+1)+.12f,0,1);
         for(int n=0;n<230;n++){
             var (x,y)=Blown(n,time*(92+Lot(n,3)*50),time*7);
             float strong=Gust(x+cx);

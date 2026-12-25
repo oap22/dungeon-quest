@@ -273,12 +273,14 @@ public partial class Room
     {
         if(x<View.Left-20 || x>View.Right+20)return;
         bool back=!visit.SeaStill;
-        frame.Contact(x+1,y,11,4,.5f);
+        if(back)frame.Contact(x+1,y,11,4,.5f);else ChairInWater(x,y);
         foreach(int a in new[]{x-8,x+6}){Box(a-1,y-(back?32:15),4,back?33:16,"1c1420");Box(a,y-(back?31:14),2,back?31:14,"8a5a49");Box(a,y-(back?31:14),1,back?31:14,"b9805a");}
         if(!back){
             // Turned around: the seat and the front of the backrest face the town.
             foreach(int a in new[]{x-8,x+6}){Box(a-1,y-36,4,20,"1c1420");Box(a,y-35,2,18,"7a4a40");}
             for(int j=0;j<3;j++){Box(x-8,y-34+j*6,17,4,"1c1420");Box(x-7,y-33+j*6,15,2,"9a6250");}
+            // The sea stands over the feet.
+            foreach(int a in new[]{x-8,x+6}){Box(a-1,y-3,4,5,"0f3048");Box(a-2,y-4,6,1,"3b8389");}
             Box(x-9,y-17,20,7,"1c1420");Box(x-8,y-16,18,4,"b9805a");Box(x-8,y-16,18,1,"e0ac7c");Box(x-8,y-12,18,1,"6d443c");
             return;
         }
@@ -286,6 +288,17 @@ public partial class Room
         for(int j=0;j<3;j++){Box(x-8,y-31+j*6,17,4,"1c1420");Box(x-7,y-30+j*6,15,2,"a86f55");Box(x-7,y-30+j*6,15,1,"cd9468");}
         if(!visit.Holds(Visit.NamePlates)){Box(x-3,y-25,8,4,"5a3f2a");Box(x-2,y-24,6,2,"f0bc71");}
         if((clock*1.3f+x*.1f)%2<.5f)Box(x+3,y-9+(int)((clock*1.3f+x*.1f)%2*16),1,2,"8fb4c4");
+    }
+    // The picture of the legs and of the seat, in still strips, and one thin ring.
+    void ChairInWater(int x,int y)
+    {
+        foreach(int a in new[]{x-8,x+6})for(int j=0;j<7;j++)if(j!=4)Box(a,y-2+j,2,1,j<4?"3a3038":"273243");
+        for(int j=0;j<4;j++)Box(x-8+(j==2?3:0),y+6+j,j==2?12:18-j,1,j<2?"46383c":"273243");
+        for(int i=-16;i<=16;i++){
+            int down=(int)MathF.Round(5*MathF.Sqrt(1-i*i/272f));
+            if((i+20)%11<8)Box(x+i,y-3+down,1,1,"2f7079");
+            if((i+27)%13<4)Box(x+i,y-3-down,1,1,"2f7079");
+        }
     }
     partial void FarOddity(string name,int x,int y)
     {

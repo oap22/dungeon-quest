@@ -13,7 +13,9 @@ public partial class Room
         string state=room.Name+open;
         if(thirdHall!=state){
             thirdHall=state;
-            thirdMasonry=new ThirdHall(room,sea,sand,open).Paint(visit.Current);
+            var hall=new ThirdHall(room,sea,sand,open);
+            thirdMasonry=hall.Paint(visit.Current);
+            hallMoves=hall.Moves;
         }
         // Door bars and locks are dynamic and already rendered by DrawHall.
         void Copy(int x,int y,int right,int bottom)=>frame.BlitRect(thirdMasonry,new(x,y,right-x,bottom-y),new(x,y));
@@ -32,6 +34,7 @@ public partial class Room
         Copy(View.Left,south,View.Right,View.Bottom);
         if(sea)Swell();
         if(sand)ExpanseHall();
+        HallLife(sea,sand);
         // Flames, sea lamps or cold candles stand beside the north door.
         foreach(int x in new[]{193,287})for(int k=-2;k<=2;k++){
             int h=8+(int)(Math.Sin(clock*7+k*1.9+x)*3)-Math.Abs(k)*2;
@@ -161,6 +164,12 @@ internal sealed partial class ThirdHall:ThirdForm
             Pilaster(post,side*4+i);
             Niche(a,side*4+i);
         }
+        if(sand){
+            // A loose bay on the side without the fallen cap, or a joint beside a pillar in the gate.
+            int bay=0;
+            while(bay<8 && Bay(bay)!=Window.Broken)bay++;
+            Moves.Leak=bay<8?(bay<4?14+bay*51:466-(bay-4)*51)+6:103;
+        }
         Pilaster(-11,8);Pilaster(491,9);
         for(int side=0;side<2;side++)Brazier(side==0?193:287);
     }
@@ -253,25 +262,22 @@ internal sealed partial class ThirdHall:ThirdForm
         }else if(sea){
             for(int j=0;j<3;j++){
                 int a=x+random.Next(-14,13),b=y-random.Next(20,34);
-                for(int k=0;k<34;k++){
-                    int u=a+(int)(Math.Sin(k*.3+j)*2.4);
-                    Box(u,b+k,2,1,k%5==0?"5f9a7c":"2e645a");
-                    if(k%4==0)Box(u+(k%8==0?2:-2),b+k,3,2,"6fa386");
-                }
+                for(int k=0;k<34-HallMoves.Tip;k++)Frond(Box,a,b,j,k,0);
+                Moves.Weeds.Add(new(a,b,j));
             }
         }else{
             if(y==FallenBanner && west==(mark%2==0)){
-                // Its rail holds a few threads. The cloth lies at the foot of the column.
-                Box(x-10,y-24,21,3,trim);Box(x-9,y-21,3,7,"7b3049");Box(x-8,y-14,1,4,"56243d");Box(x+5,y-21,4,4,"7b3049");Box(x+7,y-17,1,3,"9c4256");
-                for(int j=0;j<9;j++){Box(x-12+j%3,y+10+j,24-j%4,1,wall[0]);Box(x-11+j%3,y+10+j,22-j%4,1,j%4==0?"9c4256":j%4==1?"7b3049":"56243d");}
-                Box(x-8,y+13,5,1,"d5ecf3");Box(x+3,y+15,4,1,trim);
+                Torn(x,y);
                 return;
             }
-            Box(x-9,y-24,19,44,wall[0]);
+            // The cloth ends in a tongue. The lower part of two banners is drawn live, because a draught lifts it.
+            bool lifts=west==(mark%2==0)?y==Top+48+(int)((mark+1)%3)*66:y==Top+48+(int)(mark/3%3)*66;
             for(int i=-8;i<=8;i++){
-                int length=38+(8-Math.Abs(i))/2;
+                int length=38+(8-Math.Abs(i))/2-(lifts?HallMoves.Hem:0);
                 Box(x+i,y-22,1,length,(i+9)%6<2?"9c4256":(i+9)%6<4?"7b3049":"56243d");
             }
+            Box(x-9,y-22,1,lifts?30:38,wall[0]);Box(x+9,y-22,1,lifts?30:38,wall[0]);
+            if(lifts)Moves.Banners.Add(new(x,y));
             Box(x-10,y-24,21,3,trim);Box(x-8,y-21,17,1,"3a1a30");
             for(int s=-1;s<=1;s+=2)for(int j=0;j<3;j++)Line(x,y+3-j*7,x+s*6,y-4-j*7,2,j==0?"f4fdff":trim);
         }
@@ -307,7 +313,7 @@ internal sealed partial class ThirdHall:ThirdForm
         }
         for(int k=0;k<4;k++){
             int x=k%2==0?Left+20:Right-22,y=k<2?Top+24:Bottom-9;
-            if(k==random.Next(4) || k>1 && room.Name=="Drowned Crypt")continue;
+            if(k==random.Next(4) || k>1 && room.Name=="Drowned Crypt" || room.Name=="Grand Nave")continue;
             Corner(x,y,(k*3+(int)(mark%4))%4);
         }
         if(room.Name is "Broken Causeway" or "Drowned Crypt" or "Storm Stair")for(int side=-1;side<=1;side+=2){
@@ -327,6 +333,7 @@ internal sealed partial class ThirdHall:ThirdForm
         for(int side=0;side<2;side++)for(int i=0;i<4;i++){
             int a=side==0?14+i*51:466-i*51;
             if(Bay(side*4+i)==Window.Bricked)continue;
+            if(i==1+side || Moves.Shafts.Count<side)Moves.Shafts.Add(a);
             for(int j=0;j<58;j++)for(int k=-9;k<=9;k++){
                 if((k+9)%6==0 || j%19==0 || j>44 && (j+k)%2==0)continue;
                 int x=a+k+13+j*2/5,y=Top+8+j;

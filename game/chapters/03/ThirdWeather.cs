@@ -15,10 +15,9 @@ public partial class Room
             var open=((FracturedLands)section).Glints;
             for(int i=0;i<open.Length;i+=3){
                 var p=open[i];
-                // A glint slides along with the swell while it lives.
-                float turn=time*1.6f+i*.7f;
-                int w=(int)(8*MathF.Sin(turn));
-                if(w>0)Box(p.X-cx+(int)(5*(turn%MathF.Tau)/MathF.PI),p.Y-cy,w,1,w>6?"a5e2d3":tide?"64b4ae":"3f8492");
+                // The light blinks where it is. The water under it does not move.
+                int w=(int)(8*MathF.Sin(time*1.6f+i*.7f));
+                if(w>0)Box(p.X-cx,p.Y-cy,w,1,w>6?"a5e2d3":tide?"64b4ae":"3f8492");
             }
             if(area=="shoals"){
                 int x=531-cx,y=250-cy;
