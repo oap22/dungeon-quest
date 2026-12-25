@@ -7,9 +7,10 @@ public partial class Room
         string light=t.Released?"fff5b4":"f6bd57";
         void Ray(int x,int y,int a,int b){
             // A lit beam warms the floor on both sides.
-            var glow=Canvas.Ink("ffb85a");
-            for(int j=Math.Min(y,b)-7;j<=Math.Max(y,b)+7;j++)for(int i=Math.Min(x,a)-7;i<=Math.Max(x,a)+7;i++)frame.Tint(i,j,glow,.13f);
-            for(int j=Math.Min(y,b)-4;j<=Math.Max(y,b)+4;j++)for(int i=Math.Min(x,a)-4;i<=Math.Max(x,a)+4;i++)frame.Tint(i,j,glow,.22f);
+            uint glow=Canvas.Bits("ffb85a");
+            int u=Math.Min(x,a),v=Math.Min(y,b),w=Math.Abs(x-a),h=Math.Abs(y-b);
+            frame.TintRect(u-7,v-7,w+15,h+15,glow,Canvas.Weight(.13f));
+            frame.TintRect(u-4,v-4,w+9,h+9,glow,Canvas.Weight(.22f));
             Stroke(x,y,a,b,4,"bc7940");
             Stroke(x,y,a,b,2,light);
         }

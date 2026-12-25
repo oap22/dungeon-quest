@@ -103,19 +103,28 @@ public partial class Room
                 break;
         }
     }
+    // The height of the foam in each column.
+    static float[] seaRows;
     /// <summary>The sea comes in and goes out with something's breath. The foam shows which way it goes.</summary>
     void SeaBreath(float time)
     {
         float turn=time%ThirdFolk.Breath/ThirdFolk.Breath;
         bool comes=ThirdFolk.SeaComesIn(time);
         float full=.5f-.5f*MathF.Cos(turn*MathF.Tau);
+        if(seaRows==null){
+            var rows=new float[7*(View.Width+100)];
+            for(int row=0;row<7;row++)for(int i=0;i<View.Width+100;i++)rows[row*(View.Width+100)+i]=View.Top+row*44+20+4*MathF.Sin((i+View.Left-50)*.09f+row);
+            seaRows=rows;
+        }
+        uint foam=Canvas.Bits("e6fff8"),under=Canvas.Bits("6fb7b0");int bright=Canvas.Weight(.18f+.42f*full),soft=Canvas.Weight(.12f+.36f*full);
         for(int row=0;row<7;row++){
             float shift=(comes?1:-1)*(turn*2%1)*44+row*17;
             for(int i=View.Left-50;i<View.Right+50;i++){
                 if((i+row*31)%58>34)continue;
-                float v=View.Top+row*44+20+4*MathF.Sin(i*.09f+row);
+                float v=seaRows[row*(View.Width+100)+i-View.Left+50];
                 var p=new V(i+shift+cx,v+cy);
-                Ink(p,Canvas.Ink("e6fff8"),.18f+.42f*full);Ink(p+new V(0,1),Canvas.Ink("6fb7b0"),.12f+.36f*full);
+                int x=(int)MathF.Round(p.X)-cx;
+                frame.Tint(x,(int)MathF.Round(p.Y)-cy,foam,bright);frame.Tint(x,(int)MathF.Round(p.Y+1)-cy,under,soft);
             }
         }
     }

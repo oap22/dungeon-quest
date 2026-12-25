@@ -121,12 +121,7 @@ internal class ThirdForm
     {
         frame.Contact(x+lift/2,y+lift/5,foot,Math.Max(3,foot/3),lift>12?.32f:.5f);
         var at=new Vector2I(x-half,y-tall);
-        var all=new Rect2I(0,0,sheet.Width,sheet.Height);
-        if(lift<=12){
-            var image=sheet.Image;
-            Canvas.Forget(image);
-            frame.Cast(image,all,at,tall+1,.42f,.4f);
-        }
+        if(lift<=12)frame.Cast(sheet,at.X,at.Y,tall+1,.42f,.4f);
         frame.BlendRect(sheet,new(-half,-tall,sheet.Width,sheet.Height),new(at.X,at.Y-lift));
     }
 }
