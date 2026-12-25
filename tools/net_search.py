@@ -32,6 +32,9 @@ NETS = [("linear", {}), ("dense", {"Hidden": 8}), ("dense", {"Hidden": 24}), ("d
         ("council", {"Dense": 24, "Memory": 24, "Length": 32, "Width": 16, "Hidden": 24})]
 # One boss alone needs more seeds to say something.
 TRIES, SHORT, LONG, JUDGES = (10, 3, 8, 2000) if len(BOSSES) == 1 else (10, 2, 4, 1000)
+# How many recipes go on after the first seed of the first test, and after the second one. Replayed on a full round of Azhar's climb and in a simulation,
+# this and the stop half way through the second test cost about a quarter fewer runs, and find almost the same winners.
+KEEP = (6, 4)
 SEARCH_PLAYERS, FINAL_PLAYERS = 860_000_000, 1_200_000_000   # the final ones are only for confirm
 
 
@@ -59,7 +62,7 @@ class Lab:
         with open(self.work + "/log.jsonl", "a") as f:
             f.write(json.dumps(dict(at=time.strftime("%F %T"), **row)) + "\n")
 
-    def run(self, recipes, seeds, players, label):
+    def run(self, recipes, seeds, players, label, ordinary=True):
         """Trains and measures every recipe for each boss and seed. Returns {(name, boss, seed): (score, ordinary hits in a whole fight, fights won, error of the score, hits in a whole fight, ordinary fights won)}. All of them are about players who keep moving."""
         jobs = {}
         for recipe in recipes:
@@ -69,7 +72,7 @@ class Lab:
                     stem = f"{self.work}/trials/{label}-{abs(hash_of(key)):08x}"
                     if not os.path.exists(stem + ".json"):
                         with open(stem + ".json", "w") as f:
-                            json.dump(dict(recipe, Boss=boss, Seed=seed, Judges=JUDGES, JudgesFrom=players, Pools=self.work + "/pools"), f)
+                            json.dump(dict(recipe, Boss=boss, Seed=seed, Judges=JUDGES, JudgesFrom=players, Pools=self.work + "/pools", Ordinary=ordinary), f)
                     if not os.path.exists(stem + ".result") and not os.path.exists(stem + ".id"):
                         out = subprocess.run([sys.executable, self.queue, "add", "designs", f"{label} {key[0]} {boss} {seed}", "--cores", "4", "--mem", "5", "--dir", self.work,
                                               "--env", f"QUEST_TRIAL={stem}.json", "--", self.dotnet, self.work + "/bin/Checks.dll"], capture_output=True, text=True, check=True).stdout.strip()
@@ -83,8 +86,9 @@ class Lab:
                 if os.path.exists(stem + ".result"):
                     with open(stem + ".result") as f:
                         page = json.load(f)
-                    skilled, ordinary = page["Pages"][0], page["Pages"][1]
-                    moving, easy, still = skilled["Moving"], ordinary["Moving"], skilled["Stopping"]
+                    skilled = page["Pages"][0]
+                    moving, still = skilled["Moving"], skilled["Stopping"]
+                    easy = page["Pages"][1]["Moving"] if len(page["Pages"]) > 1 else dict(Rate=None, Whole=None, Wins=None)
                     done[key] = (moving["Rate"], easy["Whole"], moving["Wins"], moving["Error"], moving["Whole"], easy["Wins"])
                     self.log(dict(stage=label, recipe=key[0], boss=key[1], seed=key[2], players=players, hits=moving["Rate"], whole=moving["Whole"], length=moving["Seconds"], wins=moving["Wins"], ordinary_hits=easy["Rate"], ordinary_whole=easy["Whole"], ordinary_wins=easy["Wins"],
                                   stopping_wins=still and still["Wins"], stopping_hits=still and still["Rate"], exam=page["Losses"][-1]["Exam"], mean=page["Losses"][-1]["Mean"], weights=page["Weights"], seconds=page["Seconds"]))
@@ -162,6 +166,32 @@ def weaker(whole, wins, usual):
     return wins[0] < -min(2 * wins[1], .02) or (not .1 <= usual <= .9 and whole[0] < -2 * whole[1])
 
 
+def first_test(run, best, picked, seeds):
+    """One seed at a time, and after each one the recipes that are clearly behind drop out. Returns up to three recipes that are ahead, the best one first, and a row for each recipe.
+    run trains and measures recipes with some seeds."""
+    mine, live, results, rows = name_of(best), picked, {}, []
+    for i, seed in enumerate(seeds):
+        results.update(run([best] + live, [seed]))
+        so_far = seeds[:i + 1]
+        live = sorted(live, key=lambda r: -gain(results, name_of(r), mine, so_far)[0])
+        if i + 1 < len(seeds):
+            out, live = live[KEEP[i]:], live[:KEEP[i]]
+            rows = [(f"dropped after {i + 1}: " + name_of(r),) + gain(results, name_of(r), mine, so_far) for r in out] + rows
+    rows = [(name_of(r),) + gain(results, name_of(r), mine, seeds) for r in live] + rows
+    return [r for r in live[:3] if gain(results, name_of(r), mine, seeds)[0] > 0], rows
+
+
+def second_test(run, best, good, seeds):
+    """New seeds. A recipe that is not ahead half way stops there, and the best one stops too if none is left. Returns the results, the recipes with all seeds, and rows for those that stopped."""
+    mine, half = name_of(best), seeds[:len(seeds) // 2]
+    results = dict(run([best] + good, half))
+    stay = [r for r in good if gain(results, name_of(r), mine, half)[0] > 0]
+    rows = [("stopped half way: " + name_of(r),) + gain(results, name_of(r), mine, half) for r in good if r not in stay]
+    if stay:
+        results.update(run([best] + stay, seeds[len(half):]))
+    return results, stay, rows
+
+
 def climb(work):
     lab = Lab(work)
     while True:
@@ -171,15 +201,14 @@ def climb(work):
         picked = children(best, s["tried"], dice, TRIES if g < 2 else 1)  # 880 nets on eight bosses: the design changes about 1 % of the hits
         players = SEARCH_PLAYERS + g * 2 * JUDGES
         seeds = [100 + (g * (SHORT + LONG) + i) % 500 for i in range(SHORT)]
-        results = lab.run([best] + picked, seeds, players, f"g{g}a")
         mine = name_of(best)
-        order = sorted(picked, key=lambda r: -gain(results, name_of(r), mine, seeds)[0])
-        rows = [(name_of(r),) + gain(results, name_of(r), mine, seeds) for r in order]
-        good = [r for r in order[:3] if gain(results, name_of(r), mine, seeds)[0] > 0]
+        good, rows = first_test(lambda recipes, some: lab.run(recipes, some, players, f"g{g}a", ordinary=False), best, picked, seeds)
         winner = None
         if good:
             more = [100 + (g * (SHORT + LONG) + SHORT + i) % 500 for i in range(LONG)]
-            again = lab.run([best] + good, more, players + JUDGES, f"g{g}b")
+            again, good, stopped = second_test(lambda recipes, some: lab.run(recipes, some, players + JUDGES, f"g{g}b"), best, good, more)
+            rows += stopped
+        if good:
             # Only the second test decides: the first one picked the lucky ones.
             tests = [(r,) + tuple(gain(again, name_of(r), mine, more, field) for field in (0, 1, 2, 4, 5)) for r in good]
             rows += [("again: " + name_of(r),) + a + o + w + h + n for r, a, o, w, h, n in tests]

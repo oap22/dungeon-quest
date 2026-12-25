@@ -50,6 +50,8 @@ static class Trials
         public string Pools {get;set;}
         /// <summary>Measure random choices and an empty net instead of training.</summary>
         public bool Baseline {get;set;}
+        /// <summary>Measure the net against ordinary players too. The first test of the search does not look at them.</summary>
+        public bool Ordinary {get;set;}=true;
     }
     const int Traits=17;
     /// <summary>What an opponent is like at this moment. The net of the game never sees this.</summary>
@@ -259,7 +261,7 @@ static class Trials
                 curve.Add(new{Fights=met*3,Wins=Math.Round(grade.Wins.Sum()/(3.0*s.Judges),4),Rate=Math.Round(grade.Rate,4),Error=Math.Round(grade.Error,4)});
                 if(round<s.Rounds)continue;
                 pages.Add(Page("trained, skilled",grade,true));
-                pages.Add(Page("trained, ordinary",Judge(pupil,()=>Net(kept),s,false),true));
+                if(s.Ordinary)pages.Add(Page("trained, ordinary",Judge(pupil,()=>Net(kept),s,false),true));
                 if(s.Force)for(int i=0;i<foe.Outputs;i++){int one=i;pages.Add(Page("force "+labels[i],Judge(pupil,()=>Net(kept,one),s,true)));}
                 var bytes=new byte[kept.Length*4];
                 Buffer.BlockCopy(kept,0,bytes,0,bytes.Length);
