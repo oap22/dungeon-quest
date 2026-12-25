@@ -23,16 +23,35 @@ public partial class Room
             }
             return;
         }
-        // A flash that leaves the tip and runs out to the given distance.
+        // A lance of light that leaves the tip of the drawn weapon and runs out to the given distance.
+        // It thickens from a thin tail, closes in a point, and breaks into dashes on the way out.
         void Bolt(float turn,int length,int width)
         {
+            string deep=hero.SpecialKind=="trident"?"2c93b3":"7e68c8";
             float a=angle+turn,c=MathF.Cos(a),s=MathF.Sin(a),flight=Math.Clamp(p*2.6f,0,1);
             if(flight>=1)return;
-            float from=22+(length-22)*flight*flight,to=22+(length-22)*Math.Min(1,flight*2.2f+.15f);
+            var held=WeaponRig.Sample(hero.SpecialKind,hero.SpecialFacing,new(Act.Kind.Release,p),false,0,Vector2.Zero);
+            var tip=WeaponRig.Bow(hero.SpecialKind)?held.Left:held.Along(HeldArt.Span(hero.SpecialKind).Tip-1);
             // Match the slope of the weapon but keep the full distance up and down the screen.
             float slope=WeaponRig.Flat+(1-WeaponRig.Flat)*Math.Abs(ay)*Math.Abs(ay);
-            Stroke(x+(int)(c*from),y-21+(int)(s*from*slope),x+(int)(c*to),y-21+(int)(s*to*slope),width+2,light);
-            Stroke(x+(int)(c*from),y-21+(int)(s*from*slope),x+(int)(c*to),y-21+(int)(s*to*slope),width,edge);
+            Vector2 start=new(x-24+tip.X,y-47+tip.Y),end=new(x+c*length,y-21+s*length*slope),way=end-start;
+            float full=way.Length(),from=full*flight*flight,to=full*Math.Min(1,flight*2.2f+.15f),run=to-from,broken=Math.Max(0,flight-.45f);
+            if(run<2)return;
+            way/=full;
+            var across=new Vector2(-way.Y,way.X);
+            float half=width*.5f+1;
+            for(int pass=0;pass<2;pass++)for(float r=0;r<=run;r+=.5f){
+                float part=r/run,w=Math.Min(part<.66f?.5f+(half-.5f)*part/.66f:half,(run-r)*half/5+.3f);
+                // Gaps open from the tail forward.
+                if((r+from*.4f)%10<broken*(13-7*part))continue;
+                w*=1-broken*.7f;
+                // A slim bolt keeps the colour of its weapon. Only one line in the front third burns white.
+                if(pass==1)w=width>2?w>1.2f?w*.42f:part>.4f?.4f:-1:part>.66f?.2f:-1;
+                for(float k=-w;k<=w;k+=.5f){
+                    var at=start+way*(from+r)+across*k;
+                    Box((int)MathF.Round(at.X),(int)MathF.Round(at.Y),1,1,pass==1?"ffffff":width<3?part<.5f?deep:Math.Abs(k)>w-.8f && part>.8f?edge:light:part<.45f?light:edge);
+                }
+            }
         }
         // A broken line of light on the ground. It fades as the move ends unless given a strength.
         void Wave(float radius,float half,string color,int width,float? strength=null)
@@ -40,8 +59,10 @@ public partial class Room
             float glow=strength??Math.Clamp((1-p)*1.8f,0,.95f);
             for(float a=-half;a<=half;a+=.7f/radius)for(int j=0;j<width;j++){
                 if(((int)(a*14+40)&3)==0)continue;
-                frame.Tint(x+(int)(MathF.Cos(angle+a)*(radius-j)),y+(int)(MathF.Sin(angle+a)*(radius-j)*WeaponRig.Flat),
-                    Canvas.Ink(color),glow);
+                int u=(int)(MathF.Cos(angle+a)*(radius-j)),v=(int)(MathF.Sin(angle+a)*(radius-j)*WeaponRig.Flat);
+                // The far half of the ring runs behind the traveller.
+                if(v<0 && outfit.Covers(u,v))continue;
+                frame.Tint(x+u,y+v,Canvas.Ink(color),glow);
             }
         }
         switch(hero.SpecialKind)

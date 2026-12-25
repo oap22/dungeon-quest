@@ -128,8 +128,35 @@ public partial class Room
             var (u,v)=Staged(at);
             float t=fight.AnswerAge/.4f;
             int rings=(int)MathF.Ceiling(fight.Answer)-1;
-            for(int k=0;k<rings;k++)Arc(u,v-20,8+k*8+(20+6*rings)*t,0,MathF.PI,k%2==0?"fffff2":"ffe08a",.9f*(1-t),2);
-            Stroke(x,y-22,u,v-22,t<.3f?3:1,"fffff2");
+            float toward=MathF.Atan2((y-v)/WeaponRig.Flat,x-u);
+            // The face and the chest stay clear.
+            void Dot(int a,int b,string hex,float glow)
+            {
+                bool over=Math.Abs(a-x)<13 && b<y-14 && b>y-48;
+                frame.Tint(a,b,Canvas.Ink(hex),over?glow*.4f:glow);
+            }
+            var drawn=new HashSet<(int,int)>();
+            for(int k=0;k<rings;k++){
+                // Two arcs face each other across the blow. Each one is thickest in the middle.
+                float radius=8+k*8+(20+6*rings)*t,strong=(1-.12f*k)*(1-t*t);
+                drawn.Clear();
+                for(int half=-1;half<2;half+=2)for(float a=-.96f;a<=.96f;a+=.5f/radius)for(int j=0;j<(Math.Abs(a)<.6f?2:1);j++){
+                    float turn=toward+half*MathF.PI/2+a;
+                    int px=u+(int)MathF.Round(MathF.Cos(turn)*(radius-j)),py=v-20+(int)MathF.Round(MathF.Sin(turn)*(radius-j)*WeaponRig.Flat);
+                    if(drawn.Add((px,py)))Dot(px,py,j==0?"fffff2":"ffe08a",strong*(Math.Abs(a)>.75f?.65f:1));
+                }
+            }
+            // The thrust: a thin tail at the hand, a point at the foe.
+            float dx=u-x,dy=v-y,span=MathF.Sqrt(dx*dx+dy*dy);
+            drawn.Clear();
+            for(float r=8;r<span+7 && span>1;r+=.5f){
+                float part=r/(span+7),w=(part<.8f?.3f+2*part:(1-part)*9.5f)*(1-t*.7f);
+                if(part<t*.9f)continue;
+                for(float k=-w;k<=w;k+=.5f){
+                    int px=(int)MathF.Round(x+dx/span*r-dy/span*k),py=(int)MathF.Round(y-22+dy/span*r+dx/span*k);
+                    if(drawn.Add((px,py)))Dot(px,py,Math.Abs(k)<w*.55f?"ffffff":"ffe9b0",Math.Min(1,1.3f-t));
+                }
+            }
         }
     }
 }

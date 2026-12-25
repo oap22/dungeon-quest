@@ -62,7 +62,7 @@ public static class ItemIcons
             "gacugyyggaaauuaa","gacuggggaaaauuaa","gacuugaaaaucuuaa",
             "gacuuuaaaaucuuaa"," gacccuccuccuaa"," gauuuuccuuuaaa",
             "  gaaauuuuaaaa","   ggaaaaaaaa","     aaaaaa"},
-        "cloak" or "adventurer" => new[]{
+        "cloak" => new[]{
             "      pprrr","     prrrrmm","    prrmmmmm","    rrkkkkkm","    rmkkkkkm",
             "   prrmmkkmmr","  prrrrmggmrrm","  prmmrgyagrmm"," rrrmrmmgamrrmm",
             " prrrmmrmkmrrmm"," prrmmrrmkmrrmmm"," rrmmrrmmkmmrrmm",
@@ -158,6 +158,7 @@ public static class ItemIcons
         }
         if (Heads.ContainsKey(id)) PaintWeapon(id, Dot);
         if (id is "sunmirror" or "greatshield" or "armor") PaintPlate(id, Dot);
+        if (id == "adventurer") PaintNightCloak(Dot);
         PaintFind(id, Dot);
         if (id.StartsWith("life-")) PaintBlessing(Relics["relic-" + id[5..]], Dot);
         Finish(art);
@@ -290,7 +291,7 @@ public static class ItemIcons
     }
 
     // Lit face, body, shade and foot of each relic stone.
-    static readonly Dictionary<string, string[]> Relics = new()
+    internal static readonly Dictionary<string, string[]> Relics = new()
     {
         ["relic-spring"] = ["f4ffe0", "b8e07a", "e08aa0", "8a4668"],
         ["relic-growth"] = ["dcffe0", "5fdc9c", "2a946a", "1a5248"],
@@ -312,14 +313,37 @@ public static class ItemIcons
         }
         for (int y = 1; y < 23; y++) for (int x = 1; x < 23; x++)
             {
-                float u = x - 11.5f, v = y - 11.5f, gem = System.Math.Abs(u) + System.Math.Abs(v - .5f);
-                string ink = gem < 3.1f ? u + v < 0 ? stone[0] : stone[2]
-                    : gem < 4.2f ? "ffe08a"
-                    : Heart(u, v, .8f) ? u + v < -5 ? "ffd6c8" : u - v * .3f < 2 ? "f0525a" : "a82444"
-                    : Heart(u, v, .92f) ? "5a1430"
-                    : Heart(u, v, 1.2f) ? u + v < 0 ? "ffe08a" : "b9742e" : null;
+                float u = x - 11.5f, v = y - 11.5f, g = v + .5f, side = System.Math.Abs(u), high = System.Math.Abs(g);
+                // The stone is wide enough to be known by its colour alone.
+                float gem = System.Math.Max(System.Math.Max(side, high), (side + high) * .74f);
+                string ink = gem < 4.1f ? u + g < -4 ? "ffffff" : u + g < -1.5f || g < -2.4f ? stone[0] : u + g < 3.2f ? stone[1] : stone[2]
+                    : gem < 5.1f ? u + g < 0 ? "ffe08a" : "9a5c28"
+                    : Heart(u, v, 1) ? new Vector2(u + 5.4f, v + 5).Length() < 1.7f ? "ffc0b0" : u - v * .3f < 5.4f ? u + v < -8 ? "f86a66" : "e23c4c" : "a02040"
+                    : Heart(u, v, 1.2f) ? u + v < -2 ? "ffe08a" : u + v < 6 ? "d09040" : null : null;
+                if (ink == null && Heart(u, v, 1.2f)) { dot(x, y, Color.FromHtml("a8692e").Lerp(Color.FromHtml(stone[2]), .4f).ToHtml(false)); continue; }
                 if (ink != null) dot(x, y, ink);
             }
+    }
+
+    /// <summary>The Adventurer's Cloak: night blue, open on the right, with seven stitched stars.</summary>
+    static void PaintNightCloak(System.Action<int, int, string> dot)
+    {
+        string[] wool = ["131a34", "16203f", "21386f", "3560a8", "6c9de0"];
+        for (int y = 1; y < 23; y++) for (int x = 1; x < 23; x++)
+            {
+                float v = y - 11.5f, middle = 10.5f + (v + 9) * .1f, half = v < -7 ? 3.6f + (v + 9.5f) * .7f : 5.4f + (v + 7) * .32f, u = x - middle;
+                // The hem ends in three long points that drift to the right.
+                float hem = 7.2f + 3.2f * System.MathF.Abs(System.MathF.Sin((u + 1.5f) * .52f));
+                if (v < -10 || v > hem || System.Math.Abs(u) > half) continue;
+                float gap = u - 1 - (v + 5) * .16f;
+                bool open = v > -4 && gap > 0 && gap < (v + 5) * .3f;
+                int tone = open ? 0 : (int)System.Math.Clamp(3.6f - (u / half + 1) * 1.15f + 1.1f * System.MathF.Sin(u * 1.5f - v * .22f), 1, 4);
+                // The hood lies folded round the neck.
+                if (v < -5) tone = v < -8 ? u < 0 ? 4 : 3 : System.Math.Abs(u) < 2.4f && v < -6 ? 0 : u < 0 ? 3 : 2;
+                dot(x, y, wool[tone]);
+            }
+        foreach (var (x, y) in new[] { (6, 10), (9, 9), (4, 14), (8, 14), (6, 18), (10, 18), (18, 15) }) dot(x, y, "ffe08a");
+        foreach (var (x, y, hex) in new[] { (10, 6, "fff0b0"), (11, 6, "ffcf6a"), (10, 7, "ffcf6a"), (11, 7, "c17c35"), (12, 7, "744029"), (9, 6, "ffcf6a") }) dot(x, y, hex);
     }
 
     /// <summary>Things found in halls that never lie in the bag.</summary>
@@ -360,23 +384,60 @@ public static class ItemIcons
                         case "star":
                             if (side * System.Math.Abs(v) < 7.5f && r < 10.4f) ink = r < 3.4f ? "ffffff" : u + v < 0 ? "d6f4ff" : "7fb8e4";
                             break;
-                        case "hook":
-                            // An iron claw on a coil of rope.
-                            float curl = new Vector2(u - 1, v + 3).Length();
-                            if (curl is > 4.4f and < 7.4f && (u > -1 || v < -3)) ink = u + v < -3 ? "d8f2ee" : u + v < 4 ? "8ab4ba" : "4f7480";
-                            if (side < 1.3f && v is > 2 and < 6) ink = "8ab4ba";
-                            if (new Vector2(u * .8f, v - 7.5f).Length() is > 1.6f and < 3.9f) ink = (x + y) % 3 == 0 ? "8a5c38" : "d9b078";
-                            break;
-                        case "greaves":
-                            // Two shin plates with a frost edge.
-                            float shin = side - 5;
-                            if (v is > -9.5f and < 6 && System.Math.Abs(shin) < 3.6f - System.Math.Max(0, v) * .12f) ink = shin * System.Math.Sign(u) < -1 ? "e6f8ff" : shin * System.Math.Sign(u) < 1.4f ? "9cc4dc" : "56799a";
-                            if (v is >= 6 and < 9.5f && side is > 1 and < 9.6f) ink = v < 7 ? "c8e8f4" : "456684";
-                            if (v is > -9.5f and < -7.5f && side is > 1 and < 9) ink = "ffd98a";
-                            break;
+                        case "hook": ink = Grapnel(x, y); break;
+                        case "greaves": ink = Greave(x - 14.5f, y - 1) is { } near && !(Greave(x - 7.5f, y - 2) != null) ? near : Greave(x - 7.5f, y - 2); break;
                     }
                 if (ink != null) dot(x, y, ink);
             }
+    }
+
+    // How far a pixel lies from a line, and how far along it.
+    internal static float Near(float x, float y, params float[] p)
+    {
+        float best = 99;
+        for (int i = 0; i + 3 < p.Length; i += 2)
+        {
+            var a = new Vector2(p[i], p[i + 1]);
+            var way = new Vector2(p[i + 2], p[i + 3]) - a;
+            var from = new Vector2(x, y) - a;
+            best = System.Math.Min(best, (from - way * System.Math.Clamp(from.Dot(way) / way.LengthSquared(), 0, 1)).Length());
+        }
+        return best;
+    }
+    /// <summary>The Tidehook: an iron grapnel with three barbed claws on a rope.</summary>
+    internal static string Grapnel(float x, float y)
+    {
+        string Iron(float lit) => lit < -1 ? "eefaf6" : lit < 1 ? "a8cace" : lit < 3 ? "6c929c" : "456370";
+        // The claw that points at the viewer lies over the shaft.
+        if (Near(x, y, 16.6f, 6.4f, 14, 8, 13.4f, 12) < 1.1f) return y > 10 ? "eefaf6" : Iron(x + y - 23);
+        if (Near(x, y, 17, 6, 12.6f, 2.4f, 8, 2.8f, 5.6f, 6.6f) < 1.2f) return Iron(x + y - 14);
+        if (Near(x, y, 5.4f, 7, 8.4f, 7) < .8f) return "c4dcdc";
+        if (Near(x, y, 17, 6, 20.6f, 10.4f, 20.2f, 15, 16.4f, 17.4f) < 1.2f) return Iron(x + y - 31);
+        if (Near(x, y, 16, 17.6f, 16, 14.6f) < .8f) return "8ab0b8";
+        if (Near(x, y, 18, 5, 8.6f, 14.4f) < 1.2f) return Iron((x + y - 23) * 1.6f);
+        float ring = new Vector2(x - 6.6f, y - 16.4f).Length();
+        if (ring is > 1.2f and < 2.8f) return x + y < 22 ? "ffda84" : "a8692e";
+        // The rope makes two loops below the ring and runs off the lower left.
+        float rope = Near(x, y, 7, 18.6f, 10.6f, 18.8f, 12.4f, 20.4f, 10.6f, 22, 5, 22, 1, 21);
+        rope = System.Math.Min(rope, Near(x, y, 5, 18, 2, 17.4f, 1, 19));
+        return rope < .95f ? (int)(x + y) % 3 == 0 ? "80502f" : y < 20 ? "e6c48a" : "bd9058" : null;
+    }
+    /// <summary>One of the greaves, turned a little to the left. (0,0) is the middle of the knee.</summary>
+    internal static string Greave(float u, float v)
+    {
+        string Steel(float lit) => lit < -2.2f ? "f0fbff" : lit < 0 ? "b8d8e8" : lit < 2 ? "84a8c4" : "4d6d90";
+        float knee = new Vector2(u * .95f, v - 4).Length();
+        if (knee < 4.1f) return knee > 3.2f && v > 4 ? "a8692e" : knee < 1.2f ? "ffe49a" : Steel(u + v - 4);
+        // The calf swells behind the shin and narrows at the ankle.
+        float back = v < 9 ? 3.4f + (v - 6) * .3f : 4.3f - (v - 9) * .34f, front = -2.8f + (v > 13 ? .3f : 0);
+        if (v is > 6 and < 17 && u > front && u < back)
+        {
+            if (v is >= 10 and < 12) return v < 11 ? u < 0 ? "ffda84" : "c98440" : "744029";
+            return System.Math.Abs(u + .6f) < .6f ? "f0fbff" : Steel(u * 1.1f + .2f);
+        }
+        // The foot steps out to the left.
+        if (v is >= 17 and < 21 && u < 2.8f && u > (v < 18 ? -3.4f : v < 19 ? -5 : -6)) return v >= 20 ? "38506e" : v < 18 ? "ffda84" : u < -3 ? "d8eef8" : u < 0 ? "9cc4dc" : "5c7c9e";
+        return null;
     }
 
     static void PaintPlate(string id, System.Action<int, int, string> dot)

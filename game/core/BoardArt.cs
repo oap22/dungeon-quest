@@ -19,9 +19,11 @@ static class BoardArt
         for (int x = 40; x < 460; x += 61) Block(x + rng.Next(20), 257, 2, 5, "20131a");
         Block(13, 10, 451, 246, "1d131c");
         string[] colors = ["5a3428", "522f27", "603829", "553127", "5c3528", "502e27"];
+        // The seams run between the rows of every page, so no heading looks struck through.
+        int[] seams = [12, 50, 98, 146, 191, 232, 254];
         for (int i = 0; i < 6; i++)
         {
-            int y = 12 + 40 * i, h = i < 5 ? 40 : 42;
+            int y = seams[i], h = seams[i + 1] - y;
             var tone = Canvas.Ink(colors[i]);
             Block(15, y, 447, h, colors[i]);
             // Long fibres follow the plank. Short ones would read as noise.
@@ -32,7 +34,7 @@ static class BoardArt
                 wood.FillRect(new(u, v, Math.Min(n, 462 - u), 1), ink);
             }
             // Fibres part around a knot.
-            int knot = new[] { 214, 100, 224, 120, 226, 300 }[i], mid = y + 20;
+            int knot = new[] { 214, 100, 224, 120, 226, 300 }[i], mid = y + h / 2;
             for (int j = -5; j <= 5; j++)
             {
                 int half = (int)(Math.Sqrt(25 - j * j) * 2.2);

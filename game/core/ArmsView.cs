@@ -56,6 +56,7 @@ public partial class Room
         }
     }
 
+    readonly System.Collections.Generic.Dictionary<Vector2I,int> strokes=new();
     /// <summary>Over everybody: waves, the second cut, letters and the small signs of each weapon.</summary>
     void ArmsLight()
     {
@@ -68,14 +69,39 @@ public partial class Room
         foreach(var wave in fight.Surges){
             var (u,v)=Staged(wave.At);
             float head=MathF.Atan2(wave.Way.Y,wave.Way.X),fade=Math.Clamp((Encounter.SurgeReach-wave.Flown)/40,.25f,1);
-            // Three crests, the first one with foam.
-            for(int i=0;i<3;i++){
-                int s=u-(int)(wave.Way.X*(18+i*9)),t=v-(int)(wave.Way.Y*(18+i*9)*WeaponRig.Flat);
-                Arc(s,t-4,30-i*3,head,.85f,i==0?"f4ffff":i==1?"62dcec":"2c7cb0",(.95f-i*.15f)*fade,i==0?3:5);
+            int s=u-(int)(wave.Way.X*18),t=v-(int)(wave.Way.Y*18*WeaponRig.Flat);
+            Color night=Canvas.Ink("0f1630"),deep=Canvas.Ink("1f5f96"),face=Canvas.Ink("46c4de"),bright=Canvas.Ink("9df2f6"),foam=Canvas.Ink("f4ffff");
+            // One crest: a broken lip of foam, a face that is thickest in the middle, and a dark back that stands on the floor.
+            strokes.Clear();
+            for(float a=-.92f;a<=.92f;a+=.011f){
+                float full=1-a*a/.85f,thick=8.4f*MathF.Pow(Math.Max(0,full),.7f),turn=head+a,lift=4+2.6f*full;
+                float swell=.8f*MathF.Sin(clock*17+a*9);
+                if(full<=0)continue;
+                for(float j=0;j<=thick;j+=.6f){
+                    float far=30-j+swell*(1-j/8.4f);
+                    int px=s+(int)MathF.Round(MathF.Cos(turn)*far),py=t+(int)MathF.Round(MathF.Sin(turn)*far*WeaponRig.Flat);
+                    // The foam runs along the lip, so its gaps move with the water.
+                    float gap=MathF.Sin(a*13-clock*13)+.5f*MathF.Sin(a*29+clock*9);
+                    int band=j<1.2f+Math.Max(0,gap)*1.6f?gap<-1.1f?3:4:j<3.2f?3:j<thick-2.2f?2:1;
+                    int high=(int)MathF.Round(lift*(1-j/(thick+3)));
+                    var at=new Vector2I(px,py-high);
+                    if(!strokes.TryGetValue(at,out int old) || old<band)strokes[at]=band;
+                }
             }
-            for(int i=0;i<6;i++){
-                float a=head+(i-2.5f)*.32f,lift=3+3*MathF.Sin(clock*22+i*2);
-                Box(u-(int)(wave.Way.X*18)+(int)(MathF.Cos(a)*30),v-(int)(wave.Way.Y*18*WeaponRig.Flat)+(int)(MathF.Sin(a)*30*WeaponRig.Flat)-3-(int)lift,2,2,i%2==0?"f4ffff":"9deef6");
+            foreach(var (at,band) in strokes){
+                // The water touches the floor in one dark line.
+                if(!strokes.ContainsKey(new(at.X,at.Y+1)))frame.Tint(at.X,at.Y+1,night,.6f*fade);
+                frame.Tint(at.X,at.Y,band switch{1=>deep,2=>face,3=>bright,_=>foam},(band==1?.88f:.96f)*fade);
+            }
+            // Two thin ripples stay behind it.
+            for(int i=1;i<3;i++){
+                int back=18+6+i*8;
+                Arc(u-(int)(wave.Way.X*back),v-(int)(wave.Way.Y*back*WeaponRig.Flat),30-i*4,head,.62f-i*.16f,i==1?"62dcec":"2c7cb0",(.75f-i*.2f)*fade,1,true);
+            }
+            // Drops leave the lip and fall back.
+            for(int i=0;i<7;i++){
+                float beat=(clock*2.6f+i*.41f)%1,a=head+(i-3)*.24f,far=30+beat*5,up=5+16*beat*(1-beat)*(1.2f-Math.Abs(i-3)*.2f);
+                Box(s+(int)(MathF.Cos(a)*far),t+(int)(MathF.Sin(a)*far*WeaponRig.Flat-up),beat<.5f?2:1,beat<.5f?2:1,i%2==0?"f4ffff":"9deef6");
             }
         }
         foreach(var echo in fight.Echoes){
@@ -84,7 +110,22 @@ public partial class Room
             // The cut runs round from behind.
             var (u,v)=Staged(echo.At);
             float front=echo.Facing*MathF.PI/4+MathF.PI+MathF.Tau*Math.Min(1,age*1.4f);
-            for(int i=0;i<14;i++)Arc(u,v-12,Encounter.EchoReach-2,front-i*.17f,.09f,i<3?"fffbe0":"ffc65c",(1-i/14f)*(1.1f-age),Math.Max(1,7-i/2));
+            // One band: it opens from a point within ten degrees and thins out to a hair at the tail.
+            Color edge=Canvas.Ink("fffbe0"),bone=Canvas.Ink("f3dcae"),root=Canvas.Ink("c98a58");
+            const float whole=2.4f;
+            float reach=Encounter.EchoReach-2,ending=Math.Clamp((age-.35f)/.65f,0,1);
+            strokes.Clear();
+            for(float a=0;a<whole;a+=.009f){
+                float part=a/whole,wide=a<.17f?1+5*a/.17f:1+5*MathF.Pow(1-part,1.15f);
+                wide=Math.Max(1,wide*(1-.45f*ending));
+                // As the light goes the tail parts into dashes.
+                if(part>1-ending*.75f && (a*3.1f)%1<.2f+.5f*ending)continue;
+                for(float j=0;j<wide;j+=.6f){
+                    var at=new Vector2I(u+(int)MathF.Round(MathF.Cos(front-a)*(reach-j)),v-12+(int)MathF.Round(MathF.Sin(front-a)*(reach-j)*WeaponRig.Flat));
+                    int tone=j<1.3f && part<.8f?2:j>wide*.62f?0:1;
+                    if(strokes.TryAdd(at,tone))frame.Tint(at.X,at.Y,tone==2?edge:tone==1?bone:root,Math.Min(1,1.5f-part*.7f-ending*.9f));
+                }
+            }
         }
         foreach(var foe in fight.Foes.Where(f=>f.Life>0 && f.Letters>0)){
             var (u,v)=Staged(foe.Enemy);
