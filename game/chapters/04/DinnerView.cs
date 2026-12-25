@@ -9,6 +9,9 @@ public partial class Room
 {
     float dinnerClock=-9,dinnerDark;
     int dinnerSide=-1;
+    // How far he has walked towards the other side, and where he was.
+    float dinnerWay;
+    V dinnerAt;
     readonly float[] dinnerFlames=new float[6];
     // Cells of two pixels, enough for the whole room: a long run goes from one wall to the other.
     const int MarkWide=(Arena.Right-Arena.Left)/2+2,MarkHigh=(Arena.Bottom-Arena.Top)/2+2;
@@ -78,8 +81,17 @@ public partial class Room
     int DinnerSide(DinnerTrial t)
     {
         if(t.Stroke is {} one){if(MathF.Abs(one.Way.X)>.2f)dinnerSide=one.Way.X<0?-1:1;}
-        // He stays as he landed until he takes the next step.
-        else if(t.Moving || t.Now is not (DinnerTrial.Turn.Tired or DinnerTrial.Turn.Listen or DinnerTrial.Turn.Looks))dinnerSide=t.Side;
+        // He turns to a candle, and to nobody when he kneels.
+        else if(!t.Alive || t.Kneeling || t.Now is DinnerTrial.Turn.Reach or DinnerTrial.Turn.Kindle)dinnerSide=t.Side;
+        else if(t.Side==dinnerSide)dinnerWay=0;
+        else{
+            // He stays as he landed until he walks that way, or until the traveller is well across from him.
+            if(MathF.Abs(t.At.X-dinnerAt.X)<8)dinnerWay=Math.Max(0,dinnerWay+(t.At.X-dinnerAt.X)*t.Side);
+            bool across=(visit.Feet.X-t.At.X)*t.Side>24 && t.Now is not (DinnerTrial.Turn.Tired or DinnerTrial.Turn.Listen or DinnerTrial.Turn.Looks);
+            // The cape hangs straight at two moments of a step. He turns in one of them.
+            if((dinnerWay>8 || across) && ((int)(clock*(t.Hushing?13:8))&3)==0){dinnerSide=t.Side;dinnerWay=0;}
+        }
+        dinnerAt=t.At;
         return dinnerSide;
     }
     Pose DinnerPose(DinnerTrial t)

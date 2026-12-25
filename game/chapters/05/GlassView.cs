@@ -39,6 +39,8 @@ public partial class Room
         if(sings)step=8+Math.Min(2,(int)(p*4));
         else if(state is PerfectKnight.Do.Dash or PerfectKnight.Do.Swung)step=11;
         else if(state==PerfectKnight.Do.Rest && glass.T<.2f)step=12;
+        // A blow that goes down ends low, with the sword over the ground that it cut.
+if(step==11 && state==PerfectKnight.Do.Swung && GlassWay(glass).Y>.3f)step=12;
         int lost=glass.Beaten?after<.5f?3:4:glass.Gone;
         if(sings)GlassSings(at,p);
         if(glass.Beaten && after>2.4f){
@@ -51,6 +53,7 @@ public partial class Room
         bool hurt=glass.Body.Flash>.09f && !glass.Beaten;
         float high=glass.High>0?34*MathF.Sin(MathF.PI*glass.High):0;
         Sorted(at.Y,()=>{
+            if(high<=0)GlassCast(glass,at,new(step,Bestiary.GlassRank(rank,lost,glass.Shielded)));
             if(state==PerfectKnight.Do.Dash)for(int k=4;k>0;k--){
                 var q=V.Lerp(at,glass.From,k*.09f);
                 frame.Glow((int)q.X,(int)q.Y-32,16,32,Canvas.Ink("bfe2ff"),.3f-.06f*k);
@@ -62,6 +65,25 @@ public partial class Room
         if(sings)nearer.Add(()=>GlassGlint(at-new V(0,high),glass.Glint,p));
         if(glass.Broke<.7f)nearer.Add(()=>GlassBreaks(at+new V(glass.Gone==1?glass.Side*18:0,-36),30,glass.Broke/.7f,glass.Gone));
         if(state==PerfectKnight.Do.Crack && !glass.Beaten)Stars(at.X,at.Y-82,13);
+    }
+    /// <summary>The way of the blow that has just landed.</summary>
+    static V GlassWay(PerfectKnight glass)
+    {
+        foreach(var blow in glass.Blows)if(blow.Landed && blow.Age<.3f && (blow.Kind is "cut" or "thrust"))
+            return blow.Shape==Danger.Form.Fan?new(MathF.Cos(blow.Angle),MathF.Sin(blow.Angle)):V.Normalize(blow.To-blow.At);
+        return default;
+    }
+    /// <summary>Glass throws a thin shadow, and one strip of light goes through it.</summary>
+    void GlassCast(PerfectKnight glass,V at,Pose pose)
+    {
+        string name="Glass "+glass.Weapon;
+        if(!Bestiary.All.TryGetValue(name,out var kind))kind=Bestiary.All[name="Glass sword"];
+        if(pose.Frame>=Bestiary.Rests)RestGlass(glass.Weapon,pose,glass.Side);
+        int x=(int)at.X,y=(int)at.Y;
+        frame.Cast(Model(name,pose,glass.Side).Body,new(0,0,kind.Width,kind.Height),new(x-kind.Width/2,y-kind.Foot),kind.Foot,.24f,.5f);
+        var light=Canvas.Ink("bfe2ff");
+        // The strip follows the body in the shadow, up to the shoulders.
+        for(int i=7;i<25;i++)for(int k=0;k<2;k++)frame.Tint(x+(int)(i*1.15f)-2+k,y-1+i/2,light,.34f);
     }
     /// <summary>Bakes one frame in which it stands and breathes, from the frames of its walk.</summary>
     void RestGlass(string weapon,Pose pose,int side)

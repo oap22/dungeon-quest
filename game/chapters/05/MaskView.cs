@@ -1,8 +1,24 @@
 using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using V=System.Numerics.Vector2;
 
 public partial class Room
 {
+    /// <summary>What the drawing remembers of a creature from one frame to the next.</summary>
+    sealed class Gait
+    {
+        internal V At;
+        internal float Seen=-9,Moved=-9,Reached=-9;
+    }
+    readonly ConditionalWeakTable<Fiend,Gait> gaits=new();
+    Gait GaitOf(Fiend one)
+    {
+        var gait=gaits.GetOrCreateValue(one);
+        // The clock starts again in a new hall.
+        if(clock<gait.Seen)gait.Moved=gait.Reached=-9;
+        return gait;
+    }
     partial void FifthGround(Fiend one,Horde horde)
     {
         if(one is MaskSewer sewer){
@@ -29,28 +45,46 @@ public partial class Room
         V At(float i)
         {
             float t=i<bend?1-i/bend:0;
-            return wall.Home+way*i*(1-t*t)+side*MathF.Sin(i*.09f)*5*(1-t)+tear*t*t-new V(0,4);
+            // The joints creep, but the two ends of the arm stay where they are.
+            float ends=Math.Min(1,(far-i)/14),creep=1.3f*MathF.Sin(clock*2.6f-i*.05f)*Math.Min(1,i/40);
+            return wall.Home+way*i*(1-t*t)+side*(MathF.Sin(i*.09f)*5+creep)*(1-t)*ends+tear*t*t-new V(0,4);
+        }
+        if(!front){
+            // The arm hangs a little above the carpet, so its shadow lies beside it.
+            longArmShade.Clear();
+            for(float i=bend*.7f;i<far;i++){
+                var p=At(i);
+                for(int k=-2;k<=2;k++)if(longArmShade.Add(((int)MathF.Round(p.X+side.X*k)+3,(int)MathF.Round(p.Y+side.Y*k)+4)))
+                    Ink(new V((int)MathF.Round(p.X+side.X*k)+3,(int)MathF.Round(p.Y+side.Y*k)+4),longArmNight,.42f);
+            }
         }
         float end=front?Math.Min(far,way.Y<-.3f?80:bend):far;
         for(int pass=0;pass<2;pass++)for(float i=0;i<end;i+=.5f){
             // Every bone is thick at its two ends.
             float bone=i%26;
             int r=bone<4.5f?4:bone is <7 or >23?3:2;
+            // It begins in the dark of the hole, with a round end.
+            if(i<7)r=Math.Min(3,1+(int)i);
             var p=At(i);
             if(pass==0){for(int k=-r-1;k<=r+1;k++)Ink(p+side*k,longArmEdge,1);continue;}
             for(int k=-r;k<=r;k++){
                 float v=-k*lit/r;
-                Ink(p+side*k,longArm[v>.55f?3:v>-.2f?2:v>-.75f?1:0],1);
+                Ink(p+side*k,longArm[Math.Max(0,(v>.55f?3:v>-.2f?2:v>-.75f?1:0)-(i<4?2:i<8?1:0))],1);
             }
-            if(bone is >1 and <3 && lit!=0)Ink(p-side*MathF.Sign(lit)*2,longArm[4],1);
+            if(i>9 && bone is >1 and <3 && lit!=0)Ink(p-side*MathF.Sign(lit)*2,longArm[4],1);
         }
     }
-    static readonly Godot.Color longArmEdge=Canvas.Ink("3a2a40");
+    readonly HashSet<(int,int)> longArmShade=new();
+    static readonly Godot.Color longArmEdge=Canvas.Ink("3a2a40"),longArmNight=Canvas.Ink("12122e");
     static readonly Godot.Color[] longArm={Canvas.Ink("6a5878"),Canvas.Ink("9c88a8"),Canvas.Ink("cbb8d4"),Canvas.Ink("ece0f0"),Canvas.Ink("ffffff")};
     Pose LongPose(BehindPaper wall)
     {
         var pose=HordePose(wall);
-        return wall.Striking || wall.Open?pose with {Rank=Bestiary.Reaches}:pose;
+        var gait=GaitOf(wall);
+        gait.Seen=clock;
+        if(wall.Striking || wall.Open){gait.Reached=clock;return pose with {Rank=Bestiary.Reaches};}
+        // For a moment the arm is still on its way back through the hole.
+        return clock-gait.Reached<.15f?pose with {Rank=Bestiary.Withdraws}:pose;
     }
     partial void FifthBody(Fiend one,Horde horde,ref bool drawn)
     {
@@ -61,10 +95,19 @@ public partial class Room
             Beast(one.Art.Replace("Unwritten","Written"),one.Body,HordePose(one),one.Aim.X>=0?1:-1,one.Lift);
             return;
         }
-        if(one is Butler && one.Still && one.Body.Attack<=0){
-            // While he listens he breathes, and the tails of his coat move.
+        if(one is Butler butler && one.Body.Attack<=0){
+            // While he listens he breathes, and the tails of his coat move. His feet step only when he really moves.
+            var gait=GaitOf(one);
+            var at=one.Body.Enemy;
+            // At first sight there is no last place yet, so ask whether he is on his way to a sound.
+            if(clock-gait.Seen>.25f){if(!one.Still && butler.Seated<=0 && V.Distance(butler.Heard,at)>26)gait.Moved=clock;}
+            else if(V.DistanceSquared(at,gait.At)>.01f)gait.Moved=clock;
+            (gait.At,gait.Seen)=(at,clock);
+            float stood=clock-gait.Moved;
+            // In between, both feet are on the floor.
+            var pose=stood<.1f?HordePose(one):new(stood<.2f?2:Bestiary.RestFrame(clock),one.Rank);
             drawn=true;
-            Beast(one.Art,one.Body,new(Bestiary.RestFrame(clock),one.Rank),one.Aim.X>=0?1:-1,one.Lift);
+            Beast(one.Art,one.Body,pose,one.Aim.X>=0?1:-1,one.Lift);
             return;
         }
         if(one is MaskedGuard or HalfForgotten){
@@ -81,7 +124,11 @@ public partial class Room
         int side=wall.Aim.X>=0?1:-1;
         // The paper stretches where it pushes.
         Pedestal("Horror",LongPose(wall),side,(int)wall.Home.X-cx,(int)wall.Home.Y-cy+6);
-        if(wall.Striking || wall.Open)LongArm(wall,true);
+        if(wall.Striking || wall.Open){
+            LongArm(wall,true);
+            var lip=Bestiary.All["Horror"];
+            frame.BlendRect(Model("Horror",LongPose(wall) with {Rank=Bestiary.TornLip},side).Body,new(0,0,lip.Width,lip.Height),new((int)wall.Home.X-cx-lip.Width/2,(int)wall.Home.Y-cy+6-lip.Foot));
+        }
         if(!wall.Bare)return;
         int x=(int)wall.Body.Enemy.X-cx,y=(int)wall.Body.Enemy.Y-cy-4;
         string skin=wall.Body.Flash>.09f?"ffffff":"ece0f0";
@@ -111,16 +158,14 @@ public partial class Room
         var kind=Bestiary.All["King's Guard"];
         int x=(int)one.Body.Enemy.X-cx,y=(int)one.Body.Enemy.Y-cy,sunk=(int)(15*Math.Clamp((guard.Sits-MaskedGuard.TouchSeconds)*3,0,1));
         if(!one.Body.Sat)sunk=15;
+        // Both hands go up to the place where the mask was. Then it sits down with its hands in its lap.
+        var pose=sunk>0?new Pose((int)MathF.Ceiling(sunk/5f),Bestiary.SitsDown):new Pose((int)(3*Math.Clamp(guard.Sits*3,0,1)),Bestiary.Hides);
+        var body=Model("King's Guard",pose,one.Aim.X>=0?1:-1).Body;
+        Godot.Rect2I cell=new(0,0,kind.Width,kind.Height);
+        Godot.Vector2I corner=new(x-kind.Width/2,y-kind.Foot);
+        frame.Cast(body,cell,corner,kind.Foot,.34f,.5f);
         frame.Contact(x,y,15,5,.5f);
-        frame.BlendRect(Model("King's Guard",new(0,1),one.Aim.X>=0?1:-1).Body,new(0,0,kind.Width,kind.Foot-sunk),new(x-kind.Width/2,y-kind.Foot+sunk));
-        if(sunk<15){
-            // Both hands go up to the place where the mask was.
-            float up=Math.Clamp(guard.Sits*3,0,1);
-            foreach(int way in new[]{-1,1}){
-                int hx=x+way*(int)(11-7*up),hy=y-22-(int)(17*up);
-                Stroke(x+way*9,y-26,hx,hy,4,"150e28");Stroke(x+way*9,y-26,hx,hy,2,"533a86");Oval(hx,hy,3,3,"150e28");Oval(hx,hy,2,2,"dcd2c2");
-            }
-        }
+        frame.BlendRect(body,cell,corner);
         if(one.Body.Sat && sunk>7){Stroke(x-24,y+7,x-3,y+9,3,"140f1e");Stroke(x-24,y+7,x-3,y+9,1,"d6e6e2");Box(x-8,y+6,2,6,"e0a451");}
         if(guard.Broken){
             foreach(var (a,b,w) in new[]{(8,6,4),(15,3,5),(20,8,3),(13,9,3)}){Box(x+a-1,y+b-1,w+2,4,"5a4a55");Box(x+a,y+b-1,w,2,"f6f0e0");}
