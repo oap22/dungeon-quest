@@ -47,6 +47,8 @@ public partial class Room
             float t=(clock*.05f+i*.137f)%1;
             if(MathF.Sin(clock*1.3f+i*2)>-.1f)Box(8+i*67%440+(int)(t*38),20+(int)(t*110),1,1,cold?"a5a4d8":"e8cfa0");
         }
+        // The hall was painted over the drops that lie behind the traveller.
+        DrawSpoils(true);
     }
 }
 

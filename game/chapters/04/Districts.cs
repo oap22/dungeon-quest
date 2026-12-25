@@ -611,9 +611,17 @@ internal partial class Stonework
             Rect(u-1,374,9,26,Ink);Rect(u,375,7,4,Tone(Stone,s<0?46:26));Rect(u,375,7,1,Tone(Stone,64));Rect(u,379,7,20,Tone(Stone,s<0?12:-26));Rect(u,379,2,20,Tone(Stone,s<0?34:-8));
             Disc(u+3,381,3,3,Tone(Stone,-40));Disc(u+2,380,2,2,Tone(Stone,s<0?40:10));
         }
-        Diamond(x,335,Gold);
+        Diamond(x,337,Gold);
     }
-    void Diamond(int x,int y,int color){for(int i=-4;i<=4;i++)Rect(x-4+Math.Abs(i),y+i,9-2*Math.Abs(i),1,i<0?Tone(color,30):color);}
+    void Diamond(int x,int y,int color)
+    {
+        for(int i=-5;i<=5;i++)Rect(x-5+Math.Abs(i),y+i,11-2*Math.Abs(i),1,Ink);
+        for(int i=-4;i<=4;i++){
+            int half=4-Math.Abs(i);
+            Rect(x-half,y+i,2*half+1,1,i<0?Tone(color,30):color);
+            if(i>=0)Rect(x,y+i,half+1,1,Tone(color,-30));
+        }
+    }
 
     void Royal()
     {

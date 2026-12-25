@@ -172,7 +172,8 @@ public partial class Room
         }
         Box(x-32,y+6,64,5,"3a323c");Box(x-31,y+6,62,3,"85766f");Box(x-31,y+6,62,1,"b9a691");
         if(!open)return;
-        Diamond(x,y-27,"f7c26d");
+        // A brass stud in the middle stone says that the way is open
+        Stud(x,y-22,true);
         frame.Glow(x,y-20,30,18,Canvas.Ink("f7b04d"),.22f);
     }
 }
