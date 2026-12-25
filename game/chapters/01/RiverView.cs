@@ -141,16 +141,17 @@ public partial class Room
             Dab(g,far-2,y,2,1,"8fbcb0");
             Dab(g,far,y,3,1,"5a4438");Dab(g,far+3,y,3,1,Hash(y>>1,8)%3==0?"9db04f":"55793a");
         }
+        (int,int) near=(0,-999),beyond=(0,-999);
         for(int y=-RiverMargin;y<end;y+=5){
             int s=Hash(y,14),x=Shore(y);
             if(Visit.Footbridge(y) || y is >1150 and <1216)continue;
             if(Noise(y,15,40)>.44f){
                 if(s%3==0)Rock(g,x+3+s%4,y,5+s%4,3+s%2);
                 else if(s%3==1)Rock(g,x+9+s%5,y+2,3+s%2,2);
-            }else if(s%3==0)Grow(x+5+s%5,y,"reed",s%12,x,y);
+            }else if(s%3==0)Clump(x+5+s%5,y,s%12,ref near);
             int far=FarShore(y);
             if(s%4==0)Rock(g,far-1,y,4+s%4,3);
-            else if(s%4==1 && y is <1096 or >1200)Grow(far-4,y,"reed",s/4%12,far,y);
+            else if(s%4==1 && y is <1096 or >1200)Clump(far-4,y,s/4%12,ref beyond);
             // Lilies rest in the slack water near the bends.
             if(s%11==0 && Noise(y,16,60)>.5f){
                 for(int k=0;k<3;k++)g.Contact(x+28+s%22+k*9-(k%2)*3,y+k*4%7+2,6,2,.35f);
@@ -361,29 +362,40 @@ public partial class Room
             Stalk(g,x,y+s%4,46+s%13,13+s%8,s,.06f);
         }
         Wheat(g,left);
+        // Each row steps aside from the last one, and no head may cover another.
+        var heads=new System.Collections.Generic.List<(int X,int Y)>();
         for(int y=left+8;y<end;y+=y<500?9:11){
             if(y<2320 || riverHungry)continue;
-            int bend=Bend(y);
-            for(int x=bend-136-Hash(y,84)%17;x>left-8;x-=17){
-                int s=Hash(x,y),a=x+s%9,b=y+s/16%7;
+            int bend=Bend(y),row=y/11;
+            for(int x=bend-136-(row&1)*8-Hash(y,84)%7;x>left-8;x-=17){
+                int s=Hash(x,y),a=x+s%5,b=y+s/16%7;
                 if(Noise(x,y,60)<.2f || s%9==0)continue;
                 // The first two plants of a row stand at the fence and move with the wind.
-                if(x>bend-136-17-17 && !Array.Exists(new[]{3180,2750},v=>b>v-62 && b<v+6 && Math.Abs(a-Bend(v)+151)<34)){FlowerShade(g,a,b);Grow(a,b,"flower",s%16,x,y);continue;}
-                Sunflower(g,a,b,s,Noise(x,y+300,70));
+                bool moves=x>bend-136-17-17 && !Array.Exists(new[]{3180,2750},v=>b>v-62 && b<v+6 && Math.Abs(a-Bend(v)+151)<34);
+                float patch=Noise(x,y+300,70);
+                int seed=s%16+16*Math.Min(4,(int)(patch*5));
+                if(moves){patch=FieldPatch(seed/16);s=seed%16*17+seed%7;}
+                var head=(X:a,Y:b-FlowerTall(s,patch));
+                if(heads.Exists(h=>Math.Abs(h.X-head.X)<8 && Math.Abs(h.Y-head.Y)<9))continue;
+                if(heads.Count>120)heads.RemoveRange(0,40);
+                heads.Add(head);
+                if(moves){FlowerShade(g,a,b);Grow(a,b,"flower",seed,x,y);}
+                else Sunflower(g,a,b,s,patch);
             }
         }
-        foreach(int y in new[]{3180,2750})Scarecrow(g,Bend(y)-151,y,riverHungry);
+        foreach(int y in new[]{3180,2750})PlaceScarecrow(g,Bend(y)-151,y);
     }
     static void FlowerShade(Canvas g,int a,int b)
     {
         for(int i=0;i<9;i++)for(int j=0;j<2;j++)g.Tint(a-1+i+j,b+j,Canvas.Ink("1a2a35"),.45f);
         g.Contact(a+2,b+1,6,2,.36f);
     }
+    static int FlowerTall(int s,float patch)=>9+(int)(patch*13)+s%5;
     static void Sunflower(Canvas g,int a,int b,int s,float patch)
     {
         FlowerShade(g,a,b);
         // Taller plants grow in patches. Some heads are young, some hang in shade.
-        int tall=9+(int)(patch*13)+s%5,face=b-tall,size=s%7<2?3:s%5==0?4:5;
+        int tall=FlowerTall(s,patch),face=b-tall,size=s%7<2?3:s%5==0?4:5;
         bool shade=patch<.42f || s%6==0;
         string rim=shade?"8a5426":"a8652a",petal=shade?"b9812a":s%7==0?"d08c2c":"e3a630",lit=shade?"dba53a":"f8d058";
         Dab(g,a,face,2,tall,"3d6334");Dab(g,a,face,1,tall,"6f9643");
@@ -396,13 +408,20 @@ public partial class Room
         int turn=s/16%3-1;
         Disc(g,a+turn,face-1,2,2,"5e3526");Dab(g,a+turn-1,face-2,2,1,"8b5636");
     }
+    void PlaceScarecrow(Canvas g,int x,int y)
+    {
+        Scarecrow(g,x,y,riverHungry);
+        Grow(x,y,"straw",0,x,y);
+    }
     // The one beside the road stands in front of the wheat that moves.
     void RoadScarecrow()
     {
-        string key=visit.Starving?"straw-away":"straw";
+        float gust=MathF.Sin(clock*1.1f)+.35f*MathF.Sin(clock*2.7f);
+        int lean=gust>.55f?1:gust<-.55f?-1:0;
+        string key=(visit.Starving?"straw-away":"straw")+lean;
         if(!art.ContainsKey(key)){
             var g=new Canvas(100,80,40,66);
-            Scarecrow(g,0,0,visit.Starving);
+            Scarecrow(g,0,0,visit.Starving);Loose(g,0,0,lean);
             art[key]=g.Image;
         }
         Stamp(key,874-40,198-66);
@@ -418,16 +437,11 @@ public partial class Room
         Dab(g,x-17,y-37,34,9,"2a1f36");Dab(g,x-16,y-36,32,6,"5f4a6e");Dab(g,x-16,y-36,18,2,"a48bb0");
         for(int i=-11;i<=11;i++){
             int hem=16+Hash(i,91)%7;
-            Dab(g,x+i,y-32,1,hem,i is -11 or 11?"2a1f36":i<-4?"7b628c":i<5?"5f4a6e":"43334f");
-            if(i%4==0)Dab(g,x+i,y-32+hem,1,4,"eab458");
+            Dab(g,x+i,y-32,1,hem-6,i is -11 or 11?"2a1f36":i<-4?"7b628c":i<5?"5f4a6e":"43334f");
         }
         Dab(g,x-1,y-31,1,17,"2a1f36");
         Dab(g,x-8,y-25,6,6,"4d6034");Dab(g,x-8,y-25,6,1,"93a862");
         if(!away)for(int i=0;i<3;i++)Dab(g,x+1,y-29+i*5,2,2,"fbd687");
-        for(int i=0;i<4;i++){
-            Dab(g,x-28-i%2*2,y-38+i*2,6,1,i%2==0?"f3cc6a":"b98635");
-            Dab(g,x+24+i%2*2,y-38+i*2,6,1,i%2==0?"e6b455":"a5742f");
-        }
         Dab(g,x-8,y-52,17,16,"4b2c28");Dab(g,x-7,y-51,15,14,"b57f45");Dab(g,x-7,y-51,10,13,"d9a65b");
         if(away)for(int i=0;i<5;i++)Dab(g,x-6+i*3,y-49+i%2,1,9,"b57f45");
         else{
@@ -435,7 +449,7 @@ public partial class Room
             for(int i=0;i<4;i++)Dab(g,x-4+i*2,y-41+i%2,2,1,"583228");
         }
         Dab(g,x-9,y-38,18,3,"d3a044");
-        Dab(g,x-12,y-54,25,4,"3a2329");Dab(g,x-11,y-54,23,2,"9a6440");Dab(g,x-6,y-60,13,7,"6b4231");Dab(g,x-5,y-60,7,3,"b27b4c");
+        Dab(g,x-8,y-54,17,4,"3a2329");Dab(g,x-8,y-54,17,2,"9a6440");Dab(g,x-6,y-60,13,7,"6b4231");Dab(g,x-5,y-60,7,3,"b27b4c");
         Dab(g,x-6,y-55,13,1,"3a2329");
     }
 

@@ -38,6 +38,8 @@ partial class Mill
 
     WetBoots boots;
 
+    static readonly (int X,int Y)[] reeds={(76,214),(74,252),(161,236),(160,284)};
+    readonly Canvas[,] reedPoses=new Canvas[4,3];
     void Outside(Canvas img, int f)
     {
         bool free=owner.AldrenFallen;
@@ -72,16 +74,13 @@ partial class Mill
             int y=173-(x-115)/6+(int)(Room.Noise(x+f/5,9,9)*5);
             img.FillRect(new Rect2I(x,y,1,broken>.62f?2:1),new Color(broken>.7f?"f1f8ea":broken>.5f?"c2e2da":"7fb0b0"));
         }
-        // Small reed clumps grow from the wet edge, with moving tips and
-        // reflected green light. Keep the machinery silhouette unobstructed.
-        for(int i=0;i<13;i++)
+        // Reeds stand against the two race walls and bend with the draught of the wheel.
+        for(int i=0;i<4;i++)
         {
-            int x=72+i*13;
-            int rootY=181+(i%3)*3;
-            int sway=(int)Math.Round(Math.Sin(f*.08+i*1.7)*2);
-            img.FillRect(new Rect2I(x,rootY-8+sway,1,8),new Color("526c45"));
-            img.FillRect(new Rect2I(x-2,rootY-11+sway,2,3),new Color(i%3==0?"b9c16b":"80964d"));
-            if(i%3==0)img.SetPixel(x+1,rootY-5,new Color("d4cc7e"));
+            var (x,y)=reeds[i];
+            double draught=Math.Sin(f*.05+i*1.7);
+            var clump=reedPoses[i,draught>.5?2:draught<-.5?0:1]??=Room.ReedPose(i*3+1,draught>.5?1:draught<-.5?-1:0);
+            img.BlendRect(clump,new(-22,-40,44,48),new(x-22,y-40));
         }
         // Wet stones at the foot of the wheel scatter a few distinct glints.
         for(int i=0;i<21;i++)

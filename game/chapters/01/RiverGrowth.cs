@@ -15,12 +15,10 @@ public partial class Room
         const int wide=44,high=48,foot=40,middle=22;
         var still=new Canvas(wide,high,middle,foot);
         switch(kind){
-            case "reed":Reeds(still,0,0,seed*5+seed/3);break;
-            case "wheat":
-                RipeEar(still,-4,-2,21+seed%4,seed%3-1,1);
-                RipeEar(still,2,0,21+seed*3%5,1-seed%3,0);
-                RipeEar(still,-1,2,19+seed%5,-1,0);break;
-            case "flower":Sunflower(still,0,0,seed*17+seed%7,seed/16f);break;
+            case "reed":return new[]{ReedPose(seed,-1),ReedPose(seed,0),ReedPose(seed,1)};
+            // The seed holds the height, the lean and the shade of the field at that place.
+            case "wheat":RipeEar(still,0,0,20+seed%7,seed/7%3-1,seed/21);break;
+            case "flower":Sunflower(still,0,0,seed%16*17+seed%7,FieldPatch(seed/16));break;
             default:
                 for(int k=0;k<3;k++){
                     int u=k*9-(k%2)*3,v=k*4%7;
@@ -45,17 +43,43 @@ public partial class Room
         }
         return poses;
     }
+    // Blade by blade: the foot stands and the top third bends with its head, so heads never run together.
+    internal static Canvas ReedPose(int seed,int lean)
+    {
+        var g=new Canvas(44,48,22,40);
+        seed=seed*5+seed/3;
+        for(int i=0;i<4+seed%3;i++){
+            int a=i*2-4,h=7+(seed>>i)%7,bent=h/3+1;
+            string ink=i%2==0?"6f9040":"486c3c";
+            Dab(g,a,-h+bent,1,h-bent,ink);Dab(g,a+lean,-h,1,bent,ink);
+            if((seed>>i&1)==0)Dab(g,a+lean,-h-1,1,4,"8a5a34");
+            else Dab(g,a+1+(bent>3?lean:0),-h+2,1,2,"a9b957");
+        }
+        // A wet foot joins the blades and shades the water below them.
+        Dab(g,-5,0,11,1,"2b4d45");Dab(g,-3,1,10,1,"1d3440");
+        return g;
+    }
+    static float FieldPatch(int step)=>(step+.5f)/5;
+    // Two clumps never share a place, so their heads stay apart in every pose.
+    void Clump(int x,int y,int seed,ref (int X,int Y) last)
+    {
+        if(Math.Abs(x-last.X)<13 && y-last.Y<14)return;
+        last=(x,y);
+        Grow(x,y,"reed",seed,x,y);
+    }
     // A gust crosses the bank as a slow wave.
     void Swaying()
     {
         int top=cy+View.Top-8,bottom=cy+View.Bottom+40;
         foreach(var (x,y,kind,seed,wind) in growing){
             if(y<top)continue;
-            if(y>bottom)break;
-            if(x<cx+View.Left-22 || x>cx+View.Right+22)continue;
-            if(!sways.TryGetValue((kind,seed),out var set))set=sways[(kind,seed)]=BakeSway(kind,seed);
+            if(y>bottom+30)break;
+            bool straw=kind=="straw";
+            if(y>bottom && !straw || x<cx+View.Left-36 || x>cx+View.Right+36)continue;
+            if(!sways.TryGetValue((kind,seed),out var set))set=sways[(kind,seed)]=straw?StrawPoses():BakeSway(kind,seed);
             float gust=MathF.Sin(clock*1.1f-wind)+.35f*MathF.Sin(clock*2.7f-wind*2+seed);
             int pose=gust>.55f?2:gust<-.55f?0:1;
+            if(straw){frame.BlendRect(set[pose],new(-36,-64,72,64),new(x-36-cx,y-64-cy));continue;}
             frame.BlendRect(set[pose],new(-22,-40,44,48),new(x-22-cx,y-40-cy));
         }
     }
@@ -95,12 +119,15 @@ public partial class Room
                 }
                 // Dark stems fill the space below the ears.
                 Dab(g,a-3,b-10,6,front?9+s%3:10,"6f5030");Dab(g,a-2,b-10,1,front?9:10,"5a4029");Dab(g,a+1,b-9,1,front?9:9,"8a6636");
-                if(x>bend-148 && !(near && b is >290 and <368)){Grow(a,b,"wheat",s%8,x,y);continue;}
                 // Broad swells lie in shade, so the field is a mass and not a pattern.
                 float swell=Noise(x+y/2,y*2-x/3,58);
-                RipeEar(g,a,b,19+s%6+(int)(swell*5),s/8%3-1,Bare(x,y-12)?2:Bare(x,y-21) || swell<.42f?1:0);
+                int shade=Bare(x,y-12)?2:Bare(x,y-21) || swell<.42f?1:0,tall=19+s%6+(int)(swell*5);
+                // The ears next to the fence move. The strip begins at another place in each row, so no seam shows.
+                if(x>bend-141-Hash(y,87)%16 && !(near && b is >290 and <368))
+                    Grow(a,b,"wheat",Math.Clamp(tall-20,0,6)+s/8%3*7+shade*21,x,y);
+                else RipeEar(g,a,b,tall,s/8%3-1,shade);
             }
-            if(y+7>360 && y<=360)Scarecrow(g,guard,360,riverHungry);
+            if(y+7>360 && y<=360)PlaceScarecrow(g,guard,360);
         }
     }
 
@@ -108,35 +135,73 @@ public partial class Room
     static void RailFence(Canvas g,int left,int end)
     {
         static bool Open(int y)=>y is >500 and <2310;
-        for(int y=left+13;y<end;y+=26){
+        const int step=26;
+        // Shadows first. They start at each foot, and the two rails join their ends with a thin broken line.
+        for(int y=left+13;y<end;y+=step){
             if(Open(y))continue;
-            int x=Bend(y)-119,next=Bend(y+26)-119;
-            if(!Open(y+26)){
-                int At(int j)=>x+(int)MathF.Round((next-x)*j/26f);
-                for(int j=-8;j<18;j++)for(int i=0;i<3;i++)g.Tint(At(j)+10+i,y+j+9,Canvas.Ink("12182f"),i==2?.22f:.4f);
-                for(int rail=1;rail>=0;rail--){
-                    // The far rail hangs lower. Its ends lap over those of the next panel.
-                    int drop=rail*4+(y/26&1),u=rail==0?0:4;
-                    for(int j=0;j<=26;j++){
-                        int a=At(j)+u,b=y-13+j+drop;
-                        Dab(g,a-1,b,5,1,"2c1d27");
-                        Dab(g,a,b,1,1,rail==0?"d9a468":"a9723f");Dab(g,a+1,b,1,1,rail==0?"a96f41":"85553a");Dab(g,a+2,b,1,1,rail==0?"7b4b32":"5f3b2c");
-                        if((j+y)%11==4)Dab(g,a+1,b,1,2,"6f432f");
-                    }
+            int x=Bend(y)-119,next=Bend(y+step)-119;
+            for(int k=0;k<10;k++)for(int j=0;j<3;j++)
+                g.Tint(x+5+k,y+k/2+j,Canvas.Ink("12182f"),k>7 || j==2?.26f:.46f);
+            if(Open(y+step))continue;
+            for(int j=3;j<step;j++)for(int rail=0;rail<2;rail++){
+                if((j+rail*4+(Hash(y,88)&3))%9>5)continue;
+                g.Tint(x+(int)MathF.Round((next-x)*j/(float)step)+(rail==0?14:10),y+j+(rail==0?6:4),Canvas.Ink("12182f"),.18f);
+            }
+        }
+        for(int y=left+13;y<end;y+=step){
+            if(Open(y) || Open(y+step))continue;
+            int x=Bend(y)-119,next=Bend(y+step)-119;
+            // The far rail hangs lower. Grass shows between the two, also where the lane runs straight down.
+            for(int side=0;side<2;side++){
+                bool low=side==0==next>x;
+                int u=side==0?-1:5,drop=(low?4:0)+(y/step&1);
+                for(int j=0;j<=step;j++){
+                    int a=x+u+(int)MathF.Round((next-x)*j/(float)step),b=y-10+j+drop;
+                    Dab(g,a,b,1,1,low?"a9723f":"d9a468");Dab(g,a+1,b,1,1,low?"85553a":"a96f41");Dab(g,a+2,b,1,1,"3c2529");
+                    if((j+y)%11==4)Dab(g,a+1,b,1,2,"6f432f");
                 }
             }
         }
-        for(int y=left+13;y<end;y+=26){
+        for(int y=left+13;y<end;y+=step){
             if(Open(y))continue;
-            int x=Bend(y)-119,s=Hash(y,83),top=y-16-s%3;
-            g.Contact(x+5,y+3,6,2,.45f);
+            int x=Bend(y)-119,s=Hash(y,83),top=y-13-s%3;
             Dab(g,x-1,top,8,y+3-top,"2c1d27");
             Dab(g,x,top+1,6,y+1-top,"85553a");Dab(g,x,top+1,2,y+1-top,"b07748");Dab(g,x+5,top+1,1,y+1-top,"5f3b2c");
             // A slanting cut on the top sheds the rain.
             Dab(g,x,top,6,3,"dcab72");Dab(g,x+4,top,2,1,"2c1d27");Dab(g,x,top+3,6,1,"6f432f");
-            Dab(g,x+2,top+7,1,5,"6f432f");
-            foreach(int k in new[]{5,10}){Dab(g,x+(k==5?0:3),top+k,3,2,"33222a");Dab(g,x+(k==5?0:3),top+k+2,3,1,"d9a468");}
+            Dab(g,x+2,top+6,1,4,"6f432f");
+            Dab(g,x+3,top+7,3,2,"33222a");Dab(g,x+3,top+9,3,1,"d9a468");
             Tuft(g,x-3,y+3,s);
         }
+    }
+
+    // The coat hem, the straw at both hands and the hat brim hang loose. Post, coat and head never move.
+    static void Loose(Canvas g,int x,int y,int lean)
+    {
+        for(int i=-11;i<=11;i++){
+            int hem=16+Hash(i,91)%7;
+            string ink=i is -11 or 11?"2a1f36":i<-4?"7b628c":i<5?"5f4a6e":"43334f";
+            // The cloth bends in whole rows, by one pixel and then by two, so the folds stay whole.
+            for(int j=hem-6;j<hem+(i%4==0?4:0);j++)Dab(g,x+i+(j<13?0:j<17?lean:lean*2),y-32+j,1,1,j<hem?ink:"eab458");
+        }
+        for(int i=0;i<4;i++){
+            // The tips lift on one side while they drop on the other.
+            Dab(g,x-28-i%2*2,y-38+i*2,3+i%2,1,i%2==0?"f3cc6a":"b98635",(i&1)==0?lean:0);
+            Dab(g,x-25,y-38+i*2,3,1,i%2==0?"f3cc6a":"b98635");
+            Dab(g,x+24,y-38+i*2,3,1,i%2==0?"e6b455":"a5742f");
+            Dab(g,x+27,y-38+i*2,3+i%2*2,1,i%2==0?"e6b455":"a5742f",(i&1)==0?-lean:0);
+        }
+        // The brim lifts at the side that the wind takes.
+        foreach(int side in new[]{-1,1}){
+            int up=side==-lean?1:0,a=side<0?x-12:x+9;
+            Dab(g,a,y-54-up,4,4,"3a2329");Dab(g,side<0?a+1:a,y-54-up,3,2,"9a6440");
+        }
+    }
+    static void Dab(Canvas g,int x,int y,int w,int h,string hex,int lift)=>Dab(g,x,y-lift,w,h,hex);
+    static Canvas[] StrawPoses()
+    {
+        var poses=new Canvas[3];
+        for(int k=0;k<3;k++)Loose(poses[k]=new Canvas(72,64,36,64),0,0,k-1);
+        return poses;
     }
 }
