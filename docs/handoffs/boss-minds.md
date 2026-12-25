@@ -129,6 +129,10 @@ When the last hand of light of an attack misses, he lets it go, or he pays with 
 
 A great blow or a turn of the room costs a picture. When both pictures of a move have burned, he looks at an empty frame and does nothing. He pays for one last blow with the picture of his mother.
 
+## The practice players have the hearts of the game
+
+A practice opponent stands at the door with the hearts that its victories give (`BossFair.Fill`), and its potion heals as much as the real one (`Visit.PotionHearts`). `BrainChecks.SameAsTheGame` compares both with the practice room of the game, for every boss, early and late. Until this was fixed everyone had 4 hearts at most bosses, while the blows already cost what they cost late in the story, and one potion filled all of them. So late bosses won too often. Do not compare a number from before that with one from after it.
+
 ## Check a boss
 
 `checks/BossFair.cs` asks the same questions of every boss that can be read through `IBossFight`: does each blow land only on marked ground, was the mark there for the whole warning, can a careful traveller win with every weapon, and does a careless one get hurt? A new boss needs one line with its door and the names of its attacks. `QUEST_ONLY=varkun dotnet run -c Release --project checks` runs one boss. `QUEST_WHY=1` prints every hit.

@@ -71,6 +71,7 @@ switch(Environment.GetEnvironmentVariable("QUEST_ONLY")){
     case "paths":PathChecks.Run();return;
     case "focus":FocusChecks.Run();return;
     case "practice":PracticeChecks.Run();return;
+    case "hero":HeroChecks.Run();return;
 }
 if(Environment.GetEnvironmentVariable("QUEST_BELOW")=="yes"){BelowChecks.Run();return;}
 if(Environment.GetEnvironmentVariable("QUEST_PLACES")=="yes"){ExpanseChecks.Run();ReachChecks.Run();SupperChecks.Run();CastleChecks.Run();return;}
@@ -83,7 +84,7 @@ var groups=new Action[]{
     MillRoadChecks.Run,FocusChecks.Run,AldrenChecks.Run,ThirdChecks.Run,HallChecks.Run,BlessingChecks.Run,
     GiftChecks.Run,HollowChecks.Run,VarkunChecks.Run,NerathChecks.Run,AzharChecks.Run,
     YlvaraChecks.Run,CaelanChecks.Run,AurenChecks.Run,BossSuite.RunAll,BrainChecks.Run,DesignChecks.Run,
-    PracticeChecks.Run,PathChecks.Run,VillageChecks.Run,BelowChecks.Run,CopyChecks.Run,PeaksChecks.Run,
+    PracticeChecks.Run,HeroChecks.Run,PathChecks.Run,VillageChecks.Run,BelowChecks.Run,CopyChecks.Run,PeaksChecks.Run,
     CoastChecks.Run,ExpanseChecks.Run,ReachChecks.Run,SupperChecks.Run,CastleChecks.Run,
     SoundChecks.Run,
 };

@@ -72,7 +72,7 @@ sealed class BossSpar
             hearts=v.Hero.Hearts;
         }
         // In training it always has a potion left, so a practice fight shows many attacks.
-        if(v.Hero.Hearts<=DrinkAt && Potions>0){Potions--;v.Hero.ChangeHealth(9);hearts=v.Hero.Hearts;}
+        if(v.Hero.Hearts<=DrinkAt && Potions>0){Potions--;v.Hero.ChangeHealth(Visit.PotionHearts);hearts=v.Hero.Hearts;}
         var feet=v.Hero.Feet;
         var battle=v.Hero.Fight;
         if(clock>=Halt && clock<Go){
