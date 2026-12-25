@@ -19,7 +19,7 @@ public partial class Room
             int top=Math.Max(View.Top,foot-high);
             bool Behind(System.Numerics.Vector2 p)=>p.Y<edge && Math.Abs(p.X-x)<wide+30 && p.Y>foot-high-8;
             if(!Behind(visit.Feet) && !Array.Exists(visit.Hero.Fight.Foes,foe=>foe.Life>0 && !foe.Below && Behind(foe.Enemy)))continue;
-            standing.Add((edge,()=>frame.BlitRect(hallShell,new(x-wide-View.Left,top-View.Top,wide*2,foot-top),new Vector2I(x-wide,top)-new Vector2I(View.Left,View.Top)+Canvas.Window.Position)));
+            standing.Add((edge,()=>frame.BlitRect(hallShell,new(x-wide,top,wide*2,foot-top),new(x-wide,top))));
         }
     }
     partial void RiverLantern(ref float wait)

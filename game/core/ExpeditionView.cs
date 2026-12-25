@@ -11,25 +11,42 @@ public partial class Room
     partial void FourthDetails();
     partial void FifthDetails();
     partial void SecretDetails();
-    Image hallShell;
+    // The painted hall, and the same hall with its light on it. The second one is what the player sees.
+    Canvas hallShell,hallLit;
     (string Area,int Doors,bool Claimed,bool Cleared,bool Blessed,int Burnt) hallState;
     Canvas hallLight;
     string lightSource;
     void LightMasonry()
     {
+        frame.Blend(Shaft());
+        Motes();
+    }
+    /// <summary>One shaft falls from the upper left in three flat steps.</summary>
+    Canvas Shaft()
+    {
         string door=visit.Temple.Door;
-        if(lightSource!=door){
-            lightSource=door;
-            hallLight??=new();
-            var tint=new Color((uint)HallStone.For(door).Light<<8);
-            for(int y=View.Top;y<View.Bottom;y++)for(int x=View.Left;x<View.Right;x++){
-                // One shaft falls from the upper left in three flat steps.
+        if(lightSource==door)return hallLight;
+        lightSource=door;
+        hallLight??=new();
+        var tint=new Color((uint)HallStone.For(door).Light<<8);
+        // The strength is always one of a few steps.
+        var inks=new uint[7];
+        for(int i=0;i<inks.Length;i++)inks[i]=Canvas.Bits(new Color(tint,.15f*Math.Min(1,i/5f)));
+        var pixels=hallLight.Pixels;
+        Array.Clear(pixels);
+        System.Threading.Tasks.Parallel.For(View.Top,View.Bottom,y=>{
+            // Outside the beam there is nothing to lay.
+            int from=Math.Max(View.Left,(int)(y*.55f+38)),to=Math.Min(View.Right,(int)(y*.55f+134));
+            for(int x=from;x<to;x++){
                 float beam=(x-y*.55f-86)/46,strength=Math.Max(0,1-beam*beam)*Math.Max(0,1-(y-View.Top)/250f);
-                float step=MathF.Floor(strength*5+((x&1)*2+(y&1)*3&3)*.25f)/5;
-                hallLight.SetPixel(x,y,new Color(tint,.15f*Math.Min(1,step)));
+                int step=(int)MathF.Floor(strength*5+((x&1)*2+(y&1)*3&3)*.25f);
+                if(step>0)pixels[(y-View.Top)*View.Width+x-View.Left]=inks[step];
             }
-        }
-        frame.Blend(hallLight);
+        });
+        return hallLight;
+    }
+    void Motes()
+    {
         for(int i=0;i<18;i++){
             int y=48+(i*37+(int)(clock*4))%103;
             if(Math.Sin(clock+i)>.2)Box(78+y*11/20+(i*17)%43,y,1,1,"b39b76");
@@ -44,15 +61,16 @@ public partial class Room
             doors=doors*2+(id!="" && visit.PassageOpen(id)?1:0);
         var state=(visit.Progress.Area,doors,visit.Has(hall.Object),visit.Hero.Fight.Cleared,visit.Progress.Blessed,visit.Burnt+visit.Progress.Opened.Count*16);
         if(hallState!=state){
-            hallShell?.Dispose();
             var paint=new RiverPaint(View.Width,View.Height,107+hall.X*37+hall.Y*179,-View.Left,-View.Top).Shell(visit);
             if(visit.Challenge is SecretTrial)paint.Secret(visit);
             PaintHall(paint);
-            hallShell=paint.Bake();
+            paint.Finish(hallShell??=new());
+            hallLit??=new();
+            hallLit.Blit(hallShell);hallLit.Blend(Shaft());
             hallState=state;
         }
-        frame.BlitRect(hallShell,new(0,0,View.Width,View.Height),Canvas.Window.Position);
-        LightMasonry();
+        frame.Blit(hallLit);
+        Motes();
         DrawSpoils();
         DrawWindows();
         if(!visit.Challenge.SortsFurniture)foreach(var (y,draw) in Furniture())Sorted(y,draw);
