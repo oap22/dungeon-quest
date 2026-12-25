@@ -75,7 +75,7 @@ internal sealed partial class RiverPaint
         }
         int dim=blight?-34:-18;
         // How far the patch goes on from here, down to the right or up to the left.
-        int Reach(int x,int y,int way){int n=0;while(n<60 && Lies(x+n*way,y+n*way*2/3))n++;return n;}
+        int Reach(int x,int y,int way,int most){int n=0;while(n<most && Lies(x+n*way,y+n*way*2/3))n++;return n;}
         Parallel.For(0,height,y=>{for(int x=0;x<width;x++){
             int k=y*width+x;
             if(!lies[k]){
@@ -88,8 +88,9 @@ internal sealed partial class RiverPaint
             int body=0xcdd8e4;
             if(large[k] && !low && !rim){
                 // The far side falls away from the light. The border goes in short steps along the edge of the patch.
-                int down=Reach(x,y,1),up=Reach(x,y,-1);
-                if(down<60 && down*2<up+Lattice(x/7,y/3)*3)body=0xb9c7d7;
+                // Nothing beyond twice the way down can change the answer.
+                int down=Reach(x,y,1,32);
+                if(down<32 && down*2<Reach(x,y,-1,Math.Min(60,down*2+4))+Lattice(x/7,y/3)*3)body=0xb9c7d7;
             }else if(!large[k] && Noise(x*.5f+90,y*1.7f,13)>.5f && Lies(x,y-3) && Lies(x,y+4) && Lies(x+4,y) && Lies(x-4,y))body=0xb9c7d7;
             pixels[k]=Shade(low?0x8d9fb8:rim?0xeef4f8:body,dim);
         }});
@@ -100,17 +101,33 @@ internal sealed partial class RiverPaint
     {
         var half=new int[deep+1];
         for(int v=0;v<=deep;v++)half[v]=(int)Math.Sqrt((across*across+2)*(1-v*v/(deep*deep+1.0)));
-        // The way to the nearest marked pixel in a row is known first, so a large brush costs little.
+        // A row is a few long runs of marked pixels. The brush makes each run longer, so a large brush costs little.
         bool[] Grow(bool[] of)
         {
-            var way=new byte[of.Length];
+            var runs=new List<(int From,int To)>[height];
             Parallel.For(0,height,y=>{
-                int far=99;
-                for(int x=0;x<width;x++){far=of[y*width+x]?0:Math.Min(99,far+1);way[y*width+x]=(byte)far;}
-                far=99;
-                for(int x=width-1;x>=0;x--){far=of[y*width+x]?0:Math.Min(99,far+1);if(far<way[y*width+x])way[y*width+x]=(byte)far;}
+                var row=of.AsSpan(y*width,width);
+                var found=runs[y]=new();
+                for(int x=0;x<width;){
+                    int skip=row[x..].IndexOf(true);
+                    if(skip<0)break;
+                    int from=x+skip,length=row[from..].IndexOf(false);
+                    x=length<0?width:from+length;
+                    found.Add((from,x));
+                }
             });
-            return Mask((x,y)=>{for(int v=-deep;v<=deep;v++)if(way[Math.Clamp(y+v,0,height-1)*width+x]<=half[Math.Abs(v)])return true;return false;});
+            var made=new bool[of.Length];
+            Parallel.For(0,height,y=>{
+                var row=made.AsSpan(y*width,width);
+                for(int v=-deep;v<=deep;v++){
+                    int near=half[Math.Abs(v)];
+                    foreach(var (from,to) in runs[Math.Clamp(y+v,0,height-1)]){
+                        int left=Math.Max(0,from-near);
+                        row[left..Math.Min(width,to+near)].Fill(true);
+                    }
+                }
+            });
+            return made;
         }
         bool[] Shrink(bool[] of,bool walls)
         {

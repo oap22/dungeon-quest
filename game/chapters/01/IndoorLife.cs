@@ -190,8 +190,8 @@ public partial class Room
         Pool(room,125,113,45,21,"ff9a48",.2f,heat);
         // The bricks over the arch stay clean. Sparks die inside the mouth.
         frame.BlitRect(art[room],new(104-View.Left,37-View.Top,50,16),new Vector2I(104,37));
-        ovenFire??=OvenFire();
-        var fire=ovenFire[(int)(clock*11)%ovenFire.Length];
+        int beatOven=(int)(clock*11)%ovenFire.Length;
+        var fire=ovenFire[beatOven]??=OvenFire(beatOven);
         frame.BlendRect(fire,new(0,0,fire.Width,fire.Height),new Vector2I(OvenX,OvenY));
         foreach(int x in new[]{108,126,250,268})Steam(x,133,x,16,.3f);
         WetPanes(-46,28,0,66,9);WetPanes(204,24,276,68,14);WetPanes(508,32,540,66,8);
@@ -199,63 +199,60 @@ public partial class Room
     // Half the width of the oven mouth for each row from the top of the arch.
     static readonly int[] arch={3,8,11,13,15,16,17,18,19,20,20,21,22,22,23,23,23,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24};
     const int OvenX=105,OvenY=58;
-    static Canvas[] ovenFire;
-    // Twelve pictures of the oven mouth: soot, side bricks, two logs, embers and a low wide fire.
-    static Canvas[] OvenFire()
+    static readonly Canvas[] ovenFire=new Canvas[12];
+    // One of twelve pictures of the oven mouth: soot, side bricks, two logs, embers and a low wide fire.
+    static Canvas OvenFire(int f)
     {
         const int mid=24,high=35,hearth=30;
         (int X,float Tall,float Wide,int Beat,float Turn)[] tongues={
             (9,8,5,1,.4f),(16,12,6,2,2.1f),(24,14.5f,7,1,4.2f),(33,11,6,2,5.3f),(40,7.5f,5,1,3.1f)};
-        var film=new Canvas[12];
-        for(int f=0;f<film.Length;f++){
-            var g=film[f]=new Canvas(mid*2+1,high);
-            float turn=f*MathF.Tau/film.Length;
-            bool Mouth(int x,int y)=>y>=0 && y<high && Math.Abs(x-mid)<=arch[y];
-            void Dot(int x,int y,string ink){if(Mouth(x,y))g.SetPixel(x,y,Canvas.Ink(ink));}
-            for(int y=0;y<high;y++)for(int x=0;x<=mid*2;x++){
-                if(!Mouth(x,y))continue;
-                // Soot in three flat steps, darkest under the crown.
-                float far=MathF.Sqrt((x-mid)*(x-mid)*.45f+(y-hearth)*(y-hearth))+2*(Noise(x+7,y*2,6)-.5f);
-                string ink=far>21?"1d1218":far>15.5f?"32191d":"4c2422";
-                int side=arch[y]-Math.Abs(x-mid);
-                bool rim=y<2 || !Mouth(x-1,y-1) || !Mouth(x+1,y-1);
-                // The bricks of the mouth show their inner side and catch the fire low down.
-                if(side<3 && y>8)ink=(y+(x<mid?0:3))%6==0?"3a1a1c":side==0?"6a3024":y>17?side==2?"d8743a":"a04a2c":"7c3a28";
-                else if(rim)ink="6a3024";
-                g.SetPixel(x,y,Canvas.Ink(ink));
-            }
-            // Four flat layers share the tongues, so they run together at the foot.
-            foreach(var (size,ink) in new[]{(1f,"b83a24"),(.8f,"ee6a28"),(.58f,"ffae3a"),(.34f,"ffe88c")})
-                foreach(var (x,tall,wide,beat,lag) in tongues){
-                    float rise=tall*(1+.2f*MathF.Sin(turn*beat+lag))*(size*.92f+.08f),bend=2.6f*MathF.Sin(turn+lag*1.7f);
-                    for(int j=0;j<=(int)rise;j++){
-                        float t=j/rise,half=wide*(size*.9f+.1f)*MathF.Pow(1-t,.75f)-.3f;
-                        float at=x+bend*t*t;
-                        for(int a=(int)MathF.Ceiling(at-half);a<=at+half;a++)if(Math.Abs(a-mid)<21)Dot(a,hearth-j,ink);
-                    }
-                }
-            // Logs cross under the flames. Their ends are pale and the upper edges glow.
-            void Log(int x,int y,int long_,int lean)
-            {
-                for(int i=0;i<long_;i++){
-                    int b=y+i*lean/long_;
-                    Dot(x+i,b,i%7==3?"ffb04a":"c4562c");Dot(x+i,b+1,"5a2a24");Dot(x+i,b+2,i%9<5?"3c1c20":"2a1519");
-                }
-                for(int j=0;j<3;j++){Dot(x-1,y+j,j==1?"e0a060":"9a5a38");Dot(x+long_,y+lean+j,j==1?"b87a48":"6a3c2c");}
-            }
-            Log(8,hearth-1,17,2);Log(23,hearth+1,17,-2);
-            int k=0;
-            foreach(int x in new[]{11,24,37}){
-                // Each heap of embers brightens in its own time.
-                bool hot=MathF.Sin(turn+k++*2.1f)>0;
-                for(int i=-4;i<=4;i++){Dot(x+i,high-1,Math.Abs(i)>2?"7a2c22":hot?"ffb04a":"d8582a");if(Math.Abs(i)<3)Dot(x+i,high-2,i==-1?hot?"ffe88c":"ffb04a":hot?"ee6a28":"a83a24");}
-            }
-            foreach(var (x,from,way) in new[]{(19,2,1),(31,8,-1)}){
-                int age=(f+12-from)%12;
-                if(age<8)Dot(x+way*(int)MathF.Round(1.6f*MathF.Sin(age*.9f)+age*.3f),15-(int)(age*1.5f),age<3?"ffe88c":age<6?"ffae3a":"b83a24");
-            }
+        var g=new Canvas(mid*2+1,high);
+        float turn=f*MathF.Tau/12;
+        bool Mouth(int x,int y)=>y>=0 && y<high && Math.Abs(x-mid)<=arch[y];
+        void Dot(int x,int y,string ink){if(Mouth(x,y))g.SetPixel(x,y,Canvas.Ink(ink));}
+        for(int y=0;y<high;y++)for(int x=0;x<=mid*2;x++){
+            if(!Mouth(x,y))continue;
+            // Soot in three flat steps, darkest under the crown.
+            float far=MathF.Sqrt((x-mid)*(x-mid)*.45f+(y-hearth)*(y-hearth))+2*(Noise(x+7,y*2,6)-.5f);
+            string ink=far>21?"1d1218":far>15.5f?"32191d":"4c2422";
+            int side=arch[y]-Math.Abs(x-mid);
+            bool rim=y<2 || !Mouth(x-1,y-1) || !Mouth(x+1,y-1);
+            // The bricks of the mouth show their inner side and catch the fire low down.
+            if(side<3 && y>8)ink=(y+(x<mid?0:3))%6==0?"3a1a1c":side==0?"6a3024":y>17?side==2?"d8743a":"a04a2c":"7c3a28";
+            else if(rim)ink="6a3024";
+            g.SetPixel(x,y,Canvas.Ink(ink));
         }
-        return film;
+        // Four flat layers share the tongues, so they run together at the foot.
+        foreach(var (size,ink) in new[]{(1f,"b83a24"),(.8f,"ee6a28"),(.58f,"ffae3a"),(.34f,"ffe88c")})
+            foreach(var (x,tall,wide,beat,lag) in tongues){
+                float rise=tall*(1+.2f*MathF.Sin(turn*beat+lag))*(size*.92f+.08f),bend=2.6f*MathF.Sin(turn+lag*1.7f);
+                for(int j=0;j<=(int)rise;j++){
+                    float t=j/rise,half=wide*(size*.9f+.1f)*MathF.Pow(1-t,.75f)-.3f;
+                    float at=x+bend*t*t;
+                    for(int a=(int)MathF.Ceiling(at-half);a<=at+half;a++)if(Math.Abs(a-mid)<21)Dot(a,hearth-j,ink);
+                }
+            }
+        // Logs cross under the flames. Their ends are pale and the upper edges glow.
+        void Log(int x,int y,int long_,int lean)
+        {
+            for(int i=0;i<long_;i++){
+                int b=y+i*lean/long_;
+                Dot(x+i,b,i%7==3?"ffb04a":"c4562c");Dot(x+i,b+1,"5a2a24");Dot(x+i,b+2,i%9<5?"3c1c20":"2a1519");
+            }
+            for(int j=0;j<3;j++){Dot(x-1,y+j,j==1?"e0a060":"9a5a38");Dot(x+long_,y+lean+j,j==1?"b87a48":"6a3c2c");}
+        }
+        Log(8,hearth-1,17,2);Log(23,hearth+1,17,-2);
+        int k=0;
+        foreach(int x in new[]{11,24,37}){
+            // Each heap of embers brightens in its own time.
+            bool hot=MathF.Sin(turn+k++*2.1f)>0;
+            for(int i=-4;i<=4;i++){Dot(x+i,high-1,Math.Abs(i)>2?"7a2c22":hot?"ffb04a":"d8582a");if(Math.Abs(i)<3)Dot(x+i,high-2,i==-1?hot?"ffe88c":"ffb04a":hot?"ee6a28":"a83a24");}
+        }
+        foreach(var (x,from,way) in new[]{(19,2,1),(31,8,-1)}){
+            int age=(f+12-from)%12;
+            if(age<8)Dot(x+way*(int)MathF.Round(1.6f*MathF.Sin(age*.9f)+age*.3f),15-(int)(age*1.5f),age<3?"ffe88c":age<6?"ffae3a":"b83a24");
+        }
+        return g;
     }
     // One thin curl of steam that bends as it climbs.
     void Steam(int x,int y,int seed,int height,float ink)
@@ -313,58 +310,55 @@ public partial class Room
         }
         Steam(340,100,7,24,.34f);Steam(352,98,12,28,.4f);Steam(365,101,17,22,.34f);
         // Two logs, embers and low flames that lick up the belly of the pot.
-        potFire??=PotFire();
-        var fire=potFire[(int)(clock*10)%potFire.Length];
+        int beatPot=(int)(clock*10)%potFire.Length;
+        var fire=potFire[beatPot]??=PotFire(beatPot);
         frame.BlendRect(fire,new(0,0,fire.Width,fire.Height),new Vector2I(bx-fire.Width/2,122));
         frame.Glow(bx,136,34,9,Canvas.Ink("ff8a3c"),.14f+.05f*MathF.Sin(clock*1.6f));
         WetPanes(-48,25,-3,68,10);WetPanes(511,28,548,66,8);
     }
-    static Canvas[] potFire;
-    // Twelve pictures of the fire under the cauldron. The belly of the pot ends on row 10, the floor begins on row 16.
-    static Canvas[] PotFire()
+    static readonly Canvas[] potFire=new Canvas[12];
+    // One of twelve pictures of the fire under the cauldron. The belly of the pot ends on row 10, the floor begins on row 16.
+    static Canvas PotFire(int f)
     {
         const int mid=26,ground=14;
         (int X,float Tall,float Wide,int Beat,float Turn)[] tongues={
             (9,4.5f,5,1,.4f),(17,6,5.6f,2,2.1f),(26,5,6,1,4.2f),(35,6.5f,5.6f,2,5.3f),(43,4.5f,5,1,3.1f)};
-        var film=new Canvas[12];
-        for(int f=0;f<film.Length;f++){
-            var g=film[f]=new Canvas(mid*2+1,18);
-            float turn=f*MathF.Tau/film.Length;
-            void Dot(int x,int y,string ink)=>g.SetPixel(x,y,Canvas.Ink(ink));
-            // The bed of ash is a flat oval, so the pot stands over a hearth.
-            for(int y=11;y<=17;y++)for(int x=0;x<=mid*2;x++){
-                float u=(x-mid)*(x-mid)/676f,v=(y-13)*(y-13)/(y<13?6f:17f),d=u*u+v;
-                if(d<=1)Dot(x,y,d>.8f?"1d1218":y<13?"2a1519":"3c1c20");
-            }
-            // Cover the last sparks of the painted strip beside the bed.
-            foreach(int x in new[]{1,2,3,49,50,51})for(int y=11;y<13;y++)if(g.GetPixel(x,y).A==0)Dot(x,y,"262b2d");
-            // The lowest edge of the iron takes the glow.
-            for(int x=mid-15;x<=mid+15;x++){
-                int y=10-(int)((x-mid)*(x-mid)/70f);
-                Dot(x,y,Math.Abs(x-mid+(int)(3*MathF.Sin(turn)))<9?"c4562c":"7a3a2c");
-            }
-            foreach(var (size,ink) in new[]{(1f,"b83a24"),(.76f,"ee6a28"),(.5f,"ffae3a"),(.26f,"ffe88c")})
-                foreach(var (x,tall,wide,beat,lag) in tongues){
-                    float rise=tall*(1+.28f*MathF.Sin(turn*beat+lag))*(size*.9f+.1f),bend=1.6f*MathF.Sin(turn+lag*1.7f);
-                    for(int j=0;j<=(int)rise;j++){
-                        float t=j/rise,half=wide*(size*.9f+.1f)*MathF.Pow(1-t,.8f)-.2f,at=x+bend*t*t;
-                        for(int a=(int)MathF.Ceiling(at-half);a<=at+half;a++)Dot(a,ground-j,ink);
-                    }
-                }
-            // The tongues run together at the foot.
-            for(int x=6;x<=46;x++)if(g.GetPixel(x,ground) is {G:<.3f})Dot(x,ground,(x+f/3)%5==0?"ee6a28":"b83a24");
-            void Log(int x,int y,int long_,int lean)
-            {
-                for(int i=0;i<long_;i++){int b=y+i*lean/long_;Dot(x+i,b,i%5==2?"d8743a":"8a4530");Dot(x+i,b+1,i%8<5?"5a2a24":"4c2422");}
-                foreach(int j in new[]{0,1}){Dot(x-1,y+j,j==0?"e0a060":"9a5a38");Dot(x+long_,y+lean+j,j==0?"b87a48":"6a3c2c");}
-            }
-            Log(10,14,14,1);Log(28,15,14,-1);
-            // Loose embers between and beside the logs, each with its own pulse.
-            foreach(var (x,y) in new[]{(7,15),(12,16),(18,17),(25,15),(27,16),(33,17),(40,16),(45,15)}){
-                float glow=MathF.Sin(turn+x*1.7f);
-                Dot(x,y,glow>.3f?"ffb04a":glow>-.4f?"d8582a":"7a2c22");Dot(x+1,y,glow>.3f?"d8582a":"7a2c22");
-            }
+        var g=new Canvas(mid*2+1,18);
+        float turn=f*MathF.Tau/12;
+        void Dot(int x,int y,string ink)=>g.SetPixel(x,y,Canvas.Ink(ink));
+        // The bed of ash is a flat oval, so the pot stands over a hearth.
+        for(int y=11;y<=17;y++)for(int x=0;x<=mid*2;x++){
+            float u=(x-mid)*(x-mid)/676f,v=(y-13)*(y-13)/(y<13?6f:17f),d=u*u+v;
+            if(d<=1)Dot(x,y,d>.8f?"1d1218":y<13?"2a1519":"3c1c20");
         }
-        return film;
+        // Cover the last sparks of the painted strip beside the bed.
+        foreach(int x in new[]{1,2,3,49,50,51})for(int y=11;y<13;y++)if(g.GetPixel(x,y).A==0)Dot(x,y,"262b2d");
+        // The lowest edge of the iron takes the glow.
+        for(int x=mid-15;x<=mid+15;x++){
+            int y=10-(int)((x-mid)*(x-mid)/70f);
+            Dot(x,y,Math.Abs(x-mid+(int)(3*MathF.Sin(turn)))<9?"c4562c":"7a3a2c");
+        }
+        foreach(var (size,ink) in new[]{(1f,"b83a24"),(.76f,"ee6a28"),(.5f,"ffae3a"),(.26f,"ffe88c")})
+            foreach(var (x,tall,wide,beat,lag) in tongues){
+                float rise=tall*(1+.28f*MathF.Sin(turn*beat+lag))*(size*.9f+.1f),bend=1.6f*MathF.Sin(turn+lag*1.7f);
+                for(int j=0;j<=(int)rise;j++){
+                    float t=j/rise,half=wide*(size*.9f+.1f)*MathF.Pow(1-t,.8f)-.2f,at=x+bend*t*t;
+                    for(int a=(int)MathF.Ceiling(at-half);a<=at+half;a++)Dot(a,ground-j,ink);
+                }
+            }
+        // The tongues run together at the foot.
+        for(int x=6;x<=46;x++)if(g.GetPixel(x,ground) is {G:<.3f})Dot(x,ground,(x+f/3)%5==0?"ee6a28":"b83a24");
+        void Log(int x,int y,int long_,int lean)
+        {
+            for(int i=0;i<long_;i++){int b=y+i*lean/long_;Dot(x+i,b,i%5==2?"d8743a":"8a4530");Dot(x+i,b+1,i%8<5?"5a2a24":"4c2422");}
+            foreach(int j in new[]{0,1}){Dot(x-1,y+j,j==0?"e0a060":"9a5a38");Dot(x+long_,y+lean+j,j==0?"b87a48":"6a3c2c");}
+        }
+        Log(10,14,14,1);Log(28,15,14,-1);
+        // Loose embers between and beside the logs, each with its own pulse.
+        foreach(var (x,y) in new[]{(7,15),(12,16),(18,17),(25,15),(27,16),(33,17),(40,16),(45,15)}){
+            float glow=MathF.Sin(turn+x*1.7f);
+            Dot(x,y,glow>.3f?"ffb04a":glow>-.4f?"d8582a":"7a2c22");Dot(x+1,y,glow>.3f?"d8582a":"7a2c22");
+        }
+        return g;
     }
 }
