@@ -26,11 +26,6 @@ public partial class Room
             if(mouth>12 || x>840 && y<82)continue;
             g.SetPixel(x,y,c.Lerp(Canvas.Ink("5fc0cc"),mouth<-2?.3f:mouth<5?.2f:.1f));
         }
-        for(int i=0;i<4;i++){
-            // Foam turns downstream where the channel meets the river.
-            int x=895+i*4,y=153+i*5;
-            for(int k=0;k<6-i;k++)if(Watery(g.GetPixel(x+k,y+k/2)))g.Tint(x+k,y+k/2,Canvas.Ink("d5edf2"),.6f-i*.1f);
-        }
         void Sheaf(int x,int y)
         {
             g.Contact(x+3,y,9,3,.45f);
@@ -76,6 +71,15 @@ public partial class Room
             int x=(int)(284+(i*71+clock*46)%552),y=150+i*7%14;
             if(x is >368 and <406)continue;
             for(int k=0;k<5+i%4;k++)frame.Tint(x+k-cx,y-cy,Colors.White,.34f);
+        }
+        // Level foam drifts downstream from the mouth and fades.
+        for(int i=0;i<3;i++){
+            float t=(clock*.22f+i/3f)%1;
+            int x=(int)near[156]+4+i*3+(int)(t*9),y=153+i*4+(int)(t*13),wide=9-(int)(t*4);
+            for(int k=0;k<wide;k++){
+                frame.Tint(x+k-cx,y-cy,Canvas.Ink("d5edf2"),.62f*(1-t*t));
+                if(k>1)frame.Tint(x+k+1-cx,y+1-cy,Canvas.Ink("7fb4c2"),.5f*(1-t*t));
+            }
         }
         if(visit.Fallen>3 && !visit.Progress.Blessed)return;
         // A small flock has come back to the fields.

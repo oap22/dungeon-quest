@@ -66,11 +66,20 @@ public partial class Room
         }
     }
 
-    static readonly string[] sleeves={"5f7fb4","8d74a8","2f8490","85709c","b8772f","5b86ac"};
+    // Both tones of each sleeve come from the guest's own coat.
+    static readonly (string Cloth,string Fold)[] sleeves={
+        ("4f6590","2f3c55"),("7d5f90","483652"),("2f6570","1d3a46"),("785475","463144"),("4f6896","3a4a69"),("4a6c90","2f445c")};
     // Room.Interior moves the mugs by the same rule.
     int MugLift(int i)=>(int)(Math.Max(0,Math.Sin(clock*1.6+i*2)-.45)*33);
     void TavernLife()
     {
+        // The camera can rise above the room. A ceiling beam fills that strip.
+        if(-cy>View.Top){
+            int rows=-cy-View.Top;
+            Box(View.Left,View.Top,View.Width,rows,"1d1420");
+            for(int j=1;j<rows;j++)Box(View.Left,View.Top+rows-1-j,View.Width,1,j<4?"3c2529":"2a1b22");
+            Box(View.Left,-cy-1,View.Width,1,"6d4634");
+        }
         for(int i=0;i<tavernCandles.Length;i++)Candle(tavernCandles[i].X-cx,tavernCandles[i].Y-cy,i+3);
         WetPanes(569-cx,12-cy,634-cx,72-cy,16);
         int[] seats={40,91,141,362,405,447};
@@ -81,18 +90,21 @@ public partial class Room
                 for(int k=1;k<12;k++)frame.Tint(mx+k+1,my+14,Canvas.Ink("14102a"),k<11?.45f:.25f);
                 continue;
             }
-            // Shoulder, elbow and hand. The elbow drops as the mug comes near.
-            int sx=seats[i]+side*4-cx,sy=foot-29-cy,hx=mx+(side>0?0:11),hy=my+8;
-            int ex=(sx+hx)/2+side*(lift>9?2:1),ey=Math.Max(sy,hy)+(lift>9?3:1);
-            var cloth=Canvas.Ink(sleeves[i]);
-            void Sleeve(int size,int shift,Color ink)
-            {
-                foreach(var (a,b,u,v) in new[]{(sx,sy,ex,ey),(ex,ey,hx,hy)}){
+            // The hand closes on the near side of the mug. A low mug shows only the cuff, a high one the forearm.
+            int hx=mx+(side>0?0:11),hy=my+8;
+            var (cloth,fold)=sleeves[i];
+            if(lift<4){
+                Box(hx-side*3-1,hy-1,3,4,fold);Box(hx-side*3-1,hy-1,2,3,cloth);
+            }else{
+                // The elbow leaves the coat as the mug climbs. The forearm leans back from it to the hand.
+                int sx=seats[i]+side*2-cx,sy=foot-25-cy,ex=seats[i]+side*(4+(lift-4)/7)-cx,ey=foot-21-cy;
+                void Limb(int a,int b,int u,int v,int size,string ink,int shift=0)
+                {
                     int n=Math.Max(1,Math.Max(Math.Abs(u-a),Math.Abs(v-b)));
-                    for(int k=0;k<=n;k++)frame.FillRect(new(a+(u-a)*k/n-size/2,b+(v-b)*k/n-size/2+shift,size,size),ink);
+                    for(int k=0;k<=n;k++)Box(a+(u-a)*k/n-1+shift,b+(v-b)*k/n-1+shift,size,size,ink);
                 }
+                Limb(sx,sy,ex,ey,3,fold);Limb(ex,ey,hx,hy+1,3,fold,1);Limb(ex,ey,hx,hy+1,2,cloth);
             }
-            Sleeve(4,0,cloth.Darkened(.72f));Sleeve(2,0,cloth);Sleeve(1,-1,cloth.Lightened(.22f));
             Box(hx-1,hy-2,4,4,"3a2220");Box(hx-1,hy-1,3,3,"b57a54");Box(hx-1,hy-1,3,1,"dba278");
         }
         // The waitress holds her mug by the handle.
@@ -131,8 +143,74 @@ public partial class Room
         string room="shops/bakery"+(visit.Progress.Blessed?"-dawn":"");
         float heat=.6f*MathF.Sin(clock*2.7f)+.4f*MathF.Sin(clock*6.1f+1);
         Pool(room,125,113,45,21,"ff9a48",.2f,heat);
+        // The bricks over the arch stay clean. Sparks die inside the mouth.
+        frame.BlitRect(art[room],new(104-View.Left,37-View.Top,50,16),new Vector2I(104,37));
+        ovenFire??=OvenFire();
+        var fire=ovenFire[(int)(clock*11)%ovenFire.Length];
+        frame.BlendRect(fire,new(0,0,fire.Width,fire.Height),new Vector2I(OvenX,OvenY));
         foreach(int x in new[]{108,126,250,268})Steam(x,133,x,16,.3f);
         WetPanes(-46,28,0,66,9);WetPanes(204,24,276,68,14);WetPanes(508,32,540,66,8);
+    }
+    // Half the width of the oven mouth for each row from the top of the arch.
+    static readonly int[] arch={3,8,11,13,15,16,17,18,19,20,20,21,22,22,23,23,23,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24,24};
+    const int OvenX=105,OvenY=58;
+    static Canvas[] ovenFire;
+    // Twelve pictures of the oven mouth: soot, side bricks, two logs, embers and a low wide fire.
+    static Canvas[] OvenFire()
+    {
+        const int mid=24,high=35,hearth=30;
+        (int X,float Tall,float Wide,int Beat,float Turn)[] tongues={
+            (9,8,5,1,.4f),(16,12,6,2,2.1f),(24,14.5f,7,1,4.2f),(33,11,6,2,5.3f),(40,7.5f,5,1,3.1f)};
+        var film=new Canvas[12];
+        for(int f=0;f<film.Length;f++){
+            var g=film[f]=new Canvas(mid*2+1,high);
+            float turn=f*MathF.Tau/film.Length;
+            bool Mouth(int x,int y)=>y>=0 && y<high && Math.Abs(x-mid)<=arch[y];
+            void Dot(int x,int y,string ink){if(Mouth(x,y))g.SetPixel(x,y,Canvas.Ink(ink));}
+            for(int y=0;y<high;y++)for(int x=0;x<=mid*2;x++){
+                if(!Mouth(x,y))continue;
+                // Soot in three flat steps, darkest under the crown.
+                float far=MathF.Sqrt((x-mid)*(x-mid)*.45f+(y-hearth)*(y-hearth))+2*(Noise(x+7,y*2,6)-.5f);
+                string ink=far>21?"1d1218":far>15.5f?"32191d":"4c2422";
+                int side=arch[y]-Math.Abs(x-mid);
+                bool rim=y<2 || !Mouth(x-1,y-1) || !Mouth(x+1,y-1);
+                // The bricks of the mouth show their inner side and catch the fire low down.
+                if(side<3 && y>8)ink=(y+(x<mid?0:3))%6==0?"3a1a1c":side==0?"6a3024":y>17?side==2?"d8743a":"a04a2c":"7c3a28";
+                else if(rim)ink="6a3024";
+                g.SetPixel(x,y,Canvas.Ink(ink));
+            }
+            // Four flat layers share the tongues, so they run together at the foot.
+            foreach(var (size,ink) in new[]{(1f,"b83a24"),(.8f,"ee6a28"),(.58f,"ffae3a"),(.34f,"ffe88c")})
+                foreach(var (x,tall,wide,beat,lag) in tongues){
+                    float rise=tall*(1+.2f*MathF.Sin(turn*beat+lag))*(size*.92f+.08f),bend=2.6f*MathF.Sin(turn+lag*1.7f);
+                    for(int j=0;j<=(int)rise;j++){
+                        float t=j/rise,half=wide*(size*.9f+.1f)*MathF.Pow(1-t,.75f)-.3f;
+                        float at=x+bend*t*t;
+                        for(int a=(int)MathF.Ceiling(at-half);a<=at+half;a++)if(Math.Abs(a-mid)<21)Dot(a,hearth-j,ink);
+                    }
+                }
+            // Logs cross under the flames. Their ends are pale and the upper edges glow.
+            void Log(int x,int y,int long_,int lean)
+            {
+                for(int i=0;i<long_;i++){
+                    int b=y+i*lean/long_;
+                    Dot(x+i,b,i%7==3?"ffb04a":"c4562c");Dot(x+i,b+1,"5a2a24");Dot(x+i,b+2,i%9<5?"3c1c20":"2a1519");
+                }
+                for(int j=0;j<3;j++){Dot(x-1,y+j,j==1?"e0a060":"9a5a38");Dot(x+long_,y+lean+j,j==1?"b87a48":"6a3c2c");}
+            }
+            Log(8,hearth-1,17,2);Log(23,hearth+1,17,-2);
+            int k=0;
+            foreach(int x in new[]{11,24,37}){
+                // Each heap of embers brightens in its own time.
+                bool hot=MathF.Sin(turn+k++*2.1f)>0;
+                for(int i=-4;i<=4;i++){Dot(x+i,high-1,Math.Abs(i)>2?"7a2c22":hot?"ffb04a":"d8582a");if(Math.Abs(i)<3)Dot(x+i,high-2,i==-1?hot?"ffe88c":"ffb04a":hot?"ee6a28":"a83a24");}
+            }
+            foreach(var (x,from,way) in new[]{(19,2,1),(31,8,-1)}){
+                int age=(f+12-from)%12;
+                if(age<8)Dot(x+way*(int)MathF.Round(1.6f*MathF.Sin(age*.9f)+age*.3f),15-(int)(age*1.5f),age<3?"ffe88c":age<6?"ffae3a":"b83a24");
+            }
+        }
+        return film;
     }
     // One thin curl of steam that bends as it climbs.
     void Steam(int x,int y,int seed,int height,float ink)

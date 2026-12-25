@@ -138,11 +138,21 @@ public partial class Room
         for(int x=476;x<606;x++)for(int y=188;y<222;y++){
             if(x is >=520 and <563)continue;
             int away=x<520?520-x:x-562;
-            float edge=(x<520?199+away*.42f:196+away*.36f)+5*(Noise(x,y,7)-.5f)+(Hash(x/2,3)&1);
+            // The edge steps in clusters, like every other edge of the lane.
+            int bite=Hash(x/5+(Hash(x/11,8)&1),17)%5-2;
+            float edge=(x<520?199+away*.42f:196+away*.36f)+bite*.9f+4*(Noise(x,y,7)-.5f);
             if(y<edge-3 || y>(x<520?218:209))continue;
             var c=earth.GetPixel(x,y+28);
-            g.SetPixel(x,y,y<edge?Canvas.Ink((x/2+y)%3==0?"5f6a38":"6e5a38"):y<edge+2?c.Darkened(.2f):c);
+            // A puddle lies in that strip. Take dry ground from beside it.
+            for(int k=1;k<9 && c.B>c.R*.9f;k++)c=earth.GetPixel(x+k*9,y+28-k%3);
+            if(c.B>c.R*.9f)continue;
+            bool shade=Noise(x,5,9)>.52f;
+            if(y<edge && Hash(x/3,y)%5<2)continue;
+            g.SetPixel(x,y,y<edge?Canvas.Ink((x/3+y)%3==0?"5f6a38":"6e5a38"):y<edge+2 && shade?c.Darkened(.2f):c);
         }
+        // Grass and two pebbles lean over the edge.
+        foreach(var (x,y) in new[]{(481,217),(490,211),(499,208),(507,204),(572,201),(584,205)})Tuft(g,x,y,Hash(x,45));
+        Rock(g,495,212,3,2);Rock(g,513,205,3,2);
     }
     // The roof hangs over all four sides of the wall, as on the houses of the green.
     static void InnEaves(Canvas g)

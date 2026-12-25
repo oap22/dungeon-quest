@@ -169,6 +169,8 @@ public partial class Room
             frame.Glow(213,56,60,46,new("7f9fd0"),.35f);
         }
     }
+    // The fold runs from the pillow corner to the middle of the bed and flattens out there.
+    static int Crease(int i)=>4+(int)(23*MathF.Pow((i+24)/29f,.72f));
     void Quilt(int top,int breath)
     {
         int end=BedY+86;
@@ -176,9 +178,11 @@ public partial class Room
         for(int y=top;y<end;y++)for(int i=-24;i<=25;i++){
             // The rows of patches climb over the sleeper and sag beside him.
             float across=(i+1)/15f,along=(y-top)/(float)(end-top);
-            int bend=asleep?(int)MathF.Round((4+.7f*breath)*MathF.Sqrt(Math.Max(0,1-across*across))*(1-.55f*along)):(int)MathF.Round(1.4f*MathF.Sin(i*.16f+1));
+            int bend=asleep?(int)MathF.Round((4+.7f*breath)*MathF.Sqrt(Math.Max(0,1-across*across))*(1-.55f*along)):along<.7f?0:Math.Abs(i)>17?1:0;
             int side=asleep?(int)MathF.Round(1.6f*MathF.Sin(along*5)*Math.Clamp(across,-1,1)):0;
-            int p=i+48-side,q=y-BedY+bend,u=p/8,v=q/8;
+            // Above the fold of an empty bed the pattern slips two pixels.
+            int crease=asleep?99:Crease(i);
+            int p=i+48-side+(y-top<crease && !asleep && i<5?2:0),q=y-BedY+bend,u=p/8,v=q/8;
             bool seam=p%8==0 || q%8==0,ridge=asleep?Math.Abs(i+1)<11+breath && y<end-10 && i<8:i<-8;
             string tone=seam?"35476b":(u+v)%2==0?ridge?"6f8fb5":"5a779c":ridge?"b4524c":"96403f";
             Box(BedX+i,y,1,1,tone);
@@ -192,6 +196,14 @@ public partial class Room
         foreach(var (a,b,n,d) in new[]{(9,30,12,1),(-13,38,9,-1),(6,48,13,1)}){
             if(!asleep || top+b+n/2>=end)continue;
             for(int k=0;k<n;k++){int x=BedX+a+k*d,y=top+b+k/2;frame.Tint(x,y,Canvas.Ink("14102a"),.42f);frame.Tint(x,y-1,Canvas.Ink("f0dcc0"),.2f);}
+        }
+        // Nobody is in the bed: the cloth lies flat but for one fold where the cover was thrown back.
+        if(!asleep)for(int i=-24;i<5;i++){
+            int y=top+Crease(i);
+            // The cloth stands up most near the pillow, so the shade is widest there.
+            int wide=i<-16?3:i<-7?5:i<-1?3:1;
+            frame.Tint(BedX+i,y-1,Canvas.Ink("f0dcc0"),i<-3?.24f:.1f);
+            for(int j=0;j<wide;j++)frame.Tint(BedX+i,y+j,Canvas.Ink("14102a"),j<2?.44f:.22f);
         }
         Box(BedX-24,top-4,50,6,"8f8378");Box(BedX-24,top-5,50,5,"f0e6cf");Box(BedX-24,top-5,50,1,"fffaf0");
         Box(BedX-25,top-4,1,end-top+4,"24161e");Box(BedX+26,top-4,1,end-top+4,"24161e");

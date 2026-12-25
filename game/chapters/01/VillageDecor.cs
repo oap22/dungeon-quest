@@ -284,7 +284,9 @@ public partial class Room
         }
         for(int x=0;x<282;x++){Bank(x,62,1,0,1);if(x<264)Bank(x,79,1,0,-1);}
         for(int y=62;y<166;y++){if(y>79)Bank(264,y,0,1,1);Bank(281,y,0,1,-1);}
-        for(int x=266;x<892;x++){Bank(x,148,1,0,1);Bank(x,165,1,0,-1);}
+        // Both banks end at the shore of the river, each on a stone.
+        for(int x=266;x<892;x++){if(RiverDepth(x,148)<-2)Bank(x,148,1,0,1);if(RiverDepth(x,165)<-2)Bank(x,165,1,0,-1);}
+        Rock(g,(int)near[148]-1,149,5,4);Rock(g,(int)near[166]-1,166,5,4);
         // Fence shadows ripple on the channel.
         foreach(var (from,to) in new[]{(284,360),(427,494),(620,626)})
             for(int x=from;x<to;x++)for(int j=0;j<3;j++)

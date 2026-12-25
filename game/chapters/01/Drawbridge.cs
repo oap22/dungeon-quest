@@ -49,7 +49,7 @@ public partial class Room
             Color c;
             if(depth>0 || y is >=150 and <=163 && x<near[y]+3){
                 c=source.GetPixel(312+Fold(x-Plate,240),592+Fold(y,40));
-                if(depth>0){
+                if(depth>0 && y is <149 or >165){
                     if(depth<2.2f)c=Canvas.Ink(Noise(x,y,5)>.35f?"a8cfc8":"5c98a4");
                     else if(depth<11 && x<960)c=c.Darkened(.34f*(1-depth/11));
                 }
@@ -78,6 +78,15 @@ public partial class Room
             if(RiverDepth(x,y)>-20 || RiverDepth(x+11,y)>-9 && x<960 || RoadGap(x+5,y)<36 || y-626-(x-Plate)*.2f>-9)continue;
             Clump(g,x,y,s>>8);
         }
+        // The meadow stays as thick as on the plate for a while, then thins out in slow patches.
+        for(int i=0;i<150;i++){
+            bool join=i<46;
+            int x=join?Plate-6+Hash(i,91)%14:Plate+4+Hash(i,92)%84,y=join?184+i*10+Hash(i,93)%7:180+Hash(i,94)%448;
+            if(!join && Noise(x,y,34)*1.25f<.3f+(x-Plate)/110f)continue;
+            if(RiverDepth(x+11,y)>-9 || RoadGap(x+5,y)<37 || y-629-(x-Plate)*.2f>-9)continue;
+            Clump(g,x,y,Hash(i,95));
+        }
+        Fringe(g,source);
         // Banks, stones and flowers. The road and both bridgeheads stay clear.
         for(int i=0;i<430;i++){
             int x=Plate+Hash(i,61)%356,y=176+Hash(i,62)%456;
@@ -104,6 +113,25 @@ public partial class Room
         }
         return g;
     }
+    // The growth on the pond's shore runs on past the plate and thins out in three groups.
+    static void Fringe(Canvas g,Canvas source)
+    {
+        for(int x=Plate-1;x<Plate+58;x++){
+            int far=x-Plate;
+            float group=far<17?1:far<22?.3f:far<36?.8f:far<42?.2f:far<52?.55f:.15f;
+            int tall=(int)((15+Hash(x/2,33)%5)*group);
+            // The same slope, 44 columns further west, where the painter had more room.
+            for(int j=-2;j<tall;j++){
+                int y=632+(int)(far*.21f)-j;
+                if(y>=640)continue;
+                var c=source.GetPixel(x-46,y-10);
+                bool blade=c.R>.66f && c.G>.66f || c.G<.4f && c.R<.26f && c.B<.26f || c.R>.5f && c.G<.48f || c.G>.62f && c.B<.33f;
+                if(j<0 || blade || j<tall/2 && c.G>c.B*1.3f)g.SetPixel(x,y,c);
+            }
+        }
+        foreach(var (x,seed) in new[]{(803,3),(812,14),(829,9),(846,21)})Reeds(g,x,630+(int)((x-Plate)*.21f),Hash(seed,33));
+        Rock(g,821,634,4,3);Rock(g,838,638,3,2);
+    }
     static readonly Color[] turf=Array.ConvertAll("54793f 5e8340 678b41 709241 789841 7f9e42 88a444".Split(),hex=>new Color(hex));
     // How bright the painted grass is along the last columns of the plate, from 0 to 1.
     static float[] PlateEdge(Canvas source)
@@ -124,7 +152,8 @@ public partial class Room
     static Color Turf(int x,int y,float edge)
     {
         float tone=.12f+.76f*(Noise(x+300,y*2+90,64)*.65f+Noise(x+40,y*2+11,27)*.35f);
-        float join=Math.Clamp((x-Plate-8*Noise(x,y,6))/44f,0,1);
+        // Dark patches of the plate run on by up to 80 columns and end in ragged clumps.
+        float join=Math.Clamp((x-Plate-46*Noise(x+9,y*2,22)-10*Noise(x,y*2,6))/38f,0,1);
         if(edge>=0)tone=edge+(tone-edge)*join;
         int s=Hash((x+y*5)/3,y)&15;
         return turf[Math.Clamp((int)(tone*7+(s<2?-.9f:s>13?.9f:(s&3)*.2f-.3f)),0,6)];
@@ -193,11 +222,23 @@ public partial class Room
         var deck=Leaf();
         float cos=MathF.Cos(angle),sin=MathF.Sin(angle);
         const int thick=8;
-        // Shade on the water below.
-        int reach=(int)(LeafLong*cos);
-        for(int x=6;x<reach-2;x++)for(int y=0;y<LeafWide+16;y++){
-            int a=Visit.BridgeWest+x,b=Visit.BridgeTop+y;
-            if(RiverDepth(a,Math.Clamp(b,0,639))>0)g.Tint(a-ox,b-oy,Canvas.Ink("0c1628"),(.3f+.28f*cos)*(y>LeafWide+11?.6f:1));
+        // Shade on the water below. A raised leaf throws it down and to the right, and the ripples break its rim.
+        float reach=cos+.16f*sin,drop=.2f*sin,shear=.34f*sin;
+        float scale=1/(reach-drop*shear),full=.3f+.28f*cos,rim=LeafLong+(angle==0?-2/reach:4/reach);
+        var dark=Canvas.Ink("0c1628");
+        if(near==null)Survey();
+        for(int y=0;y<LeafWide+16+(int)(LeafLong*drop);y++){
+            int b=Visit.BridgeTop+y,row=Math.Clamp(b,0,639);
+            float shift=(angle==0?0:Hash(y/3,29)%7-3)-y*shear;
+            int from=Math.Max(6,(int)near[row]+1-Visit.BridgeWest),to=Math.Min((int)MathF.Ceiling(rim/scale-shift),(int)MathF.Ceiling(far[row])-Visit.BridgeWest);
+            for(int x=from;x<to;x++){
+                float u=(x+shift)*scale,v=y-u*drop;
+                if(v<0 || v>=LeafWide+16 || u>=rim)continue;
+                float ink=v>LeafWide+11?full*.6f:full;
+                // Two flat steps towards the tip, then a paler border.
+                if(angle>0)ink*=u>=LeafLong || v<3?.36f:u>LeafLong*.72f?.62f:u>LeafLong*.42f?.8f:1;
+                g.Tint(Visit.BridgeWest+x-ox,b-oy,dark,ink);
+            }
         }
         // The near side beam shows how thick the leaf is.
         float step=angle==0?1:.5f;
