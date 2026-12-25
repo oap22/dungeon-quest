@@ -41,7 +41,7 @@ static class HordeChecks
     static float Hearts(Visit v){float hearts=v.Hero.Hearts;v.Hero.ChangeHealth(9);return v.Hero.MaxHearts-hearts;}
     internal static void Run()
     {
-        foreach(var (kind,make) in Kinds){Fair(kind,make);Blessed(kind,make);Cold(kind,make);}
+        foreach(var (kind,make) in Kinds){Fair(kind,make);Shown(kind,make);Blessed(kind,make);Cold(kind,make);}
         Habits();
         Console.WriteLine($"PASS {Kinds.Count} kinds warn, hit who stands still and miss who leaves the marked ground; tide, song, names, sand, ice, light, bell, chair, prints and masks keep their rules; ice holds them all");
     }
@@ -100,6 +100,32 @@ static class HordeChecks
             }
             Need(hits<=Math.Max(1,blows/10),$"{kind} hits a careful traveller {hits} times in {blows} blows, start {start}");
         }
+    }
+    /// <summary>The mark on the floor holds every spot that the blow can hit, and it does not move while the blow lasts.</summary>
+    static void Shown(string kind,Func<Fiend> make)
+    {
+        var (v,h)=Yard(null,make());
+        var one=h.Pack[0];
+        int seen=0;
+        (Vector2 From,Ground Ground)? before=null;
+        for(int i=0;i<60*30;i++){
+            // It looks away now and then, for the one that only comes unseen.
+            v.Step(1f/60,kind=="Frost Guard"?Vector2.UnitY:Vector2.Zero,false);Hearts(v);
+            if(!one.Striking){before=null;continue;}
+            var mark=one.Marked;
+            if(before is {} old)Need(Vector2.Distance(old.From,mark.From)<.01f && old.Ground.Shape==mark.Ground.Shape && Math.Abs(old.Ground.Far-mark.Ground.Far)<.01f,kind+" moves its mark during the blow");
+            before=mark;
+            // One that runs into a wall slides along it, off its line. The mark shows the line.
+            var off=one.Body.Enemy-one.From;
+            if(Math.Abs(off.X*one.Aim.Y-off.Y*one.Aim.X)>1)continue;
+            for(int y=Arena.Top;y<=Arena.Bottom;y+=5)for(int x=Arena.Left;x<=Arena.Right;x+=5){
+                var spot=new Vector2(x,y);
+                if(!one.Covers(spot))continue;
+                seen++;
+                Need(one is Galaxy star?Vector2.Distance(spot,one.Body.Enemy)<star.Reach:one.Within(mark.From,mark.Ground,spot,.6f),$"{kind} hits {spot}, outside its mark: {one.Body.Enemy}, from {one.From} to {one.Aim}");
+            }
+        }
+        Need(seen>0 || one.Harm==0,kind+" was never seen to strike");
     }
     /// <summary>Ice holds every kind, also in the middle of a blow, and a death in it teaches nothing.</summary>
     static void Cold(string kind,Func<Fiend> make)

@@ -89,6 +89,7 @@ internal sealed class UnseenHound(float x,float y,float life):Fiend("Hound",x,y,
         if(Under && Gap.Length()<34)Under=false;
     }
     internal override bool Covers(Vector2 spot,float spare=0)=>base.Covers(spot,spare) && (spare>0 || Vector2.Distance(spot,Body.Enemy)<20);
+    internal override (Vector2,Ground) Marked=>Charged(20);
 }
 
 /// <summary>It never hits. After the third ring, every watchman turns.</summary>

@@ -306,32 +306,44 @@ public partial class Room
         if(deep.Blow is not {} b)return;
         if(b.Kind==Blow.Form.Still)return;
         float ripe=b.Hand!=null?b.Hand.Progress:Math.Clamp(b.Time/b.Warn,0,1),after=b.Landed?Math.Clamp(1-(b.Time-Math.Max(b.Warn,b.ended))/Blow.After,0,1):0;
-        string low=b.False?"8d93b8":b.Grab?"b98cff":"ffb370",high=b.False?"b9c0e6":b.Grab?"e34dff":"ff5149";
-        for(int y=52;y<250;y+=6)for(int x=48+(y/6%2)*4;x<436;x+=8){
-            var p=new V(x,y);
-            if(Below.Round(p)!=p || !b.Covers(p))continue;
-            int u=x-cx,v=y-cy;
-            if(b.Landed || b.Hand!=null && LongReach.Gap(p,b.Hand.From,b.Hand.Palm)<LongReach.HalfWidth && b.Hand.Palm!=b.Hand.From){
-                int h=2+(x*7+y*11)%11;
-                Box(u,v-h,2,h,b.Grab?"b98cff":"f17743");Box(u,v-h,2,2,"fff1aa");
-                continue;
-            }
-            // Open fingers leave gaps.
-            if(b.False && (x/8+y/6)%3==0)continue;
-            float show=Math.Clamp(ripe*5,0,1);
-            var ink=Canvas.Ink(ripe>.62f && !b.False?high:low);
-            for(int i=0;i<4;i++)for(int j=0;j<2;j++)frame.Tint(u+i,v+j,ink,(b.False?.45f:.9f)*show);
+        // Each blow is a guardian's, so it brings that guardian's ground with it.
+        if(b.Kind==Blow.Form.Disc && deep.ByShape && deep.Shape is Below.Roots or Below.Arms)
+            Foretell(Omen.Spot(b.At,b.Radius),deep.Shape==Below.Roots?Matter.Thread:Matter.Suckers,ripe);
+        var on=BelowGround(b);
+        if(b.False){GougeFill(on,ripe,true);OmenRim(on,ripe*.6f,true);return;}
+        if(!(b.Kind==Blow.Form.Disc && deep.ByShape && deep.Shape is Below.Roots or Below.Arms))Foretell(on,!deep.ByShape?Matter.Shadow:deep.Shape switch{
+            Below.Door=>Matter.Gouge,Below.Heat=>Matter.Rime,Below.Names=>Matter.Glyphs,Below.Ice=>Matter.Ice,Below.Lock=>Matter.Wax,_=>Matter.Shadow},ripe);
+        // Two hands: a second rim inside the first one. A shield does not help.
+        if(b.Grab)for(int i=0;i<on.Rim.Length;i++){var (at,inner,_)=on.Rim[i];OmenDot(at+(inner-at)*4,"e07bff");OmenDot(at+(inner-at)*5,"5a2a80");}
+        // Where it lands, the floor jumps.
+        foreach(var (at,_,id) in on.Loose(9)){
+            if(!b.Landed && !(b.Hand!=null && b.Hand.Palm!=b.Hand.From && LongReach.Gap(at,b.Hand.From,b.Hand.Palm)<LongReach.HalfWidth))continue;
+            int high=3+(int)(Grain(id,5)*10*(b.Landed?after:1));
+            for(int k=0;k<high;k++)OmenDot(at-new V(0,k),k>high-3?"fff6d0":b.Grab?"b98cff":"c9b48c",.9f);
         }
-        if(b.Kind==Blow.Form.Disc)Oval2(b.At,b.Radius,ripe,high);
-        if(b.Kind==Blow.Form.Ring)Oval2(b.At,b.Radius,ripe,"d6f2ff");
         if(after>0)frame.Wash(Canvas.Ink("ffe0b0"),.08f*after);
     }
-    void Oval2(V at,float r,float ripe,string ink)
+    /// <summary>The ground of a blow, up to the edge of the round floor.</summary>
+    OmenGround BelowGround(Blow b)
     {
-        for(int i=0;i<96;i++){
-            float a=i*MathF.Tau/96;
-            frame.Tint((int)(at.X+MathF.Cos(a)*r)-cx,(int)(at.Y+MathF.Sin(a)*r)-cy,Canvas.Ink(ink),.35f+.6f*ripe);
-        }
+        var key=("below",b.Kind,b.Hand?.From ?? b.From,b.Hand?.To ?? b.Aim,b.At,(b.Radius,b.Low,b.High,b.Length));
+        return Study(key,()=>{
+            float half=(b.High-b.Low)/2;
+            var side=new V(-b.Aim.Y,b.Aim.X)*(b.High+b.Low)/2;
+            var like=b.Kind switch{
+                Blow.Form.Lane=>Omen.Line(b.From-b.Aim*8+side,b.Aim,b.Length+8,half),
+                Blow.Form.Reach=>Omen.Line(b.Hand.From,b.Hand.Direction,Math.Max(1,V.Distance(b.Hand.From,b.Hand.To)),LongReach.HalfWidth),
+                Blow.Form.Ring=>Omen.Arc(b.At,V.UnitX,260,MathF.PI,b.Radius),
+                _=>Omen.Spot(b.At,b.Kind==Blow.Form.Disc?b.Radius:220)};
+            const int wide=(int)Below.FloorX,high=(int)Below.FloorY;
+            int x=(int)Below.Middle.X,y=(int)Below.Middle.Y;
+            // The ring comes in from the edge of the floor, from all sides at once.
+            return new(key,like,(x-wide-2,y-high-2,x+wide+2,y+high+2),p=>Below.Round(p)==p && b.Covers(p),
+                b.Kind==Blow.Form.Ring?p=>{
+                    float edge=(1-((p-Below.Middle)/new V(wide,high)).Length())*high,left=V.Distance(p,b.At)-b.Radius;
+                    return edge/Math.Max(1,edge+left);
+                }:null);
+        });
     }
     // Two eyes open under the whole floor. They see only what moves.
     void HeldBreath(Below deep)

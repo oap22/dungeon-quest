@@ -113,6 +113,7 @@ internal sealed class FogSwimmer(float x,float y,float life):Fiend("Eel",x,y,lif
     }
     internal override void Lunge(float dt)=>Walk(Aim,150/Blow.Strike,dt);
     internal override bool Covers(Vector2 spot,float spare=0)=>base.Covers(spot,spare) && (spare>0 || Vector2.Distance(spot,Body.Enemy)<21);
+    internal override (Vector2,Ground) Marked=>Charged(21);
 }
 
 /// <summary>She sings to the deep. The voice is one that the town forgot. A shield stops it.</summary>
@@ -211,6 +212,8 @@ internal sealed class GreatScraper(float x,float y,float life):Fiend("Great Scar
     /// <summary>Where the ball is now.</summary>
     internal Vector2 Rolls=>Body.Enemy+Aim*(32+(Cover.Far-32)*(Striking?Swept:0));
     internal override bool Covers(Vector2 spot,float spare=0)=>base.Covers(spot,spare) && (spare>0 || Vector2.Distance(spot,Rolls)<Ball+4);
+    // The ball starts in front of it.
+    internal override (Vector2,Ground) Marked=>(Body.Enemy+Aim*17,Cover with {Far=Cover.Far-17});
 }
 
 /// <summary>It stands frozen while you look at it. The ice creaks each time it moves.</summary>
@@ -248,6 +251,7 @@ internal sealed class Tunneler(float x,float y,float life):Fiend("Burrower",x,y,
     }
     internal override void Lunge(float dt)=>Walk(Aim,Run/Blow.Strike,dt);
     internal override bool Covers(Vector2 spot,float spare=0)=>base.Covers(spot,spare) && (spare>0 || Vector2.Distance(spot,Body.Enemy)<24);
+    internal override (Vector2,Ground) Marked=>Charged(24);
 }
 
 /// <summary>It carries ice back to close the holes, because it is afraid of what is below.</summary>

@@ -40,7 +40,7 @@ internal sealed class Reaper(string kind,Foe body)
 internal sealed class MillFolk
 {
     internal const float ArmReach=46,LongArm=112,ArmWidth=13,ScytheNear=29,ScytheFar=66,ScytheHalf=1.75f,
-        ChargeWidth=19,ChargeSpeed=265,RingWide=74,RingTight=27,RingSeconds=3.6f;
+        ChargeWidth=19,ChargeBody=26,ChargeSpeed=265,RingWide=74,RingTight=27,RingCatch=34,RingSeconds=3.6f;
     internal static Reaper.Move Blow(string kind)=>kind switch{
         "Strawman"=>new(.8f,.16f,.75f),
         "Neighbour"=>new(1.05f,.14f,1),
@@ -206,7 +206,7 @@ internal sealed class MillFolk
         foreach(var one in Band){
             if(one.Body.Life<=0)continue;
             if(one.Kind=="Corn Doll"){
-                if(Joined && RingSize<48 && Vector2.Distance(spot,Ring)<34)return true;
+                if(Joined && RingSize<48 && Vector2.Distance(spot,Ring)<RingCatch)return true;
                 continue;
             }
             if(!one.Warning && !one.Striking || one.Warning && one.Ready<.45f)continue;
@@ -231,7 +231,7 @@ internal sealed class MillFolk
         switch(one.Kind){
             case "Strawman":return far<ArmReach && along>far*.62f;
             case "Neighbour":return along>-6 && along<LongArm && off<ArmWidth;
-            case "Plough Horse":return far<26 && off<ChargeWidth && along>-8;
+            case "Plough Horse":return far<ChargeBody && off<ChargeWidth && along>-8;
             case "Mower":
                 // Step in under the blade, or stay out of its reach.
                 if(far<ScytheNear || far>ScytheFar)return false;

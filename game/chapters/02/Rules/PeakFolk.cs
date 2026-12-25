@@ -110,6 +110,8 @@ internal sealed class HollowStar(float x,float y,float life):PeakFiend("Hollow S
         if(spare>0)return base.Covers(spot,spare);
         return Vector2.Distance(spot,Body.Enemy+Aim*Thrown)<14;
     }
+    // The stone is wider than the line that it follows.
+    internal override (Vector2,Ground) Marked=>(Body.Enemy,Cover with {Far=Cover.Far+14,Wide=14});
 }
 
 /// <summary>A star with an eye, on a nerve. It opens on the beat and burns what it looks at.</summary>

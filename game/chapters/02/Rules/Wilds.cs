@@ -45,7 +45,7 @@ internal sealed class Wilds
 {
     internal const float Windup=2.4f,Strike=1.65f,Spent=1.15f;
     internal const float Locked=2.08f,ForgetSeconds=14;
-    internal const float DeathCloud=46,PuffCloud=56,BurstReach=25;
+    internal const float Leap=215,Jaws=22,DeathCloud=46,PuffCloud=56,BurstReach=25;
     internal readonly Wild[] Pack;
     internal readonly List<Dust> Clouds=new();
     readonly Visit world;
@@ -224,8 +224,8 @@ internal sealed class Wilds
             one.Target=hero.Feet;
             one.Aim=Unit(Wit.Spot(one.Pick,f.Enemy,battle.Seen(hero.Feet))-f.Enemy);
         }else if(one.Striking){
-            Walk(one,one.Aim,dt*215);
-            if(Vector2.Distance(hero.Feet,f.Enemy)<22){one.Wit.Result(one.Pick,1);Bite(one,hero,gear);f.Attack=Spent;}
+            Walk(one,one.Aim,dt*Leap);
+            if(Vector2.Distance(hero.Feet,f.Enemy)<Jaws){one.Wit.Result(one.Pick,1);Bite(one,hero,gear);f.Attack=Spent;}
         }
         if(old>Spent && f.Attack<=Spent && !one.Pick.Done)Missed(one,hero);
         if(f.Attack<=0)one.Rest=.9f;

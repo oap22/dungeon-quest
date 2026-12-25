@@ -46,14 +46,11 @@ public partial class Room
             if(slime.Warning && slime.Ready>.2f && (int)(clock*14)%2==0)Oval(x,y,5,5,"ffe08a");
         }
         for(int i=0;i<slime.Planets;i++)if(slime.Planet(i).Y<slime.Body.Enemy.Y)Planet(i);
-        // Thin marks show how far the planets will swing, and which way.
+        // The planets swing out to the rim. Between them there is room, so the sky inside stays thin.
         if(slime.Warning){
-            float r=slime.Reach-3;
-            for(int i=0;i<60;i++){
-                if(((i*slime.Spin-(int)(clock*26))%10+10)%10>5)continue;
-                float a=i*MathF.Tau/60;
-                Ink(slime.Body.Enemy+new V(MathF.Cos(a)*r,MathF.Sin(a)*r*.8f),slime.Ready>=slime.Follows?hordeSet:hordeWarm,.75f);
-            }
+            omenThin=.45f;
+            Foretell(Walled(Omen.Spot(slime.Body.Enemy,slime.Reach)),Matter.Stars,slime.Ready);
+            omenThin=1;
         }
         Beast(slime.Small?"Small Slime":"Slime",slime.Body,HordePose(slime),slime.Aim.X>=0?1:-1);
         for(int i=0;i<slime.Planets;i++)if(slime.Planet(i).Y>=slime.Body.Enemy.Y)Planet(i);

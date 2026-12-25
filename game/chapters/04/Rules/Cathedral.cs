@@ -85,6 +85,9 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
     internal override bool Peaceful=>Lesson;
     internal override bool SignatureAllowed(Foe foe)=>Horde!=null?Horde.Reachable(foe):!Lesson;
     bool Heavy(Foe foe)=>foe==Battle.Foes[0] && Species=="Sentinel";
+    /// <summary>How far a guard charges, and how close it must come to hit.</summary>
+    internal (float Run,float Body) Charge(Foe foe)=>Heavy(foe)?(HeavyPace*.37f,30):(LightPace*.37f,40);
+    const float HeavyPace=232,LightPace=96;
     internal override bool LungeOnly(Foe foe)=>Horde!=null && Horde.Lunged(foe);
     internal override bool Armoured(Foe foe)=>Horde!=null?Horde.Lunged(foe):Heavy(foe);
     internal override bool Floats(Foe foe)=>Horde?.Floats(foe)==true;
@@ -138,8 +141,8 @@ internal sealed class OathTrial(Visit visit):Trial(visit)
             }
             f.Attack=Math.Max(0,f.Attack-pace);
             if(f.Attack is <=1.65f and >1.28f){
-                f.Enemy=Visit.FloorPoint(f.Enemy+Intent[i]*pace*(heavy?232:96));
-                if(d.Length()<(heavy?30:40)){
+                f.Enemy=Visit.FloorPoint(f.Enemy+Intent[i]*pace*(heavy?HeavyPace:LightPace));
+                if(d.Length()<Charge(f).Body){
                     Hit(f.Enemy);f.Attack=1.25f;
                 }
             }

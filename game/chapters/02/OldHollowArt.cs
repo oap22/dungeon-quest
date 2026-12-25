@@ -135,9 +135,6 @@ static partial class Bestiary
 
 public partial class Room
 {
-    static bool Late(float progress)=>progress>.75f;
-    string Warning(float progress)=>Late(progress) && (int)(clock*16)%2==0?"fff6d0":"ffb754";
-
     /// <summary>The tear in the ground. Open runs from 0, a dark line, to 1, wide enough to fall into.</summary>
     void HollowTear(float open)
     {
