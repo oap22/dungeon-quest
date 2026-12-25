@@ -191,12 +191,18 @@ class Shelf:
         return one
 
 
-def deal(shelves, rows, outputs):
+def longest(shelves, order, batch):
+    """For each batch of this order, the most choices and the most ends in one of its books. The card is asked once for all batches."""
+    data, place = shelves
+    long = torch.stack([data["real"].sum(-1).long(), data["past"].amax(-1).clamp(min=1)], -1)[place.unsqueeze(1), order]
+    return torch.stack([x.amax((0, 1)) for x in long.split(batch, 1)]).tolist()
+
+
+def deal(shelves, rows, outputs, widths=None):
     """One batch for all runs: rows is [runs, books]. Shelves is one stack [seeds, books, ...], or a list of them with the run's own place."""
     data, place = shelves
-    d = {k: v[place.unsqueeze(1), rows] for k, v in data.items()}
-    c, t = int(d["real"].sum(-1).max()), int(d["past"].max())
-    d = {k: (v[:, :, :max(t, 1)] if k == "ends" else v[:, :, :c]) for k, v in d.items()}
+    c, t = widths or longest(shelves, rows, rows.shape[1])[0]
+    d = {k: v[:, :, :t if k == "ends" else c][place.unsqueeze(1), rows] for k, v in data.items()}
     d["outputs"] = outputs
     return d
 
@@ -263,10 +269,10 @@ class Group:
         for reading in range(readings):
             calm = rate * (1 - .9 * reading / readings)
             order = torch.stack([torch.randperm(n, generator=g) for g in self.dice]).to(GPU)
-            errors = []
+            errors, widths = [], longest((data, place), order, args.batch)
             for at in range(0, n, args.batch):
                 rows = order[:, at:at + args.batch]
-                d = deal((data, place), rows, out)
+                d = deal((data, place), rows, out, widths[at // args.batch])
                 v = voices(kind, self.w, d, shape)
                 count = d["real"].sum((1, 2)).clamp(min=1)
                 marks = halves(rows, len(v)) if kind == "ensemble" else None
