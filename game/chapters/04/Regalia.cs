@@ -7,12 +7,12 @@ public partial class Room
     void Loom(int x,int y,int half,int height)
     {
         frame.Contact(x+1,y,half+3,Math.Max(4,half/3),.5f);
-        var night=new Godot.Color("12142b");
+        uint night=Canvas.Bits("12142b");
         int reach=height*11/20;
         for(int row=0;row<reach;row+=2){
             float t=row/(float)reach;
             int w=(int)(half*(t<.62f?1-.15f*t:t<.72f?.62f:.55f*MathF.Sqrt(Math.Max(0,1-(t-.72f)*3.4f))+.12f));
-            for(int i=-w;i<=w;i++)frame.Tint(x+i+(int)(row*1.15f),y+row/2,night,.46f*(1-.4f*t));
+            frame.Veil(x-w+(int)(row*1.15f),y+row/2,w*2+1,1,night,(int)(.46f*(1-.4f*t)*256));
         }
     }
     // Weapons pivot at the gauntlet. Never move the boot shadow off the simulation point.

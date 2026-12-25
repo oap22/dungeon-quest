@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 // What can be seen of the people of the city: a shadow behind the glass, wet prints that step aside,
@@ -100,15 +101,16 @@ public partial class Room
     }
     void ShadowBody(int x,int foot,int tall,float ink,bool wave)
     {
-        var night=Canvas.Ink("0b0a18");
+        uint night=Canvas.Bits("0b0a18");
+        int weight=Part(ink);
         int head=Math.Max(3,tall/7),wide=Math.Max(4,tall/5);
         for(int j=0;j<tall;j++){
             int half=j<head*2?(int)MathF.Sqrt(Math.Max(0,head*head-(j-head)*(j-head))):Math.Min(wide,2+(j-head*2)*2);
-            for(int i=-half;i<=half;i++)frame.Tint(x+i,foot-tall+j,night,ink);
+            frame.Veil(x-half,foot-tall+j,half*2+1,1,night,weight);
         }
         if(!wave)return;
         int swing=(int)MathF.Round(2*MathF.Sin(clock*7));
-        for(int j=0;j<7;j++)for(int i=0;i<2;i++)frame.Tint(x-wide-j/2+i+(j>3?swing:0),foot-tall+head*2+3-j,night,ink);
+        for(int j=0;j<7;j++)for(int i=0;i<2;i++)frame.Tint(x-wide-j/2+i+(j>3?swing:0),foot-tall+head*2+3-j,night,weight);
     }
     static readonly (string Area,int X,int Y,int Way)[] wetPrints={("walls",250,262,-1),("walls",560,266,1),("market",500,262,1),("market",330,268,-1),("homes",250,266,1),
         ("homes",540,262,-1),("hollow",610,266,1),("barracks",300,268,1),("barracks",560,262,-1),("library",300,264,1),("royal",300,264,-1),("royal",560,266,1),("gardens",520,264,-1),("gardens",290,262,1),("sewers",560,264,1)};
@@ -140,6 +142,21 @@ public partial class Room
     }
     float cityStep;
 
+    readonly Dictionary<int,Canvas> cloths=new();
+    // The cloth hangs down in folds, and is ironed. (0,0) is the middle of its foot.
+    static Canvas Cloth(int half)
+    {
+        var g=new Canvas(half*2+3,28,half+1,27);
+        void Box(int x,int y,int w,int h,string hex)=>g.FillRect(x,y,w,h,Canvas.Bits(hex));
+        Box(-half-1,-27,half*2+3,28,"191527");
+        for(int a=-half;a<=half;a++){
+            int fold=(a+half)%13;
+            Box(a,-26,1,17,a<-half+3?"fff4de":"e6d8c4");
+            Box(a,-9,1,8-(fold==6?1:0),fold<2?"9a8a92":fold<7?"c9b8ac":"b3a29f");
+        }
+        Box(-half,-26,half*2+1,1,"fff8ea");Box(-half,-10,half*2+1,1,"8c2f48");Box(-half,-4,half*2+1,1,"a8505c");
+        return g;
+    }
     void SetTable(Visit.Supper table,int x,int y)
     {
         int half=table.Seats*17+4;
@@ -150,14 +167,8 @@ public partial class Room
             Chair(x-half+20+i*34,y-20-(cleared?5:0),false,cleared && i==1);
             LitGuest(x-half+20+i*34,y-20,27+i*5%7,TableLight(x-half+20+i*34,y),true,i);
         }
-        // The cloth hangs down in folds, and is ironed.
-        Box(x-half-1,y-27,half*2+3,28,"191527");
-        for(int a=-half;a<=half;a++){
-            int fold=(a+half)%13;
-            Box(x+a,y-26,1,17,a<-half+3?"fff4de":"e6d8c4");
-            Box(x+a,y-9,1,8-(fold==6?1:0),fold<2?"9a8a92":fold<7?"c9b8ac":"b3a29f");
-        }
-        Box(x-half,y-26,half*2+1,1,"fff8ea");Box(x-half,y-10,half*2+1,1,"8c2f48");Box(x-half,y-4,half*2+1,1,"a8505c");
+        if(!cloths.TryGetValue(half,out var cloth))cloths[half]=cloth=Cloth(half);
+        frame.Blend(cloth,x,y);
         for(int i=0;i<table.Seats*2 && !cleared;i++){
             int a=x-half+20+i/2*34,b=i%2==0?y-22:y-14;
             bool free=i==table.Seats*2-1;
