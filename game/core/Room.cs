@@ -49,6 +49,11 @@ public partial class Room : SatchelScreen
             try{
                 OpenTitle();
                 if(restart!="")CheckRestart(restart);else if(OS.GetEnvironment("QUEST_THIRD_PEERS")!=""){CheckThirdPeers(proof);GetTree().Quit();}
+                else if(OS.GetEnvironment("QUEST_PEERS_FROM") is {Length:>0} second){
+                    // Chapter I ends on the controller, so its buttons show.
+                    keys=false;
+                    visit=Visit.Resume(System.IO.File.ReadAllText(second));CheckPeers(proof);GetTree().Quit();
+                }
                 else if(proof!="")CheckChapter(proof);else CheckTitle();
                 Canvas.Files.Finish();
             }catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}

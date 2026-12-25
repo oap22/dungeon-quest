@@ -14,12 +14,15 @@ public partial class Room
             new[]{"expanse","coast","reach"},new[]{"expanse","reach","coast"},
             new[]{"reach","coast","expanse"},new[]{"reach","expanse","coast"}};
         // prove.sh gives each process one order. Without this setting, one process plays all six.
-        if(int.TryParse(System.Environment.GetEnvironmentVariable("QUEST_PROOF_ORDER"),out int only))orders=new[]{orders[only]};
+        int only=int.TryParse(System.Environment.GetEnvironmentVariable("QUEST_PROOF_ORDER"),out int number)?number:-1;
+        if(only>=0)orders=new[]{orders[only]};
         var captured=new System.Collections.Generic.HashSet<string>();
         double totalMs=0;
         int frames=0;
         foreach(string file in starts){
             string path=Path.Combine(supplied,file);
+            // prove.sh writes peers.done after the processes that write these saves.
+            if(only>=0)while(!File.Exists(path) && !File.Exists(Path.Combine(supplied,"peers.done")))System.Threading.Thread.Sleep(50);
             if(!File.Exists(path))throw new FileNotFoundException("Supplied Chapter III starting save",path);
             string json=File.ReadAllText(path);
             foreach(var order in orders){

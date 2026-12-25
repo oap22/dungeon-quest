@@ -933,7 +933,10 @@ public partial class Room
             Button(JoyButton.Back);Check(!paused,"map button closes the map");
             Items.Slots=originalBag;Items.Quick=originalQuick;Items.Stowed=null;
             Checkpoint(2);
-            System.IO.File.Copy(ChapterFile(3),System.IO.Path.Combine(directory,"chapter-two.json"),true);
+            // Another process may wait for this file, so it appears complete.
+            string second=System.IO.Path.Combine(directory,"chapter-two.json");
+            System.IO.File.Copy(ChapterFile(3),second+".part",true);
+            System.IO.File.Move(second+".part",second,true);
             CheckPeers(directory);
             string postgame=System.IO.Path.Combine(directory,"postgame.json");
             if(System.IO.File.Exists(postgame)){
