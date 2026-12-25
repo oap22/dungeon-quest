@@ -110,6 +110,8 @@ public partial class Room
     readonly record struct Lane(bool Flooded,bool Spilled,bool Hungry,bool Boarded);
     Lane LaneNow=>new(visit.Flooded,visit.Progress.Blessed && visit.Progress.Farewell>=4,visit.Starving,!visit.Progress.Blessed);
     Early<Lane,Canvas> roadside;
+    // The lane as somebody last saw it. A later place shows it from memory.
+    Lane laneSeen;
     // The still parts of the bridge scene in one picture.
     Canvas Roadside(Lane state)
     {
@@ -176,7 +178,7 @@ public partial class Room
     void Outdoors(bool bridge)
     {
         if(bridge){
-            frame.BlitRect((roadside??=new(Roadside)).For(LaneNow),new(cx+View.Left,cy+View.Top,View.Width,View.Height),Canvas.Window.Position);
+            frame.BlitRect((roadside??=new(Roadside)).For(laneSeen=LaneNow),new(cx+View.Left,cy+View.Top,View.Width,View.Height),Canvas.Window.Position);
             Trees(false,bridge);
             // Lamps stand in front of the willows.
             Stamp("yard",100,128,new(100,128,16,58));Stamp("yard",354,128,new(354,128,16,58));

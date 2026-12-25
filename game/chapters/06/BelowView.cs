@@ -34,7 +34,7 @@ public partial class Room
         if(glass!=null)return glass;
         glass=new Canvas(View.Width,GlassHeight,-View.Left,-GlassTop);
         var town=Willowbrook();
-        var lane=Roadside(LaneNow);
+        var lane=Roadside(laneSeen);
         foreach(string key in new[]{"west","east"})lane.BlendRect(art[key],new(Vector2I.Zero,art[key].GetSize()),Vector2I.Zero);
         Parallel.For(GlassTop,GlassTop+GlassHeight,y=>{for(int x=View.Left;x<View.Right;x++){
             float grain=Noise(x,y*3,41)*.6f+Noise(x+90,y*4,13)*.4f;
