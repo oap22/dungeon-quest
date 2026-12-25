@@ -65,38 +65,20 @@ public partial class Room
     /// <summary>The floor that the branch is about to rake. The two lines are its exact edges.</summary>
     void HollowStrip(HollowTrial.Strip band,bool now)
     {
-        int top=(int)(band.Y-band.Half),bottom=(int)(band.Y+band.Half);
-        string edge=now?"fff2a4":Warning(band.Progress);
-        for(int y=top+5;y<bottom-2;y+=8)for(int i=0;i<23;i++){
-            // Leaves and shavings are drawn toward the raised branch, before it comes.
-            float slide=(clock*(20+50*band.Progress)+i*22+y*7%22)%506;
-            int x=Arena.Right-(int)slide,wide=3+(int)(8*band.Progress);
-            Box(Math.Clamp(x,Arena.Left,Arena.Right-wide),y+(i*5+y)%6,wide,1,i%3==0?"d8c49a":"8a7458");
-        }
-        for(int x=Arena.Left;x<Arena.Right;x++)if(x%6<4){Box(x,top,1,1,edge);Box(x,bottom,1,1,edge);}
-        for(int k=0;k<3;k++)for(int i=0;i<6;i++){
-            int x=227+k*13-i,y=(int)band.Y;
-            Box(x,y-i,2,1,edge);Box(x,y+i,2,1,edge);
+        Foretell(Omen.Band(band.Y,band.Half,1),Matter.Thread,now?1:band.Progress);
+        // Leaves are drawn toward the raised branch, before it comes.
+        for(int i=0;i<30;i++){
+            float slide=(clock*(20+50*band.Progress)+i*47)%(Arena.Right-Arena.Left-8);
+            int x=Arena.Right-6-(int)slide,y=(int)(band.Y+(Grain(i,2)*2-1)*(band.Half-6)+2*MathF.Sin(slide*.07f+i));
+            bool flat=(int)(slide*.12f+i)%3==0;
+            string leaf=i%3==0?"d29a4c":i%3==1?"a8623a":"8a7a3c";
+            Box(x+1,y+2,3,1,"120a08");
+            if(flat){Box(x,y,5,1,leaf);Box(x+1,y-1,2,1,"f0cc84");}else{Box(x,y,3,2,leaf);Box(x+1,y-1,3,2,leaf);Box(x+2,y-1,1,1,"f0cc84");}
         }
     }
     /// <summary>The exact ground of the copy's next blow.</summary>
     void HollowArc(WoodenCopy.Arc arc)
     {
-        string edge=Warning(arc.Progress);
-        float half=MathF.Acos(Math.Clamp(arc.Cosine,-1,1)),heading=MathF.Atan2(arc.Way.Y,arc.Way.X),r=arc.Radius;
-        int steps=Math.Max(6,(int)(half*2*r/3));
-        void Dash(float a,float far)
-        {
-            int x=(int)(arc.At.X+MathF.Cos(a)*far),y=(int)(arc.At.Y+MathF.Sin(a)*far);
-            Box(x-1,y+1,4,2,"1c1410");Box(x-1,y,3,2,edge);
-        }
-        for(int i=0;i<=steps;i++)if(i%4!=3)Dash(heading-half+half*2*i/steps,r);
-        if(half<3)foreach(int d in new[]{-1,1})for(float q=6;q<r;q+=5)Dash(heading+half*d,q);
-        // The arc fills from the copy outward. When it is full, the blow lands.
-        float full=r*arc.Progress;
-        for(int y=(int)-full;y<=full;y+=3)for(int x=(int)-full+(y/3&1)*2;x<=full;x+=4){
-            var p=arc.At+new V(x,y);
-            if(x*x+y*y<full*full && arc.Covers(p))Box((int)p.X,(int)p.Y,2,1,"d8a050");
-        }
+        Foretell(Omen.Arc(arc.At,arc.Way,arc.Radius,MathF.Acos(Math.Clamp(arc.Cosine,-1,1))),Matter.Thread,arc.Progress);
     }
 }
