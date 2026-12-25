@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 
 // Caelan's hall. Dinner is on the tables, and it is still warm.
 internal sealed partial class RiverPaint
@@ -7,7 +8,7 @@ internal sealed partial class RiverPaint
     {
         const int foot=SetTables.WallFoot,wall=0x4a4260,floor=0x4c465e;
         // Polished squares of dark stone. Two colours, both nearly the same in this light.
-        for(int y=foot;y<View.Bottom;y++)for(int x=L-1;x<=R;x++){
+        Parallel.For(foot,View.Bottom,y=>{for(int x=L-1;x<=R;x++){
             int a=(int)MathF.Floor((x-240)/30f),b=(y-foot)/21,i=(int)((x-240)-a*30),j=(y-foot)%21;
             int c=((a+b)&1)==0?0:-13;
             c+=((a*37+b*61)&7)-4;
@@ -17,10 +18,10 @@ internal sealed partial class RiverPaint
             // A slow shine lies across the floor.
             if(((x+y*2)%97)<13 && i>2)c+=5;
             Rect(x,y,1,1,Shade(floor,c));
-        }
+        }});
         for(int i=0;i<26;i++){int x=L+8+Next(R-L-20),y=foot+16+Next(B-foot-20);for(int j=0;j<9+Next(14);j++){Rect(x,y,1,1,Shade(floor,-30));Rect(x,y+1,1,1,Shade(floor,12));x+=1;y+=Next(3)-1;}}
         // A long carpet comes in from the south door and stops where he stands.
-        for(int y=112;y<View.Bottom;y++)for(int x=198;x<=282;x++){
+        Parallel.For(112,View.Bottom,y=>{for(int x=198;x<=282;x++){
             int d=Math.Min(x-198,282-x),e=Math.Min(d,y-112);
             float n=Noise(x*2,y,5);
             int c=0x2c3a62;
@@ -31,16 +32,16 @@ internal sealed partial class RiverPaint
                 if(leaf is 5 or 6)c=0x425488;else if(leaf<3)c=0x8a6c38;
             }
             Rect(x,y,1,1,Shade(c,(n>.35f?5:n<-.35f?-6:0)-((x+y)&1)*3));
-        }
+        }});
         for(int x=200;x<282;x+=3)Rect(x,109,1,4,0xc8a452);
         // The wall: deep courses of stone, then tall windows with the night in them.
-        for(int y=View.Top;y<foot;y++)for(int x=View.Left;x<View.Right;x++){
+        Parallel.For(View.Top,foot,y=>{for(int x=View.Left;x<View.Right;x++){
             int row=(y-View.Top)/12,shift=row%2*16,k=(x-View.Left+shift)%32,j=(y-View.Top)%12;
             int c=((x-View.Left+shift)/32*29+row*13)%9-4;
             if(j==0||k==0)c-=14;else if(j==1)c+=8;
             float n=Noise(x,y,15);
             Rect(x,y,1,1,Shade(wall,c+(n>.35f?5:n<-.35f?-7:0)-Math.Max(0,(y-foot+13)*2)));
-        }
+        }});
         foreach(int x in new[]{-44,22,458,524}){
             for(int j=0;j<66;j++){
                 int y=foot-14-j,w=j<48?14:(int)(14*MathF.Sqrt(MathF.Max(0,1-(j-48)*(j-48)/324f)));
@@ -78,11 +79,11 @@ internal sealed partial class RiverPaint
         }
         for(int i=-2;i<=2;i++)Rect(240+i*6-1,foot-79-(i==0?5:i%2==0?0:2),3,5,0xc49a48);
         // Side walls.
-        foreach(int d in new[]{-1,1})for(int y=foot-6;y<View.Bottom;y++)for(int k=0;k<66;k++){
+        foreach(int d in new[]{-1,1})Parallel.For(foot-6,View.Bottom,y=>{for(int k=0;k<66;k++){
             int x=d<0?L-2-k:R+1+k,row=y/13+9,c=((k+row%2*10)/20*31+row*13)%9-4;
             if((y+130)%13==0||(k+row%2*10)%20==0)c-=14;
             Rect(x,y,1,1,Shade(wall,c+(d>0?2:-12)-k/4-(k<3?14:0)));
-        }
+        }});
         foreach(int d in new[]{-1,1})foreach(int y0 in new[]{152,282}){
             int x=240+d*276;
             for(int j=0;j<96;j++){int y=y0-j,w=j<6||j>90?11:8;Rect(x-w-1,y,w*2+3,1,0x120e1a);for(int i=-w;i<=w;i++)Rect(x+i,y,1,1,Shade(wall,(i<-w/2?22:i>w/2?-24:4)+(i%4==0?-8:0)));}

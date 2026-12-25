@@ -16,10 +16,15 @@ internal partial class Stonework
     // The first clear morning warms every stone.
     Image Sunrise()
     {
-        if(dawn)for(int y=0;y<520;y++)for(int x=0;x<820;x++){
-            var p=c.GetPixel(x,y);
-            c.SetPixel(x,y,new(Math.Min(1,p.R*1.24f+.02f),Math.Min(1,p.G*1.16f+.01f),Math.Min(1,p.B*1.0f),1));
+        if(!dawn)return c.Image;
+        // Each byte of a colour always turns into the same byte.
+        var warm=new uint[768];
+        for(int i=0;i<256;i++){
+            float v=i/255f;
+            uint p=Canvas.Bits(new Color(Math.Min(1,v*1.24f+.02f),Math.Min(1,v*1.16f+.01f),Math.Min(1,v*1.0f),1));
+            warm[i]=p&0xff;warm[256+i]=p&0xff00;warm[512+i]=p&0xff0000;
         }
+        foreach(ref uint p in c.Pixels.AsSpan())p=warm[p&255]|warm[256+(p>>8&255)]|warm[512+(p>>16&255)]|0xff000000;
         return c.Image;
     }
     internal static bool Roofed(string area)=>area is "library" or "sewers" or "keep";
@@ -497,10 +502,12 @@ internal partial class Stonework
     {
         for(int j=0;j<h;j++){
             int inset=j<w/2?(int)(w/2*Math.Pow(1-j*2.0/w,2)*.8):0;
-            for(int i=inset;i<w-inset;i++){
-                if(Math.Abs(i-w/2)<1 || j%18==17)continue;
-                c.Tint(x+i+j*3/5,y+h-1-j,Hue(color),(float)(amount*(j<h/3?1:j<h*2/3?.8:.6)));
-            }
+            if(j%18==17)continue;
+            int left=x+j*3/5,row=y+h-1-j,middle=w/2;
+            double part=amount*(j<h/3?1:j<h*2/3?.8:.6);
+            Tint(left+inset,row,Math.Min(middle,w-inset)-inset,1,color,part);
+            int after=Math.Max(middle+1,inset);
+            Tint(left+after,row,w-inset-after,1,color,part);
         }
     }
 

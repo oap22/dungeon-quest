@@ -10,7 +10,7 @@ public partial class Room
         bool unlit=AllDark;
         string key=visit.Progress.Area+(visit.Progress.Blessed?"-dawn":unlit?"-dark":"");
         if(key!=reliefKey){
-            relief=new(Stonework.Hall(visit,unlit));
+            relief=new(Stonework.Hall(visit,unlit,relief?.Art));
             reliefKey=key;
         }
         frame.Blend(relief);
@@ -37,10 +37,12 @@ internal partial class Stonework
     partial void SkyBelow();
     partial void NoFloor();
     internal static readonly (int X,int Y)[] Sconces={(-27,24),(-27,200),(507,24),(507,200)};
-    internal static Canvas Hall(Visit visit,bool unlit=false)
+    /// <param name="old">The last hall. Its pixels are painted over.</param>
+    internal static Canvas Hall(Visit visit,bool unlit=false,Canvas old=null)
     {
+        if(old!=null)Array.Clear(old.Pixels);
         var h=visit.Chamber;
-        var s=new Stonework(new(),132+h.X*7+h.Y*89,visit.Progress.Blessed){dark=unlit};
+        var s=new Stonework(old??new(),132+h.X*7+h.Y*89,visit.Progress.Blessed){dark=unlit};
         s.Interior(visit);
         return s.c;
     }

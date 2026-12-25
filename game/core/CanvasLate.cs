@@ -9,13 +9,13 @@ public sealed partial class Canvas
     /// <summary>A finished layer that is laid down many times. It knows where it is solid and where it is empty.</summary>
     public sealed class Decal
     {
-        internal readonly Canvas Art;
+        public readonly Canvas Art;
         // Start, length, and 1 for solid or 0 for see-through. Empty runs are left out.
         internal readonly (int Start,int Length,bool Solid)[] Runs;
         public Decal(Canvas art)
         {
             Art=art;
-            var runs=new List<(int,int,bool)>();
+            var runs=new List<(int,int,bool)>(2048);
             const int Least=16; // Shorter runs cost more than they save.
             for(int y=0;y<art.Height;y++){
                 int row=y*art.Width,from=0,x=0;
@@ -66,6 +66,8 @@ public sealed partial class Canvas
     }
     /// <summary>A pixel after its trip through a Color and back. A few bytes lose one on the way, and that is part of the pictures.</summary>
     public static uint Trip(uint p)=>trips[p&255]|trips[p>>8&255]<<8|trips[p>>16&255]<<16|trips[p>>24]<<24;
+    /// <summary>A colour like 0x7a707c as one pixel, with the rounding of Color8 and back.</summary>
+    public static uint Dye(int rgb)=>trips[rgb>>16&255]|trips[rgb>>8&255]<<8|trips[rgb&255]<<16|0xff000000;
     /// <summary>Move each pixel towards one colour and then towards another, with a weight for each pixel.</summary>
     /// <param name="weights">The first weight in the low byte and the second in the next byte. Both are below 256.</param>
     public static void Mix(Span<uint> row,uint first,uint second,ReadOnlySpan<uint> weights)

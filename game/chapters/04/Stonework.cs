@@ -21,14 +21,21 @@ internal partial class Stonework
     // Lighter tones lean towards the sun and darker ones towards the night.
     static int Tone(int v,int d)
     {
-        int Up(int shift,double k)=>Math.Clamp((v>>shift&255)+(int)(d*k),0,255)<<shift;
-        if(d>0)return Up(16,1.05)|Up(8,.95)|Up(0,.8);
+        // Thousands of stones share a few steps, so each step is worked out once for every byte.
+        var step=d is >=-256 and <256?tones[d+256]??=Steps(d):Steps(d);
+        return step[v>>16&255]<<16|step[256+(v>>8&255)]<<8|step[512+(v&255)];
+    }
+    static readonly byte[][] tones=new byte[512][];
+    static byte[] Steps(int d)
+    {
+        var all=new byte[768];
         double keep=Math.Max(.08,1+d/112.0);
-        int Down(int shift,int night)=>(int)((v>>shift&255)*keep+night*(1-keep))<<shift;
-        return Down(16,0x12)|Down(8,0x12)|Down(0,0x24);
+        for(int k=0;k<3;k++)for(int i=0;i<256;i++)
+            all[k*256+i]=(byte)(d>0?Math.Clamp(i+(int)(d*(k==0?1.05:k==1?.95:.8)),0,255):(int)(i*keep+(k==2?0x24:0x12)*(1-keep)));
+        return all;
     }
     // Broad flat patches, from 0 to 1, for wear and damp.
-    static double Cloud(int x,int y,int size)
+    double Cloud(int x,int y,int size)
     {
         static double At(int a,int b)
         {
@@ -40,17 +47,18 @@ internal partial class Stonework
         int u=x/size,v=y/size;
         double s=x%size/(double)size,t=y%size/(double)size;
         s=s*s*(3-2*s);t=t*t*(3-2*t);
-        return (At(u,v)*(1-s)+At(u+1,v)*s)*(1-t)+(At(u,v+1)*(1-s)+At(u+1,v+1)*s)*t;
+        // Neighbours lie in the same patch. Two patches are kept, because some floors ask for two sizes in turn.
+        int k=size&1^size>>1&1;
+        ref var near=ref (k==0?ref even:ref odd);
+        if(near.U!=u || near.V!=v)near=(u,v,At(u,v),At(u+1,v),At(u,v+1),At(u+1,v+1));
+        return (near.A*(1-s)+near.B*s)*(1-t)+(near.C*(1-s)+near.D*s)*t;
     }
-    static int Patch(int x,int y,int size,int step)=>((int)(Cloud(x,y,size)*4.99)-2)*step;
+    (int U,int V,double A,double B,double C,double D) even=(-1,0,0,0,0,0),odd=(-1,0,0,0,0,0);
+    int Patch(int x,int y,int size,int step)=>((int)(Cloud(x,y,size)*4.99)-2)*step;
 
-    void Rect(int x,int y,int w,int h,int color)=>c.FillRect(new(x,y,w,h),Hue(color));
-    void Clear(int x,int y,int w,int h)=>c.FillRect(new(x,y,w,h),new Color(0,0,0,0));
-    void Tint(int x,int y,int w,int h,int color,double amount)
-    {
-        var hue=Hue(color);
-        for(int j=y;j<y+h;j++)for(int i=x;i<x+w;i++)c.Tint(i,j,hue,(float)amount);
-    }
+    void Rect(int x,int y,int w,int h,int color)=>c.FillRect(x,y,w,h,Canvas.Dye(color));
+    void Clear(int x,int y,int w,int h)=>c.FillRect(x,y,w,h,0);
+    void Tint(int x,int y,int w,int h,int color,double amount)=>c.Veil(x,y,w,h,Canvas.Dye(color),(int)(Math.Clamp((float)amount,0,1)*256));
     void Shade(int x,int y,int w,int h,double amount)=>Tint(x,y,w,h,0x12142b,amount);
     void Line(int x,int y,int u,int v,int color,int w=1)
     {
