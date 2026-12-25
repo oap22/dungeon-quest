@@ -14,6 +14,7 @@ Dungeon Quest is a solo, top-down action RPG with a handcrafted campaign and a c
 | Implement the story and optional adventures (spoilers) | [Campaign spec](docs/specs/2026-12-21-campaign-loop.md) · [Implementation handoff](docs/handoffs/campaign.md) |
 | Build the first minigame | [Engineering handoff](docs/handoffs/build.md) · [Playground spec](docs/specs/playground.md) |
 | Review the traveller | [Traveller animations and Godot instructions](docs/art/traveller/README.md) |
+| Train an agent that plays the traveller | [Player agent](docs/handoffs/hero-agent.md) |
 | Develop the look of the game | [Art handoff](docs/handoffs/art.md) · [Art direction and enemy coverage](docs/specs/art-direction.md) |
 | Understand the full campaign, systems and research rules | [Design decisions, including spoilers](docs/specs/2026-12-20-dungeon-quest.md) |
 | Work in the repo | [Rules for agents](AGENTS.md) |

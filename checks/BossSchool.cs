@@ -56,7 +56,7 @@ static class BossSchool
         for(int n=0;n<fights;n++){
             player.Potions=real?1:int.MaxValue;
             var v=pupil.Door(late);
-            if(memory!=null){v.Progress.Grudges[pupil.Plan.Name]=memory;v.Progress.Habits=habits;v.Progress.Recalled=recalled;v.Progress.Deaths=n;v.MeetAgain();v.Hero.ChangeHealth(9);}
+            if(memory!=null){v.Progress.Grudges[pupil.Plan.Name]=memory;v.Progress.Habits=habits;v.Progress.Recalled=recalled;v.Progress.Deaths=n;v.MeetAgain();v.Hero.ChangeHealth(v.Hero.MaxHearts);}
             var fight=v.Boss;
             // Nobody here talks to a boss who waits for a word.
             if(v.Challenge?.Peaceful==true)v.Challenge.Begin();
