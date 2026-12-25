@@ -28,6 +28,7 @@ internal sealed partial class ThirdLandscape
         int size=Vector<float>.Count;
         var tones=new int[W];
         var to=canvas.Pixels;
+        Span<float> last=stackalloc float[size];
         for(int y=0;y<H;y++){
             int row=y*W,ahead=Math.Min(y+3,H-1)*W+4;
             for(int x=0;x<W;x+=size){
@@ -38,7 +39,6 @@ internal sealed partial class ThirdLandscape
                 Vector<float> next;
                 if(at+4+size<=W)next=new(fold,ahead+at);
                 else{
-                    Span<float> last=stackalloc float[size];
                     for(int n=0;n<size;n++)last[n]=fold[ahead-4+Math.Min(at+n+4,W-1)];
                     next=new(last);
                 }

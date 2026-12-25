@@ -292,6 +292,7 @@ public partial class Room
         int a=(int)(t*11)%fogWide,b=fogWide-1-(int)(t*7)%fogWide,lanes=Vector<float>.Count;
         uint[] to=frame.Pixels;
         Vector<float> F(float v)=>new(v);
+        Span<float> two=stackalloc float[lanes];
         Vector<uint> ink0=new(fogInks[0]),ink1=new(fogInks[1]),ink2=new(fogInks[2]),ink3=new(fogInks[3]);
         for(int y=View.Top;y<View.Bottom;y++){
             float wall=Math.Clamp((bank-y)/46f+.5f,0,1);
@@ -299,7 +300,6 @@ public partial class Room
             int row1=(y+View.Height)%fogHigh*fogRow+(View.Left+a+View.Width)%fogWide,row2=(y*2+View.Height+37)%fogHigh*fogRow+(View.Left+b+View.Width)%fogWide;
             bool open=clear!=null && clear(y,fogOpen);
             // The pattern repeats every two pixels, and a group holds an even number of them.
-            Span<float> two=stackalloc float[lanes];
             for(int i=0;i<lanes;i++)two[i]=((i&1)*2+(y&1)*3&3)*.055f;
             var grain=new Vector<float>(two);
             int row=(y-View.Top)*View.Width;

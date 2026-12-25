@@ -359,7 +359,7 @@ public partial class Room
     // The deepest room of the works. The furnaces burn, and there is nobody who feeds them.
     static void SunForge(Brush b)
     {
-        const int L=Arena.Left,T=Arena.Top,R=Arena.Right,Foot=76;
+        const int L=Arena.Left,R=Arena.Right,Foot=76;
         var random=new Random(9);
         string[] brick={"1a1119","2a1920","3f242a","5a3432","7a4a3c"};
         for(int y=-45;y<Foot;y++)for(int x=L;x<R;x++){
