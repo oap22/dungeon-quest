@@ -19,6 +19,8 @@ internal sealed class TombTrial(Visit visit):Trial(visit),IBossFight
     /// <summary>He reads for this long. The dead one comes out when the name has been read.</summary>
     internal const float ReadSeconds=3.4f,RiseAt=1.7f;
     internal const float StuckSeconds=2.7f,LateStuckSeconds=2.2f,BowSeconds=3.7f;
+    /// <summary>After a second blow the traveller has this long at the door, whatever the way to it was.</summary>
+    internal const float StrikeSeconds=1.1f;
     /// <summary>He hides in a door for this long before his shadow comes out of another one.</summary>
     internal const float HideSeconds=.35f;
     /// <summary>The long swing cuts a band around him, half this wide on each side.</summary>
@@ -539,7 +541,10 @@ internal sealed class TombTrial(Visit visit):Trial(visit),IBossFight
     void Stick(Mark one)
     {
         Bare(TombDoors.Feet[one.In]+TombDoors.Out(one.In)*(one.In<4?10:14));
-        Begin(Turn.Stuck,(Part==3?LateStuckSeconds:StuckSeconds)*(Late?.93f:1));
+        float open=(Part==3?LateStuckSeconds:StuckSeconds)*(Late?.93f:1);
+        // Who got away twice may be on the other side of the tomb. The arm sticks for as long as the walk takes, and then for a few blows.
+        if(one.Second)open=Math.Max(open,Vector2.Distance(World.Hero.Feet,flesh.Enemy)/StreetRun.Speed+StrikeSeconds);
+        Begin(Turn.Stuck,open);
     }
     /// <summary>The second blow. The arm stays in its door, and another door lights up on the side where the traveller went, with a warning as long as the first.</summary>
     void Return(Mark first)
