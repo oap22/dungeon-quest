@@ -54,9 +54,9 @@ static class HeroChecks
     /// <summary>The same seed and presses give the same numbers on one core and on many.</summary>
     static void Repeats()
     {
-        ulong Trace(int seed,int cores)
+        ulong Trace(int seed,int cores,string only=null)
         {
-            var batch=Batch(28,seed,null,HeroSight.Weapons,cores,20,true);
+            var batch=Batch(28,seed,only==null?null:new[]{only},HeroSight.Weapons,cores,20,true);
             var dice=new Random(5);
             ulong sum=14695981039346656037;
             void Mix(ReadOnlySpan<float> numbers){foreach(float x in numbers){if(!float.IsFinite(x) || Math.Abs(x)>4)throw new Exception("Hero check: a number out of bounds: "+x);sum=(sum^BitConverter.SingleToUInt32Bits(x))*1099511628211;}}
@@ -66,6 +66,8 @@ static class HeroChecks
         ulong one=Trace(1,1);
         Require(one==Trace(1,1) && one==Trace(1,0),"the same seed gives the same fights");
         Require(one!=Trace(2,1),"another seed gives other fights");
+        // Presses that hit the small ones of Mudbell, so that they leave coins and hearts.
+        for(int seed=1;seed<7;seed++)Require(Trace(seed,0,"Mudbell")==Trace(seed,0,"Mudbell"),"the same seed gives the same coins and hearts");
     }
     /// <summary>Over a whole fight the rewards add up to the result and the worth of the start.</summary>
     static void Pays()

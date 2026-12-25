@@ -60,14 +60,14 @@ public sealed partial class Visit
     static readonly Fitting[] bare=Array.Empty<Fitting>();
     readonly HashSet<Fitting> burnt=new();
     /// <summary>What never changes about a hall. Every step on its floor asks for it.</summary>
-    internal readonly record struct HallFacts(Hall Hall,float Built,bool Thorns,Vector2? Hoard,Fitting[] Fittings);
-    HallFacts facts;
-    ref readonly HallFacts Facts(Hall hall)
+    internal sealed record HallFacts(Hall Hall,float Built,bool Thorns,Vector2? Hoard,Fitting[] Fittings)
     {
-        if(!ReferenceEquals(facts.Hall,hall))
-            facts=new(hall,Built(hall.Object),hall.Object=="Thorns",hoards.TryGetValue(Progress.Area,out var at)?at:null,Layouts.GetValueOrDefault(Progress.Area));
-        return ref facts;
+        /// <summary>Nothing ever stands here except the plinth of a find.</summary>
+        internal bool Plain {get;}=Built<=0 && !Thorns && Hoard==null && Fittings==null;
     }
+    HallFacts facts;
+    HallFacts Facts(Hall hall)=>ReferenceEquals(facts?.Hall,hall)?facts:
+        facts=new(hall,Built(hall.Object),hall.Object=="Thorns",hoards.TryGetValue(Progress.Area,out var at)?at:null,Layouts.GetValueOrDefault(Progress.Area));
     /// <summary>What stands in this hall now.</summary>
     internal IEnumerable<Fitting> Fittings
     {
@@ -110,7 +110,7 @@ public sealed partial class Visit
     void Stand()
     {
         if(Chamber is not {} hall){standingNow.Clear();standingIn=null;return;}
-        ref readonly var known=ref Facts(hall);
+        var known=Facts(hall);
         bool thorns=known.Thorns && !Has("Thorns");
         bool plinth=!thorns && (Furnished || Available);
         bool cut=known.Fittings!=null && Has("Thorns");
@@ -126,7 +126,7 @@ public sealed partial class Visit
     void Stand(List<Solid> solids,bool later)
     {
         if(Chamber is not {} hall)return;
-        ref readonly var known=ref Facts(hall);
+        var known=Facts(hall);
         if(Brambles)solids.Add(new(new(Arena.Left,145),34,37));
         else if(Furnished || Available || later && hall.Object is not ("" or "Thorns"))
             solids.Add(new(new(240,126),Math.Max(23,known.Built),12));
@@ -148,7 +148,10 @@ public sealed partial class Visit
         p=FloorPoint(p);
         // A plinth can rise where the hero stands after a fight. Let them walk out.
         // This is asked for many points in every frame, so it uses one list again and again.
-        if(!floorHeld)Stand();
+        if(!floorHeld){
+            if(Chamber is not {} hall || Facts(hall).Plain && (hall.Object=="" || !Calm || !Available))return p;
+            Stand();
+        }
         if(standingNow.Count==0)return p;
         var feet=Hero.Feet;
         if(feet!=clearFor){

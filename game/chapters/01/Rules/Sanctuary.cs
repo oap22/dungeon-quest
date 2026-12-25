@@ -55,6 +55,7 @@ internal sealed class Sanctuary:IBossFight
             return gone;
         }
     }
+    bool AllBroken{get{foreach(var arm in arms)if(arm.Life>0)return false;return true;}}
     internal bool Vulnerable=>Phase is Move.Stuck or Move.Caught or Move.Buried or Move.Hold;
     /// <summary>0 is shut, 1 is open by a crack, 2 is open by one finger.</summary>
     internal float Door {get;private set;}
@@ -345,7 +346,7 @@ internal sealed class Sanctuary:IBossFight
         }
         Place();
         Swings(hero,gear);
-        if(Array.TrueForAll(arms,a=>a.Life<=0)){Clear();Begin(Move.Bow,BowSeconds);return;}
+        if(AllBroken){Clear();Begin(Move.Bow,BowSeconds);return;}
         // Poison can break a hand at any moment, so look at the life and not at the blow.
         if(Phase is not (Move.Break or Move.Crack or Move.Settle or Move.Hold) && arms[Fighter].Life<=0){
             Clear();
@@ -355,11 +356,6 @@ internal sealed class Sanctuary:IBossFight
             return;
         }
         if(Wounded)Time=Math.Min(Time,.25f);
-        void Hurt(Vector2 from)
-        {
-            var toward=from-hero.Feet;
-            room.ResolveHit(hero,gear,toward.LengthSquared()<1?-Vector2.UnitY:Vector2.Normalize(toward),Encounter.AttackKind.Melee,1);
-        }
         switch(Phase){
             case Move.Wait or Move.Rest:
                 Withdraw(dt);
@@ -376,7 +372,7 @@ internal sealed class Sanctuary:IBossFight
                 bool warning=reach.Now is LongReach.Stage.Lie or LongReach.Stage.Line;
                 palm=warning?Glide(palm,reach.From,dt*320):reach.Palm;
                 height=warning?Math.Max(reach.Open?6:0,height-dt*50):0;
-                if(hit)Hurt(reach.From);
+                if(hit)Hurt(hero,gear,reach.From);
                 if(reach.Now!=LongReach.Stage.Landed)break;
                 // He learns from the first part on, but uses it only when the door is open.
                 if(reach.Stepped is float step && Math.Abs(step)>10){
@@ -387,7 +383,7 @@ internal sealed class Sanctuary:IBossFight
                 Begin(Move.Stuck,Opening);
                 break;
             case Move.Sweep:
-                Sweep(hero,dt,Hurt);
+                Sweep(hero,gear,dt);
                 break;
             case Move.Pull:
                 var shade=Shadow.Value;
@@ -395,7 +391,7 @@ internal sealed class Sanctuary:IBossFight
                 Shadow=shade with{Progress=1-Time/Warning};
                 if(Time>0)break;
                 bool under=shade.Covers(hero.Feet);
-                if(under)Hurt(Pillars[post]);
+                if(under)Hurt(hero,gear,Pillars[post]);
                 Learned(under);
                 Fallen[post]=true;Struck=post;CrashTime=CrashSeconds;Shadow=null;
                 palm=Pillars[post];height=0;
@@ -419,7 +415,12 @@ internal sealed class Sanctuary:IBossFight
     /// <summary>One full wound in one opening. Then the hand tears itself free.</summary>
     bool Wounded=>Phase is Move.Stuck or Move.Caught or Move.Buried && arms[Fighter].Life<=torn-1;
     void Clear(){Dust=null;Shadow=null;reach=null;turn=cover=side=null;}
-    void Sweep(StreetRun hero,float dt,Action<Vector2> hurt)
+    void Hurt(StreetRun hero,Inventory gear,Vector2 from)
+    {
+        var toward=from-hero.Feet;
+        room.ResolveHit(hero,gear,toward.LengthSquared()<1?-Vector2.UnitY:Vector2.Normalize(toward),Encounter.AttackKind.Melee,1);
+    }
+    void Sweep(StreetRun hero,Inventory gear,float dt)
     {
         var swath=Dust.Value;
         int stop=Stop(way);
@@ -433,7 +434,7 @@ internal sealed class Sanctuary:IBossFight
         palm=new(palm.X+way*SweepSpeed*dt,y);height=0;
         float end=SweepEnd(way);
         if((end-palm.X)*way<=0)palm=new(end,y);
-        if(!swung && Math.Abs(hero.Feet.X-palm.X)<Wide){swung=true;hurt(new(palm.X-way*30,hero.Feet.Y));}
+        if(!swung && Math.Abs(hero.Feet.X-palm.X)<Wide){swung=true;Hurt(hero,gear,new(palm.X-way*30,hero.Feet.Y));}
         if(palm.X!=end)return;
         Dust=null;
         Learned(swung);
@@ -470,7 +471,8 @@ internal sealed class Sanctuary:IBossFight
             room.Landed(arm,hero,weapon,away,true);
             return;
         }
-        if(Glance>0 || Array.Exists(arms,a=>a.HitThisSwing))return;
+        if(Glance>0)return;
+        foreach(var arm in arms)if(arm.HitThisSwing)return;
         // Everything else turns the blade.
         var side=Flank(hero.Feet);
         bool hand=!Vulnerable && height<12 && Phase is Move.Reach or Move.Sweep && Reaches(palm,PalmRadius);

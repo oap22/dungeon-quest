@@ -119,8 +119,7 @@ public sealed partial class Encounter
     const float ThornSpeed = 230, ThornDamage = .75f;
     internal void Throw(StreetRun hero)
     {
-        float angle = hero.Facing * MathF.PI / 4;
-        var way = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+        var way = StreetRun.Way(hero.Facing);
         Thorns.Add(new() { At = hero.Feet + way * 16, Way = way, Damage = ThornDamage * (1 + .15f * hero.Upgrade) });
     }
     void FlyThorns(float dt)
@@ -164,8 +163,7 @@ public sealed partial class Encounter
     void ResolveSignature(StreetRun hero, Inventory gear)
     {
         if (!hero.ConsumeSpecial(out string weapon, out int facing)) return;
-        float angle = facing * MathF.PI / 4;
-        var direction = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+        var direction = StreetRun.Way(facing);
         float radius = weapon switch { "crescent" => 62, "thornlash" => 90, "winter" => 57, "maul"=>56, _ => 45 };
         float cosine = weapon switch { "rapier" => .92f, "trident" => .98f, "sting" => .65f, "winter"=>.24f, _ => .12f };
         float charge=hero.SpecialCharge;

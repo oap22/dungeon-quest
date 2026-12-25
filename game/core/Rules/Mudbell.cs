@@ -20,7 +20,9 @@ internal sealed class BellToad
     internal int Moves {get;private set;}
     internal readonly List<Danger> Blows=new();
     internal Foe Body=>battle.Foes[0];
-    internal IEnumerable<Foe> Small=>battle.Foes.Skip(1);
+    internal ReadOnlySpan<Foe> Small=>battle.Foes.AsSpan(1);
+    static readonly string[] echoes={"echo1","echo2"};
+    readonly List<Danger> standing=new();
     /// <summary>Where a jump began and where it ends, or the far end of the tongue.</summary>
     internal Vector2 From {get;private set;}
     internal Vector2 Goal {get;private set;}
@@ -82,14 +84,15 @@ internal sealed class BellToad
         float step=battle.Pace(Body,dt);
         T+=step;
         // A small one in the ice repeats nothing.
-        for(int i=1;i<battle.Foes.Length;i++)if(battle.Foes[i].Frozen>0)Blows.RemoveAll(b=>!b.Landed && b.Kind=="echo"+i);
+        for(int i=1;i<battle.Foes.Length;i++)if(battle.Foes[i].Frozen>0)Hush(echoes[i-1]);
         // The one rule of this fight: strike the bell before it rings.
         if(wounded && Full){
             Blows.RemoveAll(b=>!b.Landed);
             Enter(Do.Choke,2.3f);
             return;
         }
-        foreach(var blow in Blows.ToArray()){
+        standing.Clear();standing.AddRange(Blows);
+        foreach(var blow in standing){
             if(blow.Landed)continue;
             blow.Left-=step;
             if(blow.Left>0)continue;
@@ -104,7 +107,7 @@ internal sealed class BellToad
         Hop(step);
         bool over=T>=Lasts;
         switch(State){
-            case Do.Rest:if(over && !battle.Unseen && Blows.All(b=>b.Landed))Decide(hero);break;
+            case Do.Rest:if(over && !battle.Unseen && !Blows.Exists(b=>!b.Landed))Decide(hero);break;
             case Do.Swell:if(over){Repeat("ring");Enter(Do.Ring,.9f);}break;
             case Do.Ring:if(over)Rest(1.1f);break;
             case Do.Crouch:if(over){
@@ -160,8 +163,15 @@ internal sealed class BellToad
         foreach(var foe in Small){
             i++;
             if(foe.Life<=0 || foe.Frozen>0)continue;
-            Mark(new(){At=Hops[i-1].T>0?Hops[i-1].To:foe.Enemy,Size=kind=="ring"?EchoSize:EchoSize-8,Warn=.65f+i*.32f,Damage=.5f,Kind="echo"+i});
+            Mark(new(){At=Hops[i-1].T>0?Hops[i-1].To:foe.Enemy,Size=kind=="ring"?EchoSize:EchoSize-8,Warn=.65f+i*.32f,Damage=.5f,Kind=echoes[i-1]});
         }
+    }
+    void Hush(string echo)=>Blows.RemoveAll(b=>!b.Landed && b.Kind==echo);
+    /// <summary>This small one has marked ground that it did not hit yet.</summary>
+    bool Echoes(string echo)
+    {
+        foreach(var b in Blows)if(b.Kind==echo && !b.Landed)return true;
+        return false;
     }
     void Hop(float dt)
     {
@@ -177,8 +187,7 @@ internal sealed class BellToad
                 continue;
             }
             // They keep to its sides, and they never attack by themselves.
-            string mine="echo"+(i+1);
-            if(Blows.Any(b=>b.Kind==mine && !b.Landed) || foe.Flash>0 || State is not (Do.Rest or Do.Gape))continue;
+            if(Echoes(echoes[i]) || foe.Flash>0 || State is not (Do.Rest or Do.Gape))continue;
             var home=Encounter.Inside((State==Do.Air?Goal:Body.Enemy)+new Vector2(i==0?-88:88,i==0?22:14));
             if(home.X<44 || home.X>436)home=Encounter.Inside(Body.Enemy+new Vector2(i==0?-30:30,62));
             var gap=home-foe.Enemy;

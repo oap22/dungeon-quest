@@ -28,7 +28,7 @@ public sealed partial class Visit
     internal Site Temple
     {
         get {
-            if(!ReferenceEquals(templeArea,Progress.Area) || temple==null){temple=chambers[Progress.Area].Site;templeArea=Progress.Area;}
+            if(!ReferenceEquals(templeArea,Progress.Area) || temple is null){temple=chambers[Progress.Area].Site;templeArea=Progress.Area;}
             return temple;
         }
     }
@@ -74,7 +74,7 @@ public sealed partial class Visit
     }
     readonly (string Door,string Item,string Key)[] asked=new (string,string,string)[6];
     uint askedNext;
-    internal bool Available=>!Challenge.Sealed && Chamber.Object!="" && (Calm || Brambles) && !Has(Chamber.Object);
+    internal bool Available=>Chamber.Object!="" && (Calm || Brambles) && !Challenge.Sealed && !Has(Chamber.Object);
     /// <summary>Nobody in this hall wants to fight.</summary>
     internal bool Calm=>Hero.Fight.Cleared || Challenge.Yields;
     internal sealed partial class Journey
