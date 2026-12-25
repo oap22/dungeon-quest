@@ -36,7 +36,9 @@ static partial class Bestiary
         const string skin="0f1830 1c2c50 2f4676 5478aa a0c4e0",fog="6f8088 95a5a8 b8c5c4 d6dfdb f2f6f2";
         float s=p.Step*2,lean=-9*p.Wind+13*p.Hit,hx=20+lean,hy=-29-5*p.Wind+9*p.Hit+p.Breath*2,jaw=1.5f+4*p.Wind+6*p.Hit;
         int Back(float u,float v)=>v<-.45f?2:v>.5f?-1:0;
-        c.Ball(-20,-4,15,6,fog,0,Far);c.Ball(14,-4,16,6,fog,0,Far);
+        // One low bank of fog behind it and one in front. Neither has an edge inside.
+        float roll=p.Frame<8?p.Frame*3:0;
+        c.Tube(fog,(t,v)=>v>-.2f?-2:-1,-36,-5,3,-24,-7-s*.3f,5,-8,-6,4,12,-7+s*.3f,5.4f,32,-4,2.6f);
         c.Tube(skin,Back,-40,-6,2,-33,-14-s,4,-22,-20-s,6,-10,-15,6.6f,-2,-5,6.4f);
         c.Plate("3a5478 5478aa 7ea4cc a8cbe4 d6ecf6",2,-34,-17-s,-24,-32-s,-17,-25-s,-13,-20);
         c.Tube(skin,Back,-1,-3,6.4f,5,-9,6.6f,9+lean*.4f,-19-3*p.Wind,6.2f,hx-5,hy+1,5.6f);
@@ -49,7 +51,14 @@ static partial class Bestiary
         c.Ball(hx+4,hy-2,2.8f,2.8f,"5a3a1c 9a6a28 d8a040 ffd46a fff2b8");c.Dot(hx+4,hy-4,1,4,"120b14");
         if(p.Wind>0)c.Dot(hx+3,hy-3,1,1,"fffbe0");
         for(int i=0;i<3;i++)c.Line(hx-6-i*3,hy-1+i*3,hx-5-i*3,hy+3+i*3,"0f1830");
-        for(int i=0;i<5;i++)c.Ball(-32+i*15+s*(i%2*2-1),-2.5f-i%2,10,4.2f,fog,0,i%2==0?null:Far);
+        c.Soft=true;
+        c.Tube(fog,(t,v)=>v>.35f?-1:v<-.55f?1:0,-40,-1.4f,2.6f,-27,-3.4f-s*.3f,5,-13,-2,3.6f,3,-3.8f+s*.3f,5.6f,19,-2,3.8f,30,-2.6f-s*.2f,4.4f,40,-1.2f,2.4f);
+        c.Soft=false;
+        // Thin strands drift along it.
+        for(int i=0;i<4;i++){
+            float x=(i*24+roll)%96-46,lift=-6-i%2*2-MathF.Sin(x*.12f);if(MathF.Abs(x)>30)continue;
+            c.Dot(x,lift,6,1,"d6dfdb");c.Dot(x+3,lift-1,5,1,"f2f6f2");c.Dot(x-3,-1,7,1,"b8c5c4");
+        }
     }
     // She sings to the deep, not to you.
     static void Siren(Clay c,Pose p)

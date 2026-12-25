@@ -29,7 +29,7 @@ static partial class Bestiary
         const string fur="222b48 3a4768 5d6d92 8c9cba c4d0e2",nose="5a3038 8a5558 b98680 dfb7a8 f8dccc";
         float push=-6*p.Wind+10*p.Hit,y=-15+p.Breath-3*p.Hit,s=p.Step*2;
         // Snow piles up behind it.
-        for(int i=0;i<4;i++)c.Ball(-36+i*9,-3-i,9,4+i,Snow,0,i%2==0?Far:null);
+        c.Tube(Snow,(t,v)=>v>.25f?-1:0,-42,-2,2.4f,-33,-4,4.4f,-25,-5,5.4f,-14,-8,8);
         void Claw(int d)
         {
             float x=12+push+d*3,h=-9-8*p.Wind-(d>0?3:0)+s*d*.5f;
@@ -44,8 +44,36 @@ static partial class Bestiary
         for(int i=0;i<7;i++){float a=-1.6f+i*.53f;c.Tube("5a1a28 8f2f3c c4545a ea8a84 ffc4b8",27+push,y+4,1.4f,27+push+MathF.Cos(a)*(5+p.Lift+3*p.Hit),y+4+MathF.Sin(a)*(5-p.Lift+3*p.Hit),1);}
         c.Ball(27+push,y+4,2.2f,2.2f,"5a1a28 8f2f3c c4545a ea8a84 ffc4b8");
         Claw(-1);
-        for(int i=0;i<5;i++)c.Ball(-26+i*11+push*.3f,-1.6f-i%2,8,3.4f,Snow,0,i%2==0?null:Far);
+        float bank=push*.3f;
+        c.Soft=true;
+        c.Tube(Snow,(t,v)=>v>.4f?-1:v<-.6f?1:0,-34+bank,-1,2.4f,-22+bank,-3.2f,4.8f,-9+bank,-2,3.6f,6+bank,-3.4f,5,17+bank,-1.8f,3.4f,25+bank,-1,2);
+        c.Soft=false;
+        // Crumbs roll down the bank while it digs.
+        for(int i=0;i<6;i++){
+            float t=((p.Frame<8?p.Frame/8f:0)+i*.37f)%1,x=-28+i*10+bank+t*3;
+            c.Dot(x,-9+i%2*2+t*t*10,i%3==0?2:1,i%3==0?2:1,t<.6f?"ffffff":"c6dcea");c.Dot(x+(i%3==0?2:1),-8+i%2*2+t*t*10,1,1,"6e8aae");
+        }
         if(p.Hit>0)for(int i=0;i<12;i++)c.Dot(14+push+i*11%26,-4-i*7%20,2,2,i%2==0?"ffffff":"c6dcea");
+    }
+    /// <summary>The rank of a strike after the block has left the hands.</summary>
+    internal const int Threw=9;
+    /// <summary>The block in the air. Three frames are a quarter turn, and then it looks the same again. The middle is 14 above the foot.</summary>
+    static void ThrownIce(Clay c,Pose p)
+    {
+        float turn=(p.Frame%3)*MathF.PI/6;
+        System.Numerics.Vector2 Corner(int i){float a=turn+i*MathF.PI/2-MathF.PI*.75f;return new(-2+MathF.Cos(a)*13,-11+MathF.Sin(a)*13);}
+        const float deepX=6,deepY=-6;
+        for(int i=0;i<4;i++){
+            var a=Corner(i);var b=Corner(i+1);var out1=new System.Numerics.Vector2(b.Y-a.Y,a.X-b.X);
+            if(out1.X*deepX+out1.Y*deepY<=4)continue;
+            c.Plate(Ice,out1.X*-.6f+out1.Y*-.8f>4?4:1,a.X,a.Y,b.X,b.Y,b.X+deepX,b.Y+deepY,a.X+deepX,a.Y+deepY);
+        }
+        var f0=Corner(0);var f1=Corner(1);var f2=Corner(2);var f3=Corner(3);
+        c.Plate(Ice,3,f0.X,f0.Y,f1.X,f1.Y,f2.X,f2.Y,f3.X,f3.Y);
+        float u=MathF.Cos(turn),v=MathF.Sin(turn);
+        void Mark(float ax,float ay,float bx,float by,string ink)=>c.Line(-2+ax*u-ay*v,-11+ax*v+ay*u,-2+bx*u-by*v,-11+bx*v+by*u,ink);
+        Mark(-5,-4,-1,4,"5aa1c8");Mark(1,-6,6,-1,"ecfeff");
+        Mark(-3,4,1,1,"2c5c86");Mark(1,1,5,3,"2c5c86");Mark(-3,5,1,2,"3a7098");Mark(1,2,5,4,"3a7098");
     }
     // It carries ice back to close the holes, because it is afraid of what is below.
     static void Mender(Clay c,Pose p)
@@ -57,11 +85,15 @@ static partial class Bestiary
             c.Tube(hide,d>0?Far:null,d*8,y+16,8.5f,foot,-7,7);
             c.Ball(foot+2,-4,9,4.6f,hide,0,d>0?Far:null);
         }
-        float bx=lean+(p.Hit>0?34:p.Wind>0?10:24),by=p.Hit>0?-20:p.Wind>0?y-26-10*p.Wind:y+2;
+        bool threw=p.Rank==Threw && p.Hit>0;
+        float bx=lean+(threw?30:p.Hit>0?34:p.Wind>0?10:24),by=threw?y+2-6*p.Hit:p.Hit>0?-20:p.Wind>0?y-26-10*p.Wind:y+2;
         void Arm(int d)
         {
             float sx=lean+d*17,sy=y-8,hx=bx+(d>0?5:-9),hy=by+(p.Wind>0?9:2+d*-4);
+            if(threw){hx=bx+d*4;hy=by+d*5;}
             c.Tube(hide,d>0?Far:null,sx,sy,7.6f,(sx+hx)/2+(p.Wind>0?d*7:0),(sy+hy)/2+(p.Wind>0?-2:6),6.4f,hx,hy,5.4f);
+            // The hands are still open from the throw.
+            if(threw)for(int i=-1;i<=2;i++)c.Tube(hide,d>0?Far:null,hx+3,hy+i*1.6f-1,2.1f,hx+9-Math.Abs(i),hy+i*3.4f-1,1.5f);
         }
         Arm(1);
         c.Ball(lean*.6f,y,20,20.5f,hide,.1f,(u,v)=>v>.5f?-1:(u*2+v*3+20)%1<.12f?-1:0);
@@ -77,14 +109,16 @@ static partial class Bestiary
         c.Ball(hx2+2.5f,hy2+2,2.6f,2.2f,hide);
         c.Line(hx2-2,hy2+8,hx2+3,hy2+7,"22333c");c.Line(hx2+3,hy2+7,hx2+9,hy2+8,"22333c");
         for(int d=0;d<2;d++)c.Spike(Bone,hx2-1.5f+d*9,hy2+8,-1.57f,5,2.6f);
-        // The block, with something dark frozen in it.
-        c.Plate(Ice,3,bx-11,by-9,bx+8,by-11,bx+8,by+7,bx-11,by+9);
-        c.Plate(Ice,4,bx-11,by-9,bx-6,by-15,bx+13,by-17,bx+8,by-11);
-        c.Plate(Ice,1,bx+8,by-11,bx+13,by-17,bx+13,by+1,bx+8,by+7);
-        c.Line(bx-7,by-5,bx-3,by+3,"5aa1c8");c.Line(bx-1,by-7,bx+4,by-2,"ecfeff");
-        c.Tube("2c5c86 3a7098 4a86ac 5a98bc 6aa8c8",bx-4,by+4,1,bx,by-1,1.2f,bx+4,by+3,.8f);
+        if(!threw){
+            // The block, with something dark frozen in it.
+            c.Plate(Ice,3,bx-11,by-9,bx+8,by-11,bx+8,by+7,bx-11,by+9);
+            c.Plate(Ice,4,bx-11,by-9,bx-6,by-15,bx+13,by-17,bx+8,by-11);
+            c.Plate(Ice,1,bx+8,by-11,bx+13,by-17,bx+13,by+1,bx+8,by+7);
+            c.Line(bx-7,by-5,bx-3,by+3,"5aa1c8");c.Line(bx-1,by-7,bx+4,by-2,"ecfeff");
+            c.Tube("2c5c86 3a7098 4a86ac 5a98bc 6aa8c8",bx-4,by+4,1,bx,by-1,1.2f,bx+4,by+3,.8f);
+        }
         Arm(-1);
-        if(p.Hit>0)for(int i=0;i<10;i++)c.Spike(Ice,bx-8+i*3,-2,-2.2f+i*.17f,5+i%3*3,2.6f,3);
+        if(p.Hit>0 && !threw)for(int i=0;i<10;i++)c.Spike(Ice,bx-8+i*3,-2,-2.2f+i*.17f,5+i%3*3,2.6f,3);
     }
     // The town says: it's only the light.
     static void OnlyTheLight(Clay c,Pose p)

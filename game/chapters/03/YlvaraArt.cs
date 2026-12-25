@@ -63,6 +63,12 @@ public partial class Room
             }
         });
     }
+    // The edge of the ice at one place around her: how far it stands up, and how far it comes down in front.
+    static (int Rise,int Sink) WaterLip(int x)
+    {
+        float bump=MathF.Sin(x*.21f+1)+.7f*MathF.Sin(x*.47f+2),front=1-x*x/2209f;
+        return (Math.Clamp((int)MathF.Round(.9f+bump*.8f),0,2),Math.Clamp((int)MathF.Round(.7f+front*1.7f+MathF.Sin(x*.27f+4)*.8f+(Speck((x+60)/5,90)-.5f)),1,4));
+    }
     // Half of her width on the way down: a dress, a waist, a chest, and then all of it once more.
     static float Figure(float s)
     {
@@ -198,8 +204,28 @@ public partial class Room
             Stroke((int)root.X,(int)root.Y,(int)tip.X,(int)tip.Y,2,"5aabe4");Stroke((int)root.X,(int)root.Y,(int)tip.X,(int)tip.Y,1,"f0fdff");
             if(i%2==0){var m=(root+tip)*.5f;Stroke((int)m.X,(int)m.Y,(int)(m.X+MathF.Sign(i+.1f)*7),(int)m.Y+5,1,"d8f6ff");}
         }
-        // Where she meets the ice there is one hard white line.
-        for(int x=-46;x<=46;x++)frame.Tint((int)(o.X+x),(int)o.Y,Canvas.Ink("ffffff"),power*(1-MathF.Abs(x)/52f));
+    }
+    /// <summary>Where she meets the ice, it has closed around her. It is thicker in some places and broken in others.</summary>
+    void WaterEdge(WinterShape her,float power)
+    {
+        if(power<=0)return;
+        var o=her.Stand;float t=clock;
+        for(int x=-47;x<=47;x++){
+            int far=Math.Abs(x),u=(int)o.X+x;
+            var (rise,sink)=WaterLip(x);
+            int top=(int)o.Y+1-rise,low=(int)o.Y+sink;
+            if(far>40 && Speck(x>>1,92)<.5f)continue;
+            float fade=power*(far>43?.5f:.95f);
+            for(int y=top;y<=low;y++)frame.Tint(u,y,Canvas.Ink(y==top?"e6f8ff":y==low?"5aabe4":y==low-1?"8cc6ea":"b8e0f6"),fade);
+            // Below the edge the ice bends what is behind it, so she is darker there.
+            if(far<34){frame.Tint(u,low+1,Canvas.Ink("0f3868"),power*.8f);if(Speck(x>>2,91)<.6f)frame.Tint(u,low+2,Canvas.Ink("1c5798"),power*.7f);}
+        }
+        // Broken lights move along it, each at its own slow speed.
+        for(int i=0;i<4;i++){
+            int from=(int)(-33+i*19+7*MathF.Sin(t*(.5f+i*.13f)+i*2.1f)),length=5+i*3%5;
+            for(int k=0;k<length;k++)frame.Tint((int)o.X+from+k,(int)o.Y+1-WaterLip(from+k).Rise,Canvas.Ink("ffffff"),power);
+            for(int k=0;k<length-3;k++)frame.Tint((int)o.X+from+k+3,(int)o.Y+7+i%2*2,Canvas.Ink("d8f6ff"),power*.6f);
+        }
     }
     /// <summary>What can be seen of her above the ice.</summary>
     /// <param name="snow">1 in the storm. 0 when it has all fallen off.</param>
