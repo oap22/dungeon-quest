@@ -22,6 +22,14 @@ static class HeldArt
         "axe" => (-13, 22), "hammer" => (-13, 23), "maul" => (-13, 23), "crescent" => (-13, 24), "trident" => (-11, 27),
         "winter" => (-10, 26), "rapier" => (-4, 25), "needle" => (-8, 32), "sting" => (-4, 16), "thornlash" => (-5, 5), _ => (-5, 23)
     };
+    /// <summary>No part of the weapon is wider than this. Between From and To the limit is Wide, elsewhere Slim.</summary>
+    /// <remarks>Most points around a weapon are empty, and this finds them without asking for a colour. Keep it in step with ItemIcons.Weapon.</remarks>
+    public static (float From, float To, float Wide, float Slim) Girth(string id) => id switch
+    {
+        "sword" => (1.9f, 4.5f, 5.2f, 2.8f), "maul" => (12.8f, 99, 7.6f, 2), "crescent" => (5.3f, 99, 9.2f, 2), "trident" => (13.3f, 99, 7.3f, 2), "winter" => (2.4f, 99, 5.8f, 2),
+        "rapier" => (-2.6f, 8, 5, 2), "needle" => (-6.6f, -.8f, 5.2f, 2.1f), "saber" => (2.4f, 99, 5, 2), "fang" => (2.4f, 99, 5.1f, 2),
+        "dawnbringer" or "briar" => (2.8f, 7.2f, 6.8f, 3.5f), "sting" => (2.4f, 99, 4.7f, 2), "thornlash" => (0, 0, 0, 1.5f), _ => (0, 0, 0, 11)
+    };
     /// <summary>These weapons cut with one side, so they roll in the hand to lead with it.</summary>
     public static bool Edged(string id) => id is "axe" or "saber" or "fang" or "sting";
 

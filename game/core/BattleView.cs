@@ -95,12 +95,15 @@ public partial class Room
 
     static Image Struck(Image sheet)
     {
-        var copy=new Canvas(sheet);
-        var size=sheet.GetSize();
-        var white=new Color("fff3c8");
-        for(int y=0;y<size.Y;y++)for(int x=0;x<size.X;x++)
-            if(copy.GetPixel(x,y).A>0)copy.Tint(x,y,white,.66f);
-        return copy.Image;
+        var from=Canvas.Read(sheet);
+        var copy=new uint[from.Pixels.Length];
+        uint white=Canvas.Bits("fff3c8");
+        int weight=Canvas.Weight(.66f);
+        for(int i=0;i<copy.Length;i++){
+            uint p=from.Pixels[i];
+            copy[i]=p>>24!=0?Canvas.Mix(p,white,weight):p;
+        }
+        return Canvas.Finish(new(copy,from.Width,from.Height));
     }
     /// <summary>Green thorns from the Briar Blade, with a trail of leaves.</summary>
     void ThornFlight(int x,int y)
@@ -134,9 +137,11 @@ public partial class Room
         Dust(u,v,t,0);
         // The ground cracks outward across the width that the blow covers.
         float half=MathF.Acos(blade.ArcCosine),r=reach*(.75f+.3f*t);
+        uint ink=Canvas.Bits(weapon=="maul"?"ffb04a":"fff3c8");
+        int weight=Canvas.Weight(.8f*(1-t));
         for(float a=-half;a<=half;a+=.02f){
             if(((int)(a*18)&3)==0)continue;
-            frame.Tint(x+(int)(MathF.Cos(head+a)*r),y+(int)(MathF.Sin(head+a)*r*.6f),Canvas.Ink(weapon=="maul"?"ffb04a":"fff3c8"),.8f*(1-t));
+            frame.Tint(x+(int)(MathF.Cos(head+a)*r),y+(int)(MathF.Sin(head+a)*r*.6f),ink,weight);
         }
     }
     void DrawShot(Bolt shot,int ox=0,int oy=0)

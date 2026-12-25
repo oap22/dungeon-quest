@@ -201,7 +201,7 @@ public partial class Room : SatchelScreen
         stage=(x,y);
         WakeWeapon();
         // Pose also puts on the clothes that Raise wears.
-        var figure=outfit.Pose(visit.Hero,visit.Gear,idle,jog,clock);
+        var figure=outfit.Stance(visit.Hero,visit.Gear,idle,jog,clock);
         // A traveller who stands still holds the find up in both hands. A step or a swing ends the pose.
         if(visit.Rewards.Find(gift=>gift.Raised) is {} find && !visit.Hero.Moving && visit.Hero.SwingTime<=0 && !visit.Hero.Braced(visit.Gear))
             figure=outfit.Raise(idle,(int)(clock*12)%48,Math.Clamp(find.Age*4,0,1));
@@ -223,6 +223,15 @@ public partial class Room : SatchelScreen
             frame.Contact(x,y,9,3,.5f);
         }
         frame.BlendRect(sheet,cell,at);
+    }
+    // The traveller, from the picture that Outfit composed.
+    void Figure(Outfit.Look look,int x,int y)
+    {
+        var at=new Vector2I(x-Outfit.Width/2,y-Outfit.Foot)+look.At;
+        // The light of a swing casts no shadow.
+        frame.Cast(look.Sheet,look.Crop,at,Outfit.Foot-look.At.Y,Outfit.Foot,solid:250);
+        frame.Contact(x,y,9,3,.5f);
+        frame.BlendRect(look.Sheet,look.Crop,at);
     }
     void Stamp(string key,int x=0,int y=0,Rect2I? crop=null)
     {

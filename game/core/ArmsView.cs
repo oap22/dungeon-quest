@@ -23,11 +23,13 @@ public partial class Room
     /// <summary>Part of an oval on the ground, drawn as light.</summary>
     void Arc(int x,int y,float radius,float middle,float half,string color,float glow,int width=1,bool broken=false)
     {
-        var ink=Canvas.Ink(color);
+        uint ink=Canvas.Bits(color);
+        int weight=Canvas.Weight(glow);
         for(float a=-half;a<=half;a+=.7f/radius){
             if(broken && ((int)(a*14+40)&3)==0)continue;
+            float c=MathF.Cos(middle+a),s=MathF.Sin(middle+a);
             for(int j=0;j<width;j++)
-                frame.Tint(x+(int)(MathF.Cos(middle+a)*(radius-j)),y+(int)(MathF.Sin(middle+a)*(radius-j)*WeaponRig.Flat),ink,glow);
+                frame.Tint(x+(int)(c*(radius-j)),y+(int)(s*(radius-j)*WeaponRig.Flat),ink,weight);
         }
     }
 
@@ -91,10 +93,11 @@ public partial class Room
             int n=Math.Min(foe.Letters,Encounter.Word),left=u-n*4;
             float glow=foe.Walked?.6f+.4f*MathF.Sin(clock*9):.9f;
             v-=56;
-            for(int i=-1;i<n*8+1;i++)for(int row=-2;row<7;row++)frame.Tint(left+i,v+row,Canvas.Ink("0c1208"),.8f);
+            for(int i=-1;i<n*8+1;i++)for(int row=-2;row<7;row++)frame.Tint(left+i,v+row,Canvas.Bits("0c1208"),Canvas.Weight(.8f));
             if(foe.Walked)frame.Glow(u,v+3,26,11,Canvas.Ink("eaff9c"),.4f*glow);
+            int bright=Canvas.Weight(glow);
             for(int i=0;i<n;i++)for(int row=0;row<5;row++)for(int j=0;j<5;j++)
-                if(Letters[i][row][j]=='#')frame.Tint(left+i*8+j+1,v+row,Canvas.Ink(row<3?"fcffe0":"e0ff8a"),glow);
+                if(Letters[i][row][j]=='#')frame.Tint(left+i*8+j+1,v+row,Canvas.Bits(row<3?"fcffe0":"e0ff8a"),bright);
         }
         if(weapon=="maul" && hero.WeaponHeat>0){
             float hot=hero.WeaponHeat/5;
