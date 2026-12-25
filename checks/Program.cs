@@ -21,6 +21,7 @@ if(Environment.GetEnvironmentVariable("QUEST_END") is string path){
 }
 if(Environment.GetEnvironmentVariable("QUEST_PATHS")!=null){PathChecks.Measure();return;}
 if(float.TryParse(Environment.GetEnvironmentVariable("QUEST_HEAT"),out float heat))FoeMind.Heat=FoeMind.SharpHeat=heat/100;
+if(float.TryParse(Environment.GetEnvironmentVariable("QUEST_LEAST"),out float least))FoeMind.Least=least/100;
 if(Environment.GetEnvironmentVariable("QUEST_SHARP") is {Length:>0} sharp)FoeMind.AllSharp=sharp=="all";
 // The nets of the practice room take the place of the fixed rules, so that every check asks its questions of them too.
 if(Environment.GetEnvironmentVariable("QUEST_NETS") is {Length:>0} nets){

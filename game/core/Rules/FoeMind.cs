@@ -51,6 +51,8 @@ internal sealed class FoeMind
     internal static float Heat=.07f;
     /// <summary>The same for a foe whose plan is Sharp.</summary>
     internal static float SharpHeat=.02f;
+    /// <summary>A sharp foe still takes each allowed answer at least so often, so that nobody can count on never seeing one.</summary>
+    internal static float Least=.04f;
     /// <summary>For the training tool: every foe chooses sharply, or none does, whatever its plan says.</summary>
     internal static bool? AllSharp;
     internal sealed class Move { internal int Head,Pick,Output,Cell;internal float[] Seen;internal float Expected,At;internal Vector2 From; }
@@ -118,6 +120,12 @@ internal sealed class FoeMind
         for(int i=0;i<count;i++)if(open[from+i])best=Math.Max(best,weight[i]=guess[from+i]+(sharp?Grudge.Compared(Cell(from+i),from*2,(from+count)*2):Grudge.Shift(Cell(from+i))));
         bool wild=Curiosity>0 && Roll()<Curiosity;
         for(int i=0;i<count;i++)sum+=weight[i]=!open[from+i]?0:wild?1:MathF.Exp((weight[i]-best)/heat);
+        if(sharp && !wild){
+            int free=0;
+            for(int i=0;i<count;i++)if(open[from+i])free++;
+            for(int i=0;i<count;i++)if(open[from+i])weight[i]=weight[i]/sum*(1-free*Least)+Least;
+            sum=1;
+        }
         float roll=Roll()*sum;
         int pick=Array.FindLastIndex(weight,w=>w>0);
         for(int i=0;i<count;i++)if((roll-=weight[i])<0){pick=i;break;}
