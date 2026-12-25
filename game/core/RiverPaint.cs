@@ -5,12 +5,13 @@ using Godot;
 
 // Native pixel canvas for the static layers. Work in packed RGB until upload.
 // (left,top) is the origin, so a dungeon hall can use stage coordinates.
-internal sealed partial class RiverPaint(int width,int height,int seed,int left=0,int top=0)
+internal sealed partial class RiverPaint(int width,int height,int seed,int left=0,int top=0,int[] used=null)
 {
     // Pixels of trees, rocks and walls. They throw the shared cast shadow.
     bool[] solid;
     bool raised;
-    readonly int[] pixels=new int[width*height];
+    // A used array still holds its old picture, so the first stroke must cover all of it.
+    readonly int[] pixels=used??new int[width*height];
     readonly Random rng=new(seed);
     const int Ink=0x171725, Gold=0xfdb05a, Cream=0xffedac;
     int Next(int n)=>rng.Next(n);

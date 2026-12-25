@@ -55,15 +55,20 @@ public partial class Room
         return new(visit.Progress.Area,open,hidden,visit.Has(hall.Object),visit.Has("West brazier"),visit.Has("East brazier"),
             visit.Hero.Fight.Cleared,visit.Progress.Blessed,visit.Furnished,visit.Challenge is SecretTrial,visit.BurnedAway);
     }
+    // The painters of the halls hand on one array, because fresh memory costs more than the strokes in it.
+    static int[] spare;
     static (Canvas,Canvas) BakeHall(HallFacts facts)
     {
         var look=new HallLook(facts);
         var hall=look.Chamber;
-        var paint=new RiverPaint(View.Width,View.Height,107+hall.X*37+hall.Y*179,-View.Left,-View.Top).Shell(look);
+        // Shell covers the whole window first.
+        var work=System.Threading.Interlocked.Exchange(ref spare,null)??new int[View.Width*View.Height];
+        var paint=new RiverPaint(View.Width,View.Height,107+hall.X*37+hall.Y*179,-View.Left,-View.Top,work).Shell(look);
         if(facts.Secret)paint.Secret(look);
         PaintHall(paint,look);
-        Canvas shell=new(),lit=new();
+        Canvas shell=Canvas.Raw(),lit=Canvas.Raw();
         paint.Finish(shell);
+        spare=work;
         lit.Blit(shell);lit.Blend(Shaft(look.Temple.Door));
         return (shell,lit);
     }
@@ -129,7 +134,11 @@ public partial class Room
     void DrawHall()
     {
         var hall=visit.Chamber;
-        (hallShell,hallLit)=Veiled(hallBaked??=new(2,BakeHall),HallNow(),(hallShell??Night(),hallLit??Night()));
+        var now=HallNow();
+        hallBaked??=new(2,BakeHall);
+        // Nobody painted this hall ahead. Its other layers start on other threads, next to this one.
+        if(!hallBaked.Shows(now)){ThirdAhead(now.Area);FourthAhead(now.Area);}
+        (hallShell,hallLit)=Veiled(hallBaked,now,(hallShell??Night(),hallLit??Night()));
         frame.Blit(hallLit);
         Motes();
         DrawSpoils();

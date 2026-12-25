@@ -67,7 +67,7 @@ internal sealed partial class ThirdHall:ThirdForm
     readonly string trim,glint,edge;
     const int Left=Arena.Left,Right=Arena.Right,Top=Arena.Top,Bottom=Arena.Bottom;
 
-    internal ThirdHall(Visit.Hall room,bool sea,bool sand,bool open):base(new Canvas())
+    internal ThirdHall(Visit.Hall room,bool sea,bool sand,bool open):base(Canvas.Raw())
     {
         this.room=room;this.sea=sea;this.sand=sand;this.open=open;
         random=new Random(73*room.X+311*room.Y);
