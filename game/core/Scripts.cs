@@ -42,7 +42,6 @@ public partial class Room
     public override void _ExitTree()
     {
         art.Close();
-        WarmUp.Close();
         // After a failed check, keep the pictures that were made before it.
         try{Canvas.Files.Finish();}catch(Exception ex){GD.PrintErr(ex);}
     }

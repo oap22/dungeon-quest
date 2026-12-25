@@ -79,15 +79,16 @@ static class Warmth
     {
         later(()=>RuntimeHelpers.RunClassConstructor(typeof(Outfit).TypeHandle));
         later(()=>{
-            foreach(var type in typeof(Room).Assembly.GetTypes().OrderBy(Turn))
-                if(!type.ContainsGenericParameters && !type.IsSubclassOf(typeof(Delegate)))
-                    foreach(var part in type.GetMethods(all).Concat<MethodBase>(type.GetConstructors(all)).Where(Cold).Chunk(32))
-                        later(()=>{foreach(var method in part)RuntimeHelpers.PrepareMethod(method.MethodHandle);});
+            var types=typeof(Room).Assembly.GetTypes().Where(type=>!type.ContainsGenericParameters && !type.IsSubclassOf(typeof(Delegate))).OrderBy(Turn).ToArray();
+            // Code that is tuned from the start comes out better after its class is ready, so it goes last.
+            foreach(bool tuned in new[]{false,true})foreach(var type in types)
+                foreach(var part in type.GetMethods(all).Concat<MethodBase>(type.GetConstructors(all)).Where(method=>Whole(method) && Tuned(method)==tuned).Chunk(32))
+                    later(()=>{foreach(var method in part)RuntimeHelpers.PrepareMethod(method.MethodHandle);});
         });
     }
     const BindingFlags all=BindingFlags.Instance|BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly;
-    // Code that is tuned from the start is tuned better after its class is ready, so it waits for its first call.
-    static bool Cold(MethodBase method)=>!method.IsAbstract && !method.ContainsGenericParameters && (method.MethodImplementationFlags&MethodImplAttributes.AggressiveOptimization)==0;
+    static bool Whole(MethodBase method)=>!method.IsAbstract && !method.ContainsGenericParameters;
+    static bool Tuned(MethodBase method)=>(method.MethodImplementationFlags&MethodImplAttributes.AggressiveOptimization)!=0;
     static int Turn(Type type)
     {
         while(type.DeclaringType!=null)type=type.DeclaringType;
