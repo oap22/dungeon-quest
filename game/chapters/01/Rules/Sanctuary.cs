@@ -34,7 +34,10 @@ internal sealed class Sanctuary:IBossFight
     /// <summary>The line of a reach. Open fingers scrape the false one.</summary>
     internal readonly record struct Scratch(Vector2 From,Vector2 To,float HalfWidth,bool Open,float Progress);
     /// <summary>The sweep: all floor between X0 and X1, from the wall to the front.</summary>
-    internal readonly record struct Swath(float X0,float X1,int Way,float Progress);
+    internal readonly record struct Swath(float X0,float X1,int Way,float Progress)
+    {
+        internal bool Covers(Vector2 p,float more=0)=>(p.X-X0)*Way>-more && (X1-p.X)*Way>-more;
+    }
     /// <summary>The shadow of a pillar that is about to fall.</summary>
     internal readonly record struct Shade(Vector2 Center,float Radius,float Progress)
     {
@@ -44,8 +47,8 @@ internal sealed class Sanctuary:IBossFight
     internal Scratch? Line=>Phase==Move.Reach && reach!=null?new(reach.From,reach.To,LongReach.HalfWidth,reach.Open,reach.Progress):null;
     internal Swath? Dust {get;private set;}
     internal Shade? Shadow {get;private set;}
-    /// <summary>The shadow of a hand that leaves the door to cover the hand that is stuck.</summary>
-    internal Shade? Ward {get;private set;}
+    /// <summary>The floor that a hand from the door wipes, to cover the hand that is stuck.</summary>
+    internal Swath? Ward {get;private set;}
     /// <summary>For checks: how often a hand left the door.</summary>
     internal int Wards {get;private set;}
     // What the net answered for this opening, or -1. After a covered opening the next one stays bare.
@@ -55,6 +58,7 @@ internal sealed class Sanctuary:IBossFight
     object wardWarning=new();
     float wardTime,wardBack;
     Vector2 wardAt;
+    bool wiped;
     const float WardBack=.7f;
 
     public int Part=>Broken>=4?3:Broken>=2?2:1;
@@ -98,11 +102,11 @@ internal sealed class Sanctuary:IBossFight
         var arm=arms[i];
         if(arm.Life<=0)return new(i,Body+new Vector2(Side(i)*(i<4?62:80),26),0,Grip.Broken,0,arm.Flash);
         if(i==1-Fighter%2 && (Ward!=null || wardBack>0) && Phase!=Move.Hold){
-            // The free hand of the other side. It rises from the door, hangs high over its shadow, and falls at the very end.
+            // The free hand of the other side. It rises from the door, comes down where the wipe begins, and then follows the floor.
             var door=Body+new Vector2(Side(i)*30,8);
             if(Ward is {} w){
-                float there=Math.Min(1,w.Progress*3),fall=Math.Clamp((w.Progress-.8f)/.2f,0,1);
-                return new(i,Vector2.Lerp(door,wardAt,there),20+there*36-fall*fall*50,Grip.Flat,w.Progress,arm.Flash,-Side(i));
+                float there=Math.Min(1,w.Progress*2.5f),fall=Math.Clamp((w.Progress-.4f)/.35f,0,1);
+                return new(i,Vector2.Lerp(door,wardAt,there),wardTime>0?(20+there*24)*(1-fall*fall):0,Grip.Flat,w.Progress,arm.Flash,w.Way);
             }
             float back=1-Math.Min(1,wardBack/WardBack*1.6f);
             return new(i,Vector2.Lerp(wardAt,door,back),6+MathF.Sin(back*MathF.PI*.8f)*30,back<.4f?Grip.Flat:Grip.Closed,0,arm.Flash,-Side(i));
@@ -155,7 +159,7 @@ internal sealed class Sanctuary:IBossFight
     /// <summary>His small net. It chooses only while the door is open, among moves that are all fair. It knows one thing about the traveller: the side they step to.
     /// Turn: a plain reach, a false one, a sweep or a pillar. Cover: the second line of a false reach goes to the feet, or a step to the usual side.
     /// Side: the sweep goes to the usual side, or to the other one.
-    /// Ward: a hand leaves the door and covers the stuck one when the traveller comes near, when they strike, or when they strike and a step to their usual side.</summary>
+    /// Ward: a hand leaves the door and wipes the floor around the stuck one: when the traveller comes near, or when they strike. Then it comes from their usual side, or it goes to it.</summary>
     internal static readonly MindPlan Plan=new("Aldren","aldren",8,("Turn",4),("Cover",2),("Side",2),("Ward",3)){Knows=new[]{Habit.DodgeSide}};
     internal const int HeadTurn=0,HeadCover=1,HeadSide=2,HeadWard=3;
     static readonly string[] names={"Reach","False Reach","Sweep","Pillar Pull","Covering Hand"};
@@ -197,7 +201,10 @@ internal sealed class Sanctuary:IBossFight
             float from=Time>0?d.X0:palm.X-way*Wide;
             yield return new(warning,p=>(p.X-from)*way>-2 && (d.X1-p.X)*way>-2,Time+Math.Max(0,(traveller.Feet.X-palm.X)*way-Wide)/SweepSpeed);
         }
-        if(Ward is {} w)yield return new(wardWarning,p=>new Vector2(p.X-w.Center.X,(p.Y-w.Center.Y)/Shade.Flat).Length()<w.Radius+2,wardTime);
+        if(Ward is {} w && !wiped){
+            float from=wardTime>0?w.X0:wardAt.X-w.Way*Wide;
+            yield return new(wardWarning,p=>(p.X-from)*w.Way>-2 && (w.X1-p.X)*w.Way>-2,wardTime+Math.Max(0,(traveller.Feet.X-wardAt.X)*w.Way-Wide)/SweepSpeed);
+        }
         if(Shadow is {} s)yield return new(warning,p=>new Vector2(p.X-s.Center.X,(p.Y-s.Center.Y)/Shade.Flat).Length()<s.Radius+2,Time);
     }
 
@@ -437,19 +444,32 @@ internal sealed class Sanctuary:IBossFight
     }
     /// <summary>For checks: off, and he fights as he did before he had this move.</summary>
     internal static bool Covering=true;
-    const float WardNear=52,WardRadius=36;
+    /// <summary>The wipe goes this far to each side, and passes between the two rows of pillars.</summary>
+    const float WardNear=52,WardHalf=50,WardY=150;
+    /// <summary>The wipe keeps to the floor of the room. One edge is never farther than WardFar, with floor behind it and no pillar before it, so there is always time to walk out.</summary>
+    const float West=26,East=454,WardFar=64;
+    bool Leaves(float middle,Vector2 feet)=>new[]{-1,1}.Any(way=>{
+        float edge=middle+way*WardHalf;
+        return edge is >West+16 and <East-16 && (edge-feet.X)*way<WardFar
+            && !Enumerable.Range(0,4).Any(i=>!Fallen[i] && Math.Abs(Pillars[i].Y-feet.Y)<24 && (Pillars[i].X-feet.X)*way>0 && (Pillars[i].X-edge)*way<24);
+    });
     /// <summary>The covering hand. It answers the traveller: it comes only for someone who comes to strike.
     /// When it misses them it drives the stuck hand deeper, and that hand stays open for one more full opening.</summary>
     void Guard(StreetRun hero,float dt,Action<Vector2> hurt)
     {
-        if(Ward is {} shade){
-            wardTime=Math.Max(0,wardTime-dt);
+        if(Ward is {} floor){
             Time=Math.Max(Time,Opening);
-            Ward=shade with{Progress=1-wardTime/Warning};
-            if(wardTime>0)return;
-            bool under=shade.Covers(hero.Feet);
-            if(under)hurt(palm);
-            if(ward!=null)Mind.Result(ward,under?1:0);
+            if(wardTime>0){
+                wardTime=Math.Max(0,wardTime-dt);
+                Ward=floor with{Progress=1-wardTime/Warning};
+                return;
+            }
+            float end=floor.X1-floor.Way*Wide,since=wardAt.X;
+            wardAt.X+=floor.Way*SweepSpeed*dt;
+            if((end-wardAt.X)*floor.Way<=0)wardAt.X=end;
+            if(!wiped && (hero.Feet.X-since)*floor.Way>-Wide && (hero.Feet.X-wardAt.X)*floor.Way<Wide){wiped=true;hurt(new(wardAt.X-floor.Way*30,hero.Feet.Y));}
+            if(wardAt.X!=end)return;
+            if(ward!=null)Mind.Result(ward,wiped?1:0);
             ward=null;Ward=null;
             wardBack=WardBack;
             // The door jumps while one hand is missing.
@@ -458,13 +478,15 @@ internal sealed class Sanctuary:IBossFight
             return;
         }
         if(warden<0)return;
-        var toward=hero.Feet-palm;
-        float far=toward.Length();
-        if(far>WardNear || warden>0 && hero.SwingTime<=0)return;
-        // The shadow lies over the hand and over the place from where it is struck. It does not move any more.
-        var center=palm+(far<1?default:toward/far*Math.Min(far,22))+(warden==2?new Vector2(Math.Sign(Habitual)*20,0):default);
-        wardAt=center;wardTime=Warning;wardWarning=new();
-        Ward=new(center,WardRadius,0);
+        if(Vector2.Distance(hero.Feet,palm)>WardNear || warden>0 && hero.SwingTime<=0)return;
+        int usual=MathF.Abs(Habitual)>.1f?Math.Sign(Habitual):Side(Fighter),to=warden==2?usual:-usual;
+        // The wipe goes over the stuck hand and the place from where it is struck.
+        float middle=(palm.X+hero.Feet.X)/2;
+        if(!Leaves(middle,hero.Feet))middle=hero.Feet.X;
+        // No way out from here, so he waits for a better moment.
+        if(!Leaves(middle,hero.Feet))return;
+        Ward=new(Math.Clamp(middle-to*WardHalf,West,East),Math.Clamp(middle+to*WardHalf,West,East),to,0);
+        wardAt=new(Ward.Value.X0+to*Wide,WardY);wardTime=Warning;wardWarning=new();wiped=false;
         warden=-1;bare=true;Wards++;
         foreach(var arm in arms)room.Used(arm,names[Cover]);
         Seen?.Invoke("covering hand");

@@ -16,7 +16,7 @@ public partial class Room
         if(s.Line is {} line)AldrenScratch(line.From,line.To,line.HalfWidth,line.Open,line.Progress);
         if(s.Dust is {} dust)AldrenSwath(dust.X0,dust.X1,dust.Way,dust.Progress);
         if(s.Shadow is {} shade)AldrenShadow(shade.Center,shade.Radius,shade.Progress);
-        if(s.Ward is {} ward)AldrenShadow(ward.Center,ward.Radius,ward.Progress);
+        if(s.Ward is {} ward)AldrenSwath(ward.X0,ward.X1,ward.Way,ward.Progress);
         float release=s.Phase==Sanctuary.Move.Release?1-s.Time/Sanctuary.ReleaseSeconds:0;
         Aldren(Sanctuary.Body,s.Hands,s.Door,s.Knock,Math.Min(1,release/.6f));
         if(release>0)ReturnSpring((int)Sanctuary.Body.X,(int)Sanctuary.Body.Y,release);
