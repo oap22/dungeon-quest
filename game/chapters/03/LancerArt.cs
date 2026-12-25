@@ -362,6 +362,7 @@ public partial class Room
         }
         // A little of it comes in over the floor.
         for(int i=0;i<5;i++){float t=(clock*.03f+i*.21f)%1;Mist((int)(-40+t*560),Arena.Top+8+i*13%26,60,7);}
+        [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
         void Mist(int x,int y,int w,int h)
         {
             int weight=Canvas.Weight(.13f);

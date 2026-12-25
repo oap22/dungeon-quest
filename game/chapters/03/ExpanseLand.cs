@@ -255,6 +255,7 @@ public partial class Room
         if(!blank){Box(x-1,y+1,1,2,"4a2a2a");Box(x+1,y+1,1,2,"4a2a2a");Box(x+3,y+2,1,1,"4a2a2a");}
     }
     /// <summary>There is not enough left of this person to stop the light.</summary>
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void Fading(int x,int y)
     {
         int left=Math.Max(View.Left,x-20),top=Math.Max(View.Top,y-46);

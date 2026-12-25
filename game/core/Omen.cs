@@ -1,6 +1,8 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Numerics;
+using System.Runtime.CompilerServices;
 using V=System.Numerics.Vector2;
 
 /// <summary>What a warning on the ground is made of. Each foe uses its own material.</summary>
@@ -31,13 +33,15 @@ internal readonly record struct Omen
     /// <param name="half">Half the angle.</param>
     internal static Omen Arc(V at,V way,float far,float half,float near=0)=>new(){Shape=Form.Arc,At=at,Way=way,Far=far,Wide=half,Near=near,Flat=1};
 
+    /// <summary>Ground of the same size, in another place or turned another way.</summary>
+    internal bool Like(Omen other)=>(this with{At=other.At,Way=other.Way})==other;
     V Side=>new(-Way.Y,Way.X);
     bool Straight=>Shape is Form.Band or Form.Line;
     bool Open=>Shape==Form.Arc && Wide<MathF.PI;
     internal float Heading=>MathF.Atan2(Way.Y,Way.X);
     /// <summary>The angle from the middle of the blow, from -pi to pi.</summary>
     internal float Turn(V p)=>MathF.IEEERemainder(MathF.Atan2(p.Y-At.Y,p.X-At.X)-Heading,MathF.Tau);
-    /// <summary>Pixels to the edge. Above 0 the blow lands here.</summary>
+    /// <summary>Pixels to the edge. Above 0 the blow lands here. Any other number only says that it does not.</summary>
     internal float Depth(V p)
     {
         var gap=p-At;
@@ -49,6 +53,8 @@ internal readonly record struct Omen
         if(r<.5f)return Near>0?-Near:Open?0:Far*Flat;
         float edge=(Far-r)/MathF.Sqrt(x*x/(r*r)+y*y/(r*r*Flat*Flat));
         if(Near>0)edge=Math.Min(edge,r-Near);
+        // The angle costs the most, and nobody asks how far outside a place lies.
+        if(edge<=0)return edge;
         if(Open){float left=Wide-MathF.Abs(Turn(p));edge=Math.Min(edge,left>1.5f?r:r*MathF.Sin(left));}
         return edge;
     }
@@ -101,46 +107,68 @@ internal readonly record struct Omen
 }
 
 /// <summary>The numbers of one mark for each of its pixels. They stay the same while the mark stands still, so they are worked out once.</summary>
+[Ready]
 internal sealed class OmenGround
 {
     internal readonly Omen Mark;
     internal readonly int Left,Top,Wide,High;
-    /// <summary>Pixels to the edge, and how far along the blow, for each pixel.</summary>
+    /// <summary>Pixels to the edge, and how far along the blow, for each of the Size pixels. The lists can be longer than that.</summary>
     internal readonly float[] Depth,Along;
+    internal int Size=>Wide*High;
+    /// <summary>The clock when it was last drawn.</summary>
+    internal float Drawn;
     float[] turn;
+    // Work space for the two lines. Only the game's own thread studies the ground.
+    static float[] light=[];
+    static readonly List<(int,int,float)> under=new();
+    static readonly List<(V,V,float)> rim=new();
     /// <summary>The dark line under the rim.</summary>
     internal readonly (int X,int Y,float Strength)[] Dark;
     /// <summary>The rim itself, with the pixel inside it and the way walked, for the dashes.</summary>
     internal readonly (V At,V Inner,float Walked)[] Rim;
 
-    internal OmenGround(Omen mark)
+    /// <param name="spent">The ground of a mark that is gone. Its lists serve again.</param>
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    internal OmenGround(Omen mark,OmenGround spent=null)
     {
         Mark=mark;
         var (left,top,right,bottom)=mark.Box;
         Left=left;Top=top;Wide=right-left+1;High=bottom-top+1;
-        Depth=new float[Wide*High];Along=new float[Wide*High];
-        if(mark.Shape==Omen.Form.Band)
+        int size=Size;
+        if(spent!=null && spent.Depth.Length>=size){Depth=spent.Depth;Along=spent.Along;}
+        // A strip that moves can be one row higher in the next frame.
+        else{Depth=new float[size+Wide];Along=new float[size+Wide];}
+        if(mark.Shape==Omen.Form.Band){
             // A band is level, so each column has one Along and each row has one Depth.
-            for(int x=0;x<Wide;x++){
-                float along=mark.Along(Pixel(x));
-                for(int y=0;y<High;y++){Along[y*Wide+x]=along;Depth[y*Wide+x]=along is <0 or >1?-9:mark.Wide-MathF.Abs(top+y-mark.At.Y);}
+            var first=Along.AsSpan(0,Wide);
+            for(int x=0;x<Wide;x++)first[x]=mark.Along(Pixel(x));
+            // The columns between the two ends lie together.
+            int from=0,to=Wide;
+            while(from<to && first[from] is <0 or >1)from++;
+            while(to>from && first[to-1] is <0 or >1)to--;
+            for(int y=0;y<High;y++){
+                if(y>0)first.CopyTo(Along.AsSpan(y*Wide));
+                var row=Depth.AsSpan(y*Wide,Wide);
+                row[..from].Fill(-9);row[to..].Fill(-9);
+                row[from..to].Fill(mark.Wide-MathF.Abs(top+y-mark.At.Y));
             }
-        else for(int i=0;i<Depth.Length;i++){
+        }
+        else for(int i=0;i<size;i++){
             var p=Pixel(i);
             Depth[i]=mark.Depth(p);
-            if(Depth[i]>0)Along[i]=mark.Along(p);
+            Along[i]=Depth[i]>0?mark.Along(p):0;
         }
         // Every step of the edge darkens nine pixels. Here each pixel keeps the sum.
-        var light=new float[Depth.Length];
-        Array.Fill(light,1);
+        if(light.Length<size)light=new float[size];
+        Array.Fill(light,1,0,size);
         foreach(var (at,_) in mark.Edge(1))for(int v=-1;v<=1;v++)for(int u=-1;u<=1;u++){
             int x=(int)MathF.Round(at.X+u)-left,y=(int)MathF.Round(at.Y+v)-top;
             if(x>=0 && y>=0 && x<Wide && y<High)light[y*Wide+x]*=.66f;
         }
-        var under=new List<(int,int,float)>();
-        for(int i=0;i<light.Length;i++)if(light[i]<1)under.Add((left+i%Wide,top+i/Wide,1-light[i]));
+        under.Clear();
+        for(int i=0;i<size;i++)if(light[i]<1)under.Add((left+i%Wide,top+i/Wide,1-light[i]));
         Dark=under.ToArray();
-        var rim=new List<(V,V,float)>();
+        rim.Clear();
         float walked=0;
         V? last=null;
         foreach(var (at,inward) in mark.Edge(.7f)){
@@ -157,15 +185,16 @@ internal sealed class OmenGround
     {
         get{
             if(turn!=null)return turn;
-            turn=new float[Depth.Length];
+            turn=new float[Size];
             for(int i=0;i<turn.Length;i++)if(Depth[i]>0)turn[i]=Mark.Turn(Pixel(i));
             return turn;
         }
     }
     /// <summary>Is this place inside, clear of the rim?</summary>
-    internal bool Clear(V p)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal bool Clear(int x,int y)
     {
-        int x=(int)MathF.Round(p.X)-Left,y=(int)MathF.Round(p.Y)-Top;
+        x-=Left;y-=Top;
         return x>=0 && y>=0 && x<Wide && y<High && Depth[y*Wide+x]>1.5f;
     }
 }
@@ -216,36 +245,58 @@ public partial class Room
     /// <summary>The ground of a mark. The last few are kept.</summary>
     OmenGround Study(Omen mark)
     {
-        for(int i=omenGrounds.Count-1;i>=0;i--)if(omenGrounds[i].Mark==mark)return omenGrounds[i];
-        if(omenGrounds.Count>=24)omenGrounds.RemoveAt(0);
-        var one=new OmenGround(mark);
-        omenGrounds.Add(one);
-        return one;
+        // A mark that follows somebody is new in every frame. It takes the lists of the nearest mark of that size that is gone.
+        int spent=-1;
+        for(int i=omenGrounds.Count-1;i>=0;i--){
+            var one=omenGrounds[i];
+            if(one.Mark==mark){one.Drawn=clock;return one;}
+            if(one.Drawn!=clock && one.Mark.Like(mark) && (spent<0 || V.DistanceSquared(one.Mark.At,mark.At)<V.DistanceSquared(omenGrounds[spent].Mark.At,mark.At)))spent=i;
+        }
+        if(spent<0 && omenGrounds.Count>=24)spent=0;
+        var fresh=new OmenGround(mark,spent<0 || omenGrounds[spent].Drawn==clock?null:omenGrounds[spent]){Drawn=clock};
+        if(spent>=0)omenGrounds.RemoveAt(spent);
+        omenGrounds.Add(fresh);
+        return fresh;
     }
     void OmenDot(V p,Color ink,float strength)=>Ink(p,ink,strength);
-    void OmenDot(V p,string ink,float strength=1)=>Ink(p,Canvas.Ink(ink),strength);
+    void OmenDot(V p,string ink,float strength=1)=>OmenDot(p,Canvas.Bits(ink),Canvas.Weight(strength));
+    void OmenDot(V p,uint ink,int weight)=>frame.Tint((int)MathF.Round(p.X)-cx,(int)MathF.Round(p.Y)-cy,ink,weight);
     /// <summary>A dot of the material. It stays inside the rim.</summary>
-    void OmenIn(OmenGround on,V p,string ink,float strength=1)
+    void OmenIn(OmenGround on,V p,string ink,float strength=1)=>OmenIn(on,p,Canvas.Bits(ink),Canvas.Weight(strength));
+    /// <summary>The same with a finished colour, for long loops.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    void OmenIn(OmenGround on,V p,uint ink,int weight)
     {
-        if(on.Clear(p))Ink(p,Canvas.Ink(ink),strength);
+        int x=(int)MathF.Round(p.X),y=(int)MathF.Round(p.Y);
+        if(on.Clear(x,y))frame.Tint(x-cx,y-cy,ink,weight);
     }
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void OmenStroke(OmenGround on,V from,V to,string ink,float strength=1)
     {
+        uint paint=Canvas.Bits(ink);
+        int weight=Canvas.Weight(strength);
         float far=V.Distance(from,to);
-        for(float i=0;i<=far;i+=.8f)OmenIn(on,V.Lerp(from,to,far<.1f?0:i/far),ink,strength);
+        for(float i=0;i<=far;i+=.8f)OmenIn(on,V.Lerp(from,to,far<.1f?0:i/far),paint,weight);
     }
     /// <summary>Darken the ground where the blow has already come, so the rim and the material stand out on every floor.</summary>
-    /// <param name="grown">0 to 1 for a pixel of the ground: below ready it is filled.</param>
-    void OmenShade(OmenGround on,string ink,float weak,float strong,float ready,Func<int,float> grown)
+    /// <param name="grown">0 to 1 for each pixel of the ground: below ready it is filled.</param>
+    /// <param name="side">1 or -1 if grown is an angle: then the ground fills from one side of the arc to the other.</param>
+    /// <param name="back">Fill from the end to the start.</param>
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    void OmenShade(OmenGround on,string ink,float weak,float strong,float ready,float[] grown,int side=0,bool back=false)
     {
-        var tone=Canvas.Ink(ink);
-        int left=Math.Max(on.Left,cx+View.Left),right=Math.Min(on.Left+on.Wide-1,cx+View.Right);
-        for(int y=Math.Max(on.Top,cy+View.Top);y<=Math.Min(on.Top+on.High-1,cy+View.Bottom);y++)for(int x=left;x<=right;x++){
-            int i=(y-on.Top)*on.Wide+x-on.Left;
-            if(on.Depth[i]<=0)continue;
-            // A dithered front, in the pixel style of the rest.
-            float front=(ready-grown(i))*14+((x&1)*2+(y&1)*3&3)*.25f;
-            frame.Tint(x-cx,y-cy,tone,front>1?strong:front>.5f?(weak+strong)/2:weak);
+        int left=Math.Max(on.Left,cx+View.Left),right=Math.Min(on.Left+on.Wide,cx+View.Left+View.Width);
+        if(left>=right)return;
+        Span<float> part=stackalloc float[right-left];
+        uint tone=Canvas.Bits(ink);
+        int low=Canvas.Weight(weak),middle=Canvas.Weight((weak+strong)/2),high=Canvas.Weight(strong);
+        for(int y=Math.Max(on.Top,cy+View.Top);y<Math.Min(on.Top+on.High,cy+View.Top+View.Height);y++){
+            int from=(y-on.Top)*on.Wide+left-on.Left;
+            var way=grown.AsSpan(from,part.Length);
+            if(side!=0)for(int i=0;i<part.Length;i++)part[i]=(way[i]*side/on.Mark.Wide+1)/2;
+            else if(back)for(int i=0;i<part.Length;i++)part[i]=1-way[i];
+            else way.CopyTo(part);
+            frame.Shade(left-cx,y-cy,(left&1,y),on.Depth.AsSpan(from,part.Length),part,ready,tone,low,middle,high);
         }
     }
     /// <summary>A steady random number from 0 to 1.</summary>
@@ -254,5 +305,39 @@ public partial class Room
         uint h=(uint)a*374761393u+(uint)b*668265263u;
         h=(h^h>>13)*1274126177u;
         return ((h^h>>16)&0xffff)/65535f;
+    }
+}
+
+public sealed partial class Canvas
+{
+    /// <summary>One row of the ground of a blow: every pixel with some depth moves towards the tone, more where the blow has come.</summary>
+    /// <param name="odd">Is the first column odd, and which row is it. The front has a pattern of four pixels.</param>
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    internal void Shade(int x,int y,(int X,int Y) odd,ReadOnlySpan<float> depth,ReadOnlySpan<float> grown,float ready,uint tone,int low,int middle,int high)
+    {
+        var row=pixels.AsSpan((y+top)*Width+x+left,depth.Length);
+        Span<float> steps=stackalloc float[Vector<float>.Count];
+        for(int k=0;k<steps.Length;k++)steps[k]=Dither(k);
+        var dots=new Vector<float>(steps);
+        Vector<uint> rb=new(tone&0xff00ff),g=new(tone&0xff00),wide=new(0xff00ff),even=new(0xff00),whole=new(256);
+        int i=0;
+        for(;i<=row.Length-Vector<uint>.Count;i+=Vector<uint>.Count){
+            var inside=Vector.GreaterThan(new Vector<float>(depth[i..]),Vector<float>.Zero);
+            if(Vector.EqualsAll(inside,Vector<int>.Zero))continue;
+            // A dithered front, in the pixel style of the rest.
+            var front=(new Vector<float>(ready)-new Vector<float>(grown[i..]))*14f+dots;
+            var weight=Vector.ConditionalSelect(Vector.GreaterThan(front,Vector<float>.One),new Vector<int>(high),
+                Vector.ConditionalSelect(Vector.GreaterThan(front,new Vector<float>(.5f)),new Vector<int>(middle),new Vector<int>(low)));
+            var w=Vector.AsVectorUInt32(weight&inside);
+            var a=new Vector<uint>(row[i..]);
+            var v=whole-w;
+            (((a&wide)*v+rb*w>>>8&wide)|((a&even)*v+g*w>>>8&even)|a&new Vector<uint>(0xff000000)).CopyTo(row[i..]);
+        }
+        for(;i<row.Length;i++){
+            if(!(depth[i]>0))continue;
+            float front=(ready-grown[i])*14+Dither(i);
+            row[i]=Mix(row[i],tone,front>1?high:front>.5f?middle:low);
+        }
+        float Dither(int k)=>((k+odd.X&1)*2+(odd.Y&1)*3&3)*.25f;
     }
 }

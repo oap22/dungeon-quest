@@ -42,7 +42,9 @@ public sealed partial class Visit
         NextPlace();
     }
     static readonly int[] shapeWay={1,0,3,2,4,0,2,1,3,4};
-    void NextPlace()=>ShapePlace=shapeWay[shapeMoves++%shapeWay.Length];
+    /// <summary>Where it will lie next.</summary>
+    internal int NextShape=>shapeWay[shapeMoves%shapeWay.Length];
+    void NextPlace(){ShapePlace=NextShape;shapeMoves++;}
     void StartShape()
     {
         ShapeMarks.Clear();lakeTime=0;shapeMoved=false;
