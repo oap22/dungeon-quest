@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Threading.Tasks;
 using System.Numerics;
 using V=System.Numerics.Vector2;
 
@@ -142,12 +143,12 @@ public partial class Room
         }
         // Fog in slow layers. Far away stand things that could be masts, and could be legs.
         string[] fog={"0b1820","122831","1b3b44","2a5358","437472","6c9a90","a2c6b4"};
-        for(int y=View.Top;y<T;y++)for(int x=30;x<450;x++){
+        Parallel.For(View.Top,T,y=>{for(int x=30;x<450;x++){
             if(!Gap(x,y))continue;
             float h=(y+45)/56f,n=MathF.Sin(x*.021f+MathF.Sin(y*.11f)*1.5f)+MathF.Sin(x*.043f-y*.09f+2)*.6f;
             float light=.4f+h*3.6f+n*.55f+(((x&1)*2+(y&1)*3)&3)*.25f-.37f;
             b.Box(x,y,1,1,fog[Math.Clamp((int)light,0,6)]);
-        }
+        }});
         void Leg(float x,float w,float bend,string hex,string lit){for(int y=View.Top;y<T-3;y++){float t=(y+45)/52f,c=x+bend*MathF.Sin(t*2.4f)*12;int r=(int)(w*(1.2f-t*.7f));b.Box((int)c-r,y,2*r+1,1,hex);if((y&1)==0)b.Box((int)c-r,y,1,1,lit);}}
         Leg(78,5,.6f,"1b3b44","2a5358");Leg(101,4,-.5f,"1f444b","2a5358");Leg(392,6,-.7f,"1b3b44","2a5358");Leg(414,3,.5f,"24494f","2a5358");Leg(168,2,.4f,"2a5358","437472");
         // The ground outside: sand, and a row of sunken window lights that leads to the deep.
@@ -164,7 +165,7 @@ public partial class Room
         for(int i=0;i<34;i++){int side=random.Next(2),x=side==0?random.Next(30,92):random.Next(388,448),y=T+random.Next(-4,12),w=random.Next(3,11);b.Box(x,y+3,w+1,2,"0e1c24");b.Box(x,y,w,4,i%3==0?"3b626a":"4d7b7f");b.Box(x,y,w,1,"8ab4a6");}
         // The floor: old slabs under sand and a hand of clear water.
         string[] slab={"0f1f28","18323a","214349","2d575a","44756f","6f9c8c","a4c4a8"};
-        for(int y=T;y<Arena.Bottom;y++)for(int x=L;x<R;x++){
+        Parallel.For(T,Arena.Bottom,y=>{for(int x=L;x<R;x++){
             int row=(y-T)/17,v=(y-T)%17,off=row*67%53,u=(x+80+off)%53,tile=(x+80+off)/53;
             float n=MathF.Sin(x*.031f+MathF.Sin(y*.05f+1)*2)+MathF.Sin(y*.057f-x*.013f+MathF.Sin(x*.04f)*1.4f)*.8f;
             float d=(x-240)*(x-240)/60000f+(y-150)*(y-150)/16000f;
@@ -184,7 +185,7 @@ public partial class Room
                 float glow=MathF.Sin(y*.7f+MathF.Sin(x*.045f)*2.4f)+MathF.Sin(x*.09f+y*.2f)*.5f;int d4=((x&1)*2+(y&1)*3)&3;
                 b.Box(x,y,1,1,wet<.05f?(x+y&1)==0?"18323a":"2d575a":glow+d4*.2f>1.35f?"5f9a94":glow+d4*.25f>.5f?"2d6068":v==0||u==0?"183a44":"245058");
             }
-        }
+        }});
         // The great anchor, lying where it fell, and its chain that goes out into the fog.
         for(int i=0;i<13;i++){float t=i/12f;int x=(int)(52+t*66+MathF.Sin(t*5)*8),y=(int)(44-t*46);b.Set(x,y,26,24,c=>{if(i%2==0){c.Ball(0,-4,6,4,Bestiary.DiveLead);c.Ball(0,-4,3,1.6f,"0f1f28 0f1f28 14282e 18323a 214349");}else c.Tube(Bestiary.DiveLead,-5,-4,2,5,-4,2);},6);}
         b.Set(34,86,110,96,c=>{

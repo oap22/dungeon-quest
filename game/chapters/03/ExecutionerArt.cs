@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Threading.Tasks;
 using V=System.Numerics.Vector2;
 
 static partial class Bestiary
@@ -120,12 +121,12 @@ public partial class Room
         const int L=Arena.Left,T=Arena.Top,R=Arena.Right;
         var random=new Random(507);
         string[] stone={"24141c","3c2226","5c3630","80503c","a8704a","cc9860","ecc684"};
-        for(int y=View.Top;y<T;y++)for(int x=L;x<R;x++){
+        Parallel.For(View.Top,T,y=>{for(int x=L;x<R;x++){
             int v=y+45,d=((x&1)*2+(y&1)*3)&3;float lamp=Math.Max(0,1-MathF.Abs(x-120)/90f)+Math.Max(0,1-MathF.Abs(x-360)/90f);
             float light=1.2f+lamp*1.1f+MathF.Sin(x*.05f+y*.2f)*.15f+d*.25f-.37f;
             if(v<4)light=v==3?.4f:light+1.4f;else if(v>50)light=v==51?4.4f:v==52?.4f:2.4f+lamp;
             b.Box(x,y,1,1,stone[Math.Clamp((int)light,0,6)]);
-        }
+        }});
         // Rows of plates. Some hold a name, and in some the name has been cut away again.
         for(int row=0;row<2;row++)for(int i=0;i<12;i++){
             int x=L+10+i*41,y=-39+row*23;bool blank=(i*7+row*5)%11 is 3 or 8,fresh=i==9&&row==1;
@@ -141,7 +142,7 @@ public partial class Room
             }
         }
         // The floor: large slabs, sand in the joints, and old cuts that are full of gold.
-        for(int y=T;y<Arena.Bottom;y++)for(int x=L;x<R;x++){
+        Parallel.For(T,Arena.Bottom,y=>{for(int x=L;x<R;x++){
             int row=(y-T)/24,v=(y-T)%24,off=row*59%71,u=(x+90+off)%71,tile=(x+90+off)/71,d=((x&1)*2+(y&1)*3)&3;
             float n=MathF.Sin(x*.03f+MathF.Sin(y*.05f)*2)+MathF.Sin(y*.06f+MathF.Sin(x*.025f)*1.6f)*.8f,far=(x-240)*(x-240)/70000f+(y-140)*(y-140)/17000f;
             float light=2.2f+((row*7+tile*5)%5-2)*.13f+Math.Max(0,1-far)*.95f-(far>1?(far-1)*.7f:0)+d*.25f-.37f;
@@ -150,7 +151,7 @@ public partial class Room
             else if(v==0||u==0)light-=1.6f;else if(v==1||u==1)light+=.75f;else if((x*11+y*17)%197<2)light-=.9f;
             if(y<T+4)light-=1;
             b.Box(x,y,1,1,stone[Math.Clamp((int)light,0,6)]);
-        }
+        }});
         foreach(var (cx,cy,r,a,h) in new[]{(148f,96f,74f,.9f,.8f),(318f,120f,88f,1.9f,.7f),(250f,70f,96f,1.3f,.55f),(120f,214f,60f,-.6f,.7f),(372f,226f,64f,3.7f,.8f)})
             for(float t=-h;t<h;t+=.008f){int x=(int)(cx+MathF.Cos(a+t)*r),y=(int)(cy+MathF.Sin(a+t)*r*.8f);if(x<L+4||x>R-6||y<T+6||y>Arena.Bottom-4)continue;b.Box(x,y+1,1,1,"3c2226");b.Box(x,y,1,1,(x+y)%9==0?"fff8c4":(x+y)%3==0?"f0c858":"c08a30");}
         // Lamps, jars, and the plates that wait for a name.

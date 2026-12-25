@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 
 // Azhar's Rest. Every stone has a name in it, except where the sand has worn it smooth.
 internal sealed partial class RiverPaint
@@ -36,13 +37,13 @@ internal sealed partial class RiverPaint
             y+=h;
         }
         // The back wall is higher than any hand could reach.
-        for(int y=View.Top;y<foot;y++)for(int x=View.Left;x<View.Right;x++){
+        Parallel.For(View.Top,foot,y=>{for(int x=View.Left;x<View.Right;x++){
             int row=(y-View.Top)/13,shift=row%2*19,k=(x-View.Left+shift)%38,j=(y-View.Top)%13;
             int c=((x-View.Left+shift)/38*23+row*11)%9-4;
             if(j==0||k==0)c-=15;else if(j==1)c+=8;
             float n=Noise(x,y,17);
             Rect(x,y,1,1,Shade(wall,c+(n>.35f?6:n<-.35f?-8:0)-Math.Max(0,(y-foot+16))));
-        }
+        }});
         for(int i=0;i<34;i++){int x=View.Left+Next(View.Width-30),y=View.Top+3+Next(6)*13+Next(5);if(y<foot-12)Word(x,y,16+Next(16),Shade(wall,-26),i);}
         for(int i=0;i<TombDoors.Stones;i++){
             var p=TombDoors.Stone(i);
@@ -52,13 +53,13 @@ internal sealed partial class RiverPaint
         for(int i=0;i<6;i++){var f=TombDoors.Frame(i);TallDoor((int)f.X,(int)f.Y,15,84);}
         TallDoor(240,foot,34,91);
         // Sand has drifted into the corners, thin at its edges.
-        for(int y=foot;y<=B+4;y++)for(int x=L-1;x<=R;x++){
+        Parallel.For(foot,B+4+1,y=>{for(int x=L-1;x<=R;x++){
             float side=Math.Min(x-L,R-x),end=Math.Min((y-foot)*1.6f,(B+4-y)*1.6f),n=Noise(x,y*2,31)*22+Noise(x+90,y*3,11)*9;
             float deep=54-MathF.Sqrt(side*side+end*end)*.86f+n;
             if(deep<=0||deep<13&&((x&1)*2+(y&1)*3&3)*3.2f>deep)continue;
             float wave=MathF.Sin(y*.62f+Noise(x,y,23)*4+x*.05f);
             Rect(x,y,1,1,Shade(0xa67e4a,(wave>.6f?13:wave<-.6f?-11:0)+(deep<13?-7:0)));
-        }
+        }});
         for(int x=L-1;x<=R;x++)for(int y=foot;y<foot+13+(int)(4*Noise(x,3,13));y++)Dim(x,y,y<foot+5?.5:.27);
         // Bowls of fire stand between the doors.
         foreach(int x in new[]{66,190,290,414}){

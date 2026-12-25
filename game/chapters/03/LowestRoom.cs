@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 
 // Nerath's room, under the cathedral. The floor is broken, and something grey has pushed up through it.
 internal sealed partial class RiverPaint
@@ -12,7 +13,7 @@ internal sealed partial class RiverPaint
     {
         const int slab=0x2f4a50;
         // Wide paving in rings around the middle, as if the room had been built for this.
-        for(int y=T;y<=B+4;y++)for(int x=L-1;x<=R;x++){
+        Parallel.For(T,B+4+1,y=>{for(int x=L-1;x<=R;x++){
             float u=(x-240)/1.62f,v=y-140,far=MathF.Sqrt(u*u+v*v),turn=MathF.Atan2(v,u)/MathF.Tau+.5f;
             int ring=(int)(far/27);
             float along=turn*(8+ring*6)+ring*.37f,joint=MathF.Min(along%1,1-along%1)*far*MathF.Tau/(8+ring*6),edge=MathF.Min(far%27,27-far%27);
@@ -27,7 +28,7 @@ internal sealed partial class RiverPaint
             int near=Math.Min(Math.Min(x-L,R-x),y-T);
             if(near<30)c-=(30-near)/2;
             Rect(x,y,1,1,Shade(slab,c));
-        }
+        }});
         // Long cracks run out from the chest to the walls.
         for(int i=0;i<17;i++){
             double a=i*Math.Tau/17+.13;
@@ -47,13 +48,13 @@ internal sealed partial class RiverPaint
         }
         // The back wall is an apse of tall windows. There is only deep water-dark behind them.
         const int wall=0x24383f;
-        for(int y=View.Top;y<T;y++)for(int x=View.Left;x<View.Right;x++){
+        Parallel.For(View.Top,T,y=>{for(int x=View.Left;x<View.Right;x++){
             int row=(y-View.Top)/9,shift=row%2*13,k=(x-View.Left+shift)%26;
             int c=((x-View.Left+shift)/26*31+row*17)%9-4;
             if((y-View.Top)%9==0||k==0)c-=16;else if((y-View.Top)%9==1)c+=8;
             float n=Noise(x,y,13);
             Rect(x,y,1,1,Shade(wall,c+(n>.35f?5:n<-.35f?-7:0)-Math.Max(0,(y-T+13)*2)));
-        }
+        }});
         for(int i=0;i<11;i++){
             int x=-60+i*60,w=15,top=View.Top+4;
             if(Math.Abs(x-240)<8)w=19;
