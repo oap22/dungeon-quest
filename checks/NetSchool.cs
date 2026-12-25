@@ -60,9 +60,10 @@ static class NetSchool
     internal static (double Error,int Count) Study(Design design,float[] weights,float[] slopes,List<Step> steps,int salt,Columns columns=null)
     {
         // Each thread reads one opponent after another, and needs vectors of the same sizes for all of them.
-        var g=new Graph(weights,slopes,columns,pool??=new());
+        var g=new Graph(weights,slopes,columns,store??=new());
         var memory=design.Fresh(g);
-        var marks=slopes==null?null:new List<(Graph.Vec V,int Output,float Slope)>();
+        var marks=marked??=new();
+        marks.Clear();
         double error=0;int count=0,at=0;
         foreach(var step in steps){
             at++;
@@ -97,7 +98,8 @@ static class NetSchool
         return (error,count);
     }
 
-    [ThreadStatic] static List<Graph.Vec> pool;
+    [ThreadStatic] static Graph.Store store;
+    [ThreadStatic] static List<(Graph.Vec V,int Output,float Slope)> marked;
 
     /// <summary>Where the time of a run goes. Processor seconds count all threads, so another job on the machine changes them little.</summary>
     sealed class Ledger

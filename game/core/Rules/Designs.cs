@@ -139,22 +139,25 @@ internal sealed class Attention(int inputs,int states,int outputs,int length,int
     internal override List<Graph.Vec> Fresh(Graph g)=>new();
     internal override List<Graph.Vec> Recall(Graph g,float[] kept)=>
         kept.Length%(2*width)==0 && kept.Length<=2*length*width && Array.TrueForAll(kept,v=>Math.Abs(v)<=1)?Cut(g,kept,width):null;
-    internal override void Observe(Graph g,List<Graph.Vec> kept,float[] what)
+    internal override void Observe(Graph g,List<Graph.Vec> kept,float[] what)=>Observe(g,kept,what,0);
+    /// <param name="first">Where its part of the memory starts, in a net that is built from other nets.</param>
+    internal void Observe(Graph g,List<Graph.Vec> kept,float[] what,int first)
     {
         var x=g.Given(what);
         kept.Add(g.Tanh(g.Layer(x,width,0)));
         kept.Add(g.Tanh(g.Layer(x,width,Label)));
-        if(kept.Count>2*length)kept.RemoveRange(0,2);
+        if(kept.Count-first>2*length)kept.RemoveRange(first,2);
     }
-    internal override Graph.Vec Values(Graph g,float[] seen,List<Graph.Vec> kept)
+    internal override Graph.Vec Values(Graph g,float[] seen,List<Graph.Vec> kept)=>Values(g,seen,kept,0);
+    internal Graph.Vec Values(Graph g,float[] seen,List<Graph.Vec> kept,int first)
     {
         var now=g.Given(seen.AsSpan(0,States));
         Graph.Vec found;
-        if(kept.Count==0)found=g.Of(new float[width]);
+        if(kept.Count==first)found=g.Of(new float[width]);
         else{
-            var labels=g.Room(0,kept.Count/2);
+            var labels=g.Room(0,(kept.Count-first)/2);
             var notes=g.Room(1,labels.Length);
-            for(int k=0;k<labels.Length;k++)(labels[k],notes[k])=(kept[2*k],kept[2*k+1]);
+            for(int k=0;k<labels.Length;k++)(labels[k],notes[k])=(kept[first+2*k],kept[first+2*k+1]);
             found=g.Mix(g.Softmax(g.Fade(g.Match(g.Layer(now,width,2*Label),labels),length,2*Label+Ask)),notes);
         }
         int at=2*Label+Ask+1;
@@ -226,13 +229,10 @@ internal sealed class Council:Design
     internal override void Observe(Graph g,List<Graph.Vec> memory,float[] what)
     {
         int start=g.Start;
-        var own=memory.GetRange(0,1);
-        var past=memory.GetRange(1,memory.Count-1);
         g.Start=start+Gate+dense.Weights;
-        recurrent.Observe(g,own,what);
+        recurrent.Observe(g,memory,what);
         g.Start=start;
-        attention.Observe(g,past,what);
-        memory.Clear();memory.AddRange(own);memory.AddRange(past);
+        attention.Observe(g,memory,what,1);
     }
     /// <summary>The probability that the gate gives to each net now.</summary>
     internal Graph.Vec Shares(Graph g,float[] seen)=>g.Softmax(g.Layer(g.Given(seen),3,0));
@@ -243,9 +243,9 @@ internal sealed class Council:Design
         g.Start=start+Gate;
         var a=dense.Values(g,seen,memory);
         g.Start+=dense.Weights;
-        var b=recurrent.Values(g,seen,memory.GetRange(0,1));
+        var b=recurrent.Values(g,seen,memory);
         g.Start+=recurrent.Weights;
-        var c=attention.Values(g,seen,memory.GetRange(1,memory.Count-1));
+        var c=attention.Values(g,seen,memory,1);
         g.Start=start;
         return new[]{g.Mix(shares,new[]{a,b,c}),a,b,c};
     }
