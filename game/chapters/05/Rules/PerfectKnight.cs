@@ -44,7 +44,7 @@ internal sealed class PerfectKnight(Visit visit):Bout(visit,"")
     internal override bool Movable(Foe foe)=>false;
     internal override string Kind(Foe foe)=>"Perfect Knight";
     static readonly (Vector2,Vector2)[] glass={(new(Mirror.X,Mirror.Y-34),new(62,42))};
-    internal override System.Collections.Generic.IReadOnlyList<(Vector2 At,Vector2 Half)> Blocks=>glass;
+    internal override (Vector2 At,Vector2 Half)[] Blocks=>glass;
     void Enter(Do state,float lasts){State=state;T=0;Lasts=lasts;}
     protected override void Arrive()
     {

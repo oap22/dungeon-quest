@@ -186,11 +186,11 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     /// <summary>Behind this line stands scenery. Nobody walks there.</summary>
     internal virtual float Shore=>Arena.Top;
     /// <summary>More places where nobody walks: a mast, a hole.</summary>
-    internal virtual IReadOnlyList<(Vector2 At,Vector2 Half)> Blocks=>Array.Empty<(Vector2,Vector2)>();
+    internal virtual (Vector2 At,Vector2 Half)[] Blocks=>Array.Empty<(Vector2,Vector2)>();
     Vector2 Around(Vector2 p)
     {
         var blocks=Blocks;
-        for(int i=0;i<blocks.Count;i++)p=Outside(p,blocks[i]);
+        for(int i=0;i<blocks.Length;i++)p=Outside(p,blocks[i]);
         p.Y=Math.Max(p.Y,Shore);
         return World.Ground(Bulk is {} body?Outside(p,body):p);
     }
@@ -302,11 +302,11 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     }
     Trail route;
     int solid;
-    IReadOnlyList<(Vector2 At,Vector2 Half)> inWay;
+    (Vector2 At,Vector2 Half)[] inWay;
     bool Clearing(Vector2 p,float room)
     {
         if(Visit.FloorPoint(p)!=p)return false;
-        for(int i=0;i<inWay.Count;i++)if(!(((p-inWay[i].At)/(inWay[i].Half+new Vector2(room))).LengthSquared()>=1))return false;
+        for(int i=0;i<inWay.Length;i++)if(!(((p-inWay[i].At)/(inWay[i].Half+new Vector2(room))).LengthSquared()>=1))return false;
         return true;
     }
     /// <summary>The straight walk of Trail.Free, with this much room around each block.</summary>
@@ -322,9 +322,9 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     private protected Vector2 Route(Vector2 goal)
     {
         inWay=Blocks;
-        if(inWay.Count==0)return World.Steer(At,goal);
-        if(route==null || solid!=inWay.Count){
-            solid=inWay.Count;
+        if(inWay.Length==0)return World.Steer(At,goal);
+        if(route==null || solid!=inWay.Length){
+            solid=inWay.Length;
             route=new(new(Arena.Left,Arena.Top),new(Arena.Right,Arena.Bottom),p=>!Clearing(p,3),
                 (a,b,margin)=>{float room=Clearing(a,margin+.5f) && Clearing(b,margin+.5f)?margin:0;return Straight(a,b,room);});
         }
@@ -334,7 +334,7 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     private protected Vector2 Beside(Vector2 p)
     {
         var blocks=Blocks;
-        for(int i=0;i<blocks.Count;i++)if(((At-blocks[i].At)/blocks[i].Half).LengthSquared()>=1)p=Outside(p,blocks[i]);
+        for(int i=0;i<blocks.Length;i++)if(((At-blocks[i].At)/blocks[i].Half).LengthSquared()>=1)p=Outside(p,blocks[i]);
         return p;
     }
     /// <summary>The far end of a straight run from one place through another, to the wall.</summary>

@@ -48,7 +48,7 @@ internal sealed class Castellan(Visit visit):Bout(visit,"")
     internal override bool Movable(Foe foe)=>false;
     internal override string Kind(Foe foe)=>"Castellan";
     internal override bool SignatureAllowed(Foe foe)=>foe.Life>0 && (foe==Battle.Foes[0]?Hurtable:Arms.Any(a=>a.Body==foe && a.Hold==Hold.Stuck));
-    internal override IReadOnlyList<(Vector2 At,Vector2 Half)> Blocks
+    internal override (Vector2 At,Vector2 Half)[] Blocks
     {
         get{
             if(Arms[2].Hold!=Hold.Stuck)return scenery;

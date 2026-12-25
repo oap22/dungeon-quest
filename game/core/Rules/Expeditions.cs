@@ -229,7 +229,11 @@ public sealed partial class Visit
         battle.KindOf=Challenge.Kind;
         if(Challenge is IBossFight boss)battle.Poised=_=>!boss.Threatens();
         // A trial can bring its own floor. The furniture stands on it all the same.
-        if(battle.Boundary is {} floor && floor!=Ground)battle.Boundary=p=>floor(Ground(floor(p)));
+        if(battle.Boundary is {} floor && floor!=Ground)battle.Boundary=p=>{
+            Vector2 on=floor(p),beside=Ground(on);
+            // Whoever ends where they began stands on the same floor again.
+            return beside==p?on:floor(beside);
+        };
         // An older save may stand where something solid is now.
         var free=Clear(Hero.Feet);
         if(free!=Hero.Feet){
