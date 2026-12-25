@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Numerics;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 
@@ -56,18 +57,26 @@ static class NetSchool
         return weights;
     }
     /// <summary>The squared error on one opponent. With slopes it also adds the slope of every weight. It returns the error and the number of choices.</summary>
-    internal static (double Error,int Count) Study(Design design,float[] weights,float[] slopes,List<Step> steps,int salt)
+    internal static (double Error,int Count) Study(Design design,float[] weights,float[] slopes,List<Step> steps,int salt,Columns columns=null)
     {
-        var g=new Graph(weights,slopes);
+        // Each thread reads one opponent after another, and needs vectors of the same sizes for all of them.
+        var g=new Graph(weights,slopes,columns,pool??=new());
         var memory=design.Fresh(g);
-        var marks=new List<(Graph.Vec V,int Output,float Slope)>();
+        var marks=slopes==null?null:new List<(Graph.Vec V,int Output,float Slope)>();
         double error=0;int count=0,at=0;
         foreach(var step in steps){
             at++;
-            if(step.Facts!=null){if(design.Remembers)design.Observe(g,memory,step.Facts);continue;}
+            if(step.Facts!=null){
+                if(!design.Remembers)continue;
+                if(slopes==null)g.Recycle();
+                design.Observe(g,memory,step.Facts);
+                if(slopes==null)g.Keep(memory);
+                continue;
+            }
             // The fight ended before this attack did.
             if(float.IsNaN(step.Harm))continue;
             if(slopes==null){
+                g.Recycle();
                 float miss=design.Values(g,step.Seen,memory).V[step.Output]-step.Harm;
                 error+=miss*miss;count++;
                 continue;
@@ -87,6 +96,8 @@ static class NetSchool
         }
         return (error,count);
     }
+
+    [ThreadStatic] static List<Graph.Vec> pool;
 
     /// <summary>Where the time of a run goes. Processor seconds count all threads, so another job on the machine changes them little.</summary>
     sealed class Ledger
@@ -197,6 +208,29 @@ static class NetSchool
         return books;
     }
 
+    /// <summary>One step of Adam. Each weight has its own sums, so several weights go at a time.</summary>
+    static void Learn(float[] weights,float[] first,float[] second,ReadOnlySpan<float[]> slopes,float share,float calm,float a,float b)
+    {
+        int w=0,wide=Vector<float>.Count;
+        for(;w+wide<=weights.Length;w+=wide){
+            var slope=Vector<float>.Zero;
+            foreach(var one in slopes)slope+=new Vector<float>(one,w);
+            slope*=share;
+            var f=.9f*new Vector<float>(first,w)+.1f*slope;
+            var s=.999f*new Vector<float>(second,w)+.001f*slope*slope;
+            f.CopyTo(first,w);s.CopyTo(second,w);
+            (new Vector<float>(weights,w)-calm*(f/new Vector<float>(a))/(Vector.SquareRoot(s/new Vector<float>(b))+new Vector<float>(1e-8f))).CopyTo(weights,w);
+        }
+        for(;w<weights.Length;w++){
+            float slope=0;
+            foreach(var one in slopes)slope+=one[w];
+            slope*=share;
+            first[w]=.9f*first[w]+.1f*slope;
+            second[w]=.999f*second[w]+.001f*slope*slope;
+            weights[w]-=calm*(first[w]/a)/(MathF.Sqrt(second[w]/b)+1e-8f);
+        }
+    }
+
     /// <summary>First the pool, in three helpings, so there are truly weak levels too. Then rounds of fights with its own choices.</summary>
     internal static void Train(string name)
     {
@@ -242,12 +276,14 @@ static class NetSchool
             double Exam()
             {
                 var marks=new (double Error,int Count)[exam.Length];
-                Parallel.For(0,exam.Length,k=>marks[k]=Study(design,weights,null,exam[k],0));
+                var columns=new Columns(weights);
+                Parallel.For(0,exam.Length,k=>marks[k]=Study(design,weights,null,exam[k],0,columns));
                 return marks.Sum(m=>m.Error)/marks.Sum(m=>m.Count);
             }
             double error=ledger.Time("exams",Exam);
             curve.WriteLine(Row($"{beat},{round+1},,{error:F5},{plain:F5}"));
             const int Batch=16;
+            var slopes=new float[Batch][];
             // A short shelf is read more often.
             int readings=round<2?passes*5:round==2?passes*2:passes;
             // However many rounds there are, the last one ends at the same calm pace.
@@ -260,28 +296,21 @@ static class NetSchool
                 ledger.Time("learning",()=>{
                 for(int at=0;at<order.Length;at+=Batch){
                     int size=Math.Min(Batch,order.Length-at);
-                    var slopes=new float[size][];
+                    var columns=new Columns(weights);
                     var counts=new int[size];
                     var misses=new double[size];
                     int begun=at,salt=pass*7+round*131;
                     Parallel.For(0,size,i=>{
-                        slopes[i]=new float[weights.Length];
+                        if(slopes[i]==null)slopes[i]=new float[weights.Length];else Array.Clear(slopes[i]);
                         // The ensemble's halves belong to the opponent, not to the reading, so its nets stay different.
-                        (misses[i],counts[i])=Study(design,weights,slopes[i],shelf[order[begun+i]],order[begun+i]);
+                        (misses[i],counts[i])=Study(design,weights,slopes[i],shelf[order[begun+i]],order[begun+i],columns);
                     });
                     // Added up in a fixed order, so the same command writes the same weights.
                     float share=1f/Math.Max(1,counts.Sum());
                     beat++;
                     curve.WriteLine(Row($"{beat},{round+1},{misses.Sum()*share:F5},,"));
                     float a=1-MathF.Pow(.9f,beat),b=1-MathF.Pow(.999f,beat);
-                    for(int w=0;w<weights.Length;w++){
-                        float slope=0;
-                        for(int i=0;i<size;i++)slope+=slopes[i][w];
-                        slope*=share;
-                        first[w]=.9f*first[w]+.1f*slope;
-                        second[w]=.999f*second[w]+.001f*slope*slope;
-                        weights[w]-=calm*(first[w]/a)/(MathF.Sqrt(second[w]/b)+1e-8f);
-                    }
+                    Learn(weights,first,second,slopes.AsSpan(0,size),share,calm,a,b);
                 }
                 return 0;});
                 error=ledger.Time("exams",Exam);

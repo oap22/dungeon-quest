@@ -7,12 +7,15 @@ static class MillChecks
         {"Version":1,"Place":3,"X":297,"Y":227,"Facing":"n","Armed":true,"Quest":true,
          "Coins":3,"Mill":{"Room":2,"X":240,"Y":208,"Weight":111,"Drain":72,"Map":true}}
         """;
+    static readonly Lazy<string> shrine=new(()=>{
+        var state=System.Text.Json.Nodes.JsonNode.Parse(Visit.Resume(Vault).Save());
+        state["Mill"]["Room"]=5;state["Mill"]["Y"]=211;
+        return state.ToJsonString();
+    });
     /// <summary>A save at the door of Aldren's room, with what a traveller carries by then.</summary>
     internal static Visit Door()
     {
-        var state=System.Text.Json.Nodes.JsonNode.Parse(Visit.Resume(Vault).Save());
-        state["Mill"]["Room"]=5;state["Mill"]["Y"]=211;
-        var visit=Visit.Resume(state.ToJsonString());
+        var visit=Visit.Resume(shrine.Value);
         if(visit.Shrine==null || visit.Gear.Item(Inventory.WeaponSlot)=="")throw new Exception("The start is not in front of Aldren with a weapon");
         return visit;
     }

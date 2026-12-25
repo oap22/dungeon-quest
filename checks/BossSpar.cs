@@ -82,9 +82,9 @@ sealed class BossSpar
             return;
         }
         // One list of the threats for the whole frame. Nothing here changes the fight before the step.
-        threats.Clear();threats.AddRange(fight.Threats());
+        threats.Clear();fight.Threats(threats);
         seen.Clear();
-        foreach(var threat in threats){
+        foreach(ref readonly var threat in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(threats)){
             if(!read.TryGetValue(threat.Key,out var note))
                 read[threat.Key]=note=(clock+React+(random.NextDouble()<Greed*.4f && fight.Target!=null?.45f:0),random.NextDouble()<Shield,random.NextDouble()<Slip,random.NextDouble()<Habit?Side:-Side);
             if(threat.Covers(feet))left[threat.Key]=clock;
@@ -92,7 +92,7 @@ sealed class BossSpar
             if(clock>=note.Seen && !note.Blind && !trusted.Contains(threat.Key))seen.Add((threat,note.Guard,note.Side));
         }
         // Only the spot under its feet is safe. It waits as long as it can bear, never quite the same time, and then it walks on.
-        foreach(var threat in threats)if(threat.In<=0 && !threat.Covers(feet) && Around(threat,feet)){
+        foreach(ref readonly var threat in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(threats))if(threat.In<=0 && !threat.Covers(feet) && Around(threat,feet)){
             if(!held.TryGetValue(threat.Key,out float until))held[threat.Key]=until=clock+Patience*(.85f+.3f*(float)random.NextDouble());
             if(clock<until){v.Step(dt,default,false,aim:Vector2.UnitY);return;}
             var on=(fight.Target ?? fight.Post)-feet;
@@ -100,7 +100,7 @@ sealed class BossSpar
             return;
         }
         // A reflex: one short dash the usual way, whatever the ground says.
-        if(Reflex>0)foreach(var threat in threats)if(threat.In<Early && !Around(threat,feet) && !met.Contains(threat.Key) && Near(threat,feet)){
+        if(Reflex>0)foreach(ref readonly var threat in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(threats))if(threat.In<Early && !Around(threat,feet) && !met.Contains(threat.Key) && Near(threat,feet)){
             met.Add(threat.Key);
             if(random.NextDouble()>=Reflex)continue;
             bool wide=threat.Covers(feet+new Vector2(70,0)) || threat.Covers(feet-new Vector2(70,0));
@@ -121,18 +121,31 @@ sealed class BossSpar
             v.Step(dt,default,false,guard:close.Threat.In<.5f,aim:Vector2.UnitY);
             return;
         }
-        Vector2 Ground(Vector2 p)=>battle.Clear(p,feet)?battle.Constrain(p):p+Vector2.One*9;
         float reach=Math.Max(24,WeaponCombat.For(v.Gear.Item(Inventory.WeaponSlot)).Range-6);
         var target=fight.Target;
         if(target==null)swingAt=clock+Late*(float)random.NextDouble();
         var goal=target ?? battle.Constrain(fight.Post+new Vector2(West,Far));
         var step=fight.Path(feet,goal);
-        var move=Footwork.Way(feet,step,step!=goal?1:target==null?8:Math.Min(26,reach),p=>seen.Exists(s=>s.Threat.Covers(p)),Ground,struck?close.Side:0,pace:Footwork.Pace(v));
+        var land=new Seen(seen,battle,feet);
+        v.HoldFloor();
+        var move=Footwork.Way(ref land,feet,step,step!=goal?1:target==null?8:Math.Min(26,reach),struck?close.Side:0,pace:Footwork.Pace(v));
+        v.LetFloor();
         var aim=goal-feet;
         if(target!=null && aim.Length()<reach && v.Hero.SwingTime<=0 && clock>=swingAt && !struck)v.Step(dt,aim*.001f,false,attack:true,aim:aim);
         else v.Step(dt,move,false,aim:aim);
     }
-    static bool Around(Threat threat,Vector2 p)=>threat.Covers(p+new Vector2(12,0)) && threat.Covers(p-new Vector2(12,0)) && threat.Covers(p+new Vector2(0,12)) && threat.Covers(p-new Vector2(0,12));
+    /// <summary>The ground as this player sees it: only what it has read already.</summary>
+    readonly struct Seen(List<(Threat Threat,bool Guard,float Side)> seen,Encounter battle,Vector2 feet):Footwork.ILand
+    {
+        public bool Danger(Vector2 p)
+        {
+            foreach(ref readonly var one in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(seen))if(one.Threat.Fight.Covers(one.Threat,p))return true;
+            return false;
+        }
+        public bool Lands(Vector2 p,float time)=>false;
+        public Vector2 Ground(Vector2 p)=>battle.Clear(p,feet)?battle.Constrain(p):p+Vector2.One*9;
+    }
+    static bool Around(in Threat threat,Vector2 p)=>threat.Covers(p+new Vector2(12,0)) && threat.Covers(p-new Vector2(12,0)) && threat.Covers(p+new Vector2(0,12)) && threat.Covers(p-new Vector2(0,12));
     /// <summary>The marked ground touches the traveller or lies one step away.</summary>
-    static bool Near(Threat threat,Vector2 p)=>threat.Covers(p) || threat.Covers(p+new Vector2(24,0)) || threat.Covers(p-new Vector2(24,0)) || threat.Covers(p+new Vector2(0,24)) || threat.Covers(p-new Vector2(0,24));
+    static bool Near(in Threat threat,Vector2 p)=>threat.Covers(p) || threat.Covers(p+new Vector2(24,0)) || threat.Covers(p-new Vector2(24,0)) || threat.Covers(p+new Vector2(0,24)) || threat.Covers(p-new Vector2(0,24));
 }

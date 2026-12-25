@@ -204,7 +204,12 @@ public sealed partial class Visit
         new(Gift.KeptMemory,"Auren","Kept Memory","Hit back soon after a wound to heal it.")};
     /// <summary>How many blessings work at once. Eight or more means all of them, and nothing to choose.
     /// QUEST_BLESSINGS=8 plays with all of them.</summary>
-    internal static int CarryLimit=int.TryParse(Environment.GetEnvironmentVariable("QUEST_BLESSINGS"),out int count) && count>0?count:2;
+    static readonly int carryLimit=int.TryParse(Environment.GetEnvironmentVariable("QUEST_BLESSINGS"),out int count) && count>0?count:2;
+    // A check that asks for another number gets it for its own fights only, because other checks run beside it.
+    // Each thread keeps the number of the check that it works for, because every frame reads it.
+    static readonly System.Threading.AsyncLocal<int?> carryOther=new(change=>carryHere=change.CurrentValue ?? carryLimit);
+    [ThreadStatic] static int? carryHere;
+    internal static int CarryLimit {get=>carryHere ?? carryLimit;set=>carryOther.Value=value;}
 
     /// <summary>Every blessing won so far. A memory knows only those of its own time.</summary>
     internal Blessing[] Earned=>Blessings.Where(b=>Won(b)>=0).ToArray();

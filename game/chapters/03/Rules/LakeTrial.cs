@@ -124,13 +124,14 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
     // ---- What a simulated player reads
     public Vector2? Target=>Open?flesh.Enemy:null;
     public Vector2 Post=>new(240,168);
-    public IEnumerable<Threat> Threats()
+    public void Threats(List<Threat> into)
     {
-        foreach(var one in Blows)if(one.Shown && !one.Down)yield return new(one,p=>LakeIce.Struck(p,one.At),one.Time);
-        foreach(var one in Lines)if(!one.Down)yield return new(one,p=>Spiked(one,p),one.Time);
-        foreach(var one in Trail)if(!one.Down)yield return new(one,p=>Frosted(one,p),one.Time);
-        if(Gale is >0 and var gale)yield return new(Lit,Blown,gale);
+        foreach(var one in Blows)if(one.Shown && !one.Down)into.Add(new(this,one,0,one.Time));
+        foreach(var one in Lines)if(!one.Down)into.Add(new(this,one,1,one.Time));
+        foreach(var one in Trail)if(!one.Down)into.Add(new(this,one,2,one.Time));
+        if(Gale is >0 and var gale)into.Add(new(this,Lit,3,gale));
     }
+    public bool Covers(in Threat one,Vector2 p)=>one.Kind switch{0=>LakeIce.Struck(p,((Blow)one.Key).At),1=>Spiked((Line)one.Key,p),2=>Frosted((Step)one.Key,p),_=>Blown(p)};
     internal static bool Spiked(Line one,Vector2 p)
     {
         for(int i=1;i<one.Path.Length;i++){
@@ -160,7 +161,10 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
     {
         // The lake ends at the far shore.
         Battle.Boundary=p=>new(p.X,Math.Max(p.Y,LakeIce.Shore+4));
-        Battle.Solid=p=>Array.Exists(LakeIce.Stones,s=>new Vector2((p.X-s.X)/12,(p.Y-s.Y)/6).LengthSquared()<1);
+        Battle.Solid=p=>{
+            foreach(var s in LakeIce.Stones)if(new Vector2((p.X-s.X)/12,(p.Y-s.Y)/6).LengthSquared()<1)return true;
+            return false;
+        };
         if(cleared){Now=Turn.Quiet;Part=3;Snow=0;return;}
         Mind=new(World,Plan,Look);
         blows.Landed=blow=>{
@@ -273,7 +277,7 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
         }
         flesh.Life=Math.Max(flesh.Life,floors[Part]);
         // The next part begins when nothing is on its way.
-        if(flesh.Life<=floors[Part] && Now is Turn.Rest or Turn.Stay or Turn.Mend && !Threats().Any()){
+        if(flesh.Life<=floors[Part] && Now is Turn.Rest or Turn.Stay or Turn.Mend && !this.Threatens()){
             Shut();Blows.Clear();turn=null;
             Enter(Part+1);
             goal=LakeIce.Stand;

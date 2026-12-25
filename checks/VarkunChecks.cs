@@ -13,7 +13,7 @@ static class VarkunChecks
         progress["Taken"].AsArray().Add("mines:Chain");
         return save;
     }
-    internal static Visit Door(string weapon,bool late)=>late?BossFair.Open(Caldera(),weapon,"Aldren","Sylvaran"):BossFair.Open(Caldera(),weapon);
+    internal static Visit Door(string weapon,bool late)=>late?BossFair.Open(Caldera,weapon,"Aldren","Sylvaran"):BossFair.Open(Caldera,weapon);
     internal static readonly BossFair Fair=new("Varkun",Door,new[]{"Dive","Tail","Squeeze","Bite","Breath","Cold"}){Tell=t=>((HeartTrial)t).Now.ToString()};
     internal static void Run()=>Fair.Run();
 }

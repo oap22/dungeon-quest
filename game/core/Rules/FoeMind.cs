@@ -22,16 +22,18 @@ internal sealed record MindPlan(string Name,string Folder,int States,params (str
         PracticeRoom.Learners.Add(enemy,new(Name,Inputs,Outputs,Cells,Load("standard")?.About ?? Learner.Blank));
     }
     internal int Inputs=>States+Habit.Count;
-    internal int Outputs=>Heads.Sum(head=>head.Answers);
+    internal int Outputs=>First(Heads.Length);
     /// <summary>Lessons are kept apart for a traveller in the west and in the east half of the room.</summary>
     internal int Cells=>Outputs*2;
-    internal int First(int head)=>Heads.Take(head).Sum(h=>h.Answers);
+    internal int First(int head){int sum=0;for(int i=0;i<head;i++)sum+=Heads[i].Answers;return sum;}
     Brain standard;
+    // Another net for the fights of one check or one training run. Other checks can run beside it.
+    readonly System.Threading.AsyncLocal<Brain> other=new();
     /// <summary>The model that the story uses: the most trained level of standard.json. Without a file every answer looks equally good.</summary>
     internal Brain Standard
     {
-        get => standard ??= Load("standard") is {} file?file.Levels[^1].Brain:new Dense(new Mind(Inputs,8,Outputs));
-        set => standard=value;
+        get => other.Value ?? (standard ??= Load("standard") is {} file?file.Levels[^1].Brain:new Dense(new Mind(Inputs,8,Outputs)));
+        set => other.Value=value;
     }
     internal BrainFile Load(string model)
     {
@@ -95,7 +97,9 @@ internal sealed class FoeMind
         Stir((int)(feet.X*64));Stir((int)(feet.Y*64));Stir(head);
         var state=look();
         if(state.Length!=Plan.States)throw new InvalidOperationException(Plan.Name+" sees another number of things than its plan says");
-        var seen=state.Concat(habits.Select((h,i)=>Plan.Knows==null || Array.IndexOf(Plan.Knows,i)>=0?h:0)).ToArray();
+        var seen=new float[state.Length+habits.Length];
+        state.CopyTo(seen,0);
+        for(int i=0;i<habits.Length;i++)seen[state.Length+i]=Plan.Knows==null || Array.IndexOf(Plan.Knows,i)>=0?habits[i]:0;
         // Every boss calls this question Lead, and its first answer is always the feet. To aim beside someone is a guess
         // about their next step. Who did not walk during the last aimed attack gets the next one at the feet.
         // Otherwise a boss who is full of lessons could aim beside a traveller who just stands there, for ever.
@@ -105,13 +109,14 @@ internal sealed class FoeMind
         for(int i=0;i<count;i++)open[from+i]=allowed?.Invoke(i)!=false;
         var guess=Brain.Guess(seen,open);
         int Cell(int output)=>output*2+(feet.X<240?0:1);
-        var weight=new float[count];
+        Span<float> weight=stackalloc float[count];
         float sum=0,best=float.MinValue;
         for(int i=0;i<count;i++)if(open[from+i])best=Math.Max(best,weight[i]=guess[from+i]+Grudge.Shift(Cell(from+i)));
         bool wild=Curiosity>0 && Roll()<Curiosity;
         for(int i=0;i<count;i++)sum+=weight[i]=!open[from+i]?0:wild?1:MathF.Exp((weight[i]-best)/Heat);
         float roll=Roll()*sum;
-        int pick=Array.FindLastIndex(weight,w=>w>0);
+        int pick=count-1;
+        while(pick>=0 && !(weight[pick]>0))pick--;
         for(int i=0;i<count;i++)if((roll-=weight[i])<0){pick=i;break;}
         Brain.Chose(from+pick,seen);
         return new(){Head=head,Pick=pick,Output=from+pick,Seen=seen,Expected=guess[from+pick],Cell=Cell(from+pick),From=feet,At=world.Hero.Clock};

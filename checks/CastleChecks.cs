@@ -72,14 +72,14 @@ static class CastleChecks
             v.Step(1f/60,default,false);
             Require(v.Target.StartsWith("Give back the ") && given.Add(v.Target),"memory "+i+" is not offered");
             PeaksChecks.Talk(v);
-            Require(king.Calm>2.8f && !king.Threats().Any() && !v.Target.StartsWith("Give"),"he does not stop");
+            Require(king.Calm>2.8f && !king.Threatens() && !v.Target.StartsWith("Give"),"he does not stop");
             float life=v.Hero.Hearts;
-            for(int k=0;k<170;k++){v.Step(1f/60,default,false);Require(!king.Threats().Any() && v.Hero.Hearts==life,"he strikes while he thinks");}
+            for(int k=0;k<170;k++){v.Step(1f/60,default,false);Require(!king.Threatens() && v.Hero.Hearts==life,"he strikes while he thinks");}
             for(int k=0;k<30;k++)v.Step(1f/60,default,false);
         }
         Require(!v.Target.StartsWith("Give"),"a memory came back twice");
-        for(int k=0;k<900 && !king.Threats().Any();k++)v.Step(1f/60,default,false);
-        Require(king.Threats().Any(),"the fight does not go on");
+        for(int k=0;k<900 && !king.Threatens();k++)v.Step(1f/60,default,false);
+        Require(king.Threatens(),"the fight does not go on");
         // Without the finds, nothing in the fight changes.
         var plain=Visit.At("keep/15",new(240,150));plain.Progress.RitualSeen=true;plain.EnterHall();
         ((MemoryTrial)plain.Challenge).Begin();

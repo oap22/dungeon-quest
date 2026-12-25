@@ -142,12 +142,25 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     }
 
     // ---- What a simulated player reads
-    public Vector2? Target=>Open?flesh.Enemy:Now==Turn.Ages?Ages.Where(a=>a.Alive).Select(a=>(Vector2?)a.At).MinBy(p=>Vector2.Distance(p.Value,World.Hero.Feet)):null;
-    public Vector2 Post=>Now==Turn.Meadow?Drawing:Now==Turn.Go && then is Turn.Pay or Turn.Seek?goal+new Vector2(0,34):new(240,186);
-    public IEnumerable<Threat> Threats()
+    public Vector2? Target
     {
-        foreach(var one in Marks)if(one.Shown && !one.Down)yield return new(one,one.Covers,one.Time);
+        get{
+            if(Open)return flesh.Enemy;
+            if(Now!=Turn.Ages)return null;
+            Vector2? best=null;float least=0;
+            foreach(var one in Ages)if(one.Alive){
+                float far=Vector2.Distance(one.At,World.Hero.Feet);
+                if(best==null || far<least)(best,least)=(one.At,far);
+            }
+            return best;
+        }
     }
+    public Vector2 Post=>Now==Turn.Meadow?Drawing:Now==Turn.Go && then is Turn.Pay or Turn.Seek?goal+new Vector2(0,34):new(240,186);
+    public void Threats(List<Threat> into)
+    {
+        foreach(var one in Marks)if(one.Shown && !one.Down)into.Add(new(this,one,0,one.Time));
+    }
+    public bool Covers(in Threat one,Vector2 p)=>((Mark)one.Key).Covers(p);
 
     // ---- Talking, the drawing, and the memories that somebody gives back
     string Keepsake=>Now is Turn.Stranger or Turn.Meadow or Turn.Turning or Turn.Tip or Turn.Quiet || Calm>0 || Vector2.Distance(World.Feet,At)>62?"":
@@ -277,7 +290,7 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
             case Turn.Ages:
                 At=Vector2.Lerp(At,new(240,112),Math.Min(1,dt*2));
                 foreach(var a in Ages)if(a.Alive && a.Step<1){a.Step=Math.Min(1,a.Step+dt/StepSeconds);Burn[a.Picture]=a.Step;if(a.Step>=1)a.Body.Below=false;}
-                if(Ages.Any(a=>a.Alive && a.Step<1))break;
+                if(Array.Exists(Ages,a=>a.Alive && a.Step<1))break;
                 Together(dt);
                 break;
             case Turn.Child:
@@ -303,7 +316,7 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
             if(a.Alive)continue;
             a.Gone=true;
             // A younger one falls. The old one stops, and he cannot say what is missing.
-            Marks.RemoveAll(m=>{if(m.By!=Array.IndexOf(Ages,a))return false;Forget(m);return true;});
+            Orphan(Array.IndexOf(Ages,a));
             a.Body.Below=true;
             Bare();
             Begin(Turn.Forget,ForgetSeconds);
@@ -319,7 +332,7 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
             return;
         }
         flesh.Life=Math.Max(flesh.Life,floors[Part]);
-        if(flesh.Life>floors[Part] || Now is not (Turn.Rest or Turn.Cling or Turn.Seek) || Calm>0 || Marks.Any(m=>!m.Down))return;
+        if(flesh.Life>floors[Part] || Now is not (Turn.Rest or Turn.Cling or Turn.Seek) || Calm>0 || Marks.Exists(m=>!m.Down))return;
         Shut();Drop();
         Enter(Part+1);
         if(Part==2){
@@ -331,6 +344,8 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
             Begin(Turn.Turning,TurnSeconds);
         }
     }
+    /// <summary>The blows of a younger king who is gone never land.</summary>
+    void Orphan(int king)=>Marks.RemoveAll(m=>{if(m.By!=king)return false;Forget(m);return true;});
     void Wakes(){Tip();}
 
     // ---- What comes next
@@ -457,7 +472,7 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
         place=Mind.Choose(HeadPlace);
         var feet=Eye;
         var to=place.Pick switch{1=>(feet+At)/2,2=>feet+(World.Hero.Moving?Vector2.Normalize(Direction(World.Hero.Walks))*46:Vector2.Zero),_=>feet};
-        var taken=new List<Vector2>();
+        var taken=new List<Vector2>(count);
         for(int tries=0;tries<60 && taken.Count<count;tries++){
             float a=Roll()*MathF.Tau,far=taken.Count==0?0:34+Roll()*(20+tries*2);
             var p=to+new Vector2(MathF.Cos(a),MathF.Sin(a)*Flat)*far;
@@ -482,7 +497,8 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     {
         var way=Eye-a.At;
         a.Rest-=dt;
-        if(a.Rest>0 || Marks.Exists(m=>m.Shown && m.By>=0 && Ages[m.By]==a))return;
+        if(a.Rest>0)return;
+        foreach(var m in Marks)if(m.Shown && m.By>=0 && Ages[m.By]==a)return;
         if(MathF.Abs(way.X)>4)a.Side=way.X<0?-1:1;
         // They come from two sides.
         var spot=Eye+new Vector2(a==Ages[Bright]?-52:52,0);
@@ -553,7 +569,9 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     }
     void StepMarks(StreetRun hero,float dt)
     {
-        foreach(var one in Marks.ToArray()){
+        // Nothing in here adds or removes a mark.
+        for(int i=0;i<Marks.Count;i++){
+            var one=Marks[i];
             bool down=one.Down;
             one.Time-=dt;
             if(one.Time>one.Set && one.Kind is not (What.Crash or What.Chair))Aim(one);

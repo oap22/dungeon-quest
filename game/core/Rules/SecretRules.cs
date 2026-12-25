@@ -39,7 +39,8 @@ public sealed partial class Visit
             target=Progress.AdventurerCloak?"Old well":"Well";
             return;
         }
-        string door=SecretHomes.FirstOrDefault(x=>Map==Place.Green && x.Key=="burrow" || Map==Place.Country && (Progress.Area==x.Value || Progress.Area==x.Key)).Key;
+        string door=null;
+        foreach(var x in SecretHomes)if(Map==Place.Green && x.Key=="burrow" || Map==Place.Country && (Progress.Area==x.Value || Progress.Area==x.Key)){door=x.Key;break;}
         if(door==null || !sites.ContainsKey(door))return;
         if(AtSecret(door)){
             if(SecretReady(door))target=door=="burrow"?"Waterfall cave":"Hidden entrance";
@@ -60,7 +61,8 @@ public sealed partial class Visit
             Advance();
             return;
         }
-        string door=SecretHomes.FirstOrDefault(x=>Map==Place.Green && x.Key=="burrow" || Map==Place.Country && (Progress.Area==x.Value || Progress.Area==x.Key)).Key;
+        string door=null;
+        foreach(var x in SecretHomes)if(Map==Place.Green && x.Key=="burrow" || Map==Place.Country && (Progress.Area==x.Value || Progress.Area==x.Key)){door=x.Key;break;}
         if(door==null || !sites.ContainsKey(door))return;
         string destination=door;
         if(Map==Place.Country && Progress.Area==door && Feet.Y<52){

@@ -6,17 +6,47 @@ using System.Collections.Generic;
 internal sealed class Mind
 {
     internal readonly int Inputs,Hidden,Outputs;
-    internal readonly float[] Weights;
+    // Row by row, as the files have them. The sums read them column by column, and training changes only the columns.
+    readonly float[] weights;
+    float[] columns;
+    bool ahead;
+    /// <summary>Everyone who asks may write in it, so the columns are made again after that.</summary>
+    internal float[] Weights
+    {
+        get {
+            if(ahead){Turn(columns,weights,false);ahead=false;}
+            columns=null;
+            return weights;
+        }
+    }
+    /// <summary>Copies all weights from rows to columns, or back. Input i of output j lies at j*(inputs+1)+i or at i*outputs+j.</summary>
+    void Turn(float[] from,float[] to,bool down)
+    {
+        for(int layer=0,at=0;layer<2;layer++){
+            int n=(layer==0?Inputs:Hidden)+1,m=layer==0?Hidden:Outputs;
+            for(int j=0;j<m;j++)for(int i=0;i<n;i++){int row=at+j*n+i,column=at+i*m+j;if(down)to[column]=from[row];else to[row]=from[column];}
+            at+=n*m;
+        }
+    }
+    // Several fights can share one mind, so another thread sees the columns only when all of them are there.
+    float[] Down()
+    {
+        if(System.Threading.Volatile.Read(ref columns) is {} ready)return ready;
+        var made=new float[weights.Length];
+        Turn(weights,made,true);
+        System.Threading.Volatile.Write(ref columns,made);
+        return made;
+    }
     int Trunk=>Hidden*(Inputs+1);
     internal Mind(int inputs,int hidden,int outputs,float[] weights=null)
     {
         (Inputs,Hidden,Outputs)=(inputs,hidden,outputs);
         int size=hidden*(inputs+1)+outputs*(hidden+1);
         if(weights!=null && weights.Length!=size)throw new ArgumentException("Weights do not fit this mind");
-        Weights=weights ?? new float[size];
+        this.weights=weights ?? new float[size];
         if(weights!=null)return;
         var random=new Random(83);
-        for(int i=0;i<Trunk;i++)Weights[i]=(float)(random.NextDouble()*2-1)/MathF.Sqrt(inputs);
+        for(int i=0;i<Trunk;i++)this.weights[i]=(float)(random.NextDouble()*2-1)/MathF.Sqrt(inputs);
     }
     internal static Mind Read(int inputs,int hidden,int outputs,string text)
     {
@@ -28,42 +58,46 @@ internal sealed class Mind
     }
     internal string Write()
     {
-        var bytes=new byte[Weights.Length*4];
-        Buffer.BlockCopy(Weights,0,bytes,0,bytes.Length);
+        var now=Weights;
+        var bytes=new byte[now.Length*4];
+        Buffer.BlockCopy(now,0,bytes,0,bytes.Length);
         return Convert.ToBase64String(bytes);
     }
 
-    internal float[] Features(float[] x)
+    internal float[] Features(float[] x){var hidden=new float[Hidden];Features(x,hidden);return hidden;}
+    internal void Features(ReadOnlySpan<float> x,Span<float> hidden)
     {
-        var hidden=new float[Hidden];
-        for(int j=0;j<Hidden;j++){
-            int row=j*(Inputs+1);
-            float sum=Weights[row+Inputs];
-            for(int i=0;i<Inputs;i++)sum+=Weights[row+i]*x[i];
-            hidden[j]=MathF.Tanh(sum);
-        }
-        return hidden;
+        Lanes.Layer(Down().AsSpan(0,Trunk),x[..Inputs],hidden[..Hidden]);
+        for(int j=0;j<Hidden;j++)hidden[j]=MathF.Tanh(hidden[j]);
     }
-    internal float Value(float[] hidden,int output)
+    /// <summary>All outputs at once.</summary>
+    internal void Values(ReadOnlySpan<float> hidden,Span<float> values)=>Lanes.Layer(Down().AsSpan(Trunk),hidden[..Hidden],values[..Outputs]);
+    internal float Value(ReadOnlySpan<float> hidden,int output)
     {
-        int row=Trunk+output*(Hidden+1);
-        float sum=Weights[row+Hidden];
-        for(int j=0;j<Hidden;j++)sum+=Weights[row+j]*hidden[j];
+        var table=Down();
+        int at=Trunk+output;
+        float sum=table[at+Hidden*Outputs];
+        for(int j=0;j<Hidden;j++,at+=Outputs)sum+=table[at]*hidden[j];
         return sum;
     }
     /// <summary>One step of learning on the whole net. Only the training tool calls this.</summary>
     internal float Train(float[] x,int output,float target,float rate)
     {
-        var hidden=Features(x);
+        Span<float> hidden=stackalloc float[Hidden],back=stackalloc float[Hidden];
+        Features(x,hidden);
         float error=Value(hidden,output)-target;
-        int row=Trunk+output*(Hidden+1);
+        var table=Down();
+        ahead=true;
+        int own=Trunk+output;
         for(int j=0;j<Hidden;j++){
-            float back=error*Weights[row+j]*(1-hidden[j]*hidden[j]);
-            Weights[row+j]-=rate*error*hidden[j];
-            for(int i=0;i<Inputs;i++)Weights[j*(Inputs+1)+i]-=rate*back*x[i];
-            Weights[j*(Inputs+1)+Inputs]-=rate*back;
+            ref float weight=ref table[own+j*Outputs];
+            // Adding the turned number is the same as taking it away.
+            back[j]=-(rate*(error*weight*(1-hidden[j]*hidden[j])));
+            weight-=rate*error*hidden[j];
         }
-        Weights[row+Hidden]-=rate*error;
+        for(int i=0;i<Inputs;i++)Lanes.Add(table.AsSpan(i*Hidden,Hidden),back,x[i]);
+        for(int j=0;j<Hidden;j++)table[Inputs*Hidden+j]+=back[j];
+        table[own+Hidden*Outputs]-=rate*error;
         return error*error;
     }
 }

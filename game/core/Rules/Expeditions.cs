@@ -25,7 +25,15 @@ public sealed partial class Visit
     }
     string lastArea;
     Hall lastHall;
-    internal Site Temple=>chambers[Progress.Area].Site;
+    internal Site Temple
+    {
+        get {
+            if(!ReferenceEquals(templeArea,Progress.Area) || temple==null){temple=chambers[Progress.Area].Site;templeArea=Progress.Area;}
+            return temple;
+        }
+    }
+    string templeArea;
+    Site temple;
     static string Key(Site site,Hall hall)=>site.Door+"/"+Array.IndexOf(site.Rooms,hall);
     static void RegisterSite(int chapter,string name,string door,Func<Visit,Trial> create,params Hall[] rooms)
     {
@@ -55,7 +63,17 @@ public sealed partial class Visit
 
     // The chart case holds the hook. Keep the original Anchor Court key for saved trident ownership.
     internal bool Tidehook=>Progress.Taken.Contains("undertow:Map") || Progress.Taken.Contains("undertow:Tidehook");
-    internal bool Has(string item)=>Progress.Taken.Contains(Temple.Door+":"+item);
+    internal bool Has(string item)
+    {
+        // Asked for the same few things many times in every frame, so their names are not joined again each time.
+        string door=Temple.Door;
+        foreach(var (its,what,key) in asked)if(ReferenceEquals(its,door) && ReferenceEquals(what,item))return Progress.Taken.Contains(key);
+        string full=door+":"+item;
+        asked[askedNext++%asked.Length]=(door,item,full);
+        return Progress.Taken.Contains(full);
+    }
+    readonly (string Door,string Item,string Key)[] asked=new (string,string,string)[6];
+    uint askedNext;
     internal bool Available=>!Challenge.Sealed && Chamber.Object!="" && (Calm || Brambles) && !Has(Chamber.Object);
     /// <summary>Nobody in this hall wants to fight.</summary>
     internal bool Calm=>Hero.Fight.Cleared || Challenge.Yields;
@@ -209,7 +227,7 @@ public sealed partial class Visit
         battle.Armoured=Challenge.Armoured;
         battle.Icy=Temple.Door is "glacier" or "crystalabyss";
         battle.KindOf=Challenge.Kind;
-        if(Challenge is IBossFight boss)battle.Poised=_=>!boss.Threats().Any();
+        if(Challenge is IBossFight boss)battle.Poised=_=>!boss.Threatens();
         // A trial can bring its own floor. The furniture stands on it all the same.
         if(battle.Boundary is {} floor && floor!=Ground)battle.Boundary=p=>floor(Ground(floor(p)));
         // An older save may stand where something solid is now.

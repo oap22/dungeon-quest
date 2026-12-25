@@ -115,13 +115,18 @@ public sealed partial class Encounter
     /// <summary>Runs the fight's own rules without the foes that are leaving.</summary>
     void RunPattern(StreetRun hero,Inventory gear,float dt)
     {
-        var gone=Array.FindAll(Foes,f=>f.Walked && f.Life>0);
-        var life=Array.ConvertAll(gone,f=>f.Life);
-        foreach(var foe in gone)foe.Life=0;
+        // Nearly always nobody walks away, and then this costs no memory.
+        List<(Foe Foe,float Life)> gone=null;
+        foreach(var foe in Foes)if(foe.Walked && foe.Life>0){(gone??=new()).Add((foe,foe.Life));foe.Life=0;}
         // Cold slows the whole mind of a guardian a little.
-        if(Pattern!=null)Pattern(hero,gear,Array.Exists(Foes,f=>f.Life>0 && f.SlowTime>0 && !Freezes(f))?dt*GuardianPace:dt);
+        if(Pattern!=null)Pattern(hero,gear,Chilled()?dt*GuardianPace:dt);
         else foreach(var foe in Foes)UpdateFoe(foe,hero,gear,dt);
-        for(int i=0;i<gone.Length;i++)gone[i].Life=life[i];
+        if(gone!=null)foreach(var (foe,life) in gone)foe.Life=life;
+    }
+    bool Chilled()
+    {
+        foreach(var f in Foes)if(f.Life>0 && f.SlowTime>0 && !Freezes(f))return true;
+        return false;
     }
 
     /// <summary>The trident's wave runs along the ground and pushes a whole line back.</summary>
@@ -143,8 +148,9 @@ public sealed partial class Encounter
     void WieldArms(StreetRun hero,Inventory gear,float dt)
     {
         string weapon=gear.Item(Inventory.WeaponSlot);
-        float angle=hero.SwingFacing*MathF.PI/4;
-        var way=new Vector2(MathF.Cos(angle),MathF.Sin(angle));
+        // Only these two weapons ask which way it goes.
+        float angle=weapon is "hammer" or "trident"?hero.SwingFacing*MathF.PI/4:0;
+        var way=angle==0?Vector2.UnitX:new Vector2(MathF.Cos(angle),MathF.Sin(angle));
         Finish(hero,weapon,dt);
         bool lands=hero.Lands(weapon);
         if(weapon=="hammer" && hero.OnBeat && hero.SwingTime>0 && !hero.HasLanded)Gather(hero,way,dt);

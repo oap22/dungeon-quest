@@ -64,7 +64,7 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     sealed class Knot { internal Stitch State=Stitch.Sewn;internal float Time,Length=1,Flash;internal FoeMind.Move Move;internal Vector2 At; }
     readonly Knot[] seam=Enumerable.Range(0,Slots).Select(i=>new Knot{At=Slot(i)}).ToArray();
     /// <summary>The root also comes up under the traveller. Only the last loop of a run goes through the seam.</summary>
-    readonly List<Knot> stray=new();
+    readonly List<Knot> stray=new(),working=new();
     int left,stuck=-1,last=-1,row,sews,rounds,openings,falling;
     float next,openedAt,ajar;
     /// <summary>The copy without mistakes is out. Its life is the life of the tree.</summary>
@@ -92,13 +92,15 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     // ---- What a simulated player reads
     public Vector2? Target=>Stuck ?? (Copy?.Open==true?Copy.Body.Feet:TrunkOpen?Door:null);
     public Vector2 Post=>new(240,172);
-    public IEnumerable<Threat> Threats()
+    public void Threats(List<Threat> into)
     {
-        foreach(var one in seam.Concat(stray))if(one.State==Stitch.Dust){var at=one.At;yield return new(one,p=>Caught(at,p),one.Time);}
-        if(Band is {} band && !struck)yield return new(strip,band.Covers,Math.Max(0,Time));
-        foreach(var chip in Chips)if(!chip.Down)yield return new(chip,chip.Covers,chip.Time,true);
-        if(Copy?.Threat is {} arc)yield return new(aim,arc.Covers,Copy.Left);
+        foreach(var one in seam)if(one.State==Stitch.Dust)into.Add(new(this,one,0,one.Time,false,one.At));
+        foreach(var one in stray)if(one.State==Stitch.Dust)into.Add(new(this,one,0,one.Time,false,one.At));
+        if(Band is {} band && !struck)into.Add(new(this,strip,1,Math.Max(0,Time),false,new(band.Y,band.Half)));
+        foreach(var chip in Chips)if(!chip.Down)into.Add(new(this,chip,2,chip.Time,true));
+        if(Copy?.Threat is {} arc)into.Add(new(this,aim,3,Copy.Left,false,arc.At,arc.Way,arc.Radius,arc.Cosine));
     }
+    public bool Covers(in Threat one,Vector2 p)=>one.Kind switch{0=>Caught(one.A,p),1=>new Strip(one.A.X,one.A.Y,0).Covers(p),2=>((Chip)one.Key).Covers(p),_=>new WoodenCopy.Arc(one.A,one.B,one.C,one.D,0).Covers(p)};
 
     // ---- The floor
     /// <summary>The trunk is solid and nobody gets behind it.</summary>
@@ -175,7 +177,7 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
         }
         Blades(hero,gear);
         deeds.Watch(hero,gear,Battle.Foes,dt);
-        Copy?.Step(Eye,dt,Blow,Now is Turn.Duel?null:Perch);
+        Copy?.Step(Eye,dt,blow??=Blow,Now is Turn.Duel?null:Perch);
         if(final){
             Life=tree.Life=wood.Life;
             if(Life<=0){Finish();return;}
@@ -188,14 +190,14 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
                 if(Time<=0)Choose();
                 break;
             case Turn.Sew:
-                if(left>0 || stuck>=0 || stray.Count>0 || seam.Any(k=>k.State is Stitch.Dust or Stitch.Rise))break;
+                if(left>0 || stuck>=0 || stray.Count>0 || Array.Exists(seam,k=>k.State is Stitch.Dust or Stitch.Rise))break;
                 EndTurn();
                 break;
             case Turn.Sweep:
                 Sweep(hero,dt);
                 break;
             case Turn.Chips:
-                if(falling>0 || Chips.Any(c=>!c.Down))break;
+                if(falling>0 || Chips.Exists(c=>!c.Down))break;
                 if(final)EndTurn();else Duel();
                 break;
             case Turn.Carve:
@@ -221,6 +223,7 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
         }
     }
     int perch;
+    Action<WoodenCopy.Arc> blow;
 
     // ---- The traveller's blade
     void Blades(StreetRun hero,Inventory gear)
@@ -299,7 +302,8 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
             one.State=Stitch.Dust;one.Time=one.Length=Warning;
             if(one.Move!=null)one.At=LoopAt(one.Move,Eye);
         }
-        foreach(var one in seam.Concat(stray).ToArray()){
+        working.Clear();foreach(var one in seam)working.Add(one);foreach(var one in stray)working.Add(one);
+        foreach(var one in working){
             if(one.State is Stitch.Sewn or Stitch.Cut)continue;
             one.Time-=dt;
             if(one.State==Stitch.Dust && one.Move!=null && one.Time>LoopSet)one.At=LoopAt(one.Move,Eye);
@@ -462,7 +466,16 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     {
         bool open=Now is Turn.Carve || !final && Now is Turn.Duel or Turn.Chips;
         Open=Math.Clamp(Open+(open?dt*2.2f:-dt*3),0,1);
-        var due=stuck>=0?seam[stuck]:seam.Concat(stray).Where(k=>k.State is Stitch.Dust or Stitch.Rise).MinBy(k=>k.Time+(k.State==Stitch.Rise?-1:0));
+        var due=stuck>=0?seam[stuck]:null;
+        if(due==null){
+            float first=0;
+            for(int i=0;i<Slots+stray.Count;i++){
+                var one=i<Slots?seam[i]:stray[i-Slots];
+                if(one.State is not (Stitch.Dust or Stitch.Rise))continue;
+                float when=one.Time+(one.State==Stitch.Rise?-1:0);
+                if(due==null || when<first)(due,first)=(one,when);
+            }
+        }
         var goal=due?.At ?? HollowSeam.At(.8f);
         float high=due==null?34:due.State==Stitch.Stuck?-6:due.State==Stitch.Rise?6:10+30*Math.Clamp(due.Time/.6f,0,1);
         var way=goal-Needle;

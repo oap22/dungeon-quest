@@ -1,13 +1,18 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 
-/// <summary>Ground that is about to hurt, as it is drawn on the floor.</summary>
+/// <summary>Ground that is about to hurt, as it is drawn on the floor. The fight that made it knows its shape, so that a frame of reading costs no memory.</summary>
 /// <param name="Key">The same object for as long as it is the same attack.</param>
+/// <param name="Kind">Which of the shapes of this fight it is.</param>
 /// <param name="In">Seconds until it hurts.</param>
 /// <param name="Shield">A raised shield stops it from any side.</param>
-internal readonly record struct Threat(object Key,Func<Vector2,bool> Covers,float In,bool Shield=false);
+internal readonly record struct Threat(IBossFight Fight,object Key,int Kind,float In,bool Shield=false,Vector2 A=default,Vector2 B=default,float C=0,float D=0)
+{
+    /// <summary>What the shape is measured from, where that is not the key.</summary>
+    internal object Of {get;init;}
+    internal bool Covers(Vector2 p)=>Fight.Covers(this,p);
+}
 
 /// <summary>A fight that a simulated player can read. It hands over only what a person can see.</summary>
 internal interface IBossFight
@@ -15,7 +20,9 @@ internal interface IBossFight
     FoeMind Mind {get;}
     bool Alive {get;}
     int Part {get;}
-    IEnumerable<Threat> Threats();
+    /// <summary>Adds what is marked now.</summary>
+    void Threats(List<Threat> into);
+    bool Covers(in Threat one,Vector2 p);
     /// <summary>What a blade can wound now.</summary>
     Vector2? Target {get;}
     /// <summary>A good place to wait.</summary>
@@ -34,43 +41,74 @@ public sealed partial class Visit
     internal void MeetAgain(){if(Map==Place.Mill)EnterMillRoom();else EnterHall();}
 }
 
+internal static class ThreatReader
+{
+    [ThreadStatic] static List<Threat> spare;
+    static List<Threat> Now(IBossFight fight){var all=spare??=new();all.Clear();fight.Threats(all);return all;}
+    internal static bool Threatens(this IBossFight fight)=>Now(fight).Count>0;
+    /// <summary>True if something lands within so many seconds of this moment.</summary>
+    internal static bool Lands(this IBossFight fight,float time,float within)
+    {
+        foreach(var one in Now(fight))if(MathF.Abs(one.In-time)<within)return true;
+        return false;
+    }
+}
+
 /// <summary>What a player does in one frame.</summary>
 internal readonly record struct Pad(Vector2 Move,bool Attack=false,bool Guard=false,Vector2 Aim=default);
 
 /// <summary>Walks a simulated player through dangerous ground.</summary>
 internal static class Footwork
 {
+    /// <summary>What a walker asks about the ground. The answers do not change during one call of Way.</summary>
+    internal interface ILand
+    {
+        bool Danger(Vector2 p);
+        Vector2 Ground(Vector2 p);
+        /// <summary>True if a blow falls on this ground about so many seconds from now.</summary>
+        bool Lands(Vector2 p,float time);
+    }
+    static readonly Vector2[] sixteen=Fan(16),sixtyFour=Fan(64);
+    static Vector2[] Fan(int ways)
+    {
+        var fan=new Vector2[ways];
+        for(int i=0;i<ways;i++){float a=i*MathF.Tau/ways;fan[i]=new(MathF.Cos(a),MathF.Sin(a));}
+        return fan;
+    }
+    static bool Bad<T>(ref T land,Vector2 p) where T:struct,ILand=>
+        land.Danger(p) || land.Danger(p+new Vector2(5,0)) || land.Danger(p-new Vector2(5,0)) || land.Danger(p+new Vector2(0,5)) || land.Danger(p-new Vector2(0,5));
+    /// <summary>A first step into a wall goes nowhere, however little of it is in the way. A traveller moves on one axis at a time.</summary>
+    static bool Starts<T>(ref T land,Vector2 feet,Vector2 way) where T:struct,ILand
+    {
+        if(MathF.Abs(way.X)>.2f){var x=feet+new Vector2(way.X*2,0);if(land.Ground(x)==x)return true;}
+        if(MathF.Abs(way.Y)>.2f){var y=feet+new Vector2(0,way.Y*2);if(land.Ground(y)==y)return true;}
+        return false;
+    }
     /// <summary>The way out of danger, or toward the goal if the ground on the way is safe.</summary>
     /// <param name="pace">The way they walk now. A person who runs does not turn round at every step.</param>
-    /// <param name="lands">True if a blow falls on this ground about so many seconds from now.</param>
     /// <param name="side">Above 0 it likes to leave to the east, below 0 to the west.</param>
-    internal static Vector2 Way(Vector2 feet,Vector2 goal,float near,Func<Vector2,bool> danger,Func<Vector2,Vector2> ground,float side=0,Vector2 pace=default,Func<Vector2,float,bool> lands=null)
+    /// <param name="lands">Whether to ask for the blows that come first.</param>
+    internal static Vector2 Way<T>(ref T land,Vector2 feet,Vector2 goal,float near,float side=0,Vector2 pace=default,bool lands=false) where T:struct,ILand
     {
-        bool Bad(Vector2 p)=>danger(p) || danger(p+new Vector2(5,0)) || danger(p-new Vector2(5,0)) || danger(p+new Vector2(0,5)) || danger(p-new Vector2(0,5));
-        bool Free(Vector2 p)=>Vector2.Distance(ground(p),p)<=.5f;
-        // A first step into a wall goes nowhere, however little of it is in the way. A traveller moves on one axis at a time.
-        bool Starts(Vector2 way)
-        {
-            Vector2 x=feet+new Vector2(way.X*2,0),y=feet+new Vector2(0,way.Y*2);
-            return MathF.Abs(way.X)>.2f && ground(x)==x || MathF.Abs(way.Y)>.2f && ground(y)==y;
-        }
-        if(Bad(feet)){
+        if(Bad(ref land,feet)){
             Vector2 best=default;float least=float.MaxValue;
+            // How far each way was looked at, and whether something ends it: a wall, or another blow that comes first. Nothing was looked at yet while Wall is 0.
+            Span<(float Wall,float Blow,bool Ends)> room=stackalloc (float,float,bool)[64];
             // A small safe place far away hides between sixteen directions.
-            foreach(int ways in new[]{16,64}){
-                // How far each way was looked at, and whether something ends it: a wall, or another blow that comes first.
-                var seen=new (float Wall,float Blow,bool Ends)[ways];
-                for(int i=0;i<ways;i++){float a=i*MathF.Tau/ways;seen[i]=(2,6,!Starts(new(MathF.Cos(a),MathF.Sin(a))));}
-                for(float far=8;far<=(ways==16?150:290) && far<least+70;far+=8)for(int i=0;i<ways;i++){
-                    if(seen[i].Ends)continue;
-                    float a=i*MathF.Tau/ways;
-                    var way=new Vector2(MathF.Cos(a),MathF.Sin(a));
+            for(int fine=0;fine<2;fine++){
+                var fan=fine==0?sixteen:sixtyFour;
+                var seen=room[..fan.Length];
+                seen.Clear();
+                for(float far=8;far<=(fine==0?150:290) && far<least+70;far+=8)for(int i=0;i<fan.Length;i++){
+                    ref var one=ref seen[i];
+                    if(one.Ends)continue;
+                    var way=fan[i];
                     var p=feet+way*far;
                     float cost=far-way.X*side*far*.6f+Vector2.Distance(p,goal)*.05f-Vector2.Dot(way,pace)*20;
-                    if(cost>=least || Bad(p))continue;
-                    ref var one=ref seen[i];
-                    for(;one.Wall<=far && !one.Ends;one.Wall+=3)one.Ends=!Free(feet+way*one.Wall);
-                    if(lands!=null)for(;one.Blow<=far && !one.Ends;one.Blow+=6)one.Ends=lands(feet+way*one.Blow,one.Blow/StreetRun.Speed);
+                    if(cost>=least || Bad(ref land,p))continue;
+                    if(one.Wall==0)one=(2,6,!Starts(ref land,feet,way));
+                    for(;one.Wall<=far && !one.Ends;one.Wall+=3){var q=feet+way*one.Wall;one.Ends=!(Vector2.Distance(land.Ground(q),q)<=.5f);}
+                    if(lands)for(;one.Blow<=far && !one.Ends;one.Blow+=6)one.Ends=land.Lands(feet+way*one.Blow,one.Blow/StreetRun.Speed);
                     if(!one.Ends){least=cost;best=way;}
                 }
                 if(least<float.MaxValue)break;
@@ -80,11 +118,34 @@ internal static class Footwork
         var to=goal-feet;
         if(to.Length()<=near)return default;
         to=Vector2.Normalize(to);
-        if(!Bad(feet+to*9))return to;
+        if(!Bad(ref land,feet+to*9))return to;
         // Walk round the danger if one of the two sides is free.
-        foreach(int d in new[]{1,-1}){var round=new Vector2(-to.Y,to.X)*d;if(!Bad(feet+round*9+to*4) && ground(feet+round*9)==feet+round*9)return Vector2.Normalize(round+to*.3f);}
+        for(int d=1;d>=-1;d-=2){var round=new Vector2(-to.Y,to.X)*d;if(!Bad(ref land,feet+round*9+to*4) && land.Ground(feet+round*9)==feet+round*9)return Vector2.Normalize(round+to*.3f);}
         return default;
     }
+    /// <summary>The ground of a fight as a careful player reads it.</summary>
+    readonly struct Marked(List<Threat> threats,Encounter battle,Vector2 feet):ILand
+    {
+        public bool Danger(Vector2 p)
+        {
+            foreach(ref readonly var one in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(threats))if(one.Fight.Covers(one,p))return true;
+            return false;
+        }
+        public bool Lands(Vector2 p,float time)
+        {
+            foreach(ref readonly var one in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(threats))if(MathF.Abs(one.In-time)<.12f && one.Fight.Covers(one,p))return true;
+            return false;
+        }
+        /// <summary>True if a blow falls here in less than .7 seconds.</summary>
+        internal bool Soon(Vector2 p)
+        {
+            foreach(ref readonly var one in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(threats))if(one.In<.7f && one.Fight.Covers(one,p))return true;
+            return false;
+        }
+        // Steps that a body in the way would stop are no way out.
+        public Vector2 Ground(Vector2 p)=>battle.Clear(p,feet)?battle.Constrain(p):p+Vector2.One*9;
+    }
+    [ThreadStatic] static List<Threat> read;
     internal static Vector2 Pace(Visit v)
     {
         float a=v.Hero.TravelDirection*MathF.PI/4;
@@ -94,28 +155,28 @@ internal static class Footwork
     internal static Pad Careful(Visit v,IBossFight fight)
     {
         var feet=v.Hero.Feet;
-        var threats=fight.Threats().ToArray();
-        var battle=v.Hero.Fight;
-        // Steps that a body in the way would stop are no way out.
-        Vector2 Ground(Vector2 p)=>battle.Clear(p,feet)?battle.Constrain(p):p+Vector2.One*9;
-        bool Danger(Vector2 p)=>Array.Exists(threats,t=>t.Covers(p));
-        bool Lands(Vector2 p,float time)=>Array.Exists(threats,t=>MathF.Abs(t.In-time)<.12f && t.Covers(p));
+        var threats=read??=new();
+        threats.Clear();fight.Threats(threats);
+        var land=new Marked(threats,v.Hero.Fight,feet);
         // Two short of the longest reach that a dagger has, because a foe that moves away is soon too far.
         float reach=Math.Max(23,WeaponCombat.For(v.Gear.Item(Inventory.WeaponSlot)).Range-6);
-        var goal=fight.Target ?? fight.Post;
+        var target=fight.Target;
+        var goal=target ?? fight.Post;
         var step=fight.Path(feet,goal);
-        var move=Way(feet,step,step!=goal?1:fight.Target==null?6:Math.Min(26,reach),Danger,Ground,pace:Pace(v),lands:Lands);
+        v.HoldFloor();
+        var move=Way(ref land,feet,step,step!=goal?1:target==null?6:Math.Min(26,reach),pace:Pace(v),lands:true);
+        v.LetFloor();
         var aim=goal-feet;
         // A long weapon reaches from far away, so leaving in time comes before another swing.
-        bool safe=!Array.Exists(threats,t=>t.In<.7f && t.Covers(feet));
+        bool safe=!land.Soon(feet);
         // The thrust takes a step, so the ground in front must be safe too.
         if(safe && aim!=default && v.Hero.ThrustNext(v.Gear.Item(Inventory.WeaponSlot))){
             var landing=feet+Vector2.Normalize(aim)*StreetRun.ThrustStep;
-            safe=!Array.Exists(threats,t=>t.In<.7f && t.Covers(landing));
+            safe=!land.Soon(landing);
         }
-        bool strike=fight.Target!=null && aim.Length()<reach && v.Hero.SwingTime<=0 && safe;
+        bool strike=target!=null && aim.Length()<reach && v.Hero.SwingTime<=0 && safe;
         // Nobody runs in the middle of a swing from something that is still far off.
-        if(safe && fight.Target!=null && v.Hero.SwingTime>0 && v.Hero.SwingProgress<=14/23f && aim.Length()<reach+6 && Danger(feet))return new(default,false,false,aim);
+        if(safe && target!=null && v.Hero.SwingTime>0 && v.Hero.SwingProgress<=14/23f && aim.Length()<reach+6 && land.Danger(feet))return new(default,false,false,aim);
         // A blow goes where the traveller looks. Whoever came along a wall turns to the foe first.
         if(strike && aim!=default && !Encounter.InArc(aim,v.Hero.Facing,WeaponCombat.For(v.Gear.Item(Inventory.WeaponSlot)).ArcCosine))return new(Vector2.Normalize(aim),false,false,aim);
         return strike?new(aim*.001f,true,false,aim):new(move,false,false,aim);

@@ -33,7 +33,8 @@ public sealed partial class Visit
             Vector2 from=Scale(a,margin),step=Scale(b,margin)-from;
             if(Square){
                 float enter=0,leave=1;
-                foreach(var (p,v) in new[]{(from.X,step.X),(from.Y,step.Y)}){
+                for(int axis=0;axis<2;axis++){
+                    var (p,v)=axis==0?(from.X,step.X):(from.Y,step.Y);
                     if(Math.Abs(v)<.0001f){if(Math.Abs(p)>=1)return true;continue;}
                     float one=(-1-p)/v,two=(1-p)/v;
                     enter=Math.Max(enter,Math.Min(one,two));leave=Math.Min(leave,Math.Max(one,two));
@@ -50,6 +51,15 @@ public sealed partial class Visit
     internal static readonly Dictionary<string,Fitting[]> Layouts=new();
     static readonly Fitting[] bare=Array.Empty<Fitting>();
     readonly HashSet<Fitting> burnt=new();
+    /// <summary>What never changes about a hall. Every step on its floor asks for it.</summary>
+    internal readonly record struct HallFacts(Hall Hall,float Built,bool Thorns,Vector2? Hoard,Fitting[] Fittings);
+    HallFacts facts;
+    HallFacts Facts(Hall hall)
+    {
+        if(!ReferenceEquals(facts.Hall,hall))
+            facts=new(hall,Built(hall.Object),hall.Object=="Thorns",hoards.TryGetValue(Progress.Area,out var at)?at:null,Layouts.GetValueOrDefault(Progress.Area));
+        return facts;
+    }
     /// <summary>What stands in this hall now.</summary>
     internal IEnumerable<Fitting> Fittings
     {
@@ -70,8 +80,8 @@ public sealed partial class Visit
         "Fountain"=>33,"Inscription"=>25,"West brazier" or "East brazier"=>17,
         "Water release"=>39,"Heavy switch"=>35,"Chain"=>35,_=>0};
     /// <summary>A mechanism stands from the start, except on the knight's duelling floor.</summary>
-    internal bool Furnished=>Chamber!=null && Built(Chamber.Object)>0 && (Chamber.Enemy!="Knight" || Hero.Fight?.Cleared!=false);
-    internal bool Brambles=>Chamber?.Object=="Thorns" && !Has("Thorns");
+    internal bool Furnished=>Chamber is {} hall && Facts(hall).Built>0 && (hall.Enemy!="Knight" || Hero.Fight?.Cleared!=false);
+    internal bool Brambles=>Chamber is {} hall && Facts(hall).Thorns && !Has("Thorns");
     /// <summary>The point that the interact radius is measured from.</summary>
     internal Vector2 Spot=>Chamber?.Object=="Thorns"?new(-6,145):Plinth;
     /// <summary>A free place to stand beside the hall's object.</summary>
@@ -87,12 +97,15 @@ public sealed partial class Visit
     readonly List<Solid> standingNow=new();
     void Stand(List<Solid> solids,bool later)
     {
-        if(Chamber==null)return;
+        if(Chamber is not {} hall)return;
+        var known=Facts(hall);
         if(Brambles)solids.Add(new(new(Arena.Left,145),34,37));
-        else if(Furnished || Available || later && Chamber.Object is not ("" or "Thorns"))
-            solids.Add(new(new(240,126),Math.Max(23,Built(Chamber.Object)),12));
-        if(HoardAt is Vector2 chest)solids.Add(new(chest,25,11));
-        if(Layouts.ContainsKey(Progress.Area))foreach(var fitting in Fittings)solids.Add(fitting.Body);
+        else if(Furnished || Available || later && hall.Object is not ("" or "Thorns"))
+            solids.Add(new(new(240,126),Math.Max(23,known.Built),12));
+        if(known.Hoard is Vector2 chest)solids.Add(new(chest,25,11));
+        if(known.Fittings==null)return;
+        bool cut=Has("Thorns");
+        foreach(var fitting in known.Fittings)if(fitting.Kind!="bramble" || !cut && !burnt.Contains(fitting))solids.Add(fitting.Body);
     }
     /// <summary>Move a point off every solid.</summary>
     internal Vector2 Clear(Vector2 p,bool later=false)
@@ -107,17 +120,33 @@ public sealed partial class Visit
         p=FloorPoint(p);
         // A plinth can rise where the hero stands after a fight. Let them walk out.
         // This is asked for many points in every frame, so it uses one list again and again.
-        standingNow.Clear();
-        Stand(standingNow,false);
-        foreach(var solid in standingNow)if(!solid.Holds(Hero.Feet))p=FloorPoint(solid.Push(p));
+        if(!floorHeld){
+            standingNow.Clear();
+            Stand(standingNow,false);
+        }
+        if(standingNow.Count==0)return p;
+        var feet=Hero.Feet;
+        foreach(var solid in standingNow)if(!solid.Holds(feet))p=FloorPoint(solid.Push(p));
         return p;
     }
-    internal bool ClearWay(Vector2 a,Vector2 b)=>Solids().TrueForAll(solid=>solid.Misses(a,b));
+    bool floorHeld;
+    /// <summary>Until LetFloor, nothing on this floor changes, so Ground looks at its solids only once. For someone who asks about many points and does nothing else.</summary>
+    internal void HoldFloor(){standingNow.Clear();Stand(standingNow,false);floorHeld=true;}
+    internal void LetFloor()=>floorHeld=false;
+    internal bool ClearWay(Vector2 a,Vector2 b)
+    {
+        standingNow.Clear();
+        Stand(standingNow,false);
+        foreach(var solid in standingNow)if(!solid.Misses(a,b))return false;
+        return true;
+    }
     /// <summary>The direction to walk from one point to another, around anything solid.</summary>
     internal Vector2 Steer(Vector2 from,Vector2 goal)
     {
-        if(Chamber!=null && Layouts.ContainsKey(Progress.Area))return Maze().Way(from,goal) ?? Encounter.Unit(goal-from);
-        foreach(var solid in Solids()){
+        if(Chamber is {} hall && Facts(hall).Fittings!=null)return Maze().Way(from,goal) ?? Encounter.Unit(goal-from);
+        standingNow.Clear();
+        Stand(standingNow,false);
+        foreach(var solid in standingNow){
             if(solid.Misses(from,goal,1))continue;
             Vector2 a=solid.Scale(from,Berth),b=solid.Scale(goal,Berth);
             float far=a.Length(),angle=MathF.Atan2(a.Y,a.X);
@@ -134,12 +163,23 @@ public sealed partial class Visit
 
     // Halls with walls inside them need a real path.
     /// <summary>The way that a foe walks. When walls close every way, it comes as near as it can.</summary>
-    internal Vector2 Chase(Vector2 from,Vector2 goal)=>Chamber!=null && Layouts.ContainsKey(Progress.Area)?Maze().Chase(from,goal):Steer(from,goal);
+    internal Vector2 Chase(Vector2 from,Vector2 goal)=>Chamber is {} hall && Facts(hall).Fittings!=null?Maze().Chase(from,goal):Steer(from,goal);
     Trail Maze()
     {
-        var solids=Solids();
+        // The map stays while the same things stand here. Several foes walk to the same place in one frame.
+        mazeNow.Clear();
+        Stand(mazeNow,false);
+        if(maze!=null && System.Runtime.InteropServices.CollectionsMarshal.AsSpan(mazeNow).SequenceEqual(mazeFor)){maze.Again();return maze;}
+        var solids=mazeFor=mazeNow.ToArray();
         // Someone who already touches a side may slide along it.
-        bool Free(Vector2 a,Vector2 b,float margin)=>solids.TrueForAll(s=>s.Misses(a,b,s.Holds(a,margin+.5f) || s.Holds(b,margin+.5f)?0:margin));
-        return new Trail(new(Arena.Left,Arena.Top),new(Arena.Right,Arena.Bottom),p=>solids.Exists(s=>s.Holds(p,3)),Free);
+        bool Free(Vector2 a,Vector2 b,float margin)
+        {
+            foreach(ref readonly var s in solids.AsSpan())if(!s.Misses(a,b,s.Holds(a,margin+.5f) || s.Holds(b,margin+.5f)?0:margin))return false;
+            return true;
+        }
+        return maze=new Trail(new(Arena.Left,Arena.Top),new(Arena.Right,Arena.Bottom),p=>Array.Exists(solids,s=>s.Holds(p,3)),Free);
     }
+    Trail maze;
+    Solid[] mazeFor;
+    readonly List<Solid> mazeNow=new();
 }
