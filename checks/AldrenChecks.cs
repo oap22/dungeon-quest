@@ -50,6 +50,8 @@ internal static class AldrenChecks
             var old=Meet(false);var now=Meet(true);
             foreach(bool stops in new[]{false,true}){
                 var some=Enumerable.Range(0,people).Where(k=>new BossSpar(from+k,skill:skill).Stops==stops).ToArray();
+                // Nobody skilled stops for long.
+                if(some.Length==0)continue;
                 double Pace((double Won,int Hits,double Minutes)[] all)=>some.Sum(k=>(double)all[k].Hits)/some.Sum(k=>all[k].Minutes);
                 double Pull((double Won,int Hits,double Minutes)[] all,double pace,double mean,int k)=>(all[k].Hits-pace*all[k].Minutes)/mean;
                 double a=Pace(old),b=Pace(now),ma=some.Average(k=>old[k].Minutes),mb=some.Average(k=>now[k].Minutes);
@@ -71,15 +73,16 @@ internal static class AldrenChecks
     /// <summary>Players with habits, delays and mistakes. The hand comes only in part 2, only for a strike, never in two openings that follow each other, and hurts only on its shadow.</summary>
     static void Sparring()
     {
-        var rows=BossFair.Together(48,n=>{
+        var rows=BossFair.Together(240,n=>{
             var v=MillChecks.Door();
             v.Progress.Deaths=n;v.MeetAgain();
             var shrine=v.Shrine;
             var spar=new BossSpar(n+1,skill:n%3/2f);
-            Sanctuary.Shade? old=null;
+            Sanctuary.Swath? old=null;
             var phase=shrine.Phase;
             float shown=0;
             int openings=0,last=-9,wards=0,hits=0;
+            bool struck=false;
             for(int i=0;i<60*150 && shrine.Alive;i++){
                 float before=v.Hero.Hearts;
                 var feet=v.Hero.Feet;
@@ -90,24 +93,26 @@ internal static class AldrenChecks
                 phase=shrine.Phase;
                 if(shrine.Ward is {} now){
                     Require(shrine.Part==2,"the hand leaves the door in part "+shrine.Part);
-                    Require(!hurt,"the hand hurts before it lands");
                     if(old==null){
+                        Require(Leaves(now,feet,shrine.Fallen),"no way out of the floor of the hand from "+feet);
                         Require(openings-last>1,"two covered openings follow each other");
                         Require(Vector2.Distance(shrine.Hands[shrine.Fighter].At,v.Hero.Feet)<56,"the hand comes for someone who is far away");
-                        last=openings;shown=0;wards++;
-                    }else Require(now.Center==old.Value.Center && now.Radius==old.Value.Radius,"the shadow of the hand moves");
+                        last=openings;shown=0;wards++;struck=false;
+                    }else Require((now.X0,now.X1)==(old.Value.X0,old.Value.X1),"the floor of the hand moves");
                     shown+=Dt;
-                }else if(old is {} gone && shrine.Vulnerable){
-                    Require(shown>=1.12f-Dt*3,$"the hand lands after only {shown:F2} s");
-                    Require(!hurt || gone.Covers(feet) || gone.Covers(v.Hero.Feet),"the hand hurts outside its shadow");
-                    if(hurt)hits++;
+                }
+                if((shrine.Ward ?? old) is {} floor && hurt){
+                    Require(shown>=1.12f-Dt*3,$"the hand hurts after only {shown:F2} s");
+                    Require(floor.Covers(feet,1),"the hand hurts outside its floor");
+                    Require(!struck,"one wipe hurts twice");
+                    struck=true;hits++;
                 }
                 old=shrine.Ward;
             }
             return (Wards:wards,Hits:hits);
         });
         int wards=rows.Sum(r=>r.Wards),hits=rows.Sum(r=>r.Hits);
-        Require(wards>=48,"simulated players hardly meet the hand: "+wards);
+        Require(wards>=240,"simulated players hardly meet the hand: "+wards);
         Require(hits>0 && hits<wards*.6f,$"the hand hits {hits} of {wards} times");
         // Without the move there is nothing to see. The strength test needs that to be the boss of before.
         Sanctuary.Covering=false;
@@ -122,6 +127,12 @@ internal static class AldrenChecks
         }finally{Sanctuary.Covering=true;}
         Console.WriteLine($"PASS {wards} covering hands against simulated players, {hits} of them hit");
     }
+    /// <summary>From here an edge is at most 66 pixels away, which is 0.63 s of the 1.12 s. There is floor behind it, and no pillar stands before it.</summary>
+    static bool Leaves(Sanctuary.Swath floor,Vector2 feet,bool[] fallen)=>new[]{floor.X0,floor.X1}.Any(x=>{
+        int way=Math.Sign(x-feet.X);
+        for(float at=feet.X;(x+way*8-at)*way>0;at+=way*2)if(Sanctuary.Floor(new(at,feet.Y),fallen)!=new Vector2(at,feet.Y))return false;
+        return Math.Abs(x-feet.X)<=66;
+    });
     /// <summary>Someone who comes near and never strikes again sees the whole opening after the hand has landed.</summary>
     static void Lingers()
     {
@@ -211,8 +222,8 @@ internal static class AldrenChecks
             var b=new Bout(seed,new(80+random.Next(320),130+random.Next(85)),"sword",null,part);
             string move="";
             float shown=0;
-            Sanctuary.Scratch? line=null;Sanctuary.Swath? dust=null;Sanctuary.Shade? shade=null;
-            b.Shrine.Seen=m=>{moves.Add(part+m);move=m;shown=0;line=null;dust=null;shade=null;};
+            Sanctuary.Scratch? line=null;Sanctuary.Swath? dust=null;Sanctuary.Shade? shade=null;Sanctuary.Swath? wiped=null;
+            b.Shrine.Seen=m=>{moves.Add(part+m);move=m;shown=0;line=null;dust=null;shade=null;wiped=null;};
             var way=Vector2.Zero;
             for(int i=0;i<60*40;i++){
                 if(i%40==0)way=random.Next(3)==0?Vector2.Zero:Vector2.Normalize(new Vector2(random.Next(-9,10),random.Next(-9,10))+new Vector2(.1f));
@@ -221,7 +232,8 @@ internal static class AldrenChecks
                 b.Step(way);
                 if(b.Shrine.Line is {} a){if(line?.Open==true && !a.Open)shown=0;line=a;}
                 if(b.Shrine.Dust is {} d)dust=d;
-                if((b.Shrine.Shadow ?? b.Shrine.Ward) is {} s)shade=s;
+                if(b.Shrine.Shadow is {} s)shade=s;
+                if(b.Shrine.Ward is {} f)wiped=f;
                 shown+=Dt;
                 if(b.Hero.Hearts>=before)continue;
                 blows++;
@@ -230,6 +242,7 @@ internal static class AldrenChecks
                 bool fair=move switch{
                     "reach" or "false reach"=>line is {Open:false} l && LongReach.Gap(feet,l.From,l.To)<l.HalfWidth+3,
                     "sweep"=>dust is {} w && (feet.X-w.X0)*(feet.X-w.X1)<=60,
+                    "covering hand"=>wiped is {} g && g.Covers(feet,1),
                     _=>shade is {} z && new Vector2(feet.X-z.Center.X,(feet.Y-z.Center.Y)/Sanctuary.Shade.Flat).Length()<z.Radius+3};
                 Require(fair,$"{move} hit outside its warning at {feet}");
                 b.Hero.ChangeHealth(9);
@@ -290,9 +303,10 @@ internal static class AldrenChecks
             var shrine=v.Shrine;
             Array.Fill(v.Progress.Habits,.8f);
             shrine.Skip(2);shrine.Mind.Brain=new Bent(first+answer);
-            Sanctuary.Shade? old=null;
+            Sanctuary.Swath? old=null;
             float shown=0;
             int wards=0,openings=0,last=-9;
+            bool hit=false;
             var phase=shrine.Phase;
             for(int i=0;i<60*120 && shrine.Part==2;i++){
                 float before=v.Hero.Hearts;
@@ -312,14 +326,19 @@ internal static class AldrenChecks
                         Require(Vector2.Distance(shrine.Hands[shrine.Fighter].At,v.Hero.Feet)<56,"the hand comes for someone who is far away");
                         Require(answer==0 || v.Hero.SwingTime>0 || v.Hero.Fight.Foes[shrine.Fighter].Life<=1,"the hand comes before the blow");
                         Require(openings-last>1,"two covered openings follow each other");
-                        last=openings;shown=0;
-                    }else Require(now.Center==old.Value.Center && now.Radius==old.Value.Radius,"the shadow of the hand moves");
-                    Require(!hurt,"the hand hurts before it lands");
+                        last=openings;shown=0;hit=false;
+                    }else Require((now.X0,now.X1)==(old.Value.X0,old.Value.X1),"the floor of the hand moves");
                     shown+=Dt;
-                }else if(old is {} gone && shrine.Vulnerable){
-                    Require(shown>=1.12f-Dt*3,$"the hand lands after only {shown:F2} s");
-                    Require(hurt==gone.Covers(v.Hero.Feet),"the hand does not hurt exactly its shadow");
-                    if(greedy){stayed++;if(hurt)struck++;}else Require(!hurt,"a careful traveller cannot leave the shadow of the hand");
+                    // A blow pushes the traveller, so look at the place where it fell.
+                    Require(!hurt || shown>=1.12f-Dt*3 && now.Covers(feet,1),$"the hand hurts after {shown:F2} s at {feet}");
+                }
+                hit|=hurt;
+                Require(greedy || !hurt || shrine.Ward==null && old==null,"a careful traveller cannot leave the floor of the hand");
+                if(shrine.Ward==null && old is {} gone && shrine.Vulnerable){
+                    Require(shown>=1.12f-Dt*3,$"the hand is done after only {shown:F2} s");
+                    // Others may walk back in behind the hand.
+                    Require(hit || !greedy || !gone.Covers(feet),"the hand misses someone who stays on its floor");
+                    if(greedy){stayed++;if(hit)struck++;}
                     // The stuck hand is free to be hurt again, for a whole opening.
                     Require(shrine.Target!=null && shrine.Time>1.8f,"no opening after the hand has landed");
                 }
