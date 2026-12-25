@@ -8,7 +8,11 @@ public partial class Room
 {
     // Pixels of a stalk, kept by shape, so a whole field can move every frame. Each place holds only the ink that ends on top.
     // Flat is the same list for the game window: the step from the foot, and the finished colour.
-    sealed record Stem(int Left,int Right,int Top,int Bottom,(short X,short Y,uint Ink)[] Parts,(int Step,uint Ink)[] Flat);
+    sealed record Stem(int Left,int Right,int Top,int Bottom,(short X,short Y,uint Ink)[] Parts)
+    {
+        (int Step,uint Ink)[] flat;
+        public (int Step,uint Ink)[] Flat=>flat??=Array.ConvertAll(Parts,p=>(p.Y*View.Width+p.X,litInks[p.Ink]));
+    }
     static readonly Dictionary<int,Stem> stalks=new();
     // The shapes that every field uses, by lean, height and seed.
     static readonly Stem[] common=new Stem[64*64*12];
@@ -16,49 +20,53 @@ public partial class Room
         common[((lean+32)*64+tall)*12+seed]??=StalkParts(lean,tall,seed):StalkParts(lean,tall,seed);
     static readonly string[] stalkInks={"5b4128","80602f","b98d3f","a67c36","93713a","ffe697","eebb50","d79d3b","9d6b2b","f3cd6c","f8dc8c"};
     static readonly uint[] litInks=Array.ConvertAll(stalkInks,Canvas.Bits);
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     static Stem StalkParts(int lean,int tall,int seed)
     {
         int key=(lean+512)*65536+(tall+512)*16+seed;
         // Two threads may paint fields at once.
         lock(stalks)if(stalks.TryGetValue(key,out var stem))return stem;
-        var made=new List<(int X,int Y,int Ink)>(128);
-        void Dot(int a,int b,int ink)=>made.Add((a,b,ink));
+        // A stalk has one dot for each step up and fewer than eighty more.
+        Span<(int X,int Y,int Ink)> made=tall<200?stackalloc (int,int,int)[tall<0?80:tall+80]:new (int,int,int)[tall+80];
+        int count=0;
         int At(int k)=>(int)MathF.Round(lean*MathF.Pow(k/(float)tall,1.8f));
         for(int k=0;k<tall;k++)
-            Dot(At(k),-k,k<tall/4?0:k<tall/2?1:seed%3==0?2:3);
-        if(seed%4==0)for(int k=0;k<9;k++)Dot(At(tall/2)-k/2-1,-tall/2-k,4);
+            made[count++]=(At(k),-k,k<tall/4?0:k<tall/2?1:seed%3==0?2:3);
+        if(seed%4==0)for(int k=0;k<9;k++)made[count++]=(At(tall/2)-k/2-1,-tall/2-k,4);
         int head=10+seed%4,side=lean>0?1:-1;
         for(int k=0;k<head;k++){
             int a=At(tall-head+k+2)+side*k/5,b=-tall-k/2+head/2-(k-head/2);
             int half=k==0 || k==head-1?0:1;
-            for(int i=-half;i<=half;i++)Dot(a+i,b,i<0?5:i==0?k%2==0?6:7:8);
-            if(k%3==1)Dot(a+side*2,b-1,9);
+            for(int i=-half;i<=half;i++)made[count++]=(a+i,b,i<0?5:i==0?k%2==0?6:7:8);
+            if(k%3==1)made[count++]=(a+side*2,b-1,9);
         }
-        for(int k=0;k<4;k++)Dot(At(tall)+side*(2+k/2),-tall-head/2-k,10);
+        for(int k=0;k<4;k++)made[count++]=(At(tall)+side*(2+k/2),-tall-head/2-k,10);
         int left=0,right=0,top=0,bottom=0;
+        made=made[..count];
         foreach(var (a,b,_) in made){left=Math.Min(left,a);right=Math.Max(right,a);top=Math.Min(top,b);bottom=Math.Max(bottom,b);}
         // Walk back from the last dot. The first one met in a place is the one on top.
         int wide=right-left+1;
         var seen=new bool[wide*(bottom-top+1)];
-        var kept=new List<(short X,short Y,uint Ink)>(made.Count);
-        for(int i=made.Count-1;i>=0;i--){
+        Span<(short X,short Y,uint Ink)> kept=new (short,short,uint)[count];
+        int n=0;
+        for(int i=count-1;i>=0;i--){
             var (a,b,ink)=made[i];
             ref bool taken=ref seen[(b-top)*wide+a-left];
-            if(!taken){taken=true;kept.Add(((short)a,(short)b,(uint)ink));}
+            if(!taken){taken=true;kept[n++]=((short)a,(short)b,(uint)ink);}
         }
         // A slow drift through every shape must not fill the memory.
         lock(stalks){
             if(stalks.Count>=20000)stalks.Clear();
-            return stalks[key]=new(left,right,top,bottom,kept.ToArray(),kept.ConvertAll(p=>(p.Y*View.Width+p.X,litInks[p.Ink])).ToArray());
+            return stalks[key]=new(left,right,top,bottom,kept[..n].ToArray());
         }
     }
+    // Fields use a few fixed shades, one for each row at most.
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<float,uint[]> shadeInks=new();
     /// <summary>One stalk taller than the traveller. No wind moves it.</summary>
     internal static void Stalk(Canvas g,int x,int y,int tall,float lean,int seed,float shade=0)
     {
         if(shade<=0){Stalk(g,x,y,Field((int)MathF.Round(lean),tall,seed%12),litInks);return;}
-        var dark=Canvas.Ink("2a2030");
-        Span<uint> inks=stackalloc uint[stalkInks.Length];
-        for(int i=0;i<inks.Length;i++)inks[i]=Canvas.Bits(Canvas.Ink(stalkInks[i]).Lerp(dark,shade));
+        var inks=shadeInks.GetOrAdd(shade,part=>Array.ConvertAll(stalkInks,ink=>Canvas.Bits(Canvas.Ink(ink).Lerp(Canvas.Ink("2a2030"),part))));
         Stalk(g,x,y,Field((int)MathF.Round(lean),tall,seed%12),inks);
     }
     static void Stalk(Canvas g,int x,int y,Stem stem,ReadOnlySpan<uint> inks)
