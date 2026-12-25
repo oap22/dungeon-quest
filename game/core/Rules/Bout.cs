@@ -188,10 +188,14 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     /// <summary>More places where nobody walks: a mast, a hole.</summary>
     internal virtual IReadOnlyList<(Vector2 At,Vector2 Half)> Blocks=>nothing;
     static readonly (Vector2,Vector2)[] nothing=Array.Empty<(Vector2,Vector2)>();
+    /// <summary>The same list without a call for each of its places. A fight asks about them for hundreds of points.</summary>
+    static ReadOnlySpan<(Vector2 At,Vector2 Half)> Flat(IReadOnlyList<(Vector2 At,Vector2 Half)> blocks)=>blocks switch{
+        (Vector2,Vector2)[] fixedOnes=>fixedOnes,
+        List<(Vector2 At,Vector2 Half)> grown=>System.Runtime.InteropServices.CollectionsMarshal.AsSpan(grown),
+        _=>blocks.ToArray()};
     Vector2 Around(Vector2 p)
     {
-        var blocks=Blocks;
-        if(!ReferenceEquals(blocks,nothing))for(int i=0;i<blocks.Count;i++)p=Outside(p,blocks[i]);
+        foreach(ref readonly var block in Flat(Blocks))p=Outside(p,block);
         p.Y=Math.Max(p.Y,Shore);
         return World.Ground(Bulk is {} body?Outside(p,body):p);
     }
@@ -307,7 +311,7 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     bool Clearing(Vector2 p,float room)
     {
         if(Visit.FloorPoint(p)!=p)return false;
-        for(int i=0;i<inWay.Count;i++)if(!(((p-inWay[i].At)/(inWay[i].Half+new Vector2(room))).LengthSquared()>=1))return false;
+        foreach(ref readonly var one in Flat(inWay))if(!(((p-one.At)/(one.Half+new Vector2(room))).LengthSquared()>=1))return false;
         return true;
     }
     /// <summary>The straight walk of Trail.Free, with this much room around each block.</summary>

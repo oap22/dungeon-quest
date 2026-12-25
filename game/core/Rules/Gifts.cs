@@ -238,7 +238,14 @@ public sealed partial class Visit
         }
         worn=now;chosenThen.Clear();chosenThen.AddRange(Progress.Carried);
         var gifts=Gift.None;
-        foreach(var blessing in Carrying)gifts|=blessing.Gift;
+        // The same ones as Carrying, for a fight that has just begun: whoever has fewer than the limit above it in line.
+        Span<int> line=stackalloc int[Blessings.Length];
+        for(int i=0;i<line.Length;i++)line[i]=Won(Blessings[i]) is >=0 and var won?(Progress.Carried.IndexOf(Blessings[i].From)+1)*16+won:-1;
+        for(int i=0;i<line.Length;i++){
+            int above=0;
+            foreach(int other in line)if(other>line[i])above++;
+            if(line[i]>=0 && above<CarryLimit)gifts|=Blessings[i].Gift;
+        }
         Hero.Gifts.Carried=wornGifts=gifts;
     }
     (string[] Victories,int Rank,bool Blessed,int Limit) worn;

@@ -213,6 +213,15 @@ public sealed partial class Visit
         return list.OrderBy(f=>Array.IndexOf(PracticeRoom.Groups,f.Group)).ThenBy(f=>f.Usual).ToArray();
     }
 
+    /// <summary>The tools for each foe, because the halls never change and a trainer starts fights all the time. Each fight gets a copy.</summary>
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string,HashSet<string>> ToolsFor=new();
+    static HashSet<string> ToolsBut(string here)
+    {
+        var tools=new HashSet<string>();
+        foreach(var (id,(site,hall)) in chambers)
+            if(id!=here && hall.Object!="" && !hall.Object.StartsWith("Relic") && hall.Enemy!="Auren")tools.Add(site.Door+":"+hall.Object);
+        return tools;
+    }
     /// <summary>A traveller at the door of one fight, with all that the setup asks for. It is never saved.</summary>
     internal static Visit PracticeAt(PracticeSetup setup,PracticeFoe foe,PracticeFight fight,Action<Journey> remember)
     {
@@ -229,8 +238,7 @@ public sealed partial class Visit
         string guardian=chambers.TryGetValue(foe.Id,out var own)?own.Hall.Guardian:Haunts.TryGetValue(foe.Id,out var road)?road.Guardian:"";
         p.Victories=StoryOrder.Where(name=>name!=guardian).Take(setup.Beaten).ToArray();
         // The tools that a hall may ask for. Relics and the prize of this hall stay where they are.
-        foreach(var (id,(site,hall)) in chambers)
-            if(id!=foe.Id && hall.Object!="" && !hall.Object.StartsWith("Relic") && hall.Enemy!="Auren")p.Taken.Add(site.Door+":"+hall.Object);
+        p.Taken=new(ToolsFor.GetOrAdd(foe.Id,ToolsBut));
         remember?.Invoke(p);
         v.Hero.MaxHearts=v.EarnedHearts;
         v.Hero.ChangeHealth(v.Hero.MaxHearts);
