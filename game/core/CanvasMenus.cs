@@ -1,0 +1,98 @@
+using System;
+using System.Numerics;
+using System.Runtime.InteropServices;
+
+// Strokes that the menus, the text and the title use most. Colours are finished pixels.
+public sealed partial class Canvas
+{
+    /// <summary>Paint the set bits of a small drawing. Bit 0 of a row is its left end.</summary>
+    public void Stencil(ReadOnlySpan<ushort> rows,int x,int y,uint ink)
+    {
+        x+=left;y+=top;
+        bool inside=x>=0 && x+16<=Width;
+        for(int j=0;j<rows.Length;j++,y++){
+            if((uint)y>=(uint)Height)continue;
+            uint bits=rows[j];
+            if(inside){
+                var row=pixels.AsSpan(y*Width+x,16);
+                for(;bits!=0;bits&=bits-1)row[BitOperations.TrailingZeroCount(bits)&15]=ink;
+            }else for(;bits!=0;bits&=bits-1){
+                int at=x+BitOperations.TrailingZeroCount(bits);
+                if((uint)at<(uint)Width)pixels[y*Width+at]=ink;
+            }
+        }
+    }
+    /// <summary>Move a rectangle towards one colour. The weight goes from 0 to 256.</summary>
+    public void Shade(int x,int y,int width,int height,uint ink,int weight)
+    {
+        int right=Math.Min(Width,x+width+left),bottom=Math.Min(Height,y+height+top);
+        x=Math.Max(0,x+left);y=Math.Max(0,y+top);
+        if(right<=x)return;
+        for(;y<bottom;y++)Mix(pixels.AsSpan(y*Width+x,right-x),ink,weight);
+    }
+    /// <summary>The weight that Tint and Wash give to an amount.</summary>
+    public static int Weight(float amount)=>(int)(Math.Clamp(amount,0,1)*256);
+    /// <summary>One row of this picture from a stage point.</summary>
+    public Span<uint> Row(int x,int y,int width)=>pixels.AsSpan((y+top)*Width+x+left,width);
+
+    /// <summary>The same shadow as CastBlock, but the block that hides most of it is skipped at once.</summary>
+    public void CastBehind(int x,int y,int width,int depth,int reach,float amount=.36f)
+    {
+        Dusk dark=new(amount),rim=new(amount*.6f);
+        int right=Math.Min(x+width+reach,Width-left),foot=Math.Min(y+reach/2,Height-top);
+        for(int j=Math.Max(y-depth,-top);j<foot;j++)for(int i=Math.Max(j<y?x+width:x,-left);i<right;i++){
+            float first=Math.Max(Math.Max(0,i-x-width+1),(j-y+1)*2),last=Math.Min(Math.Min(reach,i-x),(j-y+depth)*2);
+            if(first>last)continue;
+            float end=(reach-first)/Math.Max(1,reach*.2f)+(i*7+j*13)%5*.12f;
+            int at=(j+top)*Width+i+left;
+            if(end>.3f)pixels[at]=Dim(pixels[at],end<1?rim:dark);
+        }
+    }
+
+    /// <summary>For each row, the longest run of pixels that hide what lies under them.</summary>
+    public (short From,short To)[] Solid()
+    {
+        var all=new (short From,short To)[Height];
+        for(int y=0;y<Height;y++){
+            var row=pixels.AsSpan(y*Width,Width);
+            int best=0;
+            for(int x=0;x<Width;){
+                int from=x;
+                while(x<Width && row[x]>>24==255)x++;
+                if(x-from>best){best=x-from;all[y]=((short)from,(short)x);}
+                x++;
+            }
+        }
+        return all;
+    }
+    /// <summary>Wash this picture and hang a board over it. Same as Wash, a shadow at the right and the foot of the board, and BlendRect at (0,down).</summary>
+    /// <remarks>Pixels that the board hides are not washed first.</remarks>
+    public void Hang(Canvas board,(short From,short To)[] solid,int down,uint wash,int weight)
+    {
+        const uint black=0xff000000;
+        for(int y=0;y<Height;y++){
+            var row=pixels.AsSpan(y*Width,Width);
+            int k=y-top-down,from=0,to=0;
+            if((uint)k<(uint)solid.Length){from=solid[k].From+left;to=solid[k].To+left;}
+            if(from<0 || to>Width || to<=from)from=to=0;
+            if(weight>0){Mix(row[..from],wash,weight);Mix(row[to..],wash,weight);}
+            // The shadow: nine columns beside the board and nine rows under it, darker near it.
+            int depth=k-264;
+            for(int i=0;i<9;i++)if(k>=26+i && depth<i && (uint)(470+i+left)<(uint)Width)row[470+i+left]=Mix(row[470+i+left],black,i<5?128:66);
+            if((uint)depth<9){
+                int a=Math.Max(0,26+depth+left),b=Math.Min(Width,470+depth+left);
+                if(b>a)Mix(row[a..b],black,depth<5?128:66);
+            }
+            if((uint)k>=(uint)solid.Length)continue;
+            var plank=board.pixels.AsSpan(k*board.Width,board.Width);
+            if(to>from)plank[(from-left)..(to-left)].CopyTo(row[from..to]);
+            for(int x=0;x<plank.Length;x++){
+                if(x+left==from && to>from)x=to-left;
+                if(x>=plank.Length)break;
+                uint c=plank[x];
+                if(c>>24==0 || (uint)(x+left)>=(uint)Width)continue;
+                if(c>>24==255)row[x+left]=c;else BlendRect(board,new(x,k,1,1),new(x,k+down));
+            }
+        }
+    }
+}

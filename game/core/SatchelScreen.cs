@@ -82,5 +82,5 @@ public partial class Street
         status.Visible=help.Visible=!open;
     }
     protected override void WeaponChanged()=>run.CancelSwing();
-    protected override void DrawCurrency(){if(run.HasKey)ItemIcons.Draw(board,"key",423,85);}
+    protected override void DrawCurrency(){if(run.HasKey)Icon("key",423,85);}
 }

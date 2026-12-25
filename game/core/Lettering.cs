@@ -114,23 +114,44 @@ public partial class Room
         }
         foreach(var (letter,drawing) in thin)Cut(letter,drawing,2);
         foreach(var (letter,drawing) in full)Cut(letter,drawing,1);
+        CutStencils();
+    }
+    // The same letters as bits, so that printing does not search or read a picture.
+    readonly ushort[] stencils=new ushort[GlyphRow*6*GlyphTall];
+    readonly byte[] advance=new byte[128],shown=new byte[128];
+    readonly uint[] tones=new uint[inks.Length];
+    void CutStencils()
+    {
+        var sheet=Canvas.Read(art["type"]);
+        foreach(var (letter,(_,wide)) in metrics)for(int j=0;j<GlyphTall;j++)for(int x=0;x<wide;x++)
+            if(sheet.Pixels[((letter-32)/GlyphRow*GlyphCell+j)*sheet.Width+(letter-32)%GlyphRow*GlyphCell+x]!=0)stencils[(letter-32)*GlyphTall+j]|=(ushort)(1<<x);
+        for(int c=0;c<128;c++)shown[c]=(byte)(c==' '?' ':Glyph((char)c));
+        for(int c=0;c<128;c++)advance[c]=(byte)(c==' '?4:metrics[Glyph((char)c)].width+1);
+        // The ink as the engine stored it.
+        for(int i=0;i<inks.Length;i++)tones[i]=Array.Find(Canvas.Read(art[inks[i].Key]).Pixels,p=>p!=0);
+    }
+    uint Tone(string color)
+    {
+        for(int i=0;i<inks.Length;i++)if(inks[i].Key==color)return tones[i];
+        throw new KeyNotFoundException(color);
     }
     char Glyph(char c)=>c switch{'“' or '”'=>'"','’'=>'\'','−' or '·'=>'-',_=>metrics.ContainsKey(c)?c:'?'};
+    /// <summary>Room that one letter takes, with the gap after it.</summary>
+    int Advance(char c)=>c<128?advance[c]:advance[Glyph(c)];
+    ReadOnlySpan<ushort> Stencil(char c)=>stencils.AsSpan(((c<128?shown[c]:Glyph(c))-32)*GlyphTall,GlyphTall);
     int Width(string s)
     {
         int w=0;
-        foreach(char c in s)w+=c==' '?4:metrics[Glyph(c)].width+1;
+        foreach(char c in s)w+=Advance(c);
         return w;
     }
     void Label(string s,int x,int y,string color="type")=>PrintOn(frame,s,x,y,color);
-    void PrintOn(Canvas target,string s,int x,int y,string color)
+    void PrintOn(Canvas target,string s,int x,int y,string color)=>PrintOn(target,s,x,y,Tone(color));
+    void PrintOn(Canvas target,string s,int x,int y,uint ink)
     {
         foreach(char c in s){
-            if(c==' '){x+=4;continue;}
-            char glyph=Glyph(c);
-            int n=glyph-32,w=metrics[glyph].width;
-            target.BlendRect(art[color],new(n%GlyphRow*GlyphCell,n/GlyphRow*GlyphCell,w,GlyphTall),new(x,y));
-            x+=w+1;
+            if(c!=' ')target.Stencil(Stencil(c),x,y,ink);
+            x+=Advance(c);
         }
     }
 }

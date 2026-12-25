@@ -14,25 +14,36 @@ public partial class Room
         if(space>end/2 && text[end]!=' ')end=space;
         return text[..end].TrimEnd(' ','.',',')+"...";
     }
-    List<string> Wrap(string text,int width)
+    // Speech, notes and the menu ask for the same lines again in every frame.
+    readonly Dictionary<(string Text,int Width),List<string>> folded=new();
+    List<string> Wrap(string text,int width)=>new(Folded(text,width));
+    /// <summary>The lines of Wrap, kept for the next frame. Do not change the list.</summary>
+    List<string> Folded(string text,int width)
+    {
+        if(folded.TryGetValue((text,width),out var known))return known;
+        if(folded.Count>=400)folded.Clear();
+        return folded[(text,width)]=Broken(text,width);
+    }
+    List<string> Broken(string text,int width)
     {
         var lines=new List<string>();
+        var row=new System.Text.StringBuilder();
         foreach(string paragraph in text.Split('\n')){
-            string row="";
+            row.Clear();
             int used=0;
             foreach(string word in paragraph.Split(' ',StringSplitOptions.RemoveEmptyEntries)){
                 if(used>0 && used+4+Width(word)>width){
-                    lines.Add(row);row="";used=0;
+                    lines.Add(row.ToString());row.Clear();used=0;
                 }
-                if(used>0){row+=" ";used+=4;}
+                if(used>0){row.Append(' ');used+=4;}
                 foreach(char c in word){
-                    int advance=metrics[Glyph(c)].width+1;
-                    if(used+advance>width){lines.Add(row);row="";used=0;}
-                    row+=c;
+                    int advance=Advance(c);
+                    if(used+advance>width){lines.Add(row.ToString());row.Clear();used=0;}
+                    row.Append(c);
                     used+=advance;
                 }
             }
-            lines.Add(row);
+            lines.Add(row.ToString());
         }
         return lines;
     }
