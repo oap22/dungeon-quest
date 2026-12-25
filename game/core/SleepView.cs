@@ -169,8 +169,6 @@ public partial class Room
             frame.Glow(213,56,60,46,new("7f9fd0"),.35f);
         }
     }
-    // The fold runs from the pillow corner to the middle of the bed and flattens out there.
-    static int Crease(int i)=>4+(int)(23*MathF.Pow((i+24)/29f,.72f));
     void Quilt(int top,int breath)
     {
         int end=BedY+86;
@@ -180,9 +178,7 @@ public partial class Room
             float across=(i+1)/15f,along=(y-top)/(float)(end-top);
             int bend=asleep?(int)MathF.Round((4+.7f*breath)*MathF.Sqrt(Math.Max(0,1-across*across))*(1-.55f*along)):along<.7f?0:Math.Abs(i)>17?1:0;
             int side=asleep?(int)MathF.Round(1.6f*MathF.Sin(along*5)*Math.Clamp(across,-1,1)):0;
-            // Above the fold of an empty bed the pattern slips two pixels.
-            int crease=asleep?99:Crease(i);
-            int p=i+48-side+(y-top<crease && !asleep && i<5?2:0),q=y-BedY+bend,u=p/8,v=q/8;
+            int p=i+48-side,q=y-BedY+bend,u=p/8,v=q/8;
             bool seam=p%8==0 || q%8==0,ridge=asleep?Math.Abs(i+1)<11+breath && y<end-10 && i<8:i<-8;
             string tone=seam?"35476b":(u+v)%2==0?ridge?"6f8fb5":"5a779c":ridge?"b4524c":"96403f";
             Box(BedX+i,y,1,1,tone);
@@ -197,13 +193,26 @@ public partial class Room
             if(!asleep || top+b+n/2>=end)continue;
             for(int k=0;k<n;k++){int x=BedX+a+k*d,y=top+b+k/2;frame.Tint(x,y,Canvas.Ink("14102a"),.42f);frame.Tint(x,y-1,Canvas.Ink("f0dcc0"),.2f);}
         }
-        // Nobody is in the bed: the cloth lies flat but for one fold where the cover was thrown back.
-        if(!asleep)for(int i=-24;i<5;i++){
-            int y=top+Crease(i);
-            // The cloth stands up most near the pillow, so the shade is widest there.
-            int wide=i<-16?3:i<-7?5:i<-1?3:1;
-            frame.Tint(BedX+i,y-1,Canvas.Ink("f0dcc0"),i<-3?.24f:.1f);
-            for(int j=0;j<wide;j++)frame.Tint(BedX+i,y+j,Canvas.Ink("14102a"),j<2?.44f:.22f);
+        // Nobody is in the bed: the corner that was thrown back shows its pale lining and the sheet.
+        if(!asleep){
+            const int wide=18,deep=14;
+            // The corner turned over the fold lands here.
+            const float tipX=13.6f,tipY=17.4f;
+            bool Flap(int i,int j)
+            {
+                float over=(i+.5f)/wide+(j+.5f)/deep;
+                // Both sides run from an end of the fold to the turned corner.
+                return over>=1 && (i+.5f-wide)*tipY-(j+.5f)*(tipX-wide)<=0 && (i+.5f)*(tipY-deep)-(j+.5f-deep)*tipX>=0;
+            }
+            for(int j=0;j<deep+8;j++)for(int i=0;i<wide+4;i++){
+                int x=BedX-24+i,y=top+1+j;
+                float over=(i+.5f)/wide+(j+.5f)/deep;
+                if(over<1)Box(x,y,1,1,over>.86f?"a99a8a":j<2?"b5a892":"d9cbb0");
+                else if(Flap(i,j)){
+                    bool rim=!Flap(i+1,j) || !Flap(i,j+1);
+                    Box(x,y,1,1,over<1.075f?"f6ecd2":over<1.26f?"a5977f":rim?"b3a58d":"c9bda6");
+                }else if(Flap(i-1,j-1) || Flap(i-2,j-2) || Flap(i,j-1) || Flap(i,j-2))frame.Tint(x,y,Canvas.Ink("14102a"),.5f);
+            }
         }
         Box(BedX-24,top-4,50,6,"8f8378");Box(BedX-24,top-5,50,5,"f0e6cf");Box(BedX-24,top-5,50,1,"fffaf0");
         Box(BedX-25,top-4,1,end-top+4,"24161e");Box(BedX+26,top-4,1,end-top+4,"24161e");

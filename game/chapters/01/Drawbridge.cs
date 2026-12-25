@@ -46,10 +46,12 @@ public partial class Room
         for(int y=0;y<640;y++)for(int x=Plate;x<g.Width;x++){
             float depth=RiverDepth(x,y);
             int mirror=2*Plate-1-x,seam=x-Plate-(int)(Noise(x,y,8)*16);
+            // The stream runs in from the west. Only its own mouth has no shore line.
+            bool mouth=y is >=149 and <=165 && x<near[y]+12;
             Color c;
             if(depth>0 || y is >=150 and <=163 && x<near[y]+3){
                 c=source.GetPixel(312+Fold(x-Plate,240),592+Fold(y,40));
-                if(depth>0 && y is <149 or >165){
+                if(depth>0 && !mouth){
                     if(depth<2.2f)c=Canvas.Ink(Noise(x,y,5)>.35f?"a8cfc8":"5c98a4");
                     else if(depth<11 && x<960)c=c.Darkened(.34f*(1-depth/11));
                 }
@@ -58,7 +60,7 @@ public partial class Room
             // The pond ends in a point under the last of the painted bank.
             float shore=y-632-(x-Plate)*.2f-3*(Noise(x,3,9)-.5f);
             if(shore>-3 && depth<=0)c=shore>0?source.GetPixel(312+Fold(x-Plate,240),592+Fold(y,40)):Canvas.Ink(shore>-1?"4c3a35":"5f8a3b");
-            if(depth is <=0 and >-7 && y is <150 or >163){
+            if(depth is <=0 and >-7 && (y is <150 or >163 || !mouth)){
                 c=Canvas.Ink(depth>-3?"4c3a35":depth>-5?"6e5238":Hash(x,y/2)%3==0?"87a243":"5f8a3b");
             }
             float road=RoadGap(x,y)-24-7*(Noise(x,y,15)-.5f)-(Hash(x/3,y/2)&1);
@@ -104,6 +106,8 @@ public partial class Room
             }else if(i%11==1)Rock(g,x,y,3+i%3,2);
             else if(i%5==1)Tuft(g,x,y,Hash(i,7));
         }
+        // One group of its own faces the mouth of the stream.
+        Reeds(g,(int)far[158]+4,159,Hash(5,3));Rock(g,(int)far[151]+1,152,4,3);
         // A wood closes the far bank. Only the trade road goes through it.
         for(int y=30;y<636;y+=22)for(int k=0;k<4;k++){
             int x=1062+k*30+Hash(y,k)%17,b=y+Hash(k,y)%9;
@@ -240,13 +244,17 @@ public partial class Room
                 g.Tint(Visit.BridgeWest+x-ox,b-oy,dark,ink);
             }
         }
-        // The near side beam shows how thick the leaf is.
-        float step=angle==0?1:.5f;
-        for(float u=0;u<LeafLong;u+=step)for(int t=thick;t>=0;t--){
-            var p=LeafPoint(u,LeafWide,angle);
-            int i=(int)u;
-            string tone=t==thick?"1c1620":i%30 is >13 and <19?"3a3542":t<2?"8a5e45":t<5?"60412f":"46302a";
-            g.SetPixel(p.X+(int)(t*sin)-ox,p.Y+(int)(t*Math.Max(cos,.25f))-oy,Canvas.Ink(tone));
+        // The near side beam shows how thick the leaf is. Every pixel of its outline finds its own place
+        // along the beam and down its face, so no water shows through at any angle.
+        float step=angle==0?1:.5f,face=Math.Max(cos,.25f),rise=sin*Lean,area=cos*face+sin*rise;
+        var hinge=LeafPoint(0,LeafWide,angle);
+        int wide=(int)MathF.Ceiling(LeafLong*cos+thick*sin)+1,high=(int)MathF.Ceiling(LeafLong*rise)+1;
+        for(int y=-high;y<=thick+1;y++)for(int x=-1;x<=wide;x++){
+            float along=(x*face-y*sin)/area,down=(x*rise+y*cos)/area;
+            if(along<-.5f || along>=LeafLong || down<-.5f || down>=thick+.5f)continue;
+            int i=Math.Max(0,(int)along),t=(int)MathF.Round(down);
+            string tone=t==thick?"1c1620":i%30 is >13 and <19?t<2?"8a8590":"3a3542":t<2?"8a5e45":t<5?"60412f":"46302a";
+            g.SetPixel(hinge.X+x-ox,hinge.Y+y-oy,Canvas.Ink(tone));
         }
         float light=1-.2f*sin;
         for(float u=0;u<LeafLong;u+=step)for(int v=0;v<LeafWide;v++){

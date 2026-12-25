@@ -62,13 +62,18 @@ public partial class Room
     }
     internal static void Reeds(Canvas g,int x,int y,int seed)
     {
-        for(int i=0;i<4+seed%3;i++){
-            int a=x+i*2-4,h=7+(seed>>i)%7;
-            Dab(g,a,y-h,1,h,i%2==0?"6f9040":"486c3c");
-            if((seed>>i&1)==0)Dab(g,a,y-h-1,1,4,"8a5a34");
-            else Dab(g,a+1,y-h+2,1,2,"a9b957");
+        // Stalks stand one to three pixels apart, and one or two of them bend at the tip.
+        for(int i=0,a=x-4;i<4+seed%3;a+=1+Hash(seed%997,i+31)%3,i++){
+            int turn=Hash(seed%991,i+57),h=7+(seed>>i)%7,lean=turn%5==0?-1:turn%5==1?1:0;
+            bool wet=Watery(g.GetPixel(a,y));
+            if((seed>>i&1)==0){Dab(g,a,y-h+3,1,h-3,i%2==0?"6f9040":"486c3c");Dab(g,a+lean,y-h-1,1,4,"8a5a34");}
+            else{
+                Dab(g,a,y-h+2,1,h-2,i%2==0?"6f9040":"486c3c");Dab(g,a+lean,y-h,1,2,i%2==0?"6f9040":"486c3c");
+                Dab(g,a+1,y-h+2,1,2,"a9b957");
+            }
+            // Shade lies in short dabs under single stalks and never on open water.
+            if(!wet && i%3!=1)Dab(g,a-turn/7%2,y+(i==2?1:0),1+turn/11%3,1,"2b4d45");
         }
-        Dab(g,x-5,y,11,1,"2b4d45");
     }
     // Standing rain: a damp rim, the far bank mirrored on top and pale sky below.
     static void Puddle(Canvas g,int x,int y,int rx,int ry)

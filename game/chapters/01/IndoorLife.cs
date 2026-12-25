@@ -68,17 +68,52 @@ public partial class Room
 
     // Both tones of each sleeve come from the guest's own coat.
     static readonly (string Cloth,string Fold)[] sleeves={
-        ("4f6590","2f3c55"),("7d5f90","483652"),("2f6570","1d3a46"),("785475","463144"),("4f6896","3a4a69"),("4a6c90","2f445c")};
+        ("4f6590","2f3c55"),("7d5f90","483652"),("2f6570","1d3a46"),("785475","463144"),("4f6896","3a4a69"),("6b4634","3f2a26")};
     // Room.Interior moves the mugs by the same rule.
     int MugLift(int i)=>(int)(Math.Max(0,Math.Sin(clock*1.6+i*2)-.45)*33);
+    // The posts of the tavern carry its crossbeams. Each entry holds the left edge and the width.
+    static readonly (int X,int Wide)[] tavernPosts={(-12,24),(120,16),(301,16),(351,16),(468,14),(551,14)};
+    /// <summary>The ceiling over the back wall: long boards, darker towards the top, and the ends of the crossbeams.</summary>
+    void Ceiling(int rows)
+    {
+        int foot=-cy,top=View.Top;
+        for(int j=0;j<rows-6;j++){
+            // Three boards. The lowest one catches the most light from the room.
+            int up=rows-7-j,board=Math.Min(2,up/11),row=up-board*11,y=top+j;
+            string face=board==0?"38242a":board==1?"2f1e25":"261820",lit=board==0?"4a3032":board==1?"3c272d":"2f1f27";
+            bool seam=row==0;
+            Box(View.Left,y,View.Width,1,seam?"1a1019":row==10?lit:face);
+            if(seam)continue;
+            // Board ends and short strokes of grain stay with the room when the camera moves.
+            for(int a=-160+board*83;a<640;a+=211)if(row<10)Box(a-cx,y,1,1,"1a1019");
+            for(int k=0;k<9;k++){
+                int s=Hash(k,board+71);
+                if(s%8+2==row)Box(-150+k*88+s/9%60-cx,y,9+s/7%14,1,k%2==0?lit:"1f141c");
+            }
+        }
+        // The wall plate below the boards.
+        Box(View.Left,foot-6,View.Width,6,"3c2529");Box(View.Left,foot-6,View.Width,1,"1a1019");
+        Box(View.Left,foot-5,View.Width,1,"5a3a30");Box(View.Left,foot-1,View.Width,1,"6d4634");
+        foreach(var (x,wide) in tavernPosts){
+            int a=x-cx,high=Math.Min(rows,17),b=foot-high;
+            Box(a-1,b,wide+2,high,"1a1019");Box(a,b+1,wide,high-1,"4c3029");
+            Box(a,b+1,wide,1,"8a5a38");Box(a,b+1,2,high-1,"6d4634");Box(a+wide-3,b+2,3,high-2,"38242a");
+            // End grain in the sawn face, and its shade on the plate.
+            Box(a+4,b+5,wide-8,1,"38242a");Box(a+5,b+9,wide-10,1,"5f3f33");Box(a+4,b+13,wide-8,1,"38242a");
+            Box(a+wide+1,foot-4,3,3,"2a1b22");
+        }
+    }
     void TavernLife()
     {
         // The camera can rise above the room. A ceiling beam fills that strip.
         if(-cy>View.Top){
             int rows=-cy-View.Top;
-            Box(View.Left,View.Top,View.Width,rows,"1d1420");
-            for(int j=1;j<rows;j++)Box(View.Left,View.Top+rows-1-j,View.Width,1,j<4?"3c2529":"2a1b22");
-            Box(View.Left,-cy-1,View.Width,1,"6d4634");
+            if(rows>10)Ceiling(rows);
+            else{
+                Box(View.Left,View.Top,View.Width,rows,"1d1420");
+                for(int j=1;j<rows;j++)Box(View.Left,View.Top+rows-1-j,View.Width,1,j<4?"3c2529":"2a1b22");
+                Box(View.Left,-cy-1,View.Width,1,"6d4634");
+            }
         }
         for(int i=0;i<tavernCandles.Length;i++)Candle(tavernCandles[i].X-cx,tavernCandles[i].Y-cy,i+3);
         WetPanes(569-cx,12-cy,634-cx,72-cy,16);
@@ -96,14 +131,18 @@ public partial class Room
             if(lift<4){
                 Box(hx-side*3-1,hy-1,3,4,fold);Box(hx-side*3-1,hy-1,2,3,cloth);
             }else{
-                // The elbow leaves the coat as the mug climbs. The forearm leans back from it to the hand.
-                int sx=seats[i]+side*2-cx,sy=foot-25-cy,ex=seats[i]+side*(4+(lift-4)/7)-cx,ey=foot-21-cy;
-                void Limb(int a,int b,int u,int v,int size,string ink,int shift=0)
+                // The elbow climbs with the mug and draws back, so the sleeve stays short and close to the chest.
+                int sx=seats[i]-side-cx,sy=foot-28-cy,ex=seats[i]+side*(lift<7?3:lift<11?2:lift<15?1:0)-cx,ey=Math.Min(foot-21-lift/2,foot-22-lift/4)-cy;
+                ey=Math.Max(ey,sy+2);
+                // Two pixels of cloth and one dark pixel on the lower side.
+                void Limb(int a,int b,int u,int v,string ink,int back,int drop)
                 {
                     int n=Math.Max(1,Math.Max(Math.Abs(u-a),Math.Abs(v-b)));
-                    for(int k=0;k<=n;k++)Box(a+(u-a)*k/n-1+shift,b+(v-b)*k/n-1+shift,size,size,ink);
+                    for(int k=0;k<=n;k++)Box(a+(int)MathF.Round((u-a)*k/(float)n)-back,b+(int)MathF.Round((v-b)*k/(float)n)+drop,2,2,ink);
                 }
-                Limb(sx,sy,ex,ey,3,fold);Limb(ex,ey,hx,hy+1,3,fold,1);Limb(ex,ey,hx,hy+1,2,cloth);
+                int cuff=hx-side;
+                Limb(sx,sy,ex,ey,fold,side,0);Limb(ex,ey,cuff,hy,fold,side,1);
+                Limb(sx,sy,ex,ey,cloth,0,0);Limb(ex,ey,cuff,hy,cloth,0,0);
             }
             Box(hx-1,hy-2,4,4,"3a2220");Box(hx-1,hy-1,3,3,"b57a54");Box(hx-1,hy-1,3,1,"dba278");
         }
@@ -267,15 +306,59 @@ public partial class Room
             }
         }
         Steam(340,100,7,24,.34f);Steam(352,98,12,28,.4f);Steam(365,101,17,22,.34f);
-        // The embers wake and sink in clusters.
-        for(int x=329;x<376;x++){
-            float glow=MathF.Sin(clock*(1.3f+(x/7)%3*.4f)+x/7*2.1f);
-            for(int y=133;y<137;y++){
-                if(frame.GetPixel(x,y).R<.55f)continue;
-                frame.Tint(x,y,Canvas.Ink(glow>.2f?"ffd06a":glow>-.4f?"e8702c":"7a2c22"),glow>.2f?.6f:.7f);
-            }
-        }
+        // Two logs, embers and low flames that lick up the belly of the pot.
+        potFire??=PotFire();
+        var fire=potFire[(int)(clock*10)%potFire.Length];
+        frame.BlendRect(fire,new(0,0,fire.Width,fire.Height),new Vector2I(bx-fire.Width/2,122));
         frame.Glow(bx,136,34,9,Canvas.Ink("ff8a3c"),.14f+.05f*MathF.Sin(clock*1.6f));
         WetPanes(-48,25,-3,68,10);WetPanes(511,28,548,66,8);
+    }
+    static Canvas[] potFire;
+    // Twelve pictures of the fire under the cauldron. The belly of the pot ends on row 10, the floor begins on row 16.
+    static Canvas[] PotFire()
+    {
+        const int mid=26,ground=14;
+        (int X,float Tall,float Wide,int Beat,float Turn)[] tongues={
+            (9,4.5f,5,1,.4f),(17,6,5.6f,2,2.1f),(26,5,6,1,4.2f),(35,6.5f,5.6f,2,5.3f),(43,4.5f,5,1,3.1f)};
+        var film=new Canvas[12];
+        for(int f=0;f<film.Length;f++){
+            var g=film[f]=new Canvas(mid*2+1,18);
+            float turn=f*MathF.Tau/film.Length;
+            void Dot(int x,int y,string ink)=>g.SetPixel(x,y,Canvas.Ink(ink));
+            // The bed of ash is a flat oval, so the pot stands over a hearth.
+            for(int y=11;y<=17;y++)for(int x=0;x<=mid*2;x++){
+                float u=(x-mid)*(x-mid)/676f,v=(y-13)*(y-13)/(y<13?6f:17f),d=u*u+v;
+                if(d<=1)Dot(x,y,d>.8f?"1d1218":y<13?"2a1519":"3c1c20");
+            }
+            // Cover the last sparks of the painted strip beside the bed.
+            foreach(int x in new[]{1,2,3,49,50,51})for(int y=11;y<13;y++)if(g.GetPixel(x,y).A==0)Dot(x,y,"262b2d");
+            // The lowest edge of the iron takes the glow.
+            for(int x=mid-15;x<=mid+15;x++){
+                int y=10-(int)((x-mid)*(x-mid)/70f);
+                Dot(x,y,Math.Abs(x-mid+(int)(3*MathF.Sin(turn)))<9?"c4562c":"7a3a2c");
+            }
+            foreach(var (size,ink) in new[]{(1f,"b83a24"),(.76f,"ee6a28"),(.5f,"ffae3a"),(.26f,"ffe88c")})
+                foreach(var (x,tall,wide,beat,lag) in tongues){
+                    float rise=tall*(1+.28f*MathF.Sin(turn*beat+lag))*(size*.9f+.1f),bend=1.6f*MathF.Sin(turn+lag*1.7f);
+                    for(int j=0;j<=(int)rise;j++){
+                        float t=j/rise,half=wide*(size*.9f+.1f)*MathF.Pow(1-t,.8f)-.2f,at=x+bend*t*t;
+                        for(int a=(int)MathF.Ceiling(at-half);a<=at+half;a++)Dot(a,ground-j,ink);
+                    }
+                }
+            // The tongues run together at the foot.
+            for(int x=6;x<=46;x++)if(g.GetPixel(x,ground) is {G:<.3f})Dot(x,ground,(x+f/3)%5==0?"ee6a28":"b83a24");
+            void Log(int x,int y,int long_,int lean)
+            {
+                for(int i=0;i<long_;i++){int b=y+i*lean/long_;Dot(x+i,b,i%5==2?"d8743a":"8a4530");Dot(x+i,b+1,i%8<5?"5a2a24":"4c2422");}
+                foreach(int j in new[]{0,1}){Dot(x-1,y+j,j==0?"e0a060":"9a5a38");Dot(x+long_,y+lean+j,j==0?"b87a48":"6a3c2c");}
+            }
+            Log(10,14,14,1);Log(28,15,14,-1);
+            // Loose embers between and beside the logs, each with its own pulse.
+            foreach(var (x,y) in new[]{(7,15),(12,16),(18,17),(25,15),(27,16),(33,17),(40,16),(45,15)}){
+                float glow=MathF.Sin(turn+x*1.7f);
+                Dot(x,y,glow>.3f?"ffb04a":glow>-.4f?"d8582a":"7a2c22");Dot(x+1,y,glow>.3f?"d8582a":"7a2c22");
+            }
+        }
+        return film;
     }
 }
