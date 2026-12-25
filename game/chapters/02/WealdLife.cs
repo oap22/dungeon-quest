@@ -101,11 +101,8 @@ public partial class Room
             int u=x+(int)(r*MathF.Cos(a)),v=y+(int)(r*.66f*MathF.Sin(a))-(i%5)*2-3,s=2+i%4;
             for(int b=-s;b<=s;b++)for(int c=-s;c<=s;c++)if(b*b+c*c<=s*s)frame.Tint(u+c,v+b,Canvas.Ink(i%3==0?"d8a0e0":"8f5aa8"),.16f*left);
         }
-        // The rim is the exact ground that hurts.
-        if(left>.4f)for(int i=0;i<48;i++){
-            float a=i*MathF.Tau/48+clock*.3f;
-            if(i%3!=0)Box(x+(int)(wide*MathF.Cos(a)),y+(int)(wide/1.5f*MathF.Sin(a)),2,1,"f0b8f4");
-        }
+        // The rim is the exact ground that hurts. It closes in the moment when the dust begins to.
+        if(left>.4f)OmenRim(Omen.Spot(cloud.At,cloud.Radius,1/1.5f),cloud.Age/.25f);
     }
     void WildCreature(Wild one)
     {
@@ -145,23 +142,24 @@ public partial class Room
         for(int d=-1;d<=1;d+=2){Stroke(x+d*12,crown-15,x+d*5,crown-12,4,"1b1322");Stroke(x+d*12,crown-15,x+d*5,crown-12,2,"ffb754");}
         Diamond(x,crown-14,"1b1322");Diamond(x,crown-13,"ffb754");
     }
-    // Claw marks run ahead of a wolf that is about to spring. They stop moving when its aim is set.
+    // Claw marks run ahead of a wolf that is about to spring. The rim closes when its aim is set.
     void SpringLine(Wild one)
     {
         if(one.Kind!="Briarwolf" || one.Body.Life<=0 || !one.Warning)return;
-        bool set=one.Body.Attack<=Wilds.Locked;
-        var across=new V(-one.Aim.Y,one.Aim.X);
-        float shown=108*Math.Min(1,(Wilds.Windup-one.Body.Attack)*3);
-        for(float i=18;i<shown;i++)foreach(int d in new[]{-1,0,1}){
-            if(((int)i+d*4)%14>8)continue;
-            var p=one.Body.Enemy+one.Aim*i+across*(d*6);
-            frame.Tint((int)p.X-cx,(int)p.Y-cy,Canvas.Ink(set?"ffe08a":"f08a35"),set?.85f:.5f);
-        }
+        var from=one.Body.Enemy;
+        float whole=Wilds.Windup-Wilds.Strike;
+        Foretell(Study(("spring",from,one.Aim),()=>{
+            float length=Wilds.Leap*(Wilds.Strike-Wilds.Spent);
+            var way=one.Aim;
+            var like=Omen.Line(from-way*Wilds.Jaws,way,length+2*Wilds.Jaws,Wilds.Jaws);
+            return new(("spring",from,way),like,like.Box,p=>V.Distance(p,from+way*Math.Clamp(V.Dot(p-from,way),0,length))<Wilds.Jaws);
+        }),Matter.Gouge,(Wilds.Windup-one.Body.Attack)/whole,(Wilds.Windup-Wilds.Locked)/whole);
     }
     // A mound of turned earth. It splits in a ring before the rootling breaks out.
     void Burrowed(Wild one,int x,int y)
     {
         float wind=one.Warning?(one.Lead-one.Body.Attack)/(one.Lead-Wilds.Strike):0;
+        if(wind>0)Foretell(Omen.Spot(one.Body.Enemy,Wilds.BurstReach),Matter.Earth,wind);
         int shake=wind>0?(int)(clock*30)%2*2-1:0,lift=(int)(wind*4);
         frame.Contact(x+1,y+1,15,6,.5f);
         Oval(x+shake,y-2-lift/2,15,7+lift/2,"21171c");Oval(x+shake,y-3-lift/2,14,6+lift/2,"5a4236");Oval(x-3+shake,y-5-lift,8,3,"7d5c46");
@@ -176,10 +174,6 @@ public partial class Room
         Stroke(x+1,y-7-lift,x+6+sway,y-13-lift,1,"2c5a3d");Oval(x+7+sway,y-14-lift,3,2,"4a8042");
         if(wind<=0)return;
         float r=Wilds.BurstReach;
-        for(int i=0;i<44;i++){
-            float a=i*MathF.Tau/44;
-            Box(x+(int)(r*MathF.Cos(a)),y+(int)(r*.8f*MathF.Sin(a)),2,1,wind>.7f?"fff2a4":"ffb950");
-        }
         for(int i=0;i<7;i++){float a=i*.9f+.3f;Stroke(x+(int)(8*MathF.Cos(a)),y+(int)(5*MathF.Sin(a)),x+(int)(r*wind*MathF.Cos(a)),y+(int)(r*.75f*wind*MathF.Sin(a)),1,"2a1a1e");}
     }
 }

@@ -206,7 +206,7 @@ public partial class Room
     {
         // Fork and roll cut a groove. Plates throw a shadow.
         foreach(var blow in king.Blows){
-            MarkGround(blow);
+            MarkGround(blow,Matter.Gnaw);
             if(blow.Kind=="plate")FlyingPlate(blow);
         }
         for(int i=0;i<king.Cheeses.Length;i++){var one=king.Cheeses[i];Sorted(one.At.Y,()=>CheeseStand(one));}

@@ -6,7 +6,7 @@ using V=System.Numerics.Vector2;
 
 public partial class Room
 {
-    static readonly Color hordeWarm=Canvas.Ink("f08a35"),hordeSet=Canvas.Ink("ffe08a"),hordeDark=Canvas.Ink("120d16");
+    static readonly Color hordeDark=Canvas.Ink("120d16");
     void Ink(V p,Color ink,float strength)=>frame.Tint((int)MathF.Round(p.X)-cx,(int)MathF.Round(p.Y)-cy,ink,strength);
 
     /// <summary>The ground marks first, then the creatures in the order of their feet.</summary>
@@ -58,51 +58,49 @@ public partial class Room
         if(one.Body.Shown>0)ShownBody(one);
     }
 
-    /// <summary>The exact ground of a blow. It fills while the warning runs, and turns bright when the aim is fixed.</summary>
+    /// <summary>What the mark of a kind is made of.</summary>
+    static Matter HordeMatter(string kind)=>kind switch{
+        "Hollow Star"=>Matter.Night,"Star Eye"=>Matter.Stars,
+        "Mad Sailor" or "Tidebound" or "Eel" or "Siren"=>Matter.Sea,
+        "Mummy" or "Great Scarab"=>Matter.Glyphs,"Sand Wraith" or "Scarab"=>Matter.Sand,"Tall One"=>Matter.Shadow,
+        "Frost Guard"=>Matter.Frost,"Burrower" or "Troll" or "Wisp"=>Matter.Ice,
+        "Watchman" or "King's Guard"=>Matter.Steel,"Hound"=>Matter.Gouge,"Butler"=>Matter.Wax,
+        "Binder"=>Matter.Thread,"Unwritten" or "Horror"=>Matter.Paper,
+        _=>Matter.Stone};
+    /// <summary>In a hall the walls cut a mark off. On a road nothing does.</summary>
+    OmenGround Walled(Omen mark)
+    {
+        const int spare=4;
+        var (left,top,right,bottom)=mark.Box;
+        (int Left,int Top,int Right,int Bottom) hall=(Arena.Left-spare,Arena.Top-spare,Arena.Right+spare,Arena.Bottom+spare);
+        if(visit.Challenge==null || left>=hall.Left && top>=hall.Top && right<=hall.Right && bottom<=hall.Bottom)return Study(mark);
+        return Study(("walled",mark),()=>new(("walled",mark),mark,
+            (Math.Max(left,hall.Left),Math.Max(top,hall.Top),Math.Min(right,hall.Right),Math.Min(bottom,hall.Bottom)),p=>mark.Depth(p)>0));
+    }
+    /// <summary>The exact ground of a blow. The rim closes when the aim is fixed.</summary>
     void HordeGround(Fiend one)
     {
         if(!one.Warning && !one.Striking || one.Cover.Shape==Cover.None)return;
-        if(one.Kind=="Frost Guard"){
-            var ice=Omen.Arc(one.Body.Enemy,one.Aim,one.Cover.Far,one.Cover.Wide,one.Cover.Near);
-            if(one.Striking){FrostBurst(ice,one.Swept);OmenRim(ice,1);}else Foretell(ice,Matter.Frost,one.Ready,one.Follows);
-            return;
-        }
-        bool set=one.Ready>=one.Follows || one.Striking;
-        var ink=set?hordeSet:hordeWarm;
-        float fill=one.Striking?1:one.Ready,far=one.Cover.Far;
-        var at=one.Body.Enemy;
-        if(one.Cover.Shape==Cover.Line){
-            var side=new V(-one.Aim.Y,one.Aim.X);
-            for(float i=12;i<far;i++){
-                var p=at+one.Aim*i;
-                foreach(int d in new[]{-1,1})if((int)i%8<5)Ink(p+side*d*one.Cover.Wide,ink,set?.85f:.5f);
-                if(i<far*fill)for(float k=-one.Cover.Wide+2;k<one.Cover.Wide-1;k++)if(((int)i+(int)k&1)==0)Ink(p+side*k,one.Striking?hordeSet:hordeWarm,.38f);
-            }
-            return;
-        }
-        var middle=one.Cover.Shape==Cover.Spot?one.Target:at;
-        float head=MathF.Atan2(one.Aim.Y,one.Aim.X),half=one.Cover.Shape==Cover.Arc?one.Cover.Wide:4,near=one.Cover.Near;
-        int reach=(int)far+1;
-        for(int j=-reach;j<=reach;j++)for(int i=-reach;i<=reach;i++){
-            float r=MathF.Sqrt(i*i+j*j);
-            if(r>far || r<near)continue;
-            if(half<MathF.PI && Math.Abs(MathF.IEEERemainder(MathF.Atan2(j,i)-head,MathF.Tau))>half)continue;
-            bool edge=r>far-1.4f || near>0 && r<near+1.4f;
-            if(edge)Ink(middle+new V(i,j),ink,set?.9f:.6f);
-            else if(r-near<(far-near)*fill && (i+j&1)==0)Ink(middle+new V(i,j),one.Striking?hordeSet:hordeWarm,one.Striking?.5f:.36f);
-        }
+        var (from,ground)=one.Marked;
+        var mark=ground.Shape switch{
+            Cover.Line=>Omen.Line(from-one.Aim*8,one.Aim,ground.Far+8,ground.Wide),
+            Cover.Arc=>Omen.Arc(from,one.Aim,ground.Far,ground.Wide,ground.Near),
+            Cover.Spot=>Omen.Spot(one.Target,ground.Far),
+            _ when ground.Near>0=>Omen.Arc(from,V.UnitX,ground.Far,MathF.PI,ground.Near),
+            _=>Omen.Spot(from,ground.Far)};
+        if(one.Kind=="Frost Guard" && one.Striking){FrostBurst(mark,one.Swept);OmenRim(mark,1);return;}
+        Foretell(Walled(mark),HordeMatter(one.Kind),one.Striking?1:one.Ready,one.Follows);
     }
     void HordeTrace(Trace trace)
     {
-        var side=new V(-trace.Way.Y,trace.Way.X);
-        float rise=trace.Age<trace.Warn?trace.Age/trace.Warn:Math.Clamp((trace.Seconds+.4f-trace.Age)/.4f,0,1);
+        if(trace.Age<trace.Warn){
+            Foretell(Walled(Omen.Line(trace.At-trace.Way*(trace.Length/2),trace.Way,trace.Length,trace.Wide)),Matter.Sand,trace.Age/trace.Warn);
+            return;
+        }
+        float rise=Math.Clamp((trace.Seconds+.4f-trace.Age)/.4f,0,1);
         string low="5a3428",mid="a5693c",top="e0a567";
         for(float i=-trace.Length/2;i<=trace.Length/2;i++){
             var p=trace.At+trace.Way*i;
-            if(trace.Age<trace.Warn){
-                if((int)(i+trace.Length)%6<4)foreach(int d in new[]{-1,1})Ink(p+side*d*trace.Wide,hordeSet,.8f);
-                continue;
-            }
             int high=(int)((15+4*MathF.Sin(i*.7f))*rise);
             for(int k=0;k<high;k++)Ink(p-new V(0,k),Canvas.Ink(k>high-3?top:((int)i+k/4*3)%7==0?low:mid),1);
         }

@@ -213,7 +213,7 @@ public partial class Room
         bool gone=man.Beaten;float after=man.Past?99:man.After;
         var state=man.State;float p=man.Part;
         DeepFog(gone?after<5?1:.15f:man.Taut?1:state==AbyssalLancer.Do.Slack?.3f:.55f);
-        foreach(var blow in man.Blows)MarkGround(blow);
+        foreach(var blow in man.Blows)MarkGround(blow,Matter.Sea);
         // Kitchen chairs. They face the deep, and all of them are empty.
         foreach(var chair in AbyssalLancer.Chairs){
             int way=chair.Y>220 && chair.X>240?1:0;

@@ -147,4 +147,5 @@ internal sealed class BehindPaper(float x,float life):Fiend("Horror",x,Wall,life
         float along=Vector2.Dot(gap,Aim),off=Math.Abs(gap.X*Aim.Y-gap.Y*Aim.X);
         return along>-8-spare && along<Cover.Far*(Striking && spare==0?Swept:1)+spare && off<Cover.Wide+spare;
     }
+    internal override (Vector2,Ground) Marked=>(Home,Cover);
 }

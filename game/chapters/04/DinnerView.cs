@@ -10,8 +10,6 @@ public partial class Room
     float dinnerClock=-9,dinnerDark;
     readonly float[] dinnerFlames=new float[6];
     // Cells of two pixels, enough for the whole room: a long run goes from one wall to the other.
-    const int MarkWide=(Arena.Right-Arena.Left)/2+2,MarkHigh=(Arena.Bottom-Arena.Top)/2+2;
-    readonly bool[] markCells=new bool[MarkWide*MarkHigh];
     /// <summary>The light finds everybody at his four tables. After his last words they stand around the traveller.</summary>
     void DinnerGuests()
     {
@@ -45,7 +43,7 @@ public partial class Room
         bool here=t.Alive || t.Gift>=0 && left>=4;
         var pose=DinnerPose(t);
         var one=t.Stroke;
-        if(one is {Down:false})MarkGround(one,.16f);
+        if(one is {Down:false})MarkGround(one);
         if(here && (!t.Unseen || visit.Hero.Shows(t.At)))Sorted((int)t.At.Y,()=>DrawCaelan(t.At,t.Side,pose,t.Hurt));
         float lights=dinnerFlames.Sum();
         float dark=!t.Alive?left>0?.9f:.62f:t.Kneeling?.4f:t.Part switch{1=>.45f,2=>.9f-.05f*lights,_=>.93f};
@@ -57,7 +55,7 @@ public partial class Room
                 CandleDark(dinnerDark,pools.ToArray());
             }
             DinnerGuests();
-            if(one is {Down:false})MarkGround(one,.2f,true);
+            if(one is {Down:false})MarkGround(one,true);
             if(one is {Down:true})Swept(one);
             if(t.Smoke is {} smoke)CandleSmoke(smoke.Candle,smoke.Lean,smoke.Age/3);
             if(t.Noise is {} noise)NoiseRings(SetTables.Plates[noise.Plate],noise.Age);
@@ -85,34 +83,21 @@ public partial class Room
             _=>new(t.Moving?walk:idle,t.Hushing?Bestiary.Hurries:t.Part==1?Bestiary.Guarded:Bestiary.Unguarded)};
     }
     /// <summary>The exact ground of one blow. After the dark it is drawn again, but not over the people.</summary>
-    void MarkGround(DinnerTrial.Mark one,float fill,bool over=false)
+    void MarkGround(DinnerTrial.Mark one,bool over=false)
     {
-        const int n=MarkWide;
-        float far=one.Long>0?one.Long+14:one.Wide+2;
-        var middle=one.Long>0?one.From+one.Way*one.Long/2:one.From;
-        float half=one.Long>0?far/2+one.Wide:far;
-        int x0=(int)Math.Max(Arena.Left,middle.X-half)&~1,y0=(int)Math.Max(SetTables.WallFoot,middle.Y-half)&~1;
-        int wide=Math.Min(MarkWide,((int)Math.Min(Arena.Right,middle.X+half)-x0)/2+1),high=Math.Min(MarkHigh,((int)Math.Min(Arena.Bottom,middle.Y+half)-y0)/2+1);
-        if(wide<=0 || high<=0)return;
-        for(int j=0;j<high;j++)for(int i=0;i<wide;i++){var p=new V(x0+i*2,y0+j*2);markCells[j*n+i]=one.Covers(p) && !SetTables.Blocks(p);}
-        var hero=visit.Feet;
-        bool Body(int x,int y)=>over && Math.Abs(x-hero.X)<9 && y>hero.Y-32 && y<hero.Y+2;
-        string edge=Warning(one.Progress);
-        var warm=Canvas.Ink(edge);
-        // The light runs out from him as the blow comes near.
-        float run=one.Progress*(one.Long>0?far:one.Wide);
-        for(int j=0;j<high;j++)for(int i=0;i<wide;i++){
-            if(!markCells[j*n+i])continue;
-            int x=x0+i*2,y=y0+j*2;
-            if(Body(x,y))continue;
-            bool rim=i==0 || j==0 || i==wide-1 || j==high-1 || !markCells[j*n+i-1] || !markCells[j*n+i+1] || !markCells[j*n-n+i] || !markCells[j*n+n+i];
-            if(rim)Box(x,y,2,2,edge);
-            else{
-                float a=V.Distance(new(x,y),one.From)<run?fill*1.5f:fill*.6f;
-                for(int k=0;k<4;k++)frame.Tint(x+k%2,y+k/2,warm,a);
-            }
-        }
+        // A strip starts 10 pixels behind him and ends 12 pixels after its length. See Covers.
+        var like=one.Long>0?Omen.Line(one.From-one.Way*10,one.Way,one.Long+22,one.Wide):Omen.Arc(one.From,one.Way,one.Wide,MathF.Acos(Math.Clamp(one.Cosine,-1,1)));
+        var on=Ground(("dinner",like),like,p=>one.Covers(p) && !SetTables.Blocks(p),roof:SetTables.WallFoot);
+        if(!over){Foretell(on,Matter.Wax,one.Progress);return;}
+        // The wax gives a little light of its own, but the people stay in sight.
+        int left=(int)visit.Feet.X-8-cx,top=(int)visit.Feet.Y-31-cy;
+        for(int j=0;j<33;j++)for(int i=0;i<17;i++)behindWax[j*17+i]=frame.GetPixel(left+i,top+j);
+        omenThin=.12f+.26f*dinnerDark;
+        Foretell(on,Matter.Wax,one.Progress);
+        omenThin=1;
+        for(int j=0;j<33;j++)for(int i=0;i<17;i++)frame.SetPixel(left+i,top+j,behindWax[j*17+i]);
     }
+    readonly Color[] behindWax=new Color[17*33];
     /// <summary>The way that the sword went.</summary>
     void Swept(DinnerTrial.Mark one)
     {

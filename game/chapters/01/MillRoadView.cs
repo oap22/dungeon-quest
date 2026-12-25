@@ -5,7 +5,7 @@ using V=System.Numerics.Vector2;
 
 public partial class Room
 {
-    static readonly Color warm=Canvas.Ink("f08a35"),bright=Canvas.Ink("ffe08a"),earth=Canvas.Ink("120d16");
+    static readonly Color earth=Canvas.Ink("120d16");
     /// <summary>One creature of the mill road. The warnings on the ground come from <see cref="MillRoadGround"/>.</summary>
     void MillRoadFoe(Foe foe)
     {
@@ -65,22 +65,30 @@ public partial class Room
     void Trench(Reaper one)
     {
         if(one.Body.Attack<=0)return;
+        if(one.Warning || one.Striking)Foretell(Charge(one),Matter.Earth,one.Striking?1:one.Ready,.5f);
+        if(one.Warning)return;
         var side=new V(-one.Aim.Y,one.Aim.X);
-        float length=MillFolk.ChargeSpeed*one.Blow.Strike;
-        float shown=one.Warning?length*Math.Min(1,one.Ready*1.6f):V.Distance(one.From,one.Body.Enemy);
-        for(float i=one.Warning?16:0;i<shown;i++){
+        for(float i=0;i<V.Distance(one.From,one.Body.Enemy);i++){
             var p=one.From+one.Aim*i;
-            if(Visit.RiverBounds(p)!=p)break;
             float jag=((int)(i/7)%2==0?1:-1)*(3-Math.Abs(i%7-3))*.9f;
-            if(!one.Warning){
-                for(int k=-4;k<=4;k++)Mark(p+side*(k+jag*.4f),earth,.62f-.08f*Math.Abs(k));
-                if((int)i%6==0){Mark(p+side*7,Canvas.Ink("8a5a35"),.9f);Mark(p-side*7,Canvas.Ink("6b4229"),.9f);}
-                continue;
-            }
-            for(int k=-2;k<=2;k++)Mark(p+side*(jag+k),earth,.7f);
-            Mark(p+side*jag,one.Ready>.75f && (int)(clock*16)%2==0?bright:warm,1);
-            foreach(int d in new[]{-1,1})if((int)i%8<4)Mark(p+side*d*MillFolk.ChargeWidth,one.Ready>=.5f?bright:warm,.6f);
+            for(int k=-4;k<=4;k++)Mark(p+side*(k+jag*.4f),earth,.62f-.08f*Math.Abs(k));
+            if((int)i%6==0){Mark(p+side*7,Canvas.Ink("8a5a35"),.9f);Mark(p-side*7,Canvas.Ink("6b4229"),.9f);}
         }
+    }
+    /// <summary>All places that the horse comes through, up to the edge of the road.</summary>
+    OmenGround Charge(Reaper one)
+    {
+        var from=one.Warning?one.Body.Enemy:one.From;
+        var aim=one.Aim;
+        return Study(("charge",from,aim),()=>{
+            float length=0;
+            while(length<MillFolk.ChargeSpeed*one.Blow.Strike && Visit.RiverBounds(from+aim*(length+1))==from+aim*(length+1))length++;
+            var like=Omen.Line(from-aim*8,aim,length+8+MillFolk.ChargeBody,MillFolk.ChargeWidth);
+            return new(("charge",from,aim),like,like.Box,p=>{
+                float along=V.Dot(p-from,aim);
+                return like.Depth(p)>0 && V.Distance(p,from+aim*Math.Clamp(along,0,length))<MillFolk.ChargeBody;
+            });
+        });
     }
 
     // A long shadow shows where the arm will fall. Then the arm lies there, and the neighbour cannot move.
@@ -89,16 +97,7 @@ public partial class Room
         if(one.Body.Attack<=0)return;
         var side=new V(-one.Aim.Y,one.Aim.X);
         float reach=MillFolk.LongArm;
-        if(one.Warning){
-            bool set=one.Ready>=.6f;
-            float shown=reach*Math.Min(1,one.Ready*1.7f);
-            for(float i=12;i<shown;i++){
-                var p=one.Body.Enemy+one.Aim*i;
-                for(int k=-6;k<=6;k++)if(((int)i+k&1)==0)Mark(p+side*k,earth,.55f);
-                foreach(int d in new[]{-1,1})if((int)i%7<4)Mark(p+side*d*MillFolk.ArmWidth*.8f,set?bright:warm,set?.85f:.55f);
-            }
-            return;
-        }
+        if(one.Warning){Foretell(Omen.Line(one.Body.Enemy-one.Aim*6,one.Aim,reach+6,MillFolk.ArmWidth),Matter.Shadow,one.Ready,.6f);return;}
         float back=one.Striking?1:Math.Clamp(one.Body.Attack/(one.Blow.After*.35f),0,1);
         // It grows out of the drawn hand and bends into the line of the blow.
         var from=one.Body.Enemy+new V(one.Aim.X>=0?36:-36,-4);
@@ -119,7 +118,7 @@ public partial class Room
         }
     }
 
-    // Plaited straw between the hands, and a mark on the ground that shrinks with the ring.
+    // Plaited straw between the hands, and loose straw where the ring will close.
     void Hands(MillFolk folk)
     {
         var up=folk.Band.Where(r=>r.Body.Life>0).ToArray();
@@ -136,10 +135,6 @@ public partial class Room
             }
         }
         if(near<.35f)return;
-        for(int i=0;i<120;i++){
-            if(i%4==0)continue;
-            float a=i*MathF.Tau/120;
-            Mark(visit.Feet+new V(MathF.Cos(a),MathF.Sin(a)*.8f)*22,near>.8f && (int)(clock*14)%2==0?bright:warm,.75f);
-        }
+        Foretell(Omen.Spot(folk.Ring,MillFolk.RingCatch),Matter.Straw,(near-.35f)/.65f);
     }
 }

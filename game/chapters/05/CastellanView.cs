@@ -15,8 +15,8 @@ public partial class Room
         if(!gone)foreach(var blow in lord.Blows){
             if(blow.Kind=="path"){
                 if(blow.Landed)continue;
-                LineUp(blow.At,blow.To,blow.Size,blow.Progress);
-            }else if(!blow.Landed)MarkGround(blow,blow.Kind=="star"?"b48cff":"ffa53c");
+                MarkGround(blow,Matter.Steel);
+            }else if(!blow.Landed)MarkGround(blow,blow.Kind=="star"?Matter.Stars:Matter.Steel);
             else if(blow.Age<.4f){float t=blow.Age/.4f;for(int k=0;k<3;k++)Ring(blow.At,blow.Size*(.35f+.65f*t)-k*5,k==0?"ffffff":blow.Kind=="star"?"9a6cf0":"e8c88a");}
         }
         if(!gone)CastellanRing(star+new V(0,18),104,40,false);

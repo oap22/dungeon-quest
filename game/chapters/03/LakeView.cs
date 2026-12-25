@@ -24,7 +24,7 @@ public partial class Room
         WinterBelow(her,there);
         DrawWindows();
         foreach(var hole in t.Holes)BrokenIce(hole.At,LakeTrial.HoleWide,hole.Mend);
-        if(t.Gale is >0)WhiteWind(t.Source,p=>!t.Blown(p),t.GaleProgress);
+        if(t.Gale is >0)GaleGround(t);
         foreach(var one in t.Lines){
             if(!one.Down)LineBorder(one);
             IceSpikes(one.Path,one.Down?Math.Min(1.99f,one.Progress):Math.Min(.99f,one.Progress));
@@ -83,18 +83,32 @@ public partial class Room
     /// <summary>The exact ground of one line of spikes.</summary>
     void LineBorder(LakeTrial.Line one)
     {
-        int run=0;
-        for(int i=1;i<one.Path.Length;i++){
-            var a=one.Path[i-1];var line=one.Path[i]-a;float far=line.Length();var way=line/far;var side=new V(-way.Y,way.X)*LakeTrial.LineWide;
-            for(float d=0;d<far;d++,run++){
-                if(run%14>9 && !Late(one.Progress))continue;
-                for(float w=run%2;w<LakeTrial.LineWide*2-1;w+=2){var g=a+way*d+side*(w/LakeTrial.LineWide-1);if(g.Y>LakeIce.Shore)frame.Tint((int)g.X,(int)g.Y,Canvas.Ink("3a1420"),.4f);}
-                foreach(int k in new[]{-1,1}){
-                    var p=a+way*d+side*k;
-                    if(p.Y>LakeIce.Shore && p.Y<=Arena.Bottom && p.X>=Arena.Left && p.X<=Arena.Right)Box((int)p.X,(int)p.Y,2,2,Warning(one.Progress));
+        // The crack runs along her line, so the ice breaks from its start to its end.
+        var path=one.Path;
+        float left=1e9f,top=1e9f,right=-1e9f,bottom=-1e9f;
+        foreach(var p in path){left=Math.Min(left,p.X);right=Math.Max(right,p.X);top=Math.Min(top,p.Y);bottom=Math.Max(bottom,p.Y);}
+        float length=0;
+        for(int i=1;i<path.Length;i++)length+=V.Distance(path[i-1],path[i]);
+        const int wide=(int)LakeTrial.LineWide+1;
+        var on=Study(("spikes",path[0],path[^1],length),()=>new(("spikes",path[0],path[^1],length),Omen.Line(path[0],V.Normalize(path[^1]-path[0]),Math.Max(1,length),LakeTrial.LineWide),
+            (Math.Max(Arena.Left,(int)left-wide),Math.Max(LakeIce.Shore+1,(int)top-wide),Math.Min(Arena.Right,(int)right+wide),Math.Min(Arena.Bottom,(int)bottom+wide)),
+            p=>LakeTrial.Spiked(one,p),p=>{
+                float best=1e9f,at=0,walked=0;
+                for(int i=1;i<path.Length;i++){
+                    var line=path[i]-path[i-1];float far=Math.Max(.01f,line.Length()),t=Math.Clamp(V.Dot(p-path[i-1],line)/(far*far),0,1),off=V.Distance(p,path[i-1]+line*t);
+                    if(off<best){best=off;at=walked+far*t;}
+                    walked+=far;
                 }
-            }
-        }
+                return at/length;
+            }));
+        Foretell(on,Matter.Ice,one.Progress);
+    }
+    /// <summary>All the ice that the wind will cross. The shelters stay dark and clear.</summary>
+    void GaleGround(LakeTrial t)
+    {
+        int lit=0;
+        for(int i=0;i<t.Lit.Length;i++)if(t.Lit[i])lit|=1<<i;
+        Foretell(Ground(("gale",t.Source,lit),Omen.Spot(t.Source,480),t.Blown,whole:true,roof:LakeIce.Shore+1),Matter.Rime,t.GaleProgress);
     }
     /// <summary>Frost that grows in a footstep, and the ice that comes out of it.</summary>
     void FrostStep(LakeTrial.Step one)
@@ -106,15 +120,7 @@ public partial class Room
             for(int i=0;i<5;i++){float tall=(15+Speck(x+i,y)*15)*rise;if(tall>2)Shard(one.At+new V((i-2)*5,i%2*3),new((i-2)*tall*.22f,-tall),i==2?7:5);}
             return;
         }
-        float k=1-one.Time/one.Length;
-        for(int i=0;i<8;i++){
-            float a=i*MathF.PI/4+x,far=r*MathF.Min(1,k*1.5f);
-            for(float d=2;d<far;d++){
-                Box((int)(x+MathF.Cos(a)*d),(int)(y+MathF.Sin(a)*d*.7f),1,1,d<far*.6f?"ffffff":"a8dcf6");
-                if((int)d%5==4)foreach(int s in new[]{-1,1})Box((int)(x+MathF.Cos(a+s*.22f)*(d+2)),(int)(y+MathF.Sin(a+s*.22f)*(d+2)*.7f),1,1,"d8f2fe");
-            }
-        }
-        for(int i=0;i<64;i++){float a=i*MathF.Tau/64;if(i%8<6 || Late(k))Box((int)MathF.Round(x+r*MathF.Cos(a)),(int)MathF.Round(y+r*.7f*MathF.Sin(a)),2,2,Warning(k));}
+        Foretell(Omen.Spot(one.At,r,.7f),Matter.Rime,1-one.Time/one.Length);
     }
 
     // ---- The four stones

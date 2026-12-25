@@ -49,7 +49,8 @@ public partial class Room
         }
         if(trial.Sentinel){DrawBronze(trial,foes[0]);return;}
         var f=foes[0];
-        if(f.Attack is >.65f and <1.3f)Ring(f.Enemy,48,"ffa673");
+        // The Winter Knight strikes all around.
+        if(f.Attack is >.65f and <1.3f)Foretell(Walled(Omen.Spot(f.Enemy,48)),Matter.Ice,(1.3f-f.Attack)/(1.3f-.72f));
         ThirdCreature(f,trial.Tier);
     }
 }

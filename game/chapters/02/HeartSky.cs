@@ -117,23 +117,10 @@ public partial class Room
     /// <param name="progress">0 when the first star goes out, 1 when he comes through.</param>
     void DiveWarning(V from,V to,float progress)
     {
-        var way=V.Normalize(to-from);var side=new V(-way.Y,way.X);
-        float length=V.Distance(from,to),half=HeartRing.Body+3,seen=length*MathF.Min(1,progress*1.8f);
-        for(int y=Arena.Top;y<=Arena.Bottom;y++)for(int x=Arena.Left;x<=Arena.Right;x++){
-            var d=new V(x,y)-from;
-            float t=V.Dot(d,way),k=V.Dot(d,side);
-            if(t<0||t>seen||MathF.Abs(k)>half || HeartRing.Edge(new(x,y))<0)continue;
-            // The floor under him loses its light as well.
-            float deep=.34f+.34f*progress-(MathF.Abs(k)>half-5?.15f:0);
-            if(((x&1)*2+(y&1)*3&3)*.25f<deep*1.5f)frame.Tint(x,y,Canvas.Ink("03030a"),deep);
-        }
-        for(float t=0;t<seen;t+=1){
-            if((int)(t/7)%3==2 && !Late(progress))continue;
-            foreach(int d in new[]{-1,1}){
-                var p=from+way*t+side*(d*half);
-                if(HeartRing.Edge(p)>0)Box((int)p.X,(int)p.Y,Late(progress)?2:1,Late(progress)?2:1,Warning(progress));
-            }
-        }
+        // The floor under him loses its light, and then its stars.
+        float half=HeartRing.Body+3;
+        var way=V.Normalize(to-from);
+        Foretell(Ground(("dive",from,to),Omen.Line(from-way*half,way,V.Distance(from,to)+2*half,half),p=>HeartRing.Edge(p)>=0 && HeartRing.Lane(p,from,to)),Matter.Night,progress);
     }
     static float DiveDark(V p,V from,V to,float progress)
     {
@@ -146,22 +133,10 @@ public partial class Room
     /// <summary>Frost on the side that closes next: 1 right, 2 bottom, 3 left. The amber line is the exact edge of the ground he will take.</summary>
     void SqueezeWarning(int side,float progress)
     {
-        const int step=HeartRing.Cell,wide=HeartRing.Wide,high=HeartRing.High;
-        var taken=HeartRing.Taken(side);
-        bool At(int a,int b)=>a<0||b<0||a>=wide||b>=high||taken[b*wide+a];
-        for(int b=0;b<high;b++)for(int a=0;a<wide;a++){
-            if(!taken[b*wide+a])continue;
-            int x=Arena.Left+a*step,y=Arena.Top+b*step;
-            if(HeartRing.Edge(new(x,y))<0)continue;
-            bool rim=!At(a-1,b)||!At(a+1,b)||!At(a,b-1)||!At(a,b+1);
-            if(rim){Box(x,y,Late(progress)?3:2,2,Warning(progress));continue;}
-            float h=Speck(a,b+300);
-            for(int j=0;j<step;j++)for(int i=0;i<step;i++)frame.Tint(x+i,y+j,Canvas.Ink("9ed4f0"),.10f+.22f*progress);
-            if(h>progress*.13f)continue;
-            // Frost flowers open on the stone.
-            int arm=2+(int)(h*37%3);
-            for(int k=0;k<6;k++){float t=k*MathF.Tau/6+h*9;for(int j=0;j<=arm;j++)Box(x+(int)MathF.Round(j*MathF.Cos(t)),y+(int)MathF.Round(j*.75f*MathF.Sin(t)),1,1,j==0?"ffffff":j==arm?"7fb8dc":"d4f0fc");}
-        }
+        // The frost comes from his side: from the right, from below, or from the left.
+        var from=side switch{1=>new V(Arena.Right,145),2=>new V(240,Arena.Bottom),_=>new V(Arena.Left,145)};
+        var way=side switch{1=>-V.UnitX,2=>-V.UnitY,_=>V.UnitX};
+        Foretell(Ground(("squeeze",side),Omen.Line(from,way,side==2?160:260,140),p=>HeartRing.Edge(p)>=0 && HeartRing.Takes(side,p),whole:true),Matter.Rime,progress);
     }
     /// <summary>Fire, sparks and dust on their way to his mouth.</summary>
     void DrinkSparks(V mouth,float strength)
@@ -187,23 +162,14 @@ public partial class Room
     /// <param name="progress">0 to 1 while it is a warning. Above 1 it hurts.</param>
     void ColdBreath(V mouth,V aim,float progress)
     {
-        bool now=progress>1;
-        Color line=Canvas.Ink(now?"ffffff":Warning(progress)),pale=Canvas.Ink("cfeeff"),white=Canvas.Ink("ffffff"),light=Canvas.Ink("d4f2ff"),blue=Canvas.Ink("8cc8ec"),deep=Canvas.Ink("5a9ccc");
+        var way=V.Normalize(aim-mouth);
+        var on=Ground(("breath",mouth,aim),Omen.Line(mouth,way,400,190),p=>HeartRing.Edge(p)>=0 && HeartRing.Cold(p,mouth,aim),whole:true);
+        if(progress<=1){Foretell(on,Matter.Rime,progress);return;}
+        Color white=Canvas.Ink("ffffff"),light=Canvas.Ink("d4f2ff"),blue=Canvas.Ink("8cc8ec"),deep=Canvas.Ink("5a9ccc");
         System.Threading.Tasks.Parallel.For(Arena.Top,Arena.Bottom+1,y=>{
-            bool left=false,here=HeartRing.Cold(new(Arena.Left,y),mouth,aim);
             for(int x=Arena.Left;x<=Arena.Right;x++){
                 var p=new V(x,y);
-                bool right=HeartRing.Cold(new(x+1,y),mouth,aim),cold=here,edge=!left||!right;
-                left=here;here=right;
-                if(!cold)continue;
-                edge|=!HeartRing.Cold(new(x,y+1),mouth,aim)||!HeartRing.Cold(new(x,y-1),mouth,aim);
-                bool stone=HeartRing.Edge(p)>=0;
-                if(!now){
-                    if(edge && stone)frame.SetPixel(x,y,line);
-                    else if(stone && (x+y*2)%5==0)frame.Tint(x,y,pale,.12f+.2f*progress);
-                    continue;
-                }
-                if(edge && (x+y)%3<2){frame.SetPixel(x,y,line);continue;}
+                if(!HeartRing.Cold(p,mouth,aim))continue;
                 var d=p-mouth;
                 float far=d.Length(),a=MathF.Atan2(d.Y,d.X);
                 float flow=MathF.Sin(a*23+MathF.Sin(far*.05f-clock*9)*1.4f)+MathF.Sin(a*41-far*.02f+clock*3);
@@ -215,9 +181,8 @@ public partial class Room
                 else frame.Tint(x,y,deep,.55f);
             }
         });
-        if(!now)return;
+        OmenRim(on,1);
         for(int i=0;i<70;i++){
-            var way=V.Normalize(aim-mouth);
             float t=(clock*1.9f+i*.0713f)%1,off=(Speck(i,3)-.5f)*2;
             var p=mouth+way*(t*330)+new V(-way.Y,way.X)*off*(14+t*330*.42f);
             if(HeartRing.Cold(p,mouth,aim))Shard(p,way*(4+i%4*2),2.6f);
@@ -228,12 +193,11 @@ public partial class Room
     void TailFrost(V at,float progress)
     {
         const float reach=30;
-        for(int i=0;i<90;i++){
+        Foretell(Omen.Spot(at,reach,.62f),Matter.Rime,progress);
+        for(int i=0;i<90;i+=2){
             float a=i*2.4f,r=reach*MathF.Sqrt(Speck(i,8)),t=(clock*1.1f+Speck(i,21))%1;
             int x=(int)(at.X+MathF.Cos(a)*r),y=(int)(at.Y+MathF.Sin(a)*r*.62f);
-            if(i<90*progress)Box(x,y,i%4==0?2:1,1,i%3==0?"ffffff":"a8d8f0");
-            if(i%2==0)Box(x+(int)(3*MathF.Sin(t*6+i)),y-(int)((1-t)*120),1,i%5==0?2:1,i%3==0?"ffffff":"bfe4f6");
+            Box(x+(int)(3*MathF.Sin(t*6+i)),y-(int)((1-t)*120),1,i%5==0?2:1,i%3==0?"ffffff":"bfe4f6");
         }
-        for(int i=0;i<100;i++){float a=i*MathF.Tau/100;Box((int)(at.X+MathF.Cos(a)*reach),(int)(at.Y+MathF.Sin(a)*reach*.62f),Late(progress)?2:1,1,Warning(progress));}
     }
 }

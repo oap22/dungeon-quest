@@ -146,17 +146,12 @@ public partial class Room
         float from=one.Side>0?last:first,to=one.Side>0?first:last;
         V At(float a,float r)=>one.From+new V(MathF.Cos(a),MathF.Sin(a))*r;
         if(!one.Down){
-            float inner=one.Size-TombTrial.Band,outer=one.Size+TombTrial.Band,k=one.Progress;
-            for(int y=TombDoors.WallFoot+1;y<=Arena.Bottom;y++)for(int x=Arena.Left;x<=Arena.Right;x++){
-                float d=V.Distance(new(x,y),one.From);
-                if(d<inner || d>outer)continue;
-                if(((x&1)*2+(y&1)*3&3)*.25f<.55f)frame.Tint(x,y,Canvas.Ink("2a0c10"),.20f+.22f*k);
-            }
-            foreach(float r in new[]{inner,outer})for(float a=0;a<MathF.PI;a+=.9f/r){
-                if((int)(a*r)%14>9 && !Late(k))continue;
-                var p=At(a,r);
-                if(p.Y>TombDoors.WallFoot && p.Y<=Arena.Bottom && p.X>=Arena.Left && p.X<=Arena.Right)Box((int)p.X,(int)p.Y,2,2,Warning(k));
-            }
+            // The names light up the way that the blade will go.
+            float low=Math.Min(from,to),wide=Math.Max(.01f,Math.Abs(to-from));
+            var centre=one.From;float size=one.Size;bool back=from>to;
+            Foretell(Ground(("band",centre,size,back),Omen.Arc(centre,V.UnitY,size+TombTrial.Band,MathF.PI,size-TombTrial.Band),
+                p=>MathF.Abs(V.Distance(p,centre)-size)<TombTrial.Band,
+                p=>{float k=(MathF.Atan2(p.Y-centre.Y,p.X-centre.X)-low)/wide;return back?1-k:k;},true,TombDoors.WallFoot+1),Matter.Glyphs,one.Progress);
         }
         float moved=one.Down?1:Math.Clamp(1-one.Time/.1f,0,1),creep=one.Down?0:.10f*k0(one);
         float now=from+(to-from)*Math.Max(creep,moved);
@@ -173,30 +168,19 @@ public partial class Room
     /// <summary>The ground that the blade cuts when it comes out of a door.</summary>
     void CutWarning(TombTrial.Mark one)
     {
-        var way=V.Normalize(one.To-one.From);var side=new V(-way.Y,way.X);
-        for(int y=TombDoors.WallFoot+1;y<=Arena.Bottom;y++)for(int x=Arena.Left;x<=Arena.Right;x++)
-            if(((x&1)*2+(y&1)*3&3)*.25f<.55f && TombTrial.Sliced(one,new(x,y)))frame.Tint(x,y,Canvas.Ink("ffc860"),.14f+.26f*one.Progress);
-        for(float d=0;d<TombTrial.CutLong;d++)foreach(int k in new[]{-1,1}){
-            if((int)d%14>9 && !Late(one.Progress))continue;
-            var p=one.From+way*d+side*TombTrial.Wide(d)*k;
-            if(p.Y>TombDoors.WallFoot && p.Y<=Arena.Bottom && p.X>=Arena.Left && p.X<=Arena.Right)Box((int)p.X,(int)p.Y,2,2,Warning(one.Progress));
-        }
+        var way=V.Normalize(one.To-one.From);
+        Foretell(Ground(("cut",one.From,one.To),Omen.Line(one.From-way*6,way,TombTrial.CutLong+6,TombTrial.Wide(TombTrial.CutLong)),p=>TombTrial.Sliced(one,p),roof:TombDoors.WallFoot+1),Matter.Glyphs,one.Progress);
     }
     /// <summary>His shadow lies on the ground that he will step on.</summary>
     void StepWarning(TombTrial.Mark one)
     {
-        var line=one.To-one.From;float far=line.Length();var way=line/far;var side=new V(-way.Y,way.X);
+        var line=one.To-one.From;float far=line.Length();var way=line/far;
+        var on=Lane(one.From,one.To,TombTrial.StepWide,TombDoors.WallFoot+1);
+        OmenShade(on,"0a0614",.2f,.4f,one.Progress,i=>on.Along[i]);
         KingShadow(one.Out,Math.Min(1,one.Progress*1.35f),way,far+TombTrial.StepWide);
-        void Dot(V p,int i){if((i%14<=9 || Late(one.Progress)) && p.Y>TombDoors.WallFoot && p.Y<=Arena.Bottom && p.X>=Arena.Left && p.X<=Arena.Right)Box((int)p.X,(int)p.Y,2,2,Warning(one.Progress));}
-        for(int d=0;d<far;d++){Dot(one.From+way*d+side*TombTrial.StepWide,d);Dot(one.From+way*d-side*TombTrial.StepWide,d);}
-        for(int i=0;i<80;i++){float a=-MathF.PI/2+i*MathF.PI/80;Dot(one.To+(way*MathF.Cos(a)+side*MathF.Sin(a))*TombTrial.StepWide,i);}
+        OmenRim(on,one.Progress/OmenCloses);
     }
-    void ClawWarning(V at,float progress)
-    {
-        const float r=TombTrial.DeadReach;
-        frame.Contact((int)at.X,(int)at.Y,(int)(r*progress),(int)(r*progress),.35f);
-        for(int i=0;i<80;i++){float a=i*MathF.Tau/80;if(i%10<=6 || Late(progress))Box((int)MathF.Round(at.X+r*MathF.Cos(a)),(int)MathF.Round(at.Y+r*MathF.Sin(a)),2,2,Warning(progress));}
-    }
+    void ClawWarning(V at,float progress)=>Foretell(Omen.Spot(at,TombTrial.DeadReach),Matter.Glyphs,progress);
     /// <summary>The crown that he left behind.</summary>
     void Crown(int x,int y)=>Form("crown",16,20,g=>{
         g.Orb(0,0,11,4,ThirdGuardians.Gold);

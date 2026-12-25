@@ -284,7 +284,7 @@ public partial class Room : SatchelScreen
         DrawMark();
         DrawNight();
         if(visit.Memory){
-            if(visit.EchoWarning)Ring(visit.EchoMark,42,"ff795c");
+            if(visit.EchoWarning)Foretell(Omen.Spot(visit.EchoMark,Visit.EchoReach),Matter.Shadow,visit.EchoReady);
             string leave=ButtonFor(Deed.Map)+"   Leave memory";
             Box(View.Left+10,Foot(244),Width(leave)+16,17,"8a5a35");
             Box(View.Left+11,Foot(245),Width(leave)+14,15,"2a1f30");

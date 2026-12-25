@@ -260,25 +260,4 @@ public partial class Room
         if((clock+.7f)%4.3f<.13f)return;
         for(int d=-1;d<=1;d+=2){Box((int)(look.X+way.X*d*13)-3,(int)(look.Y+way.Y*d*13)-1,6,2,"e8e0ff");frame.Glow((int)(look.X+way.X*d*13),(int)(look.Y+way.Y*d*13),9,6,Canvas.Ink("a890ff"),.5f);}
     }
-    /// <summary>The ground that a charge or a lunge will hit. The two edges are exact.</summary>
-    /// <param name="half">Half the width of the lane.</param>
-    void WardenLane(V from,V to,float half,float progress,bool saber)
-    {
-        var way=to-from;
-        float length=way.Length();
-        if(length<1)return;
-        way/=length;
-        var side=new V(-way.Y,way.X);
-        string edge=progress>.75f?"fff6d0":"ffb754";
-        for(float t=0;t<length*Math.Min(1,progress*1.5f);t++){
-            if((int)t%6<4)foreach(int d in new[]{-1,1}){var q=from+way*t+side*(d*half);Box((int)q.X,(int)q.Y,2,1,edge);}
-            // The shield pushes a wave of dust. The saber leaves one thin line of light.
-            if(saber){if((int)t%3!=0){var q=from+way*t;Box((int)q.X,(int)q.Y,1,1,"dcefff");}}
-            else if((int)(t+clock*60)%22<5){float k=(int)((t+clock*60)/22)*37%(int)(half*2)-half;var q=from+way*t+side*k;Box((int)q.X,(int)q.Y,4,1,"c9bda4");}
-        }
-        for(int k=0;k<3;k++){
-            var q=from+way*(length*(.35f+.2f*k));
-            for(int i=0;i<6;i++)foreach(int d in new[]{-1,1}){var r=q-way*i+side*(d*i);Box((int)r.X,(int)r.Y,2,1,edge);}
-        }
-    }
 }

@@ -157,63 +157,26 @@ public partial class Room
     /// <summary>The scrape that warns of a reach. The two edges are the exact ground that hurts.</summary>
     void AldrenScratch(V from,V to,float half,bool open,float progress)
     {
-        var way=to-from;
-        float length=way.Length();
-        if(length<1)return;
-        way/=length;
-        var side=new V(-way.Y,way.X);
-        float shown=length*Math.Min(1,progress*1.4f);
-        bool near=progress>.75f && (int)(clock*16)%2==0;
-        void Row(float across,int dash,int fill,string ink)
-        {
-            for(float t=0;t<shown;t++)if((int)(t+Math.Abs(across)*2+40)%dash<fill){
-                var p=from+way*t+side*across;
-                Box((int)p.X,(int)p.Y,2,1,ink);
-            }
-        }
-        // Amber means that this ground will hurt. The false line never does, so its edges stay pale.
-        string edge=open?"c9bda4":near?"fff6d0":"ffb754";
-        Row(-half,6,4,edge);Row(half,6,4,edge);
-        if(open){
-            // Five faint, broken lines: the fingers are not together.
-            for(int k=-2;k<=2;k++)Row(k*half*.38f,7,2,"c9bda4");
-            return;
-        }
-        for(float t=0;t<shown;t++){
-            // One deep cut, with dust thrown to both sides.
-            var p=from+way*t;
-            float jag=((int)t/6)%2;
-            Box((int)(p.X+side.X*jag)-1,(int)(p.Y+side.Y*jag),4,2,"0c0a12");Box((int)(p.X+side.X*jag),(int)(p.Y+side.Y*jag),2,1,near?"fff6d0":"e8dcc0");
-            if((int)t%7==0){int d=(int)t%14==0?1:-1;Box((int)(p.X+side.X*4*d),(int)(p.Y+side.Y*4*d),2,1,"9a8f80");}
-        }
+        if(V.Distance(from,to)<1)return;
+        var on=Lane(from,to,half);
+        if(!open){Foretell(on,Matter.Gouge,progress);return;}
+        // Amber means that this ground will hurt. The false line never does, so it stays pale, and its rim never closes.
+        GougeFill(on,progress,true);
+        OmenRim(on,0,true);
     }
     /// <summary>The floor that a sweep covers. The dust slides the way that the hand will go.</summary>
     void AldrenSwath(float x0,float x1,int way,float progress)
     {
-        int left=(int)Math.Min(x0,x1),right=(int)Math.Max(x0,x1);
-        bool near=progress>.75f && (int)(clock*16)%2==0;
-        string edge=near?"fff6d0":"ffb754";
-        for(int y=Arena.Top+68;y<224;y+=9)for(int i=0;i<(right-left)/22;i++){
-            float slide=(clock*(30+60*progress)+i*22+y*7%22)%(right-left);
-            int x=way>0?left+(int)slide:right-(int)slide,wide=4+(int)(9*progress);
-            x=Math.Clamp(x,left,right-wide);
-            Box(x,y+(i*5+y)%6,wide,1,i%3==0?"e8dcc0":"9a8f80");
-        }
-        foreach(int x in new[]{left,right})for(int y=Arena.Top+66;y<226;y++)if(y%6<4)Box(x,y,1,1,edge);
-        for(int k=0;k<3;k++){
-            int x=(left+right)/2+way*(k*13-13),y=156;
-            for(int i=0;i<6;i++){Box(x-way*i,y-i,2,1,edge);Box(x-way*i,y+i,2,1,edge);}
-        }
+        const float top=Arena.Top+66,bottom=226;
+        float left=Math.Min(x0,x1),right=Math.Max(x0,x1);
+        Foretell(Ground(("swath",x0,x1),Omen.Line(new(way>0?left:right,(top+bottom)/2),new(way,0),right-left,(bottom-top)/2),
+            p=>p.X>left && p.X<right && p.Y<bottom,roof:(int)top),Matter.Gouge,progress);
     }
     /// <summary>The shadow of a falling pillar. The rim is the exact ground that hurts.</summary>
     void AldrenShadow(V center,float radius,float progress)
     {
         int x=(int)center.X,y=(int)center.Y;
-        float dark=radius*(.35f+.65f*progress);
-        for(int j=-(int)(radius*.6f);j<=radius*.6f;j++)for(int i=-(int)radius;i<=radius;i++)
-            if(i*i/(dark*dark)+j*j/(dark*dark*.36f)<=1)frame.Tint(x+i,y+j,Canvas.Ink("07060d"),.35f+.35f*progress);
-        bool near=progress>.75f && (int)(clock*16)%2==0;
-        for(int i=0;i<72;i++)if(i%4!=0){float a=i*MathF.Tau/72;Box(x+(int)(radius*MathF.Cos(a)),y+(int)(radius*.6f*MathF.Sin(a)),2,1,near?"fff6d0":"ffb754");}
+        Foretell(Omen.Spot(center,radius,.6f),Matter.Stone,progress);
         for(int i=0;i<8;i++){float fall=(clock*2+i*.37f)%1;Box(x-(int)(radius*.7f)+i*(int)(radius*.2f),y-60+(int)(fall*60),2,2,i%2==0?"9a8f80":"6d6470");}
     }
     /// <summary>What is left of a pillar.</summary>

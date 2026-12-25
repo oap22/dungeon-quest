@@ -68,7 +68,7 @@ public partial class Room
         int x=(int)f.Enemy.X,y=(int)f.Enemy.Y;
         bool hurt=f.Flash>0,shield=!t.ShieldGone,raised=t.Clock>1.3f;
         Form($"bronze{hurt}{shield}{raised}",44,96,g=>ThirdGuardians.Sentry(g,hurt,shield,raised)).Show(frame,x,y,24);
-        if(t.Clock<1.35f)Ring(t.Target,15,"ff955c");
+        if(t.Clock<1.35f)Foretell(Walled(Omen.Spot(t.Target,16)),Matter.Sea,t.Clock/1.35f,.55f/1.35f);
         int a=(int)t.AnchorTip.X,b=(int)t.AnchorTip.Y;
         Stroke(x+(raised?27:22),y-(raised?65:28),a,b-5,3,"2a1c26");Stroke(x+(raised?27:22),y-(raised?65:28),a,b-5,1,"d8a063");Ring(new(a,b-9),4,"ffe391");
         

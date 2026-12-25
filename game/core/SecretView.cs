@@ -25,12 +25,11 @@ public partial class Room
         }
         if(visit.Challenge is not SecretTrial trial)return;
         var foes=visit.Hero.Fight.Foes;
-        // The ring lies on the exact ground that the blow will hit. It fills up, then it lands.
-        for(int i=0;i<foes.Length;i++)if(foes[i].Life>0 && trial.Warning(i) is >0 and var full){
-            var mark=trial.Mark(i);
-            string tone=foes[i].Attack>SecretTrial.Settled?"ffb950":clock%.12f<.06f?"fffbe0":"ff6a3c";
-            Ring(mark,trial.Reach,"481833");Ring(mark,trial.Reach-1,tone);Ring(mark,trial.Reach*full,tone);
-        }
+        // Each temple marks the ground of a blow in its own way.
+        var matter=visit.Temple.Door switch{"burrow"=>Matter.Gnaw,"thorncourt"=>Matter.Thorns,"blackwake"=>Matter.Sea,
+            "crucible"=>Matter.Iron,"armory"=>Matter.Steel,"khepra"=>Matter.Sand,_=>Matter.Stars};
+        for(int i=0;i<foes.Length;i++)if(foes[i].Life>0 && trial.Warning(i) is >0 and var full)
+            Foretell(Omen.Spot(trial.Mark(i),trial.Reach),matter,full);
         for(int i=0;i<foes.Length;i++){
             var foe=foes[i];
             if(foe.Life<=0)continue;

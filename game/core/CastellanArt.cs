@@ -290,23 +290,6 @@ public partial class Room
         frame.BlendRect(body,new(0,0,kind.Width,rows),new(x-kind.Width/2,y-kind.Foot));
         for(int i=0;i<9;i++){int u=(int)(at.X+(Fleck(i,7)-.5f)*26),v=(int)at.Y-1+i%3;Box(u,v,3,2,i%2==0?"6a5470":"8c7490");Box(u,v+2,3,1,"1c1220");}
     }
-    /// <summary>The line-up: all three weapons and the star stand in one line. The marks inside show the order of the blows.</summary>
-    /// <param name="half">Half of the width that hurts.</param>
-    void LineUp(V from,V to,float half,float progress)
-    {
-        var way=V.Normalize(to-from);V across=new(-way.Y,way.X);
-        float length=(to-from).Length();
-        var fill=Canvas.Ink("ffb754");
-        int x0=(int)(Math.Min(from.X,to.X)-half),x1=(int)(Math.Max(from.X,to.X)+half),y0=(int)(Math.Min(from.Y,to.Y)-half),y1=(int)(Math.Max(from.Y,to.Y)+half);
-        for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){
-            V d=new(x-from.X,y-from.Y);float t=V.Dot(d,way),o=Math.Abs(V.Dot(d,across));
-            if(t<0||t>length||o>half)continue;
-            if(o>half-1.2f){Box(x,y,1,1,progress>.8f?"fff6d0":"ffb754");continue;}
-            bool run=t<length*progress,mark=(t+o*.8f-clock*26+4000)%22<4;
-            frame.Tint(x,y,fill,mark?.62f:run?.34f:.14f);
-        }
-    }
-
     Canvas throneHall;
     /// <summary>The hall of the empty throne: curtains, a worn carpet, the throne, and the rack where the three weapons hung. Draw it first.</summary>
     void ThroneHall()

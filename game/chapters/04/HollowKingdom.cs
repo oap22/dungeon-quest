@@ -43,8 +43,8 @@ public partial class Room
             int x=(int)f.Enemy.X,y=(int)f.Enemy.Y;
             bool heavy=i==0 && hall.Enemy=="Sentinel";
             if(f.Attack>1.65f){
-                var end=f.Enemy+t.Intent[i]*(heavy?86:36);
-                Stroke(x,y,(int)end.X,(int)end.Y,2,"ffc87c");
+                var (run,body)=t.Charge(f);
+                Foretell(Lane(f.Enemy,f.Enemy+t.Intent[i]*run,body),Matter.Steel,(2.5f-f.Attack)/.85f);
             }
             Knight(f,t.Intent[i],heavy,i==1?"88394f":"354b79",hall.Enemy);
         }

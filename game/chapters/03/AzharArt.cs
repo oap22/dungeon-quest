@@ -276,24 +276,14 @@ public partial class Room
     /// <summary>The edge of the ground that the blade will cut in front of a door.</summary>
     void SwingWarning(int door,float progress)
     {
-        var f=TombDoors.Feet[door];
-        for(int i=0;i<300;i++){
-            float a=i*MathF.Tau/300;
-            var p=f+new V(MathF.Cos(a),MathF.Sin(a))*TombDoors.Reach;
-            if(p.Y<=TombDoors.WallFoot||p.X<Arena.Left||p.X>Arena.Right||p.Y>Arena.Bottom||i%10>6&&!Late(progress))continue;
-            Box((int)p.X,(int)p.Y,2,2,Warning(progress));
-        }
+        var way=TombDoors.Out(door);
+        Foretell(Ground(("door",door),Omen.Arc(TombDoors.Feet[door],way,TombDoors.Reach,MathF.PI),p=>TombDoors.Swing(p,door),roof:TombDoors.WallFoot+1),Matter.Glyphs,progress);
     }
     /// <summary>The whole floor lights up except the place at the dark door.</summary>
     void DarkDoorWarning(int dark,float progress)
     {
-        var f=TombDoors.Feet[dark];
-        for(int y=TombDoors.WallFoot+1;y<=Arena.Bottom;y++)for(int x=Arena.Left;x<=Arena.Right;x++){
-            float d=V.Distance(new(x,y),f);
-            if(MathF.Abs(d-TombDoors.Safe)<.8f){Box(x,y,Late(progress)?2:1,1,Warning(progress));continue;}
-            if(d<TombDoors.Safe){frame.Tint(x,y,Canvas.Ink("0c0818"),.30f);continue;}
-            if((x+y*2)%7==0)frame.Tint(x,y,Canvas.Ink("ffc860"),.16f+.30f*progress);
-        }
+        var safe=TombDoors.Feet[dark];
+        Foretell(Ground(("doors",dark),Omen.Spot(safe,460),p=>V.Distance(p,safe)>=TombDoors.Safe,p=>1-V.Distance(p,safe)/460,true,TombDoors.WallFoot+1),Matter.Glyphs,progress);
     }
     /// <summary>The path of the blade in the air, just after it has passed.</summary>
     void BladeTrail(V center,float from,float to,float reach)

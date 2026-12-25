@@ -17,8 +17,8 @@ public partial class Room
         float arms=gone?1-ends:state==TwinWardens.Do.Thin?1-.8f*p:state==TwinWardens.Do.Cross?0:state is TwinWardens.Do.Mourn or TwinWardens.Do.Crash?1:.7f;
         if(!gone || after<3.6f)WardenShadow(a,b,thin,arms,!gone || after<1.5f);
         foreach(var blow in two.Blows){
-            if(blow.Kind=="path"){if(!blow.Landed)WardenLane(blow.At,blow.To,blow.Size,blow.Progress,two.Who==1);continue;}
-            if(!blow.Landed)MarkGround(blow);
+            if(blow.Kind=="path"){MarkGround(blow,two.Who==1?Matter.Steel:Matter.Stone);continue;}
+            if(!blow.Landed)MarkGround(blow,Matter.Steel);
             else if(blow.Age<.22f){
                 var cut=blow;
                 nearer.Add(()=>{for(int k=0;k<4;k++){V last=default;for(int i=0;i<=22;i++){float t=cut.Angle+two.Sides[0]*(-cut.Half+2*cut.Half*i/22f),r=cut.Size-3-k*8;V q=cut.At+new V(MathF.Cos(t)*r,MathF.Sin(t)*r-12);if(i>0)Streak(last.X,last.Y,q.X,q.Y,k==0?3:1,k==0?"ffffff":"bcd0e0");last=q;}}});

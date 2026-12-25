@@ -192,7 +192,7 @@ public partial class Room
             }
             var rim=print.At-new V(3,1);if(fade>.4f){Box((int)rim.X,(int)print.At.Y+6,6,1,"ffffff");if(age<.3f)for(int k=0;k<6;k++)Box((int)(print.At.X+MathF.Cos(k)*age*30),(int)(print.At.Y-age*26+k),1,1,"ffffff");}
         }
-        foreach(var blow in man.Blows)MarkGround(blow,blow.Kind=="old"?"ffd28a":"ffa53c");
+        foreach(var blow in man.Blows)MarkGround(blow,blow.Kind=="old"?Matter.Ice:Matter.Rime);
         if(gone && after>4.2f){if(!man.Past)Remains(1);Snowfall();return;}
         int beat=state==CommanderEirik.Do.Ice?0:(int)(clock*2.4f)&7;
         var at=Shaken(man.Body);bool hurt=man.Body.Flash>.09f && !gone;

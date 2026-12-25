@@ -238,20 +238,8 @@ public partial class Room
     void ReachMark(V at,float progress)
     {
         const float r=LakeIce.Reach;
-        for(int i=0;i<10;i++){
-            // The blow from below leaves a white star inside the ice.
-            float a=i*.628f+at.X,b=a;
-            var p=at;
-            int n=(int)((12+Speck(i,91)*22)*MathF.Min(1,progress*2.5f));
-            for(int j=0;j<n;j++){b+=(Speck(i*50+j,92)-.5f)*.5f;p+=new V(MathF.Cos(b),MathF.Sin(b)*.7f);Box((int)p.X,(int)p.Y,j<n/3?2:1,1,j<n*.6f?"ffffff":"a8dcf6");}
-        }
         frame.Glow((int)at.X,(int)at.Y,44,32,Canvas.Ink("9adcff"),.7f*(1-progress*.6f));
-        // The ground fills from the middle. She is bright under it, so the color must be warm.
-        for(int y=-(int)(r*.7f);y<=r*.7f;y++)for(int x=-(int)r;x<=r;x++){
-            float d=MathF.Sqrt(x*x+y*y/.49f)/r;
-            if(d<1 && (x+y&1)==0)frame.Tint((int)at.X+x,(int)at.Y+y,Canvas.Ink(d<progress?"ffb754":"3a1420"),d<progress?.5f:.45f);
-        }
-        for(int i=0;i<170;i++){float a=i*MathF.Tau/170;if(i%10<7||Late(progress))Box((int)MathF.Round(at.X+r*MathF.Cos(a)),(int)MathF.Round(at.Y+r*.7f*MathF.Sin(a)),2,2,Warning(progress));}
+        Foretell(Omen.Spot(at,r,.7f),Matter.Ice,progress);
     }
     /// <summary>Ice that has been broken. It shows nothing that is under it.</summary>
     /// <param name="mend">0 is fresh. 1 has closed again.</param>
@@ -356,19 +344,11 @@ public partial class Room
     /// <param name="progress">0 to 1 is the warning. Above 1 it blows.</param>
     void WhiteWind(V from,Func<V,bool> shelter,float progress)
     {
-        bool now=progress>1;
         float t=clock;
-        Color line=Canvas.Ink(Warning(progress)),dark=Canvas.Ink("050c18"),white=Canvas.Ink("ffffff"),pale=Canvas.Ink("d8ecf8"),blue=Canvas.Ink("9cc2da");
+        Color white=Canvas.Ink("ffffff"),pale=Canvas.Ink("d8ecf8"),blue=Canvas.Ink("9cc2da");
         Parallel.For(LakeIce.Shore+1,Arena.Bottom+1,y=>{for(int x=Arena.Left;x<=Arena.Right;x++){
             var p=new V(x,y);
-            bool safe=shelter(p);
-            if(!now){
-                if(!safe)continue;
-                bool edge=!shelter(p+new V(1.5f,0))||!shelter(p-new V(1.5f,0))||!shelter(p+new V(0,1.5f))||!shelter(p-new V(0,1.5f));
-                if(edge)frame.SetPixel(x,y,line);else frame.Tint(x,y,dark,.32f);
-                continue;
-            }
-            if(safe)continue;
+            if(shelter(p))continue;
             var d=p-from;
             float far=d.Length(),a=MathF.Atan2(d.Y,d.X);
             float flow=MathF.Sin(a*34+MathF.Sin(far*.04f-t*10)*1.6f)+MathF.Sin(a*57+far*.03f-t*14),grain=((x&1)*2+(y&1)*3&3)*.25f;

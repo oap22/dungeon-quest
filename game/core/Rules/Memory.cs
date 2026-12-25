@@ -52,17 +52,20 @@ public sealed partial class Visit
     }
     float echoTime;
     internal Vector2 EchoMark;
-    internal bool EchoWarning=>Awakened && Memory && echoTime>=2;
+    internal bool EchoWarning=>Awakened && Memory && echoTime>=EchoStarts;
+    internal const float EchoReach=42,EchoStarts=2,EchoLands=3.15f;
+    /// <summary>0 when the mark appears, 1 when the echo lands.</summary>
+    internal float EchoReady=>(echoTime-EchoStarts)/(EchoLands-EchoStarts);
     internal Visit FollowMemory(float dt)
     {
         if(Recall)return BeginMemory();
         if(!Memory)return this;
         if(Transitioning || Hero.Hearts<=0 || Hero.Fight==null || Hero.Fight.Cleared)return Waking;
         if(Awakened && !Locked){
-            if(echoTime<2)EchoMark=Hero.Feet;
+            if(echoTime<EchoStarts)EchoMark=Hero.Feet;
             echoTime+=dt;
-            if(echoTime>=3.15f){
-                if(Vector2.Distance(EchoMark,Hero.Feet)<42 && Hero.Gifts.Grace<=0)Hero.ChangeHealth(Hero.Gifts.BreakIce()?0:-Hero.Gifts.Absorb(BlowCost(Rank)));
+            if(echoTime>=EchoLands){
+                if(Vector2.Distance(EchoMark,Hero.Feet)<EchoReach && Hero.Gifts.Grace<=0)Hero.ChangeHealth(Hero.Gifts.BreakIce()?0:-Hero.Gifts.Absorb(BlowCost(Rank)));
                 echoTime=0;
                 if(Hero.Hearts<=0)return Waking;
             }

@@ -196,7 +196,7 @@ public partial class Room
     }
     void Starlight(Danger blow,Astraea she)
     {
-        MarkGround(blow);
+        MarkGround(blow,Matter.Stars);
         float t=blow.Age;
         switch(blow.Kind){
             case "light":
@@ -221,9 +221,7 @@ public partial class Room
                 break;
             case "drop":
                 if(!blow.Landed){
-                    // Ice dust comes down first. Then the light goes away.
-                    float s=blow.Size*(.3f+.7f*blow.Progress);
-                    for(int j=(int)-s;j<=s;j++)for(int i=(int)-s;i<=s;i++)if(i*i+j*j*2.2f<s*s)frame.Tint((int)blow.At.X+i,(int)blow.At.Y+j,Canvas.Ink("0a0c2c"),.2f+.3f*blow.Progress);
+                    // Ice dust comes down first.
                     nearer.Add(()=>{for(int i=0;i<30;i++){float f=(clock*1.1f+i*.137f)%1;int x=(int)(blow.At.X+MathF.Sin(i*2.7f)*blow.Size*.9f),y=(int)(blow.At.Y-150*(1-f)+i%5*4);Box(x,y,1,i%3+1,i%2==0?"ffffff":"c8e8ff");}});
                 }else if(t<.5f)Shatter(blow,40,"ffffff","7eaee6");
                 break;

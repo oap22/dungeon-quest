@@ -150,7 +150,7 @@ public partial class Room
 {
     void DrawVeyron(SirVeyron man)
     {
-        foreach(var blow in man.Blows)MarkGround(blow);
+        foreach(var blow in man.Blows)MarkGround(blow,blow.Kind is "palm" or "slam"?Matter.Stone:Matter.Steel);
         // One stand is empty: he uses that weapon now.
         for(int i=0;i<5;i++){
             var arm=(SirVeyron.Arm)i;var at=SirVeyron.Stand(arm);

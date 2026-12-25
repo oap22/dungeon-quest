@@ -113,22 +113,28 @@ internal abstract class Fiend
     internal virtual Vector2 Seek()=>Wit.Spot(Pick,Body.Enemy,Feet);
 
     /// <summary>Whether the blow covers this spot, with some room to spare.</summary>
-    internal virtual bool Covers(Vector2 spot,float spare=0)
+    internal virtual bool Covers(Vector2 spot,float spare=0)=>Within(Body.Enemy,Cover,spot,spare);
+    /// <summary>Whether this spot lies on ground that starts here and goes the way of the blow.</summary>
+    internal bool Within(Vector2 from,Ground ground,Vector2 spot,float spare=0)
     {
-        var gap=spot-Body.Enemy;
+        var gap=spot-from;
         float far=gap.Length();
-        switch(Cover.Shape){
+        switch(ground.Shape){
             case global::Cover.Line:
                 float along=Vector2.Dot(gap,Aim),off=Math.Abs(gap.X*Aim.Y-gap.Y*Aim.X);
-                return along>-8-spare && along<Cover.Far+spare && off<Cover.Wide+spare;
+                return along>-8-spare && along<ground.Far+spare && off<ground.Wide+spare;
             case global::Cover.Arc:
-                if(far<Cover.Near-spare || far>Cover.Far+spare)return false;
-                return far<1 || Vector2.Dot(gap,Aim)>=far*MathF.Cos(Math.Min(MathF.PI,Cover.Wide+spare/40));
-            case global::Cover.Ring:return far<Cover.Far+spare && far>Cover.Near-spare;
-            case global::Cover.Spot:return Vector2.Distance(spot,Target)<Cover.Far+spare;
+                if(far<ground.Near-spare || far>ground.Far+spare)return false;
+                return far<1 || Vector2.Dot(gap,Aim)>=far*MathF.Cos(Math.Min(MathF.PI,ground.Wide+spare/40));
+            case global::Cover.Ring:return far<ground.Far+spare && far>ground.Near-spare;
+            case global::Cover.Spot:return Vector2.Distance(spot,Target)<ground.Far+spare;
         }
         return false;
     }
+    /// <summary>All the ground that the blow can touch while it lasts, and where it starts. The mark on the floor shows this.</summary>
+    internal virtual (Vector2 From,Ground Ground) Marked=>(Body.Enemy,Cover);
+    /// <summary>The same for one that runs through its own blow. Its body reaches past the end.</summary>
+    protected (Vector2,Ground) Charged(float body)=>(Striking || Open?From:Body.Enemy,Cover with {Far=Cover.Far+body});
     /// <summary>Whether a blow that is on its way could land on this spot. The checks and the practice players ask.</summary>
     internal virtual bool Threatens(Vector2 spot)=>(Warning && Ready>=Follows*.9f || Striking) && Covers(spot,8);
 }
