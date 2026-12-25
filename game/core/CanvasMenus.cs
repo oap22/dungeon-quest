@@ -30,8 +30,28 @@ public sealed partial class Canvas
         if(right<=x)return;
         for(;y<bottom;y++)Mix(pixels.AsSpan(y*Width+x,right-x),ink,weight);
     }
+    /// <summary>Fade a row in over another one. The same numbers as Lerp on two colours of GetPixel, and SetPixel after it.</summary>
+    public static void Lerp(ReadOnlySpan<uint> under,Span<uint> over,float part)
+    {
+        int i=0;
+        Vector<float> whole=new(255f),share=new(part);
+        Vector<int> low=new(255);
+        for(int wide=Vector<int>.Count;i<=over.Length-wide;i+=wide){
+            Vector<int> a=Vector.AsVectorInt32(new Vector<uint>(under[i..])),b=Vector.AsVectorInt32(new Vector<uint>(over[i..]));
+            Vector<int> Channel(Vector<int> from,Vector<int> to)
+            {
+                Vector<float> x=Vector.ConvertToSingle(from)/whole,y=Vector.ConvertToSingle(to)/whole;
+                return Vector.ConvertToInt32(Vector.Min(Vector.Max((x+(y-x)*share)*whole,Vector<float>.Zero),whole));
+            }
+            var mixed=Channel(a&low,b&low)|Channel(a>>>8&low,b>>>8&low)<<8|Channel(a>>>16&low,b>>>16&low)<<16|Channel(a>>>24,b>>>24)<<24;
+            Vector.AsVectorUInt32(mixed).CopyTo(over[i..]);
+        }
+        for(;i<over.Length;i++)over[i]=Pack(Unpack(under[i]).Lerp(Unpack(over[i]),part));
+    }
     /// <summary>The weight that Tint and Wash give to an amount.</summary>
     public static int Weight(float amount)=>(int)(Math.Clamp(amount,0,1)*256);
+    /// <summary>The part of the stage that this picture covers.</summary>
+    public Godot.Rect2I Bounds=>Area;
     /// <summary>One row of this picture from a stage point.</summary>
     public Span<uint> Row(int x,int y,int width)=>pixels.AsSpan((y+top)*Width+x+left,width);
 
