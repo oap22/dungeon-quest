@@ -15,8 +15,8 @@ public partial class Room
     {
         int key=(lean+512)*65536+(tall+512)*16+seed;
         if(stalks.TryGetValue(key,out var stem))return stem;
-        var made=new Dictionary<(int Y,int X),int>();
-        void Dot(int a,int b,int ink)=>made[(b,a)]=ink;
+        var made=new List<(int X,int Y,int Ink)>(128);
+        void Dot(int a,int b,int ink)=>made.Add((a,b,ink));
         int At(int k)=>(int)MathF.Round(lean*MathF.Pow(k/(float)tall,1.8f));
         for(int k=0;k<tall;k++)
             Dot(At(k),-k,k<tall/4?0:k<tall/2?1:seed%3==0?2:3);
@@ -29,16 +29,20 @@ public partial class Room
             if(k%3==1)Dot(a+side*2,b-1,9);
         }
         for(int k=0;k<4;k++)Dot(At(tall)+side*(2+k/2),-tall-head/2-k,10);
-        var parts=new (short X,short Y,uint Ink)[made.Count];
-        int n=0,left=0,right=0,top=0,bottom=0;
-        foreach(var ((b,a),ink) in made){
-            parts[n++]=((short)a,(short)b,(uint)ink);
-            left=Math.Min(left,a);right=Math.Max(right,a);top=Math.Min(top,b);bottom=Math.Max(bottom,b);
+        int left=0,right=0,top=0,bottom=0;
+        foreach(var (a,b,_) in made){left=Math.Min(left,a);right=Math.Max(right,a);top=Math.Min(top,b);bottom=Math.Max(bottom,b);}
+        // Walk back from the last dot. The first one met in a place is the one on top.
+        int wide=right-left+1;
+        var seen=new bool[wide*(bottom-top+1)];
+        var kept=new List<(short X,short Y,uint Ink)>(made.Count);
+        for(int i=made.Count-1;i>=0;i--){
+            var (a,b,ink)=made[i];
+            ref bool taken=ref seen[(b-top)*wide+a-left];
+            if(!taken){taken=true;kept.Add(((short)a,(short)b,(uint)ink));}
         }
-        Array.Sort(parts,(p,q)=>p.Y!=q.Y?p.Y-q.Y:p.X-q.X);
         // A slow drift through every shape must not fill the memory.
         if(stalks.Count>=20000)stalks.Clear();
-        return stalks[key]=new(left,right,top,bottom,parts);
+        return stalks[key]=new(left,right,top,bottom,kept.ToArray());
     }
     /// <summary>One stalk taller than the traveller. No wind moves it.</summary>
     internal static void Stalk(Canvas g,int x,int y,int tall,float lean,int seed,float shade=0)

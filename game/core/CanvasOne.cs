@@ -1,6 +1,8 @@
 using System;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using Godot;
 
 // Whole picture passes and short strokes for the outdoor scenes.
 public sealed partial class Canvas
@@ -14,6 +16,39 @@ public sealed partial class Canvas
         if((uint)y>=(uint)Height)return;
         int from=Math.Max(0,x),count=Math.Min(Width,x+width)-from;
         if(count>0)Mix(pixels.AsSpan(y*Width+from,count),color,weight);
+    }
+
+    // Some scenes mix colours as fractions, not in whole steps. These give the same rounding as Unpack, Color.Lerp and Bits.
+    public static Vector128<float> Quad(Color c)=>Vector128.Create(c.R,c.G,c.B,c.A);
+    static Vector128<float> Quad(uint p)=>
+        Vector128.ConvertToSingle(Vector128.Create((int)(p&255),(int)(p>>8&255),(int)(p>>16&255),(int)(p>>24)))/Vector128.Create(255f);
+    static uint Whole(Vector128<float> v)
+    {
+        var whole=Vector128.ConvertToInt32(Vector128.Min(Vector128.Max(v*255f,Vector128<float>.Zero),Vector128.Create(255f))).AsUInt32();
+        return whole.GetElement(0)|whole.GetElement(1)<<8|whole.GetElement(2)<<16|whole.GetElement(3)<<24;
+    }
+    /// <summary>Unpack(p).Lerp(color,amount) as a pixel.</summary>
+    public static uint Fade(uint p,Vector128<float> color,float amount)
+    {
+        var from=Quad(p);
+        return Whole(from+(color-from)*amount);
+    }
+    /// <summary>Lerp one pixel of the picture towards a colour.</summary>
+    public void Fade(int x,int y,Vector128<float> color,float amount)
+    {
+        int i=At(x,y);
+        if(i>=0)pixels[i]=Fade(pixels[i],color,amount);
+    }
+    /// <summary>Unpack(p).Darkened(amount) as a pixel.</summary>
+    public static uint Darken(uint p,float amount)
+    {
+        float keep=1-amount;
+        return Whole(Quad(p)*Vector128.Create(keep,keep,keep,1));
+    }
+    public void Darken(int x,int y,float amount)
+    {
+        int i=At(x,y);
+        if(i>=0)pixels[i]=Darken(pixels[i],amount);
     }
 
     // How dark each window corner is for one amount: the lost light in the low byte, the night blue in the high byte.
