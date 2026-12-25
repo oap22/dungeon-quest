@@ -9,7 +9,7 @@ All fights run in C# (checks/FightJobs.cs), and so does every measurement. Only 
 checks that it gives the same answers as Graph.cs. The runs have the same form as those of tools/train_designs.sh:
 WORKDIR/runs/DESIGN/seedN/roundM.json, so QUEST_PUBLISH reads them too. A run with another setting has it in its name (DESIGN@rate60).
 """
-import argparse, base64, csv, json, math, os, struct, subprocess, sys, time
+import argparse, base64, csv, json, math, os, signal, struct, subprocess, sys, time
 import numpy as np
 import torch
 
@@ -389,6 +389,8 @@ def main():
     os.makedirs(args.work + "/pools", exist_ok=True)
     same_settings(args)
     ring = Ring(args)
+    # A run that is told to stop takes its fights with it. Otherwise they would go on writing into a folder that the next start uses.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     try: school(args, ring)
     except BaseException: ring.close(stop=True); raise
     ring.close()
