@@ -320,19 +320,58 @@ internal sealed partial class RiverPaint
             Stand(b,()=>{if(fir)Fir(a,b,h+12,far,hue);else Oak(a,b,h,far,false,hue);});
         }
     }
-    /// <summary>Dark forest floor between two trunks.</summary>
+    /// <summary>Dark forest floor between a few trunks. They run up behind the crowns that stand over them.</summary>
     void Hollow(int x,int y)
     {
-        int floor=Shade(dawn?0x587a42:relieved?0x4a6b44:0x3f5546,-62);
-        for(int j=-26;j<=9;j++)for(int i=-15;i<=15;i++){
-            float d=i*i/225f+(j+8)*(j+8)/330f+.25f*Lattice((x+i)/4,(y+j)/3);
+        var random=new Random(x*31+y*17+seed);
+        int floor=Shade(dawn?0x587a42:relieved?0x4a6b44:0x3f5546,-62),leaf=Leaf(false),kind=((x/7+y/5)%4+4)%4,high=24+random.Next(9);
+        // Leaves that were painted before stay in front of the trunks.
+        const int half=22,up=44;
+        var old=new int[half*2+1,up+1];var crown=new bool[half*2+1,up+1];
+        for(int j=0;j<=up;j++)for(int i=-half;i<=half;i++){int k=Math.Clamp(y-j,0,height-1)*width+Math.Clamp(x+i,0,width-1);old[i+half,j]=pixels[k];crown[i+half,j]=solid[k] && (pixels[k]>>8&255)>(pixels[k]>>16)+3;}
+        // A trunk needs a crown over it. Without one it broke long ago, and pale splinters stand on the stub.
+        bool Under(int a){int i=Math.Clamp(a-x+half,1,half*2-1),j=high-2;return crown[i-1,j] && crown[i+1,j] && crown[i,j+4];}
+        bool stub=false;
+        void Stub(int s,int b,int h,int far)
+        {
+            if(stub)return;
+            stub=true;Bole(s,b,h,7,0,far,true);
+            for(int i=-3;i<=3;i++){int t=((i*5+x)%4+4)%4;Rect(s+i,b-h-t,1,t+1,Shade(0x9a7452,i<1?-8:-34));Rect(s+i,b-h-t-1,1,1,Ink);}
+        }
+        for(int j=-high-3;j<=9;j++)for(int i=-15;i<=15;i++){
+            float d=i*i/225f+(j+8)*(j+8)/(j<-8 && Under(x)?high*high*.95f:330f)+.25f*Lattice((x+i)/4,(y+j)/3);
             if(d<1)Rect(x+i,y+j,1,1,d>.75f?Shade(floor,-16):j<-9?Shade(floor,-26):Lattice((x+i)/5,(y+j)/2)>.5f?Shade(floor,12):floor);
         }
-        Trunk(x-5,y-1,30,6,-22);Trunk(x+7,y-7,24,4,-40);
-        // The lowest leaves of a crown hang in the shade over them.
-        int leaf=Leaf(false);
-        foreach(var (u,v,r) in new[]{(-12,-29,9),(14,-27,8),(1,-33,11)}){Disc(x+u,y+v,r+1,r*2/3+1,Shade(leaf,-92));Disc(x+u,y+v,r,r*2/3,Shade(leaf,-62));Disc(x+u-2,y+v-2,r*2/3,r/3,Shade(leaf,-48));}
-        for(int i=0;i<7;i++){int a=x-17+i*5+i*7%3;Rect(a,y-25+i*5%4,4,2,Shade(leaf,-62));Rect(a+1,y-23+i*5%4,2,1,Shade(leaf,-78));}
+        void Bole(int a,int b,int tall,int w,int lean,int far,bool broken=false){
+            if(!broken && !Under(a+lean)){Stub(a,b,12+(a+b)%5,-18);return;}
+            // A trunk that may lean. The left side is lit.
+            int c=Shade(0x6a4a3a,far);
+            for(int j=0;j<tall;j++){
+                int flare=j<5?(5-j)*(5-j)/8:0,at=a+lean*j/tall,west=w/2+flare,wide=w+flare*2;
+                if(Edge(at,b-j)>-3)continue;
+                Rect(at-west-1,b-j,wide+2,1,Ink);Rect(at-west,b-j,wide,1,Shade(c,-22));Rect(at-west,b-j,Math.Max(1,wide/2),1,Shade(c,20));
+                if(j%6<2 && w>3)Rect(at,b-j,1,1,Shade(c,-34));
+            }
+        }
+        int top=high+8,turn=random.Next(2)*2-1;
+        switch(kind){
+            case 0:Bole(x-1+turn*3,y-1,top,9,0,-20);break;
+            case 1:Bole(x+4+random.Next(3),y-6,top-5,4,-4-random.Next(3),-40);Bole(x-6-random.Next(3),y-1,top,5,4,-22);break;
+            case 2:Bole(x-turn*2,y-9,top-8,3,0,-46);Bole(x-9,y-3,top-2,4,1,-30);Bole(x+9,y-1,top,4,-1,-22);break;
+            default:
+                Bole(x-turn*7,y-5,top-4,4,0,-36);
+                Stub(x+turn*5,y-1,11+random.Next(5),-18);
+                break;
+        }
+        // The lower edge of the crowns: ragged, in two dark leaf tones.
+        for(int i=-half;i<=half;i++){
+            int hem=high-4-(int)(2.6f*Lattice((x+i)/5,y+61)+1.6f*Lattice((x+i)/2,y+62))+i*i/60;
+            for(int j=Math.Max(0,hem);j<=up;j++){
+                int k=(y-j)*width+x+i;
+                if(y-j<0 || (uint)(x+i)>=(uint)width || pixels[k]==old[i+half,j] || !crown[i+half,j])continue;
+                pixels[k]=j-hem<1?Shade(leaf,-92):j-hem<4?Shade(leaf,-66):j-hem<7?Shade(leaf,Lattice((x+i)/3,(y-j)/2)>.1f?-44:-60):old[i+half,j];
+            }
+        }
         Rect(x+1,y+3,4,1,Shade(floor,34));Rect(x+2,y+2,2,1,Shade(floor,46));Rect(x-11,y+4,5,1,Shade(floor,28));
     }
     void Glade(int x,int y)

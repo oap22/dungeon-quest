@@ -103,13 +103,18 @@ internal sealed partial class RiverPaint
             bool calm=Math.Abs(from+len/2-240)<116 && Math.Abs(at-T-(B-T)/2)<64;
             if(calm && (row+from/40)%3!=0)continue;
             int high=rank==0?4:5;
-            for(int i=0;i<len;i++){
-                int a=from+i;
-                if(a<L || a>R)continue;
-                float u=(a-240)/240f;
-                int y=T+row*16+shift+(int)((145-T-row*16)*u*u*.36f+1.2f*MathF.Sin(i*.08f+from));
+            int Back(int i){float u=(from+i-240)/240f;return T+row*16+shift+(int)((145-T-row*16)*u*u*.36f+1.2f*MathF.Sin(i*.08f+from));}
+            // A fold ends in the room. Before the wall it sinks back into the skin.
+            int stop=6+((row*5+from/9)%5+5)%5,first=0,last=len-1;
+            bool Room(int i)=>from+i>=L+stop && from+i<=R-stop && Back(i)>=T+6 && Back(i)+high+2<=B-stop+2;
+            while(first<=last && !Room(first))first++;
+            while(last>=first && !Room(last))last--;
+            if(last-first<12)continue;
+            for(int i=first;i<=last;i++){
+                int a=from+i,y=Back(i);
+                if(!Room(i))continue;
                 // Round ends, a lit back, and a dark plum edge below.
-                int near=Math.Min(i,len-1-i),cut=near<1?2:near<3?1:0;
+                int near=Math.Min(i-first,last-i),cut=near<1?2:near<3?1:0;
                 for(int j=cut;j<high+2-cut;j++){
                     int b=y+j;
                     if(b<T || b>B)continue;

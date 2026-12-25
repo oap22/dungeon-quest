@@ -35,8 +35,7 @@ internal sealed partial class RiverPaint
             seam[k]=k>0 && tone[k-1]!=look;
         }
         // Night blue under it and to the lower right.
-        shade++;
-        for(int k=0;k<north.Length;k++)for(int j=-2;j<=4;j++)for(int i=1;i<=3;i++)Dusk1(from+k+i+Math.Max(0,j)*2,foot[k]+j);
+        BlockShade(from,north,foot);
         for(int k=0;k<north.Length;k++){Rect(from+k-1,north[k]-1,3,foot[k]-north[k]+3,line);}
         for(int k=0;k<north.Length;k++){
             int q=from+k;
@@ -54,6 +53,27 @@ internal sealed partial class RiverPaint
         for(int j=-3;j<tall*3/5;j++){int k=Math.Clamp(a+j/4%2+j/6,0,north.Length-1);Rect(from+k,south[k]+j,1,1,Shade(c,j<0?-12:-58));}
         int b=north.Length/8+Next(Math.Max(1,north.Length/5)),wide=half/2;
         for(int i=0;i<wide;i++){int k=Math.Min(north.Length-1,b+i),d=tall/2+i/4+i/3%2;if(d<foot[k]-south[k]-3){Rect(from+k,south[k]+d,1,1,Shade(c,-48));Rect(from+k,south[k]+d+1,1,1,Shade(c,tone[k]+16));}}
+    }
+    // One closed shape in two flat steps. Near the stone it is dark, further out half as much.
+    void BlockShade(int from,int[] north,int[] foot)
+    {
+        int high=height,low=0,end=north.Length-1;
+        // A column at the very end can lie outside the block.
+        foreach(int f in foot)if(f>0){high=Math.Min(high,f-9);low=Math.Max(low,f+4);}
+        for(int y=high;y<=low;y++){
+            // Where the stone stands in this row, and how far its shade goes to the right.
+            int first=-1,last=-1;
+            for(int k=0;k<=end;k++){
+                if(foot[k]<y-4 || north[k]+4>y)continue;
+                if(first<0)first=k;
+                last=k;
+            }
+            if(first<0)continue;
+            // Under the front edge it slips to the right, and at the back it starts late.
+            int under=0;while(under<4 && last>=0 && foot[last]<y-under)under++;
+            int slip=Math.Max(0,y-low+5),rise=Math.Min(9,(y-high)*2),step=(int)(Lattice(y/3,from)*1.4f);
+            for(int a=first+slip*2;a<=last+rise+step-slip;a++)Dim(from+a,y,a<=last+4-slip?.46:.24);
+        }
     }
     void Splinter(int x,int y,int a,int b,int size)
     {

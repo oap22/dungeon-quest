@@ -93,7 +93,7 @@ internal sealed partial class RiverPaint
         bool inside(int x,int y)=>x>=0 && y>=0 && x<width && y<height && mask[y*width+x];
         int c=dawn?0x857a80:blight?0x62566a:0x6c6170,steps=height/49+3;
         var crags=Crags(steps);
-        var top=new bool[pixels.Length];
+        var top=new bool[pixels.Length];var front=new bool[pixels.Length];
         Parallel.For(0,width,x=>{
             var lip=new int[steps];var foot=new int[steps];var at=new int[steps];
             for(int k=0;k<steps;k++){
@@ -128,6 +128,7 @@ internal sealed partial class RiverPaint
                 }else{
                     int jag=(int)(Lattice(k*5+at[k],down/9)*2.4f),left=b.Left+jag+down*b.Lean/11,right=b.Wide-b.Right+jag+down*b.Lean/14;
                     tone=u<left?13:u<right?-9:-32;
+                    front[y*width+x]=y-lip[k]>3 && Math.Min(ground,foot[k])-y>4;
                     if(b.Kind==1)tone=Buttress(b,u,down,tone);
                     // A few broad flakes, and faces that stay plain.
                     if(!b.Plain && u>=left && u<right && Lattice((u-left)/11+at[k]*7,down/13+k*5)>.62f)tone+=8;
@@ -193,10 +194,38 @@ internal sealed partial class RiverPaint
                 if(i%4!=1)continue;
                 for(int j=0;j<2+i%8/4;j++){int a=x+j*13-13+Next(3),r=j==0?7:4+Next(3),b=Step(a,y-8,r);bool dry=j==1;if(b>0)Stand(b,()=>{if(dry)Scrub(a,b,r+3);else Bush(a,b,r);});}
             }
-            else if(i%7==0){int ore=blight?0xb16298:0xc88452;for(int j=0;j<5;j++){int a=x+Next(12)-6,b=y-Next(10);Rect(a,b,3,2,Shade(ore,-40));Rect(a,b,2,1,Shade(ore,28));}}
+            else if(i%7==0){
+                // The draws keep their number, so nothing else on the hill moves.
+                int sum=0;for(int j=0;j<10;j++)sum+=Next(j%2==0?12:10);
+                if(i%2==0)OreSeam(x,y,sum,(a,b)=>inside(a,b) && front[b*width+a]);
+            }
         }
     }
 
+    /// <summary>A dark crack in a front face with a few dull chips of ore in it.</summary>
+    void OreSeam(int x,int y,int pick,Func<int,int,bool> face)
+    {
+        int length=11+pick%5,way=pick%2==0?1:-1;
+        // Along the crack: three down, one to the side.
+        (int X,int Y) At(int j)=>(way*((j+1)/3),j);
+        for(int n=0;n<240;n++){
+            int a=x+(n%2==0?1:-1)*(n%15)*3,b=y+n/15*4-28;
+            bool fits=true;
+            for(int j=-1;j<=length && fits;j++){var (u,v)=At(j);fits=face(a+u-2,b+v) && face(a+u+3,b+v);}
+            if(!fits)continue;
+            for(int j=0;j<length;j++){
+                var (u,v)=At(j);
+                int k=(b+v)*width+a+u,wide=j==0 || j==length-1?1:2;
+                Rect(a+u+wide,b+v,1,1,Shade(pixels[k+wide],12));Rect(a+u,b+v,wide,1,Shade(pixels[k],-62));
+            }
+            int ore=Shade(blight?0xb16298:0xc88452,-42);
+            for(int i=0;i<2+pick%2;i++){
+                var (u,v)=At(2+i*(length-4)/(1+pick%2));
+                Rect(a+u,b+v,2,2,ore);Rect(a+u+1,b+v+1,1,1,Shade(ore,-28));Rect(a+u,b+v,1,1,Shade(ore,44));
+            }
+            return;
+        }
+    }
     /// <summary>A broken stone with a flat top. The top is seen from above.</summary>
     void Stone(int x,int y,int half,int tall,int deep,int lean,int c)
     {

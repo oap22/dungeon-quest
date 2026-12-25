@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Godot;
 using V=System.Numerics.Vector2;
@@ -20,45 +21,127 @@ internal sealed partial class RiverPaint
         bool pass=area=="pass";
         float much=pass?.02f:.24f;
         var lies=new bool[pixels.Length];
-        // Paving stones part the edge of a patch at their joints.
-        int joint=Shade(0x6e626a,-42);
-        Parallel.For(1,height-1,y=>{for(int x=1;x<width-1;x++){
+        Parallel.For(0,height,y=>{for(int x=0;x<width;x++){
             int k=y*width+x;
             float d=edge[k];
             if(solid[k] || pass && y>=300 && d<-4+5*Noise(x,y,13) || Melted(pass,x,y))continue;
             // Wider than high, because the view looks down on it at a slant.
             float drift=Noise(x*.62f,y*1.55f,34)+.4f*Noise(x*.7f,y*1.6f,12)-(d>14?(d-14)*.1f:0);
-            lies[k]=drift>much && !(drift<much+.1f && pixels[k]==joint);
+            lies[k]=drift>much;
         }});
+        Round(lies);
+        // Snow goes on past the border of the map, so no edge shows there.
+        bool Lies(int x,int y)=>lies[Math.Clamp(y,0,height-1)*width+Math.Clamp(x,0,width-1)];
         // Small spots melt and small holes close.
-        var seen=new bool[pixels.Length];var queue=new System.Collections.Generic.List<int>();
-        for(int i=width+1;i<lies.Length-width-1;i++){
+        for(int y=1;y<height-10;y++)for(int x=1;x<width-1;x++){
+            int i=y*width+x;
             if(!lies[i] && lies[i-width] && !solid[i]){
                 // Count the hole row by row. A real gap in a patch is larger than this.
-                int wide=0;while(wide<16 && !lies[i+wide])wide++;
-                int deep=0;while(deep<9 && !lies[i+wide/2+deep*width] && i+(deep+1)*width<lies.Length-width)deep++;
+                int wide=0;while(wide<16 && x+wide<width && !lies[i+wide])wide++;
+                int deep=0;while(deep<9 && !lies[Math.Min(width-1,x+wide/2)+(y+deep)*width])deep++;
                 if(wide<16 && deep<9 && lies[i-1])for(int j=0;j<wide;j++)if(!solid[i+j])lies[i+j]=true;
             }
         }
+        // In the street the large patches end in broad curves.
+        var broad=(bool[])lies.Clone();if(!pass)Round(broad,8,5);
+        var seen=new bool[pixels.Length];var queue=new List<int>();
+        // Large patches get a second tone and one line where the wind has laid the snow over.
+        var large=new bool[pixels.Length];var folds=new List<int>();
         for(int i=0;i<lies.Length;i++){
             if(!lies[i] || seen[i])continue;
             queue.Clear();queue.Add(i);seen[i]=true;
-            for(int q=0;q<queue.Count;q++)foreach(int n in new[]{queue[q]-1,queue[q]+1,queue[q]-width,queue[q]+width})if(lies[n] && !seen[n]){seen[n]=true;queue.Add(n);}
-            if(queue.Count<70)foreach(int n in queue)lies[n]=false;
+            void Visit(int n){if(lies[n] && !seen[n]){seen[n]=true;queue.Add(n);}}
+            for(int q=0;q<queue.Count;q++){
+                int k=queue[q],x=k%width,y=k/width;
+                if(x>0)Visit(k-1);if(x<width-1)Visit(k+1);if(y>0)Visit(k-width);if(y<height-1)Visit(k+width);
+            }
+            if(queue.Count<70){foreach(int n in queue)lies[n]=false;continue;}
+            if(queue.Count<1500)continue;
+            var seenNow=queue.ToArray();
+            queue.RemoveAll(n=>!broad[n]);
+            if(!pass)foreach(int n in seenNow)if(!broad[n])lies[n]=false;
+            foreach(int n in queue)large[n]=true;
+            Fold(queue,lies,folds);
+        }
+        // Paving stones part the upper border of a patch at their upright joints.
+        int joint=Shade(0x6e626a,-42);
+        if(!pass)for(int x=1;x<width-1;x++)for(int y=height-9;y>1;y--){
+            int k=y*width+x;
+            if(!lies[k] || lies[k-width] || solid[k-width])continue;
+            // The stone may begin a little below the border.
+            int skip=0;while(skip<6 && (pixels[k+skip*width]!=joint || pixels[k+(skip+2)*width]!=joint))skip++;
+            if(skip>5 || pixels[k+skip*width+1]==joint && pixels[k+(skip+1)*width+1]==joint)continue;
+            for(int j=0;j<Math.Clamp(skip+2+(int)(Lattice(x,y/9)+1),3,6) && lies[k+j*width];j++)lies[k+j*width]=false;
         }
         int dim=blight?-34:-18;
-        for(int y=height-4;y>3;y--)for(int x=width-4;x>3;x--){
+        // How far the patch goes on from here, down to the right or up to the left.
+        int Reach(int x,int y,int way){int n=0;while(n<60 && Lies(x+n*way,y+n*way*2/3))n++;return n;}
+        Parallel.For(0,height,y=>{for(int x=0;x<width;x++){
             int k=y*width+x;
             if(!lies[k]){
                 // The patch stands a little above the ground: a thin line of night blue on the lower right.
-                if(!solid[k] && (lies[k-width] || lies[k-1] || lies[k-width-1]))Dim(x,y,.62);
-                else if(!solid[k] && lies[k-2*width-2])Dim(x,y,.3);
+                if(!solid[k] && (Lies(x,y-1) || Lies(x-1,y) || Lies(x-1,y-1)))Dim(x,y,.62);
+                else if(!solid[k] && Lies(x-2,y-2))Dim(x,y,.3);
                 continue;
             }
-            bool low=!lies[k+width] || !lies[k+2*width] || !lies[k+1] || !lies[k+width+1],rim=!lies[k-width] || !lies[k-1];
-            // A few flat hollows show that the snow has a surface.
-            bool dip=Noise(x*.5f+90,y*1.7f,13)>.5f && lies[k-3*width] && lies[k+4*width] && lies[k+4] && lies[k-4];
-            pixels[k]=Shade(low?0x8d9fb8:rim?0xeef4f8:dip?0xb9c7d7:0xcdd8e4,dim);
+            bool low=!Lies(x,y+1) || !Lies(x,y+2) || !Lies(x+1,y) || !Lies(x+1,y+1),rim=!Lies(x,y-1) || !Lies(x-1,y);
+            int body=0xcdd8e4;
+            if(large[k] && !low && !rim){
+                // The far side falls away from the light. The border goes in short steps along the edge of the patch.
+                int down=Reach(x,y,1),up=Reach(x,y,-1);
+                if(down<60 && down*2<up+Lattice(x/7,y/3)*3)body=0xb9c7d7;
+            }else if(!large[k] && Noise(x*.5f+90,y*1.7f,13)>.5f && Lies(x,y-3) && Lies(x,y+4) && Lies(x+4,y) && Lies(x-4,y))body=0xb9c7d7;
+            pixels[k]=Shade(low?0x8d9fb8:rim?0xeef4f8:body,dim);
+        }});
+        foreach(int k in folds)pixels[k]=Shade(0xeef4f8,dim);
+    }
+    // Notches fill up, then hooks and spikes thinner than ten pixels go. What touches a wall may stay thin.
+    void Round(bool[] lies,int across=5,int deep=3)
+    {
+        var half=new int[deep+1];
+        for(int v=0;v<=deep;v++)half[v]=(int)Math.Sqrt((across*across+2)*(1-v*v/(deep*deep+1.0)));
+        // The way to the nearest marked pixel in a row is known first, so a large brush costs little.
+        bool[] Grow(bool[] of)
+        {
+            var way=new byte[of.Length];
+            Parallel.For(0,height,y=>{
+                int far=99;
+                for(int x=0;x<width;x++){far=of[y*width+x]?0:Math.Min(99,far+1);way[y*width+x]=(byte)far;}
+                far=99;
+                for(int x=width-1;x>=0;x--){far=of[y*width+x]?0:Math.Min(99,far+1);if(far<way[y*width+x])way[y*width+x]=(byte)far;}
+            });
+            return Mask((x,y)=>{for(int v=-deep;v<=deep;v++)if(way[Math.Clamp(y+v,0,height-1)*width+x]<=half[Math.Abs(v)])return true;return false;});
+        }
+        bool[] Shrink(bool[] of,bool walls)
+        {
+            var bare=new bool[of.Length];
+            for(int k=0;k<of.Length;k++)bare[k]=!of[k] && !(walls && solid[k]);
+            bare=Grow(bare);
+            for(int k=0;k<of.Length;k++)bare[k]=!bare[k];
+            return bare;
+        }
+        var full=Shrink(Grow(lies),false);
+        for(int k=0;k<full.Length;k++)full[k]&=!solid[k];
+        var whole=Grow(Shrink(full,true));
+        for(int k=0;k<full.Length;k++)lies[k]=full[k] && whole[k];
+    }
+    // One thin line of drifted snow, 20 to 40 pixels long, that bends with the upper border of its patch.
+    void Fold(List<int> patch,bool[] lies,List<int> folds)
+    {
+        // Over the widest row, a little left of its middle.
+        var rows=new Dictionary<int,int>();
+        foreach(int k in patch)rows[k/width]=rows.GetValueOrDefault(k/width)+1;
+        int best=-1,wide=0;
+        foreach(var (row,n) in rows)if(n>wide || n==wide && row<best){best=row;wide=n;}
+        int first=width,last=0;
+        foreach(int k in patch)if(k/width==best){first=Math.Min(first,k%width);last=Math.Max(last,k%width);}
+        int long_=Math.Clamp(wide/3,20,40),from=first+(last-first)*2/5-long_/2,sag=0;
+        for(int i=0;i<long_;i++){
+            int x=from+i;
+            if((uint)x>=(uint)width || !lies[best*width+x])continue;
+            sag=(int)MathF.Round(3*MathF.Sin(MathF.PI*i/long_)+1.5f*i/long_);
+            int y=best-sag-1;
+            if(y>3 && y<height-4 && lies[y*width+x] && lies[(y-3)*width+x] && lies[(y+3)*width+x])folds.Add(y*width+x);
         }
     }
     // Rings of bare ground around the warm stone, the forge with its anvil and the pit of the smithy.
