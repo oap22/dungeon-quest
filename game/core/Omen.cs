@@ -112,6 +112,18 @@ internal readonly record struct Omen
             for(float r=Math.Max(Near,8);r<Far;r+=step)yield return (At+way*r,new V(way.Y,-way.X)*d);
         }
     }
+    /// <summary>For one row of pixels: from where to where the two lines of a cross can lie. Their box is wide and mostly empty, so only this part is worked out.</summary>
+    internal IEnumerable<(float From,float To)> Row(float y)
+    {
+        foreach(var (from,way,far) in new[]{(At,Way,Far),(Other,Over,Beyond)}){
+            float left=Math.Min(from.X,from.X+way.X*far)-Wide,right=Math.Max(from.X,from.X+way.X*far)+Wide;
+            if(MathF.Abs(way.Y)>.01f){
+                float middle=from.X+(y-from.Y)*way.X/way.Y,reach=Wide/MathF.Abs(way.Y);
+                (left,right)=(Math.Max(left,middle-reach),Math.Min(right,middle+reach));
+            }
+            if(left<=right)yield return (left,right);
+        }
+    }
     /// <summary>Once around a line with round ends.</summary>
     IEnumerable<(V At,V In)> Round(V from,V way,float far,float step)
     {
@@ -162,6 +174,17 @@ internal sealed class OmenGround
                 float along=mark.Along(Pixel(x));
                 for(int y=0;y<High;y++){Along[y*Wide+x]=along;Depth[y*Wide+x]=along is <0 or >1?-9:mark.Wide-MathF.Abs(top+y-mark.At.Y);}
             }
+        else if(mark.Shape==Omen.Form.Cross){
+            Array.Fill(Depth,-9);
+            for(int y=0;y<High;y++)foreach(var (from,to) in mark.Row(top+y))
+                for(int x=Math.Max(0,(int)from-left);x<=Math.Min(Wide-1,(int)to+1-left);x++){
+                    int i=y*Wide+x;
+                    // The other line may have been here already.
+                    if(Depth[i]>-9)continue;
+                    var p=new V(left+x,top+y);
+                    if((Depth[i]=mark.Depth(p))>0)Along[i]=mark.Along(p);
+                }
+        }
         else for(int i=0;i<Depth.Length;i++){
             var p=Pixel(i);
             Depth[i]=mark.Depth(p);
