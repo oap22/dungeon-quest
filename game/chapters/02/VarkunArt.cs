@@ -10,7 +10,7 @@ readonly record struct StarLight(V At,Swallowed State,float Flash=0);
 static partial class Bestiary
 {
     /// <summary>What Varkun's head is doing. Add a tilt with <see cref="Room.StarHead"/>.</summary>
-    internal const int Shut=0,Watching=1,Biting=2,Drinking=3,Freezing=4,Slack=5,Halfway=6;
+    internal const int Shut=0,Watching=1,Biting=2,Drinking=3,Freezing=4,Slack=5,HalfShut=6;
     internal const int HeadCell=250,Tilts=13;
     internal const float TiltStep=.17f;
     const string Glazed="12294c 234e80 3f7fb0 78b8da d4f2ff",Gap="05050d 080a18 0e1328 17203f 2b4070",GapFar="04040b 060712 0a0d1d 10172e 1c2b4e",
@@ -22,9 +22,9 @@ static partial class Bestiary
         int mode=p.Rank%8,step=(p.Rank/8+Tilts/2)%Tilts-Tilts/2;
         float tilt=step*TiltStep,cos=MathF.Cos(tilt),sin=MathF.Sin(tilt),sway=p.Step;
         // Halfway between shut and open the ice has reached only his snout and his jaw.
-        bool half=mode==Halfway;
+        bool half=mode==HalfShut;
         string hide=mode>=Drinking?Glazed:Gap,back=half?Gap:hide,behind=mode>=Drinking && !half?"0c1c36 15305a 224a7a 34699c 5a98c4":GapFar;
-        float jaw=mode switch{Biting=>.62f,Drinking=>.7f,Freezing=>.66f,Slack=>.34f,Halfway=>.36f,_=>.07f+.02f*sway};
+        float jaw=mode switch{Biting=>.62f,Drinking=>.7f,Freezing=>.66f,Slack=>.34f,HalfShut=>.36f,_=>.07f+.02f*sway};
         // The skull lifts a little as the jaw drops.
         float lift=-jaw*.22f;
         float X(float x,float y)=>x*cos-y*sin;

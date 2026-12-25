@@ -62,7 +62,7 @@ public partial class Room
         for(int x=3;x<30;x+=6)for(int y=9;y<20;y++){Dot(x,y,0x231821);Dot(x+1,y,y%5==0?0x231821:0x3c2a32);}
         return blazes[step]=Image.CreateFromData(30,24,false,Image.Format.Rgba8,fire);
     }
-    static readonly string[] Falling={"4f97a8","8ccbd0","b9e2e0","2f6a80"};
+    static readonly string[] FallInk={"4f97a8","8ccbd0","b9e2e0","2f6a80"};
     void SecretLife()
     {
         foreach(var (kind,x,y,wide,high) in lively){
@@ -72,7 +72,7 @@ public partial class Room
                     for(int i=0;i<34;i++){
                         int lane=i*17%wide,len=5+i%5*2,b=(int)(t*(58+i%4*9)+i*23)%(high+len)-len;
                         int from=Math.Max(0,b),to=Math.Min(high,b+len);
-                        if(to>from)Box(x+lane,y+from,i%5==0?2:1,to-from,Falling[i%4]);
+                        if(to>from)Box(x+lane,y+from,i%5==0?2:1,to-from,FallInk[i%4]);
                     }
                     // Foam throws itself about at the foot.
                     for(int i=0;i<9;i++){int hop=(int)(t*8+i*3)%4;Box(x+i*wide/9+hop,y+high-1-hop,3,1,hop<2?"f0fbf6":"b9e2e0");}

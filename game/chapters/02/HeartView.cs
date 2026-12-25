@@ -146,7 +146,7 @@ public partial class Room
         if(mode!=jawWas)(jawBefore,jawWas,jawTurned)=(jawWas,mode,clock);
         if(t.Now!=HeartTrial.Turn.Rest)restSince=clock;
         float age=clock-jawTurned;
-        if(age<JawSeconds)mode=Bestiary.Halfway;
+        if(age<JawSeconds)mode=Bestiary.HalfShut;
         return jawWas==Bestiary.Shut && jawBefore==Bestiary.Freezing?age:9;
     }
     /// <summary>Frost breaks from his teeth when the breath ends.</summary>

@@ -152,7 +152,7 @@ public partial class Room
         }
     }
 
-    readonly Dictionary<bool,Canvas> pools=new();
+    readonly Dictionary<bool,Canvas> shaftPools=new();
     static bool InPool(int x,int y)
     {
         float u=(x-240.5f)/29.4f,v=(y-130.7f)/9.5f;
@@ -175,7 +175,7 @@ public partial class Room
     }
     void SpringPool(bool clear)
     {
-        if(!pools.TryGetValue(clear,out var pool))pool=pools[clear]=BakePool(clear);
+        if(!shaftPools.TryGetValue(clear,out var pool))pool=shaftPools[clear]=BakePool(clear);
         frame.Blend(pool);
         var light=Canvas.Ink(clear?"c4ffe8":"7fb0ba");
         for(int k=0;k<2;k++){
