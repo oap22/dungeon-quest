@@ -3,14 +3,14 @@ using System;
 
 public partial class Room
 {
-    Canvas relief;
+    Canvas.Decal relief;
     string reliefKey;
     void DrawRelief()
     {
         bool unlit=AllDark;
         string key=visit.Progress.Area+(visit.Progress.Blessed?"-dawn":unlit?"-dark":"");
         if(key!=reliefKey){
-            relief=Stonework.Hall(visit,unlit);
+            relief=new(Stonework.Hall(visit,unlit));
             reliefKey=key;
         }
         frame.Blend(relief);

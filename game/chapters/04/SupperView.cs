@@ -311,8 +311,7 @@ public partial class Room
             if(was<Gasp && candleClock>=Gasp)CityVoice(ref wholeBreath,1.9f,AllBreathe,-3);
         }
         cityClock=clock;
-        var night=Canvas.Ink("05040e");
-        for(int y=View.Top;y<View.Bottom;y++)for(int x=View.Left;x<View.Right;x++)frame.Tint(x,y,night,shade);
+        frame.Wash(Canvas.Ink("05040e"),shade);
         return left;
     }
 }
