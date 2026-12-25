@@ -16,12 +16,12 @@ static partial class Bestiary
         All["Empty Robe"]=new(130,60,44,40,EmptyRobe);
     }
     // A robe in deep folds from the shoulders to a torn hem.
-    static void Folds(Clay c,string near,string far,float sx,float sy,float wide,float hem,float sway,int folds,float thick)
+    static void Folds(Clay c,string near,string far,float sx,float sy,float wide,float hem,float sway,int folds,float thick,Pose p=default)
     {
         for(int pass=0;pass<2;pass++)for(int i=-folds;i<=folds;i++){
             if((Math.Abs(i)%2==1)==(pass==1))continue;
-            float t=i/(float)folds,x=t*hem+sway*(1+.4f*MathF.Sin(i*2.1f)),low=-5+(i*i*5%7)*.8f;
-            c.Tube(pass==0?far:near,(u,v)=>(int)MathF.Floor(v*3+u*2.4f+30)%3==0?-1:0,sx+t*wide*.62f,sy,thick*.72f,sx*.6f+t*wide*.92f+sway*.2f,sy*.62f,thick*.95f,sx*.2f+t*hem*.86f+sway*.6f,sy*.26f,thick*1.08f,x,low-3,thick*.92f);
+            float t=i/(float)folds,late=1.4f*MathF.Abs(t)+.5f*t,x=t*hem+sway*(1+.4f*MathF.Sin(i*2.1f))+1.6f*Wave(p,1.8f+late),low=-5+(i*i*5%7)*.8f;
+            c.Tube(pass==0?far:near,(u,v)=>(int)MathF.Floor(v*3+u*2.4f+30)%3==0?-1:0,sx+t*wide*.62f,sy,thick*.72f,sx*.6f+t*wide*.92f+sway*.2f,sy*.62f,thick*.95f,sx*.2f+t*hem*.86f+sway*.6f+.9f*Wave(p,.9f+late),sy*.26f,thick*1.08f,x,low-3,thick*.92f);
             // The hem has been torn into long points.
             for(int k=-1;k<=1;k++)c.Spike(pass==0?far:near,x+k*thick*.55f,low-2,1.57f+k*.16f,5+(i*3+k*5+30)%4*1.6f,thick*.6f,1+(k==0?1:0));
         }
@@ -31,8 +31,8 @@ static partial class Bestiary
     {
         int mode=p.Rank;
         float s=p.Step,w=p.Wind,h=p.Hit,bow=mode==Forgets?13:mode==Clings?9:0,lean=(mode==Clings?-9:mode==Remembers?-3:0)+3*h-2*w;
-        float sx=lean,sy=-76+bow*.7f+p.Breath*.8f-3*w+7*h;
-        Folds(c,Mantle,MantleFar,sx,sy+4,24,44,s*1.4f,5,9.4f);
+        float sx=lean,sy=-76+bow*.7f+p.Breath*.8f-3*w+7*h+Inhale(p);
+        Folds(c,Mantle,MantleFar,sx,sy+4,24,44,s*1.4f,5,9.4f,p);
         // The front opens over a panel of worn gold. Small empty frames are sewn on it.
         c.Plate(Crowned,2,(u,v)=>(int)MathF.Floor(u*.6f+90)%3==0?-1:0,sx-7,sy+6,sx+7,sy+6,sx*.3f+10+s,-7,sx*.3f-10+s,-7);
         for(int j=0;j<5;j++){
@@ -46,7 +46,7 @@ static partial class Bestiary
         for(int i=-6;i<=6;i++){float a=i/6f;c.Ball(sx+a*19,sy+9+(1-a*a)*10,2.2f,2,Crowned);}
         c.Ball(sx,sy+21,4.6f,4.8f,Crowned);c.Ball(sx,sy+21,2.6f,2.8f,Nothing);
         // The hood. Inside it there are only two small lights.
-        float hx=sx+(mode==Remembers?-3:0)+s*.3f,hy=sy-15+bow*.5f;
+        float hx=sx+(mode==Remembers?-3:0)+s*.3f,hy=sy-15+bow*.5f+Inhale(p,1)-Inhale(p);
         c.Ball(hx,hy+3,17,18.5f,Mantle,0,(u,v)=>(int)(MathF.Atan2(v,u)*5+30)%3==0?-1:0);
         c.Soft=true;c.Tube(Mantle,hx-15,hy+8,4.4f,hx-15.5f,hy-3,4.8f,hx-9,hy-13,4.8f,hx,hy-16.5f,5,hx+9,hy-13,4.8f,hx+15.5f,hy-3,4.8f,hx+15,hy+8,4.4f);c.Soft=false;
         c.Ball(hx,hy+4,11.4f,13.4f,Nothing);
@@ -66,14 +66,14 @@ static partial class Bestiary
     /// <summary>The king as a young man in red. He wore a mask to every dance.</summary>
     static void YoungRed(Clay c,Pose p)
     {
-        float s=p.Step,w=p.Wind,h=p.Hit,lean=-5*w+10*h,sx=lean,sy=-52-2*w+5*h+p.Breath*.6f;
-        Folds(c,Wine,WineFar,sx,sy+4,14,24-4*h,s*1.6f-5*h,4,6.4f);
+        float s=p.Step,w=p.Wind,h=p.Hit,lean=-5*w+10*h,sx=lean,sy=-52-2*w+5*h+p.Breath*.6f+Inhale(p);
+        Folds(c,Wine,WineFar,sx,sy+4,14,24-4*h,s*1.6f-5*h,4,6.4f,p);
         c.Plate(Crowned,2,(u,v)=>(int)MathF.Floor(u*.8f+90)%2==0?-1:0,sx-3.4f,sy+4,sx+3.4f,sy+4,sx*.3f+5,-6,sx*.3f-5,-6);
         c.Tube(WineFar,sx+8,sy+6,4.4f,sx+15-6*w,sy+16,3.8f,sx+12-8*w+6*h,sy+25,2.8f);c.Ball(sx+12-8*w+6*h,sy+27,2.4f,2.6f,Bare);
         // A half cape, buttoned on one shoulder.
-        c.Plate(WineFar,2,(u,v)=>(int)MathF.Floor(u*.4f+90)%3==0?-1:0,sx-11,sy+1,sx-2,sy-1,sx-6-3*h,sy+30,sx-19-6*h-s,sy+34,sx-17-4*h,sy+14);
+        c.Plate(WineFar,2,(u,v)=>(int)MathF.Floor(u*.4f+90)%3==0?-1:0,sx-11,sy+1,sx-2,sy-1,sx-6-3*h+Wave(p,2.1f),sy+30,sx-19-6*h-s+1.8f*Wave(p,2.5f),sy+34,sx-17-4*h+.8f*Wave(p,1.3f),sy+14);
         for(int i=-3;i<=3;i++)c.Ball(sx+i*3.6f,sy+2+i*i*.3f,2.5f,2.3f,Crowned);
-        float hx=sx+1+2*h,hy=sy-11;
+        float hx=sx+1+2*h,hy=sy-11+Inhale(p,1)-Inhale(p);
         // A pointed hood, and a white mask that smiles a little.
         c.Tube(Wine,(u,v)=>(int)(u*9)%3==0?-1:0,hx,hy+3,10.6f,hx-1,hy-5,8.6f,hx-5-2*h,hy-15,4.6f,hx-10-4*h,hy-22,1);
         c.Ball(hx+1,hy+2,7.6f,9,Nothing);c.Ball(hx+2,hy+2,6.2f,8,"8a8088 c4bcbc ece6e0 fffcf6 ffffff");
@@ -89,10 +89,10 @@ static partial class Bestiary
     static void YoungBright(Clay c,Pose p)
     {
         const string mail="4a3018 8a6430 ccA050 f4d484 fffbe0",mailFar="38240f 6a4a22 9c7836 c4a058 e8d090",hair="2a1410 5a2c18 8c4c24 bc7838 e8b068";
-        float s=p.Step,w=p.Wind,h=p.Hit,lean=-4*w+10*h,dip=2*w+4*h,hip=-24+dip*.7f,sx=lean,sy=-46+dip+p.Breath*.5f;
-        c.Plate(Mantle,2,(u,v)=>(int)MathF.Floor(u*.35f+90)%3==0?-1:0,sx-8,sy,sx+4,sy,sx-2,-9,sx-14-s*2-6*h,-5,sx-24-s*3-8*h,-10);
+        float s=p.Step,w=p.Wind,h=p.Hit,lean=-4*w+10*h,dip=2*w+4*h,hip=-24+dip*.7f,sx=lean,sy=-46+dip+p.Breath*.5f+Inhale(p);
+        c.Plate(Mantle,2,(u,v)=>(int)MathF.Floor(u*.35f+90)%3==0?-1:0,sx-8,sy,sx+4,sy,sx-2+Wave(p,2),-9,sx-14-s*2-6*h+1.7f*Wave(p,2.3f),-5,sx-24-s*3-8*h+2.2f*Wave(p,2.7f),-10);
         for(int d=1;d>=-1;d-=2){
-            float foot=d*7+s*d*-2+(d>0?9:-7)*h,up=Math.Max(0,-p.Lift*d);
+            float foot=d*7+s*d*-2+(d>0?9:-7)*h,up=Resting(p)?0:Math.Max(0,-p.Lift*d);
             string m=d>0?mailFar:mail;
             c.Tube(m,d*4,hip,5,(d*4+foot)/2+2,-13-up,4.2f,foot,-4-up,3.6f);c.Ball((d*4+foot)/2+3,-13-up,3.8f,3.6f,m);c.Tube(m,foot-2,-2.6f-up,2.8f,foot+7,-1.8f-up,2);
         }
@@ -101,7 +101,7 @@ static partial class Bestiary
         c.Line(sx-6,sy+4,sx,sy+10,"8a6430");c.Line(sx+6,sy+4,sx,sy+10,"8a6430");c.Ball(sx,sy+5,2.6f,3,"3a0a18 7a1c30 c03c48 f08078 ffd8c8");
         c.Tube(mailFar,sx+8,sy+3,4.2f,sx+14-5*w,sy+12,3.6f,sx+19-14*w+3*h,sy+15-10*w,3);
         for(int d=1;d>=-1;d-=2)for(int i=1;i>=0;i--)c.Ball(sx+d*(10+i),sy+2+i*3,6-i*.6f,4.8f,d>0?mailFar:mail,d*.3f);
-        float hx=sx+1.5f+2*h,hy=sy-10;
+        float hx=sx+1.5f+2*h,hy=sy-10+Inhale(p,1)-Inhale(p);
         c.Tube(mail,sx,sy-1,4.4f,hx,hy+5,4);
         c.Ball(hx-1.5f,hy-1,8,8.6f,hair,0,(u,v)=>(int)(u*4+v*3+20)%2==0?-1:0);
         c.Ball(hx+1,hy+1,6.2f,7.2f,"5a3428 9c6448 d89a70 f4c89c fff0d4");
@@ -120,8 +120,8 @@ static partial class Bestiary
     static void YoungestAuren(Clay c,Pose p)
     {
         bool sits=p.Rank==2,asks=p.Rank==1;
-        float s=p.Step,sy=(sits?-16:-23)+p.Breath*.6f;
-        Folds(c,Cream,CreamFar,0,sy+3,8,sits?17:13,s*.8f,3,4.6f);
+        float s=p.Step,sy=(sits?-16:-23)+p.Breath*.6f+Inhale(p);
+        Folds(c,Cream,CreamFar,0,sy+3,8,sits?17:13,s*.8f,3,4.6f,p);
         c.Line(0,sy+4,0,-6,"d29c3e");c.Line(1,sy+4,1,-6,"91602a");
         for(int i=0;i<3;i++)c.Ball(.5f,sy+6+i*5,1.3f,1.3f,Crowned);
         // One sleeve is longer than his arm. He has a wooden horse in the other hand.
@@ -132,7 +132,7 @@ static partial class Bestiary
         c.Tube(wood,ax+1,ay+3,2.4f,ax+7,ay+3,2.4f);c.Tube(wood,ax+7,ay+2,1.8f,ax+9,ay-3,1.7f,ax+12,ay-3,1.2f);
         foreach(int d in new[]{0,6}){c.Line(ax+1+d,ay+5,ax+d,ay+9,"a8703c");c.Line(ax+3+d,ay+5,ax+3+d,ay+9,"6e4428");}
         c.Line(ax,ay+2,ax-3,ay+5,"d8a060");c.Dot(ax+10,ay-4,1,1,"2a1014");c.Line(ax+4,ay,ax+4,ay+4,"8c2c34");
-        float hy=sy-7-(asks?1:0);
+        float hy=sy-7-(asks?1:0)+Inhale(p,1)-Inhale(p);
         c.Ball(0,hy+1,9,9.4f,Cream,0,(u,v)=>(int)(MathF.Atan2(v,u)*4+30)%3==0?-1:0);
         c.Tube(Cream,-4,hy-6,3.4f,0,hy-10,2.4f,-2+s*.4f,hy-14,1);
         c.Ball(asks?1.5f:.5f,hy+(asks?1:2),6.4f,6.6f,Nothing);

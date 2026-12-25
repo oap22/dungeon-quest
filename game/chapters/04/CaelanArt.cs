@@ -7,38 +7,50 @@ using V=System.Numerics.Vector2;
 static partial class Bestiary
 {
     /// <summary>What Caelan is doing. The frames of <see cref="Pose"/> still give his breath, windup and blow.</summary>
-    internal const int Guarded=0,Unguarded=1,Snuffs=2,Listens=3,Hurries=4,Kneels=5,Kindles=6;
+    internal const int Guarded=0,Unguarded=1,Snuffs=2,Listens=3,Hurries=4,Kneels=5,Kindles=6,
+        CutsDown=7,DrivesDown=8,CutsUp=9,DrivesUp=10,Spent=11;
+    /// <summary>The strike for a blow in this direction. A steep blow needs a blade that points up or down.</summary>
+    internal static int CaelanCut(V way)=>MathF.Abs(way.Y)<=.6f?Unguarded:way.Y>0?way.Y>.9f?DrivesDown:CutsDown:way.Y<-.9f?DrivesUp:CutsUp;
     const string Steel1="1c2234 3c485e 6c7c92 a4b4c4 e8f2f8",Steel0="141826 2a3346 4a586e 73839a a4b4c6",Sworn="0f1730 1f2e58 35508c 5b80c0 9cc0ea",SwornFar="0a1022 162242 263a68 3e5c92 6888b8",
         Oath="4a2c18 8a5c28 cf9640 f4cc6c fff4c0",Linen4="3a3036 6a5c5c 9c8c80 c8baa2 ece2cc";
     /// <summary>Where the sword is in one frame: the grip, its angle and its length.</summary>
     internal static (float X,float Y,float Angle,float Length) CaelanSword(Pose p)
     {
-        float s=p.Step*.6f;
+        float s=p.Step*.6f+Inhale(p,1);
+        bool first=p.Hit>=1;
         return p.Rank switch{
             Snuffs or Kindles=>(-13,-27+s,2.25f,45),
-            Listens=>(15,-25,1.32f,45),
+            Listens=>(15,-25+s,1.32f,45),
+            // The swing has cost him his breath, and the point has sunk to the floor.
+            Spent=>(24,-22+s,.80f,45),
             Hurries=>p.Hit>0?(27,-26,-.18f,46):(-15,-21+s,2.98f,46),
             Kneels=>(17,-41,1.57f,45),
+            // Low in front of the belt, and the blade follows the blow. It comes towards the eye, so it looks shorter.
+            CutsDown=>first?(18,-22,.90f,43):(14,-18,1.16f,40),
+            DrivesDown=>first?(8,-23,1.40f,40):(4,-19,1.62f,37),
+            CutsUp=>first?(25,-42,-.82f,46):(27,-36,-.42f,46),
+            DrivesUp=>first?(17,-49,-1.28f,45):(21,-44,-.92f,46),
             _ when p.Hit>=1=>(28,-31,.12f,47),
             _ when p.Hit>0=>(25,-23,.72f,46),
             _ when p.Wind>0=>(2-14*p.Wind,-38-19*p.Wind,-1.2f-1.35f*p.Wind,46),
             _=>(17,-31+s,.86f,45)};
     }
-    static void Oathbound()=>All["Caelan"]=new(210,160,140,18,Caelan);
+    static void Oathbound()=>All["Caelan"]=new(210,166,140,18,Caelan);
     /// <summary>The last knight of the kingdom. He has wrapped his boots in cloth, so that nobody hears him.</summary>
     static void Caelan(Clay c,Pose p)
     {
         int mode=p.Rank;
         float s=p.Step,w=p.Wind,h=p.Hit;
-        bool kneel=mode==Kneels,run=mode==Hurries;
-        float lean=kneel?3:run?9+4*h:-4*w+8*h+(mode is Snuffs or Kindles?4:0),dip=(kneel?17:run?7:0)+2*w+4*h,hip=-27+dip*.75f,sx=lean,sy=-51+dip+p.Breath*.5f;
+        bool kneel=mode==Kneels,run=mode==Hurries,low=mode is CutsDown or DrivesDown,high=mode is CutsUp or DrivesUp,rest=Resting(p);
+        float lean=kneel?3:mode==Spent?5:run?9+4*h:-4*w+(low?3:high?6:8)*h+(mode is Snuffs or Kindles?4:0),dip=(kneel?17:run?7:mode==Spent?3:0)+2*w+(low?9:high?1:4)*h,hip=-27+dip*.75f,sx=lean,sy=-51+dip+(rest?Inhale(p):p.Breath*.5f);
         var (gx,gy,angle,length)=CaelanSword(p);
         // The cape hangs in deep folds and never touches the ground.
-        float flow=run?16:4*h-2*w;
+        float flow=run?16:(low?9:high?-1:4)*h-2*w;
         for(int i=-3;i<=3;i++){
-            float hem=sx-7+i*6.4f-flow*(1.1f+.1f*i)+s*(1+.3f*i),low=run?-10-MathF.Abs(i):-3-(i*i%3)*2+(kneel?2:0);
-            c.Tube(i%2==0?SwornFar:Sworn,(u,v)=>(int)MathF.Floor(v*3+u+30)%3==0?-1:0,sx-6+i*3.2f,sy-1,4.6f,sx-9+i*4.7f-flow*.4f,(sy+low)*.5f,5.6f,hem,low-4,5.2f);
-            c.Line(hem-5,low-1,hem+4,low-1,"cf9640");
+            // A cut forward and down throws the cloth up behind him.
+            float hem=sx-7+i*6.4f-flow*(1.1f+.1f*i)+s*(1+.3f*i)+1.7f*Wave(p,2.2f+.35f*i),end=run?-10-MathF.Abs(i):-3-(i*i%3)*2+(kneel?2:0)-(low?9-2*i:0)*h;
+            c.Tube(i%2==0?SwornFar:Sworn,(u,v)=>(int)MathF.Floor(v*3+u+30)%3==0?-1:0,sx-6+i*3.2f,sy-1,4.6f,sx-9+i*4.7f-flow*.4f+.9f*Wave(p,1.1f+.35f*i),(sy+end)*.5f,5.6f,hem,end-4,5.2f);
+            c.Line(hem-5,end-1,hem+4,end-1,"cf9640");
         }
         void Leg(int d)
         {
@@ -46,7 +58,7 @@ static partial class Bestiary
             float foot,knee,rise,up=0;
             if(kneel){foot=d>0?14:-15;knee=d>0?15:-2;rise=d>0?-17:-6;}
             else if(run){float a=p.Frame*MathF.Tau/8+(d>0?MathF.PI:0);foot=lean*.3f+MathF.Sin(a)*17;up=Math.Max(0,MathF.Cos(a))*7;knee=(foot+lean)/2+6;rise=-15-up*.6f;}
-            else{foot=d*8+(d>0?8:-7)*h-(d<0?5:0)*w;knee=(d*5+foot)/2+2;rise=-14;up=Math.Max(0,-p.Lift*d)*.8f;}
+            else{foot=d*8+(d>0?8:-7)*h-(d<0?5:0)*w;knee=(d*5+foot)/2+2;rise=-14+(low?3*h:0);up=rest?0:Math.Max(0,-p.Lift*d)*.8f;}
             c.Tube(metal,lean*.5f+d*4.5f,hip,5.6f,knee,rise,4.6f);
             c.Tube(metal,knee,rise,4.4f,foot,-5-up,3.9f);
             c.Ball(knee+1,rise,4.3f,4.2f,metal);c.Spike(Oath,knee+3,rise,-.4f,5,3.2f,3);c.Line(knee-2,rise+4,foot-2,-8-up,d>0?"73839a":"e8f2f8");
@@ -63,6 +75,7 @@ static partial class Bestiary
             if(reach)(ex,ey,x,y)=(sx+22,sy+9,sx+37,sy+3+s*.5f);
             else if(mode==Listens)(ex,ey,x,y)=(sx+16,sy+13,sx+9,sy+20);
             else if(kneel)(ex,ey,x,y)=(sx+15,sy+12,gx+1,gy+3);
+            else if((low||high)&&h>0)(ex,ey,x,y)=((ax+gx)/2+5,(ay+gy)/2+(low?3:5),gx-MathF.Cos(angle)*6,gy-MathF.Sin(angle)*6);
             else if(mode==Guarded)(ex,ey,x,y)=(sx+16-4*w,sy+13,sx+19-8*w-3*h,sy+15-2*w);
             else(ex,ey,x,y)=(sx+17-8*w,sy+12,h>0?sx+6:w>0?gx+8:sx+17,h>0?sy+17:w>0?gy+5:sy+19);
             c.Tube(Steel0,ax,ay,4.6f,ex,ey,3.9f,x,y,3.2f);c.Ball(ex,ey,4,3.7f,Steel0);c.Spike(Oath,ex+1,ey+2,.9f,4.5f,2.8f,2);
@@ -99,11 +112,11 @@ static partial class Bestiary
             c.Line(sx+d*7,sy+2,sx+d*17,sy+4,"cf9640");
         }
         // The helm: a flat great helm with a cross of gold and one thin line of light.
-        float turn=mode==Listens?-3:reach?1.5f:run?2:1,hx=sx+turn*.8f+(kneel?3:0),hy=sy-13+(kneel?5:0)+2*h;
+        float turn=mode==Listens?-3:reach?1.5f:run?2:1,hx=sx+turn*.8f+(kneel?3:0),hy=sy-13+(kneel?5:0)+(low?4:high?-1:2)*h+Inhale(p,1)-Inhale(p)+(mode==Spent?2:0);
         c.Tube(Steel0,sx,sy-2,5.4f,hx,hy+7,5);
         // The plume is long, blue, and much too fine for this place.
         for(int i=0;i<6;i++){
-            float a=i*.8f,wave=MathF.Sin(p.Frame*MathF.Tau/8-a)*2,back=run?7:h*5-w*3;
+            float a=i*.8f,wave=MathF.Sin(p.Frame*MathF.Tau/8-a)*2,back=run?7:h*(low?2:5)-w*3;
             c.Tube(i%2==0?"14304a 24587c 3c88ac 6cbcd4 b8eaf4":"0e2238 1a4260 2c6a8c 4c9ab8 88ccdc",(u,v)=>(int)(u*13+i)%3==0?-1:0,hx-1,hy-9,1.8f,hx-6-i*1.4f,hy-19-i*.7f+i*i*.4f,2.6f,hx-15-i*2-back*.5f,hy-21+i*2.7f+wave*.4f,2.8f,hx-23-i*1.2f-back,hy-14+i*4.6f+wave,1.2f);
         }
         c.Tube(Oath,hx-3,hy-9,1.8f,hx+1,hy-11,2.4f,hx+4,hy-9,1.8f);
@@ -115,7 +128,7 @@ static partial class Bestiary
         if(!kneel){c.Dot(hx-5+turn,hy,4,1,eye);c.Dot(hx+2+turn,hy,4,1,eye);}
         for(int i=0;i<3;i++)for(int d=0;d<2;d++)c.Dot(hx-5+d*8+turn*.5f,hy+4+i*2,1,1,"141826");
         // Near arm and sword.
-        float ox=sx-10,oy=sy+4,mx=(ox+gx)/2-(w>0?6:3),my=(oy+gy)/2+(w>0?-1:7);
+        float ox=sx-10,oy=sy+4,mx=(ox+gx)/2-(w>0?6:low&&h>0?7:3),my=(oy+gy)/2+(w>0?-1:low&&h>0?2:7);
         void Blade()
         {
             float ca=MathF.Cos(angle),sa=MathF.Sin(angle);
