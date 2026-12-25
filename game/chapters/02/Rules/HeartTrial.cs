@@ -13,17 +13,21 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
     const float LightLife=1,IcedLife=2;
     const float EarlyWarning=1.65f,LateWarning=1.35f,ColdWarning=1.95f,LateColdWarning=1.7f;
     /// <summary>Marked ground follows the traveller at first. For this long before the blow it stands still.</summary>
-    const float DiveSet=.8f,FallSet=.72f;
+    const float DiveSet=.8f,FallSet=.72f,FollowSet=.85f;
     const float DiveLead=20,FallLead=24,ColdLead=30,FallGap=.6f;
     const float CrawlSeconds=2.3f,LeaveSeconds=.45f,Length=640,CrawlSpeed=26;
     const float TightSeconds=2.8f,LateTightSeconds=2.7f,LooseSeconds=.45f;
     const float SparkSeconds=1.15f,PullSeconds=1.9f,GapeSeconds=2.6f,LateGapeSeconds=2.1f,FreezeSeconds=.6f;
+    /// <summary>After he has followed the steps he lies there for this long, with a warm star in him. Then he draws back.</summary>
+    internal const float LieSeconds=2,LateLieSeconds=1.8f,BackSeconds=.45f;
+    /// <summary>He lets go of a squeeze, or shuts his jaws, this soon when he is about to follow. Then nothing in him can be struck yet.</summary>
+    const float LetGoSeconds=.35f;
     const float PullSpeed=72,LatePullSpeed=80;
     /// <summary>How long it is dark when he drinks a star.</summary>
     const float DarkSeconds=.7f;
     static float Ripe(float left,float length,float set)=>left>set?.75f*(length-left)/(length-set):.75f+.25f*(1-Math.Max(0,left)/set);
 
-    internal enum Turn { Wake, Rest, Dark, Dive, Tail, Squeeze, Bite, Breathe, Freeze, Look, Quiet }
+    internal enum Turn { Wake, Rest, Dark, Dive, Tail, Squeeze, Bite, Breathe, Freeze, Follow, Look, Quiet }
     internal Turn Now {get;private set;}
     /// <summary>Seconds until the blow. Below zero the blow has fallen.</summary>
     internal float Time {get;private set;}
@@ -96,20 +100,33 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
     internal const float FallenSeconds=.55f;
     internal Fall Jaws=>Falls.Find(f=>f.Jaws);
 
+    /// <summary>The warm steps that he follows, from the oldest to a little past the feet.</summary>
+    internal List<Vector2> Steps {get;private set;}
+    internal float FollowProgress=>Ripe(Time,Warning,FollowSet);
+    /// <summary>How far along the steps his head has come, from 0 to 1. He draws back the same way.</summary>
+    internal float Along=>Now!=Turn.Follow || Time>.2f?0:Time>0?1-Time/.2f:Math.Clamp(1-(-Time-Lie)/BackSeconds,0,1);
+    /// <summary>The same object from the first warm print until he has drawn back.</summary>
+    internal FoeMind.Move Trail {get;private set;}
+    float Lie=>Late?LateLieSeconds:LieSeconds;
+    readonly WarmSteps walked=new();
+
     Foe wyrm;
     int falling,last=-1,row;
     float next,coldLength=1,since=2,lightAt;
-    bool struck,harmed,swinging,tapped,shown;
+    bool struck,harmed,swinging,tapped,shown,goes;
     Action after;
-    FoeMind.Move turn,lane,lead,side,pause;
+    FoeMind.Move turn,lane,lead,side,pause,again;
     readonly BlowBook blows=new();
 
     // ---- The mind
-    internal const int HeadTurn=0,HeadLane=1,HeadLead=2,HeadSide=3,HeadPause=4,HeadCorner=5;
+    internal const int HeadTurn=0,HeadLane=1,HeadLead=2,HeadSide=3,HeadPause=4,HeadCorner=5,HeadAgain=6;
     /// <summary>Turn: two for each part. Lane: the way of a dive. Lead: at the feet, a step one way, or a step the other way.
-    /// Side: which side of the ring closes. Pause: how long he waits, and so where in your rhythm he begins. Corner: where he hangs his head.</summary>
-    internal static readonly MindPlan Plan=new("Varkun","varkun",12,("Turn",6),("Lane",4),("Lead",3),("Side",3),("Pause",3),("Corner",2));
+    /// Side: which side of the ring closes. Pause: how long he waits, and so where in your rhythm he begins. Corner: where he hangs his head.
+    /// Again: after a dive, a squeeze or a breath in that missed he shows a star at once, or he first follows the warm steps of the traveller.</summary>
+    internal static readonly MindPlan Plan=new("Varkun","varkun",12,("Turn",6),("Lane",4),("Lead",3),("Side",3),("Pause",3),("Corner",2),("Again",2));
     static readonly string[] turns={"Dive","Tail","Squeeze","Bite","Breath","Cold"};
+    /// <summary>The name of the follow-up, for the Cut Name.</summary>
+    internal const string Following="Warm Steps";
     public FoeMind Mind {get;private set;}
     float[] Look()
     {
@@ -171,6 +188,7 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
         foreach(var fall in Falls)if(!fall.Down)yield return new(fall,fall.Covers,fall.Time);
         if(Now==Turn.Dive && Time>0)yield return new(lane,p=>HeartRing.Lane(p,From,To),Time);
         if(Now==Turn.Squeeze && Time>0)yield return new(side,p=>HeartRing.Takes(Side,p),Time);
+        if(Now==Turn.Follow && Time>0){var line=Steps;yield return new(Trail,p=>WarmSteps.Covers(line,p),Time);}
         if(Sparks)yield return new(turn,Gulps,Time);
         if(Now==Turn.Freeze && !struck){var mouth=Mouth;var aim=Aim;yield return new(lead,p=>HeartRing.Cold(p,mouth,aim),Math.Max(0,Time));}
     }
@@ -203,6 +221,8 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
         if(Part==2 && Shut>0){
             var middle=new Vector2(240,172);
             for(int i=0;i<60 && HeartRing.Holds(Side,Shut,p);i++)p+=Vector2.Normalize(middle-p)*3;
+        }else if(Now==Turn.Follow && Time<=0 && -Time<Lie){
+            return Beside(p);
         }else if(Now==Turn.Dive && Time<=0 && Head>0){
             var way=Vector2.Normalize(To-From);
             float along=Vector2.Dot(p-From,way);
@@ -214,6 +234,20 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
             var out_=Floor(p+across*(sign*HeartRing.Body-off));
             if(MathF.Abs(Vector2.Dot(out_-From,across))<HeartRing.Body-1)out_=Floor(p+across*(-sign*HeartRing.Body-off));
             return out_;
+        }
+        return p;
+    }
+
+    /// <summary>He lies on the steps like a wall. Whoever is on them goes to the nearer free side.</summary>
+    Vector2 Beside(Vector2 p)
+    {
+        var (at,_,off)=WarmSteps.Nearest(Steps,p);
+        if(off>=HeartRing.Body)return p;
+        var out_=off<.01f?Vector2.UnitX:(p-at)/off;
+        foreach(float far in new[]{HeartRing.Body+.1f,HeartRing.Body+9,HeartRing.Body+24})foreach(float turn in new[]{0,.6f,-.6f,MathF.PI,1.3f,-1.3f}){
+            var way=new Vector2(out_.X*MathF.Cos(turn)-out_.Y*MathF.Sin(turn),out_.X*MathF.Sin(turn)+out_.Y*MathF.Cos(turn));
+            var to=at+way*far;
+            if(Floor(to)==to && WarmSteps.Nearest(Steps,to).Off>=HeartRing.Body)return to;
         }
         return p;
     }
@@ -236,6 +270,7 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
     void Enter(int part)
     {
         Part=part;
+        walked.Clear();
         last=-1;row=0;
         Lights=Enumerable.Range(0,LightsPerPart).Select(i=>new Light{Turn=.3f+i*.2f}).ToArray();
         foreach(var one in Lights){one.Body.Life=part==3?IcedLife:LightLife;one.Body.Enemy=HeartRing.Heart;one.Body.LastAttack=wyrm.LastAttack;}
@@ -298,6 +333,7 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
         Blades();
         blows.Watch(hero,gear,Battle.Foes,dt);
         if(Now==Turn.Look)return;
+        walked.Add(Eye);
         StepFalls(hero,dt);
         switch(Now){
             case Turn.Wake or Turn.Rest:
@@ -313,6 +349,7 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
             case Turn.Squeeze:Squeeze(hero,dt);break;
             case Turn.Breathe:Breathe(hero,dt);break;
             case Turn.Freeze:Freeze(hero);break;
+            case Turn.Follow:Follow(hero);break;
         }
     }
 
@@ -342,6 +379,7 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
         if(Now==Turn.Dive)Time=Math.Min(Time,-CrawlSeconds);
         if(Now==Turn.Squeeze)Time=Math.Min(Time,-Tight);
         if(Now==Turn.Breathe)Time=Math.Min(Time,.25f-Gape);
+        if(Now==Turn.Follow)Time=Math.Min(Time,-Lie);
     }
     void Show(Light one,Vector2 at)
     {
@@ -364,7 +402,7 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
     {
         // Nobody is there to attack.
         if(Battle.Unseen)return;
-        struck=harmed=tapped=shown=false;
+        struck=harmed=tapped=shown=goes=false;
         int first=(Part-1)*2;
         // The turn that shows a star may come twice in a row. The other one never does.
         bool Mine(int pick)=>pick/2==Part-1 && !Battle.Banned(turns[pick]);
@@ -395,6 +433,8 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
                 break;
         }
     }
+    /// <summary>The same object for one attack, with all that belongs to it.</summary>
+    internal FoeMind.Move Attack=>turn;
     FoeMind.Move corner;
     int east=1;
     void Open()
@@ -418,6 +458,68 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
         pause=Mind.Choose(HeadPause);
         Begin(Turn.Rest,(Part==1?.35f:.3f)+pause.Pick*.4f);
     }
+
+    // ---- In every part: the warm steps
+    /// <summary>One of the three attacks that end with an open star has missed. Does he lie open now, or does he follow first? So there is never an opening more or less.
+    /// He never follows twice, because this is asked only after his own attack.</summary>
+    bool Goes()
+    {
+        if(Battle.Unseen || Battle.Banned(Following) || !walked.Enough || Next==null)return false;
+        again=Mind.Choose(HeadAgain);
+        if(again.Pick==1)return true;
+        Mind.Result(again,0);
+        again=null;
+        return false;
+    }
+    void Follow()
+    {
+        // His name was cut in the meantime, or the traveller is hidden now.
+        if(Battle.Unseen || Battle.Banned(Following)){again=null;EndTurn();return;}
+        Battle.Used(Following);
+        struck=false;
+        Trail=again;
+        lead=Mind.Choose(HeadLead);
+        Steps=walked.Line(Eye,Bend,Floor);
+        Begin(Turn.Follow,Warning);
+    }
+    int Bend=>lead.Pick==0?0:lead.Pick==1?-1:1;
+    void Follow(StreetRun hero)
+    {
+        if(Time>FollowSet)Steps=walked.Line(Eye,Bend,Floor);
+        if(Time>0)return;
+        if(!struck){
+            struck=true;
+            bool hit=WarmSteps.Covers(Steps,hero.Feet);
+            if(hit){Hit(hero.Feet-Vector2.Normalize(Steps[^1]-Steps[^3])*20);harmed=true;}
+            Mind.Result(lead,hit?1:0);Mind.Result(again,hit?1:0);
+            lead=again=null;
+            if(Next is {} star)Show(star,Bared(hero.Feet));
+        }
+        if(-Time>=Lie)Cool();
+        if(-Time>=Lie+BackSeconds)EndTurn();
+    }
+    /// <summary>The warm star is where the traveller can walk up to it in a straight line, and in his neck if one such place is there.</summary>
+    Vector2 Bared(Vector2 feet)
+    {
+        float length=WarmSteps.Length(Steps),best=float.MaxValue;
+        var at=WarmSteps.Nearest(Steps,feet).At;
+        for(float along=6;along<length-6;along+=5){
+            var p=WarmSteps.At(Steps,along);
+            var to=feet-p;
+            var stand=p+(to.LengthSquared()<1?Vector2.UnitY:Vector2.Normalize(to))*(HeartRing.Body+3);
+            bool open=true;
+            for(int i=0;i<=8 && open;i++){
+                var q=Vector2.Lerp(stand,feet,i/8f);
+                // The traveller may stand on him still, and is pushed off.
+                open=Floor(q)==q && (WarmSteps.Nearest(Steps,q).Off>=HeartRing.Body || i==8);
+            }
+            float cost=to.Length()+(along>length-NeckBack?40:0);
+            if(open && cost<best){best=cost;at=p;}
+        }
+        return at;
+    }
+    /// <summary>His neck ends this far before the end of the steps, and his skull lies on the rest.</summary>
+    internal const float NeckBack=64;
 
     // ---- Part 1: the gap
     static readonly Vector2[] lanes={new(1,0),new(.12f,1),Vector2.Normalize(new(1,.55f)),Vector2.Normalize(new(1,-.55f))};
@@ -444,9 +546,16 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
             if(MathF.Abs(off)>10)Mind.Note(Habit.DodgeSide,off/24);
             Mind.Result(lane,hit?1:0);Mind.Result(lead,hit?1:0);
             lead=null;
-            Warm(hero.Feet,way);
+            goes=!hit && Goes();
+            if(!goes)Warm(hero.Feet,way);
         }
         float gone=-Time;
+        if(goes){
+            // He is through at once, and shows no star yet.
+            Head=Reach+gone*2200;
+            if(gone>LeaveSeconds){Head=0;Follow();}
+            return;
+        }
         if(gone<CrawlSeconds){
             // Most of him is through at once. Then he slides, and one star passes the edge of the floor.
             Head=Reach+Math.Min(gone/.2f,1)*(Length-Reach)+gone*CrawlSpeed;
@@ -519,11 +628,12 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
             if(hit){Hit(hero.Feet+Vector2.Normalize(hero.Feet-new Vector2(240,172))*20);harmed=true;}
             Mind.Note(Habit.Walls,MathF.Abs(hero.Feet.X-240)>130 || hero.Feet.Y>215?1:-1);
             Mind.Result(side,hit?1:0);
+            goes=!hit && Goes();
         }
         float gone=-Time;
-        bool tight=gone<Tight;
+        bool tight=gone<(goes?LetGoSeconds:Tight);
         Shut=Math.Clamp(Shut+(tight?dt/.14f:-dt/LooseSeconds),0,1);
-        if(tight && Shut==1 && star!=null){
+        if(tight && Shut==1 && star!=null && !goes){
             Span<float> shut=stackalloc float[4];
             shut[Side]=1;
             var at=HeartRing.At(star.Turn,shut);
@@ -531,7 +641,7 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
             star.At=star.Body.Enemy=at;
             if(!tapped && gone>1 && Late && row==1 && !Battle.Banned("Bite")){tapped=true;Battle.Used("Bite");Drop(true);}
         }else Cool();
-        if(!tight && Shut==0 && Falls.Count==0)EndTurn();
+        if(!tight && Shut==0 && Falls.Count==0){if(goes)Follow();else EndTurn();}
     }
 
     // ---- Part 3: the breath
@@ -548,9 +658,11 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
             Mind.Note(Habit.Distance,Vector2.Distance(hero.Feet,mouth)/80-1);
             Mind.Note(Habit.Walls,HeartRing.Shade(hero.Feet,mouth)?1:-1);
             Mind.Result(corner,hit?1:0);corner=null;
-            if(Next is {} one)Show(one,mouth);
+            goes=!hit && Goes();
+            if(!goes && Next is {} one)Show(one,mouth);
         }
-        if(-Time>=Gape)EndTurn();
+        if(goes){if(-Time>=LetGoSeconds)Follow();}
+        else if(-Time>=Gape)EndTurn();
     }
     void Freeze(StreetRun hero)
     {
@@ -569,7 +681,7 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
         foreach(var one in Lights){one.Gone=true;one.Body.Life=0;}
         Returned=AllLights;
         Life=wyrm.Life=.1f;
-        turn=lane=lead=side=corner=null;
+        turn=lane=lead=side=corner=again=null;
         // He lets go, and lies still. Every star that he drank is back.
         Begin(Turn.Look,2.6f);
     }
