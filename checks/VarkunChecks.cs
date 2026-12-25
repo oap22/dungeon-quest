@@ -69,7 +69,7 @@ static class VarkunChecks
                 if(t.Time>0){
                     Require(t.Target==null,"no star is open before he has struck");
                     if(!ReferenceEquals(line,t.Steps)){Require(set==0,"marked ground moves after it was set");continue;}
-                    if(set==0){set=time;Require(set>=.8f && WarmSteps.Leaves(t.Steps,v.Feet,HeartTrial.Floor),$"part {job.Part}: no short way out at {v.Feet} with {set:F2} s left");}
+                    if(set==0){set=time;Require(set>=.8f && WarmSteps.Leaves(t.Steps,v.Feet,HeartTrial.Floor,64),$"part {job.Part}: no short way out at {v.Feet} with {set:F2} s left");}
                 }else if(time>0){
                     Require((i-began)/60>=t.Warning-.04f,$"the steps burn for {(i-began)/60:F2} s, not {t.Warning:F2}");
                     Require(t.Target!=null,"a star is open after he has struck");
@@ -83,20 +83,47 @@ static class VarkunChecks
         int all=told.Sum(x=>x.follows),hits=told.Sum(x=>x.struck);
         Require(told.Sum(x=>x.open)>=all*.9,"he lies open after each one");
         Require(hits>told.Where(x=>!x.Blind).Sum(x=>x.follows)*.7,$"a careful traveller reaches the star only {hits} times");
-        // Somebody who walks in the smallest circles, in corners and round anvils, can still get out.
-        var random=new Random(5);
-        for(int n=0;n<400;n++){
-            var steps=new WarmSteps();
-            var feet=HeartTrial.Floor(new(random.Next(60,420),random.Next(100,250)));
-            float a=random.Next(7),turn=(float)random.NextDouble()*.5f-.25f;
-            for(int i=0;i<120;i++){a+=turn;feet=HeartTrial.Floor(feet+new Vector2(MathF.Cos(a),MathF.Sin(a))*1.75f);steps.Add(feet);}
-            for(int bend=-1;bend<=1;bend++){
-                var line=steps.Line(feet,bend,HeartTrial.Floor);
-                Require(WarmSteps.Covers(line,feet),"the steps reach the feet");
-                Require(WarmSteps.Leaves(line,feet,HeartTrial.Floor),$"no way out of a circle at {feet}");
-            }
-        }
+        Trails();
         Console.WriteLine($"PASS he followed the warm steps {all} times, each after a miss, with a full warning and a way out; {hits} stars were struck there");
+    }
+    /// <summary>Whoever walks in circles, along walls, into corners and round anvils can still get out, also after one more step.</summary>
+    static void Trails()
+    {
+        int lines=Enumerable.Range(0,400).AsParallel().Sum(seed=>{
+            var random=new Random(seed);
+            var steps=new WarmSteps();
+            var feet=HeartTrial.Floor(new(random.Next(40,440),random.Next(90,280)));
+            float a=random.Next(7),turn=0;
+            int left=0,count=0;
+            for(int i=0;i<900;i++){
+                if(left--<=0){left=random.Next(5,60);turn=random.Next(3)==0?0:(float)random.NextDouble()*.5f-.25f;if(random.Next(2)==0)a=(float)random.NextDouble()*7;}
+                a+=turn;
+                var step=new Vector2(MathF.Cos(a),MathF.Sin(a))*1.75f;
+                // Half of them lean on the lower wall. Now and then a blow throws them, and every third walk is thrown often.
+                var to=feet+step*(random.Next(seed%3==0?40:500)==0?15:1)+new Vector2(0,seed%2);
+                feet=HeartTrial.Floor(to);steps.Add(feet);
+                if(!steps.Enough || i%3!=0)continue;
+                var next=HeartTrial.Floor(feet+step);
+                for(int bend=-1;bend<=1;bend++){
+                    var line=steps.Line(feet,bend,HeartTrial.Floor);
+                    count++;
+                    Require(WarmSteps.Covers(line,feet),"the steps reach the feet");
+                    Require(WarmSteps.Length(line)>=WarmSteps.Tip,"the steps are long enough for his jaws");
+                    foreach(var from in new[]{feet,next})Require(WarmSteps.Leaves(line,from,HeartTrial.Floor,64),$"walk {seed}: no short way out at {from}, bend {bend}");
+                }
+            }
+            return count;
+        });
+        // Three corners where the end of the line shut the traveller in, however few steps he kept.
+        foreach(var corner in new Vector2[][]{
+            new[]{new Vector2(148,92),new(152,98),new(159,100),new(187,94)},
+            new[]{new Vector2(473,277),new(489,253),new(496,263),new(496,275)},
+            new[]{new Vector2(31,276),new(10,260),new(3,272),new(-3,278)}}){
+            var steps=new WarmSteps();
+            foreach(var p in corner)steps.Add(p);
+            for(int bend=-1;bend<=1;bend++)Require(WarmSteps.Leaves(steps.Line(corner[^1],bend,HeartTrial.Floor),corner[^1],HeartTrial.Floor,64),$"no short way out of the corner at {corner[^1]}, bend {bend}");
+        }
+        Console.WriteLine($"PASS {lines} trails, along walls, in corners and round anvils, all leave a short way out");
     }
     internal static void Run(){Steps();Fair.Run();}
 }
