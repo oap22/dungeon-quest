@@ -1,7 +1,7 @@
-using Godot;
 using System;
 using System.Collections.Generic;
-using System.Threading.Tasks;
+using System.Numerics;
+using Vector3=Godot.Vector3;
 using V=System.Numerics.Vector2;
 
 /// <summary>What has happened to one name on the wall.</summary>
@@ -102,63 +102,84 @@ static partial class Bestiary
 // Azhar: too tall for his own tomb, so he folds through its doors.
 public partial class Room
 {
-    static readonly string[][] royalRamps={"150a1c 34193d 5c2f59 8a4e76 bd8499 ecc4b4".Split(' '),"3e2f28 705a46 a68a66 d0b688 efdcb2 fffbe6".Split(' '),"6a3c34 d08a68 ffd8a8 fff4d8 ffffff ffffff".Split(' ')};
-    readonly Color[][] royalInks=new Color[3][];
+    // Six tones, the dark edge, the thread of the names in the light and in the shade, and two tones of bone.
+    static readonly uint[][] royalInks=[
+        [..Inks("150a1c 34193d 5c2f59 8a4e76 bd8499 ecc4b4 100812")[0],Canvas.Lerp("e0aa48","5c2f59",.1f),Canvas.Lerp("e0aa48","5c2f59",.5f),..Inks("ece0c4 a49884")[0]],
+        [..Inks("3e2f28 705a46 a68a66 d0b688 efdcb2 fffbe6 100812")[0],Canvas.Lerp("7a3626","705a46",.25f),Canvas.Lerp("7a3626","705a46",.25f),..Inks("ece0c4 a49884")[0]],
+        [..Inks("6a3c34 d08a68 ffd8a8 fff4d8 ffffff ffffff 100812")[0],Canvas.Lerp("e0aa48","ffd8a8",.1f),Canvas.Lerp("e0aa48","ffd8a8",.5f),..Inks("ece0c4 a49884")[0]],
+        [..Inks("6a3c34 d08a68 ffd8a8 fff4d8 ffffff ffffff 100812")[0],Canvas.Lerp("7a3626","d08a68",.25f),Canvas.Lerp("7a3626","d08a68",.25f),..Inks("ece0c4 a49884")[0]]];
     /// <summary>His body or one of his arms, along any line. The thin end is last.</summary>
     /// <param name="linen">An arm in wound cloth. Without it, the body in purple with the bones of the back showing.</param>
     void RoyalLimb(IReadOnlyList<V> points,bool linen,float thick,float thin,bool struck=false)
     {
         var line=Thin(points);
-        int n=line.Count,wide=View.Width;
+        int n=line.Count;
         if(n<2)return;
-        var (run,size,way)=TraceBody(line,left=>thin+(thick-thin)*MathF.Min(1,left/210));
-        int kind=struck?2:linen?1:0;
-        var ink=royalInks[kind]??=Array.ConvertAll(royalRamps[kind],Canvas.Ink);
-        Color night=Canvas.Ink("100812"),thread=Canvas.Ink("e0aa48"),word=Canvas.Ink("7a3626"),bone=Canvas.Ink("ece0c4"),bone2=Canvas.Ink("a49884");
+        body.Trace(line,left=>thin+(thick-thin)*MathF.Min(1,left/210));
+        body.Light(-.52f,-.60f,.56f);
+        var ink=royalInks[struck?linen?3:2:linen?1:0];
         float lap=linen?8.5f:17;
-        if(bodyY1>=0)Parallel.For(bodyY0,bodyY1+1,y=>{
-            for(int x=bodyX0;x<=bodyX1;x++){
-                int at=y*wide+x;
-                if(bodyNear[at]>1)continue;
-                int i=bodyAt[at];
-                float px=x+View.Left-line[i].X,py=y+View.Top-line[i].Y,r=size[i];
-                float along=px*way[i].X+py*way[i].Y,off=px*-way[i].Y+py*way[i].X,s=run[i]+along,q=off/r,edge=r-MathF.Sqrt(px*px+py*py);
-                if(edge<1.1f){frame.SetPixel(x+View.Left,y+View.Top,night);continue;}
-                float nx=-way[i].Y*q,ny=way[i].X*q,z=MathF.Sqrt(Math.Max(0,1-q*q)),l=nx*-.52f+ny*-.60f+z*.56f;
-                float grain=((x&1)*2+(y&1)*3&3)*.25f;
-                // Each turn of the cloth lies over the one before, at a changing angle.
-                float slant=(linen?5.5f:9)*q+(linen?2:4)*MathF.Sin(s*.031f+1)*q*q,turn=(s+slant)/lap,part=turn-MathF.Floor(turn);
-                int band=(int)MathF.Floor(turn);
-                l+=(Speck(band,linen?3:4)-.5f)*.16f+(part<.10f?-.55f:part<.24f?.17f:part>.86f?-.16f:0)+(grain-.375f)*.10f;
-                int tone=l>.92f?5:l>.70f?4:l>.46f?3:l>.16f?2:l>-.18f?1:0;
-                var paint=ink[tone];
-                // Names are written along the turns.
-                bool names=Speck(band,linen?11:12)<(linen?.62f:.42f);
-                if(names && part is >.40f and <.72f && MathF.Abs(q)<.72f){
-                    int a=(int)MathF.Floor((off+r)/2.6f),b=(int)((part-.40f)/.11f);
-                    if(Speck(a*3+band*7,b+20)<.52f)paint=linen?word.Lerp(ink[1],.25f):thread.Lerp(ink[2],l<.2f?.5f:.1f);
-                }
-                if(!linen){
-                    // The bones of the back push through on the outer side.
-                    float knob=(s%12)-6,dq=(q+.70f)*r;
-                    float d=knob*knob*.09f+dq*dq*.10f;
-                    if(d<1 && s>14)paint=d<.45f?(knob+dq<0?bone:bone2):ink[0];
-                    else if(d<1.7f && s>14)paint=ink[1];
-                }
-                frame.SetPixel(x+View.Left,y+View.Top,paint);
+        Vector<float> F(float v)=>new(v);
+        Vector<int> I(int v)=>new(v);
+        Vector<int> Below(Vector<float> a,float b)=>Vector.LessThan(a,F(b));
+        Vector<int> Over(Vector<float> a,float b)=>Vector.GreaterThan(a,F(b));
+        // Each turn of the cloth lies over the one before, at a changing angle.
+        for(int k=0;k<body.Count;k+=Vector<float>.Count){
+            Vector<float> s=new(body.S,k),q=new(body.Q,k);
+            var turn=Turn(Wave.Near(s*.031f+Vector<float>.One));
+            var part=turn-Vector.Floor(turn);
+            // The quick sine will do, except next to a limit.
+            bool close=Vector.LessThanAny(part,F(2e-5f))||Vector.GreaterThanAny(part,F(1-2e-5f));
+            foreach(float limit in turnLimits)close|=Vector.LessThanAny(Vector.Abs(part-F(limit)),F(2e-5f));
+            if(close){turn=Turn(Wave.Exact(s*.031f+Vector<float>.One));part=turn-Vector.Floor(turn);}
+            Vector.ConvertToInt32(Vector.Floor(turn)).CopyTo(body.Joint,k);
+            part.CopyTo(body.B,k);
+            Vector<float> Turn(Vector<float> wave)=>(s+(q*(linen?5.5f:9)+wave*(linen?2:4)*q*q))/lap;
+        }
+        for(int k=0;k<body.Count;k++)body.C[k]=Fold(body.Joint[k],linen);
+        for(int k=0;k<body.Count;k+=Vector<float>.Count){
+            Vector<float> part=new(body.B,k),l=new(body.A,k),s=new(body.S,k),q=new(body.Q,k);
+            l+=new Vector<float>(body.C,k)+Vector.ConditionalSelect(Below(part,.10f),F(-.55f),Vector.ConditionalSelect(Below(part,.24f),F(.17f),Vector.ConditionalSelect(Over(part,.86f),F(-.16f),Vector<float>.Zero)))
+                +(new Vector<float>(body.Grain,k)-F(.375f))*.10f;
+            var tone=Vector<int>.Zero-Over(l,.92f)-Over(l,.70f)-Over(l,.46f)-Over(l,.16f)-Over(l,-.18f);
+            // Names are written along the turns. 16 marks the places where one may be, 32 the ones in the shade.
+            tone+=Over(part,.40f)&Below(part,.72f)&Below(Vector.Abs(q),.72f)&(I(16)+(Below(l,.2f)&I(32)));
+            if(!linen){
+                // The bones of the back push through on the outer side.
+                Vector<float> knob=BodyTrace.Rest(s,12)-F(6),dq=(q+F(.70f))*new Vector<float>(body.R,k),d=knob*knob*.09f+dq*dq*.10f;
+                var far=Over(s,14);
+                tone=Vector.ConditionalSelect(far&Below(d,1.7f),I(1),tone);
+                tone=Vector.ConditionalSelect(far&Below(d,1),Vector.ConditionalSelect(Below(d,.45f),Vector.ConditionalSelect(Below(knob+dq,0),I(9),I(10)),I(0)),tone);
             }
-        });
+            Vector.ConditionalSelect(Below(new Vector<float>(body.Edge,k),1.1f),I(6),tone).CopyTo(body.Pick,k);
+        }
+        uint[] to=frame.Pixels;
+        var at=body.At.AsSpan(0,body.Count);
+        for(int k=0;k<at.Length;k++){
+            int pick=body.Pick[k];
+            if(pick>=16){
+                int band=body.Joint[k],shade=pick>>5;
+                pick&=15;
+                if(Speck(band,linen?11:12)<(linen?.62f:.42f)){
+                    int a=(int)MathF.Floor((body.Off[k]+body.R[k])/2.6f),b=(int)((body.B[k]-.40f)/.11f);
+                    if(Speck(a*3+band*7,b+20)<.52f)pick=7+shade;
+                }
+            }
+            to[at[k]]=ink[pick];
+        }
+        static float Fold(int band,bool linen)=>(Speck(band,linen?3:4)-.5f)*.16f;
         if(!linen)return;
         // Loose ends hang down and move a little.
         for(int i=3;i<n-3;i++){
             if(Speck(i,(int)thick+31)>.10f)continue;
             int length=7+(int)(Speck(i,32)*15);
             for(int j=0;j<length;j++){
-                int x=(int)(line[i].X+2*MathF.Sin(clock*1.6f+i+j*.25f)*j/length),y=(int)(line[i].Y+size[i]-1+j);
+                int x=(int)(line[i].X+2*MathF.Sin(clock*1.6f+i+j*.25f)*j/length),y=(int)(line[i].Y+body.Size[i]-1+j);
                 Box(x,y,j<length-3?3:2,1,j%6==5?"705a46":"d0b688");Box(x,y,1,1,"efdcb2");
             }
         }
     }
+    static readonly float[] turnLimits=[.10f,.24f,.40f,.51f,.62f,.72f,.86f];
     /// <summary>A hand with six long fingers.</summary>
     /// <param name="angle">The way the fingers point, in radians.</param>
     /// <param name="close">0 is spread. 1 is a fist around something.</param>
@@ -173,6 +194,7 @@ public partial class Room
         }
         Knuckle(4,at.X,at.Y,4.6f,4.2f);
     }
+    static readonly uint[] bladeInks=Inks("1c0f0c ffffff fff3c4 ecc878 b98a46 7e5630 5a3424")[0];
     /// <summary>The great curved blade. The grip is held at the first point.</summary>
     void KingBlade(V grip,float angle,float size,float light=0)
     {
@@ -181,18 +203,20 @@ public partial class Room
             var p=grip+way*i;
             for(int k=-2;k<=2;k++){var q=p+side*k;frame.SetPixel((int)MathF.Round(q.X),(int)MathF.Round(q.Y),Canvas.Ink(MathF.Abs(k)==2?"1c0f0c":i is < -10 or > 29?k<0?"fff0b0":"d49c3e":(i+40)%6<2?"b07c38":k<0?"8a5836":"5a3424"));}
         }
+        uint[] edge=bladeInks;
         // The line of the blade goes straight on, then turns back like a hook.
         V At(float t){float a=t*2.5f-.35f;return grip+way*(32+size*(.52f*t+.40f*MathF.Sin(a)+.14f))+side*(size*(.62f*(1-MathF.Cos(a*.95f))-.06f));}
         for(float t=0;t<=1;t+=.0022f){
             var p=At(t);var d=V.Normalize(At(t+.01f)-At(t-.01f));V out1=new(d.Y,-d.X);
             float w=size*.105f*MathF.Pow(MathF.Sin(MathF.PI*Math.Clamp(.10f+.86f*t,0,1)),.62f)+1;
+            bool cut=(int)(t*size*.9f)%5<2 && t<.8f;
             for(float k=-w-1;k<=w+1;k+=.55f){
                 var q=p+out1*k;
                 float e=k/w;
-                string ink=MathF.Abs(k)>w?"1c0f0c":e>.72f?"ffffff":e>.38f?"fff3c4":e>-.05f?"ecc878":e>-.45f?"b98a46":"7e5630";
+                uint ink=edge[MathF.Abs(k)>w?0:e>.72f?1:e>.38f?2:e>-.05f?3:e>-.45f?4:5];
                 // Names are cut along the back of the blade.
-                if(e is >-.38f and <-.06f && (int)(t*size*.9f)%5<2 && t<.8f)ink="5a3424";
-                frame.SetPixel((int)MathF.Round(q.X),(int)MathF.Round(q.Y),Canvas.Ink(ink));
+                if(e is >-.38f and <-.06f && cut)ink=edge[6];
+                frame.FillRect((int)MathF.Round(q.X),(int)MathF.Round(q.Y),1,1,ink);
             }
         }
         if(light>0){var m=At(.5f);frame.Glow((int)m.X,(int)m.Y,(int)(size*.8f),(int)(size*.6f),Canvas.Ink("ffe8a0"),light);}
@@ -222,7 +246,8 @@ public partial class Room
         int x=(int)p.X,y=(int)p.Y;
         if(state==NameState.Plain)return;
         if(state==NameState.Lit){
-            for(int j=-7;j<8;j++)for(int i=-13;i<13;i++)frame.Tint(x+i,y+j,Canvas.Ink(MathF.Abs(i)<9&&MathF.Abs(j)<5?"fff6c8":"ffcf6c"),(.62f+.12f*MathF.Sin(clock*6))*amount);
+            uint inner=Canvas.Bits("fff6c8"),outer=Canvas.Bits("ffcf6c");int weight=Canvas.Weight((.62f+.12f*MathF.Sin(clock*6))*amount);
+            for(int j=-7;j<8;j++)for(int i=-13;i<13;i++)frame.Tint(x+i,y+j,Math.Abs(i)<9&&Math.Abs(j)<5?inner:outer,weight);
             for(int k=0;k<3;k++)for(int i=0;i<19;i+=4)if(Speck(i+index*9,k+50)<.8f){Box(x-10+i,y-4+k*4,3,1,"b0501c");if((i+k)%3==0)Box(x-10+i,y-4+k*4,1,3,"b0501c");}
             frame.Glow(x,y,44,34,Canvas.Ink("ffd070"),.85f*amount);
             for(int i=0;i<7;i++){float t=(clock*.6f+i*.143f)%1;Box(x-10+i*3+(int)(2*MathF.Sin(t*6+i)),y+4-(int)(t*22),1,1,"fff0b0");}
@@ -247,18 +272,23 @@ public partial class Room
             if(amount<.4f)frame.Glow(x,y,50,40,Canvas.Ink("fff0b0"),1-amount*2.5f);
         }
     }
+    static readonly uint[] doorInks=Inks("fffbe0 ffe08a ffb648 d87c30 8a4424")[0];
     /// <summary>Light in one of the six doors.</summary>
     /// <param name="light">0 is dark. 1 is a blade on its way.</param>
     void TombLight(int door,float light)
     {
         if(light<=0)return;
         var f=TombDoors.Frame(door);
+        Span<float> flicker=stackalloc float[31];
+        for(int i=-15;i<=15;i++)flicker[i+15]=.05f*MathF.Sin(clock*11+i*.4f);
+        uint[] fire=doorInks;int strong=Canvas.Weight(light*.96f);
         for(int j=3;j<84;j++){
             int w=15-j*15/336,y=(int)f.Y-1-j;
+            float deep=j/84f*.42f,wave=.09f*MathF.Sin(clock*7+j*.05f);
             for(int i=-w;i<=w;i++){
                 // Brightest low in the middle. It flickers like a fire a long way in.
-                float ray=1.15f-MathF.Abs(i)/(w+1f)*.62f-j/84f*.42f+.09f*MathF.Sin(clock*7+j*.05f)+.05f*MathF.Sin(clock*11+i*.4f),grain=((((int)f.X+i)&1)*2+(y&1)*3&3)*.07f;
-                frame.Tint((int)f.X+i,y,Canvas.Ink(ray+grain>1.02f?"fffbe0":ray+grain>.80f?"ffe08a":ray+grain>.56f?"ffb648":ray+grain>.34f?"d87c30":"8a4424"),light*.96f);
+                float ray=1.15f-MathF.Abs(i)/(w+1f)*.62f-deep+wave+flicker[i+15],grain=((((int)f.X+i)&1)*2+(y&1)*3&3)*.07f;
+                frame.Tint((int)f.X+i,y,fire[ray+grain>1.02f?0:ray+grain>.80f?1:ray+grain>.56f?2:ray+grain>.34f?3:4],strong);
             }
         }
         for(int i=0;i<12;i++){float t=(clock*.4f+Speck(i,71))%1;Box((int)f.X-12+(int)(Speck(i,72)*24),(int)f.Y-4-(int)(t*76),1,1,"ffffff");}
@@ -267,10 +297,14 @@ public partial class Room
         const int foot=TombDoors.WallFoot;
         // The light falls into the room.
         var way=TombDoors.Out(door);
-        for(int t=0;t<70;t+=1)for(int k=-15-t/3;k<=15+t/3;k++){
-            int x=(int)(f.X+way.X*t+way.Y*k),y=(int)(f.Y+way.Y*t+MathF.Abs(way.X)*k);
-            if(y<foot||((x&1)*2+(y&1)*3&3)*.25f>.8f-t*.010f)continue;
-            frame.Tint(x,y,Canvas.Ink("ffc860"),light*(.42f-t*.0052f));
+        uint beam=Canvas.Bits("ffc860");
+        for(int t=0;t<70;t+=1){
+            int fade=Canvas.Weight(light*(.42f-t*.0052f));
+            for(int k=-15-t/3;k<=15+t/3;k++){
+                int x=(int)(f.X+way.X*t+way.Y*k),y=(int)(f.Y+way.Y*t+MathF.Abs(way.X)*k);
+                if(y<foot||((x&1)*2+(y&1)*3&3)*.25f>.8f-t*.010f)continue;
+                frame.Tint(x,y,beam,fade);
+            }
         }
     }
     /// <summary>The edge of the ground that the blade will cut in front of a door.</summary>
@@ -288,21 +322,24 @@ public partial class Room
     void DarkDoorWarning(int dark,float progress)
     {
         var f=TombDoors.Feet[dark];
+        uint dark1=Canvas.Bits("0c0818"),gold=Canvas.Bits("ffc860");int calm=Canvas.Weight(.30f),glow=Canvas.Weight(.16f+.30f*progress);
         for(int y=TombDoors.WallFoot+1;y<=Arena.Bottom;y++)for(int x=Arena.Left;x<=Arena.Right;x++){
             float d=V.Distance(new(x,y),f);
             if(MathF.Abs(d-TombDoors.Safe)<.8f){Box(x,y,Late(progress)?2:1,1,Warning(progress));continue;}
-            if(d<TombDoors.Safe){frame.Tint(x,y,Canvas.Ink("0c0818"),.30f);continue;}
-            if((x+y*2)%7==0)frame.Tint(x,y,Canvas.Ink("ffc860"),.16f+.30f*progress);
+            if(d<TombDoors.Safe){frame.Tint(x,y,dark1,calm);continue;}
+            if((x+y*2)%7==0)frame.Tint(x,y,gold,glow);
         }
     }
     /// <summary>The path of the blade in the air, just after it has passed.</summary>
     void BladeTrail(V center,float from,float to,float reach)
     {
+        uint white=Canvas.Bits("ffffff"),pale=Canvas.Bits("fff0b8"),gold=Canvas.Bits("ffc060");
         for(float t=0;t<=1;t+=.004f){
-            float a=from+(to-from)*t,wide=reach*.30f*t;
+            float a=from+(to-from)*t,wide=reach*.30f*t,c=MathF.Cos(a),s=MathF.Sin(a);
+            int weight=Canvas.Weight(.35f+.5f*t);
             for(float k=0;k<wide;k+=.8f){
-                int x=(int)(center.X+MathF.Cos(a)*(reach-k)),y=(int)(center.Y+MathF.Sin(a)*(reach-k)*.92f);
-                if(((x&1)*2+(y&1)*3&3)*.25f<t*1.1f-k/wide*.5f)frame.Tint(x,y,Canvas.Ink(k<2?"ffffff":k<wide*.4f?"fff0b8":"ffc060"),.35f+.5f*t);
+                int x=(int)(center.X+c*(reach-k)),y=(int)(center.Y+s*(reach-k)*.92f);
+                if(((x&1)*2+(y&1)*3&3)*.25f<t*1.1f-k/wide*.5f)frame.Tint(x,y,k<2?white:k<wide*.4f?pale:gold,weight);
             }
         }
     }
@@ -321,8 +358,15 @@ public partial class Room
     void KingShadow(int door,float progress,V way,float length)
     {
         var f=TombDoors.Feet[door];float grow=length/150;var side=new V(-way.Y,way.X);
-        var dark=new HashSet<(int,int)>();
-        void Spot(V p,float r){for(float b=-r;b<=r;b++)for(float a=-r;a<=r;a++)if(a*a+b*b<=r*r && p.Y+b>TombDoors.WallFoot)dark.Add(((int)MathF.Round(p.X+a),(int)MathF.Round(p.Y+b)));}
+        // Each pixel gets dark once, however many spots lie over it.
+        var spots=new List<int>();shadowMask??=new bool[View.Width*View.Height];
+        uint black=Canvas.Bits("0a0614");int weight=Canvas.Weight(.55f);
+        void Spot(V p,float r){for(float b=-r;b<=r;b++)for(float a=-r;a<=r;a++)if(a*a+b*b<=r*r && p.Y+b>TombDoors.WallFoot)Mark((int)MathF.Round(p.X+a)-View.Left,(int)MathF.Round(p.Y+b)-View.Top);}
+        void Mark(int x,int y)
+        {
+            if((uint)x>=View.Width || (uint)y>=View.Height || shadowMask[y*View.Width+x])return;
+            shadowMask[y*View.Width+x]=true;spots.Add(y*View.Width+x);
+        }
         V Place(float t,float k)=>f+way*t*grow+side*(k+7*MathF.Sin(t*.03f));
         // The robe, the thin body, the wide cloth on the head, and the rays of the crown.
         for(float t=0;t<150*progress;t+=1.2f/grow){
@@ -336,8 +380,9 @@ public partial class Room
             Spot(p,3.4f-t);
             if(t>.97f)for(int i=-2;i<=3;i++)for(int k=0;k<15;k++)Spot(p+(way*MathF.Cos(i*.3f)+side*MathF.Sin(i*.3f))*k,.7f);
         }
-        foreach(var (x,y) in dark)frame.Tint(x,y,Canvas.Ink("0a0614"),.55f);
+        foreach(int at in spots){shadowMask[at]=false;frame.Pixels[at]=Canvas.Mix(frame.Pixels[at],black,weight);}
     }
+    bool[] shadowMask;
     /// <summary>The robe, the long body that bends under the ceiling, and the head that hangs from it.</summary>
     /// <param name="foot">Where he stands.</param>
     /// <param name="head">The middle of his face.</param>

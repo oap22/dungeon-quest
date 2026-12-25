@@ -1,5 +1,7 @@
 using Godot;
 using System;
+using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 
 public partial class Room
 {
@@ -284,13 +286,13 @@ internal sealed partial class ThirdHall:ThirdForm
     {
         // Silt and weed, blown sand or snow gather where nobody walks.
         string low=sea?"254b4b":sand?"8a5540":"7f9db5",high=sea?"3a6a5c":sand?"b57a4e":"c3dbe6";
-        for(int y=Top;y<Bottom;y++)for(int x=Left;x<Right;x++){
+        Parallel.For(Top,Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)] (y)=>{for(int x=Left;x<Right;x++){
             int d=Math.Min(Math.Min(x-Left,Right-1-x),Math.Min(y-Top,Bottom-1-y));
             if(d>26)continue;
             int corner=Math.Min(Math.Min(x-Left,Right-1-x)*2/3+Math.Min(y-Top,Bottom-1-y),99);
             double reach=5+4*Math.Sin(x*.09+room.X)+4*Math.Sin(y*.11+x*.031)+2*Math.Sin(x*.31+y*.27)+Math.Max(0,20-corner*.5);
             if(d<reach-3)Box(x,y,1,1,high);else if(d<reach)Box(x,y,1,1,low);
-        }
+        }});
         for(int k=0;k<4;k++){
             int x=k%2==0?Left+20:Right-22,y=k<2?Top+24:Bottom-9;
             if(k==random.Next(4))continue;

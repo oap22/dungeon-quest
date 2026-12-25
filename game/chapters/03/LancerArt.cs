@@ -1,5 +1,8 @@
 using Godot;
 using System;
+using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
+using System.Numerics;
 using V=System.Numerics.Vector2;
 
 static partial class Bestiary
@@ -141,12 +144,12 @@ public partial class Room
         }
         // Fog in slow layers. Far away stand things that could be masts, and could be legs.
         string[] fog={"0b1820","122831","1b3b44","2a5358","437472","6c9a90","a2c6b4"};
-        for(int y=View.Top;y<T;y++)for(int x=30;x<450;x++){
+        Parallel.For(View.Top,T,[MethodImpl(MethodImplOptions.AggressiveOptimization)] (y)=>{for(int x=30;x<450;x++){
             if(!Gap(x,y))continue;
             float h=(y+45)/56f,n=MathF.Sin(x*.021f+MathF.Sin(y*.11f)*1.5f)+MathF.Sin(x*.043f-y*.09f+2)*.6f;
             float light=.4f+h*3.6f+n*.55f+(((x&1)*2+(y&1)*3)&3)*.25f-.37f;
             b.Box(x,y,1,1,fog[Math.Clamp((int)light,0,6)]);
-        }
+        }});
         void Leg(float x,float w,float bend,string hex,string lit){for(int y=View.Top;y<T-3;y++){float t=(y+45)/52f,c=x+bend*MathF.Sin(t*2.4f)*12;int r=(int)(w*(1.2f-t*.7f));b.Box((int)c-r,y,2*r+1,1,hex);if((y&1)==0)b.Box((int)c-r,y,1,1,lit);}}
         Leg(78,5,.6f,"1b3b44","2a5358");Leg(101,4,-.5f,"1f444b","2a5358");Leg(392,6,-.7f,"1b3b44","2a5358");Leg(414,3,.5f,"24494f","2a5358");Leg(168,2,.4f,"2a5358","437472");
         // The ground outside: sand, and a row of sunken window lights that leads to the deep.
@@ -163,7 +166,7 @@ public partial class Room
         for(int i=0;i<34;i++){int side=random.Next(2),x=side==0?random.Next(30,92):random.Next(388,448),y=T+random.Next(-4,12),w=random.Next(3,11);b.Box(x,y+3,w+1,2,"0e1c24");b.Box(x,y,w,4,i%3==0?"3b626a":"4d7b7f");b.Box(x,y,w,1,"8ab4a6");}
         // The floor: old slabs under sand and a hand of clear water.
         string[] slab={"0f1f28","18323a","214349","2d575a","44756f","6f9c8c","a4c4a8"};
-        for(int y=T;y<Arena.Bottom;y++)for(int x=L;x<R;x++){
+        Parallel.For(T,Arena.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)] (y)=>{for(int x=L;x<R;x++){
             int row=(y-T)/17,v=(y-T)%17,off=row*67%53,u=(x+80+off)%53,tile=(x+80+off)/53;
             float n=MathF.Sin(x*.031f+MathF.Sin(y*.05f+1)*2)+MathF.Sin(y*.057f-x*.013f+MathF.Sin(x*.04f)*1.4f)*.8f;
             float d=(x-240)*(x-240)/60000f+(y-150)*(y-150)/16000f;
@@ -183,7 +186,7 @@ public partial class Room
                 float glow=MathF.Sin(y*.7f+MathF.Sin(x*.045f)*2.4f)+MathF.Sin(x*.09f+y*.2f)*.5f;int d4=((x&1)*2+(y&1)*3)&3;
                 b.Box(x,y,1,1,wet<.05f?(x+y&1)==0?"18323a":"2d575a":glow+d4*.2f>1.35f?"5f9a94":glow+d4*.25f>.5f?"2d6068":v==0||u==0?"183a44":"245058");
             }
-        }
+        }});
         // The great anchor, lying where it fell, and its chain that goes out into the fog.
         for(int i=0;i<13;i++){float t=i/12f;int x=(int)(52+t*66+MathF.Sin(t*5)*8),y=(int)(44-t*46);b.Set(x,y,26,24,c=>{if(i%2==0){c.Ball(0,-4,6,4,Bestiary.DiveLead);c.Ball(0,-4,3,1.6f,"0f1f28 0f1f28 14282e 18323a 214349");}else c.Tube(Bestiary.DiveLead,-5,-4,2,5,-4,2);},6);}
         b.Set(34,86,110,96,c=>{
@@ -312,7 +315,13 @@ public partial class Room
         // A picture starts with the eye where it should be. In play it opens slowly.
         watch=Math.Abs(clock-watchClock)>.5f?open:watch+Math.Clamp(open-watch,-.02f,.02f);
         watchClock=clock;
-        bool Hole(int x,int y){float jag=MathF.Sin(y*.31f)*5+MathF.Sin(y*.77f+1)*3+(y+45)/9*3%7;return x>40+jag && x<440-jag;}
+        if(courtJag==null){
+            var jags=new float[Arena.Top-View.Top];
+            for(int i=0;i<jags.Length;i++){int y=i+View.Top;jags[i]=MathF.Sin(y*.31f)*5+MathF.Sin(y*.77f+1)*3+(y+45)/9*3%7;}
+            courtJag=jags;
+        }
+        static bool Hole(int x,int y){float jag=courtJag[y-View.Top];return x>40+jag && x<440-jag;}
+        uint wool=Canvas.Bits("8fb8aa"),lash=Canvas.Bits("060d12"),brow=Canvas.Bits("10232b"),dim=Canvas.Bits("0b1820"),floor=Canvas.Bits("a2c6b4");
         const int ex=334,ey=-21;
         float blink=clock%7.3f is var b0 && b0<.24f?MathF.Abs(b0/.12f-1):1,lid=Math.Clamp((watch-.2f)*1.5f,0,1)*blink*13;
         float look=Math.Clamp((visit.Feet.X-ex)/200f,-1,1)*24;
@@ -320,21 +329,47 @@ public partial class Room
             if(y>=Arena.Top-6 || !Hole(x,y))continue;
             float u=(x-ex)/62f,v=y-ey-MathF.Abs(u)*1.5f,half=lid*MathF.Sqrt(Math.Max(0,1-u*u)),skin=(x-ex)*(x-ex)/7000f+(y-ey)*(y-ey)/560f;
             int d=((x&1)*2+(y&1)*3)&3;
-            if(MathF.Abs(v)>half){if(skin<1 && d*.25f<1.1f-skin)frame.Tint(x,y,Canvas.Ink(MathF.Abs(v)<half+2.5f?"060d12":"10232b"),MathF.Abs(v)<half+2.5f?.9f:.62f);continue;}
+            if(MathF.Abs(v)>half){if(skin<1 && d*.25f<1.1f-skin)frame.Tint(x,y,MathF.Abs(v)<half+2.5f?lash:brow,Canvas.Weight(MathF.Abs(v)<half+2.5f?.9f:.62f));continue;}
             float p=(x-ex-look)/(3+lid*.12f),r=MathF.Sqrt((x-ex-look)*(x-ex-look)/520f+v*v/190f);
             string ink=MathF.Abs(p)<1-MathF.Abs(v)/Math.Max(1,half)*.5f?"05080c":r<.5f+d*.05f?"fff2b0":r<.8f+d*.06f?"e8bc58":r<1.05f+d*.05f?"a8823e":"5c6a50";
-            frame.SetPixel(x,y,Canvas.Ink(ink));
-            if(v<-half+3)frame.Tint(x,y,Canvas.Ink("0b1820"),.5f);
+            frame.FillRect(x,y,1,1,Canvas.Bits(ink));
+            if(v<-half+3)frame.Tint(x,y,dim,Canvas.Weight(.5f));
         }
         if(lid>4)frame.Glow(ex,ey,90,30,Canvas.Ink("e8d890"),.12f*watch);
-        for(int y=View.Top;y<Arena.Top;y++)for(int x=44;x<436;x++){
-            if(!Hole(x,y))continue;
-            float n=MathF.Sin(x*.027f+clock*.35f+MathF.Sin(y*.12f+clock*.2f)*1.3f)+MathF.Sin(x*.011f-clock*.22f+y*.07f)*.9f;
-            int d=((x&1)*2+(y&1)*3)&3;
-            if(n+d*.16f>.75f)frame.Tint(x,y,Canvas.Ink("8fb8aa"),n>1.2f?.42f:.24f);
+        Vector<float> F(float v)=>new(v);
+        bool Close(Vector<float> a,float b)=>Vector.LessThanAny(Vector.Abs(a-F(b)),F(3e-6f));
+        Vector<uint> thick=new((uint)Canvas.Weight(.42f)),thin=new((uint)Canvas.Weight(.24f)),veil=new(wool);
+        uint[] to=frame.Pixels;
+        for(int y=View.Top;y<Arena.Top;y++){
+            float jag=courtJag[y-View.Top],sway=MathF.Sin(y*.12f+clock*.2f)*1.3f;
+            int row=(y-View.Top)*View.Width-View.Left;
+            for(int x=44;x<436;x+=Vector<float>.Count){
+                var u=F(x)+Wave.Steps;
+                var inside=Vector.GreaterThan(u,F(40+jag))&Vector.LessThan(u,F(440-jag))&Vector.LessThan(u,F(436));
+                if(inside==Vector<int>.Zero)continue;
+                Vector<float> one=u*.027f+F(clock*.35f)+F(sway),two=u*.011f-F(clock*.22f)+F(y*.07f);
+                // The pattern repeats every two pixels.
+                var grain=Vector.ConditionalSelect(Vector.Equals(Vector.ConvertToInt32(u)&Vector<int>.One,Vector<int>.Zero),F(((y&1)*3&3)*.16f),F((2+(y&1)*3&3)*.16f));
+                var n=Wave.Near(one)+Wave.Near(two)*.9f;
+                if(Close(n,1.2f)||Close(n+grain,.75f))n=Wave.Exact(one)+Wave.Exact(two)*.9f;
+                var seen=Vector.AsVectorUInt32(inside&Vector.GreaterThan(n+grain,F(.75f)));
+                if(seen==Vector<uint>.Zero)continue;
+                var under=new Vector<uint>(to,row+x);
+                Canvas.Mix(under,veil,Vector.ConditionalSelect(Vector.AsVectorUInt32(Vector.GreaterThan(n,F(1.2f))),thick,thin)&seen).CopyTo(to,row+x);
+            }
         }
         // A little of it comes in over the floor.
         for(int i=0;i<5;i++){float t=(clock*.03f+i*.21f)%1;Mist((int)(-40+t*560),Arena.Top+8+i*13%26,60,7);}
-        void Mist(int x,int y,int w,int h){for(int j=-h;j<=h;j++)for(int k=-w;k<=w;k++)if(k*k/(float)(w*w)+j*j/(float)(h*h)<1-.3f*MathF.Sin(k*.1f+clock) && (k+j&1)==0 && x+k>Arena.Left && x+k<Arena.Right && y+j>=Arena.Top)frame.Tint(x+k,y+j,Canvas.Ink("a2c6b4"),.13f);}
+        void Mist(int x,int y,int w,int h)
+        {
+            int weight=Canvas.Weight(.13f);
+            for(int k=-w;k<=w;k++){
+                if(x+k<=Arena.Left || x+k>=Arena.Right)continue;
+                float edge=1-.3f*MathF.Sin(k*.1f+clock);
+                for(int j=-h;j<=h;j++)if(k*k/(float)(w*w)+j*j/(float)(h*h)<edge && (k+j&1)==0 && y+j>=Arena.Top)frame.Tint(x+k,y+j,floor,weight);
+            }
+        }
     }
+    // How far the broken wall reaches in on each row.
+    static float[] courtJag;
 }

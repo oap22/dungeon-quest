@@ -1,5 +1,7 @@
 using Godot;
 using System;
+using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 using V=System.Numerics.Vector2;
 
 static partial class Bestiary
@@ -122,14 +124,14 @@ public partial class Room
         var random=new Random(312);
         bool Gap(int x,int y){float jag=MathF.Sin(y*.27f+2)*5+MathF.Sin(y*.7f)*3+(y+45)/8*5%8;return x>36+jag && x<446-jag && y<T;}
         string[] sky={"0c1230","141e44","1e2f5c","2e4a78","466c94","6c98b4","a0c8d4"};
-        for(int y=View.Top;y<T;y++)for(int x=28;x<456;x++){
+        Parallel.For(View.Top,T,[MethodImpl(MethodImplOptions.AggressiveOptimization)] (y)=>{for(int x=28;x<456;x++){
             if(!Gap(x,y))continue;
             float h=(y+45)/56f,veil=MathF.Sin(x*.017f+MathF.Sin(y*.09f)*1.2f+1),light=h*h*4.4f+.3f+(((x&1)*2+(y&1)*3)&3)*.25f-.37f;
             b.Box(x,y,1,1,sky[Math.Clamp((int)light,0,6)]);
             // The lights that people call dragons.
             float ray=(1-MathF.Abs(h-.28f-veil*.12f)*5.5f)*(.55f+.45f*MathF.Sin(x*.5f+veil*4));
             if(ray+(((x&1)*2+(y&1)*3)&3)*.2f>.75f)b.Box(x,y,1,1,ray>.8f?"8cf0d0":ray>.5f?"4cb8b0":"3a7ea0");
-        }
+        }});
         for(int i=0;i<90;i++){int x=random.Next(40,440),y=random.Next(View.Top,-14);if(Gap(x,y))b.Box(x,y,1,1,i%5==0?"ffffff":"8ca4d0");}
         for(int layer=0;layer<3;layer++)for(int x=30;x<452;x++){
             float top=-10+layer*7-MathF.Abs(MathF.Sin(x*(.021f+layer*.009f)+layer*2.1f))*(19-layer*5)-MathF.Abs(MathF.Sin(x*.083f+layer))*(5-layer);
@@ -144,7 +146,7 @@ public partial class Room
         }
         // Snow with the wind's marks in it. The paving shows where he has walked for a hundred years.
         string[] snow={"3c5480","5474a0","7494ba","94b4d0","b4d0e2","d2e8f0","f0fafc"};string[] pave={"16203a","243452","344a6a","466284","5c7c9c"};
-        for(int y=T;y<Arena.Bottom;y++)for(int x=L;x<R;x++){
+        Parallel.For(T,Arena.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)] (y)=>{for(int x=L;x<R;x++){
             float n=MathF.Sin(x*.029f+MathF.Sin(y*.043f)*2.2f)+MathF.Sin(y*.051f+MathF.Sin(x*.021f+1)*1.9f)*.8f,sweep=MathF.Sin((x*.5f+y*1.4f)*.11f+MathF.Sin(x*.03f)*1.6f);
             int dither=((x&1)*2+(y&1)*3)&3;
             float ring=MathF.Sqrt((x-240)*(x-240)/9200f+(y-142)*(y-142)/3300f),bare=1-MathF.Abs(ring-.98f)*3.4f+n*.4f+MathF.Sin(x*.17f+y*.21f)*.1f-.6f;
@@ -156,7 +158,7 @@ public partial class Room
             float light=3.3f+n*.42f+sweep*.65f-Math.Max(0,(ring-1.7f)*.5f)+dither*.25f-.37f;
             if(bare>.42f)light-=1.2f;if(y<T+3)light-=1.4f;
             b.Box(x,y,1,1,(x*17+y*31)%613==0?"ffffff":snow[Math.Clamp((int)light,0,6)]);
-        }
+        }});
         // His company. They did not thaw, and nobody will come for them.
         void Block(int x,int y,float w,float h,float lean,int who)=>b.Set(x,y,(int)(w*2+44),(int)h+30,c=>{
             Bestiary.Berg(c,w,h,lean);
@@ -232,10 +234,12 @@ public partial class Room
                 float melt=state==CommanderEirik.Do.Ice?0:p;
                 var block=Sculpt("eirik-ice",130,150,136,1,c=>{Bestiary.Berg(c,46,118,8);}).Body;
                 // The ice is clear enough to see him, and it goes from the top.
-                for(int j=(int)(melt*150);j<150;j++)for(int i=0;i<130;i++){
-                    var ink=block.GetPixel(i,j);if(ink.A<=0)continue;
-                    bool rim=i==0||j==0||i==129||block.GetPixel(i-1,j).A<=0||block.GetPixel(Math.Min(129,i+1),j).A<=0||j<=(int)(melt*150)+1;
-                    frame.Tint(x-65+i,y-134+j,ink,rim?.95f:.44f);
+                var ice=Canvas.Read(block).Pixels;
+                int strong=Canvas.Weight(.95f),clear=Canvas.Weight(.44f),top=(int)(melt*150);
+                for(int j=top;j<150;j++)for(int i=0;i<130;i++){
+                    uint ink=ice[j*130+i];if(ink>>24==0)continue;
+                    bool rim=i==0||j==0||i==129||ice[j*130+i-1]>>24==0||ice[j*130+i+1]>>24==0||j<=top+1;
+                    frame.Tint(x-65+i,y-134+j,Canvas.Trip(ink),rim?strong:clear);
                 }
                 if(melt>0){frame.Glow(x,y-50,90,70,Canvas.Ink("ffb04c"),.35f*(1-melt));for(int i=0;i<26;i++){float t=(clock*1.5f+i*.17f)%1;Box(x-44+i*37%88,(int)(y-110+melt*100+t*40),1,3,i%3==0?"ffffff":"8cd8ee");}}
             }
@@ -281,7 +285,9 @@ public partial class Room
         }
         void Snowfall()
         {
-            for(int i=0;i<70;i++){float t=(clock*(.10f+i%5*.02f)+i*.137f)%1;int sx=(int)(View.Left+(i*83+t*170+MathF.Sin(clock+i)*8)%View.Width),sy=(int)(View.Top+t*(View.Height-20));nearer.Add(()=>Box(sx,sy,i%7==0?2:1,i%7==0?2:1,i%3==0?"ffffff":"c0dcea"));}
+            // Every flake has always had this size and this blue.
+            uint snow=Canvas.Bits("c0dcea");
+            nearer.Add(()=>{for(int i=0;i<70;i++){float t=(clock*(.10f+i%5*.02f)+i*.137f)%1;int sx=(int)(View.Left+(i*83+t*170+MathF.Sin(clock+i)*8)%View.Width),sy=(int)(View.Top+t*(View.Height-20));frame.FillRect(sx,sy,2,2,snow);}});
         }
     }
 }

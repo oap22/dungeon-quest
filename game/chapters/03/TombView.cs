@@ -147,10 +147,11 @@ public partial class Room
         V At(float a,float r)=>one.From+new V(MathF.Cos(a),MathF.Sin(a))*r;
         if(!one.Down){
             float inner=one.Size-TombTrial.Band,outer=one.Size+TombTrial.Band,k=one.Progress;
+            uint dark=Canvas.Bits("2a0c10");int weight=Canvas.Weight(.20f+.22f*k);
             for(int y=TombDoors.WallFoot+1;y<=Arena.Bottom;y++)for(int x=Arena.Left;x<=Arena.Right;x++){
                 float d=V.Distance(new(x,y),one.From);
                 if(d<inner || d>outer)continue;
-                if(((x&1)*2+(y&1)*3&3)*.25f<.55f)frame.Tint(x,y,Canvas.Ink("2a0c10"),.20f+.22f*k);
+                if(((x&1)*2+(y&1)*3&3)*.25f<.55f)frame.Tint(x,y,dark,weight);
             }
             foreach(float r in new[]{inner,outer})for(float a=0;a<MathF.PI;a+=.9f/r){
                 if((int)(a*r)%14>9 && !Late(k))continue;
@@ -174,8 +175,9 @@ public partial class Room
     void CutWarning(TombTrial.Mark one)
     {
         var way=V.Normalize(one.To-one.From);var side=new V(-way.Y,way.X);
+        uint gold=Canvas.Bits("ffc860");int weight=Canvas.Weight(.14f+.26f*one.Progress);
         for(int y=TombDoors.WallFoot+1;y<=Arena.Bottom;y++)for(int x=Arena.Left;x<=Arena.Right;x++)
-            if(((x&1)*2+(y&1)*3&3)*.25f<.55f && TombTrial.Sliced(one,new(x,y)))frame.Tint(x,y,Canvas.Ink("ffc860"),.14f+.26f*one.Progress);
+            if(((x&1)*2+(y&1)*3&3)*.25f<.55f && TombTrial.Sliced(one,new(x,y)))frame.Tint(x,y,gold,weight);
         for(float d=0;d<TombTrial.CutLong;d++)foreach(int k in new[]{-1,1}){
             if((int)d%14>9 && !Late(one.Progress))continue;
             var p=one.From+way*d+side*TombTrial.Wide(d)*k;

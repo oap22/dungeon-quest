@@ -1,4 +1,6 @@
 using System;
+using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 
 // Ylvara's Aerie: a lake at the top of the mountain, frozen so clear that it holds everything above it.
 internal sealed partial class RiverPaint
@@ -7,11 +9,15 @@ internal sealed partial class RiverPaint
     {
         const int shore=LakeIce.Shore,snow=0xc4d8e8;
         // Storm light over far mountains.
-        for(int y=View.Top;y<shore;y++)for(int x=View.Left;x<View.Right;x++){
-            float n=Noise(x+300,y*3+200,53)*.6f+Noise(x+20,y*3,21)*.4f,grain=((x&1)*2+(y&1)*3&3)*.08f;
+        var clouds=new[]{0x26364a,0x334760,0x455c76,0x5e7890,0x8199ac};
+        Parallel.For(View.Top,shore,[MethodImpl(MethodImplOptions.AggressiveOptimization)] (y)=>{
+            Span<float> wide=stackalloc float[View.Width],small=stackalloc float[View.Width];
+            Noise(wide,View.Left+300,y*3+200,53);Noise(small,View.Left+20,y*3,21);
+            for(int x=View.Left;x<View.Right;x++){
+            float n=wide[x-View.Left]*.6f+small[x-View.Left]*.4f,grain=((x&1)*2+(y&1)*3&3)*.08f;
             int k=(int)Math.Clamp((n+grain+.55f)*3.2f+(y+45)*.012f,0,4);
-            Rect(x,y,1,1,new[]{0x26364a,0x334760,0x455c76,0x5e7890,0x8199ac}[k]);
-        }
+            Dot(x,y,clouds[k]);
+        }});
         for(int row=0;row<3;row++){
             // Each ridge is a line of sharp peaks. Snow lies on the side away from the wind.
             int c=new[]{0x4a6078,0x384e66,0x24384e}[row],foot=shore;
@@ -33,15 +39,19 @@ internal sealed partial class RiverPaint
             }
         }
         // The ice is black where it is deep. Old snow and air bubbles are caught in it.
-        for(int y=shore;y<View.Bottom;y++)for(int x=View.Left;x<View.Right;x++){
+        var depths=new[]{0x071222,0x0a1a30,0x0f2440,0x163252,0x204566,0x2f5c7c};
+        Parallel.For(shore,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)] (y)=>{
+            Span<float> wide=stackalloc float[View.Width],mid=stackalloc float[View.Width],small=stackalloc float[View.Width];
+            Noise(wide,View.Left,y*2,59);Noise(mid,View.Left+90,y*2+40,23);Noise(small,View.Left+7,y*3,9);
+            for(int x=View.Left;x<View.Right;x++){
             float far=(y-shore)/(float)(View.Bottom-shore);
-            float n=Noise(x,y*2,59)*.55f+Noise(x+90,y*2+40,23)*.30f+Noise(x+7,y*3,9)*.15f,grain=((x&1)*2+(y&1)*3&3)*.06f;
+            float n=wide[x-View.Left]*.55f+mid[x-View.Left]*.30f+small[x-View.Left]*.15f,grain=((x&1)*2+(y&1)*3&3)*.06f;
             int k=(int)Math.Clamp((n+grain+.62f)*3.1f+(1-far)*1.1f,0,5);
-            int c=new[]{0x071222,0x0a1a30,0x0f2440,0x163252,0x204566,0x2f5c7c}[k];
+            int c=depths[k];
             // The sky lies on it near the far shore.
             if(y<shore+26)c=Shade(c,(shore+26-y)*2);
-            Rect(x,y,1,1,c);
-        }
+            Dot(x,y,c);
+        }});
         Rect(View.Left,shore-1,View.Width,1,0xdff2fc);Rect(View.Left,shore,View.Width,1,0x9cc4dc);
         // White lines, where the lake has moved in the night.
         for(int i=0;i<26;i++){
@@ -57,18 +67,26 @@ internal sealed partial class RiverPaint
         }
         for(int i=0;i<260;i++){int x=L+Next(R-L),y=shore+6+Next(B-shore);if(Next(3)==0){Rect(x,y,2,1,0x5f8cab);Rect(x,y+2,1,1,0x35607e);Rect(x+1,y+4,1,1,0x284c68);}else Rect(x,y,1,1,0x46718e);}
         // Snow has closed in on three sides. The middle has been swept clean.
-        for(int y=shore;y<View.Bottom;y++)for(int x=View.Left;x<View.Right;x++){
-            float side=Math.Min(x-L,R-x),end=B-2-y,n=Noise(x,y*2,37)*16+Noise(x+50,y*2+90,13)*6;
+        Parallel.For(shore,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)] (y)=>{
+            const int size=View.Width;
+            Span<float> all=stackalloc float[size*6];
+            Noise(all[..size],View.Left,y*2,37);Noise(all.Slice(size,size),View.Left+50,y*2+90,13);
+            Noise(all.Slice(2*size,size),View.Left,y*2,27);Noise(all.Slice(3*size,size),View.Left+33,y*2,11);
+            Noise(all.Slice(4*size,size),View.Left-4,(y-3)*2,27);Noise(all.Slice(5*size,size),View.Left+29,(y-3)*2,11);
+            float way=Noise(3,y,19);
+            for(int x=View.Left;x<View.Right;x++){
+            int i=x-View.Left;
+            float side=Math.Min(x-L,R-x),end=B-2-y,n=all[i]*16+all[i+size]*6;
             float cover=MathF.Max(17-side,MathF.Max(13-end,(shore+7-y)*1.6f))+n*.8f;
             if(cover<=0)continue;
             if(cover<7 && ((x&1)*2+(y&1)*3&3)*1.9f>cover)continue;
-            float h=Noise(x,y*2,27)*.75f+Noise(x+33,y*2,11)*.25f,up=Noise(x-4,(y-3)*2,27)*.75f+Noise(x+29,(y-3)*2,11)*.25f;
+            float h=all[i+2*size]*.75f+all[i+3*size]*.25f,up=all[i+4*size]*.75f+all[i+5*size]*.25f;
             int tone=h-up>.16f?9:h-up<-.16f?-13:0;
             if(cover<10)tone-=20;
             // Many people have come in from the south, and few of them went back.
-            if(Math.Abs(x-240-5*Noise(3,y,19))<19 && y>B-26)tone-=(x*5+y*3)%7<2?34:15;
-            Rect(x,y,1,1,Shade(snow,tone-16));
-        }
+            if(Math.Abs(x-240-5*way)<19 && y>B-26)tone-=(x*5+y*3)%7<2?34:15;
+            Dot(x,y,Shade(snow,tone-16));
+        }});
         foreach(var p in LakeIce.Stones)FrozenStone((int)p.X,(int)p.Y);
         // The first of the old towers has sunk. Only its top is out of the snow.
         foreach(int d in new[]{-1,1})for(int i=0;i<2;i++){

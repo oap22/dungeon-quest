@@ -6,15 +6,12 @@ internal sealed partial class ThirdLandscape
     // Paint a prop around (0,0), then lay its shadow on the ground before the prop itself.
     void Put(int x,int y,int half,int tall,Action paint,int foot=0,bool afloat=false)=>props.Add((y,()=>{
         var world=canvas;
-        var part=canvas=new Canvas(2*half+1,tall+9,half,tall);
+        var part=canvas=Clean(half,tall);
         paint();
         canvas=world;
-        var image=part.Image;
-        var all=new Rect2I(0,0,part.Width,part.Height);
-        var at=new Vector2I(x-half,y-tall);
         if(foot>0)canvas.Contact(x+1,y,foot,Math.Max(2,foot/3),afloat?.3f:.46f);
-        if(!afloat)canvas.Cast(image,all,at,tall+1,.36f,.46f);
-        canvas.BlendRect(image,all,at);
+        if(!afloat)canvas.Cast(part,part.OffsetX-half,part.OffsetY-tall,2*half+1,x-half,y-tall,tall+1,.36f,.46f);
+        canvas.BlendRect(part,new(-half,-tall,2*half+1,tall+9),new(x-half,y-tall));
     }));
     // Keep tall shapes off the road, the terrace fronts and the house plots.
     bool Free(int x,int y,int half,int tall)

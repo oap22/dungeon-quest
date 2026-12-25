@@ -1,5 +1,7 @@
 using Godot;
 using System;
+using System.Runtime.CompilerServices;
+using System.Numerics;
 
 internal sealed partial class ThirdLandscape
 {
@@ -14,40 +16,62 @@ internal sealed partial class ThirdLandscape
         if(land.Settlement)foreach(int x in new[]{194,541})Terrace(x);
     }
     // Loose ground: packed sand, trodden snow or lake ice with a drifted bank.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Track(bool[] path)
     {
-        var night=Canvas.Ink(Night);
+        uint night=Canvas.Bits(Night);
         string[] hues=(sand?"b36d45 c37d4c cd8852 d6945a e3a768":ice?"4f7f9f 5b8dab 679ab6 77a9c1 9bc8d6":
             "7f9bb7 92adc4 a0bacd adc7d5 c6dde4").Split(' ');
-        var ink=Array.ConvertAll(hues,Canvas.Ink);
+        var ink=Array.ConvertAll(hues,Canvas.Bits);
         float reach=ice?22:15;
-        for(int i=0;i<edge.Length;i++)path[i]=edge[i]<2+mid[i]*reach+fine[i]*5;
         var fold=Field(39,15);
-        for(int y=0,i=0;y<H;y++)for(int x=0;x<W;x++,i++){
-            if(!path[i])continue;
-            int k=Math.Min(y+3,H-1)*W+Math.Min(x+4,W-1);
-            float tone=1.6f+(fold[k]-fold[i])*2.6f+(broad[i]-.5f)*1.3f;
-            tone-=Math.Clamp((edge[i]+fine[i]*8-4)/15,0,.75f);
-            canvas.SetPixel(x,y,ink[Math.Clamp((int)(tone+.5f),0,3)]);
+        int size=Vector<float>.Count;
+        var tones=new int[W];
+        var to=canvas.Pixels;
+        for(int y=0;y<H;y++){
+            int row=y*W,ahead=Math.Min(y+3,H-1)*W+4;
+            for(int x=0;x<W;x+=size){
+                int at=Math.Min(x,W-size);
+                Vector<float> d=new(edge,row+at),f=new(fold,row+at),small=new(fine,row+at);
+                var on=Vector.LessThan(d,F(2)+new Vector<float>(mid,row+at)*reach+small*5);
+                if(on==Vector<int>.Zero){new Vector<int>(-1).CopyTo(tones,at);continue;}
+                Vector<float> next;
+                if(at+4+size<=W)next=new(fold,ahead+at);
+                else{
+                    Span<float> last=stackalloc float[size];
+                    for(int n=0;n<size;n++)last[n]=fold[ahead-4+Math.Min(at+n+4,W-1)];
+                    next=new(last);
+                }
+                var tone=F(1.6f)+(next-f)*2.6f+(new Vector<float>(broad,row+at)-F(.5f))*1.3f;
+                tone-=Vector.Min(Vector.Max((d+small*8-F(4))/F(15),F(0)),F(.75f));
+                var pick=Vector.Min(Vector.Max(Vector.ConvertToInt32(tone+F(.5f)),Vector<int>.Zero),new Vector<int>(3));
+                Vector.ConditionalSelect(on,pick,new Vector<int>(-1)).CopyTo(tones,at);
+            }
+            for(int x=0;x<W;x++)if(tones[x]>=0){path[row+x]=true;to[row+x]=ink[tones[x]];}
         }
         // The bank stands a little higher than the road.
-        string crest=sand?"dd9a5d":"cfe3ea",face=sand?"8a4639":"587795";
-        for(int x=0;x<W;x++)for(int y=1;y<H;y++){
+        uint crest=Hue(sand?"dd9a5d":"cfe3ea"),face=Hue(sand?"8a4639":"587795");
+        var deep=new int[4];
+        for(int j=0;j<4;j++)deep[j]=Canvas.Weight(.28f-j*.05f);
+        int above=Canvas.Weight(.2f);
+        for(int y=1;y<H;y++)for(int x=0;x<W;x++){
             int i=y*W+x;
             if(path[i]==path[i-W])continue;
             if(path[i]){
                 int h=3+(int)(fine[i]*3);
-                B(x,y-2,1,2,crest);B(x,y,1,h,face);
-                for(int j=0;j<4;j++)canvas.Tint(x,y+h+j,night,.28f-j*.05f);
+                canvas.FillRect(x,y-2,1,2,crest);canvas.FillRect(x,y,1,h,face);
+                for(int j=0;j<4;j++)canvas.Tint(x,y+h+j,night,deep[j]);
             }else{
-                B(x,y,1,2+(int)(fine[i]*3),crest);
-                canvas.Tint(x,y-1,night,.2f);
+                canvas.FillRect(x,y,1,2+(int)(fine[i]*3),crest);
+                canvas.Tint(x,y-1,night,above);
             }
         }
+        for(int j=0;j<4;j++)deep[j]=Canvas.Weight(.32f-j*.06f);
         for(int y=0;y<H;y++)for(int x=1;x<W;x++){
             int i=y*W+x;
-            if(path[i] && !path[i-1])for(int j=0;j<4;j++)canvas.Tint(x+j,y,night,.32f-j*.06f);
-            else if(!path[i] && path[i-1])B(x,y,2,1,crest);
+            if(path[i]==path[i-1])continue;
+            if(path[i])for(int j=0;j<4;j++)canvas.Tint(x+j,y,night,deep[j]);
+            else canvas.FillRect(x,y,2,1,crest);
         }
         if(ice){
             Ice=path;
@@ -86,6 +110,7 @@ internal sealed partial class ThirdLandscape
         }
     }
     // Whole stones end the paving, so sand, snow, grass or sea closes in between them.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Slabs(bool[] path)
     {
         string[] hues=(sea?"2b3b4d 485e6b 506772 566d78 5f7780 7b9594":sand?"9a5a42 bf7f50 c58755 cb8f5b d39a64 ebb878":
@@ -103,7 +128,7 @@ internal sealed partial class ThirdLandscape
         foreach(var s in stones)for(int y=Math.Max(0,s.Position.Y);y<Math.Min(H,s.End.Y);y++)
             for(int x=Math.Max(0,s.Position.X);x<Math.Min(W,s.End.X);x++)path[y*W+x]=true;
         if(sea)Lift(path,17,false);
-        var bare=canvas.Duplicate();
+        var bare=(uint[])canvas.Pixels.Clone();
         foreach(var s in stones){
             int x=s.Position.X,y=s.Position.Y,w=s.Size.X;
             int i=Math.Clamp(y+row/2,0,H-1)*W+Math.Clamp(x+w/2,0,W-1);
@@ -121,19 +146,23 @@ internal sealed partial class ThirdLandscape
         }
         if(sea){Weather(path);return;}
         // The open ground creeps over the outer stones.
-        string low=sand?"a35c40":cross?"3b5a48":"a9c4d3";
+        uint low=Hue(sand?"a35c40":cross?"3b5a48":"a9c4d3"),joint=Hue(hues[0]);
+        var to=canvas.Pixels;
         for(int y=0,i=0;y<H;y++)for(int x=0;x<W;x++,i++){
             if(!path[i] || Apron(x,y))continue;
             float v=edge[i]*.052f+mid[i]*.72f+broad[i]*.35f+fine[i]*.16f;
             if(v<1)continue;
-            if(v<1.06f)B(x,y,1,1,low);
-            else{canvas.SetPixel(x,y,bare.GetPixel(x,y));path[i]=false;}
+            if(v<1.06f)to[i]=low;
+            else{to[i]=Canvas.Trip(bare[i]);path[i]=false;}
         }
-        var night=Canvas.Ink(Night);
+        uint night=Canvas.Bits(Night);
+        var deep=new[]{Canvas.Weight(.3f),Canvas.Weight(.3f-1*.07f),Canvas.Weight(.3f-2*.07f)};
+        int soft=Canvas.Weight(.2f);
         for(int y=1;y<H;y++)for(int x=1;x<W;x++){
             int i=y*W+x;
-            if(!path[i] && path[i-W]){B(x,y,1,2,hues[0]);canvas.Tint(x,y+2,night,.3f);canvas.Tint(x,y+3,night,.2f);}
-            else if(!path[i] && path[i-1])for(int j=0;j<3;j++)canvas.Tint(x+j,y,night,.3f-j*.07f);
+            if(path[i])continue;
+            if(path[i-W]){canvas.FillRect(x,y,1,2,joint);canvas.Tint(x,y+2,night,deep[0]);canvas.Tint(x,y+3,night,soft);}
+            else if(path[i-1])for(int j=0;j<3;j++)canvas.Tint(x+j,y,night,deep[j]);
         }
         if(cross)for(int n=0;n<900;n++){
             int x=rng.Next(W),y=rng.Next(H);
@@ -145,31 +174,41 @@ internal sealed partial class ThirdLandscape
     }
     bool Apron(int x,int y)=>land.Settlement && y is >148 and <216 && (x is >186 and <368 || x is >454 and <640);
     // Stand paving or decking above the water with a shadowed front.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Lift(bool[] path,int tall,bool open)
     {
-        var night=Canvas.Ink(Night);
-        for(int y=0,i=0;y<H;y++)for(int x=0;x<W;x++,i++){
-            if(path[i])continue;
-            for(int k=2;k<=18;k+=2)if(x>=k && y>=k/2 && path[(y-k/2)*W+x-k]){canvas.Tint(x,y,night,k>14?.2f:.42f);break;}
+        uint night=Canvas.Bits(Night);
+        var plane=new byte[Wide*H];
+        for(int y=0;y<H;y++)Bytes(path).Slice(y*W,W).CopyTo(plane.AsSpan(y*Wide+Side));
+        var marks=new byte[W];
+        var to=canvas.Pixels;
+        int soft=Canvas.Weight(.2f),deep=Canvas.Weight(.42f);
+        for(int y=0;y<H;y++){
+            Shade(plane,y,18,0,false,marks);
+            for(int x=Next(marks,0);x<W;x=Next(marks,x+1))to[y*W+x]=Canvas.Mix(to[y*W+x],night,marks[x]>14?soft:deep);
         }
-        for(int x=0;x<W;x++)for(int y=0;y<H-1;y++){
-            if(!path[y*W+x] || path[(y+1)*W+x])continue;
+        var fade=new int[tall+1];
+        for(int j=1;j<=tall;j++)fade[j]=Canvas.Weight(.72f-j*.018f);
+        uint gap=Hue("1b2b3c"),lip=Hue("668089"),wet=Hue("2c4f55"),lit=Hue("54707b"),stone=Hue("405866"),foam=Hue(open?"3f8a8d":"8fcabf"),line=Hue("3f8a8d");
+        for(int y=0;y<H-1;y++)for(int x=Front(plane,y,0,marks);x<W;x=Next(marks,x+1)){
+            int shift=(int)(broad[y*W+x]*30);
             for(int j=1;j<=tall && y+j<H;j++){
-                if(open){canvas.Tint(x,y+j,night,.72f-j*.018f);continue;}
-                int course=(j-1)/6,joint=(x+course*11+(int)(broad[y*W+x]*30))%19;
-                string hue=(j-1)%6==5 || joint==0?"1b2b3c":(j-1)%6==0?"668089":j>tall-5?"2c4f55":joint<3?"54707b":"405866";
-                B(x,y+j,1,1,hue);
+                int at=(y+j)*W+x;
+                if(open){to[at]=Canvas.Mix(to[at],night,fade[j]);continue;}
+                int course=(j-1)/6,joint=(x+course*11+shift)%19;
+                to[at]=(j-1)%6==5 || joint==0?gap:(j-1)%6==0?lip:j>tall-5?wet:joint<3?lit:stone;
             }
             int foot=y+tall+(int)(fine[y*W+x]*3);
-            B(x,foot,1,1,open?"3f8a8d":"8fcabf");
-            if(x%9<5)B(x,foot+3,1,1,"3f8a8d");
+            canvas.FillRect(x,foot,1,1,foam);
+            if(x%9<5)canvas.FillRect(x,foot+3,1,1,line);
         }
+        uint crest=Hue("6fb3ae"),slack=Hue("2f7079"),high=Hue("4d9698");
         // Low swell breaks on the other sides too.
         for(int y=1;y<H;y++)for(int x=1;x<W-1;x++){
             int i=y*W+x;
             if(path[i])continue;
-            if(path[i+1] || path[i-1])B(x+(path[i+1]?-1:0),y,2,1,(y+x)%5<3?"6fb3ae":"2f7079");
-            else if(y<H-1 && path[i+W])B(x,y-1,1,2,x%11<7?"4d9698":"2f7079");
+            if(path[i+1] || path[i-1])canvas.FillRect(x+(path[i+1]?-1:0),y,2,1,(y+x)%5<3?crest:slack);
+            else if(y<H-1 && path[i+W])canvas.FillRect(x,y-1,1,2,x%11<7?high:slack);
         }
     }
     void Weather(bool[] path)
@@ -187,22 +226,30 @@ internal sealed partial class ThirdLandscape
             E(x,y,w,w/4+1,"3b5768");E(x-1,y,w-3,w/4,"456a7a");B(x-w/2,y-1,w/2,1,"86aeb1");
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Deck(bool[] path)
     {
         // Plank ends stop at slightly different lengths.
         var end=new int[H/10+1];
         for(int j=0;j<end.Length;j++)end[j]=rng.Next(3,10);
-        for(int y=0,i=0;y<H;y++)for(int x=0;x<W;x++,i++)
-            path[i]=Apron(x,y) || !(dry && area=="quarter" && Visit.InStreet(new(x,y))) && edge[i]<=end[y/10] && Edge(x,y/10*10+5)<=end[y/10];
+        bool street=dry && area=="quarter";
+        for(int y=0,i=0;y<H;y++){
+            int most=end[y/10],middle=Math.Min(y/10*10+5,H-1)*W;
+            for(int x=0;x<W;x++,i++)path[i]=edge[i]<=most && edge[middle+x]<=most && !(street && Visit.InStreet(new(x,y))) || Apron(x,y);
+        }
         Lift(path,17,true);
         if(dry && area=="quarter"){Street();decking=(bool[])path.Clone();}
+        var to=canvas.Pixels;
         for(int y=0;y<H;y+=10)for(int x=-rng.Next(60);x<W;){
             int w=rng.Next(51,97);
             int i=Math.Clamp(y+5,0,H-1)*W+Math.Clamp(x+w/2,0,W-1);
             int tone=Math.Clamp((int)(broad[i]*2.2f+rng.NextSingle()*1.4f),0,2);
             string body=tone==0?"6a453f":tone==1?"734c43":"7d5548",lit=tone==2?"a37758":"936851",dark="583a3a";
-            for(int v=0;v<10 && y+v<H;v++)for(int u=Math.Max(0,x);u<Math.Min(W,x+w);u++)if(path[(y+v)*W+u])
-                B(u,y+v,1,1,v==9 || u==x+w-1?"38282f":v==0?lit:v==8?dark:body);
+            for(int v=0;v<10 && y+v<H;v++){
+                uint seam=Hue("38282f"),hue=v==9?seam:Hue(v==0?lit:v==8?dark:body);
+                int row=(y+v)*W;
+                for(int u=Math.Max(0,x),stop=Math.Min(W,x+w);u<stop;u++)if(path[row+u])to[row+u]=u==x+w-1?seam:hue;
+            }
             void Mark(int u,int v,int length,string hue){
                 if(u>=0 && v<H && u+length<W && path[v*W+u] && path[v*W+u+length])B(u,v,length,1,hue);
             }
@@ -210,7 +257,7 @@ internal sealed partial class ThirdLandscape
             Mark(x+2,y+3,2,"35252d");Mark(x+w-5,y+3,2,"35252d");Mark(x+2,y+2,1,"b08a6a");
             x+=w;
         }
-        for(int x=6;x<W;x++)for(int y=0;y<H-1;y++){
+        for(int y=0;y<H-1;y++)for(int x=6;x<W;x++){
             if(!path[y*W+x] || path[(y+1)*W+x])continue;
             // The front beam and its pilings.
             B(x,y+1,1,1,"b98360");B(x,y+2,1,3,"6b433c");B(x,y+5,1,1,"2b1f2b");
