@@ -51,8 +51,11 @@ static class CaelanChecks
     /// <summary>A strip that is aimed at the feet reaches someone who stands with their back to a wall.</summary>
     static void Walls()
     {
-        foreach(var at in new Vector2[]{new(240,278),new(200,278),new(-16,170),new(496,170),new(240,40)}){
+        // From the west the way to the south wall passes close by the corner of a table, so those two places get many fights.
+        for(int n=0;n<35;n++){
+            var at=new Vector2[]{new(240,278),new(200,278),new(-16,170),new(496,170),new(240,40)}[n<5?n:n%2];
             var v=Door("sword",true);
+            v.Progress.Deaths=n/5;v.EnterHall();
             var t=(DinnerTrial)v.Challenge;
             t.Skip(2);
             int aimed=0;
