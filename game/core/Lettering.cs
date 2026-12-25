@@ -90,7 +90,7 @@ public partial class Room
         ['@']=" ##### /##   ##/## ####/## # ##/## ####/##/ #####",
         ['~']="///### ##/## ###"
     };
-    static readonly (string Key,string Ink)[] inks={("type","fff1cc"),("gold","ffc671"),("dark","352333"),("faint","94693f")};
+    static readonly (string Key,string Ink)[] inks={("type","fff1cc"),("gold","ffc671"),("dark","352333"),("faint","94693f"),("paper","dcb676")};
 
     void MeasureFont()
     {

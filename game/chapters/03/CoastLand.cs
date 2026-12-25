@@ -19,13 +19,13 @@ internal sealed partial class ThirdLandscape
         // The last water stands in shallow pools and shows the sky.
         for(int n=0;n<44;n++){
             int x=rng.Next(W),y=rng.Next(H),w=rng.Next(9,34);
-            if(Edge(x-w,y)<8 || Edge(x+w,y)<8 || Level(x,y)>0 || Level(x-w,y-Drop)>0 || Level(x+w,y-Drop)>0)continue;
+            if(Edge(x-w,y)<8 || Edge(x+w,y)<8 || Firm(x,y)>0 || Firm(x-w,y-Drop)>0 || Firm(x+w,y-Drop)>0)continue;
             E(x,y,w,Math.Max(2,w/5),"33363e");E(x+1,y+1,w-2,Math.Max(1,w/5-1),"44586a");
             B(x-w/2,y-1,w*2/3,1,"8aa3b0");B(x+w/4,y+1,w/3,1,"6d8797");
         }
         for(int n=0;n<250;n++){
             int x=rng.Next(4,W-8),y=rng.Next(4,H-4);
-            if(Edge(x,y)<5 || Level(x,y)>0)continue;
+            if(Edge(x,y)<5 || Firm(x,y)>0)continue;
             if(n%5==0){B(x,y,3,2,"e2cfae");B(x+1,y-1,1,1,"fff0d2");B(x,y+2,4,1,"2f3037");}
             else if(n%5==1){
                 // Kelp lies the way the water left, to the deep.
@@ -37,7 +37,7 @@ internal sealed partial class ThirdLandscape
             int left=area=="saltroad"?2:6;
             for(int n=0;n<200 && left>0;n++){
                 int x=rng.Next(30,W-30),y=rng.Next(20,H-12);
-                if(Edge(x,y)<34 || Plot(x,y) || Level(x,y)>0 || Level(x,y-Drop)>0 || Level(x,y-Drop-14)>0)continue;
+                if(Edge(x,y)<34 || Plot(x,y) || Firm(x,y)>0 || Firm(x,y-Drop)>0 || Firm(x,y-Drop-14)>0)continue;
                 Skylight(x,y);left--;
             }
         }
@@ -156,10 +156,28 @@ internal sealed partial class ThirdHall
     void Pews()
     {
         if(room.Name is not ("Pilgrim's Hall" or "Beneath the Altar" or "Tide Gate"))return;
+        int n=0;
         foreach(int x in new[]{36,86,136,300,350,400}){
-            Dark(x-2,Top+15,46,4,.4f);
-            Box(x,Top+2,42,14,"1c1420");Box(x+1,Top+3,40,5,"6d4a42");Box(x+1,Top+3,40,1,"a87860");Box(x+1,Top+9,40,6,"573a38");Box(x+1,Top+9,40,1,"85594a");
-            foreach(int a in new[]{x+3,x+35}){Box(a,Top-5,4,9,"1c1420");Box(a+1,Top-4,2,8,"85594a");Box(a,Top+11,4,3,"9fa7a0");}
+            uint seed=ThirdLandscape.Mixed(x,(int)mark,51);
+            int y=Top+2;
+            Dark(x+1,y+13,45,4,.46f);Dark(x+43,y+1,5,13,.34f);
+            // The back lies flat behind it. Then the underside of the seat, in two boards, with its thickness in front.
+            Box(x,y-1,43,5,"1c1420");Box(x+1,y,41,3,"4d3336");Box(x+1,y,41,1,"7a5044");
+            Box(x,y+3,43,12,"1c1420");
+            bool gap=n==(int)(mark%6);
+            Box(x+1,y+4,41,4,"7f5648");Box(x+1,y+4,41,1,"b9896a");
+            if(gap){Box(x+1,y+8,41,3,"2a1c28");Box(x+1,y+8,9,3,"6d4840");Box(x+36,y+8,6,3,"6d4840");}
+            else{Box(x+1,y+8,41,3,"6d4840");Box(x+1,y+8,41,1,"94674f");}
+            Box(x+1,y+11,41,3,"4a3034");Box(x+1,y+11,41,1,"5d3d3a");
+            for(int k=0;k<4;k++)Box(x+4+(int)(seed>>k*3&31),y+5+k%2*4,4+k,1,"5d3d3a");
+            foreach(int a in new[]{x+4,x+33}){
+                // Legs in the air, a batten across the boards and an iron bolt.
+                Box(a-1,y+3,7,9,"1c1420");Box(a,y+4,5,7,"94674f");Box(a,y+4,1,7,"cd9f78");Box(a+4,y+4,1,7,"5d3d3a");
+                Box(a,y-9,5,13,"1c1420");Box(a+1,y-8,3,12,"85594a");Box(a+1,y-8,1,12,"c08e6c");Box(a+1,y-8,3,1,"dcb08a");
+                Box(a+1,y+12,3,3,"9fa7a0");Box(a+1,y+12,1,1,"e4ece0");
+            }
+            if(seed%3!=1)for(int k=0;k<6;k++){int a=x+12+k*2+(int)(seed%9);Box(a,y+4+k%3,2,3+(k+(int)seed&3),k%2==0?"3f7a68":"2e645a");Box(a,y+4+k%3,1,1,"6fa386");}
+            n++;
         }
     }
 }
@@ -255,12 +273,14 @@ public partial class Room
     {
         if(x<View.Left-20 || x>View.Right+20)return;
         bool back=!visit.SeaStill;
-        frame.Contact(x+1,y,11,4,.5f);
+        if(back)frame.Contact(x+1,y,11,4,.5f);else ChairInWater(x,y);
         foreach(int a in new[]{x-8,x+6}){Box(a-1,y-(back?32:15),4,back?33:16,"1c1420");Box(a,y-(back?31:14),2,back?31:14,"8a5a49");Box(a,y-(back?31:14),1,back?31:14,"b9805a");}
         if(!back){
             // Turned around: the seat and the front of the backrest face the town.
             foreach(int a in new[]{x-8,x+6}){Box(a-1,y-36,4,20,"1c1420");Box(a,y-35,2,18,"7a4a40");}
             for(int j=0;j<3;j++){Box(x-8,y-34+j*6,17,4,"1c1420");Box(x-7,y-33+j*6,15,2,"9a6250");}
+            // The sea stands over the feet.
+            foreach(int a in new[]{x-8,x+6}){Box(a-1,y-3,4,5,"0f3048");Box(a-2,y-4,6,1,"3b8389");}
             Box(x-9,y-17,20,7,"1c1420");Box(x-8,y-16,18,4,"b9805a");Box(x-8,y-16,18,1,"e0ac7c");Box(x-8,y-12,18,1,"6d443c");
             return;
         }
@@ -269,13 +289,31 @@ public partial class Room
         if(!visit.Holds(Visit.NamePlates)){Box(x-3,y-25,8,4,"5a3f2a");Box(x-2,y-24,6,2,"f0bc71");}
         if((clock*1.3f+x*.1f)%2<.5f)Box(x+3,y-9+(int)((clock*1.3f+x*.1f)%2*16),1,2,"8fb4c4");
     }
+    // The picture of the legs and of the seat, in still strips, and one thin ring.
+    void ChairInWater(int x,int y)
+    {
+        foreach(int a in new[]{x-8,x+6})for(int j=0;j<7;j++)if(j!=4)Box(a,y-2+j,2,1,j<4?"3a3038":"273243");
+        for(int j=0;j<4;j++)Box(x-8+(j==2?3:0),y+6+j,j==2?12:18-j,1,j<2?"46383c":"273243");
+        for(int i=-16;i<=16;i++){
+            int down=(int)MathF.Round(5*MathF.Sqrt(1-i*i/272f));
+            if((i+20)%11<8)Box(x+i,y-3+down,1,1,"2f7079");
+            if((i+27)%13<4)Box(x+i,y-3-down,1,1,"2f7079");
+        }
+    }
     partial void FarOddity(string name,int x,int y)
     {
         if(ExpanseOddity(name,x,y))return;
         if(ReachOddity(name,x,y))return;
         if(name==Visit.TideBell){
-            frame.Contact(x,y,7,3,.5f);
+            // The shadow of the post, of its arm and of the bell.
+            var night=Canvas.Ink("12142b");
+            for(int i=0;i<16;i++)for(int k=0;k<2;k++)frame.Tint(x-4+i,y+k+(int)(i*.43f),night,.36f);
+            for(int i=0;i<9;i++)frame.Tint(x+12+i,y+7+i/8,night,.3f);
+            for(int j=-2;j<=2;j++)for(int i=-5;i<=5;i++)if(i*i+j*j*6<=26)frame.Tint(x+15+i,y+4+j,night,.3f);
+            frame.Contact(x-5,y,5,2,.5f);
             Box(x-7,y-24,3,25,"241c22");Box(x-6,y-23,1,23,"a0765c");Box(x-7,y-25,12,3,"241c22");Box(x-6,y-24,10,1,"a0765c");
+            // An iron hook holds the bell.
+            Box(x+2,y-22,3,3,"241c22");Box(x+3,y-22,1,3,"9a9ca4");
             SmallBell(x+3,y-20,visit.BreathTime is >=Visit.OutEnds-2 and <Visit.InStarts && visit.Breathes);
         }
         // The name plates are drawn on their chairs.
@@ -313,8 +351,18 @@ public partial class Room
         foreach(int x in new[]{338,475})foreach(int y in new[]{211,311}){
             int a=x-cx,b=y-cy;
             bool lit=rings || visit.WaveFront>0;
-            Box(a-1,b-24,4,25,"241c22");Box(a,b-23,2,23,"8a5a49");
-            Box(a-3,b-33,8,10,"241c22");Box(a-2,b-32,6,8,lit?"ffb347":"6d5a4c");Box(a-1,b-31,3,5,lit?"fff6c4":"a08a68");
+            var night=Canvas.Ink("12142b");
+            for(int i=0;i<22;i++)for(int k=0;k<(i>16?5:2);k++)frame.Tint(a+3+i,b+i/2+k-(i>16?1:0),night,.34f);
+            frame.Contact(a+1,b,6,2,.42f);
+            Box(a-1,b-24,4,25,"241c22");Box(a,b-23,1,23,"b27a58");Box(a+1,b-23,1,23,"5f3c38");
+            Box(a-3,b-2,8,3,"241c22");Box(a-2,b-2,6,1,"b27a58");Box(a-2,b-1,6,1,"6f4740");
+            Box(a-3,b-33,8,10,"241c22");
+            if(lit){Box(a-2,b-32,6,8,"ffb347");Box(a-1,b-31,3,5,"fff6c4");}
+            else{
+                // Cold glass under an iron cap.
+                Box(a-2,b-31,6,7,"5a5460");Box(a-2,b-31,2,7,"857d84");Box(a-2,b-31,1,3,"aaa3a4");Box(a+1,b-31,1,7,"3a333c");
+                Box(a-4,b-34,10,3,"241c22");Box(a-3,b-34,8,1,"8d8a92");Box(a-3,b-33,8,1,"57535f");Box(a-1,b-36,4,2,"241c22");Box(a,b-35,2,1,"8d8a92");
+            }
             if(lit){
                 float pulse=.45f+.25f*MathF.Sin(clock*9);
                 frame.Glow(a+1,b-28,40,32,Canvas.Ink("ffb347"),pulse);

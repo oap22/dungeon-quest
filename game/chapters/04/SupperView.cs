@@ -42,6 +42,7 @@ public partial class Room
 
     partial void CityStands(Action<int,Action> stand)
     {
+        CityStreet(stand);
         string area=visit.Progress.Area;
         foreach(var table in Visit.Suppers)if(table.Area==area)stand((int)table.At.Y,()=>SetTable(table,(int)table.At.X-cx,(int)table.At.Y-cy));
         if(area=="hollow")stand((int)Visit.LongTable.At.Y,()=>SetTable(Visit.LongTable,(int)Visit.LongTable.At.X-cx,(int)Visit.LongTable.At.Y-cy));
@@ -145,6 +146,7 @@ public partial class Room
         int half=table.Seats*17+4;
         if(x+half<View.Left-10 || x-half>View.Right+10)return;
         bool cleared=visit.Progress.Blessed,dark=visit.CandlesOut,rest=visit.Rests(table.Area),turned=dark;
+        if(cleared){ClearedTable(table,x,y);return;}
         frame.CastBlock(x-half,y,half*2,8,12);
         for(int i=0;i<table.Seats;i++){
             Chair(x-half+20+i*34,y-20-(cleared?5:0),false,cleared && i==1);

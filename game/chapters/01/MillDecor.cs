@@ -7,6 +7,7 @@ public partial class Room
     void MillInteriorDetails()
     {
         int room=visit.Mill.Room;
+        MillLamps();
         if(room==1){
             // Tiny glints on the metal straps beside the spillway.
             for(int i=0;i<4;i++)
@@ -14,7 +15,10 @@ public partial class Room
             return;
         }
         int time=(int)(clock*12);
-        Motes(room==3?42:134,26);
+        // Both windows let in the same light.
+        Motes(room==3?42:134,13);Motes(room==3?438:347,13);
+        if(room==3)MirrorGlint();
+        if(room==4)RootRoom();
         if(room!=2)return;
         ChannelWater(5);
         // Drops from the vault ring the pool.

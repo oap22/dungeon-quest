@@ -33,11 +33,14 @@ public partial class Room
         var (run,size,way)=TraceBody(line,left=>ribs?Figure(total-left):thin+(thick-thin)*MathF.Min(1,left/150));
         int water=ribs?(int)points[0].Y+1:-999;
         Color[] ink={Canvas.Ink("0f3868"),Canvas.Ink("1c5798"),Canvas.Ink("327fc4"),Canvas.Ink("5aabe4"),Canvas.Ink("96d6f8"),Canvas.Ink("d8f6ff")};
-        Color rim=Canvas.Ink("f0fdff"),soft=Canvas.Ink("9adcf8"),bone=Canvas.Ink("bdeaff");
+        Color rim=Canvas.Ink("f0fdff"),soft=Canvas.Ink("9adcf8"),bone=Canvas.Ink("bdeaff"),lake=Canvas.Ink("143a66");
         if(bodyY1>=0)Parallel.For(bodyY0,bodyY1+1,y=>{
             for(int x=bodyX0;x<=bodyX1;x++){
                 int at=y*wide+x;
-                if(bodyNear[at]>1||y+View.Top<water)continue;
+                if(bodyNear[at]>1||y+View.Top<water-2)continue;
+                // Right under the broken ice she is almost as dark as the lake.
+                float under=ribs?y+View.Top-water-IceBreak(x+View.Left-points[0].X):99;
+                if(under<0)continue;
                 int i=bodyAt[at];
                 float px=x+View.Left-line[i].X,py=y+View.Top-line[i].Y,r=size[i];
                 float along=px*way[i].X+py*way[i].Y,off=px*-way[i].Y+py*way[i].X,s=run[i]+along,q=off/r,edge=r-MathF.Sqrt(px*px+py*py);
@@ -59,9 +62,37 @@ public partial class Room
                     else if(cage)paint=rib<1.8f?paint.Lerp(bone,.72f):rib<3.4f?ink[0]:paint;
                 }
                 if(edge<1.15f)paint=rim;else if(edge<2.4f && r>4)paint=soft;
+                if(ribs && under<11){
+                    // Two dark steps under the ice, each cut along the slant of its own face.
+                    var (first,second)=IceSteps(x+View.Left-points[0].X);
+                    if(under<first)paint=edge<1.15f?ink[1]:tone<2?ink[0]:lake;
+                    else if(under<second)paint=edge<1.15f?ink[3]:paint==ink[0]||paint==ink[1]?ink[0]:paint==ink[2]?ink[1]:ink[2];
+                }
                 frame.Tint(x+View.Left,y+View.Top,paint,power*(edge<1.15f?1:.93f));
             }
         });
+    }
+    // How far below her line the ice breaks at one place around her. It has broken in four broad faces.
+    static readonly int[] iceBreak=IceFaces();
+    static int IceBreak(float x)=>iceBreak[Math.Clamp((int)MathF.Round(x)+60,0,120)];
+    /// <summary>How far down the two dark steps reach in the face at one place.</summary>
+    static (int,int) IceSteps(float x)
+    {
+        ReadOnlySpan<int> at=stackalloc int[]{-61,-25,-16,4,18,29,61},left=stackalloc int[]{0,4,5,5,2,4},right=stackalloc int[]{4,2,5,2,4,1};
+        int i=0;
+        while(i<5 && x>=at[i+1])i++;
+        float t=(x-Math.Max(at[i],-34))/(Math.Min(at[i+1],36)-Math.Max(at[i],-34)),first=left[i]+(right[i]-left[i])*t;
+        return ((int)MathF.Round(first),(int)MathF.Round(first*1.5f+3));
+    }
+    static int[] IceFaces()
+    {
+        float[] at={-60,-37,-25,-12,-11,3,4,17,18,29,38,61},deep={7,6,2,0,4,5,2,3,-1,1,5,7};
+        var faces=new int[121];
+        for(int x=-60,i=1;x<=60;x++){
+            while(x>=at[i])i++;
+            faces[x+60]=(int)MathF.Round(deep[i-1]+(deep[i]-deep[i-1])*(x-at[i-1])/(at[i]-at[i-1]));
+        }
+        return faces;
     }
     // Half of her width on the way down: a dress, a waist, a chest, and then all of it once more.
     static float Figure(float s)
@@ -92,11 +123,11 @@ public partial class Room
         for(int i=1;i<n;i++)total+=V.Distance(line[i],line[i-1]);
         bool dress=thick>14;
         var (run,size,way)=TraceBody(line,left=>dress?MathF.Min(Figure((total-left)*1.02f),total-left>66?MathF.Max(5,17-(total-left-66)*.6f):99):thin+(thick-thin)*MathF.Min(1,left/130));
-        int water=dress?(int)points[0].Y:9999;
+        int water=(int)points[0].Y-2;
         Color white=Canvas.Ink("fafeff"),light=Canvas.Ink("dcecf6"),mid=Canvas.Ink("a8c6da"),low=Canvas.Ink("6c90ae"),glass=Canvas.Ink("d4ecfa"),shade=Canvas.Ink("16283e");
         for(int y=bodyY0;y<=bodyY1;y++)for(int x=bodyX0;x<=bodyX1;x++){
             int at=y*wide+x;
-            if(bodyNear[at]>1||y+View.Top>water)continue;
+            if(bodyNear[at]>1||dress && y+View.Top>=water+IceBreak(x+View.Left-points[0].X))continue;
             shapeMask[at]=true;
             int i=bodyAt[at];
             float px=x+View.Left-line[i].X,py=y+View.Top-line[i].Y,r=size[i];
@@ -198,8 +229,25 @@ public partial class Room
             Stroke((int)root.X,(int)root.Y,(int)tip.X,(int)tip.Y,2,"5aabe4");Stroke((int)root.X,(int)root.Y,(int)tip.X,(int)tip.Y,1,"f0fdff");
             if(i%2==0){var m=(root+tip)*.5f;Stroke((int)m.X,(int)m.Y,(int)(m.X+MathF.Sign(i+.1f)*7),(int)m.Y+5,1,"d8f6ff");}
         }
-        // Where she meets the ice there is one hard white line.
-        for(int x=-46;x<=46;x++)frame.Tint((int)(o.X+x),(int)o.Y,Canvas.Ink("ffffff"),power*(1-MathF.Abs(x)/52f));
+    }
+    /// <summary>Where she meets the ice, it has broken in broad faces. Only a few of its edges catch the light.</summary>
+    void WaterEdge(WinterShape her,float power)
+    {
+        if(power<=0)return;
+        var o=her.Stand;
+        int Edge(int x)=>(int)o.Y+1+IceBreak(x);
+        for(int x=-33;x<=33;x++){
+            // The ice is thick. Its cut side is dark, and darker where a face turns away.
+            int top=Edge(x);bool away=IceBreak(x+1)>IceBreak(x-1);
+            frame.Tint((int)o.X+x,top-1,Canvas.Ink("0f3868"),power*.75f);
+            frame.Tint((int)o.X+x,top,Canvas.Ink(away?"0f3868":"1c5798"),power*.7f);
+        }
+        // Short lights, one on each face that looks up to the left. They move a little and come and go.
+        for(int i=0;i<3;i++){
+            float beat=MathF.Sin(clock*(.6f+i*.17f)+i*2.3f);
+            int from=(i==0?-21:i==1?6:20)+(int)(2*beat),length=(i==1?5:7)+(int)(2*beat);
+            for(int k=0;k<length;k++)frame.Tint((int)o.X+from+k,Edge(from+k)-1,Canvas.Ink(k<length-2?"e6f8ff":"8cc6ea"),power*(.75f+.2f*beat));
+        }
     }
     /// <summary>What can be seen of her above the ice.</summary>
     /// <param name="snow">1 in the storm. 0 when it has all fallen off.</param>

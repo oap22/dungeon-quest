@@ -203,10 +203,11 @@ public partial class Room
             Box(x-17+i*37%36,y-20-(int)(g*30),1,2,g<.5f?"fff0a3":"c98a2c");
         }
     }
-    void DrawSpoils()
+    /// <param name="covered">Only the drops behind the traveller. A hall that paints its floor late covers those. The others are still waiting to be drawn.</param>
+    void DrawSpoils(bool covered=false)
     {
         foreach(var drop in visit.Progress.Spoils.Values){
-            if(drop.Hall!=visit.Progress.Area)continue;
+            if(drop.Hall!=visit.Progress.Area || covered && drop.Y>visit.Feet.Y)continue;
             int x=(int)drop.X,y=(int)drop.Y,bob=(int)(2*Math.Sin(clock*4+x));
             Sorted(y,()=>{
                 frame.Contact(x,y,7,2,.45f);

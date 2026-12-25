@@ -10,39 +10,16 @@ public partial class Room
     void Rime(Foe foe,Image body,int left,int top)
     {
         if(foe.Frost<=0 && foe.Pierced==false)return;
-        int w=body.GetWidth(),h=body.GetHeight(),low=0,high=h,west=w,east=0;
-        var solid=new bool[w,h];
-        for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(body.GetPixel(x,y).A>.6f){
-            solid[x,y]=true;low=Math.Max(low,y);high=Math.Min(high,y);west=Math.Min(west,x);east=Math.Max(east,x);
-        }
-        if(low<=high)return;
-        bool At(int x,int y)=>x>=0 && y>=0 && x<w && y<h && solid[x,y];
-        Color pale=Canvas.Ink("dff6ff"),blue=Canvas.Ink("7cc6ee"),deep=Canvas.Ink("3c7fb4");
-        if(foe.Frost>0){
-            float part=foe.Frost/(float)Encounter.FreezeHits;
-            int line=foe.Frozen>0?high-1:low-(int)((low-high)*part);
-            for(int y=line-4;y<=low;y++)for(int x=west;x<=east;x++){
-                if(!At(x,y))continue;
-                // The upper edge is a row of needles.
-                int edge=line+((x*7+3)%5)-2;
-                if(y<edge)continue;
-                bool rim=!At(x,y-1) || !At(x-1,y);
-                bool speck=(x*31+y*17)%11==0;
-                frame.Tint(left+x,top+y,rim || speck || y==edge?pale:(x+y)%7<3?blue:deep,rim || speck?.95f:foe.Frozen>0?.62f:.46f);
-            }
-        }
+        var coat=Coat(body,foe.Frozen>0?0:Math.Clamp(foe.Frost,1,Encounter.FreezeHits));
+        if(coat.Low<=coat.High)return;
+        var (west,east,high,low)=(coat.West,coat.East,coat.High,coat.Low);
+        if(foe.Frost>0)frame.BlendRect(coat.Ice,new(0,0,body.GetWidth(),body.GetHeight()),new(left,top));
         if(foe.Frozen>0){
             // Ice stands up out of the ground around it.
             int foot=top+low;
             float shake=foe.Frozen<.7f?MathF.Sin(clock*60)*1.2f:0;
-            foreach(var (at,tall,wide) in new[]{(-.08f,.62f,5),(1.08f,.55f,5),(.16f,.36f,4),(.86f,.4f,4),(.5f,.24f,4)}){
-                int x=left+west+(int)((east-west)*at+shake),t=(int)((low-high)*tall)+4;
-                for(int j=0;j<t;j++){
-                    int half=Math.Max(0,(int)(wide*(1-j/(float)t)+.4f));
-                    for(int i=-half;i<=half;i++)
-                        frame.Tint(x+i+(int)((at-.5f)*j*.35f),foot+2-j,i==-half?pale:i<0?blue:deep,i==-half?.95f:.72f);
-                }
-            }
+            foreach(var (at,tall,wide) in new[]{(-.08f,.62f,5),(1.08f,.55f,5),(.16f,.36f,4),(.86f,.4f,4),(.5f,.24f,4)})
+                Spike(left+west+(int)((east-west)*at+shake),foot+2,(int)((low-high)*tall)+4,wide,(at-.5f)*.35f);
             for(int i=0;i<4;i++){
                 float t=(clock*.8f+i*.27f)%1;
                 Box(left+west+(int)((east-west)*((i*.37f+.1f)%1)),foot-(int)((low-high)*(1-t)),1,1,"ffffff");
@@ -57,6 +34,67 @@ public partial class Room
             }
             Box(x-1,y-2,1,1,"ffffff");Box(x+2,y+1,1,1,"fff3c4");Box(x-2,y+2,1,1,"c4adff");
         }
+    }
+
+    // One block of ice: a lit left face, a dark right face, a broken foot and its own shadow on the floor.
+    void Spike(int x,int foot,int tall,int wide,float slant)
+    {
+        for(int i=-wide+1;i<wide+7;i++)for(int j=0;j<3;j++)
+            if(i<wide+6-j*2 && i>-wide+j)frame.Tint(x+i+j,foot+j-1,Canvas.Ink("0d1430"),.42f);
+        for(int j=-2;j<tall;j++){
+            // The edges step in and out, so the block looks split and not turned on a lathe.
+            float half=j<0?wide:wide*(1-j/(float)tall)+((j/5&1)==0?.7f:0);
+            int l=(int)MathF.Round(half),r=(int)MathF.Round(half*.8f),mid=x+(int)(slant*Math.Max(j,0)),ridge=j<tall/2?-1:0;
+            for(int i=-l;i<=r;i++){
+                if(j<0 && (i*5+x)%7*7%5<-j+1)continue;
+                string ink=i==-l?"f4fdff":i==r && r>0?"24598c":i<ridge?j%9==4 && i>-l+1?"7cc6ee":"b9e6f8":i==ridge?"dff6ff":"3c7fb4";
+                frame.Tint(mid+i,foot-j,Canvas.Ink(ink),j<0?.8f:.94f);
+            }
+        }
+    }
+
+    // The ice on one pose is painted once and then only laid over the body.
+    record class Frosting(Canvas Ice,int West,int East,int High,int Low);
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<Image,Frosting[]> frostings=new();
+    /// <param name="hits">How many hits of frost lie on it. 0 is the closed ice.</param>
+    Frosting Coat(Image body,int hits)
+    {
+        var stages=frostings.GetValue(body,_=>new Frosting[Encounter.FreezeHits+1]);
+        if(stages[hits]!=null)return stages[hits];
+        int w=body.GetWidth(),h=body.GetHeight(),low=0,high=h,west=w,east=0;
+        var under=new Canvas(body);
+        var ice=new Canvas(w,h);
+        var light=new System.Collections.Generic.List<float>();
+        bool At(int x,int y)=>x>=0 && y>=0 && x<w && y<h && under.GetPixel(x,y).A>.6f;
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(At(x,y)){
+            low=Math.Max(low,y);high=Math.Min(high,y);west=Math.Min(west,x);east=Math.Max(east,x);
+            float l=under.GetPixel(x,y).Luminance;
+            if(l>.12f)light.Add(l);
+        }
+        if(light.Count==0)return stages[hits]=new(ice,west,east,high,low);
+        light.Sort();
+        // Three flat tones follow the light and shade of the body, so its form stays under the ice.
+        float shade=light[light.Count*34/100],lit=light[light.Count*76/100];
+        int line=hits==0?high-9:low-(int)((low-high)*(hits/(float)Encounter.FreezeHits));
+        // The frost climbs in tongues of uneven height.
+        int Edge(int x)=>line+(int)MathF.Round(2.2f*MathF.Sin(x*.55f)+2.4f*MathF.Sin(x*1.31f+1));
+        for(int y=high;y<=low;y++)for(int x=west;x<=east;x++){
+            if(!At(x,y) || y<Edge(x))continue;
+            float l=under.GetPixel(x,y).Luminance;
+            bool upper=!At(x-1,y) || !At(x,y-1),lower=!At(x+1,y) || !At(x,y+1);
+            string ink=upper && !lower?"f4fdff":lower?"1d4a7c":l<.12f?"24598c":l<shade?"3c7fb4":l<lit?"7cc6ee":"c4ecfa";
+            ice.SetPixel(x,y,new Color(Canvas.Ink(ink),hits==0?.93f:.86f));
+        }
+        // A few long facets catch the light, each with a dark line under it.
+        if(hits is 0 or >1)foreach(var (at,up,length,fall) in new[]{(.22f,.42f,11,-.5f),(.46f,.3f,12,-.7f),(.66f,.5f,9,.6f),(.82f,.25f,8,-.6f),(.36f,.62f,7,.5f)})
+            for(int i=0;i<length;i++){
+                int x=west+(int)((east-west)*at)+i,y=high+(int)((low-high)*up+i*fall);
+                bool inside=At(x-1,y) && At(x+1,y) && At(x,y-1) && At(x,y+2) && ice.GetPixel(x,y).A>0;
+                if(!inside)continue;
+                ice.SetPixel(x,y,new Color(Canvas.Ink("ffffff"),.95f));
+                if(i>0)ice.SetPixel(x,y+1,new Color(Canvas.Ink("2f6fa6"),.93f));
+            }
+        return stages[hits]=new(ice,west,east,high,low);
     }
 
     /// <summary>Holes lie in the floor, under everybody.</summary>
@@ -117,6 +155,11 @@ public partial class Room
         }
     }
 
+    static readonly string[][] Splinters={
+        new[]{"  w  "," wl  "," wlm ","wllmd"," mdd "},new[]{"ww   ","wllm "," lmmd","  md ","   d "},
+        new[]{" w  ","wlm ","wlmd"," dd "},new[]{"wwm ","wlmd"," md ","  d "},
+        new[]{" w ","wld"," d "},new[]{"wl ","lmd"},new[]{"w"}
+    };
     /// <summary>Ice that flies off when a blow breaks it.</summary>
     void IceLight(Encounter fight)
     {
@@ -126,9 +169,10 @@ public partial class Room
             for(int i=0;i<18;i++){
                 float a=i*2.4f,d=6+t*(22+i%5*7);
                 int u=x+(int)(MathF.Cos(a)*d),v=y-20+(int)(MathF.Sin(a)*d*.7f+t*t*22);
-                int size=i%3==0?4:3;
-                if(t>.75f)size=1;
-                Box(u-1,v-1,size+2,size+2,"2f6388");Box(u,v,size,size,i%2==0?"e6f7fd":"8fcbe6");
+                // Splinters in three sizes tumble between two shapes. The last moment leaves only their points.
+                var shape=t>.78f?Splinters[6]:Splinters[i%3*2+((int)(t*9+i*.5f)&1)];
+                for(int j=0;j<shape.Length;j++)for(int k=0;k<shape[j].Length;k++)
+                    if(shape[j][k]!=' ')Box(u+k-2,v+j-2,1,1,shape[j][k] switch{'w'=>"f4fdff",'l'=>"b9e6f8",'m'=>"7cc6ee",_=>"2f6fa6"});
             }
         }
     }

@@ -14,6 +14,16 @@ static partial class Bestiary
         All["Aldric"]=new(180,140,122,19,Aldric);
         All["Lyra"]=new(190,140,122,15,Lyra);
     }
+    /// <summary>More frames than <see cref="Pose"/> has: a breath of eight, two of a run, and two of the stop after it.</summary>
+    internal const int Runs=24,Stops=26,Turns=28;
+    static (float Step,float Lift,float Wind,float Hit,float Breath) Bear(Pose p)=>p.Frame switch{
+        Turns=>(0,0,0,0,1),
+        >=Stops=>(0,0,0,p.Frame==Stops?.75f:0,0),
+        >=Runs=>(0,0,0,1,0),
+        >=Calm=>(0,0,0,0,(1-MathF.Cos((p.Frame-Calm)*MathF.Tau/8))*1.6f),
+        _=>(p.Step,p.Lift,p.Wind,p.Hit,p.Breath)};
+    /// <summary>How far a loose part has swung in the breath. A part that hangs lower comes later.</summary>
+    static float Swing(Pose p,float late,float size)=>p.Frame==Turns?-size:p.Frame>=Runs?(p.Frame%2==0?size:-size):p.Frame>=Calm?size*MathF.Sin((p.Frame-Calm-late)*MathF.Tau/8):0;
     static int Folds(float u,float v)=>(int)MathF.Floor(v*3+u*1.5f+30)%3==0?-1:0;
     static void WardenLeg(Clay c,float hipX,float hip,float knee,float rise,float foot,float up,float r,bool far)
     {
@@ -28,32 +38,34 @@ static partial class Bestiary
     static void Aldric(Clay c,Pose p)
     {
         int mode=p.Rank;
-        float s=p.Step,w=p.Wind,h=p.Hit;
-        bool down=mode==Fallen,dazed=mode==Dazed;
-        float dip=(down?21:dazed?4:0)+4*w+5*h+p.Breath*.4f,lean=down?7:dazed?-5+s:5*w+14*h-1,hip=-27+dip*.72f,sx=lean,sy=-51+dip;
+        var (s,lift,w,h,breath)=Bear(p);
+        bool down=mode==Fallen,dazed=mode==Dazed,runs=p.Frame==11||p.Frame is >=Runs and <Stops,past=p.Frame==Stops,back=p.Frame==Stops+1;
+        if(dazed)s=Swing(p,0,1);
+        // Before he runs he goes down behind the shield in three clear steps.
+        float dip=(down?21:dazed?4:0)+(w>.8f?7:w>.5f?5.4f:w>0?2.8f:0)+5*h+breath*.5f+(back?2:0),lean=down?7:dazed?-5+s:5*w+14*h-1+(runs?5:past?4:back?-3:0),hip=-27+dip*.72f,sx=lean,sy=-51+dip;
         // A short, heavy cape.
         for(int i=-3;i<=2;i++){
-            float hem=sx-9+i*6.6f-14*h-3*w+s*(1+.3f*i),low=-9-(i*i%3)*2+(down?7:0);
+            float hem=sx-9+i*6.6f-14*h-3*w+s*(1+.3f*i)+(dazed?0:Swing(p,2+i*.6f,1.4f)),low=-9-(i*i%3)*2+(down?7:0)-(runs?3+i:0);
             c.Tube(i%2==0?TealFar:TealCape,Folds,sx-7+i*3.8f,sy-1,5,sx-11+i*5.2f-6*h,(sy+low)*.5f,6,hem,low-3,5.4f);
             c.Line(hem-5,low+1,hem+4,low+1,"c4923a");
         }
-        WardenLeg(c,lean*.5f+6,hip,down?20:lean*.4f+11+4*h,down?-15:-14,down?17:13+10*h,down?0:Math.Max(0,-p.Lift)*1.2f*(1-w)*(1-h),6.6f,true);
+        WardenLeg(c,lean*.5f+6,hip,down?20:lean*.4f+11+4*h,down?-15:-14,down?17:13+10*h,down?0:Math.Max(0,-lift)*1.2f*(1-w)*(1-h),6.6f,true);
         // The sword arm. He hardly ever needs it.
         float gx=down?-20:dazed?-22:sx-17-5*w-3*h,gy=down?-7:dazed?-18+s:sy+25-2*w,angle=down?.12f:dazed?1.9f:mode==Alone?-2.2f-.4f*w+2.4f*h:2.35f;
         if(mode==Alone&&!down){gx=sx-19-3*w+34*h;gy=sy+6-14*w+16*h;angle=-1.9f-.8f*w+2.1f*h;}
         void Sword()
         {
-            float ca=MathF.Cos(angle),sa=MathF.Sin(angle),length=mode==Alone?44:32;
+            float ca=MathF.Cos(angle),sa=MathF.Sin(angle),length=32;
             c.Tube(Strap,gx-ca*7,gy-sa*7,1.7f,gx+ca*3,gy+sa*3,1.7f);c.Ball(gx-ca*9,gy-sa*9,2.4f,2.4f,Vow);
-            // Alone he carries her saber.
-            if(mode==Alone)Saber(c,gx,gy,angle,length);
+            // Alone he carries her saber, and it is the same pearl blade.
+            if(mode==Alone)Saber(c,gx,gy,angle,47);
             else c.Plate("28334a 5a6c88 98acc4 d4e4f0 ffffff",2,(u,v)=>{float k=(u-gx)*-sa+(v-gy)*ca;return k<-.4f?1:k>.8f?-1:0;},gx+ca*4-sa*3,gy+sa*4+ca*3,gx+ca*(length-7)-sa*2.4f,gy+sa*(length-7)+ca*2.4f,gx+ca*length,gy+sa*length,gx+ca*(length-7)+sa*2.4f,gy+sa*(length-7)-ca*2.4f,gx+ca*4+sa*3,gy+sa*4-ca*3);
             c.Tube(Vow,gx+ca*4-sa*6,gy+sa*4+ca*6,1.4f,gx+ca*4,gy+sa*4,2,gx+ca*4+sa*6,gy+sa*4-ca*6,1.4f);
         }
-        WardenLeg(c,lean*.5f-6,hip,down?-3:lean*.4f-7-3*h,down?-5:-14,down?-16:-12-9*h-3*w,down?0:Math.Max(0,p.Lift)*1.2f*(1-w)*(1-h),6.8f,false);
+        WardenLeg(c,lean*.5f-6,hip,down?-3:lean*.4f-7-3*h,down?-5:-14,down?-16:-12-9*h-6*w,down?0:Math.Max(0,lift)*1.2f*(1-w)*(1-h),6.8f,false);
         // Skirt of plates, a tabard, and a chest like a barrel.
         for(int i=-2;i<=2;i++)c.Plate(i%2==0?Bright:BrightFar,2,lean*.5f+i*5-3.4f,hip-5,lean*.5f+i*5+3.4f,hip-5,lean*.45f+i*6.2f+4,hip+8-Math.Abs(i),lean*.45f+i*6.2f-4,hip+8-Math.Abs(i));
-        c.Plate(TealCape,2,(u,v)=>(int)MathF.Floor(u*.45f+90)%3==0?-1:0,lean*.5f-5,hip-4,lean*.5f+5,hip-4,lean*.35f+5-s*.6f,hip+15,lean*.35f,hip+19,lean*.35f-5-s*.6f,hip+15);
+        c.Plate(TealCape,2,(u,v)=>(int)MathF.Floor(u*.45f+90)%3==0?-1:0,lean*.5f-5,hip-4,lean*.5f+5,hip-4,lean*.35f+5-s*.6f+Swing(p,2,.8f),hip+15,lean*.35f+Swing(p,2,.9f),hip+19,lean*.35f-5-s*.6f+Swing(p,2,.8f),hip+15);
         c.Plate(Vow,2,lean*.5f-1.3f,hip-4,lean*.5f+1.3f,hip-4,lean*.35f+1.2f,hip+16,lean*.35f-1.2f,hip+16);
         c.Tube(Bright,(u,v)=>u is >.42f and <.48f?-2:0,lean*.5f,hip-2,12,(lean*.5f+sx)/2,(hip+sy)/2,12.6f,sx,sy+4,14);
         c.Line(sx-10,sy+2,sx+10,sy+2,"c4923a");c.Line(sx,sy+3,sx,sy+15,"f4fafc");c.Line(sx-9,sy+7,sx-3,sy+15,"3e4a62");c.Line(sx+9,sy+7,sx+3,sy+15,"3e4a62");
@@ -65,58 +77,64 @@ static partial class Bestiary
             c.Tube(Vow,sx+d*10,sy-5,1.4f,sx+d*17,sy-7,1.8f,sx+d*23,sy-3,1.2f);
             c.Ball(sx+d*17,sy-2,2.6f,2.6f,Vow);
         }
-        Helm(c,p,sx+1+(down?4:dazed?-1:h*3),sy-13+(down?7:0)+2*w,1.08f,down,dazed,w>0||h>0);
+        Helm(c,p,sx+1+(down?4:dazed?-1:h*3)-(p.Frame==Turns?2:0),sy-13+(down?7:0)+2*w,1.08f,down,dazed,w>0||h>0);
         if(!down&&mode==Alone&&w>0)Sword();
         float ox=sx-14,oy=sy+5,mx=(ox+gx)/2-(w>0?5:3),my=(oy+gy)/2+3;
         c.Tube(Bright,ox,oy,5.6f,mx,my,4.8f,gx,gy,3.9f);c.Ball(mx,my,4.8f,4.6f,Bright);c.Spike(Vow,mx-1,my+1,2.6f,5,3,3);
         if(down||mode!=Alone||w<=0)Sword();
         c.Ball(gx,gy,4.2f,3.9f,Bright);
         // The shield, held low before he runs.
-        float bx=down?28:dazed?sx+25:sx+15+3*w+8*h,by=down?-14:dazed?sy+30:sy+14+5*w+3*h,tilt=down?1.15f:dazed?.55f:.10f*w+.16f*h;
+        float bx=down?28:dazed?sx+25:sx+15-3*w+8*h,by=down?-14:dazed?sy+30:sy+14+5*w+3*h+Swing(p,2,.9f),tilt=down?1.15f:dazed?.55f:.10f*w+.16f*h;
         c.Tube(BrightFar,sx+13,sy+5,5.2f,(sx+13+bx)/2+3,(sy+5+by)/2+3,4.6f,bx,by,3.8f);
         // When he is down, his sister has it.
-        if(!down)Greatshield(c,bx,by,tilt,1);else c.Ball(bx-6,by+6,4,3.6f,BrightFar);
+        if(p.Frame==Turns)Greatshield(c,sx+9,sy+13,0,1,.34f);else if(!down)Greatshield(c,bx,by,tilt,1);else c.Ball(bx-6,by+6,4,3.6f,BrightFar);
     }
-    static void Saber(Clay c,float gx,float gy,float a,float length)
+    /// <summary>Her saber seen from its edge: two pixels of the same pearl, with one light bend to the point.</summary>
+    static void Narrow(Clay c,float gx,float gy)
     {
-        // Long, thin and curved, like the first bit of a moon.
-        const int n=8;
+        const int n=9;
         var edge=new float[(n+1)*4];
         for(int i=0;i<=n;i++){
-            float t=i/(float)n,l=4+(length-4)*t,b=-MathF.Sin(t*1.9f)*5.5f+t*2,wide=(1-t*t)*2.1f+.3f;
-            float X(float k)=>gx+MathF.Cos(a)*l-MathF.Sin(a)*k;
-            float Y(float k)=>gy+MathF.Sin(a)*l+MathF.Cos(a)*k;
-            edge[i*2]=X(b-wide);edge[i*2+1]=Y(b-wide);
-            edge[edge.Length-2-i*2]=X(b+wide);edge[edge.Length-1-i*2]=Y(b+wide);
+            float t=i/(float)n,x=gx+.5f+4*t*t,y=gy-4-50*t,wide=i==n?.6f:1.1f;
+            (edge[i*2],edge[i*2+1],edge[edge.Length-2-i*2],edge[edge.Length-1-i*2])=(x-wide,y,x+wide,y);
         }
-        c.Plate("3a4660 7e92b0 bcd0e0 eef8ff ffffff",2,edge);
+        c.Plate(Pearl,2,edge);
     }
     /// <summary>The greatshield. The model is also used alone, when it lies on the floor.</summary>
-    static void Greatshield(Clay c,float x,float y,float tilt,float size)
+    /// <param name="face">1 shows the whole front. A small number shows it from the edge.</param>
+    static void Greatshield(Clay c,float x,float y,float tilt,float size,float face=1)
     {
         float cos=MathF.Cos(tilt),sin=MathF.Sin(tilt);
         float[] At(params float[] q)
         {
             var o=new float[q.Length];
-            for(int i=0;i<q.Length;i+=2){float a=q[i]*size,b=q[i+1]*size;o[i]=x+a*cos-b*sin;o[i+1]=y+a*sin+b*cos;}
+            for(int i=0;i<q.Length;i+=2){float a=q[i]*size*face,b=q[i+1]*size;o[i]=x+a*cos-b*sin;o[i+1]=y+a*sin+b*cos;}
             return o;
         }
-        (float U,float V) Own(float u,float v){u-=x;v-=y;return ((u*cos+v*sin)/size,(v*cos-u*sin)/size);}
+        (float U,float V) Own(float u,float v){u-=x;v-=y;return ((u*cos+v*sin)/size/face,(v*cos-u*sin)/size);}
         c.Plate(Vow,2,At(-15,-22,-6,-25,6,-25,15,-22,16,8,11,20,0,29,-11,20,-16,8));
+        if(face<.6f){
+            // Seen from the edge it is one lit plane, one plane in shade and a boss that stands out between them.
+            c.Plate(Bright,3,At(-11,-20,1,-23,1,25,-9,17,-12,7));
+            c.Plate(BrightFar,2,At(1,-23,11,-20,12,7,9,17,1,25));
+            c.Ball(x-1,y-4.5f,3,5,Vow);
+            return;
+        }
         c.Plate(Bright,2,(u,v)=>{var (a,b)=Own(u,v);return (a<-7?1:a>7?-1:0)+((int)(a*2+b*3+400)%23==0?-1:0);},At(-13,-20,-5,-23,5,-23,13,-20,14,7,9.5f,18,0,26,-9.5f,18,-14,7));
         // A cross of gold, a boss in the middle, and rivets on the rim.
         c.Plate(Vow,2,At(-2.6f,-22,2.6f,-22,2.6f,24,0,26,-2.6f,24));c.Plate(Vow,2,At(-13,-7,13,-7,13,-2,-13,-2));
-        c.Ball(x+4.5f*sin,y-4.5f*cos,5.4f*size,5.4f*size,Vow);c.Ball(x+4.5f*sin-.6f,y-4.5f*cos-.6f,3,3,TealCape);
+        c.Ball(x+4.5f*sin,y-4.5f*cos,5.4f*size*face,5.4f*size,Vow);c.Ball(x+4.5f*sin-.6f,y-4.5f*cos-.6f,3*face,3,TealCape);
         foreach(var (a,b) in new[]{(-14f,-17f),(14f,-17f),(-14.6f,0f),(14.6f,0f),(-12f,15f),(12f,15f)}){var q=At(a,b);c.Dot(q[0],q[1],1,1,"fff6c8");}
         // The dents that only one person ever gave him.
         foreach(var (a,b,e,f) in new[]{(-10f,-16f,-5f,-11f),(6f,3f,11f,10f),(-9f,5f,-5f,14f)}){var q=At(a,b,e,f);c.Line(q[0],q[1],q[2],q[3],"3e4a62");c.Line(q[0]+1,q[1],q[2]+1,q[3],"f4fafc");}
     }
     static void Helm(Clay c,Pose p,float x,float y,float k,bool down,bool dazed,bool angry)
     {
+        bool runs=p.Frame==11||p.Frame is >=Runs and <Stops;
         c.Tube(BrightFar,x-1,y+9*k,5*k,x,y+6*k,4.6f*k);
         for(int i=0;i<6;i++){
-            float wave=MathF.Sin(p.Frame*MathF.Tau/8-i*.8f)*1.6f;
-            c.Tube(Plume,(u,v)=>(int)(u*13+i)%3==0?-1:0,x,y-9*k,1.6f,x-4-i*1.6f,y-18*k+i*.8f,2.6f,x-12-i*2.2f-6*p.Hit,y-19*k+i*3.4f+wave*.4f,2.5f,x-17-i*1.6f-10*p.Hit,y-12*k+i*4.4f+wave,.7f);
+            float wave=runs?(p.Frame%2==0?1:-1)*(i%2==0?1.4f:-1.4f):MathF.Sin((p.Frame-1)*MathF.Tau/8-i*.8f)*1.6f,h=Bear(p).Hit*(runs?1.6f:1);
+            c.Tube(Plume,(u,v)=>(int)(u*13+i)%3==0?-1:0,x,y-9*k,1.6f,x-4-i*1.6f,y-18*k+i*.8f,2.6f,x-12-i*2.2f-6*h,y-19*k+i*3.4f+wave*.4f-(runs?i*.8f:0),2.5f,x-17-i*1.6f-10*h,y-12*k+i*4.4f+wave-(runs?6+i*1.2f:0),.7f);
         }
         c.Tube(Vow,x-3,y-9*k,1.7f,x+1,y-11*k,2.3f,x+4,y-9*k,1.7f);
         c.Ball(x,y,8.6f*k,9.8f*k,Bright);
@@ -130,22 +148,25 @@ static partial class Bestiary
     static void Lyra(Clay c,Pose p)
     {
         int mode=p.Rank;
-        float s=p.Step,w=p.Wind,h=p.Hit;
-        bool down=mode==Fallen,dazed=mode==Dazed,looks=mode==Glances||w>0;
-        float dip=(down?20:dazed?5:0)+8*w+7*h+p.Breath*.5f,lean=down?6:dazed?-6+s:-6*w+17*h,hip=-29+dip*.7f,sx=lean,sy=-51+dip;
+        var (s,lift,w,h,breath)=Bear(p);
+        bool down=mode==Fallen,dazed=mode==Dazed,looks=mode==Glances||w>0,runs=p.Frame==11||p.Frame is >=Runs and <Stops,past=p.Frame==Stops,back=p.Frame==Stops+1,turns=p.Frame==Turns;
+        if(dazed)s=Swing(p,0,1);
+        float dip=(down?20:dazed?5:0)+8*w+7*h+breath*.5f+(back?2:0),lean=down?6:dazed?-6+s:-6*w+17*h+(past?4:back?-3:0),hip=-29+dip*.7f,sx=lean,sy=-51+dip;
         for(int i=-2;i<=2;i++){
-            float hem=sx-9+i*5.4f-26*h+6*w+s*(1.4f+.4f*i),low=-3-(i*i%3)*3-14*h+(down?3:0);
+            float hem=sx-9+i*5.4f-26*h+6*w+s*(1.4f+.4f*i)+(dazed?0:Swing(p,2+i*.7f,runs?1:1.7f)),low=-3-(i*i%3)*3-14*h+(down?3:0)+(runs?Swing(p,0,1.2f)*(i%2==0?1:-1):0);
             c.Tube(i%2==0?RedFar:RedCape,Folds,sx-5+i*2.6f,sy,3.8f,sx-9+i*4f-11*h+2*w,(sy+low)*.5f,4.8f,hem,low-3,4.2f);
             c.Spike(RedCape,hem-1,low-1,1.7f-i*.12f,5+i*i%3*2,4,1);
         }
-        WardenLeg(c,lean*.5f+3.6f,hip,down?15:lean*.4f+9+7*h-3*w,down?-15:-15+3*h,down?13:8+19*h+3*w,down?0:Math.Max(0,-p.Lift)*1.8f*(1-w)*(1-h),4.9f,true);
+        WardenLeg(c,lean*.5f+3.6f,hip,down?15:lean*.4f+9+7*h-3*w,down?-15:-15+3*h,down?13:8+19*h+3*w,down?0:Math.Max(0,-lift)*1.8f*(1-w)*(1-h),4.9f,true);
         // The empty hand is held out for balance.
-        float ex=down?sx+16:sx+14-5*w-20*h,ey=down?sy+16:sy+13+2*w-4*h,fx=down?sx+18:dazed?sx+13:sx+21+4*w-46*h,fy=down?-4:dazed?sy+24:sy+5+3*w-3*h+s;
+        float ex=down?sx+16:sx+14-5*w-20*h,ey=down?sy+16:sy+13+2*w-4*h,fx=down?sx+18:dazed?sx+13:sx+21+4*w-46*h,fy=down?-4:dazed?sy+24:sy+5+3*w-3*h+s+Swing(p,1,.8f);
+        // In a turn she draws both elbows in.
+        if(turns)(ex,ey,fx,fy)=(sx+14,sy+13,sx+11,sy+11);
         c.Tube(BrightFar,sx+8,sy+3,3.8f,ex,ey,3.3f,fx,fy,2.7f);c.Ball(ex,ey,3.4f,3.2f,BrightFar);c.Ball(fx,fy,2.9f,2.7f,BrightFar);
         for(int i=-1;i<=1;i++)c.Tube(BrightFar,fx,fy,1.3f,fx+(h>0?-5:5),fy-1+i*2.6f,.8f);
         // Alone she carries his shield on her back, and it is much too big.
         if(mode==Alone)Greatshield(c,sx-15-5*h,sy+16,-.28f+.3f*h,.82f);
-        WardenLeg(c,lean*.5f-3.6f,hip,down?-3:lean*.3f-5-8*h+2*w,down?-5:-14,down?-15:-9-20*h-6*w,down?0:Math.Max(0,p.Lift)*1.8f*(1-w)*(1-h)+(h>0?3:0),5,false);
+        WardenLeg(c,lean*.5f-3.6f,hip,down?-3:lean*.3f-5-8*h+2*w,down?-5:-14,down?-15:-9-20*h-6*w,down?0:Math.Max(0,lift)*1.8f*(1-w)*(1-h)+(h>0?3:0),5,false);
         for(int i=-1;i<=1;i++)c.Plate(i==0?Bright:BrightFar,2,lean*.5f+i*5-3,hip-4,lean*.5f+i*5+3,hip-4,lean*.4f+i*6.6f+3.6f,hip+7,lean*.4f+i*6.6f-3.6f,hip+8);
         c.Plate(RedCape,2,(u,v)=>(int)MathF.Floor(u*.5f+90)%3==0?-1:0,lean*.5f-4,hip-3,lean*.5f+4,hip-3,lean*.35f+4-s-4*h,hip+16,lean*.35f-1-4*h,hip+20,lean*.35f-5-s-4*h,hip+15);
         c.Plate(Vow,2,lean*.5f-1.1f,hip-3,lean*.5f+1.1f,hip-3,lean*.35f+.6f-s*.5f-3*h,hip+17,lean*.35f-1.6f-s*.5f-3*h,hip+17);
@@ -153,13 +174,13 @@ static partial class Bestiary
         c.Line(sx-6,sy+1,sx+6,sy+1,"c4923a");c.Line(sx-5,sy+4,sx,sy+10,"3e4a62");c.Line(sx+5,sy+4,sx,sy+10,"3e4a62");c.Line(sx,sy+2,sx,sy+9,"f4fafc");
         c.Tube(Strap,lean*.5f-7.4f,hip-3,1.6f,lean*.5f,hip-2,1.8f,lean*.5f+7.4f,hip-3,1.6f);c.Ball(lean*.5f,hip-2,2.4f,2.3f,Vow);
         for(int d=1;d>=-1;d-=2){string metal=d>0?BrightFar:Bright;for(int i=1;i>=0;i--)c.Ball(sx+d*(9.4f+i),sy+1+i*2.6f,5.6f-i*.7f,4.2f-i*.4f,metal,d*.4f);c.Line(sx+d*6,sy+2,sx+d*13,sy+3,"c4923a");}
-        float hx=sx+1+(looks?1:0)+(down?4:0),hy=sy-13+(down?6:0);
+        float hx=sx+1+(looks?1:0)+(down?4:0)-(turns?1:0),hy=sy-13+(down?6:0);
         Helm(c,p,hx,hy,.86f,down,dazed,looks||h>0);
         // The braid is as long as her back, tied with gold.
         {
             float px=hx-6,py=hy-1;
             for(int i=0;i<9;i++){
-                float t=(i+1)/9f,q=hx-7-3*MathF.Sin(t*2.2f)-34*h*t+5*w*t+s*1.8f*t,r=hy-1+38*t-22*h*t*t;
+                float t=(i+1)/9f,q=hx-7-3*MathF.Sin(t*2.2f)-34*h*t+5*w*t+s*1.8f*t+(dazed?0:Swing(p,1+t*2,1.5f)*t),r=hy-1+38*t-22*h*t*t;
                 c.Ball((px+q)/2,(py+r)/2,2.9f-.9f*t,3-.5f*t,Braid,i%2==0?.7f:-.7f);(px,py)=(q,r);
             }
             c.Ball(px,py,2,1.6f,Vow);c.Tube(Braid,px,py,1.6f,px-1-3*h,py+5,.6f);
@@ -167,11 +188,12 @@ static partial class Bestiary
         float gx,gy,angle;
         if(down)(gx,gy,angle)=(sx-14,-8,.05f);
         else if(dazed)(gx,gy,angle)=(sx-15,sy+25+s,1.85f);
+        else if(turns)(gx,gy,angle)=(sx+10,sy+6,-1.5f);
         else if(h>0)(gx,gy,angle)=(sx+22+4*h,sy+3,.02f);
         else if(w>0)(gx,gy,angle)=(sx-16-5*w,sy+4-3*w,-.10f*w);
-        else(gx,gy,angle)=(sx-15,sy-9+s*.5f,-1.05f);
-        float ox=sx-9,oy=sy+3,mx=(ox+gx)/2-(h>0?0:6),my=(oy+gy)/2+(h>0?3:6);
-        void Blade(){float ca=MathF.Cos(angle),sa=MathF.Sin(angle);c.Tube(Strap,gx-ca*6,gy-sa*6,1.4f,gx+ca*3,gy+sa*3,1.4f);Saber(c,gx,gy,angle,47);
+        else(gx,gy,angle)=(sx-15+Swing(p,1,.5f),sy-9+s*.5f+Swing(p,3,.5f),-1.05f+Swing(p,0,.035f));
+        float ox=sx-9,oy=sy+3,mx=(ox+gx)/2-(h>0?0:turns?8:6),my=(oy+gy)/2+(h>0?3:6);
+        void Blade(){float ca=MathF.Cos(angle),sa=MathF.Sin(angle);c.Tube(Strap,gx-ca*6,gy-sa*6,1.4f,gx+ca*3,gy+sa*3,1.4f);if(turns)Narrow(c,gx,gy);else Saber(c,gx,gy,angle,47);
             c.Tube(Vow,gx-ca*6,gy-sa*6,1.2f,gx-ca*2-sa*-4.5f,gy-sa*2-ca*4.5f*-1,1.1f,gx+ca*4-sa*3,gy+sa*4+ca*3,1.4f,gx+ca*4+sa*3,gy+sa*4-ca*3,1.2f);}
         if(w>0)Blade();
         c.Tube(Bright,ox,oy,3.9f,mx,my,3.4f,gx,gy,2.8f);c.Ball(mx,my,3.5f,3.3f,Bright);c.Spike(Vow,mx-1,my+1,2.6f,4,2.4f,3);
@@ -191,9 +213,25 @@ public partial class Room
     }
     /// <summary>One Warden.</summary>
     /// <param name="sunk">0 stands on the floor. 1 is all the way inside the shadow. Use it for the change of places.</param>
+    /// <summary>The way each Warden looked last, and since when.</summary>
+    readonly (int Side,float Since)[] turned=new (int,float)[2];
     void DrawWarden(string name,V at,int side,Pose pose,float sunk=0,bool hurt=false)
     {
         var kind=Bestiary.All[name];
+        // The chapter gives two frames for a rest and one for a run. Here they get their breath and their speed.
+        int who=name=="Aldric"?0:1;
+        var (still,held)=Bearing(who,at,pose.Frame);
+        if(pose.Rank!=Bestiary.Fallen){
+            if(pose.Frame is 2 or 3 && (still || pose.Frame!=((int)(clock*8+who*3)&7)))pose=new(Bestiary.Calm+((int)(clock*5+who*3)&7),pose.Rank);
+            else if(pose.Frame==11 && pose.Rank!=Bestiary.Alone)pose=new(Bestiary.Runs+((int)(clock*12)&1),pose.Rank);
+            else if(pose.Frame==12)pose=new(Bestiary.Stops+(held<.09f?0:1),pose.Rank);
+        }
+        // Nobody flips a shield or a saber at once. For a moment it is seen from the edge, and what hangs from them still trails the old way.
+        ref var last=ref turned[who];
+        if(last.Side==0 || clock<last.Since)last=(side,-9);
+        if(last.Side!=side)last=(side,clock);
+        bool settled=who==0?pose.Rank is Bestiary.Keeps or Bestiary.Alone && pose.Frame is not (11 or 12):pose.Rank is Bestiary.Keeps or Bestiary.Alone or Bestiary.Glances && (pose.Frame<8 || pose.Frame is >=Bestiary.Calm and <Bestiary.Runs);
+        if(settled && clock-last.Since<.08f && sunk<=0){pose=new(Bestiary.Turns,who==0?Bestiary.Keeps:pose.Rank);side=-side;}
         var body=Model(name,pose,side).Body;
         if(hurt)body=Flash(body);
         int down=(int)(sunk*96),shown=kind.Foot+4-down;

@@ -10,6 +10,7 @@ public partial class Room
             return;
         }
         DarkIce();
+        LandLife(area);
         ThirdWeather(area);
         int t=(int)(visit.Time*50);
         CoastLife(area);
@@ -19,14 +20,7 @@ public partial class Room
                 var p=Visit.ThinSpots[i];
                 int x=(int)p.X-cx,y=(int)p.Y-cy;
                 bool weak=visit.WeakIce==i;
-                Oval(x,y+1,20,19,"436888");Oval(x-1,y,19,18,"b7e3ec");
-                Oval(x,y,19,18,weak?"5196ae":"92bccb");
-                for(int j=0;j<7;j++){
-                    int a=(int)(17*Math.Sin(j*.9)),b=(int)(17*Math.Cos(j*.9));
-                    int u=x+a/2+3,v=y+b/2-2;
-                    Stroke(x,y,u,v,1,"385675");Stroke(u,v,x+a,y+b,1,"385675");
-                    Stroke(u+1,v,x+a+1,y+b,1,"eefcff");
-                }
+                frame.BlendRect(ThinIce.Disc(i,weak),new(-24,-24,49,49),new(x-24,y-24));
                 if(weak)Oval(x,y,1+(int)(visit.Fracture*24),1+(int)(visit.Fracture*17),"163352");
             }
         }

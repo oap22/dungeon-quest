@@ -13,6 +13,10 @@ static partial class Bestiary
     const string Pane="24406a 5680ac 96c0dc d6eefa ffffff",PaneFar="182c4e 3a5e88 6c98bc a4cce4 d8f0fc",Chrome="1e2a4a 5a6e94 a4b8d0 e4eef8 ffffff",
         RosePane="4a1c4c 8a4878 c890b4 f0ccde ffffff",RoseFar="32143a 623460 98688e c89cba ecd4e4",Halo="6a4a5c a88a80 dcc8a4 f8ecc8 ffffff",Sky="03030a 05060f 090b1a 101630 1c2850";
     static readonly string[] GlassArms={"sword","rusty-sword","briar","axe","hammer","trident","crescent","winter","saber","rapier","thornlash","maul","fang","sting","starfall","dawnbringer","needle"};
+    /// <summary>The first of eight frames in which a fighter only breathes.</summary>
+    internal const int Calm=16;
+    /// <summary>One moment between the rest and the windup. The blade passes the hip and points back.</summary>
+    internal const int Halfway=28;
     static void Glass()
     {
         foreach(string arm in GlassArms)All["Glass "+arm]=new(190,150,128,14,(c,p)=>GlassKnight(c,p,arm));
@@ -25,8 +29,12 @@ static partial class Bestiary
         int state=p.Rank/32*32,gone=p.Rank%32;
         bool noShield=(gone&LostShield)>0,noCape=(gone&LostCape)>0,noChest=(gone&LostChest)>0,noWeapon=(gone&LostWeapon)>0,never=(gone&NoShield)>0;
         bool block=state==Blocks,open=state==Cracks,back=state==FromBehind,ends=state==Shatters;
-        float s=p.Step,w=p.Wind,h=p.Hit,lean=ends?6:open?-5:-5*w+11*h+(block?3:0),dip=(ends?18:open?4:block?4:0)+3*w+5*h+p.Breath*.4f;
-        float hip=-28+dip*.7f,sx=lean,sy=-50+dip;
+        // The eight steps of its breath. The chest goes first. The shield arm and the hair come one step later.
+        bool calm=p.Frame is >=Calm and <Calm+8,mid=p.Frame==Halfway;
+        float Swell(float late,float size)=>calm?size*.5f*(1-MathF.Cos((p.Frame-late)*MathF.Tau/8)):0;
+        float Drift(float late,float size)=>calm?size*MathF.Sin((p.Frame-late)*MathF.Tau/8):0;
+        float s=p.Step,w=mid?.3f:p.Wind,h=p.Hit,lean=ends?6:open?-5:-5*w+11*h+(block?3:0),dip=(ends?18:open?4:block?4:0)+3*w+5*h+p.Breath*.4f;
+        float hip=-28+dip*.7f,sx=lean,sy=-50+dip+Swell(0,1.5f);
         string body=noChest?Sky:Pane,far=noChest?Sky:PaneFar;
         void Stars(float x,float y,float rx,float ry,int count,int seed)
         {
@@ -37,7 +45,7 @@ static partial class Bestiary
         }
         // The cape stands out to one side, as if a painter had placed it.
         if(!noCape&&!back)for(int i=0;i<5;i++){
-            float hx=sx-19-i*4.4f-9*h+4*w+s*(1+.3f*i),hy=sy+33-i*6.6f-5*h+(ends?6:0)+s*(i%2),ax=hx-sx+4,ay=hy-sy,l=MathF.Sqrt(ax*ax+ay*ay),nx=-ay/l,ny=ax/l,wide=5.6f;
+            float hx=sx-19-i*4.4f-9*h+4*w+s*(1+.3f*i)+Drift(1+i*.9f,1.7f),hy=sy+33-i*6.6f-5*h+(ends?6:0)+s*(i%2)+Drift(2+i*.9f,1.1f),ax=hx-sx+4,ay=hy-sy,l=MathF.Sqrt(ax*ax+ay*ay),nx=-ay/l,ny=ax/l,wide=5.6f;
             // Each fold is one long pane with a cut end.
             c.Plate(i%2==0?RosePane:RoseFar,2,(u,v)=>{float k=(u-sx)*nx+(v-sy)*ny;return k>1.6f?1:k<-2.4f?-1:0;},sx-4+nx*2,sy+ny*2,sx-4-nx*2,sy-ny*2,hx-nx*wide*.8f-ax/l*7,hy-ny*wide*.8f-ay/l*7,hx,hy,hx+nx*wide-ax/l*4,hy+ny*wide-ay/l*4);
             c.Line(sx-5,sy+1,hx-ax/l*3,hy-ay/l*3,i%2==0?"ffffff":"ecd4e4");
@@ -45,7 +53,7 @@ static partial class Bestiary
         void Leg(bool isFar)
         {
             string glass=isFar?far:body,boot=noChest?Sky:isFar?RoseFar:Chrome;
-            float d=isFar?1:-1,foot=ends?(isFar?13:-13):d*6.5f+(isFar?8:-9)*h+(isFar?2:-4)*w,knee=ends?(isFar?15:-3):(lean*.5f+d*4+foot)*.5f+2,rise=ends?(isFar?-15:-5):-14,up=ends?0:Math.Max(0,p.Lift*-d)*1.8f*(1-w)*(1-h)*(open||block?0:1);
+            float d=isFar?1:-1,foot=ends?(isFar?13:-13):d*6.5f+(isFar?8:-9)*h+(isFar?2:-4)*w,knee=ends?(isFar?15:-3):(lean*.5f+d*4+foot)*.5f+2,rise=ends?(isFar?-15:-5):-14,up=ends||calm?0:Math.Max(0,p.Lift*-d)*1.8f*(1-w)*(1-h)*(open||block?0:1);
             c.Tube(glass,Gleam(isFar?2:6),lean*.5f+d*3.6f,hip,4.9f,knee,rise-up*.5f,4);
             c.Tube(boot,Gleam(4),knee,rise+2-up*.5f,3.9f,foot,-5-up,3.5f);
             c.Tube(boot,foot-2,-3.2f-up,3.1f,foot+3,-2.6f-up,2.8f,foot+7.5f,-1.8f-up,1.8f);
@@ -60,6 +68,7 @@ static partial class Bestiary
         else if(h>0)(bx,by)=(sx-8,sy+14);
         else if(w>0)(bx,by)=(sx+18,sy+9-2*w);
         else(bx,by)=(sx+15,sy+14+s*.5f);
+        by+=Swell(1,1.6f)-Swell(0,1.5f);
         bool two=WeaponCombat.For(arm).Hands==2&&!noWeapon;
         var (gx,gy,angle)=Grip();
         if(two&&!open&&!ends)(bx,by)=(gx+MathF.Cos(angle)*8,gy+MathF.Sin(angle)*8);
@@ -80,7 +89,7 @@ static partial class Bestiary
             // The scarf, with a knot that no hand could tie.
             c.Tube(RosePane,Gleam(2),sx-8,sy-2,4,sx,sy+1.5f,4.6f,sx+8,sy-3,3.8f);c.Tube(RoseFar,sx+3,sy+1,3,sx+7,sy+8,2.4f,sx+6+s*.5f,sy+16,1.2f);c.Ball(sx+3,sy+1,3,2.7f,RosePane);c.Ball(sx+3,sy+.6f,1.2f,1.2f,Halo);
         }
-        Head(sx+1+(ends?5:0)+2*h,sy-12+(ends?6:0)+h);
+        Head(sx+1+(ends?5:0)+2*h,sy-12+(ends?6:0)+h+Swell(1,1.5f)-Swell(0,1.5f));
         if(back){
             // From behind you see only the cape and your own hair.
             for(int i=-3;i<=3;i++){float hx=sx+i*5+s*(.5f+.1f*i);c.Tube(i%2==0?RosePane:RoseFar,Gleam(i*4+20),sx+i*2.6f,sy-1,4,sx+i*3.8f,sy+15,4.4f,hx,-10-(i*i%3)*2,4.2f);c.Spike(RosePane,hx,-9-(i*i%3)*2,1.57f,6,5,2);}
@@ -105,12 +114,13 @@ static partial class Bestiary
             if(block)return (sx-13,sy+20,2.2f);
             if(open)return (sx-15,sy+25+s*.5f,1.75f);
             if(back)return (sx-14,sy+24,1.9f);
+            if(mid)return bow?(sx-1,sy+13,.25f):pole?(sx-15,sy+13,-.6f):(sx-17,sy+18,3.1f);
             if(bow)return h>0?(sx+17,sy+5,0):w>0?(sx+15,sy+5-3*w,0):(sx-12,sy+20,.5f);
             if(pole)return h>0?(sx+15,sy+9,.05f):w>0?(sx-13-5*w,sy+8,.02f-.1f*w):(sx-13,sy+16,-1.2f);
             if(h>=1)return (sx+20,sy+7,.08f);
             if(h>0)return (sx+18,sy+17,.75f);
             if(w>0)return (sx-11-6*w,sy+10-20*w,-1.4f-1.1f*w);
-            return (sx-14,sy+22+s*.7f,2.1f);
+            return (sx-14+Drift(2,.4f),sy+22+s*.7f,2.1f+Drift(0,.05f));
         }
         void Head(float x,float y)
         {
@@ -179,6 +189,11 @@ public partial class Room
     {
         string name="Glass "+weapon;
         if(!Bestiary.All.TryGetValue(name,out var kind))kind=Bestiary.All[name="Glass sword"];
+        // Between its blows it breathes. The chapter gives only two frames for that.
+        var (still,held)=Bearing(2,at,pose.Frame);
+        if(pose.Frame==8 && held<.07f)pose=new(Bestiary.Halfway,pose.Rank);
+        bool calm=pose.Frame is 2 or 3 && (still || pose.Frame!=((int)(clock*8)&7));
+        if(calm)pose=new(Bestiary.Calm+((int)(clock*6)&7),pose.Rank);
         var body=Model(name,pose,side).Body;
         if(hurt)body=Flash(body);
         int x=(int)at.X,y=(int)at.Y;
@@ -186,6 +201,16 @@ public partial class Room
         frame.Glow(x+6,y+3,34,11,Canvas.Ink("cfe8ff"),.34f);
         frame.Contact(x,y,13,4,.45f);
         frame.BlendRect(body,new(0,0,kind.Width,kind.Height),new(x-kind.Width/2,y-kind.Foot));
+        float sweep=clock%2.4f/.6f;
+        if(!calm || hurt || sweep>=1)return;
+        // One gleam goes over the glass from the upper left to the lower right.
+        int band=(int)(sweep*170)-10;
+        for(int v=kind.Foot-84;v<kind.Foot+6;v++)for(int k=0;k<6;k++){
+            int u=kind.Width/2-46+band-(v-kind.Foot+84)*3/4+k;
+            if(k==4 || u<0 || u>=kind.Width || v<0 || v>=kind.Height)continue;
+            var ink=body.GetPixel(u,v);
+            if(ink.A>.9f && ink.R+ink.G+ink.B>1.05f)frame.Tint(x-kind.Width/2+u,y-kind.Foot+v,Canvas.Ink("ffffff"),k==5?.35f:.6f);
+        }
     }
     /// <summary>The glass sings: thin rings in the air before each blow.</summary>
     void GlassSings(V at,float progress)
@@ -252,14 +277,17 @@ public partial class Room
                 if(d>.62f){float k=(d-.62f)/.38f;int tile=(int)MathF.Floor(x/(8+20*k))+(int)(k*k*9);t=(tile&1)==0?3:2;}
                 else if(Math.Abs(x)<9-0*d&&d is >.34f and <.62f)t=4;
                 if(sheen<5||sheen is >8 and <10)t++;
-                if(e>-3)t=0;
+                // The frame stands proud of the glass and throws a dark edge on it from the left and the top.
+                if(e>-3 || x<0 && Edge(x,y)>-6)t=0;
                 if(((x&1)*2+(y&1)*3&3)==0&&sheen is >5 and <8)t++;
                 Set(x,y,cold[Math.Clamp(t,0,5)]);
             }
             for(int d=-1;d<=1;d+=2)for(int i=0;i<7;i++){int x=d*(w+7);Set(x+i-3,-h/2-3+Math.Abs(i-3),"fff0b4");Set(x+i-3,-h/2+3-Math.Abs(i-3),"7a4c1c");}
         }
         int left=(int)foot.X-w-20,top=(int)foot.Y-h-22;
-        frame.Contact((int)foot.X,(int)foot.Y+4,w+14,7,.5f);
+        // The light comes from the upper left, so the shade lies on the wall at the right and under the foot.
+        for(int j=0;j<h+4;j++){int y=(int)foot.Y+3-j,run=j<h-34?w+13:(int)((w+13)*MathF.Sqrt(Math.Max(0,1-(j-h+34)*(j-h+34)/1700f)));for(int i=0;i<6;i++)frame.Tint((int)foot.X+run+i,y+5,Canvas.Ink("0a0a20"),i<4?.5f:.3f);}
+        for(int j=0;j<6;j++)for(int i=-w-8+j;i<w+18-j;i++)frame.Tint((int)foot.X+i,(int)foot.Y+12+j,Canvas.Ink("0a0a20"),j<4?.5f:.3f);
         frame.BlendRect(mirror,new Rect2I(0,0,w*2+40,h+34),new(left,top));
         if(cracked<=0)return;
         V heart=foot-new V(0,48);
@@ -281,15 +309,15 @@ public partial class Room
     {
         string name=Bestiary.All.ContainsKey("Glass "+weapon)?"Glass "+weapon:"Glass sword";
         var kind=Bestiary.All[name];
-        var body=Model(name,new((int)(clock*5)&7,(turned?Bestiary.Reflects:Bestiary.FromBehind)),1).Body;
-        float size=.6f+.4f*near;
-        int base0=(int)(foot.Y-7-22*(1-near));
-        for(int y=0;y<kind.Height*size;y++)for(int x=0;x<kind.Width*size;x++){
-            var ink=body.GetPixel(Math.Min(kind.Width-1,(int)(x/size)),Math.Min(kind.Height-1,(int)(y/size)));
-            if(ink.A<=0)continue;
-            int u=(int)(foot.X+x-kind.Width*size/2),v=(int)(base0+y-kind.Foot*size);
-            if(Math.Abs(u-foot.X)>MirrorHalf-3||v>foot.Y-6||v<foot.Y-MirrorHigh+4)continue;
-            frame.Tint(u,v,ink,.62f+.3f*near);
+        // Three sizes, each one modelled again. A pixel of the reflection is as large as a pixel of the room.
+        int step=near<.34f?0:near<.8f?1:2,beat=(int)(clock*5)&7;
+        float size=.6f+.2f*step;
+        var body=Sculpt($"mirror{name}{turned}{step}{beat}",kind.Width,kind.Height,kind.Foot,1,c=>{c.Scale=size;kind.Build(c,new(Bestiary.Calm+beat,turned?Bestiary.Reflects:Bestiary.FromBehind));}).Body;
+        int left=(int)foot.X-kind.Width/2,top=(int)(foot.Y-7-22*(1-near))-kind.Foot;
+        for(int y=Math.Max(0,(int)foot.Y-MirrorHigh+4-top);y<kind.Height && y+top<=foot.Y-6;y++)for(int x=0;x<kind.Width;x++){
+            var ink=body.GetPixel(x,y);
+            if(ink.A<=0 || Math.Abs(x+left-foot.X)>MirrorHalf-3)continue;
+            frame.Tint(x+left,y+top,ink,.62f+.3f*near);
         }
     }
 }

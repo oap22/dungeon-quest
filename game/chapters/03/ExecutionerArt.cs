@@ -5,25 +5,48 @@ using V=System.Numerics.Vector2;
 static partial class Bestiary
 {
     internal const string KingGold="3a1c1c 7a4420 c08a30 f0c858 fff8c4",DuskSkin="22121c 4a2a2c 7a4a3c a87054 d8a078",TombLinen="3c2a2a 7a6044 b89a68 e4cc94 fff4d0",
-        TombLapis="10183a 1e3468 30589c 5a8cc8 a4d0f0",AxeHaft="1e1218 4a2824 7c4832 ac7446 dcac74",Hollowness="030208 07050d 0c0915 140f20 1e182c";
+        TombLapis="10183a 1e3468 30589c 5a8cc8 a4d0f0",MoonGold="4a2420 8a5226 c08a30 f0c858 fff8c4",AxeHaft="1e1218 4a2824 7c4832 ac7446 dcac74",Hollowness="030208 07050d 0c0915 140f20 1e182c";
     /// <summary>The Executioner's Crescent, along an angle. (0,0) is the front hand.</summary>
     internal static void MoonAxe(Clay c,float angle,int edge,bool hot)
     {
         float u=MathF.Cos(angle),v=MathF.Sin(angle);
         V P(float along,float over)=>new(u*along-v*over*edge,v*along+u*over*edge);
-        c.Tube(AxeHaft,(t,_)=>(int)(t*26)%4==0?-1:0,P(-44,0).X,P(-44,0).Y,2.3f,P(50,0).X,P(50,0).Y,2.3f);
+        c.Tube(AxeHaft,(t,_)=>(int)(t*26)%4==0?-1:0,P(-44,0).X,P(-44,0).Y,2.3f,P(45,0).X,P(45,0).Y,2.3f);
         for(int k=0;k<4;k++){var a=P(-34+k*9,-2.6f);var b=P(-31+k*9,2.6f);c.Tube(KingGold,a.X,a.Y,1.3f,b.X,b.Y,1.3f);}
         c.Ball(P(-46,0).X,P(-46,0).Y,4,4,KingGold);
         // A moon. The outer edge has been sharpened so often that it is almost light.
         var p=new float[(15+13)*2];int n=0;
         for(int i=0;i<15;i++){float a=-1.95f+i*3.9f/14;var q=P(38+MathF.Sin(a)*29,4+MathF.Cos(a)*27);p[n++]=q.X;p[n++]=q.Y;}
         for(int i=0;i<13;i++){float a=1.7f-i*3.4f/12;var q=P(38+MathF.Sin(a)*23,-3+MathF.Cos(a)*18);p[n++]=q.X;p[n++]=q.Y;}
-        c.Plate(KingGold,2,p);
-        for(int i=0;i<26;i++){float a=-1.8f+i*3.6f/25;var q=P(38+MathF.Sin(a)*28,4+MathF.Cos(a)*26);c.Dot(q.X-(hot?1:0),q.Y,hot?3:2,hot?2:1,hot?"ffffff":"fff8c4");}
+        // The end of the haft sits close behind the boss.
+        var e0=P(43,0);var e1=P(45,0);c.Tube("2c1820 54301f 84502a b07a3c dca858",e0.X,e0.Y,2.8f,e1.X,e1.Y,2.6f);
+        // Socket and straps are one solid casting. Its sides curve out where it goes in behind the back of the moon.
+        ReadOnlySpan<float> half=stackalloc float[]{0,20, 12.6f,14.4f, 19,9.6f, 15,9, 10.6f,7.4f, 7.4f,4.6f, 5.6f,1, 5,-2};
+        var web=new float[half.Length*2];
+        for(int i=0;i<half.Length;i+=2){
+            var q=P(38+half[i],half[i+1]);web[i]=q.X;web[i+1]=q.Y;
+            q=P(38-half[i],half[i+1]);web[^(i+2)]=q.X;web[^(i+1)]=q.Y;
+        }
+        c.Plate("3a1c1c 6a3a1c a87028 dca848 f8dc90",2,web);
+        // Gold on the bevel, then the plate, a darker spine, and a dark foot where the straps hold it.
+        c.Plate(MoonGold,2,(x,y)=>{
+            float al=x*u+y*v,ov=(y*u-x*v)*edge,rim=1-MathF.Sqrt((al-38)*(al-38)/841+(ov-4)*(ov-4)/729),back=MathF.Sqrt((al-38)*(al-38)/529+(ov+3)*(ov+3)/324)-1;
+            float t=rim/Math.Max(.01f,rim+back);
+            return t<.20f?1:t<.54f?0:t<.80f?-1:-2;
+        },p);
         // Small signs run around the blade. He adds one after each day of work.
-        for(int i=0;i<9;i++){float a=-1.2f+i*.3f;var q=P(38+MathF.Sin(a)*25,2+MathF.Cos(a)*21);c.Dot(q.X,q.Y,i%2+1,1,"7a4420");c.Dot(q.X,q.Y+2,1,1,"7a4420");}
+        for(int i=0;i<9;i++){float a=-1.2f+i*.3f;var q=P(38+MathF.Sin(a)*25.4f,2+MathF.Cos(a)*22);c.Dot(q.X,q.Y,i%2+1,1,"5c3018");c.Dot(q.X,q.Y+1,i%2+1,1,"d8a040");}
+        // The edge is one line. It is bright only where it looks into the light.
+        for(int i=0;i<=130;i++){
+            float a=-1.82f+i*.028f,nx=MathF.Sin(a)/29,ny=MathF.Cos(a)/27*edge,lit=((u*nx-v*ny)*-.62f+(v*nx+u*ny)*-.78f)*28;
+            var q=P(38+MathF.Sin(a)*28,4+MathF.Cos(a)*26);
+            c.Dot(q.X,q.Y,1,1,hot?lit>-.35f?"ffffff":"fff8c4":lit>.05f?"fff8c4":lit>-.55f?"f0c858":"d8a040");
+        }
+        // A rivet through the blade over each end of the casting.
+        foreach(int d in new[]{-1,1}){var q=P(38+d*16.5f,13);c.Dot(q.X-1,q.Y-1,2,2,"5c3018");c.Dot(q.X-1,q.Y-1,1,1,"fff8c4");}
         var w0=P(38,-3);c.Ball(w0.X,w0.Y,5.4f,5.4f,KingGold);c.Ball(w0.X,w0.Y,3,3,TombLapis);
-        var h=P(38,-8);var tail=P(38,-18);c.Tube(KingGold,h.X,h.Y,3,tail.X,tail.Y,1);
+        // The back of the socket is short and blunt.
+        var h=P(38,-8);var tail=P(38,-9.4f);c.Tube(KingGold,h.X,h.Y,2.6f,tail.X,tail.Y,2);
     }
     /// <summary>The executioner. He has a mask of gold, and there is no face on it.</summary>
     /// <param name="mask">1 on, 0 fallen off.</param>
@@ -140,7 +163,7 @@ public partial class Room
                 b.Box(u,w+3,3,1,"ecc684");
             }
         }
-        // The floor: large slabs, sand in the joints, and old cuts that are full of gold.
+        // The floor: large slabs, sand in the joints, and old cuts that he has worn down with his feet.
         for(int y=T;y<Arena.Bottom;y++)for(int x=L;x<R;x++){
             int row=(y-T)/24,v=(y-T)%24,off=row*59%71,u=(x+90+off)%71,tile=(x+90+off)/71,d=((x&1)*2+(y&1)*3)&3;
             float n=MathF.Sin(x*.03f+MathF.Sin(y*.05f)*2)+MathF.Sin(y*.06f+MathF.Sin(x*.025f)*1.6f)*.8f,far=(x-240)*(x-240)/70000f+(y-140)*(y-140)/17000f;
@@ -151,8 +174,20 @@ public partial class Room
             if(y<T+4)light-=1;
             b.Box(x,y,1,1,stone[Math.Clamp((int)light,0,6)]);
         }
-        foreach(var (cx,cy,r,a,h) in new[]{(148f,96f,74f,.9f,.8f),(318f,120f,88f,1.9f,.7f),(250f,70f,96f,1.3f,.55f),(120f,214f,60f,-.6f,.7f),(372f,226f,64f,3.7f,.8f)})
-            for(float t=-h;t<h;t+=.008f){int x=(int)(cx+MathF.Cos(a+t)*r),y=(int)(cy+MathF.Sin(a+t)*r*.8f);if(x<L+4||x>R-6||y<T+6||y>Arena.Bottom-4)continue;b.Box(x,y+1,1,1,"3c2226");b.Box(x,y,1,1,(x+y)%9==0?"fff8c4":(x+y)%3==0?"f0c858":"c08a30");}
+        // Each scar is as old as the floor: a dark groove with a worn lower lip. It stops at the joints and runs out thin.
+        foreach(var (cx,cy,r,a,h) in new[]{(148f,96f,74f,.9f,.8f),(318f,120f,88f,1.9f,.7f),(250f,70f,96f,1.3f,.55f),(120f,214f,60f,-.6f,.7f),(372f,226f,64f,3.7f,.8f)}){
+            int step=(int)(2*h*r),old=-999;
+            for(int i=0;i<step;i++){
+                float part=i/(float)step,t=-h+2*h*part,end=Math.Min(part,1-part);
+                int x=(int)(cx+MathF.Cos(a+t)*r),y=(int)(cy+MathF.Sin(a+t)*r*.8f);
+                if(x<L+4||x>R-6||y<T+6||y>Arena.Bottom-4)continue;
+                int v=(y-T)%24,row=(y-T)/24,u=(x+90+row*59%71)%71;
+                if(v<2||v>21||u<2||u>69||end<.09f&&i%3==0||MathF.Sin(i*.21f+cx)>.93f)continue;
+                bool deep=end>.16f;
+                b.Box(x,y,1,1,deep?"3c2226":"4a2a2a");if(deep&&x!=old)b.Box(x,y-1,1,1,"4a2a2a");
+                b.Box(x,y+1,1,1,deep?"94603f":"80503c");old=x;
+            }
+        }
         // Lamps, jars, and the plates that wait for a name.
         foreach(int x in new[]{120,360})b.Set(x,T+14,50,60,c=>{c.Tube(Bestiary.KingGold,0,0,4,0,-22,2.2f);c.Ball(0,-1,9,3.6f,Bestiary.KingGold);c.Ball(0,-25,11,5.4f,Bestiary.KingGold);c.Ball(0,-27,8.4f,3,Bestiary.Hollowness);},9);
         void Jar(int x,int y,float s,int band)=>b.Set(x,y,40,50,c=>{c.Scale=s;c.Ball(0,-11,9,11,"3a1e20 6e3c2c a4623c d0925a f0c890",0,(u,v)=>MathF.Abs(v+.1f)<.12f?-1:0);c.Tube("3a1e20 6e3c2c a4623c d0925a f0c890",0,-20,4,0,-26,5.4f);c.Ball(0,-26,4.6f,1.8f,Bestiary.Hollowness);c.Tube(band==0?Bestiary.TombLapis:Bestiary.KingGold,-8,-14,1.6f,0,-12,1.8f,8,-14,1.6f);},10);
@@ -174,26 +209,6 @@ public partial class Room
         if(gone && after<4 || man.Called && !gone && man.State==GoldenExecutioner.Do.Stride && man.T<1.5f)
             // For a moment the wall remembers.
             for(int row=0;row<2;row++)for(int i=0;i<12;i++){float t=gone?MathF.Sin(Math.Clamp((after-1-i*.07f)/1.6f,0,1)*MathF.PI):i is 2 or 9?1-man.T/1.5f:0;if(t>0)frame.Glow(Arena.Left+27+i*41,-30+row*23,24,14,Canvas.Ink("ffe88a"),t*.8f);}
-        foreach(var blow in man.Blows)Cutting(blow);
-        for(int g=0;g<2;g++){
-            var guard=man.Guards[g];
-            if(guard.Life<=0){
-                // Under the linen there was only sand.
-                float t=man.Sand[g]/.9f;var heap=guard.Enemy;if(t>=1)continue;
-                var empty=Fading("guard-gone",Sculpt("tombguard-empty",120,120,90,1,c=>Bestiary.TombGuard(c,0,0,.4f,false)),Math.Clamp((int)(t*8),0,7));
-                Sorted(heap.Y,()=>{frame.Contact((int)heap.X,(int)heap.Y,(int)(13+t*7),5,.5f*(1-t));Lay(empty,90,(int)heap.X,(int)(heap.Y+t*12),t<.12f);
-                    for(int i=0;i<34;i++){float q=Math.Min(1,t*1.5f+i%5*.05f);Box((int)(heap.X-14+i*11%28+(i%7-3)*t*4),(int)(heap.Y-(i*17%52)*(1-q*q)-1),i%4==0?2:1,1,i%3==0?"fff4d0":"e4cc94");}});
-                continue;
-            }
-            var stab=man.Stab(g);
-            int beat=(int)(clock*3+g*3)&7,side=visit.Feet.X>=guard.Enemy.X?1:-1;var at=Shaken(guard);
-            float spear=-1.35f;if(stab!=null){var way=(stab.To-stab.At)*new V(side,1);spear=MathF.Round(MathF.Atan2(way.Y,way.X)*8/MathF.Tau*4)/4*MathF.Tau/8;}
-            var body=Sculpt($"tombguard{beat}{spear}{stab!=null}",120,120,90,side,c=>Bestiary.TombGuard(c,beat,0,spear,stab!=null));
-            float rise=man.State==GoldenExecutioner.Do.Stride && man.T<.9f && man.Guards[1-g].Life>0 && guard.Life>=2 && guard.Enemy.Y<112?man.T/.9f:1;
-            float back=stab!=null?stab.Progress*4:0;
-            Sorted(at.Y,()=>{frame.Contact((int)at.X,(int)at.Y,13,5,.5f);if(rise<1){int h=(int)(90*rise);frame.BlendRect(body.Body,new(0,0,120,h+4),new((int)at.X-60,(int)at.Y-h));}else Lay(body,90,(int)(at.X-side*back),(int)at.Y,guard.Flash>.06f);});
-        }
-        if(gone && after>5)return;
         int pace=(int)(clock*2.2f)&7;
         var spot=Shaken(man.Body);bool hurt=man.Body.Flash>.09f && !gone;
         var aim=(man.Goal-man.At)*new V(man.Side,1);float angle=MathF.Atan2(aim.Y,aim.X);
@@ -219,8 +234,34 @@ public partial class Room
         hand=new(q(hand.X,.5f),q(hand.Y,.5f));turn=q(turn,32/MathF.Tau);lean=q(lean,5);crouch=q(crouch,5);stride=q(stride%MathF.Tau,8/MathF.Tau);
         var model=Sculpt($"golden{pace}{hand}{turn}{lean}{crouch}{stride}{edge}{behind}{hot}{mask}",300,260,180,man.Side,c=>Bestiary.Headsman(c,pace,stride,lean,crouch,hand,turn,edge,behind,hot,mask));
         int x=(int)MathF.Round(spot.X),y=(int)MathF.Round(spot.Y);
+        // Shadows lie on the bare floor, below every mark and every body.
+        if(!gone || after<5){
+            float there=gone?Math.Clamp((5-after)/2,0,1):1;
+            frame.Cast(model.Body,new(0,0,300,260),new(x-150,y-180),180,.36f*there,.46f);
+        }
+        foreach(var blow in man.Blows)Cutting(blow);
+        for(int g=0;g<man.Guards.Length;g++){
+            var guard=man.Guards[g];
+            if(guard.Life<=0){
+                // Under the linen there was only sand.
+                float t=man.Sand[g]/.9f;var heap=guard.Enemy;if(t>=1)continue;
+                var empty=Fading("guard-gone",Sculpt("tombguard-empty",120,120,90,1,c=>Bestiary.TombGuard(c,0,0,.4f,false)),Math.Clamp((int)(t*8),0,7));
+                Sorted(heap.Y,()=>{frame.Contact((int)heap.X,(int)heap.Y,(int)(13+t*7),5,.5f*(1-t));Lay(empty,90,(int)heap.X,(int)(heap.Y+t*12),t<.12f);
+                    for(int i=0;i<34;i++){float q=Math.Min(1,t*1.5f+i%5*.05f);Box((int)(heap.X-14+i*11%28+(i%7-3)*t*4),(int)(heap.Y-(i*17%52)*(1-q*q)-1),i%4==0?2:1,1,i%3==0?"fff4d0":"e4cc94");}});
+                continue;
+            }
+            var stab=man.Stab(g);
+            int beat=(int)(clock*3+g*3)&7,side=visit.Feet.X>=guard.Enemy.X?1:-1;var at=Shaken(guard);
+            float spear=-1.35f;if(stab!=null){var way=(stab.To-stab.At)*new V(side,1);spear=MathF.Round(MathF.Atan2(way.Y,way.X)*8/MathF.Tau*4)/4*MathF.Tau/8;}
+            var body=Sculpt($"tombguard{beat}{spear}{stab!=null}",120,120,90,side,c=>Bestiary.TombGuard(c,beat,0,spear,stab!=null));
+            float rise=man.State==GoldenExecutioner.Do.Stride && man.T<.9f && man.Guards[1-g].Life>0 && guard.Life>=2 && guard.Enemy.Y<112?man.T/.9f:1;
+            float back=stab!=null?stab.Progress*4:0;
+            if(rise>=1)frame.Cast(body.Body,new(0,0,120,120),new((int)(at.X-side*back)-60,(int)at.Y-90),90,.34f,.5f);
+            Sorted(at.Y,()=>{frame.Contact((int)at.X+1,(int)at.Y,11,4,.5f);if(rise<1){int h=(int)(90*rise);frame.BlendRect(body.Body,new(0,0,120,h+4),new((int)at.X-60,(int)at.Y-h));}else Lay(body,90,(int)(at.X-side*back),(int)at.Y,guard.Flash>.06f);});
+        }
+        if(gone && after>5)return;
         Sorted(spot.Y,()=>{
-            frame.Contact(x,y+1,36,12,.55f);
+            frame.Contact(x+2,y,25,6,.55f*(gone?Math.Clamp((5-after)/2,0,1):1));
             var body=gone && after>2.9f?Fading($"golden-gone",model,Math.Clamp((int)((after-2.9f)*4),1,7)):model;
             Lay(body,180,x,y,hurt);
             if(gone && after>2.2f)for(int i=0;i<60;i++){float r=(clock*.8f+i*.173f)%1;Box((int)(x-30+i*37%60+r*r*30),(int)(y-90+i*23%80+r*30),i%4==0?2:1,1,i%3==0?"fff4d0":"e4cc94");}

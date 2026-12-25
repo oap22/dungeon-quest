@@ -48,20 +48,20 @@ public partial class Room
         }
         Rim(new(272,56,166,155),"805036","241b21");
         var chosen=Kept(relic);
-        if(Gifted(relic) is {} blessing){
-            TextAt(280,64,blessing.Name,11,"ffdb99");
-            int y=80;
-            foreach(var line in Wrap(blessing.Effect,148)){TextAt(280,y,line);y+=12;}
-            if(Array.IndexOf(visit.Carrying,blessing)>=0)TextAt(280,y+4,"You carry it",11,"77dbcc");
-        }
-        else if(chosen==null)TextAt(280,64,"Not found yet",11,FaintInk);
-        else{
+        // The picture stands beside the name, as it does for gear. The words lie below it.
+        void Card(string icon,string name,string state,string effect)
+        {
+            DrawPicture(icon);
             int y=64;
-            foreach(var line in Wrap(chosen.Title,148)){TextAt(280,y,line,11,"ffdb99");y+=12;}
-            y+=4;
-            foreach(var line in Wrap(chosen.Effect,148)){TextAt(280,y,line);y+=12;}
-            if(visit.Boon==chosen.Title)TextAt(280,y+4,"In use",11,"77dbcc");
+            foreach(var line in Wrap(name,88)){TextAt(345,y,line,11,"ffdb99");y+=12;}
+            if(state!="")foreach(var line in Wrap(state,88)){TextAt(345,y+4,line,11,"77dbcc");y+=12;}
+            y=130;
+            foreach(var line in Wrap(effect,148)){TextAt(280,y,line);y+=12;}
         }
+        if(Gifted(relic) is {} blessing)
+            Card(Visit.BlessingIcon(blessing.From),blessing.Name,Array.IndexOf(visit.Carrying,blessing)>=0?"You carry it":"",blessing.Effect);
+        else if(chosen==null)Card(null,"Not found yet","","");
+        else Card(chosen.Icon,chosen.Title,visit.Boon==chosen.Title?"In use":"",chosen.Effect);
         if(notice!="")TextAt(54,225,notice);
         else if(chosen?.Kind==Visit.FindKind.Boon && visit.Boon!=chosen.Title)Hint(("A","Enter","Use this relic"),("B","Backspace","Close"));
         else Hint(("B","Backspace","Close"));

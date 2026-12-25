@@ -170,6 +170,37 @@ static partial class Bestiary
         for(int i=0;i<9;i++){var t=On(1.8f+i*.36f,28);tail[i*3]=t.X;tail[i*3+1]=t.Y;tail[i*3+2]=3.4f-i*.24f;}
         c.Tube(RatPink,(a,b)=>(int)(a*22)%2==0?-1:0,tail);
     }
+    /// <summary>The ball is coming open: his back is still round, his nose is still in his belly, and both feet have found the air.</summary>
+    internal static void RatUncurl(Clay c)
+    {
+        c.Tube(RatPink,(u,v)=>(int)(u*26)%2==0?-1:0,-20,-8,5.2f,-40,-5,4.4f,-56,-9,3.4f,-64,-19,2.4f,-58,-27,1.4f);
+        // The far foot kicks up.
+        c.Tube(RatDark,RatFluff,14,-12,9,25,-12,6.4f);
+        c.Ball(33,-15,6,8.6f,"4a2238 7c4052 aa6670 cc9088 e4bcaa",.35f);
+        for(int i=0;i<3;i++)c.Spike(Bone,35+i*3.2f,-22+i*2.6f,-1.1f+i*.3f,5,2,4);
+        c.Ball(-3,-32,33,31,RatFur,-.1f,RatHair);
+        // The curtain is still wound round his back.
+        c.Plate(Curtain,2,(u,v)=>{float fold=MathF.Sin((u*.55f+v)*.33f);return fold>.55f?1:fold<-.6f?-1:0;},-2,-64,-16,-61,-29,-50,-37,-34,-38,-17,-32,-4,-23,-7,-19,-3,-18,-18,-15,-34,-6,-48,6,-56);
+        // The head hangs forward on the chest.
+        c.Ball(22,-61,8,9,RatDark,.6f);c.Ball(23,-60,5,6,"4a2238 7c4052 aa6670 cc9088 e4bcaa",.6f);
+        c.Ball(13,-48,19,16,RatFur,.5f,RatHair);
+        c.Tube(RatFur,RatFluff,19,-43,12,27,-34,8.4f,31,-27,5.6f);
+        c.Ball(33,-24,4.8f,4.4f,RatPink);c.Dot(31,-27,3,1,"fff0e4");
+        foreach(var (x,y,w) in new[]{(16f,-47f,4.8f),(27f,-44f,3.8f)}){
+            c.Ball(x,y,w,4.8f,"0c0814 140e1e 1e1628 2c2238 4a3c5a");c.Ball(x+1.2f,y+1,w*.56f,3,"6a3a10 b46a18 f0a830 ffd860 fff8c0");
+            c.Dot(x+2,y-1,1,3,"140e1e");c.Dot(x-1,y-3,2,2,"ffffff");
+        }
+        // The belly swallows the chin.
+        c.Soft=true;c.Ball(12,-19,23,17,RatBelly,-.12f,RatFluff);c.Soft=false;
+        c.Ball(0,-61,12,11,RatFur,-.5f,RatFluff);c.Ball(1,-59.5f,8,8,RatPink,-.5f);c.Ball(2,-57.5f,4.4f,5,"5a2a40 7c3c50 a85e68 c98484 eab0a0",-.5f);
+        // The near arm lets go of the knee, and the near foot sticks straight out.
+        c.Tube(RatFur,RatFluff,-16,-40,9,-13,-25,7.4f,2,-20,5);
+        c.Ball(4,-19,5,4.4f,RatPink);for(int i=0;i<3;i++)c.Ball(8,-22+i*2.6f,3,1.6f,RatPink,.1f);
+        c.Tube(RatFur,RatFluff,-10,-11,10,6,-8,7);
+        c.Ball(17,-8,6.4f,8.4f,RatPink,.2f);c.Ball(16,-6,3.2f,4,"5a2a40 96505e c97f80 eab0a0 fbdcc6");
+        for(int i=0;i<4;i++){c.Ball(16+i*2.6f,-15+i*1.8f,2.4f,2.2f,RatPink);c.Spike(Bone,17+i*2.8f,-17+i*1.8f,-1.2f+i*.3f,4.6f,2,4);}
+        Crown(c,3,-66,-.42f);
+    }
     /// <summary>The best cheese in the world.</summary>
     internal static void Wheel(Clay c,float x,float y,float r,bool cut)
     {
@@ -215,7 +246,12 @@ public partial class Room
         for(int i=0;i<seats.Length;i++){
             var (x,y)=seats[i];int k=i;
             bool wild=king.State is RatKing.Do.Crash or RatKing.Do.Stuck || king.Beaten && !king.Past;
-            int beat=king.Past?0:(int)(clock*(wild?14:6)+i*3)&7;
+            int beat=(int)(clock*(wild?14:6)+i*3)&7;
+            if(king.Past){
+                // The fight is over. Each of them bobs once, then it looks about for a while.
+                float own=clock*3+i*2.7f;int turn=(int)own%(12+i%3);
+                beat=turn<8?turn:(int)(own/7)%5==i && turn>9?6:0;
+            }
             Sorted(y,()=>Plant(Sculpt($"squire{k%3}-{beat}",56,52,42,visit.Feet.X<x?-1:1,c=>Bestiary.Squire(c,beat,k%3)),42,x,y,8));
         }
         if(king.Squeeze>=1)return;
@@ -234,11 +270,13 @@ public partial class Room
             return;
         }
         var (key,pose)=RatStance(king);
-        var model=Sculpt(key,250,190,160,side,c=>Bestiary.RatKingBody(c,pose));
+        // The ball comes open: feet out first, and the crown last.
+        bool uncurls=king.State==RatKing.Do.Crash && king.T<.08f;
+        var model=uncurls?Sculpt("unroll",250,190,160,side,Bestiary.RatUncurl):Sculpt(key,250,190,160,side,c=>Bestiary.RatKingBody(c,pose));
         float shake=king.State==RatKing.Do.Crash && king.T<.25f?MathF.Sin(king.T*90)*2:0;
         Sorted(y0,()=>{
             Plant(model,160,x0+shake,y0,34,hurt);
-            if(king.State is RatKing.Do.Crash || king.Dizzy>0)Stars(x0+side*16,y0-118,20);
+            if(king.State is RatKing.Do.Crash || king.Dizzy>0)Stars(x0+side*(uncurls?6:16),y0-(uncurls?92:118),20);
             if(king.State is RatKing.Do.Crash or RatKing.Do.Stuck && king.T<.4f)Dust((int)x0,(int)y0,king.T/.4f,0);
             if(king.State==RatKing.Do.Charge)for(int i=0;i<3;i++)Dust((int)(x0-side*(18+i*9)),(int)y0,(clock*3+i*.33f)%1,side);
             if(king.State==RatKing.Do.Eat)for(int i=0;i<6;i++){
@@ -246,7 +284,7 @@ public partial class Room
                 Box((int)(x0+side*(46+i*3%9)+side*t*10*(i%2*2-1)),(int)(y0-82+t*t*50),2,2,i%2==0?"fbd766":"eeb03c");
             }
         });
-        Shouted(king,x0+side*14,y0-124);
+        Shouted(king,x0+side*14,y0-124,-side);
     }
     // Each stance has a few steps, so that he is always in motion.
     (string,Bestiary.RatPose) RatStance(RatKing king)

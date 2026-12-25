@@ -93,10 +93,25 @@ internal sealed partial class RiverPaint
             case "fallen":FallenCase(x,y,wide,deep);break;
             case "bed":Bedroll(x,y,wide,deep);break;
             case "pool":Pool(x,y,wide,deep);break;
-            case "root":GreatRoot(x-wide+4,y-deep,x+wide-4,y-deep-2,x<240?-6:6,11);break;
+            case "root":GalleryRoot(x,y,wide,deep);break;
             case "hedge":Hedge(x,(int)f.Body.At.Y-deep,y,wide,false);break;
             case "bramble":Hedge(x,(int)f.Body.At.Y-deep,y,wide,true);break;
         }
+    }
+    // It breaks out of the floor at its thick end and lifts the flags there.
+    void GalleryRoot(int x,int y,int wide,int deep)
+    {
+        int from=x-wide+4,mid=y-deep;const int flag=0x4a5e52;
+        float Torn(int i,int j)=>(i-5)*(i-5)/230f+j*j/215f+.3f*Lattice(i/4+x,j/3);
+        for(int j=-17;j<=17;j++)for(int i=-13;i<=24;i++){
+            float d=Torn(i,j);
+            if(d<1)Rect(from+i,mid+j,1,1,d>.8f?0x26322d:0x19171f);
+        }
+        foreach(var (i,j,half) in new[]{(1,-9,6),(15,-11,5)})Stone(from+i,mid+j,half,3,3,1,flag);
+        GreatRoot(from,mid,x+wide-4,mid-2,x<240?-6:6,11);
+        for(int j=-17;j<=17;j++)for(int i=-13;i<14;i++)if(Torn(i,j)<1)Dim(from+i,mid+j,i<-5?.85:i<0?.62:i<6?.36:.16);
+        foreach(var (i,j,half) in new[]{(-9,-3,4),(-7,8,6),(6,15,6),(19,15,4)})Stone(from+i,mid+j,half,3,3,-1,Shade(flag,j>9?6:0));
+        for(int i=0;i<9;i++){int a=from-7+Next(36),b=mid+12+Next(6);Rect(a,b,3,2,0x26322d);Rect(a,b-1,2,1,Shade(flag,14));}
     }
     void Column(int x,int y)
     {
@@ -158,12 +173,20 @@ internal sealed partial class RiverPaint
     void Pool(int x,int y,int w,int d)
     {
         int h=d*2;
-        Rect(x-w-3,y-h-3,w*2+6,h+6,Ink);Rect(x-w-2,y-h-2,w*2+4,h+4,0x7f8a70);Rect(x-w-2,y-h-2,w*2+4,1,0xb7c2a0);Rect(x-w-2,y+1,w*2+4,1,0x4c5a4c);
-        Rect(x-w,y-h,w*2,h,0x1f4652);Rect(x-w,y-h,w*2,5,0x14303a);
-        for(int i=0;i<w/2;i++)Rect(x-w+3+Next(w*2-16),y-h+6+Next(h-8),6+Next(9),1,i%3==0?0x63bcbc:0x3f8f9c);
-        for(int i=0;i<4;i++){int a=x-w+8+Next(w*2-16),b=y-h+9+Next(h-13);Disc(a,b,5,2,0x24503a);Disc(a,b-1,4,1,0x6fa85a);}
+        // The kerb: a lit top, a dark outer foot and joints between its stones.
+        Dusk(x-w+2,y+3,w*2+3,4,.5);Dusk(x+w+3,y-h+3,3,h,.45);
+        Rect(x-w-3,y-h-3,w*2+6,h+7,Ink);Rect(x-w-2,y-h-2,w*2+4,h+4,0x7f8a70);Rect(x-w-2,y-h-2,w*2+4,1,0xb7c2a0);Rect(x-w-2,y-h-2,1,h+4,0xa0ab8a);Rect(x+w+1,y-h-1,1,h+3,0x5c6a58);Rect(x-w-2,y+2,w*2+4,1,0x4c5a4c);
+        for(int a=x-w+9;a<x+w;a+=19){Rect(a,y-h-2,1,2,0x4c5a4c);Rect(a+7,y,1,3,0x4c5a4c);}
+        // The far wall goes down to a damp line. Its shadow lies on the water.
+        Rect(x-w,y-h,w*2,h,0x24525e);
+        Rect(x-w,y-h,w*2,6,0x54665a);Rect(x-w,y-h,w*2,1,0x32403c);Rect(x-w,y-h+4,w*2,2,0x33483f);Rect(x-w,y-h+6,w*2,1,0x5f9aa0);
+        for(int a=x-w+15;a<x+w;a+=19)Rect(a,y-h+1,1,5,0x3c4c44);
+        for(int j=0;j<6;j++)Rect(x-w,y-h+7+j,w*2-(j==5?9:0),1,j<4?0x163640:0x1b424c);
+        Rect(x-w,y-h+7,j6(w),h-7,0x163640);
+        // Two calm tones below that: deep in the middle, paler over the near step.
+        for(int j=13;j<h;j++)for(int a=x-w+7;a<x+w;a++){float n=Noise(a*.5f,y-h+j,9);if(j>h-6+n*2)Rect(a,y-h+j,1,1,0x2f6570);else if(n<-.35f)Rect(a,y-h+j,1,1,0x1f4854);}
         for(int i=0;i<5;i++)Rect(x-w-2+Next(w*2),y-h-2+Next(2)*(h+2),7,2,0x5f8a4a);
-        Wash(x,y-h/2,w+14,h,0x5fd8d0,.12);
+        static int j6(int w)=>Math.Min(6,w/4);
     }
     // The bust of a stag on a block, face to the room. A lamp hangs between its antlers.
     void StoneStag(int x,int y)
@@ -249,14 +272,18 @@ internal sealed partial class RiverPaint
     // Rain water stands on the floor. It is shallow, so it never stops the hero.
     void Shallows(int x,int y,int w,int h)
     {
-        for(int b=-h;b<=h;b++){
-            double edge=Math.Sqrt(Math.Max(0,1-b*b/(double)(h*h)))*w+4*Math.Sin(b*.5)+3*Math.Sin(b*.23+x);
-            int from=(int)(x-edge),wide=(int)(edge*2);
-            for(int a=from;a<from+wide;a++)Dim(a,y+b,a<from+2 || a>from+wide-3?.2:.4);
+        // Wet flags: a little darker, with one pale rim. The joints of the floor show through.
+        bool Wet(int a,int b)=>a*a/(float)(w*w)+b*b/(float)(h*h)+.16f*Noise(x+a,y+b,17)<1;
+        for(int b=-h-5;b<=h+5;b++)for(int a=-w-9;a<=w+9;a++){
+            if(!Wet(a,b))continue;
+            int k=(y+b+top)*width+x+a+left;
+            if(k<0 || k>=pixels.Length)continue;
+            int c=pixels[k];int Mix(int s,int to)=>(((c>>s)&255)*17+to*8)/25;
+            bool rim=!Wet(a,b-1) || !Wet(a-1,b),low=!Wet(a,b+1) || !Wet(a+1,b);
+            c=Mix(16,0x2c)<<16|Mix(8,0x5c)<<8|Mix(0,0x68);
+            pixels[k]=low?Shade(c,30):rim?Shade(c,-24):Noise((x+a)*.4f,y+b,11)>.42f?Shade(c,9):c;
         }
-        Wash(x,y,w+8,h+6,0x3f9aa8,.42);
-        for(int i=0;i<w/5;i++){int a=x-w*2/3+Next(w*4/3),b=y-h*2/3+Next(Math.Max(1,h*4/3));Rect(a,b,5+Next(11),1,i%3==0?0x8fdcd4:0x4f98a2);}
-        for(int i=0;i<w/16;i++){int a=x-w/2+Next(w),b=y-h/2+Next(h);Disc(a,b,5,2,0x24503a);Disc(a,b-1,4,1,0x6fa85a);if(i%2==0){Disc(a+1,b-3,2,1,0xe8a8c0);Rect(a+1,b-4,1,1,0xfff0d8);}}
+        for(int i=0;i<3;i++){int a=x-w/2+i*w/3+Next(9),b=y-h/3+i%2*h/2;Rect(a,b,9+Next(7),1,0x6fa9a8);Rect(a+4,b+1,5,1,0x568a8c);}
     }
     void Petals(int x,int y,int w,int h,int n)
     {
@@ -281,7 +308,7 @@ internal sealed partial class RiverPaint
         foreach(int a in new[]{x-w+6,x+w-12})Rect(a,y-8,6,8,0x3f4841);
         // Old offerings: bowls, candles and dry flowers.
         foreach(int a in new[]{x-w+10,x+4}){Rect(a-1,y-19,11,5,Ink);Rect(a,y-18,9,3,0xa8824a);Rect(a+1,y-19,7,1,0xd9b070);}
-        foreach(int a in new[]{x-4,x+w-8}){Rect(a,y-23,3,8,0xd9ccaa);Rect(a+1,y-26,1,3,0xffdc90);Wash(a+1,y-22,16,14,0xffc26a,.25);}
+        foreach(int a in new[]{x-4,x+w-8}){Rect(a,y-23,3,8,0xd9ccaa);Rect(a+1,y-26,1,3,0xffdc90);Lights.Add((a+1,y-26,1));Wash(a+1,y-22,16,14,0xffc26a,.25);}
         for(int i=0;i<4;i++)Rect(x-w+24+i*3,y-18+i%2,2,2,i%2==0?0x9a4a5a:0x7a6a48);
     }
     void FireBowl(int x,int y)

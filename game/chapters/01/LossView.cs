@@ -35,13 +35,24 @@ public partial class Room
             g.SetPixel(x+a,y+b,shade>0?ink.Lerp(dark,shade):ink);
     }
 
+    // The field goes on behind the apothecary. Its roof is laid over the stalks again.
+    static readonly Rect2I ApothecaryRoof=new(490,109,135,66);
+    static void RoofOverWheat(Canvas g,Canvas roof,int ox,int oy)
+    {
+        var at=ApothecaryRoof;
+        for(int x=at.Position.X-2;x<at.End.X+3;x++){
+            int deep=3+Hash(x/3,5)%3;
+            for(int j=1;j<=deep;j++)g.Tint(x-ox,at.Position.Y-j-oy,Canvas.Ink("241a30"),j<3?.5f:.3f);
+        }
+        g.BlitRect(roof,at,at.Position-new Vector2I(ox,oy));
+    }
     // The fields of the green: both sides of the mill road. Roofs and water stay clear.
     static void GreenWheat(int from,int to,Action<int,int,int> plant)
     {
         for(int y=10;y<=140;y+=6)for(int x=-6+Hash(y,5)%5;x<902;x+=3+Hash(x,y)%2){
             if(x<from || x>to)continue;
             bool left=x<356,mine=left?x>286?y<136:y<54:x is >430 and <814 && y<134;
-            if(!mine || RiverDepth(x,y)>-12 || y>104 && x is >486 and <628)continue;
+            if(!mine || RiverDepth(x,y)>-12)continue;
             plant(x,y,Hash(x*3,y));
         }
     }
@@ -82,7 +93,7 @@ public partial class Room
             Stalk(frame,x-cx,y-cy,tall,lean/2*2,s);
         }
         int from=all?cx+View.Left-30:px-reach,to=all?cx+View.Right+30:px+reach;
-        if(green)GreenWheat(from,to,Plant);else RoadWheat(front,from,to,Plant);
+        if(green){GreenWheat(from,to,Plant);if(from<640 && to>470)RoofOverWheat(frame,village,cx,cy);}else RoadWheat(front,from,to,Plant);
     }
 
     /// <summary>The house with the blue door was never here. Only its bowl is left.</summary>
@@ -173,6 +184,12 @@ public partial class Room
         Box(x+3,y+17,7,5,"c4b190");Box(x+3,y+17,7,1,"8d7c68");
         Box(x-3,y+12,2,9,"b9ae98");Box(x+14,y+12,2,11,"b9ae98");
     }
+    // The flag rope hangs behind the carving.
+    bool BehindStag(int x,int y)
+    {
+        x-=(int)Visit.Carving.X-36;y-=(int)Visit.Carving.Y-78;
+        return x is >=0 and <72 && y is >=0 and <84 && art.TryGetValue("carving",out var stag) && stag.GetPixel(x,y).A>0;
+    }
     /// <summary>The wooden stag on the green. Its antlers have too many points, and they bend like fingers.</summary>
     void StagCarving(int x,int y)
     {
@@ -197,8 +214,23 @@ public partial class Room
             Dab(c,-19,-9,39,11,"1e1820");Dab(c,-18,-8,37,9,"6d6a70");Dab(c,-18,-8,37,2,"a39a90");Dab(c,-18,-2,37,3,"4b4852");
             for(int i=0;i<9;i++)Dab(c,-17+Hash(i,3)%33,-8+Hash(i,4)%7,3,1,"6f8f45");
             // Legs, body, neck and head, worn smooth.
-            foreach(var (a,b) in new[]{(-10,-11),(-6,-5),(6,7),(10,12)})Limb(a,-24,b,-10,3,3);
+            // The two far legs stand in the shade of the belly.
+            foreach(var (a,b) in new[]{(-6,-4),(5,6)}){Line(a,-24,b,-11,5,5,"2b1e20");Line(a,-24,b,-11,3,3,"5b4538");}
+            foreach(var (a,b) in new[]{(-11,-12),(10,12)}){
+                Limb(a,-24,b,-10,4,3);Dab(c,b+1,-18,1,8,"5f4a3d");Dab(c,b-2,-10,5,2,"3f2e2a");Dab(c,b-1,-16,2,1,"a98a6c");
+            }
             Limb(-10,-27,10,-28,10,9);Limb(9,-30,14,-43,7,5);Limb(14,-44,20,-41,5,3);
+            // Belly in shadow, a lit back, and the haunch and shoulder cut as two rounds.
+            for(int i=-13;i<=13;i++){
+                int low=i<-11 || i>11?-25:-24;
+                Dab(c,i,low,1,1,"4a372f");if(i is >-9 and <8)Dab(c,i,low-1,1,1,"5f4a3d");
+                if(i is >-13 and <11)Dab(c,i,-32+(i>4?-1:0),1,1,i%5==0?"c9ab86":"e4d0b0");
+            }
+            foreach(var (a,b,r) in new[]{(-10,-27,4),(9,-28,4)}){
+                Disc(c,a,b,r,r,"9c7d62");Disc(c,a-1,b-1,r-2,r-2,"b7977a");
+                for(int k=0;k<5;k++)Dab(c,a+r-(k is 0 or 4?1:0),b-1+k,1,1,"4a372f");
+            }
+            for(int k=0;k<9;k++)Dab(c,14+k/3,-34-k,1,1,"5f4a3d");
             Limb(12,-46,9,-48,2,1);Limb(-14,-29,-16,-26,2,2);
             Dab(c,15,-45,1,2,"120d16");
             for(int i=0;i<7;i++)Dab(c,-13+i*4,-28+Hash(i,6)%6,3,1,"5f4a3d");

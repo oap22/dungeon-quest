@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 
 // Flat pixel brushes for the baked castle. Light falls from the upper left.
 internal partial class Stonework
@@ -45,7 +46,9 @@ internal partial class Stonework
     static int Patch(int x,int y,int size,int step)=>((int)(Cloud(x,y,size)*4.99)-2)*step;
 
     void Rect(int x,int y,int w,int h,int color)=>c.FillRect(new(x,y,w,h),Hue(color));
-    void Clear(int x,int y,int w,int h)=>c.FillRect(new(x,y,w,h),new Color(0,0,0,0));
+    /// <summary>Doorways: the only places where a hall is not solid.</summary>
+    readonly List<Rect2I> cleared=new();
+    void Clear(int x,int y,int w,int h){cleared.Add(new(x,y,w,h));c.FillRect(new(x,y,w,h),new Color(0,0,0,0));}
     void Tint(int x,int y,int w,int h,int color,double amount)
     {
         var hue=Hue(color);
@@ -64,7 +67,7 @@ internal partial class Stonework
             Rect(x-r,y+i,r*2+1,1,color);
         }
     }
-    void Glow(int x,int y,int rx,int ry,int color,double amount)=>c.Glow(x,y,rx,ry,Hue(color),(float)amount);
+    void Glow(int x,int y,int rx,int ry,int color,double amount,Func<int,int,bool> spare=null)=>c.Glow(x,y,rx,ry,Hue(color),(float)amount,true,spare);
 
     /// <summary>Dressed stone with a lit top course and a dark foot.</summary>
     void Wall(int x,int y,int w,int h,int color,int course=9)
@@ -95,6 +98,7 @@ internal partial class Stonework
             int span=polished?course*2:course+8+R(course+8),a=Math.Max(i,x),n=Math.Min(i+span,x+w)-a;
             int b=Math.Min(course,y+h-j),face=Tone(color,Patch(i+span/2,j,58,5)+(polished?((i/span+row)&1)*7-3:R(3)*3-3));
             if(n>2){
+                laid.Add((a,j,n-1,b-1));
                 Rect(a,j,n-1,b-1,face);
                 Rect(a,j,n-1,1,Tone(face,8));Rect(a,j+1,1,b-2,Tone(face,5));
                 Rect(a+1,j+b-2,n-2,1,Tone(face,-7));
@@ -150,6 +154,7 @@ internal partial class Stonework
             int n=4+R(10),a=x+R(Math.Max(1,w-n)),b=y+3+R(Math.Max(1,h-4));
             Rect(a,b,n,1,Tone(color,R(4)==0?52:22));
         }
+        if(w*h>900)Stirs(Stir.Pool,x,y,w,h);
     }
     void Ledge(int x,int y,int w,int body=Stone)
     {
@@ -191,11 +196,11 @@ internal partial class Stonework
             for(int j=4;j<rise;j++){
                 int y=bottom-rise+j;
                 double depth=(bottom-y)/(double)h;
-                int tone=depth>.72?-26:depth>.4?-8:12;
+                int band=depth>.72?0:depth>.4?1:2,tone=band==0?-26:band==1?-8:12;
                 // Small diamond panes, some of them a little brighter
                 int u=y+i+900,v=y-i+900;
                 tone=u%9==0 || v%9==0?tone-34:(u/9*5+v/9*3)%7==0?tone+22:tone;
-                Rect(x+i,y,1,1,Tone(glass,tone));
+                Rect(x+i,y,1,1,dawn?Kindle(glass==Lamplight,band,u%9==0 || v%9==0?-1:(u/9*5+v/9*3)%7==0?1:0):Tone(glass,tone));
             }
         }
         if(r>8){
@@ -206,9 +211,28 @@ internal partial class Stonework
         }
         Ledge(x-r-5,bottom,2*r+10,Tone(Stone,8));
         if(dawn || !dark && glass==Lamplight){
-            Glow(x+2,bottom-h/3,r+16,h*2/3,glass,.5);
+            // The light lies on the stone around the opening. The panes keep their own tones.
+            Glow(x+2,bottom-h/3,r+16,h*2/3,glass,.5,(a,b)=>a>x-r+1 && a<x+r && b<bottom && b>=bottom-Rise(a-x,0));
         }
     }
+    static readonly int[] Kindled={0xe59a55,0xf8b96c,0xffd592,0xd98645,0xf0a458,0xfcc27c};
+    /// <summary>A lit pane: orange at the top, lighter low down, as in the houses of the other towns.</summary>
+    /// <param name="deep">One of the few windows with a lower fire.</param>
+    /// <param name="step">-1 for the lead between two panes, 1 for a brighter pane.</param>
+    int Kindle(bool deep,int band,int step)
+    {
+        int v=Kindled[(deep?3:0)+band];
+        return Early(step<0?Tone(v,-26):step>0?Blend(v,0xffe4b0,.4):v);
+    }
+    static int Blend(int a,int b,double t)
+    {
+        int Part(int shift)=>(int)((a>>shift&255)*(1-t)+(b>>shift&255)*t)<<shift;
+        return Part(16)|Part(8)|Part(0);
+    }
+    /// <summary>The colour that becomes this one when the morning has warmed it. Halls get no morning of their own.</summary>
+    int Early(int v)=>!street || !dawn?v:(int)((v>>16)/1.24)<<16|(int)((v>>8&255)/1.16)<<8|v&255;
+    /// <summary>This picture is a district, and Sunrise will pass over it.</summary>
+    bool street;
     /// <summary>Nobody lights the candles and lamps of the city.</summary>
     bool dark;
     int Lamplight=>dark?0x3d4a63:0xe59f56;
@@ -257,6 +281,7 @@ internal partial class Stonework
             Rect(x+i,y+3,1,3,Tone(hue,-34));
         }
         int s=Math.Min(6,half-3);
+        Stirs(Stir.Cloth,x-half,y+3,2*half+1,h);
         for(int i=-s;i<=s;i++)Rect(x-s+Math.Abs(i),y+17+i,2*(s-Math.Abs(i))+1,1,i<0?Gold:Brass);
         Rect(x-1,y+15,3,5,hue);
     }
@@ -284,22 +309,5 @@ internal partial class Stonework
         Rect(x+inset-3,y-4,w-2*inset+6,6,Tone(tint,-48));Rect(x+inset-2,y-3,w-2*inset+4,3,Tone(tint,20));
         Rect(x+inset-2,y-3,w-2*inset+4,1,Tone(tint,58));
         Rect(x-3,y+h,w+6,5,Tone(Wood,-34));Rect(x-3,y+h,w+6,1,Tone(Wood,46));Rect(x-3,y+h+2,w+6,1,Wood);
-    }
-    void Lamp(int x,int y)
-    {
-        c.Contact(x,y,7,3);
-        for(int i=0;i<26;i++)Shade(x+2+i,y+i/2,i>20?7:2,1,.3);
-        Disc(x,y-1,5,2,Ink);Rect(x-2,y-39,5,38,Ink);Rect(x-1,y-37,1,35,Tone(Brass,26));Rect(x,y-37,2,35,Tone(Brass,-30));
-        Rect(x-7,y-52,15,17,Ink);
-        for(int j=-1;j<2;j++){
-            Rect(x+j*4-1,y-50,3,13,dark?0x3a3a4e:j==0?0xfff0ab:0xf9a549);Rect(x+j*4-1,y-50,3,3,dark?0x55566c:0xe07a35);
-        }
-        for(int j=0;j<8;j++){
-            Rect(x-j-1,y-60+j,j*2+3,1,Ink);Rect(x-j,y-60+j,j*2+1,1,j<3?Gold:Tone(Brass,-30));Rect(x-j,y-60+j,Math.Max(1,j),1,Brass);
-        }
-        Rect(x-8,y-36,17,2,Brass);Rect(x-8,y-36,7,1,Gold);
-        if(dark)return;
-        Glow(x,y-44,40,36,0xffa040,dawn?.35:1);
-        Glow(x+4,y+2,58,25,0xff9a3c,dawn?.2:.85);
     }
 }

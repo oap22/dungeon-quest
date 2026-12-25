@@ -8,6 +8,10 @@ using V=System.Numerics.Vector2;
 public partial class Room
 {
     float dinnerClock=-9,dinnerDark;
+    int dinnerSide=-1;
+    // How far he has walked towards the other side, and where he was.
+    float dinnerWay;
+    V dinnerAt;
     readonly float[] dinnerFlames=new float[6];
     // Cells of two pixels, enough for the whole room: a long run goes from one wall to the other.
     const int MarkWide=(Arena.Right-Arena.Left)/2+2,MarkHigh=(Arena.Bottom-Arena.Top)/2+2;
@@ -45,8 +49,9 @@ public partial class Room
         bool here=t.Alive || t.Gift>=0 && left>=4;
         var pose=DinnerPose(t);
         var one=t.Stroke;
+        int side=DinnerSide(t);
         if(one is {Down:false})MarkGround(one,.16f);
-        if(here && (!t.Unseen || visit.Hero.Shows(t.At)))Sorted((int)t.At.Y,()=>DrawCaelan(t.At,t.Side,pose,t.Hurt));
+        if(here && (!t.Unseen || visit.Hero.Shows(t.At)))Sorted((int)t.At.Y,()=>DrawCaelan(t.At,side,pose,t.Hurt));
         float lights=dinnerFlames.Sum();
         float dark=!t.Alive?left>0?.9f:.62f:t.Kneeling?.4f:t.Part switch{1=>.45f,2=>.9f-.05f*lights,_=>.93f};
         dinnerDark=fresh?dark:Mathf.MoveToward(dinnerDark,dark,Math.Max(0,dt)*.5f);
@@ -65,23 +70,41 @@ public partial class Room
             if(t.Now!=DinnerTrial.Turn.Hide){
                 // In the last part the sword shines before each swing.
                 float shine=t.Part==3 && one is {Down:false}?Math.Clamp(one.Progress*1.4f,0,1):t.Unseen?.5f:0;
-                if(t.Unseen || t.Part==3)WaitingEdge(t.At,t.Side,pose);
-                SwordEdge(t.At,t.Side,pose,shine);
+                if(t.Unseen || t.Part==3)WaitingEdge(t.At,side,pose);
+                SwordEdge(t.At,side,pose,shine);
             }
             if(t.Open)Ring(t.Flesh-new V(0,28),34+1.5f*MathF.Sin(clock*6),t.Hurt?"ffffff":"ffd25e");
         });
         if(t.Alive && !t.Kneeling && t.Now!=DinnerTrial.Turn.Kindle)BossBar(t.LifeLeft,t.Open?"f6ce60":t.Hard?"e0b669":"ca425a",t.Hurt);
     }
+    /// <summary>He turns with his blow. The marked ground follows the traveller, and so does he.</summary>
+    int DinnerSide(DinnerTrial t)
+    {
+        if(t.Stroke is {} one){if(MathF.Abs(one.Way.X)>.2f)dinnerSide=one.Way.X<0?-1:1;}
+        // He turns to a candle, and to nobody when he kneels.
+        else if(!t.Alive || t.Kneeling || t.Now is DinnerTrial.Turn.Reach or DinnerTrial.Turn.Kindle)dinnerSide=t.Side;
+        else if(t.Side==dinnerSide)dinnerWay=0;
+        else{
+            // He stays as he landed until he walks that way, or until the traveller is well across from him.
+            if(MathF.Abs(t.At.X-dinnerAt.X)<8)dinnerWay=Math.Max(0,dinnerWay+(t.At.X-dinnerAt.X)*t.Side);
+            bool across=(visit.Feet.X-t.At.X)*t.Side>24 && t.Now is not (DinnerTrial.Turn.Tired or DinnerTrial.Turn.Listen or DinnerTrial.Turn.Looks);
+            // The cape hangs straight at two moments of a step. He turns in one of them.
+            if((dinnerWay>8 || across) && ((int)(clock*(t.Hushing?13:8))&3)==0){dinnerSide=t.Side;dinnerWay=0;}
+        }
+        dinnerAt=t.At;
+        return dinnerSide;
+    }
     Pose DinnerPose(DinnerTrial t)
     {
-        int walk=(int)(clock*(t.Hushing?13:8))%8,idle=(int)(clock*2)%2;
+        int walk=(int)(clock*(t.Hushing?13:8))%8,idle=Bestiary.RestFrame(clock);
         if(!t.Alive || t.Kneeling)return new(0,Bestiary.Kneels);
         if(t.Now==DinnerTrial.Turn.Kindle)return t.Kindled<=0?new(t.Moving?walk:idle,Bestiary.Unguarded):t.Kindled>1.35f?new(0,Bestiary.Kneels):new(1,Bestiary.Kindles);
-        if(t.Stroke is {} one)return new(one.Down?11:one.Progress<.35f?8:one.Progress<.7f?9:10,t.Hushing && !one.Down && one.Progress<.5f?Bestiary.Hurries:Bestiary.Unguarded);
+        if(t.Stroke is {Down:true} blow)return new(blow.Time>-.13f?11:12,Bestiary.CaelanCut(blow.Way));
+        if(t.Stroke is {} one)return new(one.Progress<.35f?8:one.Progress<.7f?9:10,t.Hushing && one.Progress<.5f?Bestiary.Hurries:Bestiary.Unguarded);
         return t.Now switch{
             DinnerTrial.Turn.Reach=>t.Lights?new(1,Bestiary.Kindles):new((int)(clock*3)%3,Bestiary.Snuffs),
             DinnerTrial.Turn.Listen or DinnerTrial.Turn.Looks=>new(idle,Bestiary.Listens),
-            DinnerTrial.Turn.Tired=>new(12,Bestiary.Unguarded),
+            DinnerTrial.Turn.Tired=>new(Bestiary.RestFrame(clock*1.35f),Bestiary.Spent),
             _=>new(t.Moving?walk:idle,t.Hushing?Bestiary.Hurries:t.Part==1?Bestiary.Guarded:Bestiary.Unguarded)};
     }
     /// <summary>The exact ground of one blow. After the dark it is drawn again, but not over the people.</summary>

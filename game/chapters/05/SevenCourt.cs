@@ -4,7 +4,7 @@ internal partial class Stonework
 {
     internal static Image SevenCourt(Visit visit)
     {
-        var s=new Stonework(new(820,520),917,visit.Progress.Blessed);
+        var s=new Stonework(new(820,520),917,visit.Progress.Blessed){place="keep",street=true};
         s.Roads(visit.Current,"keep");
         s.Palace();
         return s.Sunrise();
@@ -52,18 +52,22 @@ internal partial class Stonework
             int x=410+(int)(101*System.Math.Sin(a)),y=262+(int)(58*System.Math.Cos(a));
             Disc(x,y+1,10,6,Ink);Disc(x,y,9,5,Brass);Disc(x-1,y-1,8,4,Tone(Brass,40));Disc(x,y,6,3,Tone(Relics[i],-56));Rect(x-2,y-1,3,1,Relics[i]);
         }
-        foreach(int x in new[]{36,126,216,588,678})Shaft(x+8,222,40,72,dawn?0xffc878:0xa78ce0,dawn?.22:.16);
+        foreach(int x in new[]{36,126,216,588,678})Shaft(x-14,218,40,72,dawn?0xffc878:0xa78ce0,dawn?.22:.16);
     }
     void Candles(int x,int y)
     {
         c.CastBlock(x-5,y,10,4,20,.32f);
         Disc(x,y-1,7,3,Ink);Disc(x,y-2,6,2,Brass);Rect(x-2,y-34,4,32,Ink);Rect(x-1,y-34,1,31,Gold);Rect(x,y-34,1,31,Brass);
         Rect(x-13,y-36,27,4,Ink);Rect(x-12,y-35,25,2,Brass);Rect(x-12,y-35,12,1,Gold);
+        // A short stem carries the middle candle over the bar.
+        Rect(x-2,y-41,4,6,Ink);Rect(x-1,y-41,1,6,Gold);Rect(x,y-41,1,6,Brass);
+        Rect(x-4,y-42,9,4,Ink);Rect(x-3,y-41,7,2,Brass);Rect(x-3,y-41,3,1,Gold);
         for(int d=-1;d<=1;d++){
             int b=y-36-(d==0?5:0);
             Rect(x+d*10-2,b-9,5,10,Ink);Rect(x+d*10-1,b-8,3,8,0xeadcb8);Rect(x+d*10+1,b-8,1,8,0xb79c84);
+            Stirs(Stir.Candle,x+d*10,b-9);
             Rect(x+d*10-1,b-13,3,4,0xf9a549);Rect(x+d*10,b-15,1,5,0xfff0ab);
         }
-        Glow(x,y-40,46,34,0xffa548,.95);Glow(x+4,y+2,52,22,0xff9c40,.8);
+        Glow(x,y-40,46,34,0xffa548,.75);Glow(x+4,y+2,52,22,0xff9c40,.6);
     }
 }

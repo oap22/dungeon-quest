@@ -10,7 +10,7 @@ readonly record struct StarLight(V At,Swallowed State,float Flash=0);
 static partial class Bestiary
 {
     /// <summary>What Varkun's head is doing. Add a tilt with <see cref="Room.StarHead"/>.</summary>
-    internal const int Shut=0,Watching=1,Biting=2,Drinking=3,Freezing=4,Slack=5;
+    internal const int Shut=0,Watching=1,Biting=2,Drinking=3,Freezing=4,Slack=5,HalfShut=6;
     internal const int HeadCell=250,Tilts=13;
     internal const float TiltStep=.17f;
     const string Glazed="12294c 234e80 3f7fb0 78b8da d4f2ff",Gap="05050d 080a18 0e1328 17203f 2b4070",GapFar="04040b 060712 0a0d1d 10172e 1c2b4e",
@@ -21,8 +21,10 @@ static partial class Bestiary
     {
         int mode=p.Rank%8,step=(p.Rank/8+Tilts/2)%Tilts-Tilts/2;
         float tilt=step*TiltStep,cos=MathF.Cos(tilt),sin=MathF.Sin(tilt),sway=p.Step;
-        string hide=mode>=Drinking?Glazed:Gap,behind=mode>=Drinking?"0c1c36 15305a 224a7a 34699c 5a98c4":GapFar;
-        float jaw=mode switch{Biting=>.62f,Drinking=>.7f,Freezing=>.66f,Slack=>.34f,_=>.07f+.02f*sway};
+        // Halfway between shut and open the ice has reached only his snout and his jaw.
+        bool half=mode==HalfShut;
+        string hide=mode>=Drinking?Glazed:Gap,back=half?Gap:hide,behind=mode>=Drinking && !half?"0c1c36 15305a 224a7a 34699c 5a98c4":GapFar;
+        float jaw=mode switch{Biting=>.62f,Drinking=>.7f,Freezing=>.66f,Slack=>.34f,HalfShut=>.36f,_=>.07f+.02f*sway};
         // The skull lifts a little as the jaw drops.
         float lift=-jaw*.22f;
         float X(float x,float y)=>x*cos-y*sin;
@@ -33,12 +35,6 @@ static partial class Bestiary
         {
             var made=new float[t.Length];
             for(int i=0;i<t.Length;i+=3){var v=at(t[i],t[i+1]);made[i]=X(v.X,v.Y);made[i+1]=Y(v.X,v.Y);made[i+2]=t[i+2];}
-            return made;
-        }
-        float[] Flat(Func<float,float,(float X,float Y)> at,params float[] t)
-        {
-            var made=new float[t.Length];
-            for(int i=0;i<t.Length;i+=2){var v=at(t[i],t[i+1]);made[i]=X(v.X,v.Y);made[i+1]=Y(v.X,v.Y);}
             return made;
         }
         void Thorn(string ramp,Func<float,float,(float X,float Y)> at,float x,float y,float way,float length,float thick,int level,float turn)
@@ -59,7 +55,7 @@ static partial class Bestiary
         for(int i=0;i<4;i++)Thorn(behind,Up,4-i*3,10+i*4,2.75f-i*.2f+sway*.03f,30-i*4,9,2,lift);
         c.Rime("6fa6d0","355f92","0c1226",(x,y)=>x>-60);
         // Inside of the mouth. It is the same sky as the inside of the body.
-        string gullet=mode==Freezing?"7fc8e8 b8e6f8 e6f9ff ffffff ffffff":mode==Drinking?"1a1236 3a2468 6a4aa8 b08ae0 f0d8ff":"060614 0c0c22 161336 241b50 3a2a70";
+        string gullet=mode==Freezing?"7fc8e8 b8e6f8 e6f9ff ffffff ffffff":half?"0e1b3a 1b3560 2f5f92 5f9cc8 a4d8f0":mode==Drinking?"1a1236 3a2468 6a4aa8 b08ae0 f0d8ff":"060614 0c0c22 161336 241b50 3a2a70";
         if(jaw>.2f){
             var a=Down(80,4);var b=Down(28,8);var d=Up(84,8);var e=Up(28,4);
             c.Plate(gullet,mode is Freezing?2:1,(u,v)=>(int)(u*3+v*7+900)%13==0?1:0,X(e.X,e.Y),Y(e.X,e.Y),X(d.X,d.Y),Y(d.X,d.Y),X(a.X,a.Y),Y(a.X,a.Y),X(b.X,b.Y),Y(b.X,b.Y));
@@ -69,20 +65,27 @@ static partial class Bestiary
         c.Tube(hide,Scales,Bent(Down,new float[]{20,9,12,38,12,9,58,11,6.5f,74,8,4.4f,84,5,2.4f}));
         // Upper skull, snout and nose.
         c.Soft=true;
-        c.Tube(hide,Scales,Bent(Up,new float[]{0,0,21.5f,14,-3,21,30,-5,18.5f,46,-3,14.5f,62,0,11.2f,78,2,8.8f,90,4,5.6f}));
+        c.Tube(back,Scales,Bent(Up,new float[]{0,0,21.5f,14,-3,21,30,-5,18.5f,46,-3,14.5f,62,0,11.2f,78,2,8.8f,90,4,5.6f}));
+        if(half){
+            c.Tube(hide,Scales,Bent(Up,new float[]{49,-2.4f,13.9f,62,0,11.2f,78,2,8.8f,90,4,5.6f}));
+            // Behind that edge single plates freeze, or thaw, one after another.
+            const string cool="0d1c3c 173259 27568a 4684b4 86bcdc";
+            for(int i=0;i<4;i++)Thorn(cool,Up,37-i%2*2,-1+i*4.2f,3.1f-i*.05f,13-i%2*5,6.4f,2,lift);
+            for(int i=0;i<3;i++)Thorn(hide,Up,42,1+i*4.4f,3.1f,9-i%2*3,5.6f,2,lift);
+        }
         c.Tube(hide,null,Bent(Up,new float[]{74,-4,5,84,-4,4.6f,91,1,3.6f}));
         c.Soft=false;
         // Near frill: long plates of ice behind the jaw.
-        for(int i=4;i>=0;i--)Thorn(hide,Up,10-i*3.4f,12-i*6f,2.72f+i*.2f+sway*.04f,35-MathF.Abs(i-1.5f)*5,10,1+(i&1),lift);
+        for(int i=4;i>=0;i--)Thorn(back,Up,10-i*3.4f,12-i*6f,2.72f+i*.2f+sway*.04f,35-MathF.Abs(i-1.5f)*5,10,1+(i&1),lift);
         // Near horns sweep back over the neck.
-        c.Tube(hide,(u,v)=>(int)(u*22)%2==0?1:0,Bent(Up,new float[]{18,-14,7.5f,8,-32,6.6f,-8,-46,5.2f,-28,-52,3.6f,-48,-48,2,-62,-38,.7f}));
-        c.Tube(hide,(u,v)=>(int)(u*14)%2==0?1:0,Bent(Up,new float[]{32,-17,5,30,-34,4.2f,19,-49,2.8f,3,-57,.7f}));
+        c.Tube(back,(u,v)=>(int)(u*22)%2==0?1:0,Bent(Up,new float[]{18,-14,7.5f,8,-32,6.6f,-8,-46,5.2f,-28,-52,3.6f,-48,-48,2,-62,-38,.7f}));
+        c.Tube(back,(u,v)=>(int)(u*14)%2==0?1:0,Bent(Up,new float[]{32,-17,5,30,-34,4.2f,19,-49,2.8f,3,-57,.7f}));
         c.Rime("dff6ff","7db8e0","1b3058",(x,y)=>{float u=x*cos+y*sin,v=-x*sin+y*cos;return !(u<6 && MathF.Abs(v)<23);});
         // Frost has gathered on the brow, the nose and the backs of the horns.
         for(int i=0;i<7;i++){var v=Up(26+i*8.5f,-22+i*2.3f);c.Spike(Rimed,X(v.X,v.Y)-1,Y(v.X,v.Y)+2,-1.9f+tilt*.6f-(i&1)*.25f,6+(i*3+1)%4*2.6f,4,3-(i&1));}
         for(int i=0;i<4;i++){var v=Up(6-i*13,-37-i*4.6f+(i==3?3:0));c.Spike(Rimed,X(v.X,v.Y),Y(v.X,v.Y),-1.75f+tilt*.6f,5+i%2*3,3.2f,3);}
         // A heavy brow over one round, clear eye.
-        c.Tube(hide,null,Bent(Up,new float[]{24,-16,4,38,-17,4.2f,50,-10,2.4f}));
+        c.Tube(back,null,Bent(Up,new float[]{24,-16,4,38,-17,4.2f,50,-10,2.4f}));
         for(int i=0;i<9;i++){var v=Up(25+i*3,-20+i*.25f+(i>5?(i-5)*1.7f:0));c.Dot(X(v.X,v.Y),Y(v.X,v.Y),2,1,"5f93c0");}
         var eye=Up(38,-8);float ex=X(eye.X,eye.Y),ey=Y(eye.X,eye.Y);
         if(mode==Slack){
@@ -165,12 +168,14 @@ public partial class Room
     /// <param name="lights">The swallowed stars that lie on this line.</param>
     /// <param name="taper">Length of the thin end, in pixels.</param>
     /// <param name="from">Pixels of body before this line, so that two pieces match.</param>
-    void StarBody(IReadOnlyList<V> line,float rim,float ice,IReadOnlyList<StarLight> lights,float taper=0,float from=0,bool cut=false)
+    /// <param name="shade">He lies on the floor, and casts a shadow on it.</param>
+    void StarBody(IReadOnlyList<V> line,float rim,float ice,IReadOnlyList<StarLight> lights,float taper=0,float from=0,bool cut=false,bool shade=false)
     {
         line=Thin(line);
         if(line.Count<2)return;
         int n=line.Count,wide=View.Width;
         var (run,size,way)=TraceBody(line,left=>StarBodyWidth*(taper>0?MathF.Min(1,.06f+MathF.Pow(left/taper,.75f)):1));
+        if(shade)BodyShade();
         Color ink=Canvas.Ink("04040b"),deep=Canvas.Ink("0b0f22"),dusk=Canvas.Ink("191338"),high0=Canvas.Ink("e4f8ff"),low0=Canvas.Ink("4a86bc"),soft=Canvas.Ink("27477c"),far0=Canvas.Ink("131d3c");
         Color c1a3c68=Canvas.Ink("1a3c68"),c2c4c98=Canvas.Ink("2c4c98"),c2c6294=Canvas.Ink("2c6294"),c3c4a78=Canvas.Ink("3c4a78"),c4c8fbe=Canvas.Ink("4c8fbe"),c5a4038=Canvas.Ink("5a4038"),c6d80b4=Canvas.Ink("6d80b4"),c7ab0f0=Canvas.Ink("7ab0f0"),c8cc8e6=Canvas.Ink("8cc8e6"),ca8c4ff=Canvas.Ink("a8c4ff"),cb8a088=Canvas.Ink("b8a088"),cc05a20=Canvas.Ink("c05a20"),cd8f4ff=Canvas.Ink("d8f4ff"),cffc860=Canvas.Ink("ffc860"),cffd6a0=Canvas.Ink("ffd6a0"),cffffff=Canvas.Ink("ffffff");
         // Rows do not touch each other, so they can be shaded side by side.
@@ -299,47 +304,126 @@ public partial class Room
         }
         if(one.Flash>0)frame.Glow(x,y,40,32,Canvas.Ink("fff2c0"),one.Flash);
     }
+    Image HeadModel(int side,float tilt,int mode)
+    {
+        int half=Bestiary.Tilts/2,step=Math.Clamp((int)MathF.Round(tilt/Bestiary.TiltStep),-half,half);
+        return Model("Star Swallower",new((int)(clock*5)&7,mode+8*((step+Bestiary.Tilts)%Bestiary.Tilts)),side).Body;
+    }
     /// <summary>Varkun's head. The neck point is the first point of his body.</summary>
     /// <param name="mode">One of the head states in <see cref="Bestiary"/>, such as Bestiary.Biting.</param>
     /// <param name="tilt">Angle of the snout below level, in radians.</param>
     void StarHead(V neck,int side,float tilt,int mode)
     {
-        int half=Bestiary.Tilts/2,step=Math.Clamp((int)MathF.Round(tilt/Bestiary.TiltStep),-half,half);
         const int cell=Bestiary.HeadCell;
-        frame.BlendRect(Model("Star Swallower",new((int)(clock*5)&7,mode+8*((step+Bestiary.Tilts)%Bestiary.Tilts)),side).Body,new(0,0,cell,cell),new((int)neck.X-cell/2,(int)neck.Y-cell/2));
+        frame.BlendRect(HeadModel(side,tilt,mode),new(0,0,cell,cell),new((int)neck.X-cell/2,(int)neck.Y-cell/2));
     }
     /// <summary>Where his mouth opens, for breath and sparks.</summary>
     static V StarMouth(V neck,int side,float tilt)=>neck+new V(side*(66*MathF.Cos(tilt)-14*MathF.Sin(tilt)),66*MathF.Sin(tilt)+14*MathF.Cos(tilt));
-    /// <summary>A neck that leaves the ring at one turn and arches over to the head.</summary>
-    static List<V> StarNeck(V head,int side,float tilt,float turn,ReadOnlySpan<float> shut)
+    /// <summary>A neck that leaves the ring at one turn and arches over to the head. It runs on along the ring to another turn.</summary>
+    static List<V> StarNeck(V head,int side,float tilt,float turn,float to,ReadOnlySpan<float> shut)
     {
         var foot=HeartRing.At(turn,shut);
-        var on=V.Normalize(HeartRing.At(turn-.004f,shut)-foot);
+        // The way that the ring would go on, past the place where he leaves it.
+        var on=V.Normalize(HeartRing.At(turn+side*.004f,shut)-foot);
         // The line runs from the head back to the ring.
         var back=new V(-side*MathF.Cos(tilt),-MathF.Sin(tilt));
         float pull=MathF.Max(40,V.Distance(head,foot)*.55f);
         V a=head,b=head+back*pull,c=foot+on*pull*.8f,d=foot;
-        var line=new List<V>();
+        // Where a side has closed, the foot stands higher than a biting head. Then he goes on up and turns over in a wide arch, because a straight way would break his neck.
+        float drop=Math.Clamp(V.Dot(foot-head,on)/40,0,1),arch=shut.Length>3?drop*drop*(3-2*drop)*shut[side<0?1:3]:0;
+        var off=head-foot;off-=on*V.Dot(off,on);
+        float across=MathF.Max(1,off.Length()),wide=MathF.Min(52,across*.5f);
+        off/=across;
+        V top=foot+on*50+off*wide;
+        float lead=V.Distance(head,top)*.42f;
+        static V Curve(V a,V b,V c,V d,float t){float s=1-t;return a*s*s*s+b*3*s*s*t+c*3*s*t*t+d*t*t*t;}
+        var rough=new List<V>();
         int steps=(int)(V.Distance(head,foot)/2.2f)+12;
         for(int i=0;i<steps;i++){
-            float t=i/(float)steps,s=1-t;
-            line.Add(a*s*s*s+b*3*s*s*t+c*3*s*t*t+d*t*t*t);
+            float t=i/(float)steps;
+            var p=Curve(a,b,c,d,t);
+            if(arch>0)p=V.Lerp(p,t<.5f?Curve(head,head+back*lead,top+off*lead,top,t*2):Curve(top,top-off*wide*.55f,foot+on*27,foot,t*2-1),arch);
+            rough.Add(p);
+        }
+        rough.AddRange(HeartRing.Line(turn,to,shut));
+        // Points at even steps. Two halves with other steps would show a joint.
+        const float even=3;
+        var line=new List<V>{rough[0]};
+        float need=even;
+        for(int i=1;i<rough.Count;i++){
+            float far=V.Distance(rough[i],rough[i-1]);
+            for(;need<=far;need+=even)line.Add(V.Lerp(rough[i-1],rough[i],need/far));
+            need-=far;
+        }
+        // A body this thick can't turn on the spot. Wherever the line bends too hard, it gives way a little.
+        const int reach=3;const float most=1.5f;
+        for(int k=0;k<90;k++)for(int i=reach;i<line.Count-reach;i++){
+            var give=(line[i-reach]+line[i+reach])/2-line[i];
+            float hard=give.Length();
+            if(hard>most)line[i]+=give*(.5f*(1-most/hard));
         }
         return line;
     }
     /// <summary>The whole of him around the heart, with his head over his own tail.</summary>
-    void StarRing(V head,int side,float tilt,int mode,float rim,float ice,float[] shut,IReadOnlyList<StarLight> lights)
+    /// <param name="leaves">Where the neck leaves the ring, seen from a head in the east corner.</param>
+    void StarRing(V head,int side,float tilt,int mode,float rim,float ice,float[] shut,IReadOnlyList<StarLight> lights,float leaves=.2f)
     {
-        const float neck=.2f,split=.62f;
-        float start=side<0?neck:1-neck,mid=side<0?split:1-split,end=side<0?1.1f:-.1f;
-        var front=StarNeck(head,side,tilt,start,shut);
-        front.AddRange(HeartRing.Line(start,mid,shut));
+        const float split=.62f,bend=.11f;
+        float Turn(float at)=>side<0?at:1-at;
+        var front=StarNeck(head,side,tilt,Turn(leaves),Turn(leaves+bend),shut);
+        var rest=HeartRing.Line(Turn(leaves+bend),Turn(split),shut);
+        rest.RemoveAt(0);
+        front.AddRange(rest);
         float length=0;
         for(int i=1;i<front.Count;i++)length+=V.Distance(front[i],front[i-1]);
-        var tail=HeartRing.Line(mid,end,shut);
-        StarBody(tail,rim,ice,Near(lights,tail),240,length,true);
-        StarBody(front,rim,ice,Near(lights,front),0,0,true);
+        var tail=HeartRing.Line(Turn(split),Turn(1.1f),shut);
+        shaded.Clear();
+        StarBody(tail,rim,ice,Near(lights,tail),240,length,true,true);
+        StarBody(front,rim,ice,Near(lights,front),0,0,true,true);
+        HeadShade(head,side,tilt,mode);
         StarHead(head,side,tilt,mode);
+    }
+    // ---- His shadow. It falls on the floor to the lower right, never on the open sky.
+    const int ShadeX=7,ShadeY=9;
+    static readonly Color night=Canvas.Ink("12142b");
+    static bool[] caldera;
+    readonly HashSet<int> shaded=new();
+    /// <summary>Darken one pixel of the floor, once. Fire, frost and warnings keep their light.</summary>
+    void Shade(int x,int y)
+    {
+        if(caldera==null){
+            caldera=new bool[View.Width*View.Height];
+            for(int j=0;j<View.Height;j++)for(int i=0;i<View.Width;i++)caldera[j*View.Width+i]=HeartRing.Edge(new(i+View.Left,j+View.Top))>1;
+        }
+        int a=x-View.Left,b=y-View.Top;
+        if((uint)a>=View.Width || (uint)b>=View.Height || !caldera[b*View.Width+a] || !shaded.Add(b*View.Width+a))return;
+        var under=frame.GetPixel(x,y);
+        if(MathF.Max(under.R,MathF.Max(under.G,under.B))<.58f)frame.Tint(x,y,night,.5f);
+    }
+    /// <summary>Lay the shape that was traced last on the floor.</summary>
+    void BodyShade()
+    {
+        int wide=View.Width;
+        for(int y=bodyY0;y<=bodyY1;y++)for(int x=bodyX0;x<=bodyX1;x++){
+            if(bodyNear[y*wide+x]>1)continue;
+            int a=x+ShadeX,b=y+ShadeY;
+            if(a>=wide || b>=View.Height || bodyNear[b*wide+a]<=1)continue;
+            Shade(a+View.Left,b+View.Top);
+        }
+    }
+    readonly Dictionary<Image,List<(short X,short Y)>> outlines=new();
+    void HeadShade(V neck,int side,float tilt,int mode)
+    {
+        var body=HeadModel(side,tilt,mode);
+        const int cell=Bestiary.HeadCell;
+        if(!outlines.TryGetValue(body,out var edge)){
+            // Only the pixels whose shadow is not behind the head itself.
+            var art=new Canvas(body);
+            bool In(int x,int y)=>(uint)x<cell && (uint)y<cell && art.GetPixel(x,y).A>0;
+            edge=outlines[body]=new();
+            for(int y=0;y<cell;y++)for(int x=0;x<cell;x++)if(In(x,y) && !In(x+ShadeX,y+ShadeY))edge.Add(((short)(x+ShadeX),(short)(y+ShadeY)));
+        }
+        foreach(var (x,y) in edge)Shade((int)neck.X-cell/2+x,(int)neck.Y-cell/2+y);
     }
     // A point every four pixels is enough to draw from.
     static IReadOnlyList<V> Thin(IReadOnlyList<V> line)

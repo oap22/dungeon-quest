@@ -14,7 +14,7 @@ static partial class Bestiary
         Leaning();
         FoldedKing();
         Add("Frostling",84,72,14,Frostling);
-        Add("Winter Knight",96,92,15,(c,p)=>Guard(c,p,new(Night,"24355c 3b5a86 6189ad 9cc3d6 e6fbff",1.15f,2),(x,y)=>{
+        Add("Winter Knight",136,92,15,(c,p)=>Guard(c,p,new(Night,"24355c 3b5a86 6189ad 9cc3d6 e6fbff",1.15f,2),(x,y)=>{
             c.Plate("3a1530 6c2342 a03850 d0625c f2a27c",2,x-6,y-7,x-18,y-8-p.Step*2,x-17,y-2-p.Step,x-7,y);
             for(int i=0;i<3;i++)c.Spike(Ice,x-4+i*4,y-5,-2.1f+i*.45f,13-i%2*3,4.5f);
             c.Ball(x,y,7.5f,8,"24355c 3b5a86 6189ad 9cc3d6 e6fbff");

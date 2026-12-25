@@ -24,7 +24,23 @@ public partial class Room
     {
         if(bout is AbyssalLancer diver)DrawLancer(diver);
         else if(bout is CommanderEirik commander)DrawEirik(commander);
-        else if(bout is GoldenExecutioner giant)DrawExecutioner(giant);
+        else if(bout is GoldenExecutioner giant){if(giant.Guards.Length>0)DrawExecutioner(giant);else CourtLamps();}
+    }
+    // The Cistern when he is gone and its guards were never called. Only the two lamps move.
+    void CourtLamps()
+    {
+        foreach(int x in new[]{120,360}){
+            frame.Glow(x,-14,70,50,Canvas.Ink("ffb04c"),.3f+.03f*MathF.Sin(clock*11+x));
+            Sorted(Arena.Top+14,()=>{
+                for(int k=-3;k<=3;k++){
+                    int h=13+(int)(MathF.Sin(clock*8+k*1.9f+x)*4)-k*k;
+                    if(h<2)continue;
+                    Box(x+k*2-1,-13-h,2,h,"e0702c");
+                    if(Math.Abs(k)<3)Box(x+k*2-1,-13-h*2/3,2,h*2/3,"ffb84c");
+                    if(Math.Abs(k)<2)Box(x+k*2-1,-13-h/3,2,h/3,"fffbe0");
+                }
+            });
+        }
     }
     partial void ThirdDetails()
     {

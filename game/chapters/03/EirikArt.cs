@@ -192,8 +192,7 @@ public partial class Room
             }
             var rim=print.At-new V(3,1);if(fade>.4f){Box((int)rim.X,(int)print.At.Y+6,6,1,"ffffff");if(age<.3f)for(int k=0;k<6;k++)Box((int)(print.At.X+MathF.Cos(k)*age*30),(int)(print.At.Y-age*26+k),1,1,"ffffff");}
         }
-        foreach(var blow in man.Blows)MarkGround(blow,blow.Kind=="old"?"ffd28a":"ffa53c");
-        if(gone && after>4.2f){if(!man.Past)Remains(1);Snowfall();return;}
+        if(gone && after>4.2f){Marks();if(!man.Past)Remains(1);Snowfall();return;}
         int beat=state==CommanderEirik.Do.Ice?0:(int)(clock*2.4f)&7;
         var at=Shaken(man.Body);bool hurt=man.Body.Flash>.09f && !gone;
         var aim=(man.Goal-man.At)*new V(man.Side,1);float angle=MathF.Atan2(aim.Y,aim.X);
@@ -224,20 +223,42 @@ public partial class Room
         hand=new(q(hand.X,.5f),q(hand.Y,.5f));turn=q(turn,32/MathF.Tau);lean=q(lean,5);crouch=q(crouch,5);stride=q(stride%MathF.Tau,8/MathF.Tau);
         var model=Sculpt($"eirik{beat}{hand}{turn}{lean}{crouch}{stride}{behind}{gaze}{lit}",250,200,150,man.Side,c=>Bestiary.Commander(c,beat,stride,lean,crouch,hand,turn,behind,gaze,lit));
         int x=(int)MathF.Round(at.X),y=(int)MathF.Round(at.Y);
+        bool ice=state is CommanderEirik.Do.Ice or CommanderEirik.Do.Thaw;
+        float there=gone?Math.Clamp((4.2f-after)/1.4f,0,1):1,melt=state==CommanderEirik.Do.Thaw?p:0;
+        // Shadows lie on the bare snow, below every mark and every body.
+        frame.Cast(model.Body,new(0,0,250,200),new(x-125,y-150),150,.36f*there,.5f);
+        if(ice && melt<.9f)frame.CastBlock(x-44,y+2,86,6,(int)(46*(1-melt)),.22f);
+        Marks();
         Sorted(at.Y,()=>{
-            frame.Contact(x,y+1,30,10,.5f);
+            frame.Contact(x+2,y,21,6,.5f*there);
             if(gone && after>2.8f)model=Fading($"eirik-gone{hand}{turn}",model,Math.Clamp((int)((after-2.8f)*5),1,7));
             Lay(model,150,x,y,hurt);
-            if(state is CommanderEirik.Do.Ice or CommanderEirik.Do.Thaw){
-                float melt=state==CommanderEirik.Do.Ice?0:p;
+            if(ice){
                 var block=Sculpt("eirik-ice",130,150,136,1,c=>{Bestiary.Berg(c,46,118,8);}).Body;
-                // The ice is clear enough to see him, and it goes from the top.
-                for(int j=(int)(melt*150);j<150;j++)for(int i=0;i<130;i++){
-                    var ink=block.GetPixel(i,j);if(ink.A<=0)continue;
-                    bool rim=i==0||j==0||i==129||block.GetPixel(i-1,j).A<=0||block.GetPixel(Math.Min(129,i+1),j).A<=0||j<=(int)(melt*150)+1;
-                    frame.Tint(x-65+i,y-134+j,ink,rim?.95f:.44f);
+                // The ice is clear enough to see him, and it goes from the top. Each face of it melts in its own time.
+                for(int i=0;i<130;i++){
+                    int top=melt<=0?0:(int)(melt*158-Facet(i)*Math.Min(1,melt*5));
+                    for(int j=Math.Max(0,top);j<150;j++){
+                        var ink=block.GetPixel(i,j);if(ink.A<=0)continue;
+                        int deep=j-top;
+                        bool rim=i==0||j==0||i==129||block.GetPixel(i-1,j).A<=0||block.GetPixel(Math.Min(129,i+1),j).A<=0;
+                        if(melt>0 && deep<2){frame.SetPixel(x-65+i,y-134+j,Canvas.Ink(deep==0?"ffffff":"b8e6f2"));continue;}
+                        // Below the wet edge the water darkens the face, and thin streams run down it.
+                        bool wet=melt>0 && deep<7,stream=melt>0 && i%13==5 && deep<34 && (j-(int)(clock*46)+i*7&15)<9;
+                        frame.Tint(x-65+i,y-134+j,stream?Canvas.Ink("eafaff"):wet?Canvas.Ink("4a88b0"):ink,rim?.95f:stream?.8f:.44f);
+                    }
                 }
-                if(melt>0){frame.Glow(x,y-50,90,70,Canvas.Ink("ffb04c"),.35f*(1-melt));for(int i=0;i<26;i++){float t=(clock*1.5f+i*.17f)%1;Box(x-44+i*37%88,(int)(y-110+melt*100+t*40),1,3,i%3==0?"ffffff":"8cd8ee");}}
+                if(melt>0){
+                    // Pieces come off and lie at his feet until they are water too.
+                    for(int k=0;k<6;k++){
+                        float off=Math.Clamp((melt-.10f-k*.09f)/.10f,0,1),left=Math.Clamp((1-melt)/.16f,0,1);if(off<=0||left<=0)continue;
+                        int px=x+(k%2==0?-1:1)*(27+k*5)+k%3*3,py=y+3+k*5%9,size=(int)MathF.Ceiling(left*3),kind=k%3;
+                        frame.Contact(px+2,py,7,2,.32f*left);
+                        Lay(Sculpt($"thaw-piece{size}{kind}",30,30,24,1,c=>{float w=3+size*1.6f,h=2+size*(2+kind);c.Plate(Bestiary.IceBlock,2,-w,1,-w*.7f,-h*.7f,w*.1f-kind,-h,w,-h*.4f,w*.8f,2,-w*.3f,3);c.Plate(Bestiary.IceBlock,3,-w*.7f,-h*.7f,w*.1f-kind,-h,0,-h*.3f,-w*.5f,0);}),24,px,(int)(py-26*(1-off)*(1-off)));
+                    }
+                    frame.Glow(x,y-50,90,70,Canvas.Ink("ffb04c"),.35f*(1-melt));
+                    for(int i=0;i<14;i++){float t=(clock*1.5f+i*.17f)%1;int sx=-44+i*37%88,from=(int)(y-134+melt*158-Facet(sx+65));if(from+t*t*44<y+2)Box(x+sx,(int)(from+t*t*44),1,t<.4f?2:3,i%3==0?"ffffff":"8cd8ee");}
+                }
             }
         });
         if(state==CommanderEirik.Do.Guard){int glint=(int)(p*70);nearer.Add(()=>{int gx=x+man.Side*(8-glint),gy=y-54-glint/5;Box(gx-3,gy,7,1,"ffffff");Box(gx,gy-3,1,7,"ffffff");Box(gx-1,gy-1,3,3,"e8ffff");});}
@@ -277,7 +298,47 @@ public partial class Room
         {
             // Snow takes him quickly. It has waited a long time.
             int rx=(int)man.At.X,ry=(int)man.At.Y;
-            Sorted(ry+1,()=>{for(int j=0;j<(int)(t*26);j++){int half=(int)(34*MathF.Sqrt(Math.Max(0,1-j*j/(t*26*t*26))));for(int i=-half;i<=half;i++)Box(rx+i,ry+6-j,1,1,j>t*20||i<-half+4?"ffffff":i>half-7?"7494ba":(i+j&1)==0?"d2e8f0":"b4d0e2");}});
+            // The wind comes from the left: a long back, a low crest, two ledges and a torn lee.
+            float High(int i)
+            {
+                if(i<-43 || i>44)return 0;
+                if(i<=8){float u=(i+43)/51f;return t*(15*u*u*(3-2*u)+2.2f*MathF.Sin(i*.31f)*u*(1-u)*3);}
+                // The lee falls in steps, and its edge crumbles.
+                float fall=i<16?15-(i-8)*.24f:i<21?13-(i-16)*.8f:i<29?9-(i-21)*.14f:i<33?7.8f-(i-29)*.85f:4.4f-(i-33)*.4f;
+                return t*Math.Max(0,fall+(Speck(i>>1,140)-.5f)*(i<29?.9f:1.8f));
+            }
+            // The foot runs out in tongues of different length.
+            int Foot(int i)=>(int)(5*MathF.Sqrt(Math.Max(0,1-(i+2)*(i+2)/2100f))+2.2f*MathF.Max(0,MathF.Sin(i*.37f+.6f))+1.6f*MathF.Max(0,MathF.Sin(i*.83f)));
+            // The shadow narrows to a torn point.
+            var night=Canvas.Ink("22305c");
+            for(int j=0;j<11;j++){
+                float reach=t*(j<3?66-j*2:60-(j-3)*(j-3)*.9f-j*2.4f)+5*(Speck(j,141)-.5f);
+                for(int i=-20+j*4;i<reach;i++){if(i>reach-9 && (i+j&1)==0)continue;frame.Tint(rx+i,ry+3+j,night,(i>reach-14?.20f:.32f)*t);}
+            }
+            Sorted(ry+1,()=>{
+                for(int i=-43;i<=44;i++){
+                    int high=(int)High(i),foot=Foot(i);if(high<1)continue;
+                    float slope=High(i+1)-High(i-1);
+                    bool step=i is >16 and <22 or >29 and <34;
+                    for(int j=0;j<high+foot;j++){
+                        // The crest leans over the lee, so the shade starts on a curved line.
+                        float down=j/(float)(high+3),lee=i-(8-down*down*12);
+                        int fold=(int)MathF.Floor((j+i*.34f+2*MathF.Sin(i*.13f))/5);
+                        string ink=j<2&&slope>.3f||j<1&&i<9?"ffffff":lee>0?step?j<4?"7494ba":"86a5c8":j<1?"e6f3f8":j<2?"b4d0e2":down>.8f?"7494ba":"94b4d0":down>.86f?"94b4d0":(fold&1)==0&&down>.2f?"b4d0e2":"d2e8f0";
+                        Box(rx+i,ry+4-high+j,1,1,ink);
+                    }
+                }
+                // Lumps that have broken off lie in the lee.
+                if(t>.8f)foreach(var (i,j,w) in new[]{(47,6,3),(52,8,2),(39,10,3),(58,5,1),(28,12,2)}){Box(rx+i,ry+j,w,2,"94b4d0");Box(rx+i,ry+j,Math.Max(1,w-1),1,"f4fbff");Box(rx+i+1,ry+j+2,w,1,"6484aa");}
+            });
+        }
+        void Marks(){foreach(var blow in man.Blows)MarkGround(blow,blow.Kind=="old"?"ffd28a":"ffa53c");}
+        // How far one face of the ice stands above the melting line. The faces are uneven, but always the same.
+        static float Facet(int i)
+        {
+            int g=(i+200)/11;float t=((i+200)%11)/11f;
+            float Edge(int k)=>(k*7%5)*2.2f+(k&1)*3;
+            return Edge(g)+(Edge(g+1)-Edge(g))*(t<.7f?t*.5f:.35f+(t-.7f)*2.17f);
         }
         void Snowfall()
         {

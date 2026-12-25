@@ -7,7 +7,7 @@ public partial class Room
     {
         int x=(int)one.Body.Enemy.X-cx,y=(int)one.Body.Enemy.Y-cy;
         // The first creature that listens to the sea draws the sea for all of them.
-        if(one is MadSailor or Tidewalker && horde.Pack.Find(f=>f.Body.Life>0 && f is MadSailor or Tidewalker)==one)SeaBreath(horde.Clock);
+        if(one is MadSailor or Tidewalker && horde.Pack.Find(f=>f.Body.Life>0 && f is MadSailor or Tidewalker)==one)SeaFoam(horde.Clock);
         switch(one){
             case MadSailor {Held:>0} s:
                 Net(s.Net,27,.9f);
@@ -51,10 +51,7 @@ public partial class Room
                 }
                 break;
             case Tunneler deep when deep.Hidden:
-                for(int i=0;i<9;i++){
-                    var p=deep.Body.Enemy-deep.Aim*i*4+new V(MathF.Sin(i*2.1f)*3,0);
-                    Oval((int)p.X-cx,(int)p.Y-cy,7-i/2,4-i/3,i%2==0?"c8dcea":"f2faff");
-                }
+                SnowRidge(deep);
                 if(deep.Warning)for(float i=8;i<deep.Cover.Far*deep.Ready;i++)Ink(deep.Body.Enemy+deep.Aim*i+new V(MathF.Sin(i*.5f)*3,MathF.Cos(i*.37f)*2),Canvas.Ink("3d5f7e"),.85f);
                 break;
             case UnderIce light when light.Hidden:
@@ -79,9 +76,7 @@ public partial class Room
             case Doorway {Unfolding:true} tall:
                 // A door that nobody saw before. It is too tall and too thin.
                 drawn=true;
-                int high=(int)(96*Math.Clamp(tall.Awake*4+.3f,0,1));
-                Box(x-13,y-high-3,26,high+3,"3a2026");Box(x-11,y-high,22,high,"0b070d");Box(x-13,y-high-3,26,1,"8f5a4a");
-                if(tall.Awake>=0)frame.BlendRect(Model(tall.Art,HordePose(tall),way).Body,new(0,0,Bestiary.All[tall.Art].Width,Bestiary.All[tall.Art].Height),new(x-Bestiary.All[tall.Art].Width/2+way*9,y-Bestiary.All[tall.Art].Foot));
+                TallDoor(tall,x,y,way);
                 break;
             case GreatScraper big:
                 drawn=true;
@@ -94,29 +89,8 @@ public partial class Room
                 break;
             case Mender {Throws:true} troll when troll.Warning || troll.Striking:
                 drawn=true;
-                Beast(troll.Art,troll.Body,HordePose(troll),way);
-                float fly=troll.Striking?1:Math.Max(0,(troll.Ready-.6f)/.4f);
-                if(fly<=0)break;
-                var at=V.Lerp(troll.Body.Enemy-new V(0,62),troll.Target-new V(0,8),fly)-new V(0,MathF.Sin(fly*MathF.PI)*34);
-                int u=(int)at.X-cx,v=(int)at.Y-cy;
-                Box(u-9,v-9,18,17,"24507e");Box(u-8,v-8,16,15,"6fa8cf");Box(u-8,v-8,16,4,"dff7ff");Box(u-6,v-3,3,8,"a9d8ec");
+                ThrowIce(troll,way);
                 break;
-        }
-    }
-    /// <summary>The sea comes in and goes out with something's breath. The foam shows which way it goes.</summary>
-    void SeaBreath(float time)
-    {
-        float turn=time%ThirdFolk.Breath/ThirdFolk.Breath;
-        bool comes=ThirdFolk.SeaComesIn(time);
-        float full=.5f-.5f*MathF.Cos(turn*MathF.Tau);
-        for(int row=0;row<7;row++){
-            float shift=(comes?1:-1)*(turn*2%1)*44+row*17;
-            for(int i=View.Left-50;i<View.Right+50;i++){
-                if((i+row*31)%58>34)continue;
-                float v=View.Top+row*44+20+4*MathF.Sin(i*.09f+row);
-                var p=new V(i+shift+cx,v+cy);
-                Ink(p,Canvas.Ink("e6fff8"),.18f+.42f*full);Ink(p+new V(0,1),Canvas.Ink("6fb7b0"),.12f+.36f*full);
-            }
         }
     }
     void Net(V at,float r,float strength)

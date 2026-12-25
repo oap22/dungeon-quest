@@ -10,7 +10,8 @@ static partial class Bestiary
         Edge="2c3450 6a7c9c a8bccc e0ecf2 ffffff";
     /// <summary>One moment of the old knight. Angles run in the picture, with +x to the front.</summary>
     internal readonly record struct VeyronPose(SirVeyron.Arm Arm,float A=-1.2f,float HandX=14,float HandY=-34,float OffX=-9,float OffY=-31,
-        float Lean=0,float Sink=0,float Step=0,float Breath=0,float Shield=0,float Kneel=0,bool Laugh=false,bool Bare=false,bool Shut=false);
+        float Lean=0,float Sink=0,float Step=0,float Breath=0,float Shield=0,float Kneel=0,bool Laugh=false,bool Bare=false,bool Shut=false,
+        float Braid=0,float Hem=0,float Slide=0);
 
     internal static void Weapon(Clay c,SirVeyron.Arm arm,float x,float y,float a)
     {
@@ -68,14 +69,15 @@ static partial class Bestiary
         float ax=p.OffX,ay=p.OffY;
         if(two && !p.Bare){
             float gap=p.Arm==SirVeyron.Arm.Greatsword?-8:p.Arm==SirVeyron.Arm.Staff?15:13;
+            gap+=p.Slide*.6f;
             ax=p.HandX+MathF.Cos(p.A)*gap;ay=p.HandY+MathF.Sin(p.A)*gap;
         }
         Limb(8+l,-48+y,ax,ay,MailFar,true);
         Leg(-5-s*6,Math.Max(0,s)*3,false);
         // Steel over mail over a padded coat. The sun on the cloth was gold once.
         c.Plate(Mail,1,(u,v)=>((int)MathF.Floor(u)+(int)MathF.Floor(v))%2==0?-1:0,-10+l*.5f,-31+y,11+l*.5f,-31+y,13,-19+y*.8f,-12,-19+y*.8f);
-        c.Plate(Blues,2,(u,v)=>MathF.Cos(u*.8f)<-.5f?-1:0,-6+l*.5f,-31+y,9+l*.5f,-31+y,10+s,-13+y*.7f,2,-10+y*.7f,-7+s,-13+y*.7f);
-        c.Line(2,-26+y,2,-13+y*.7f,"dfa53e");
+        c.Plate(Blues,2,(u,v)=>MathF.Cos(u*.8f)<-.5f?-1:0,-6+l*.5f,-31+y,9+l*.5f,-31+y,10+s+p.Hem,-13+y*.7f,2+p.Hem,-10+y*.7f,-7+s+p.Hem,-13+y*.7f);
+        c.Line(2,-26+y,2+p.Hem,-13+y*.7f,"dfa53e");
         c.Ball(1+l*.8f,-42+y,12,12.6f,Mail);
         c.Soft=true;c.Ball(2.5f+l*.8f,-45+y,9.4f,7.6f,Mail);c.Soft=false;
         c.Line(-8+l*.7f,-35+y,11+l*.7f,-35+y,"414a68");c.Line(-7+l*.7f,-34+y,10+l*.7f,-34+y,"b4c4d4");
@@ -89,7 +91,7 @@ static partial class Bestiary
         Head();
         if(!p.Bare && p.Arm==SirVeyron.Arm.Sword)Kite(c,ax+3,ay-1-p.Shield*4,.35f-p.Shield*.35f);
         if(!p.Bare && p.Arm!=SirVeyron.Arm.Hands)Weapon(c,p.Arm,p.HandX,p.HandY,p.A);
-        Limb(-9+l,-48+y,p.HandX,p.HandY,Mail,false);
+        Limb(-9+l,-48+y,p.HandX+MathF.Cos(p.A)*p.Slide,p.HandY+MathF.Sin(p.A)*p.Slide,Mail,false);
 
         void Leg(float x,float raise,bool back)
         {
@@ -138,10 +140,10 @@ static partial class Bestiary
             c.Line(hx-1,hy-4,hx+3,hy-3.4f,"d2d6de");c.Line(hx+5,hy-3.4f,hx+8,hy-4,"d2d6de");c.Line(hx-1,hy-5,hx+3,hy-4.4f,"ffffff");c.Line(hx+5,hy-4.4f,hx+8,hy-5,"ffffff");
             c.Line(hx+3,hy-7,hx+4,hy+2,"cc8a5c");c.Dot(hx-1,hy+2,3,1,"dc9a72");
             // The beard has one braid with a gold ring.
-            c.Tube(Beard,(u,v)=>(int)MathF.Floor(v*5+u*8+20)%3==0?-1:0,hx+2,hy+6,6.6f,hx+4,hy+12,5.4f,hx+4+s*.6f,hy+19,2.2f);
+            c.Tube(Beard,(u,v)=>(int)MathF.Floor(v*5+u*8+20)%3==0?-1:0,hx+2,hy+6,6.6f,hx+4,hy+12,5.4f,hx+4+s*.6f+p.Braid*.5f,hy+19+p.Braid,2.2f);
             c.Plate(Beard,3,hx-1,hy+4,hx+4,hy+3,hx+9,hy+4,hx+9,hy+6,hx+4,hy+5,hx-1,hy+7);
             if(p.Laugh){c.Dot(hx+2,hy+6,5,3,"5a2f30");c.Dot(hx+3,hy+6,3,1,"fffdf0");}else c.Dot(hx+3,hy+6,3,1,"98593f");
-            c.Dot(hx+3,hy+17,3,2,"f8d368");c.Dot(hx+3,hy+18,3,1,"a8702a");
+            c.Dot(hx+3+p.Braid*.5f,hy+17+p.Braid,3,2,"f8d368");c.Dot(hx+3+p.Braid*.5f,hy+18+p.Braid,3,1,"a8702a");
         }
     }
 }
@@ -150,6 +152,7 @@ public partial class Room
 {
     void DrawVeyron(SirVeyron man)
     {
+        Candles();
         foreach(var blow in man.Blows)MarkGround(blow);
         // One stand is empty: he uses that weapon now.
         for(int i=0;i<5;i++){
@@ -176,6 +179,20 @@ public partial class Room
         });
         foreach(var blow in man.Blows)if(blow.Landed)Swoosh(blow);
         Shouted(man,x+man.Side*4,y-82);
+    }
+    /// <summary>The candles beside the wall burn, and their light moves on it.</summary>
+    void Candles()
+    {
+        for(int side=0;side<2;side++){
+            int x=side==0?176:304,step=((int)(clock*7)+side*2)%3;
+            frame.Glow(x,18,22+step*2,18+step,Canvas.Ink("ffb052"),.13f+.035f*step);
+            // Two wicks. The flame on the tall one is a step behind.
+            foreach(var (wx,wy,late) in new[]{(x-4,15,0),(x+2,20,1)}){
+                int s=(step+late)%3,tip=s-1;
+                Box(wx,wy-2,1,3,"ff9a3a");Box(wx+(s==1?0:tip),wy-3,1,1,"ffe482");Box(wx,wy-1,1,1,"fff8d8");
+                if(s==1)Box(wx,wy-4,1,1,"ffb052");
+            }
+        }
     }
     /// <summary>The trail of a blow that has just landed.</summary>
     void Swoosh(Danger blow)
@@ -217,6 +234,8 @@ public partial class Room
             nearer.Add(()=>{for(int i=0;i<10;i++){float a=i*2.4f;Dust((int)(blow.At.X+MathF.Cos(a)*blow.Size*(.3f+t*.6f)),(int)(blow.At.Y+MathF.Sin(a)*blow.Size*.7f*(.3f+t*.6f)),t,i%2==0?1:-1);}});
         }
     }
+    /// <summary>How the last stroke looked when it was drawn last, and which way it went.</summary>
+    (Bestiary.VeyronPose Pose,int Turn) lastSwing;
     (string,Bestiary.VeyronPose) VeyronStance(SirVeyron man)
     {
         var arm=man.Weapon;
@@ -242,14 +261,30 @@ public partial class Room
                 return ($"greet{g*low}{beat}",Carry(arm,0,wave*.6f) with{Lean=g*low,Shut=g==1});
             case SirVeyron.Do.Wind:case SirVeyron.Do.Swing:
                 bool swing=man.State==SirVeyron.Do.Swing;
-                int f=swing?Math.Min(4,(int)(part*7)):Math.Min(4,(int)(part*7));float t=f/4f;
-                return ($"{arm}{(swing?"s":"w")}{f}-{turn}-{man.Stroke&1}",arm switch{
+                // Before the last frame of the windup he holds still for a moment, pressed down like a spring.
+                int f=swing?Math.Min(4,(int)(part*7)):part*7<4?(int)(part*7):part*7<5?5:4;float t=f==5?.85f:f/4f;
+                Bestiary.VeyronPose act=arm switch{
                     SirVeyron.Arm.Sword=>swing?new(arm,aim-.95f+1.9f*t,8+u*11,-35+v*9,-8,-31,u*4,3,1.1f):new(arm,aim-1.9f-.35f*t,-8-4*t,-49-3*t,17,-34,-3*t,2,.6f,Shield:1-t*.6f),
                     SirVeyron.Arm.Spear=>swing?new(arm,aim,6+u*15,-33+v*13,Lean:u*7,Sink:4,Step:1.4f):new(arm,aim,-2-u*13*t,-35-v*9*t,Lean:-u*4*t,Sink:2+t*2,Step:.9f),
                     SirVeyron.Arm.Greatsword=>swing?new(arm,-MathF.PI/2+(MathF.IEEERemainder(aim+MathF.PI/2,MathF.Tau))*Math.Min(1,t*2),8+u*8*t,-44+(12+v*7)*t,Lean:6*t,Sink:2+5*t,Step:1.4f*t):new(arm,-MathF.PI/2-.75f*t,1-3*t,-46-16*t,Lean:-4*t,Sink:-t,Step:.5f),
                     SirVeyron.Arm.Staff=>swing?new(arm,aim-MathF.PI/2+MathF.PI*t,6+u*6,-35+v*6,Lean:u*4,Sink:3,Step:MathF.Sin(t*3)):new(arm,aim-MathF.PI/2-.5f*t,2-u*5*t,-38,Lean:-u*3*t,Sink:2,Step:-.4f),
                     _=>swing?((man.Stroke&1)==0?new(arm,0,8+u*18,-37+v*14,-4,-34,u*7,5,1.5f):new(arm,0,-6,-33,10+u*17,-37+v*14,u*7,5,-1.5f)):((man.Stroke&1)==0?new(arm,0,-6-8*t,-37,16,-41,-3*t,6,.9f):new(arm,0,13,-41,-2-6*t,-37,-3*t,6,-.9f)),
-                });
+                };
+                if(swing)lastSwing=(act,turn);
+                if(!swing && man.T<.07f){
+                    // Inside a series the next stroke grows out of the last one. The blade comes up in front of him, the short way.
+                    if(man.Stroke>0 && lastSwing.Pose.Arm==arm){
+                        var end=lastSwing.Pose;
+                        return ($"{arm}next{lastSwing.Turn}-{turn}-{man.Stroke&1}",act with{A=end.A+MathF.IEEERemainder(act.A-end.A,MathF.Tau)*.5f,HandX=end.HandX*.65f+act.HandX*.35f,HandY=(end.HandY+act.HandY)/2,OffX=(end.OffX+act.OffX)/2,OffY=(end.OffY+act.OffY)/2,Lean=(end.Lean+act.Lean)/2,Sink=(end.Sink+act.Sink)/2,Step=(end.Step+act.Step)/2});
+                    }
+                    // Halfway from the way he carries it to the way he lifts it.
+                    var rest=Carry(arm,0,0);
+                    float lift=MathF.IEEERemainder(act.A-rest.A,MathF.Tau);
+                    // A sword goes up behind him, not across the shield.
+                    if(arm==SirVeyron.Arm.Sword && lift<-1.4f)lift+=MathF.Tau;
+                    return ($"{arm}in-{turn}-{man.Stroke&1}",act with{A=rest.A+lift*.5f,HandX=(rest.HandX+act.HandX)/2-2,HandY=(rest.HandY+act.HandY)/2+2,OffX=(rest.OffX+act.OffX)/2,OffY=(rest.OffY+act.OffY)/2,Lean=(rest.Lean+act.Lean)/2,Step=act.Step/2});
+                }
+                return ($"{arm}{(swing?"s":"w")}{f}-{turn}-{man.Stroke&1}",f==5?act with{Sink=act.Sink+2.4f,Breath=.4f}:act);
             case SirVeyron.Do.Rest:
                 // After a long series he breathes hard and leans on what he holds.
                 return ($"rest{arm}{beat}",arm switch{
@@ -261,8 +296,24 @@ public partial class Room
                 int h=part<.36f?0:part<.62f?1:2;
                 return ($"change{arm}{h}",h==1?new(arm,HandX:15,HandY:-40,OffX:12,OffY:-44,Lean:1,Bare:true):Carry(arm,0,0) with{Lean=1});
             default:
+                if(Bearing(3,new(man.Travel,0),0).Still)return VeyronStands(arm);
                 return ($"walk{arm}{stride}{beat/4}",Carry(arm,step,beat<4?.4f:-.3f));
         }
+    }
+    /// <summary>He waits. The chest goes first, and what hangs from him follows one beat later.</summary>
+    (string,Bestiary.VeyronPose) VeyronStands(SirVeyron.Arm arm)
+    {
+        int beat=(int)(clock*5)&7,roll=(int)(clock%3.2f*7.5f);
+        float a=beat*MathF.Tau/8,late=a-MathF.Tau/8,chest=.5f-.8f*MathF.Cos(a),braid=-.9f*MathF.Cos(late)-chest*.4f,hem=MathF.Sin(late-.6f);
+        // The point of the weapon goes round in a small, slow circle.
+        var pose=Carry(arm,0,chest);
+        pose=pose with{A=pose.A+.035f*MathF.Sin(a),HandX=pose.HandX+.6f*MathF.Cos(a),HandY=pose.HandY+chest*.7f,OffY=pose.OffY+(arm is SirVeyron.Arm.Sword or SirVeyron.Arm.Hands?-.9f*MathF.Cos(late):0),Braid=braid,Hem=hem};
+        bool heavy=arm==SirVeyron.Arm.Greatsword,shaft=arm is SirVeyron.Arm.Spear or SirVeyron.Arm.Staff;
+        if(roll>5 || !heavy && !shaft)return ($"stand{arm}{beat}",pose);
+        // Every three seconds he lets the weight roll over his shoulder, or he takes a new hold on the shaft.
+        float turn=MathF.Sin((roll+.5f)/6*MathF.PI);
+        pose=heavy?pose with{A=pose.A+.13f*turn,HandY=pose.HandY-3*turn,Lean=pose.Lean-2*turn,Sink=pose.Sink+(roll>3?1:0)}:pose with{A=pose.A-.06f*turn,Slide=(arm==SirVeyron.Arm.Staff?-7:6)*turn,HandY=pose.HandY-turn};
+        return ($"roll{arm}{beat}-{roll}",pose);
     }
     static Bestiary.VeyronPose Carry(SirVeyron.Arm arm,float step,float breath)=>arm switch{
         SirVeyron.Arm.Sword=>new(arm,2.2f+step*.06f,-13,-31,15,-29,1,1,step,breath,1),
@@ -311,6 +362,16 @@ public partial class Room
             if(u==0)light=0;else if(u is 3 or 89 && in1 is 4 or 9 && (u is 3 or 89))light=0;
             b.Box(x,y,1,1,board[Math.Clamp((int)light,0,4)]);
         }
+        // The boards end at a dark skirting. The wall and the columns throw their shade on them.
+        void Shade(int x,int y,float keep){var c=b.Sheet.GetPixel(x,y);b.Sheet.SetPixel(x,y,new Color(c.R*keep,c.G*keep,c.B*(keep+(1-keep)*.35f),1));}
+        for(int y=T+2;y<=Arena.Bottom+2;y++)for(int x=Arena.Left;x<Arena.Right;x++){
+            // A column stands at the left wall from 17 to 105 and from 181 to 275. Its shade falls down and to the right.
+            int dx=x-Arena.Left,near=Math.Min(dx,y-T);bool cast=false;
+            foreach(int foot in new[]{105,275}){int run=y-foot+8;cast|=run is >=0 and <12 && dx<24-Math.Abs(run-6)*2;}
+            if(near<6)Shade(x,y,.56f);else if(near<10 || cast)Shade(x,y,.7f);else if(near<14)Shade(x,y,.86f);
+        }
+        for(int y=T;y<=Arena.Bottom+2;y++){b.Box(Arena.Left,y,4,1,"241620");b.Box(Arena.Left+3,y,1,1,"3a2620");b.Box(Arena.Left+1,y,1,1,"4f3428");b.Box(Arena.Right-3,y,3,1,"2a1a20");b.Box(Arena.Right-3,y,1,1,"4f3428");}
+        foreach(var (x,w) in new[]{(Arena.Left,186-Arena.Left),(295,Arena.Right-295)}){b.Box(x,T,w,4,"241620");b.Box(x,T,w,1,"644333");b.Box(x,T+1,w,1,"3a2620");}
         // The ring, painted over many times. There are footprints of a master and of a child.
         for(int i=0;i<900;i++){
             float a=i*MathF.Tau/900;

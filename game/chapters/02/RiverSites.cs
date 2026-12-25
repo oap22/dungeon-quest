@@ -58,7 +58,7 @@ internal sealed partial class RiverPaint
             Rect(x+i,y+j,1,1,d>.88f?j<0?0x2b3436:0x6e7a62:d>.76f?0x375a5e:wave>.4f?0x6a9aa0:wave<-.4f?0x3b6470:0x487882);
         }
         for(int i=0;i<5;i++){int a=x+Next(w)-w/2,b=y+Next(h)-h/2;Disc(a,b,4,2,0x2f4f3c);Disc(a,b-1,3,1,0x6f9a56);if(i%2==0)Rect(a-1,b-3,2,2,0xf0b8c0);}
-        for(int i=0;i<9;i++){int a=x-w+Next(8)+i%2*(2*w-9),b=y+Next(h*2)-h;for(int k=0;k<3;k++){int t=8+Next(9);Rect(a+k*2,b-t,1,t,0x6b8650);if(k==1)Rect(a+k*2,b-t-1,2,5,0x7d5238);}}
+        for(int i=0;i<9;i++){int a=x-w+Next(8)+i%2*(2*w-9),b=y+Next(h*2)-h;for(int k=0;k<3;k++){int t=8+Next(9);Rect(a+k*2,b-t,1,t,0x6b8650);if(k==1)Rect(a+k*2,b-t-1,2,5,0x7d5238);}Note(a-3,b-16,12,11,a,b-5,0);}
     }
     void Tent(int x,int y)
     {
@@ -92,8 +92,29 @@ internal sealed partial class RiverPaint
     }
     void Rails(int x,int y,int w)
     {
-        for(int i=0;i<w;i+=9){Rect(x+i,y-1,5,13,0x3a2b2c);Rect(x+i,y-1,4,12,0x6d4e3e);Rect(x+i,y-1,4,1,0x997055);}
-        foreach(int b in new[]{y+1,y+8}){Rect(x,b,w,2,0x2f323d);Rect(x,b,w,1,0xa4aab2);}
+        // A gravel bed, sleepers with a dark right end, and two rails. Fallen stone covers both ends.
+        for(int i=0;i<w*2;i++){int a=x-3+Next(w+4),b=y-4+Next(20);Rect(a,b,3,2,Shade(0x574f58,Next(26)-16));Rect(a,b,2,1,Shade(0x6e6570,Next(18)-6));}
+        for(int i=2;i<w-3;i+=8){Dusk(x+i+1,y+12,6,2,.5);Rect(x+i-1,y-3,7,16,0x2a2026);Rect(x+i,y-2,5,14,0x5f4438);Rect(x+i,y-2,5,1,0x8f6a52);Rect(x+i,y-2,1,14,0x7d5a46);Rect(x+i+4,y-1,1,13,0x412f2c);}
+        foreach(int b in new[]{y+1,y+8}){Dusk(x,b+2,w,1,.55);Rect(x,b,w,2,0x343844);Rect(x,b,w,1,0xa4aab2);for(int i=4;i<w;i+=8)Rect(x+i,b,1,1,0x5c6270);}
+        foreach(var (a,b,r) in new[]{(x-2,y+3,6),(x+3,y+14,7),(x-6,y+11,5),(x+w+1,y+5,5),(x+w-3,y+15,7),(x+w+6,y+12,4)})Stone(a,b,r,Math.Max(3,r/2+1),Math.Max(2,r/2),a%3-1,Shade(dawn?0x8a8080:0x756b78,Next(17)-9));
+    }
+    /// <summary>The floor of a side bay lies in the shade of its upper and left walls.</summary>
+    void Bay(int x,int y,int w,int h)
+    {
+        for(int b=0;b<h;b++)for(int a=0;a<w;a++){
+            if(solid[Math.Clamp(y+b,0,height-1)*width+Math.Clamp(x+a,0,width-1)])continue;
+            int near=Math.Min(b,a)+(int)(4*Noise(x+a,y+b,9));
+            if(near<17)Dim(x+a,y+b,near<8?.5:.28);
+        }
+    }
+    void LampPost(int x,int y,int side)
+    {
+        Ground(x+3,y+1,9,3,.55);Slant(x-1,y,5,5,17,.36);
+        Rect(x-3,y-5,9,6,Ink);Stone(x+1,y+1,4,2,3,0,0x756b78);
+        Beam(x-1,y-46,5,45,0x6d4a3a);
+        Beam(side<0?x-13:x-3,y-46,19,5,0x7d5844);
+        Line(x+1,y-34,x+1+side*8,y-42,Ink,3);Line(x+1,y-34,x+1+side*8,y-42,0x8a644c,1);
+        Lamp(x+1+side*11,y-27);
     }
     void Garden(int x,int y,int w)
     {
@@ -141,22 +162,21 @@ internal sealed partial class RiverPaint
                 Wash(410,74,44,28,0xffc060,.28);
                 Line(0,30,236,64,Ink,2);Line(0,29,236,63,0x8a7a78);Line(236,63,360,30,Ink,2);Line(236,62,360,29,0x8a7a78);
                 Slant(222,176,22,8,26);Beam(228,58,10,118,0x6a4a40);Beam(213,60,40,8,0x8a644c);Line(230,92,216,70,Ink,5);Line(230,92,216,70,0x8a644c,3);Line(236,92,250,70,Ink,5);Line(236,92,250,70,0x8a644c,3);Lamp(246,86);
-                Rect(118,49,2,14,Ink);Beam(104,62,30,18,0x7d543e);Disc(119,62,12,4,0xa0603e);
                 Fence(366,436,86);Milestone(300,190);Barrel(560,206,0x7d5638);Crate(572,206,22,12,0x8a6040);
                 break;
             case "ironhaven":
-                Timber(640,402);Crate(700,398,24,14,0x7d5a44);Cart(588,398);Rails(556,380,70);
+                Bay(556,340,160,74);Rails(570,382,54);Cart(596,393);Timber(640,402);Crate(700,398,24,14,0x7d5a44);
                 Bench(300,206);Fence(366,442,86);
                 break;
             case "elderhollow":
-                Well(58,258);Garden(20,284,68);Fence(18,330,74);Bench(26,232);
+                Ground(20,263,19,4,.45);Bench(2,263);Well(58,258);Garden(20,284,68);Fence(18,330,74);
                 Barrel(302,212,0x7d5638,true);Barrel(316,214,0x8a6040);Crate(324,208,18,11,0x8a6040);
                 Fence(366,444,86);LostHouse();
                 break;
             case "mines":
-                Rails(24,262,76);Cart(60,268);Timber(28,238);Crate(40,302,26,14,0x7d5a44);
-                Rails(722,262,80);Cart(766,268);foreach(var (x,y,r) in new[]{(740,232,13),(764,228,16),(786,236,11),(752,300,12),(780,302,14)})Boulder(x,y,r);
-                Lamp(96,214);Lamp(728,214);
+                Bay(20,190,84,122);Timber(28,238);Rails(30,262,50);Cart(56,273);Crate(40,302,26,14,0x7d5a44);
+                Bay(716,190,96,122);foreach(var (x,y,r) in new[]{(740,232,13),(764,228,16),(786,236,11),(752,300,12),(780,302,14)})Boulder(x,y,r);Rails(744,262,50);Cart(768,273);
+                LampPost(94,236,-1);LampPost(728,236,1);
                 break;
             case "thorncourt":
                 foreach(var (x,y,r) in new[]{(318,186,18),(500,186,19),(262,212,14),(560,212,15),(160,212,12),(660,212,12),(270,330,15),(552,332,15),(388,470,20),(432,472,21)})Bramble(x,y,r);
@@ -190,7 +210,7 @@ internal sealed partial class RiverPaint
             }
         }
         for(int j=0;j<42;j++){int half=j<30?11:(int)Math.Sqrt(Math.Max(0,122-(j-30)*(j-30)));Rect(x-half-2,y-j,2*half+4,1,0x3a2824);Rect(x-half,y-j,2*half,1,0x15131f);}
-        for(int i=0;i<15;i++){double a=i*2.4,r=Math.Sqrt((i+.5)/15);int u=x+(int)(Math.Cos(a)*50*r)-6,v=y-112+(int)(Math.Sin(a)*30*r);if(Edge(u,v)<-8)Oak(u,v+30,50,0);}
+        Oak(x-8,y-48,106,0,true);
         raised=false;
         Wash(x,y-12,24,22,0x5ad8b0,.42);
         for(int i=0;i<4;i++)Mushrooms(x-28+i*18,y+4);

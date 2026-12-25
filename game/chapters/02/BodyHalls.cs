@@ -85,6 +85,7 @@ internal sealed partial class RiverPaint
         // The near lip of the floor.
         Rect(L-22,B+1,R-L+44,4,Shade(night?0x3d2038:wall,-34));Rect(L-22,B+1,R-L+44,1,Shade(night?0x3d2038:wall,16));
         BodyFloor(s,visit,night,last,beds);
+        if(!night && !last && !beds)Lip(wall);
         if(!night)for(int i=0;i<15;i++){
             int x=L+10+i*32+Next(16);
             if(Math.Abs(x-240)<44)continue;
@@ -107,6 +108,34 @@ internal sealed partial class RiverPaint
         }
         // Where the wall meets the floor.
         for(int x=L;x<=R;x++){int h=2+(int)(2.5f*(1+Noise(x,3,8)));Rect(x,T,1,h,Shade(night?0x3d2038:wall,-52));Rect(x,T,1,1,Shade(night?0x3d2038:wall,-20));}
+    }
+    /// <summary>The skin of the wall rolls over before it meets the floor. The roll lies outside the ground one can walk on.</summary>
+    void Lip(int wall)
+    {
+        int lit=Shade(wall,24),mid=Shade(wall,3),low=Shade(wall,-40),line=Shade(wall,-72);
+        // Soft swellings with a crease between them.
+        int Wide(int at,int side){return 7+(int)MathF.Round(2.6f*Noise(at,side*90,19));}
+        int Seam(int at,int side)=>Noise(at,side*50,11)>.12f?2:1;
+        bool Crease(int at,int side)=>Noise(at,side*90,19)<Math.Min(Noise(at-1,side*90,19),Noise(at+1,side*90,19)) && Noise(at,side*90,19)<-.1f;
+        for(int y=T;y<=B+5;y++){
+            // The left wall turns its roll away from the light, the right one towards it.
+            int w=Wide(y,1),e=Wide(y,2);
+            for(int i=1;i<=w;i++)Pix(L-i,y,i<=Seam(y,1)?line:i<=w/2?low:i<w-1?mid:lit);
+            Pix(L-w-1,y,low);
+            if(Crease(y,1))for(int i=1;i<=w;i++){Pix(L-i,y,line);Pix(L-i,y+1,low);}
+            for(int i=1;i<=e;i++)Pix(R+i,y,i<=Seam(y,2)?line:i<=e/2?lit:i<e-1?mid:low);
+            if(Crease(y,2))for(int i=1;i<=e;i++)Pix(R+i,y,i<e?low:line);
+        }
+        for(int x=L-5;x<=R+5;x++){
+            int d=Wide(x,3);
+            // Round corners at the near side.
+            int near=Math.Min(x-(L-6),R+6-x),cut=near<2?3:near<4?1:0;
+            for(int j=1;j<=d-cut;j++)Pix(x,B+j,j<=Seam(x,3) && near>5?line:j<=d/2?lit:j<d-cut-1?mid:low);
+            if(near>5 && Crease(x,3))for(int j=1;j<=d;j++)Pix(x,B+j,j<d?low:line);
+        }
+        // Contact under the left wall and under the upper one.
+        for(int y=T;y<=B;y++)for(int i=0;i<3;i++)Dim(L+i,y,.5);
+        for(int x=L+3;x<=R;x++)for(int j=0;j<3;j++)Dim(x,T+j,.5);
     }
     void Pix(int x,int y,int c){x+=left;y+=top;if(x>=0 && y>=0 && x<width && y<height)pixels[y*width+x]=c;}
 
@@ -148,15 +177,11 @@ internal sealed partial class RiverPaint
             return;
         }
         // Soft dark ground, ridged like a palate. The miners laid boards over it.
-        for(int y=T;y<=B;y++)for(int x=L;x<=R;x++){
-            float ridge=MathF.Sin((y+5*Noise(x,y,37))*.42f);
-            int c=Shade(Meat(x+90,y+400,s.Floor,false),ridge>.75f?8:ridge<-.8f?-9:0);
-            Pix(x,y,c);
-        }
-        for(int i=0;i<9;i++)Vein(L+20+Next(R-L-40),T+20+Next(B-T-40),Next(60)*.1,20+Next(16),Shade(s.Floor,20));
+        Palate(s.Floor);
+        for(int i=0;i<5;i++)Vein(L+20+Next(R-L-40),T+20+Next(B-T-40),Next(60)*.1,20+Next(16),Shade(s.Floor,15));
         void Boards(int x,int y,int w,int h,bool across)
         {
-            Dusk(x+3,y+3,w,h,.35);
+            Dusk(x+3,y+4,w+1,h+1,.45);
             for(int i=0;i<(across?w:h);i+=9){
                 int off=Next(5)-2,c=Shade(0x5b4440,Next(15)-7);
                 if(across){Rect(x+i-1,y+off-1,10,h+2,Ink);Rect(x+i,y+off,8,h,c);Rect(x+i,y+off,1,h,Shade(c,20));Rect(x+i+3,y+off+4,2,2,Shade(c,-30));Rect(x+i+3,y+off+h-6,2,2,Shade(c,-30));}

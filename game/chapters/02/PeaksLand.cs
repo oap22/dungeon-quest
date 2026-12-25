@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Godot;
 using V=System.Numerics.Vector2;
@@ -14,22 +15,162 @@ internal sealed partial class RiverPaint
         if(near<=.08)return c;
         return near>.52?0x7a3540:near>.38?0x70404a:near>.22?0x6e4a55:0x6d5561;
     }
-    /// <summary>Snow on the ledges and on the ground beside the road. The rock faces stay bare and steam a little.</summary>
+    /// <summary>Snow on the ground beside the road. It lies flat, has a thickness, and keeps off the warm rock and the fires.</summary>
     void Snow(string area)
     {
-        float much=area=="pass"?.05f:.42f;
+        bool pass=area=="pass";
+        float much=pass?.02f:.24f;
+        var lies=new bool[pixels.Length];
         Parallel.For(0,height,y=>{for(int x=0;x<width;x++){
             int k=y*width+x;
             float d=edge[k];
-            if(solid[k] || area=="pass" && y>=300 && d<-4+5*Noise(x,y,13))continue;
-            float drift=Noise(x*.8f,y*1.3f,34)+.45f*Noise(x,y,11)-(d>14?(d-14)*.1f:0);
-            // The warm stone and the bare rock have melted a ring around them.
-            if(area=="pass"){float ring=V.Distance(new(x,y),new(612,214));if(ring<34+4*Noise(x,y,9))continue;}
-            if(drift<much-.18f)continue;
-            int c=drift<much?0xa9b6c8:drift<much+.3f?0xc6d2e0:0xdde7f0;
-            if(drift>=much && y>0 && Noise(x*.8f,(y-2)*1.3f,34)+.45f*Noise(x,y-2,11)-(d>14?(d-14)*.1f:0)<much-.1f)c=0x8d9bb2;
-            pixels[k]=Shade(c,blight?-34:-18);
+            if(solid[k] || pass && y>=300 && d<-4+5*Noise(x,y,13) || Melted(pass,x,y))continue;
+            // Wider than high, because the view looks down on it at a slant.
+            float drift=Noise(x*.62f,y*1.55f,34)+.4f*Noise(x*.7f,y*1.6f,12)-(d>14?(d-14)*.1f:0);
+            lies[k]=drift>much;
         }});
+        Round(lies);
+        // Snow goes on past the border of the map, so no edge shows there.
+        bool Lies(int x,int y)=>lies[Math.Clamp(y,0,height-1)*width+Math.Clamp(x,0,width-1)];
+        // Small spots melt and small holes close.
+        for(int y=1;y<height-10;y++)for(int x=1;x<width-1;x++){
+            int i=y*width+x;
+            if(!lies[i] && lies[i-width] && !solid[i]){
+                // Count the hole row by row. A real gap in a patch is larger than this.
+                int wide=0;while(wide<16 && x+wide<width && !lies[i+wide])wide++;
+                int deep=0;while(deep<9 && !lies[Math.Min(width-1,x+wide/2)+(y+deep)*width])deep++;
+                if(wide<16 && deep<9 && lies[i-1])for(int j=0;j<wide;j++)if(!solid[i+j])lies[i+j]=true;
+            }
+        }
+        // In the street the large patches end in broad curves.
+        var broad=(bool[])lies.Clone();if(!pass)Round(broad,8,5);
+        var seen=new bool[pixels.Length];var queue=new List<int>();
+        // Large patches get a second tone and one line where the wind has laid the snow over.
+        var large=new bool[pixels.Length];var folds=new List<int>();
+        for(int i=0;i<lies.Length;i++){
+            if(!lies[i] || seen[i])continue;
+            queue.Clear();queue.Add(i);seen[i]=true;
+            void Visit(int n){if(lies[n] && !seen[n]){seen[n]=true;queue.Add(n);}}
+            for(int q=0;q<queue.Count;q++){
+                int k=queue[q],x=k%width,y=k/width;
+                if(x>0)Visit(k-1);if(x<width-1)Visit(k+1);if(y>0)Visit(k-width);if(y<height-1)Visit(k+width);
+            }
+            if(queue.Count<70){foreach(int n in queue)lies[n]=false;continue;}
+            if(queue.Count<1500)continue;
+            var seenNow=queue.ToArray();
+            queue.RemoveAll(n=>!broad[n]);
+            if(!pass)foreach(int n in seenNow)if(!broad[n])lies[n]=false;
+            foreach(int n in queue)large[n]=true;
+            Fold(queue,lies,folds);
+        }
+        // Paving stones part the upper border of a patch at their upright joints.
+        int joint=Shade(0x6e626a,-42);
+        if(!pass)for(int x=1;x<width-1;x++)for(int y=height-9;y>1;y--){
+            int k=y*width+x;
+            if(!lies[k] || lies[k-width] || solid[k-width])continue;
+            // The stone may begin a little below the border.
+            int skip=0;while(skip<6 && (pixels[k+skip*width]!=joint || pixels[k+(skip+2)*width]!=joint))skip++;
+            if(skip>5 || pixels[k+skip*width+1]==joint && pixels[k+(skip+1)*width+1]==joint)continue;
+            for(int j=0;j<Math.Clamp(skip+2+(int)(Lattice(x,y/9)+1),3,6) && lies[k+j*width];j++)lies[k+j*width]=false;
+        }
+        int dim=blight?-34:-18;
+        // How far the patch goes on from here, down to the right or up to the left.
+        int Reach(int x,int y,int way,int most){int n=0;while(n<most && Lies(x+n*way,y+n*way*2/3))n++;return n;}
+        Parallel.For(0,height,y=>{for(int x=0;x<width;x++){
+            int k=y*width+x;
+            if(!lies[k]){
+                // The patch stands a little above the ground: a thin line of night blue on the lower right.
+                if(!solid[k] && (Lies(x,y-1) || Lies(x-1,y) || Lies(x-1,y-1)))Dim(x,y,.62);
+                else if(!solid[k] && Lies(x-2,y-2))Dim(x,y,.3);
+                continue;
+            }
+            bool low=!Lies(x,y+1) || !Lies(x,y+2) || !Lies(x+1,y) || !Lies(x+1,y+1),rim=!Lies(x,y-1) || !Lies(x-1,y);
+            int body=0xcdd8e4;
+            if(large[k] && !low && !rim){
+                // The far side falls away from the light. The border goes in short steps along the edge of the patch.
+                // Nothing beyond twice the way down can change the answer.
+                int down=Reach(x,y,1,32);
+                if(down<32 && down*2<Reach(x,y,-1,Math.Min(60,down*2+4))+Lattice(x/7,y/3)*3)body=0xb9c7d7;
+            }else if(!large[k] && Noise(x*.5f+90,y*1.7f,13)>.5f && Lies(x,y-3) && Lies(x,y+4) && Lies(x+4,y) && Lies(x-4,y))body=0xb9c7d7;
+            pixels[k]=Shade(low?0x8d9fb8:rim?0xeef4f8:body,dim);
+        }});
+        foreach(int k in folds)pixels[k]=Shade(0xeef4f8,dim);
+    }
+    // Notches fill up, then hooks and spikes thinner than ten pixels go. What touches a wall may stay thin.
+    void Round(bool[] lies,int across=5,int deep=3)
+    {
+        var half=new int[deep+1];
+        for(int v=0;v<=deep;v++)half[v]=(int)Math.Sqrt((across*across+2)*(1-v*v/(deep*deep+1.0)));
+        // A row is a few long runs of marked pixels. The brush makes each run longer, so a large brush costs little.
+        bool[] Grow(bool[] of)
+        {
+            var runs=new List<(int From,int To)>[height];
+            Parallel.For(0,height,y=>{
+                var row=of.AsSpan(y*width,width);
+                var found=runs[y]=new();
+                for(int x=0;x<width;){
+                    int skip=row[x..].IndexOf(true);
+                    if(skip<0)break;
+                    int from=x+skip,length=row[from..].IndexOf(false);
+                    x=length<0?width:from+length;
+                    found.Add((from,x));
+                }
+            });
+            var made=new bool[of.Length];
+            Parallel.For(0,height,y=>{
+                var row=made.AsSpan(y*width,width);
+                for(int v=-deep;v<=deep;v++){
+                    int near=half[Math.Abs(v)];
+                    foreach(var (from,to) in runs[Math.Clamp(y+v,0,height-1)]){
+                        int left=Math.Max(0,from-near);
+                        row[left..Math.Min(width,to+near)].Fill(true);
+                    }
+                }
+            });
+            return made;
+        }
+        bool[] Shrink(bool[] of,bool walls)
+        {
+            var bare=new bool[of.Length];
+            for(int k=0;k<of.Length;k++)bare[k]=!of[k] && !(walls && solid[k]);
+            bare=Grow(bare);
+            for(int k=0;k<of.Length;k++)bare[k]=!bare[k];
+            return bare;
+        }
+        var full=Shrink(Grow(lies),false);
+        for(int k=0;k<full.Length;k++)full[k]&=!solid[k];
+        var whole=Grow(Shrink(full,true));
+        for(int k=0;k<full.Length;k++)lies[k]=full[k] && whole[k];
+    }
+    // One thin line of drifted snow, 20 to 40 pixels long, that bends with the upper border of its patch.
+    void Fold(List<int> patch,bool[] lies,List<int> folds)
+    {
+        // Over the widest row, a little left of its middle.
+        var rows=new Dictionary<int,int>();
+        foreach(int k in patch)rows[k/width]=rows.GetValueOrDefault(k/width)+1;
+        int best=-1,wide=0;
+        foreach(var (row,n) in rows)if(n>wide || n==wide && row<best){best=row;wide=n;}
+        int first=width,last=0;
+        foreach(int k in patch)if(k/width==best){first=Math.Min(first,k%width);last=Math.Max(last,k%width);}
+        int long_=Math.Clamp(wide/3,20,40),from=first+(last-first)*2/5-long_/2,sag=0;
+        for(int i=0;i<long_;i++){
+            int x=from+i;
+            if((uint)x>=(uint)width || !lies[best*width+x])continue;
+            sag=(int)MathF.Round(3*MathF.Sin(MathF.PI*i/long_)+1.5f*i/long_);
+            int y=best-sag-1;
+            if(y>3 && y<height-4 && lies[y*width+x] && lies[(y-3)*width+x] && lies[(y+3)*width+x])folds.Add(y*width+x);
+        }
+    }
+    // Rings of bare ground around the warm stone, the forge with its anvil and the pit of the smithy.
+    bool Melted(bool pass,int x,int y)
+    {
+        float wave=4*Noise(x,y,9);
+        if(pass)return V.Distance(new(x,y),new(612,214))<34+wave;
+        // Along the inn, under the smithy wall and in the roofed bay it stays dry.
+        if(x is >84 and <382 && y is >112 and <232 || x is >520 and <700 && y is >190 and <236 || x is >548 and <722 && y is >336 and <418)return true;
+        float gx=Math.Max(0,Math.Abs(x-500)-22),gy=Math.Max(0,Math.Max(160-y,y-216));
+        float px=Math.Max(0,Math.Max(222-x,x-364)),py=Math.Max(0,Math.Max(336-y,y-432));
+        return MathF.Sqrt(gx*gx+gy*gy)<45+wave || MathF.Sqrt(px*px+py*py)<20+wave;
     }
     void PeaksMarks(string area)
     {
@@ -100,7 +241,7 @@ public partial class Room
         foreach(var thing in Visit.Oddments)if(thing.Area==area && !visit.Holds(thing.Name))
             stand((int)thing.At.Y,()=>Oddity(thing.Name,(int)thing.At.X-cx,(int)thing.At.Y-cy));
         FarStands(area,stand);
-        if(area=="ironhaven")stand(214,()=>LampHooks(748-cx,214-cy));
+        if(area=="ironhaven"){stand(214,()=>LampHooks(748-cx,214-cy));stand(180,()=>ForgeFire(500-cx,175-cy));}
         if(area!="mines")return;
         for(int i=0;i<4;i++){
             int y=44+i*44;
@@ -117,6 +258,23 @@ public partial class Room
             for(int i=0;i<3;i++){int a=x-8+i*8,b=y-34+i%2*3;Box(a,b-4,1,4,"241c22");Box(a-1,b,3,4,"ffce6a");}
             frame.Glow(x,y-22,34,26,Canvas.Ink("ff9a4a"),.22f+.22f*Beat());
         });
+    }
+    /// <summary>The open forge of Ironhaven. Its fire is as wide as three hearths.</summary>
+    void ForgeFire(int x,int y)
+    {
+        if(x<View.Left-60 || x>View.Right+60)return;
+        int step=(int)(clock*8);
+        Box(x-22,y-24,44,24,"241019");
+        for(int i=0;i<6;i++){
+            int beat=(step*3+i*5)%4,high=9+i*7%5+(i is 2 or 3?5:0)+beat switch{0=>0,1=>3,2=>5,_=>1},lean=beat switch{0=>-2,1=>0,2=>2,_=>1},middle=x-18+i*7;
+            for(int layer=0;layer<3;layer++){
+                int h=high*(layer==0?100:layer==1?70:38)/100,wide=5-layer*3/2;
+                for(int j=0;j<h;j++){float t=j/(float)h;int w=(int)MathF.Round(wide*(1-t*t)),a=Math.Clamp(middle+(int)(lean*t*t),x-21+w,x+21-w);if(w>0)Box(a-w,y-1-j,w*2,1,layer==0?"a8321e":layer==1?"ef6a2c":"ffc870");}
+            }
+        }
+        for(int i=0;i<9;i++)Box(x-21+i*5,y-3-(i+step)%2,4,3,(i*3+step)%4==0?"ff9a4a":"5a1f1c");
+        for(int i=0;i<4;i++){float t=(clock*.7f+i*.27f)%1;Box(x-15+i*9+(int)(3*MathF.Sin(clock*3+i*2)),y-14-(int)(t*20),1,t<.4f?2:1,t<.5f?"ffd27a":"d8693a");}
+        frame.Glow(x,y+2,52,30,Canvas.Ink("ff6423"),.06f+.06f*(step*7%4)/3f);
     }
     /// <summary>Thirteen hooks. Twelve of them have a name.</summary>
     void LampHooks(int x,int y)
@@ -172,6 +330,7 @@ public partial class Room
         if(area is not ("pass" or "ironhaven" or "mines"))return;
         HearBeat(area);
         float beat=Beat();
+        if(area=="pass"){ChasmMist();SnowDust();RopeLoad();}
         if(area=="pass")foreach(var (x,y) in new[]{(226,206),(612,212)}){
             // Warm air stands over the bare rock.
             for(int i=0;i<7;i++){float t=(clock*.22f+i/7f)%1;int a=x-14+i*5-cx+(int)(3*MathF.Sin(clock+i)),b=y-10-(int)(t*30)-cy;frame.Tint(a,b,Canvas.Ink("e8eef6"),.35f*(1-t));frame.Tint(a+1,b,Canvas.Ink("e8eef6"),.35f*(1-t));frame.Tint(a,b-1,Canvas.Ink("e8eef6"),.25f*(1-t));}

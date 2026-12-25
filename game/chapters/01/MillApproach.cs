@@ -31,7 +31,11 @@ partial class Mill
             if(out_<-74 || y<138){g.SetPixel(x,y,Ground(g.GetPixel(x,y),x,y,free));continue;}
             if(out_<-10){
                 // Open bank between the clearing and the water.
-                if(y<198-out_/3 && out_<-40){g.SetPixel(x,y,Ground(g.GetPixel(x,y),x,y,free));continue;}
+                // Grass runs into the wood in short tongues. A dark rim lies under the leaves and one more under the blades.
+                int inside=Math.Min(-40-out_,198-out_/3-y)-(int)(Room.Noise(x-y,5,9)*13)-Room.Hash(x-y>>1,6)%4+6;
+                bool lawn=g.GetPixel(x,y).G>.32f;
+                if(inside>3 || inside>-2 && lawn){g.SetPixel(x,y,Ground(g.GetPixel(x,y),x,y,free));continue;}
+                if(inside>-2){g.SetPixel(x,y,Canvas.Ink(inside>0?"111f28":(free?fresh:dry)[0]));continue;}
                 int tone=Math.Clamp((int)(Room.Noise(x+(y>>1),y*3/2,31)*4+(Room.Hash(x>>2,y>>1)&7)*.13f),0,4);
                 g.SetPixel(x,y,Canvas.Ink((free && Room.Noise(x+90,y,37)>.38f?fresh:dry)[tone]));
             }else if(out_<0)g.SetPixel(x,y,Canvas.Ink(out_<-6?"6e5a3a":out_<-3?"54452f":"33383c"));

@@ -7,8 +7,10 @@ internal partial class Stonework
     internal static Image City(Visit visit,Image tree)
     {
         var area=visit.Progress.Area;
-        var s=new Stonework(new(820,520),visit.Current.Name.Length*139,visit.Progress.Blessed){tree=tree,dark=visit.CandlesOut && visit.Current.Chapter==4};
+        var s=new Stonework(new(820,520),visit.Current.Name.Length*139,visit.Progress.Blessed){tree=tree,place=area,street=true,dark=visit.CandlesOut && visit.Current.Chapter==4};
         s.Roads(visit.Current,area);
+        foreach(var table in Visit.Suppers)if(table.Area==area)s.Dais((int)table.At.X,(int)table.At.Y,table.Seats*17+4);
+        if(area=="hollow")s.Dais((int)Visit.LongTable.At.X,(int)Visit.LongTable.At.Y,Visit.LongTable.Seats*17+4);
         s.District(area);
         if(visit.Current.East=="keep")s.CastleGate(visit.Progress.CastleOpen);
         return s.Sunrise();
@@ -18,8 +20,16 @@ internal partial class Stonework
     {
         if(dawn)for(int y=0;y<520;y++)for(int x=0;x<820;x++){
             var p=c.GetPixel(x,y);
-            c.SetPixel(x,y,new(Math.Min(1,p.R*1.24f+.02f),Math.Min(1,p.G*1.16f+.01f),Math.Min(1,p.B*1.0f),1));
+            float r=p.R*1.24f+.02f,g=p.G*1.16f+.01f,b=p.B,top=Math.Max(r,Math.Max(g,b));
+            // What is already bright keeps its hue. Cut off one by one, amber would turn into lemon.
+            // The more light there is to spare, the less it is warmed.
+            if(top>1){
+                float most=Math.Max(p.R,Math.Max(p.G,p.B)),own=Math.Min(1,(top-1)*7);
+                r=r/top*(1-own)+p.R/most*own;g=g/top*(1-own)+p.G/most*own;b=b/top*(1-own)+p.B/most*own;
+            }
+            c.SetPixel(x,y,new(r,g,b,1));
         }
+        living=stirring.ToArray();
         return c.Image;
     }
     internal static bool Roofed(string area)=>area is "library" or "sewers" or "keep";
@@ -72,14 +82,30 @@ internal partial class Stonework
             if(i%2==0){x=364+R(84);y=R(520);}
             Rect(x,y,4,2,Tone(Leaf,-22));Rect(x+1,y-1,2,2,Tone(Leaf,2));
         }
-        if(!dawn)foreach(var (x,y,r) in new[]{(168,285,25),(318,206,18),(601,236,29),(431,120,17),(389,398,21),(498,318,24),(709,288,18)}){
-            Disc(x+1,y,r+1,r/4+1,Tone(stone,-26));Disc(x,y,r,r/4,0x46566d);Disc(x+r/3,y+r/6,r/2,r/8+1,0x3c4a62);
-            Disc(x-r/3,y-r/9,r/3,1,0x8197ab);Rect(x-r/2,y-r/6,r/2,1,0xb4c4cb);
+        if(!dawn){
+            // Rain finds the low places, and they are not the same in any two districts.
+            int seed=7;foreach(char letter in place)seed=seed*31+letter;
+            var low=new Random(seed);
+            for(int i=0;i<7;i++){
+                int r=17+low.Next(13),x,y;
+                if(i<4){x=60+i*190+low.Next(130);y=(i+seed)%2==0?208+low.Next(16):280+low.Next(16);}
+                else{x=378+low.Next(64);y=new[]{120,392,470}[i-4]+low.Next(34)-17;r=Math.Min(r,20);}
+                if(place=="hollow" && Math.Abs(x-410)<110+r && Math.Abs(y-260)<56)x=x<410?300-r-low.Next(30):536+r+low.Next(40);
+                Puddle(x,y,r,stone);
+            }
         }
         else for(int i=0;i<70;i++){
             int x=R(820),y=218+R(84);
             Rect(x,y,2,1,new[]{0xe9a3a0,0xf4dca6,0xd77f86}[R(3)]);
         }
+    }
+    void Puddle(int x,int y,int r,int stone)
+    {
+        // Two or three hollows that have run together
+        void Water(int d,int hue){Disc(x,y,r+d,r/4+d,hue);Disc(x+r/2,y+r/7,r/2+d,r/6+d,hue);Disc(x-r*3/5,y-r/9,r/3+d,r/8+d,hue);}
+        Water(1,Tone(stone,-26));Water(0,0x46566d);
+        Disc(x+r/3,y+r/6,r/2,r/8+1,0x3c4a62);Disc(x-r/3,y-r/9,r/3,1,0x8197ab);Rect(x-r/2,y-r/6,r/2,1,0xb4c4cb);
+        Stirs(Stir.Puddle,x-r*2/3,y-r/8,r*4/3,r/4);
     }
     void Inlay(string area)
     {
@@ -94,7 +120,7 @@ internal partial class Stonework
             Rug(100,234,720,286,0x7f3444);
             return;
         }
-        for(int x=0;x<820;x+=34)foreach(int y in new[]{221,297}){Rect(x,y,33,2,Tone(Brass,-24));Rect(x,y,33,1,Brass);}
+        for(int x=0;x<820;x+=34)foreach(int y in new[]{221,297}){Rect(x,y,33,1,Tone(0x655f7a,-28));Rect(x,y+1,33,1,Tone(0x655f7a,16));}
         Rug(0,238,410,282,0x82304a);Carpet(384,0,436,440,0x82304a);
     }
     void Rug(int x,int y,int right,int bottom,int hue)
@@ -103,63 +129,33 @@ internal partial class Stonework
         for(int j=y;j<bottom;j++)for(int i=x;i<right;i+=6)
             Rect(i,j,Math.Min(6,right-i),1,Tone(hue,Patch(i,j*2,64,5)+(Cloud(i,j,150)>.62?10:0)-(j%4==0?5:0)));
         foreach(int j in new[]{y+3,bottom-5}){
-            Rect(x,j,right-x,2,Tone(Brass,-16));
-            for(int i=x+6;i<right-6;i+=12){Rect(i,j-1,3,4,Brass);Rect(i+1,j-1,1,1,Gold);}
+            Rect(x,j,right-x,2,Tone(hue,22));
+            for(int i=x+6;i<right-6;i+=12){Rect(i,j-1,3,4,Tone(hue,44));Rect(i+1,j-1,1,1,Tone(hue,70));}
         }
         for(int i=x+30;i<right-20;i+=52)for(int k=-6;k<=6;k++)
-            Rect(i-6+Math.Abs(k),(y+bottom)/2+k,13-2*Math.Abs(k),1,Math.Abs(k)>4?Brass:Tone(hue,Math.Abs(k)<3?-26:20));
-        for(int j=y;j<bottom;j+=2){Rect(x-4,j,4,1,Tone(Brass,-20));Rect(right,j,4,1,Tone(Brass,-34));}
+            Rect(i-6+Math.Abs(k),(y+bottom)/2+k,13-2*Math.Abs(k),1,Tone(hue,Math.Abs(k)>4?34:Math.Abs(k)<3?-26:16));
+        for(int j=y;j<bottom;j+=2){Rect(x-4,j,4,1,Tone(hue,32));Rect(right,j,4,1,Tone(hue,8));}
     }
     void Carpet(int x,int y,int right,int bottom,int hue)
     {
         Rect(x-1,y,right-x+4,bottom-y,Tone(hue,-60));
-        for(int j=y;j<bottom;j++)for(int i=x;i<right;i+=6){
-            int worn=Math.Abs(i+3-(x+right)/2)<13 && Cloud(i,j,34)>.36?9:0;
-            Rect(i,j,Math.Min(6,right-i),1,Tone(hue,Patch(i*2,j,64,4)+worn-(j%4==0?5:0)));
+        // Four rows make one step of the weave: a dark one and three light ones.
+        for(int j=y;j<bottom;){
+            bool dark=j%4==0;
+            int next=Math.Min(bottom,j+4-j%4);
+            for(int i=x;i<right;i+=6){
+                int w=Math.Min(6,right-i),worn=Math.Abs(i+3-(x+right)/2)<13 && Cloud(i,j,34)>.36?9:0,tone=Patch(i*2,j,64,4)+worn;
+                Rect(i,j,w,next-j,Tone(hue,tone));
+                if(dark)Rect(i,j,w,1,Tone(hue,tone-5));
+            }
+            j=next;
         }
         foreach(int i in new[]{x+3,right-5}){
-            Rect(i,y,2,bottom-y,Tone(Brass,-16));
-            for(int j=y+6;j<bottom-4;j+=12){Rect(i-1,j,4,3,Brass);Rect(i-1,j,1,2,Gold);}
+            Rect(i,y,2,bottom-y,Tone(hue,22));
+            for(int j=y+6;j<bottom-4;j+=12){Rect(i-1,j,4,3,Tone(hue,44));Rect(i-1,j,1,2,Tone(hue,70));}
         }
     }
 
-    // Low walls with uneven stones hide every ruler line between road and quay.
-    void Kerb(int x,int right,int y,bool green)
-    {
-        int start=x;
-        while(x<right){
-            int w=Math.Min(13+R(15),right-x),j=R(3)-1,face=Tone(Stone,Patch(x,y,50,5)+R(3)*4-6);
-            if(R(9)==0 && w>12){
-                Shade(x,y+8,w,7,.42);Rubble(x+w/2,y+10,4);
-            }else{
-                Rect(x-1,y+j-1,w+1,15-j,Tone(face,-68));
-                Rect(x,y+j,w-1,5,Tone(face,20));Rect(x,y+j,w-1,1,Tone(face,48));Rect(x,y+j,1,5,Tone(face,36));
-                Rect(x,y+j+5,w-1,7-j,Tone(face,-14));Rect(x,y+11,w-1,2,Tone(face,-38));
-                if(R(3)==0)Rect(x+3+R(Math.Max(1,w-8)),y+j+7,4,1,Tone(face,-34));
-                Shade(x+2,y+14,w,3,.4);Shade(x+3,y+17,w,3,.2);
-            }
-            x+=w;
-        }
-        if(green)Verge(start,y+1,right-start,5);
-    }
-    void KerbSide(int x,int y,int bottom)
-    {
-        while(y<bottom){
-            int h=Math.Min(11+R(12),bottom-y),j=R(3)-1,face=Tone(Stone,Patch(x,y,50,5)+R(3)*4-6);
-            Shade(x+9,y+3,5,h,.4);Shade(x+14,y+6,3,h,.2);
-            Rect(x+j-1,y-1,10-j,h+1,Tone(face,-68));
-            Rect(x+j,y,8-j,h-1,Tone(face,14));Rect(x+j,y,8-j,1,Tone(face,46));Rect(x+j,y,1,h-1,Tone(face,40));Rect(x+7,y,1,h-1,Tone(face,-26));
-            y+=h;
-        }
-    }
-    void Post(int x,int foot,int h)
-    {
-        c.CastBlock(x-6,foot,13,8,h/2+4,.36f);
-        Rect(x-7,foot-h,15,h+1,Ink);
-        Rect(x-6,foot-h,4,h,Tone(Stone,18));Rect(x-2,foot-h,5,h,Tone(Stone,-6));Rect(x+3,foot-h,4,h,Tone(Stone,-32));
-        Ledge(x-8,foot-h-4,17,Tone(Stone,14));Rect(x-6,foot-3,13,3,Tone(Stone,-36));
-        Disc(x,foot-h-9,5,5,Ink);Disc(x,foot-h-9,4,4,Tone(Stone,-6));Disc(x-1,foot-h-10,2,2,Tone(Stone,50));
-    }
     void CastleGate(bool open)
     {
         foreach(int foot in new[]{216,360}){
@@ -235,7 +231,7 @@ internal partial class Stonework
         // Lamps stand before piers so no window or waterfall is hidden.
         var (west,east)=area switch{"homes"=>(236,584),"sewers"=>(142,678),"royal"=>(199,623),"walls"=>(203,615),"armory"=>(200,620),_=>(262,557)};
         Lamp(west,199);Lamp(east,199);
-        Lamp(324,380);Lamp(494,380);
+        Lamp(area=="hollow"?338:324,380);Lamp(494,380);
     }
 
     void Homes()
@@ -247,7 +243,8 @@ internal partial class Stonework
         Line(200,132,257,118,Tone(Wood,20));
         for(int i=0;i<4;i++){
             int x=207+i*12,y=132-i*3,hue=new[]{0xcdb898,0x8a4c55,0xb9a890,0x55708a}[i];
-            Rect(x-1,y,10,18-i%2*4,Ink);Rect(x,y,8,16-i%2*4,hue);Rect(x,y,3,16-i%2*4,Tone(hue,22));
+            Rect(x-1,y,10,18-i%2*4,Ink);Rect(x,y,8,16-i%2*4,hue);Rect(x,y,3,16-i%2*4,Tone(hue,22));Rect(x+6,y+2,2,14-i%2*4,Tone(hue,-22));Rect(x+4,y+6,1,9-i%2*4,Tone(hue,-12));Rect(x+1,y-1,2,2,Tone(Wood,60));
+            Stirs(Stir.Wash,x-1,y+2,10,16-i%2*4);
         }
         Crate(212,198,13);Barrel(577,196);Sack(560,199);Pot(86,199,0xc65264);Pot(727,199,0xe0a252);
         House(32,474,130,80,58,0x74485a,1);House(648,482,126,82,60,0x4c5c72,1);
@@ -340,7 +337,7 @@ internal partial class Stonework
                 Rect(x+i,y-h,4,h+(j==2?14:42),Ink);Rect(x+i,y-h,2,h+(j==2?14:42),Slate);Rect(x+i,y-h,1,h+(j==2?14:42),0x7d8088);
             }
             if(j==2)continue;
-            Fall(x-r+7,y+14,2*r-14,floor-y-14);
+            Fall(x-r+7,y+14,2*r-14,floor-y-14,19);
             // A stone basin catches the fall before the walk.
             Rect(x-r-9,floor-18,2*r+18,20,Ink);Pool(x-r-5,floor-16,2*r+10,14,0x2c6470);
             Ledge(x-r-9,floor-3,2*r+18,0x6e7c7c);
@@ -363,15 +360,33 @@ internal partial class Stonework
         Pool(368,468,86,52,0x23545f);Ledge(364,460,94,0x66757a);
         Facade(740,296,80,88,0x5a686c);Disc(780,262,22,22,Ink);Rect(758,262,45,32,Ink);Fall(762,262,37,28);
     }
-    void Fall(int x,int y,int w,int h)
+    /// <summary>Falling water in narrow threads. They run together into darker and lighter sheets.</summary>
+    void Fall(int x,int y,int w,int h,int covered=0)
     {
-        for(int i=x;i<x+w;i+=3){
-            int hue=new[]{0x3a7480,0x4f8d94,0x2f6271,0x6aa7a8}[R(4)];
-            Rect(i,y+R(5),3,h-R(6),hue);
-            for(int j=0;j<h/18;j++)Rect(i+R(2),y+R(h-6),1,4+R(5),0xc4e4dd);
+        int[] deep={0x24505f,0x2f6271,0x3a7480,0x4f8d94,0x6aa7a8};
+        for(int i=0;i<w;i+=3){
+            int n=Math.Min(3,w-i),edge=Math.Min(i,w-n-i);
+            int k=edge<3?0:edge<6?1:Math.Clamp((int)(Cloud((x+i)*5,y,34)*5),0,4);
+            Rect(x+i,y+(edge*7+i)%3,n,h-R(4),deep[k]);
+            Rect(x+i+n-1,y+3,1,h-6,Tone(deep[k],-12));
+            for(int v=y+4+R(18);v<y+h-9;v+=15+R(34)){
+                int len=Math.Min(4+R(11),y+h-6-v);
+                Rect(x+i+R(2),v,1,len,k==4?0xe3f3ea:k>1?0x9cccc9:0x5f98a0);
+                if(k==4 && R(3)==0)Rect(x+i,v+2,2,Math.Max(1,len-4),0xc4e4dd);
+            }
         }
+        // The lip bends over the stone and catches the light.
+        for(int i=1;i<w-1;i+=5){Rect(x+i,y+R(2),4,2,0xa9cfcb);Rect(x+i,y,3,1,0xe3f3ea);}
+        Stirs(Stir.Fall,x,y,w,h-covered);
     }
 
+    /// <summary>Light in an arrow slit: orange at the top and lighter at the foot, behind the thickness of the wall.</summary>
+    void Slit(int u)
+    {
+        Rect(u-2,104,4,6,Kindle(false,0,0));Rect(u-2,110,4,10,Kindle(false,1,0));Rect(u-2,120,4,8,Kindle(false,2,0));
+        Rect(u-2,104,1,24,Kindle(true,0,-1));
+        Glow(u,118,16,24,Glass,.24,(a,b)=>a>=u-3 && a<u+4 && b>=93 && b<130 || b is >=106 and <111 && a>=u-8 && a<u+8);
+    }
     void Walls()
     {
         // The outer curtain and its two gate towers
@@ -381,7 +396,7 @@ internal partial class Stonework
             Slabs(x,14,276,32,0x6d6873,11);Battlement(x,44,276,0x807885);
             for(int i=0;i<4;i++){
                 int u=x+38+i*66;
-                Rect(u-5,92,10,38,Tone(Stone,34));Rect(u-3,93,7,37,Ink);Rect(u-8,106,16,5,Ink);if(dawn)Rect(u-2,104,4,24,0xe5a65a);
+                Rect(u-5,92,10,38,Tone(Stone,34));Rect(u-3,93,7,37,Ink);Rect(u-8,106,16,5,Ink);if(dawn)Slit(u);
                 Column(u+33,196,132,8,0x7d7684,false);
             }
             for(int i=0;i<7;i++){int u=x+R(270);Rect(u,150+R(30),2,10+R(16),0x5b5663);}
@@ -438,14 +453,29 @@ internal partial class Stonework
         Rack(478,164,64);Dummy(620,176);Dummy(672,186);Dummy(724,176);Target(786,192);Target(752,150);
         Tent(56,418,84,62,0x9a4450);Tent(228,428,78,58,0x4a6090);Tent(140,500,86,64,0x9a4450);
         Rack(150,404,54);Crate(16,470);Barrel(44,480);Crate(262,470,17);
-        // Camp fire
-        Disc(196,462,13,5,Ink);for(int i=0;i<7;i++)Rect(186+i*3,455+(i%3)*3,4,3,Tone(Stone,i*6-20));
-        for(int i=0;i<7;i++)Rect(192+i%4*2,444+i*2,3,14-i*2,i%2==0?0xf6a23f:0xffdf82);
-        Glow(196,452,64,44,0xff9440,.9);
+        CampFire(196,462);
         Facade(566,510,240,110,0x70697a);Roof(556,366,262,46,28,0x7a4350);
         for(int i=0;i<4;i++)Lancet(598+i*58,474,42,11,i==1?Lamplight:Glass);
         Rack(566,360,44);Barrel(300,400);Crate(480,400);Dummy(318,470);Target(500,492);
         End("west");End("north");End("south");
+    }
+
+    void CampFire(int x,int y)
+    {
+        Damp(x,y+1,26,10,.4);
+        Disc(x,y,14,6,Ink);Disc(x,y-1,12,4,0x2a2028);
+        for(int i=0;i<11;i++){
+            double a=i*Math.Tau/11;
+            int u=x+(int)(13*Math.Cos(a)),v=y-1+(int)(5*Math.Sin(a));
+            Rect(u-3,v-3,6,5,Ink);Rect(u-2,v-2,4,3,Tone(Stone,i>5?-10:8));Rect(u-2,v-2,4,1,Tone(Stone,i>5?14:44));
+        }
+        Line(x-8,y,x+6,y-6,Ink,5);Line(x-8,y-1,x+6,y-7,Tone(Wood,-10),3);Line(x+8,y,x-6,y-6,Ink,5);Line(x+8,y-1,x-6,y-7,Tone(Wood,14),3);
+        for(int i=0;i<7;i++)Rect(x-6+i*2,y-3-i%3,2,1,i%2==0?0xf6a23f:0xc8502c);
+        if(dark)return;
+        // A low fire. The tall flames are drawn live over it.
+        for(int i=0;i<7;i++){int h=3+(3-Math.Abs(i-3))*3;Rect(x-6+i*2,y-4-h,2,h,i%2==0?0xe06a2c:0xf6a23f);if(h>5)Rect(x-6+i*2,y-3-h/2,2,h/2,0xffdf82);}
+        Glow(x,y-10,64,44,0xff9440,.8);
+        Stirs(Stir.Fire,x,y-4);
     }
 
     void Library()
@@ -483,7 +513,7 @@ internal partial class Stonework
         Shelf(368,470,84,2,true);
         Rect(724,206,96,96,0x75616a);Wall(724,206,96,40,0x75616a,11);Shelf(740,226,64,4);Candle(734,292);Candle(812,292);
         // Window light crosses the walk.
-        foreach(int x in new[]{98,226,316,592,720})Shaft(x+8,218,34,64,dawn?0xffc878:0x86a9d0,dawn?.2:.15);
+        foreach(int x in new[]{98,226,316,592,720})Shaft(x-12,216,34,64,dawn?0xffc878:0x86a9d0,dawn?.2:.15);
     }
     void Globe(int x,int y)
     {
@@ -492,14 +522,17 @@ internal partial class Stonework
         Disc(x,y-24,13,13,Brass);Disc(x,y-24,11,11,Ink);Disc(x,y-24,10,10,0x356a80);Disc(x-3,y-27,5,5,0x5b97a4);
         Rect(x-6,y-26,6,5,0x9b9a5c);Rect(x+1,y-22,6,6,0x7c8450);Rect(x-1,y-31,5,3,0xb7b272);
     }
-    // One flat slanted patch of sun, crossed by the lead of its window.
-    void Shaft(int x,int y,int w,int h,int color,double amount)
+    /// <summary>One flat patch of sun, crossed by the lead of its window. It falls to the lower right, like every shadow.</summary>
+    /// <param name="x">Left edge at the end that is nearest to the window.</param>
+    /// <param name="right">The floor ends here.</param>
+    void Shaft(int x,int y,int w,int h,int color,double amount,int right=820)
     {
         for(int j=0;j<h;j++){
             int inset=j<w/2?(int)(w/2*Math.Pow(1-j*2.0/w,2)*.8):0;
             for(int i=inset;i<w-inset;i++){
-                if(Math.Abs(i-w/2)<1 || j%18==17)continue;
-                c.Tint(x+i+j*3/5,y+h-1-j,Hue(color),(float)(amount*(j<h/3?1:j<h*2/3?.8:.6)));
+                int u=x+i+(h-1-j)*3/5;
+                if(Math.Abs(i-w/2)<1 || j%18==17 || u>=right)continue;
+                c.Tint(u,y+h-1-j,Hue(color),(float)(amount*(j<h/3?1:j<h*2/3?.8:.6)));
             }
         }
     }
@@ -521,16 +554,7 @@ internal partial class Stonework
         // Royal steps to two empty thrones
         for(int i=0;i<2;i++){
             int x=i==0?140:680;
-            c.CastBlock(x-92,452,184,60,40,.34f);
-            for(int j=0;j<5;j++){
-                int w=184-j*22,y=452-j*13;
-                Rect(x-w/2-1,y-13,w+2,14,Ink);Rect(x-w/2,y-12-(j==4?14:0),w,8+(j==4?14:0),Tone(Stone,14+j*4));Rect(x-w/2,y-12-(j==4?14:0),w,1,Tone(Stone,52));
-                Rect(x-w/2,y-4,w,4,Tone(Stone,-26));
-            }
-            Rect(x-15,340,30,60,Ink);Rect(x-14,341,28,52,Tone(Stone,-2));Rect(x-14,341,5,52,Tone(Stone,34));Rect(x+9,341,5,52,Tone(Stone,-30));
-            Rect(x-8,349,16,30,i==0?0x5c3a66:Wine);Rect(x-8,349,5,30,Tone(i==0?0x5c3a66:Wine,20));
-            Rect(x-18,378,7,20,Ink);Rect(x-17,379,5,18,Tone(Stone,22));Rect(x+12,378,7,20,Ink);Rect(x+13,379,5,18,Tone(Stone,-20));
-            Rect(x-11,380,22,9,Tone(Stone,30));Diamond(x,335,Gold);
+            EmptyThrone(x,i==0?0x5c3a66:Wine);
             foreach(int d in new[]{-72,72})Tree(tree,x+d+(d<0?-14:14),482);
             Pot(x-40,470,0xc65264);Pot(x+40,470,0xe0a252);
         }
@@ -551,7 +575,53 @@ internal partial class Stonework
             Disc(x,y,6,4,Ink);Disc(x,y,5,3,Brass);Disc(x,y,3,2,Tone(lights[i],dawn?0:-46));
         }
     }
-    void Diamond(int x,int y,int color){for(int i=-4;i<=4;i++)Rect(x-4+Math.Abs(i),y+i,9-2*Math.Abs(i),1,i<0?Tone(color,30):color);}
+    /// <summary>Five royal steps and a seat that nobody has used for centuries.</summary>
+    void EmptyThrone(int x,int cloth)
+    {
+        for(int j=0;j<5;j++){
+            int w=184-j*22,y=452-j*13,left=x-w/2;
+            c.CastBlock(left,y,w,12,j==0?14:9,.34f);
+            Rect(left-1,y-13,w+2,14,Ink);
+            Rect(left,y-12,w,8,Tone(Stone,10+j*4));
+            // Treads of several stones, worn hollow where kings went up
+            for(int i=0,k=0;i<w;k++){int n=Math.Min(19+R(13),w-i);if(w-i-n<8)n=w-i;Rect(left+i,y-11,n-1,7,Tone(Stone,8+j*4+R(3)*4-4));if(i>0)Rect(left+i-1,y-11,1,7,Tone(Stone,-24));i+=n;}
+            Rect(x-24,y-10,48,5,Tone(Stone,20+j*3));Rect(x-17,y-9,33,2,Tone(Stone,30+j*3));
+            Rect(left,y-12,w,1,Tone(Stone,54));Rect(left,y-12,1,8,Tone(Stone,40));Rect(left+w-1,y-11,1,7,Tone(Stone,-18));
+            Rect(left,y-5,w,1,Tone(Stone,38));Rect(x-20,y-5,40,1,Tone(Stone,20));
+            Rect(left,y-4,w,4,Tone(Stone,-26));Rect(left,y-1,w,1,Tone(Stone,-44));
+            for(int i=8+R(12);i<w-6;i+=16+R(14)){Rect(left+i,y-4,1,3,Tone(Stone,-52));if(R(3)==0){Rect(left+i-2,y-6,4,2,Tone(Stone,-30));Rect(left+i-2,y-7,4,1,Tone(Stone,12));}}
+        }
+        // The seat, on the top step
+        c.CastBlock(x-18,400,37,12,20,.36f);
+        for(int j=0;j<60;j++){
+            // Two carved shoulders below a pointed crest
+            int half=j<4?3+j*2:j<8?10:j<11?12+(j-8):14;
+            Rect(x-half-1,340+j,2*half+2,1,Ink);if(j==59)continue;
+            Rect(x-half,340+j,2*half,1,Tone(Stone,-2));Rect(x-half,340+j,3,1,Tone(Stone,40));Rect(x-half+3,340+j,2,1,Tone(Stone,18));Rect(x+half-5,340+j,2,1,Tone(Stone,-18));Rect(x+half-3,340+j,3,1,Tone(Stone,-34));
+        }
+        foreach(int d in new[]{-12,9}){Rect(x+d-1,345,6,6,Ink);Rect(x+d,346,4,4,Tone(Stone,d<0?50:8));Rect(x+d+1,347,2,2,Tone(Stone,-24));}
+        // Padded back, buttoned once
+        Rect(x-9,350,18,32,Ink);Rect(x-8,351,16,30,cloth);Rect(x-8,351,4,30,Tone(cloth,24));Rect(x+5,351,3,30,Tone(cloth,-28));Rect(x-8,351,16,1,Tone(cloth,44));
+        foreach(var (a,b) in new[]{(-3,359),(3,359),(0,366),(-3,373),(3,373)}){Rect(x+a-1,b,2,2,Tone(cloth,-44));Rect(x+a-1,b-1,2,1,Tone(cloth,34));}
+        // Cushion with one deep fold, and the arms
+        Rect(x-13,379,26,10,Ink);Rect(x-12,380,24,5,Tone(cloth,20));Rect(x-12,380,24,1,Tone(cloth,46));Rect(x-12,385,24,3,Tone(cloth,-20));Line(x-5,381,x+3,384,Tone(cloth,-14));Rect(x+4,384,4,1,Tone(cloth,-14));
+        Rect(x-12,389,24,10,Tone(Stone,-16));Rect(x-9,391,18,6,Tone(Stone,-32));Rect(x-9,396,18,1,Tone(Stone,10));
+        foreach(int s in new[]{-1,1}){
+            int u=s<0?x-18:x+12;
+            Rect(u-1,374,9,26,Ink);Rect(u,375,7,4,Tone(Stone,s<0?46:26));Rect(u,375,7,1,Tone(Stone,64));Rect(u,379,7,20,Tone(Stone,s<0?12:-26));Rect(u,379,2,20,Tone(Stone,s<0?34:-8));
+            Disc(u+3,381,3,3,Tone(Stone,-40));Disc(u+2,380,2,2,Tone(Stone,s<0?40:10));
+        }
+        Diamond(x,337,Gold);
+    }
+    void Diamond(int x,int y,int color)
+    {
+        for(int i=-5;i<=5;i++)Rect(x-5+Math.Abs(i),y+i,11-2*Math.Abs(i),1,Ink);
+        for(int i=-4;i<=4;i++){
+            int half=4-Math.Abs(i);
+            Rect(x-half,y+i,2*half+1,1,i<0?Tone(color,30):color);
+            if(i>=0)Rect(x,y+i,half+1,1,Tone(color,-30));
+        }
+    }
 
     void Royal()
     {
@@ -571,7 +641,7 @@ internal partial class Stonework
         Hedge(288,168,60,14);Hedge(470,168,62,14);
         // Formal lawns either side of the south walk
         foreach(int x in new[]{0,560}){
-            foreach(int i in new[]{0,1,2})Flag(x+38+i*92,372);
+            foreach(int d in x==0?new[]{38,84,246}:new[]{38,130,222})Flag(x+d,372);
             Hedge(x+6,404,250,15,0xe8c0a0);Pool(x+42,438,176,46,0x2a6076);
             Ledge(x+38,484,184);Rect(x+36,434,4,54,Tone(Stone,30));Rect(x+218,434,4,54,Tone(Stone,-24));Ledge(x+38,431,184);
             for(int i=0;i<8;i++){int u=x+54+R(150),v=446+R(30);Disc(u,v,6,2,Tone(Leaf,10));if(i%2==0){Rect(u-1,v-3,3,3,0xf0b8c0);Rect(u,v-3,1,1,0xfff1e4);}}
@@ -629,17 +699,35 @@ internal partial class Stonework
         }
         foreach(int x in new[]{318,502}){Tower(x,164,140,33,0x7c828a);Shield(x,96,20,Wine);}
         foreach(int x in new[]{0,560}){
-            for(int j=0;j<2;j++)for(int i=0;i<3;i++)Grave(x+44+i*84,388+j*62);
+            for(int j=0;j<2;j++)for(int i=0;i<3;i++)Grave(x+44+i*84,388+j*62,(i+j*2+x/140)%4);
             Tree(tree,x+10,470);Tree(tree,x+250,440);Rubble(x+90,502,7);Rubble(x+214,508,6);
         }
         Tree(tree,306,460);Tree(tree,516,470);Rubble(330,500,7);
         foreach(int x in new[]{44,776}){Statue(x,288,true);Verge(x-30,290,60,5);}
         Fountain(410,488,44,20);
-        void Grave(int x,int y){
+        void Grave(int x,int y,int kind){
+            int stone=kind==1?0x6e7668:kind==2?0x7c747c:Stone;
+            // One has sunk on its right side.
+            int Sink(int i)=>kind==0?(i+26)/13:0;
             c.CastBlock(x-26,y,52,30,14,.34f);
-            Rect(x-27,y-32,54,33,Ink);Rect(x-26,y-31,52,24,Tone(Stone,14));Rect(x-26,y-31,52,1,Tone(Stone,52));Rect(x-26,y-7,52,7,Tone(Stone,-28));
-            Rect(x-20,y-27,40,16,Tone(Stone,-12));Line(x-15,y-19,x+14,y-19,Ink,4);Line(x-15,y-20,x+14,y-20,Tone(Silver,36),2);Rect(x+7,y-25,3,12,Brass);
-            Verge(x-30,y+3,60,5);
+            for(int i=-27;i<27;i++){
+                int d=Sink(i);
+                Rect(x+i,y-32+d,1,33-d/2,Ink);
+                if(i is -27 or 26)continue;
+                Rect(x+i,y-31+d,1,24,Tone(stone,i<-23?26:i>22?-6:12));Rect(x+i,y-31+d,1,1,Tone(stone,52));
+                Rect(x+i,y-7+d,1,7-d/2,Tone(stone,-28));Rect(x+i,y-7+d,1,1,Tone(stone,-10));
+                if(i is >-21 and <20){Rect(x+i,y-27+d,1,16,Tone(stone,-14));Rect(x+i,y-27+d,1,1,Tone(stone,-30));Rect(x+i,y-12+d,1,1,Tone(stone,26));}
+            }
+            // His sword lies on the lid, in old brass and grey steel.
+            for(int i=-15;i<8;i++){int d=Sink(i);if(kind==2 && i is >-5 and <1)continue;Rect(x+i,y-21+d,1,4,Ink);Rect(x+i,y-20+d,1,1,Tone(Silver,30));Rect(x+i,y-19+d,1,1,Tone(Silver,-16));}
+            {int d=Sink(9);Rect(x+7,y-25+d,4,12,Ink);Rect(x+8,y-24+d,2,10,Tone(Brass,-24));Rect(x+8,y-24+d,1,10,Tone(Brass,8));Rect(x+11,y-20+d,5,2,Tone(Wood,-10));Rect(x+16,y-21+d,3,4,Ink);Rect(x+16,y-20+d,2,2,Tone(Brass,-10));}
+            if(kind==1)for(int i=0;i<16;i++){int u=x-26+(i%4<3?R(20):30+R(18)),v=y-31+R(27);Rect(u,v,3+R(4),2,Tone(Leaf,-20));Rect(u,v,2+R(3),1,Tone(Leaf,dawn?26:12));}
+            if(kind==2){int u=x-9;for(int v=y-32;v<y;v++){u+=R(3)-(v%3==0?0:1)+(v%4==0?1:0);u=Math.Clamp(u,x-12,x+3);Rect(u,v,2,1,Ink);Rect(u+2,v,1,1,Tone(stone,30));}Rubble(x+20,y+4,2);}
+            if(kind==3){
+                // Somebody still brings a wreath.
+                for(int i=0;i<18;i++){double a=i*Math.Tau/18;int u=x-13+(int)Math.Round(8*Math.Cos(a)),v=y-6+(int)Math.Round(6*Math.Sin(a));Rect(u-1,v-1,3,3,Tone(Leaf,-36));Rect(u-1,v-1,2,2,Tone(Leaf,i>8?22:-4));if(i%5==0)Rect(u,v,2,2,0xd8b0b8);}
+            }
+            Verge(x-30,y+3,60,3+kind);if(kind is 1 or 0){Tuft(x-28,y+1,7);Tuft(x+25,y+2,5);}
         }
     }
 }
