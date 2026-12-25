@@ -73,9 +73,19 @@ QUEST_TITLE_TEST=yes ./Play.command --headless --quit-after 3
 QUEST_TRIAL_TEST="winter starfall" ./Play.command --headless --quit-after 3
 ```
 
-The first command plays the story from the arrival to the end, in all six orders of Chapter III. Pass: `36 checks passed` and no `BUILD FAILED` or `STORY FAILED`. If you add or remove a story check, say the new number in the pull request and change it here. Allow two minutes. The second checks the title and the save slots, and prints one `PASS` line. The third checks the fights of `TryWeapon.command`, and prints one `PASS` line for each weapon.
+The first command plays the story from the arrival to the end, in all six orders of Chapter III. Pass: `36 checks passed` and no `BUILD FAILED` or `STORY FAILED`. If you add or remove a story check, say the new number in the pull request and change it here. Allow a minute. The second checks the title and the save slots, and prints one `PASS` line. The third checks the fights of `TryWeapon.command`, and prints one `PASS` line for each weapon.
 
 Both use temporary saves. Never test on Owen's saves.
+
+## Speed
+
+When a change is only for speed, or when drawing could get slower, time every place before and after it, with the same save. Use your own test save, not one of Owen's:
+
+```sh
+tools/bench.sh SAVE.json 60
+```
+
+Each line has the times of one place and a fingerprint of all its frames. Pass: a speed change gives the same fingerprints as before. Run it twice, because other programs on the computer change the times.
 
 ## 4. Look at it
 
