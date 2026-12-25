@@ -85,6 +85,25 @@ public sealed partial class Canvas
         }
         return all;
     }
+    /// <summary>The same as BlendRect of a part of a picture of the same size onto its own place. Solid runs are copied.</summary>
+    public void Lay(Canvas board,(short From,short To)[] solid,Godot.Rect2I part)
+    {
+        part=part.Intersection(Area);
+        int from=part.Position.X+left,to=part.End.X+left;
+        for(int y=part.Position.Y+top;y<part.End.Y+top;y++){
+            int a=Math.Clamp((int)solid[y].From,from,to),b=Math.Clamp((int)solid[y].To,a,to);
+            var plank=board.pixels.AsSpan(y*Width,Width);
+            var row=pixels.AsSpan(y*Width,Width);
+            plank[a..b].CopyTo(row[a..b]);
+            for(int x=from;x<to;x++){
+                if(x==a && b>a)x=b;
+                if(x>=to)break;
+                uint c=plank[x];
+                if(c>>24==0)continue;
+                if(c>>24==255)row[x]=c;else BlendRect(board,new(x-left,y-top,1,1),new(x-left,y-top));
+            }
+        }
+    }
     /// <summary>Wash this picture and hang a board over it. Same as Wash, a shadow at the right and the foot of the board, and BlendRect at (0,down).</summary>
     /// <remarks>Pixels that the board hides are not washed first.</remarks>
     public void Hang(Canvas board,(short From,short To)[] solid,int down,uint wash,int weight)

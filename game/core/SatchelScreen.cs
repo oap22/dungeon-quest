@@ -4,7 +4,7 @@ using System.IO;
 // Both scenes share the timber menu and its input. Each owns its world and save format.
 public abstract partial class SatchelScreen : Node2D
 {
-    protected readonly Canvas frame = new();
+    protected Canvas frame = new();
     // Child nodes and pointer events use stage coordinates, like the drawing code.
     protected ImageTexture ShowFrame()
     {
