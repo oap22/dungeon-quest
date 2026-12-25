@@ -57,7 +57,7 @@ public partial class Room
         if(visit.Progress.Area!="elderhollow" || !visit.Progress.FirstDream || !visit.Progress.Spring ||
             !visit.Progress.Mudbell || !visit.Armed || visit.Hero.Hearts!=visit.Hero.MaxHearts)
             throw new Exception("Lost campaign progress at restart");
-        if(frame.SavePng(System.IO.Path.Combine(directory,"restart.png"))!=Error.Ok)throw new Exception("restart capture");
+        frame.Keep(System.IO.Path.Combine(directory,"restart.png"));
         GD.Print("PASS fresh process Continue to Elderhollow after Spring and first dream");
         string morning=System.IO.Path.Combine(directory,"postgame.json");
         if(System.IO.File.Exists(morning)){
@@ -73,8 +73,7 @@ public partial class Room
             foreach(var tab in Tabs){
                 if(!paused || page!=tab)throw new Exception($"Postgame menu missed {tab}");
                 Render();
-                if(frame.SavePng(System.IO.Path.Combine(directory,$"postgame-{tab}.png"))!=Error.Ok)
-                    throw new Exception($"Postgame capture {tab}");
+                frame.Keep(System.IO.Path.Combine(directory,$"postgame-{tab}.png"));
                 _Input(new InputEventJoypadButton{Pressed=true,ButtonIndex=JoyButton.RightShoulder});
             }
             if(page!=Page.Gear)throw new Exception("Postgame tabs did not wrap");
@@ -92,7 +91,7 @@ public partial class Room
         }
         void Shot(string name){
             if(!titleActive)Render();
-            Check(frame.SavePng($"{directory}/{name}.png")==Error.Ok,name);
+            frame.Keep($"{directory}/{name}.png");
         }
         void Tick(int n=1,V dir=default,bool use=false){
             for(int i=0;i<n;i++){
@@ -934,7 +933,10 @@ public partial class Room
             Button(JoyButton.Back);Check(!paused,"map button closes the map");
             Items.Slots=originalBag;Items.Quick=originalQuick;Items.Stowed=null;
             Checkpoint(2);
-            System.IO.File.Copy(ChapterFile(3),System.IO.Path.Combine(directory,"chapter-two.json"),true);
+            // Another process may wait for this file, so it appears complete.
+            string second=System.IO.Path.Combine(directory,"chapter-two.json");
+            System.IO.File.Copy(ChapterFile(3),second+".part",true);
+            System.IO.File.Move(second+".part",second,true);
             CheckPeers(directory);
             string postgame=System.IO.Path.Combine(directory,"postgame.json");
             if(System.IO.File.Exists(postgame)){
@@ -979,10 +981,10 @@ public partial class Room
             var replies=Enumerable.Range(0,12).Select(i=>new Visit.Reply(i==11?token:"Reply "+i,"")).ToArray();
             DrawSpeech(token,token,replies,11,false);
             Check(moreSpeech && answers.Count==0 && speechBounds.Position.Y>0,"read before choosing");
-            Check(frame.SavePng(directory+"/ui-long.png")==Error.Ok,"long speech capture");
+            frame.Keep(directory+"/ui-long.png");
             DrawSpeech("Keeper","Choose",replies,11,false);
             Check(moreChoice && answers.Count==ChoiceRows && answers.All(a=>a.index==11 && speechBounds.Encloses(a.rect)),"long selected choice");
-            Check(frame.SavePng(directory+"/ui-choice.png")==Error.Ok,"choice capture");
+            frame.Keep(directory+"/ui-choice.png");
             CheckWealdView(directory);
             GD.Print("PASS measured UI, reader, guide, mouse, keyboard, controller and overflow");
             GD.Print("PASS drawbridge, crossroads, Mossroad and Elderhollow autosave");

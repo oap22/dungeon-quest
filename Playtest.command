@@ -22,8 +22,7 @@ done
 folder="$PWD/.local/playtest"; [[ $boss != hollow ]] && folder="$folder-$boss"
 if (( fresh )) && [[ -d "$folder" ]]; then mv "$folder" "$folder-$(date +%m%d-%H%M%S)"; fi
 mkdir -p "$folder"
-# Stop on a failed build: the old game would start and hide the mistake.
-log=$(dotnet build game 2>&1) || { print -r -- "$log" | grep " error " | sort -u | cut -c1-220; echo "BUILD FAILED"; exit 1; }
+tools/build.sh quiet
 QUEST_BOSS=$boss QUEST_START="$folder/start.json" dotnet run -c Release --project checks
 QUEST_PLAYTEST="$folder" QUEST_LATE=$late QUEST_PART=$part ./Play.command
 echo; echo "Your fights:"; tail -20 "$folder/fights.txt" 2>/dev/null || echo "none"

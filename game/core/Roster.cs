@@ -25,7 +25,7 @@ public partial class Room
             page.BlitRect(frame,new(View.Left,View.Top,Math.Min(View.Width,wide),tall),new(i%2*wide,i/2*tall));
             GD.Print($"{name} {watch.Elapsed.TotalMilliseconds:F1} ms");
         }
-        page.SavePng(System.IO.Path.Combine(folder,"roster.png"));
+        page.Keep(System.IO.Path.Combine(folder,"roster.png"));
     }
     // QUEST_LOOK="outdir wardrobe" draws each outfit in eight directions: standing, then mid swing.
     void Wardrobe(string folder)
@@ -43,6 +43,6 @@ public partial class Room
                 page.BlendRect(outfit.Strike(idle,jog,d,false,8,.5f),cell,new((d+8)*Outfit.Width,j*Outfit.Height));
             }
         }
-        page.SavePng(System.IO.Path.Combine(folder,"wardrobe.png"));
+        page.Keep(System.IO.Path.Combine(folder,"wardrobe.png"));
     }
 }

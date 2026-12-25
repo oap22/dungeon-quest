@@ -15,7 +15,7 @@ public partial class Room
         if(visit.Speaker!="Elowen" || visit.Options.Length!=3 || visit.Options.Any(o=>o.Text.Any(c=>c!=' ' && Glyph(c)!=c)))
             throw new Exception("Elowen's answers");
         Render();
-        if(frame.SavePng(System.IO.Path.Combine(directory,"elowen-answers.png"))!=Error.Ok)throw new Exception("Elowen capture");
+        frame.Keep(System.IO.Path.Combine(directory,"elowen-answers.png"));
         visit=before;
         // Every place on the chart has room for its name.
         foreach(var spot in Visit.Spots.Values)

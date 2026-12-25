@@ -8,12 +8,15 @@ public partial class Room : SatchelScreen
 {
     // Story proofs of later chapters.
     partial void CheckThirdPeers(string directory);
-    readonly Dictionary<string,Image> art = new();
+    readonly Shelf art=new();
     Visit visit = new();
     ImageTexture screen;
     int cx,cy;
     float clock,morningClock;
-    readonly Image[] idle=new Image[8], jog=new Image[8];
+    // The traveller's eight directions, standing and running. Read when somebody first needs them.
+    Image[] idle=>idles??=Array.ConvertAll(Visit.Directions,d=>art["idle-"+d]);
+    Image[] jog=>jogs??=Array.ConvertAll(Visit.Directions,d=>art["run-"+d]);
+    Image[] idles,jogs;
     bool talk, stickHeld, attack;
     public override void _Notification(int what)
     {
@@ -23,29 +26,13 @@ public partial class Room : SatchelScreen
     int select;
     public override void _Ready()
     {
-        string root=ProjectSettings.GlobalizePath("res://chapters/01/art/chapter/");
-        foreach (var key in "willowbrook keeper hall counter tables hood seats beer fire wave floor snug meadow panel cameo type dark gold exit mantle back trim light feast casks".Split())
-            Load(key,root+key+".png");
-        foreach(var key in terrain.Concat(new[]{"west","east","shade","yard"}))Load(key,root+key+".png");
-        var town=ProjectSettings.GlobalizePath("res://art/");
-        foreach (var id in "01 02 03 04 05 06 07 08 09 12 13 14 15 16".Split()) Load(id,town+"town/"+id+".png");
-        foreach (var d in Visit.Directions)
-            foreach (var mode in new[]{"run-","idle-"}) Load(mode+d,town+mode+d+".png");
-        for(int i=0;i<8;i++){
-            idle[i]=art["idle-"+Visit.Directions[i]];
-            jog[i]=art["run-"+Visit.Directions[i]];
-        }
-        Load("tree",town+"town/tree.png");
-        PrepareLeaves("tree",new(0,0,64,80));
-        PrepareLeaves("west",new(0,0,200,190));
-        PrepareLeaves("east",new(260,0,220,190));
-        art["mantle"].Resize(58*24,65*5,Image.Interpolation.Nearest);
-        MeasureFont(); PreparePortraits();
+        StockArt();
+        MeasureFont();
         screen=ShowFrame();
         var proof=OS.GetEnvironment("QUEST_CHAPTER_TEST");
         saveRoot=OS.GetEnvironment("QUEST_SAVES") is {Length:>0} apart?apart:ProjectSettings.GlobalizePath("user://");
         if(OS.GetEnvironment("QUEST_LOOK") is {Length:>0} look){
-            try{Look(look);}catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
+            try{Look(look);Canvas.Files.Finish();}catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
             return;
         }
         if(OS.GetEnvironment("QUEST_BENCH") is {Length:>0} bench){
@@ -62,7 +49,13 @@ public partial class Room : SatchelScreen
             try{
                 OpenTitle();
                 if(restart!="")CheckRestart(restart);else if(OS.GetEnvironment("QUEST_THIRD_PEERS")!=""){CheckThirdPeers(proof);GetTree().Quit();}
+                else if(OS.GetEnvironment("QUEST_PEERS_FROM") is {Length:>0} second){
+                    // Chapter I ends on the controller, so its buttons show.
+                    keys=false;
+                    visit=Visit.Resume(System.IO.File.ReadAllText(second));CheckPeers(proof);GetTree().Quit();
+                }
                 else if(proof!="")CheckChapter(proof);else CheckTitle();
+                Canvas.Files.Finish();
             }catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
             return;
         }
@@ -78,12 +71,40 @@ public partial class Room : SatchelScreen
     /// <summary>One part of the story without a save.</summary>
     bool rehearsal;
     partial void Rehearse(int depth);
-    void Load(string key,string file)
+    /// <summary>Read the art of the first town on other threads. The title only needs one picture of it.</summary>
+    void StockArt()
+    {
+        string root=ProjectSettings.GlobalizePath("res://chapters/01/art/chapter/"),town=ProjectSettings.GlobalizePath("res://art/");
+        void Read(string key,string file)=>art.Later(()=>Load(key,file),key);
+        void Leaves(string id,Rect2I crop)
+        {
+            var keys=new string[11];
+            for(int i=0;i<keys.Length;i++)keys[i]=id+i;
+            art.Later(()=>PrepareLeaves(id,crop),keys);
+        }
+        foreach(var key in "willowbrook keeper hall counter tables hood seats beer fire wave floor snug meadow panel cameo exit back trim light feast casks west east shade yard".Split())
+            Read(key,root+key+".png");
+        foreach(var key in terrain)Read(key,root+key+".png");
+        art.Later(()=>{
+            var im=Picture(root+"mantle.png");
+            im.Resize(58*24,65*5,Image.Interpolation.Nearest);
+            art["mantle"]=im;
+        },"mantle");
+        foreach(var id in "01 02 03 04 05 06 07 08 09 12 13 14 15 16 tree".Split())Read(id,town+"town/"+id+".png");
+        foreach(var d in Visit.Directions){Read("run-"+d,town+"run-"+d+".png");Read("idle-"+d,town+"idle-"+d+".png");}
+        Leaves("tree",new(0,0,64,80));
+        Leaves("west",new(0,0,200,190));
+        Leaves("east",new(260,0,220,190));
+        art.Later(PreparePortraits,"10 11 17 facekeeper face03 facehood face02 face04 face09 face14 face08 face05 face06 face07 face11 face12 face13 face15 face16 face17 faceidle-s".Split());
+        art.Start();
+    }
+    void Load(string key,string file)=>art[key]=Picture(file);
+    static Image Picture(string file)
     {
         var im=Image.LoadFromFile(file);
         if(im==null || im.IsEmpty()) throw new Exception(file);
         im.Convert(Image.Format.Rgba8);
-        art[key]=im;
+        return im;
     }
     public override void _Input(InputEvent e)
     {

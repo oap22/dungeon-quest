@@ -106,11 +106,11 @@ public partial class Room
                 for(int j=0;j<10;j++)paint();
                 label??=words[i].Replace('/','-').Replace(':','-').TrimEnd('!');
                 GD.Print($"{label} first {first:F1} ms, then {watch.Elapsed.TotalMilliseconds/10:F2} ms");
-                frame.SavePng(Path.Combine(words[0],label+".png"));
+                frame.Keep(Path.Combine(words[0],label+".png"));
                 sheet.BlitRect(frame,Canvas.Window,new((i-1)%2*View.Width,(i-1)/2*View.Height));
             }
         }
-        sheet.SavePng(Path.Combine(words[0],"sheet.png"));
+        sheet.Keep(Path.Combine(words[0],"sheet.png"));
         GetTree().Quit();
     }
     void BoutLook(string folder,string save,string hall,string[] wanted)
@@ -140,17 +140,17 @@ public partial class Room
                 if(film!=null){
                     float now=i/60f,rate=float.Parse(film[3]);
                     if(now>=float.Parse(film[2]))break;
-                    if(now>=float.Parse(film[1]) && i%(int)(60/rate)==0){Render();frame.SavePng(Path.Combine(folder,$"film-{i:00000}.png"));}
+                    if(now>=float.Parse(film[1]) && i%(int)(60/rate)==0){Render();frame.Keep(Path.Combine(folder,$"film-{i:00000}.png"));}
                     continue;
                 }
                 if(after?bout.Beaten && bout.After>=part:!bout.Beaten && bout.Scene.Name==name && bout.Scene.Part>=part){Shot(k);break;}
             }
         }
-        if(film==null)sheet.SavePng(Path.Combine(folder,"sheet.png"));
+        if(film==null)sheet.Keep(Path.Combine(folder,"sheet.png"));
         void Shot(int k)
         {
             Render();
-            frame.SavePng(Path.Combine(folder,wanted[k].Replace(':','-')+".png"));
+            frame.Keep(Path.Combine(folder,wanted[k].Replace(':','-')+".png"));
             sheet.BlitRect(frame,Canvas.Window,new(k%2*View.Width,k/2*View.Height));
         }
     }

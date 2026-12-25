@@ -64,7 +64,7 @@ public partial class Room
                     clock+=1f/60;
                 }
             }
-            page.SavePng(Path.Combine(folder,weapon+".png"));
+            page.Keep(Path.Combine(folder,weapon+".png"));
         }
         GD.Print($"PASS arms review, {watch.Elapsed.TotalMilliseconds/drawn:F2} ms for each traveller");
     }
@@ -129,7 +129,7 @@ public partial class Room
                 Render();
                 sheet.BlitRect(frame,Canvas.Window,new(i%2*View.Width,i/2*View.Height));
             }
-            sheet.SavePng(Path.Combine(folder,"fight-"+scene.Weapon+".png"));
+            sheet.Keep(Path.Combine(folder,"fight-"+scene.Weapon+".png"));
         }
         GD.Print("PASS weapon fights drawn");
     }
