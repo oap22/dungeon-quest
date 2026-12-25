@@ -166,6 +166,7 @@ static class HeroChecks
                 if(least<float.MaxValue)blow[i]=HeroSight.Soon(least);
             }
         }
+        var met=new System.Collections.Concurrent.ConcurrentDictionary<(string,int),bool>();
         names.AsParallel().ForAll(name=>{
             var batch=Batch(6,31,new[]{name},HeroSight.Weapons,1,60,true);
             var dice=new Random(7);
@@ -173,11 +174,15 @@ static class HeroChecks
             float[] seen=new float[HeroSight.Size],blow=new float[HeroSight.Cells],wall=new float[HeroSight.Cells];
             for(int n=0;n<240;n++){
                 if(n%3==0)Press(batch,dice);
+                // Half of the travellers play well, because some blows come only late or from close by.
+                batch.Script();
+                for(int i=1;i<6;i+=2){batch.Actions[i*2]=batch.Scripted[i*2];batch.Actions[i*2+1]=batch.Scripted[i*2+1];}
                 batch.Step();
                 for(int i=n%3;i<6;i+=3){
                     var v=batch.Fight(i).Game;
                     // The edges and corners of the room too, where the traveller seldom stands.
                     var feet=n%2==0?v.Hero.Feet:new Vector2(dice.Next(-20,500)+dice.NextSingle(),dice.Next(5,285)+dice.NextSingle());
+                    if(v.Boss is {} boss)foreach(var t in ThreatReader.Now(boss))met[(name,t.Kind)]=true;
                     HeroSight.Marks(v,marks);
                     Plain(marks,v.Hero.Fight,feet,blow,wall);
                     Array.Clear(seen);
@@ -187,6 +192,9 @@ static class HeroChecks
                 }
             }
         });
+        // The maps know the size of each of these shapes, so a kind that never came up was never compared.
+        foreach(var (name,kinds) in new[]{("Aldren",3),("Old Hollow",4),("Varkun",5),("Nerath",5),("Azhar",5),("Ylvara",4)})
+            for(int kind=0;kind<kinds;kind++)Require(met.ContainsKey((name,kind)),$"the maps never saw blow {kind} of {name}");
         // Every shape of a blow, also those that no boss uses today.
         var some=new Random(12);
         float Any(float low,float high)=>low+some.NextSingle()*(high-low);
