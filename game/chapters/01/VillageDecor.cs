@@ -488,6 +488,7 @@ public partial class Room
             if(i%2!=0){Oval(x+1,y-3,3,1,"6f8f45");Box(x-1,y-4,3,1,"a9b957");}
         }
     }
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void Smoke(int x,int y)
     {
         for(int i=0;i<7;i++){

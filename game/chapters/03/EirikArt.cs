@@ -181,6 +181,17 @@ public partial class Room
         foreach(var (x,y,w) in new[]{(24,68,26),(66,54,18),(442,60,24),(468,98,18),(398,52,22),(14,264,22),(50,273,14),(464,264,24),(98,47,10)}){b.Oval(x+2,y+2,w,4,"7494ba");b.Oval(x,y+1,w-1,3,"d2e8f0");b.Oval(x-3,y,w-6,2,"ffffff");}
     }
 
+    /// <summary>The ice is clear enough to see him, and it goes from the top.</summary>
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    void IceBlock(uint[] ice,int x,int y,int top)
+    {
+        int strong=Canvas.Weight(.95f),clear=Canvas.Weight(.44f);
+        for(int j=top;j<150;j++)for(int i=0;i<130;i++){
+            uint ink=ice[j*130+i];if(ink>>24==0)continue;
+            bool rim=i==0||j==0||i==129||ice[j*130+i-1]>>24==0||ice[j*130+i+1]>>24==0||j<=top+1;
+            frame.Tint(x-65+i,y-134+j,Canvas.Trip(ink),rim?strong:clear);
+        }
+    }
     void DrawEirik(CommanderEirik man)
     {
         bool gone=man.Beaten;float after=man.Past?99:man.After;
@@ -234,14 +245,7 @@ public partial class Room
             if(state is CommanderEirik.Do.Ice or CommanderEirik.Do.Thaw){
                 float melt=state==CommanderEirik.Do.Ice?0:p;
                 var block=Sculpt("eirik-ice",130,150,136,1,c=>{Bestiary.Berg(c,46,118,8);}).Body;
-                // The ice is clear enough to see him, and it goes from the top.
-                var ice=Canvas.Read(block).Pixels;
-                int strong=Canvas.Weight(.95f),clear=Canvas.Weight(.44f),top=(int)(melt*150);
-                for(int j=top;j<150;j++)for(int i=0;i<130;i++){
-                    uint ink=ice[j*130+i];if(ink>>24==0)continue;
-                    bool rim=i==0||j==0||i==129||ice[j*130+i-1]>>24==0||ice[j*130+i+1]>>24==0||j<=top+1;
-                    frame.Tint(x-65+i,y-134+j,Canvas.Trip(ink),rim?strong:clear);
-                }
+                IceBlock(Canvas.Read(block).Pixels,x,y,(int)(melt*150));
                 if(melt>0){frame.Glow(x,y-50,90,70,Canvas.Ink("ffb04c"),.35f*(1-melt));for(int i=0;i<26;i++){float t=(clock*1.5f+i*.17f)%1;Box(x-44+i*37%88,(int)(y-110+melt*100+t*40),1,3,i%3==0?"ffffff":"8cd8ee");}}
             }
         });

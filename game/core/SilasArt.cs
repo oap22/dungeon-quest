@@ -261,6 +261,7 @@ public partial class Room
             Mist(at.X,at.Y+3,34,6,.25f,"a8e0dc");
         });
     }
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void Helm(int cx,int cy,float turn)
     {
         for(int y=-23;y<=23;y++)for(int x=-23;x<=23;x++){
