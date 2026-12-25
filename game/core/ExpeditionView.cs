@@ -35,16 +35,25 @@ public partial class Room
         for(int i=0;i<inks.Length;i++)inks[i]=Canvas.Bits(new Color(tint,.15f*Math.Min(1,i/5f)));
         var pixels=hallLight.Pixels;
         Array.Clear(pixels);
-        System.Threading.Tasks.Parallel.For(View.Top,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
-            // Outside the beam there is nothing to lay.
+        Beam(pixels,inks);
+        return hallLight;
+    }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    static void Beam(uint[] pixels,uint[] inks)
+    {
+        // Below 250 rows the light is gone, and outside the beam there is nothing to lay.
+        for(int y=View.Top;y<Math.Min(View.Bottom,View.Top+250);y++){
             int from=Math.Max(View.Left,(int)(y*.55f+38)),to=Math.Min(View.Right,(int)(y*.55f+134));
+            float fade=Math.Max(0,1-(y-View.Top)/250f);
+            // Two grains take turns along a row.
+            float even=(y&1)*3*.25f,odd=(2+(y&1)*3&3)*.25f;
             for(int x=from;x<to;x++){
-                float beam=(x-y*.55f-86)/46,strength=Math.Max(0,1-beam*beam)*Math.Max(0,1-(y-View.Top)/250f);
-                int step=(int)MathF.Floor(strength*5+((x&1)*2+(y&1)*3&3)*.25f);
+                float beam=(x-y*.55f-86)/46,strength=Math.Max(0,1-beam*beam)*fade;
+                // The sum is never below zero, so the whole part is the floor.
+                int step=(int)(strength*5+((x&1)==0?even:odd));
                 if(step>0)pixels[(y-View.Top)*View.Width+x-View.Left]=inks[step];
             }
-        });
-        return hallLight;
+        }
     }
     void Motes()
     {

@@ -325,7 +325,13 @@ public partial class Room
             b.Box(x,y,1,1,stone[Math.Clamp((int)light,0,5)]);
         }});
         // The roof has fallen in, and the night looks through. The stars there make its own shape.
-        bool Hole(int x,int y)=>(x-240)*(x-240)/(132f*132f)+(y+34)*(y+34)/(66f*66f)+MathF.Sin(x*.13f)*.05f+MathF.Sin(x*.31f+y*.2f)*.04f<1;
+        const int West=90,Top=-50,span=304;
+        var open=new bool[span*94];
+        Parallel.For(0,94,[MethodImpl(MethodImplOptions.AggressiveOptimization)](j)=>{for(int i=0;i<span;i++){
+            int x=i+West,y=j+Top;
+            open[j*span+i]=(x-240)*(x-240)/(132f*132f)+(y+34)*(y+34)/(66f*66f)+MathF.Sin(x*.13f)*.05f+MathF.Sin(x*.31f+y*.2f)*.04f<1;
+        }});
+        bool Hole(int x,int y)=>open[(y-Top)*span+x-West];
         b.Sky(Hole,96,-45,384,40,12,"070716","2c2560");
         for(int y=-45;y<42;y++)for(int x=94;x<388;x++){
             if(Hole(x,y))continue;
@@ -357,14 +363,14 @@ public partial class Room
             b.Box(p+i,y,1,1,ink);
         }
         // Sand. The wind comes in through the hole and draws in it.
-        string[] sand={"3a2630","5a3c38","7e573f","a47848","c89a5c","e8c484"};
-        for(int y=Foot;y<=Arena.Bottom+2;y++)for(int x=L;x<R;x++){
+        var sand=Brush.Inks("3a2630","5a3c38","7e573f","a47848","c89a5c","e8c484");
+        Parallel.For(Foot,Arena.Bottom+3,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=L;x<R;x++){
             float dune=MathF.Sin(x*.021f+MathF.Sin(y*.03f)*2.1f)+MathF.Sin(y*.045f+x*.012f)*.6f;
             float ripple=MathF.Sin(y*.62f+x*.07f+MathF.Sin(x*.04f+y*.05f)*3.2f);
             float d=(x-240)*(x-240)/46000f+(y-165)*(y-165)/15000f;
             float light=1.9f+dune*.32f+(ripple>.75f?.55f:ripple<-.8f?-.5f:0)+Math.Max(0,1.05f-d)*1.05f-(y<Foot+12?(Foot+12-y)*.09f:0)+(((x&1)*2+(y&1)*3)&3)*.25f-.37f;
-            b.Box(x,y,1,1,sand[Math.Clamp((int)light,0,5)]);
-        }
+            b.Dot(x,y,sand[Math.Clamp((int)light,0,5)]);
+        }});
         // Moonlight falls in a soft square.
         for(int y=Foot;y<=Arena.Bottom;y++)for(int x=130;x<350;x++)if(MathF.Abs(x-240-(y-170)*.12f)<86 && ((x&1)*2+(y&1)*3&3)<2)b.Sheet.Tint(x,y,Canvas.Ink("b8c8ff"),.1f);
         foreach(int f in new[]{64,416}){

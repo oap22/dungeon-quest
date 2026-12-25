@@ -421,7 +421,7 @@ public partial class Room
         }
         // Floor plates, each one worn in its own way.
         string[] iron={"17141d","242029","332c34","463b3f","60504a"};
-        for(int y=Foot;y<=Arena.Bottom+2;y++)for(int x=L;x<R;x++){
+        Parallel.For(Foot,Arena.Bottom+3,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=L;x<R;x++){
             int col=(x+40)/40,row=(y-Foot)/34,u=(x+40)%40,v=(y-Foot)%34;
             float n=MathF.Sin(x*.05f+MathF.Sin(y*.07f)*2)+MathF.Sin(y*.09f+x*.021f);
             float d=(x-240)*(x-240)/52000f+(y-130)*(y-130)/17000f;
@@ -432,7 +432,7 @@ public partial class Room
             else if((col+row)%3!=1 && u>5 && u<36 && v>5 && v<30 && ((x+y)%12==0 && (x-y+400)%12<5 || (x-y+400)%12==0 && (x+y)%12>6))ink=iron[Math.Clamp((int)light+1,0,4)];
             if((u is 3 or 4 or 37 or 38)&&(v is 3 or 4 or 31 or 32))ink=u is 3 or 37&&v is 3 or 31?"827f88":"120f17";
             b.Box(x,y,1,1,ink);
-        }
+        }});
         // Two channels of melt under a grate, left and right.
         foreach(int cx in new[]{26,454}){
             for(int y=Foot;y<=Arena.Bottom+2;y++)for(int i=-9;i<=9;i++){

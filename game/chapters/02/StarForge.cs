@@ -21,31 +21,45 @@ internal sealed partial class RiverPaint
         const int a0=-8,b0=-4,across=40,down=40;
         var stones=new (V At,int Tone)[across*down];
         for(int b=0;b<down;b++)for(int a=0;a<across;a++)stones[b*across+a]=Stone(a+a0,b+b0);
-        Parallel.For(T-6,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=View.Left;x<View.Right;x++){
-            var p=new V(x,y);
-            float edge=HeartRing.Edge(p);
+        const int wide=View.Width;
+        Parallel.For(T-6,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
+            Span<float> broad=stackalloc float[wide],fine=stackalloc float[wide];
+            Noise(broad,View.Left,y,11);Noise(fine,View.Left+60,y*2,5);
+            float path=34+8*Noise(3,y,30);
+            // The twelve stones around a cell, and how far below them this row is.
+            Span<(float X,float Down,int Tone)> close=stackalloc (float,float,int)[12];
+            int b=(int)MathF.Floor(y/(cell*.62f)),known=int.MinValue;
+            for(int x=View.Left;x<View.Right;x++){
+            float edge=HeartRing.Edge(new V(x,y));
             if(edge<0)continue;
-            int a=(int)MathF.Floor(x/(float)cell),b=(int)MathF.Floor(y/(cell*.62f));
-            float near=1e9f,next=1e9f;V at=default;int tone=0;
-            for(int j=-1;j<=1;j++)for(int i=-2;i<=1;i++){
-                ref readonly var s=ref stones[(b+j-b0)*across+a+i-a0];
-                var d=p-s.At;d.Y*=1.5f;
-                float far=d.Length();
-                if(far<near){next=near;near=far;at=s.At;tone=s.Tone;}else if(far<next)next=far;
+            int a=(int)MathF.Floor(x/(float)cell);
+            if(a!=known){
+                known=a;
+                int n0=0;
+                for(int j=-1;j<=1;j++)for(int i=-2;i<=1;i++){
+                    ref readonly var s=ref stones[(b+j-b0)*across+a+i-a0];
+                    float down=y-s.At.Y;down*=1.5f;
+                    close[n0++]=(s.At.X,down*down,s.Tone);
+                }
             }
-            float joint=next-near;
-            var from=p-at;
-            float n=Noise(x,y,11)*.6f+Noise(x+60,y*2,5)*.4f;
+            float near=1e18f,next=1e18f;int found=0;
+            for(int i=0;i<close.Length;i++){
+                float aside=x-close[i].X,far=aside*aside+close[i].Down;
+                if(far<near){next=near;near=far;found=i;}else if(far<next)next=far;
+            }
+            float joint=MathF.Sqrt(next)-MathF.Sqrt(near);
+            int tone=close[found].Tone;
+            float n=broad[x-View.Left]*.6f+fine[x-View.Left]*.4f;
             int c=tone+(n>.4f?6:n<-.4f?-6:0);
             // The upper left side of a stone catches light. The lower right side falls away.
             if(joint<1.3f)c=-34;
-            else if(joint<3.2f)c+=from.X*.5f+from.Y<0?15:-13;
+            else if(joint<3.2f)c+=(x-close[found].X)*.5f+(y-stones[(b+found/4-1-b0)*across+a+found%4-2-a0].At.Y)<0?15:-13;
             // Worn paths are smoother and paler.
-            if(joint>=1.3f && Math.Abs(x-240)<34+8*Noise(3,y,30) && y>110)c+=5;
+            if(joint>=1.3f && Math.Abs(x-240)<path && y>110)c+=5;
             // The broken lip.
             bool south=y>240;
             if(edge<1.2f)c=south?26:46;else if(edge<3)c+=south?10:18;else if(edge<7)c-=9;
-            Rect(x,y,1,1,Shade(edge<1.2f && !south?0x5a4a48:slate,c));
+            Dot(x,y,Shade(edge<1.2f && !south?0x5a4a48:slate,c));
         }});
         // Old cracks run in from the edge, and there is sky in them.
         foreach(var (x0,y0,dx,dy,n) in new[]{(168,72,-1f,.7f,46),(318,70,1f,.6f,52),(250,104,.3f,1f,40),(-10,190,1f,-.2f,38),(492,160,-1f,.35f,44),(60,278,.6f,-1f,30),(420,276,-.5f,-1f,34)}){

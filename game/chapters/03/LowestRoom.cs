@@ -11,9 +11,9 @@ internal sealed partial class RiverPaint
         // Paint half of the pixels where the tone is between two steps.
         if(((x&1)*2+(y&1)*3&3)*.25f<amount)Rect(x,y,1,1,c);
     }
-    /// <summary>Noise for a whole row of whole places. The corners are asked for once in each cell.</summary>
+    /// <summary>Noise for a whole row of whole places, a step apart: Noise(x0+i*step,y,size).</summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    void Noise(Span<float> to,int x0,float y,float size)
+    void Noise(Span<float> to,int x0,float y,float size,int step=1)
     {
         y/=size;
         int b=(int)MathF.Floor(y);
@@ -23,7 +23,7 @@ internal sealed partial class RiverPaint
         Vector<int> high=new(unchecked(b*668265263+Salt)),low=new(unchecked((b+1)*668265263+Salt));
         Vector<float> one=Vector<float>.One,two=new(2f),three=new(3f),up=new(1-v),down=new(v);
         for(;i+lanes<=to.Length;i+=lanes){
-            var x=Vector.ConvertToSingle(Counted+new Vector<int>(x0+i))/new Vector<float>(size);
+            var x=Vector.ConvertToSingle((Counted+new Vector<int>(i))*step+new Vector<int>(x0))/new Vector<float>(size);
             var floor=Vector.Floor(x);
             var a=Vector.ConvertToInt32(floor);
             var u=x-floor;
@@ -32,7 +32,7 @@ internal sealed partial class RiverPaint
             var back=one-u;
             ((Weave.Dots(left+high)*back+Weave.Dots(right+high)*u)*up+(Weave.Dots(left+low)*back+Weave.Dots(right+low)*u)*down).CopyTo(to[i..]);
         }
-        for(;i<to.Length;i++)to[i]=Spot(x0+i,b,v,size);
+        for(;i<to.Length;i++)to[i]=Spot(x0+i*step,b,v,size);
     }
     // One pixel of such a row.
     float Spot(int at,int b,float v,float size)

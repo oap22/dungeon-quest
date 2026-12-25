@@ -73,8 +73,10 @@ internal sealed partial class ThirdHall:ThirdForm
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Dark(int x,int y,int w,int h,float amount)
     {
-        var night=Canvas.Ink("0b0d1f");
-        for(int j=0;j<h;j++)for(int i=0;i<w;i++)sheet.Tint(x+i,y+j,night,amount);
+        uint night=Canvas.Bits("0b0d1f");
+        int from=Math.Max(x,View.Left),to=Math.Min(x+w,View.Right),end=Math.Min(y+h,View.Bottom);
+        if(to<=from)return;
+        for(int b=Math.Max(y,View.Top);b<end;b++)Canvas.Mix(sheet.Pixels.AsSpan((b-View.Top)*View.Width+from-View.Left,to-from),night,Canvas.Weight(amount));
     }
     internal Canvas Paint(Visit.District doors)
     {
@@ -294,13 +296,26 @@ internal sealed partial class ThirdHall:ThirdForm
     {
         // Silt and weed, blown sand or snow gather where nobody walks.
         string low=sea?"254b4b":sand?"8a5540":"7f9db5",high=sea?"3a6a5c":sand?"b57a4e":"c3dbe6";
-        Parallel.For(Top,Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)] (y)=>{for(int x=Left;x<Right;x++){
-            int d=Math.Min(Math.Min(x-Left,Right-1-x),Math.Min(y-Top,Bottom-1-y));
-            if(d>26)continue;
-            int corner=Math.Min(Math.Min(x-Left,Right-1-x)*2/3+Math.Min(y-Top,Bottom-1-y),99);
-            double reach=5+4*Math.Sin(x*.09+room.X)+4*Math.Sin(y*.11+x*.031)+2*Math.Sin(x*.31+y*.27)+Math.Max(0,20-corner*.5);
-            if(d<reach-3)Box(x,y,1,1,high);else if(d<reach)Box(x,y,1,1,low);
-        }});
+        uint pale=Canvas.Bits(high),dull=Canvas.Bits(low);
+        var waves=new double[Right-Left];
+        for(int i=0;i<waves.Length;i++)waves[i]=4*Math.Sin((i+Left)*.09+room.X);
+        for(int y=Top;y<Bottom;y++){
+            int end=Math.Min(y-Top,Bottom-1-y);
+            var row=sheet.Pixels.AsSpan((y-View.Top)*View.Width+Left-View.Left,Right-Left);
+            for(int x=Left;x<Right;x++){
+                int side=Math.Min(x-Left,Right-1-x),d=Math.Min(side,end);
+                // Nothing reaches this far in, so the middle of a row is left out.
+                if(d>26){x=Right-28;continue;}
+                int corner=Math.Min(side*2/3+end,99);
+                double wave=waves[x-Left],more=Math.Max(0,20-corner*.5);
+                // The other two waves add 6 at most. Often it does not matter what they are.
+                if(d>5+wave+6.001+more)continue;
+                if(d>=5+wave-9.001+more){
+                    double reach=5+wave+4*Math.Sin(y*.11+x*.031)+2*Math.Sin(x*.31+y*.27)+more;
+                    if(d<reach-3)row[x-Left]=pale;else if(d<reach)row[x-Left]=dull;
+                }else row[x-Left]=pale;
+            }
+        }
         for(int k=0;k<4;k++){
             int x=k%2==0?Left+20:Right-22,y=k<2?Top+24:Bottom-9;
             if(k==random.Next(4))continue;
