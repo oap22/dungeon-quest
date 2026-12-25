@@ -11,13 +11,13 @@ static class Stance
 
     /// <param name="weight">0 at rest, 1 with the whole weight on the leading foot.</param>
     /// <param name="open">Straight ahead or away: -1 gathers the boots and lifts the rear heel under a heavy raise, 1 plants them wide as it lands.</param>
-    public static void Step(Image body, int d, float weight, int open = 0)
+    public static void Step(Figure body, int d, float weight, int open = 0)
     {
         if (d is not (2 or 6)) open = 0;
         var (far, down, half) = Steps[d];
         int dx = Mathf.RoundToInt(far * weight), dy = Mathf.RoundToInt(down * weight);
         if (dx == 0 && dy == 0 && open == 0) return;
-        using var old = (Image)body.Duplicate();
+        var old = body.Copy();
         bool Leads(int x) => half > 0 ? x >= 24 : x < 24;
         // Leave the shaded lining of the cape where it hangs beside the legs.
         int low = d is 0 or 1 or 7 ? 18 : 14, high = d is 3 or 4 or 5 ? 30 : 34;
@@ -52,7 +52,7 @@ static class Stance
         Boots = Array.ConvertAll("2a1620 6f3a22 a35a2a cf8440".Split(' '), hex => Color.FromHtml(hex));
     // In profile the legs hide each other at rest, so an open stance needs both of them drawn.
     // Walking away from the viewer, the leading boot also stands higher on the screen.
-    static void Lunge(Image body, int way, float weight, float rise)
+    static void Lunge(Figure body, int way, float weight, float rise)
     {
         Leg(23, 24 - 1 * weight, 23 - 5 * weight, true);
         Leg(24, 25 + 4 * weight, 25 + 4 * weight, false);
@@ -80,13 +80,13 @@ static class Stance
         }
     }
     static readonly Color Night = Color.FromHtml("171320");
-    static bool Mantle(Image image, int x, int y) => Outfit.Wool(image.GetPixel(x, y));
+    static bool Mantle(Figure image, int x, int y) => Outfit.Wool(image.GetPixel(x, y));
 
     /// <summary>Drag the lower rows of the cape sideways. The collar stays on the shoulders.</summary>
-    public static void Trail(Image body, int d, float sway)
+    public static void Trail(Figure body, int d, float sway)
     {
         if (Math.Abs(sway) < .5f) return;
-        using var old = (Image)body.Duplicate();
+        var old = body.Copy();
         for (int y = 17; y < 38; y++)
         {
             int a = Mathf.RoundToInt(sway * Mathf.SmoothStep(15, 30, y));
