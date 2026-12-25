@@ -112,6 +112,15 @@ internal sealed class Grudge
     internal float Reach=>ReachPerSection*Lessons.Count;
     /// <summary>What the lessons add to the net's guess.</summary>
     internal float Shift(int cell)=>Math.Clamp(Surprise[cell]/(Counts[cell]+Trust),-Reach,Reach);
+    /// <summary>The same for one answer of a question whose cells go from first to last, against the other lessons about that question.
+    /// Someone who is hit less often than the net thinks makes every answer that is tried disappoint. That says how good this traveller is, not which answer is bad.
+    /// Without the comparison the foe runs from its best answers to those it never tried.</summary>
+    internal float Compared(int cell,int first,int last)
+    {
+        float sum=0,count=Trust;
+        for(int i=first;i<last;i++){sum+=Surprise[i];count+=Counts[i];}
+        return Math.Clamp((Surprise[cell]-Counts[cell]*sum/count)/(Counts[cell]+Trust),-Reach,Reach);
+    }
     internal void Learn(int section,int cell,float surprise)
     {
         if(!CanLearn(section))return;

@@ -123,7 +123,7 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
     /// <summary>Turn: two for each part. Lane: the way of a dive. Lead: at the feet, a step one way, or a step the other way.
     /// Side: which side of the ring closes. Pause: how long he waits, and so where in your rhythm he begins. Corner: where he hangs his head.
     /// Again: after a dive, a squeeze or a breath in that missed he shows a star at once, or he first follows the warm steps of the traveller.</summary>
-    internal static readonly MindPlan Plan=new("Varkun","varkun",12,("Turn",6),("Lane",4),("Lead",3),("Side",3),("Pause",3),("Corner",2),("Again",2));
+    internal static readonly MindPlan Plan=new("Varkun","varkun",12,("Turn",6),("Lane",4),("Lead",3),("Side",3),("Pause",3),("Corner",2),("Again",2)){Sharp=true};
     static readonly string[] turns={"Dive","Tail","Squeeze","Bite","Breath","Cold"};
     /// <summary>The name of the follow-up, for the Cut Name.</summary>
     internal const string Following="Warm Steps";

@@ -120,7 +120,7 @@ internal sealed class TombTrial(Visit visit):Trial(visit),IBossFight
     /// Lead: at the feet, or a step to one side or the other. In: the arm goes in near the traveller or farther off. Pause: how long he waits.
     /// Hold: how long the blow hangs over marked ground that no longer moves. Some people step back too soon.
     /// Again: after a miss through two doors the arm sticks, or the blade comes once more from the side where the traveller went.</summary>
-    internal static readonly MindPlan Plan=new("Azhar","azhar",12,("Turn",5),("Door",3),("Lead",3),("In",2),("Pause",3),("Hold",3),("Again",2));
+    internal static readonly MindPlan Plan=new("Azhar","azhar",12,("Turn",5),("Door",3),("Lead",3),("In",2),("Pause",3),("Hold",3),("Again",2)){Sharp=true};
     static readonly string[] turns={"Name","Long Swing","Two Doors","Door Step","All Doors"};
     static readonly int[][] offers={new[]{0,1},new[]{2,0,3,1},new[]{4,2,3}};
     public FoeMind Mind {get;private set;}

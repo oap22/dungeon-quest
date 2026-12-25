@@ -56,7 +56,9 @@ Before `standard.json` goes into `main`, Owen plays it.
 
 Recurrent, attention and council remember how each attack ended. Recurrent and attention never see the habit profile. The council has a dense net too, and a gate that gives each of its three nets a probability.
 
-`QUEST_HEAT=3` measures with a heat of .03 in place of the .07 in `FoeMind`.
+`QUEST_HEAT=3` measures with a heat of .03 in place of those in `FoeMind`.
+
+Azhar, Varkun, Auren and Caelan choose more sharply (`Sharp` in their `MindPlan`). Their heat is .02, not .07, and a lesson counts only as far as it differs from the other lessons about the same question. Before that, a skilled player made every answer that the boss tried look bad, and the boss ran from its best answers to those it had never tried. On 2,000 new players of each kind, all with a trained net, this gave each of the four .07 to .16 more hits a fight. Ylvara hit skilled players a little less often with it (.06 a fight), Nerath and Aldren did not change clearly, and Old Hollow hit more without more wins, so those four choose as before. `QUEST_SHARP=all` or `QUEST_SHARP=none` measures the other way.
 
 ## Many runs at once
 

@@ -97,7 +97,7 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
     /// Pause: how long he waits. Hold: how long a blow hangs over ground that no longer moves.
     /// Again: after the last blow of an attack missed he stops, or he turns on his heel with a near cut or a far cut.
     /// In the last part he uses none of this.</summary>
-    internal static readonly MindPlan Plan=new("Caelan","caelan",12,("Turn",4),("Lead",3),("Candle",3),("Side",2),("Pause",3),("Hold",3),("Again",3));
+    internal static readonly MindPlan Plan=new("Caelan","caelan",12,("Turn",4),("Lead",3),("Candle",3),("Side",2),("Pause",3),("Hold",3),("Again",3)){Sharp=true};
     static readonly string[] turns={"Charge","Long Swing","One Candle","Waiting Sword"};
     static readonly string[] hard={"Hard Swing","Hard Cut"};
     static readonly int[][] offers={new[]{0,1},new[]{2,3,0}};
