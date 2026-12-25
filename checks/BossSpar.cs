@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 /// <summary>A practice opponent with habits, delays and mistakes. It reads any fight through IBossFight and moves with the same inputs as a player.</summary>
 sealed class BossSpar
@@ -23,14 +24,26 @@ sealed class BossSpar
     /// <summary>How often it changes its usual side after a hit, because that side did not work.</summary>
     internal float Rethinks=0;
     float hearts;
-    readonly Dictionary<object,float> held=new(),left=new();
-    readonly HashSet<object> trusted=new();
     readonly Random random;
-    readonly Dictionary<object,(float Seen,bool Guard,bool Blind,float Side)> read=new();
-    readonly HashSet<object> met=new();
-    readonly List<Threat> threats=new();
-    readonly List<(Threat Threat,bool Guard,float Side)> seen=new();
-    float clock,swingAt,leapt;
+    /// <summary>What it thinks of one attack, from the first look until the end of its fights.</summary>
+    sealed class Note
+    {
+        internal float Seen,Side;
+        /// <summary>When it stood on this ground last, and until when it waits on the only safe spot. NaN is never.</summary>
+        internal float Left=float.NaN,Held=float.NaN;
+        internal bool Guard,Blind,Trusted,Met;
+        /// <summary>How many reflexes there were when it looked last.</summary>
+        internal int Round;
+    }
+    readonly Dictionary<object,Note> read=new();
+    readonly List<Threat> threats=new(),seen=new();
+    // The notes of the threats of this frame, and whether each one lies under its feet. Most ground stays marked for many frames, in the same place of the list.
+    readonly List<(object Key,Note Note,bool Here)> now=new();
+    readonly List<Note> known=new();
+    float clock,swingAt,leapt,again;
+    int round;
+    string hand;
+    float reach;
     Vector2 leap;
     /// <param name="plain">Without reflexes: it always looks first.</param>
     /// <param name="skill">0 is anyone. Up to 1 it looks sooner, misses less, dashes blindly less often and changes its habits after a hit. It also stops for long less often, and never at 1. It keeps some habits, because people do.</param>
@@ -83,67 +96,89 @@ sealed class BossSpar
         }
         // One list of the threats for the whole frame. Nothing here changes the fight before the step.
         threats.Clear();fight.Threats(threats);
-        seen.Clear();
-        foreach(ref readonly var threat in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(threats)){
-            if(!read.TryGetValue(threat.Key,out var note))
-                read[threat.Key]=note=(clock+React+(random.NextDouble()<Greed*.4f && fight.Target!=null?.45f:0),random.NextDouble()<Shield,random.NextDouble()<Slip,random.NextDouble()<Habit?Side:-Side);
-            if(threat.Covers(feet))left[threat.Key]=clock;
-            else if(left.TryGetValue(threat.Key,out float since) && clock-since>Back && !Around(threat,feet))trusted.Add(threat.Key);
-            if(clock>=note.Seen && !note.Blind && !trusted.Contains(threat.Key))seen.Add((threat,note.Guard,note.Side));
+        seen.Clear();known.Clear();
+        var ground=CollectionsMarshal.AsSpan(threats);
+        // The first blow that will fall here.
+        int first=-1;
+        for(int i=0;i<ground.Length;i++){
+            ref readonly var threat=ref ground[i];
+            bool here=threat.Covers(feet);
+            Note note;
+            if(i<now.Count && ReferenceEquals(now[i].Key,threat.Key))note=now[i].Note;
+            else if(!read.TryGetValue(threat.Key,out note))
+                read.Add(threat.Key,note=new(){Seen=clock+React+(random.NextDouble()<Greed*.4f && fight.Target!=null?.45f:0),Guard=random.NextDouble()<Shield,Blind=random.NextDouble()<Slip,Side=random.NextDouble()<Habit?Side:-Side,Round=round});
+            if(i<now.Count)now[i]=(threat.Key,note,here);else now.Add((threat.Key,note,here));
+            // After a reflex it has to look again.
+            if(note.Round!=round){note.Round=round;note.Seen=MathF.Max(note.Seen,again);}
+            if(here)note.Left=clock;
+            else if(clock-note.Left>Back && !note.Trusted && !Around(threat,feet))note.Trusted=true;
+            if(clock>=note.Seen && !note.Blind && !note.Trusted){
+                if(here && (first<0 || threat.In<seen[first].In))first=seen.Count;
+                seen.Add(threat);known.Add(note);
+            }
         }
         // Only the spot under its feet is safe. It waits as long as it can bear, never quite the same time, and then it walks on.
-        foreach(ref readonly var threat in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(threats))if(threat.In<=0 && !threat.Covers(feet) && Around(threat,feet)){
-            if(!held.TryGetValue(threat.Key,out float until))held[threat.Key]=until=clock+Patience*(.85f+.3f*(float)random.NextDouble());
-            if(clock<until){v.Step(dt,default,false,aim:Vector2.UnitY);return;}
+        for(int i=0;i<ground.Length;i++){
+            ref readonly var threat=ref ground[i];
+            if(threat.In>0 || now[i].Here || !Around(threat,feet))continue;
+            var note=now[i].Note;
+            if(float.IsNaN(note.Held))note.Held=clock+Patience*(.85f+.3f*(float)random.NextDouble());
+            if(clock<note.Held){v.Step(dt,default,false,aim:Vector2.UnitY);return;}
             var on=(fight.Target ?? fight.Post)-feet;
             v.Step(dt,on.Length()>1?Vector2.Normalize(on):Vector2.UnitX,false,aim:on);
             return;
         }
         // A reflex: one short dash the usual way, whatever the ground says.
-        if(Reflex>0)foreach(ref readonly var threat in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(threats))if(threat.In<Early && !Around(threat,feet) && !met.Contains(threat.Key) && Near(threat,feet)){
-            met.Add(threat.Key);
+        bool dashes=false;
+        if(Reflex>0)for(int i=0;i<ground.Length;i++){
+            ref readonly var threat=ref ground[i];
+            var note=now[i].Note;
+            if(!(threat.In<Early) || note.Met || !now[i].Here && !Near(threat,feet) || Around(threat,feet))continue;
+            note.Met=true;
             if(random.NextDouble()>=Reflex)continue;
             bool wide=threat.Covers(feet+new Vector2(70,0)) || threat.Covers(feet-new Vector2(70,0));
             int usual=random.NextDouble()<Habit?1:-1;
             leap=wide?new(0,Down*usual):new(Side*usual,0);
             leapt=clock+Leap;
-            // Then it has to look again, and that takes as long as the first look.
-            foreach(var key in read.Keys.ToArray())if(read[key].Seen<leapt+React)read[key]=read[key] with{Seen=leapt+React};
+            dashes=true;
         }
+        // Then it has to look again, and that takes as long as the first look.
+        if(dashes){round++;again=leapt+React;}
         if(clock<leapt){v.Step(dt,leap,false,aim:leap);return;}
-        // The first blow that will fall here.
-        int first=-1;
-        for(int i=0;i<seen.Count;i++)if(seen[i].Threat.Covers(feet) && (first<0 || seen[i].Threat.In<seen[first].Threat.In))first=i;
         bool struck=first>=0;
-        var close=struck?seen[first]:default;
         // It lifts the shield only for what falls soon.
-        if(struck && close.Threat.Shield && close.Guard && v.Gear.Item(Inventory.ShieldSlot)!=""){
-            v.Step(dt,default,false,guard:close.Threat.In<.5f,aim:Vector2.UnitY);
+        if(struck && seen[first].Shield && known[first].Guard && v.Gear.Item(Inventory.ShieldSlot)!=""){
+            v.Step(dt,default,false,guard:seen[first].In<.5f,aim:Vector2.UnitY);
             return;
         }
-        float reach=Math.Max(24,WeaponCombat.For(v.Gear.Item(Inventory.WeaponSlot)).Range-6);
         var target=fight.Target;
         if(target==null)swingAt=clock+Late*(float)random.NextDouble();
         var goal=target ?? battle.Constrain(fight.Post+new Vector2(West,Far));
-        var step=fight.Path(feet,goal);
-        var land=new Seen(seen,battle,feet);
-        v.HoldFloor();
-        var move=Footwork.Way(ref land,feet,step,step!=goal?1:target==null?8:Math.Min(26,reach),struck?close.Side:0,pace:Footwork.Pace(v));
-        v.LetFloor();
         var aim=goal-feet;
-        if(target!=null && aim.Length()<reach && v.Hero.SwingTime<=0 && clock>=swingAt && !struck)v.Step(dt,aim*.001f,false,attack:true,aim:aim);
-        else v.Step(dt,move,false,aim:aim);
+        if(target!=null){
+            string weapon=v.Gear.Item(Inventory.WeaponSlot);
+            if(!ReferenceEquals(weapon,hand))(hand,reach)=(weapon,Math.Max(24,WeaponCombat.For(weapon).Range-6));
+            if(aim.Length()<reach && v.Hero.SwingTime<=0 && clock>=swingAt && !struck){v.Step(dt,aim*.001f,false,attack:true,aim:aim);return;}
+        }
+        var step=fight.Path(feet,goal);
+        var land=new Seen(seen,v,battle,feet);
+        var move=Footwork.Way(ref land,feet,step,step!=goal?1:target==null?8:Math.Min(26,reach),struck?known[first].Side:0,pace:Footwork.Pace(v));
+        land.Leave();
+        v.Step(dt,move,false,aim:aim);
     }
     /// <summary>The ground as this player sees it: only what it has read already.</summary>
-    readonly struct Seen(List<(Threat Threat,bool Guard,float Side)> seen,Encounter battle,Vector2 feet):Footwork.ILand
+    struct Seen(List<Threat> seen,Visit v,Encounter battle,Vector2 feet):Footwork.ILand
     {
-        public bool Danger(Vector2 p)
+        int last;
+        bool held;
+        public bool Danger(Vector2 p)=>Footwork.Danger(seen,p,ref last);
+        public readonly bool Lands(Vector2 p,float time)=>false;
+        public Vector2 Ground(Vector2 p)
         {
-            foreach(ref readonly var one in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(seen))if(one.Threat.Fight.Covers(one.Threat,p))return true;
-            return false;
+            if(!held){held=true;v.HoldFloor();}
+            return battle.Clear(p,feet)?battle.Constrain(p):p+Vector2.One*9;
         }
-        public bool Lands(Vector2 p,float time)=>false;
-        public Vector2 Ground(Vector2 p)=>battle.Clear(p,feet)?battle.Constrain(p):p+Vector2.One*9;
+        internal readonly void Leave(){if(held)v.LetFloor();}
     }
     static bool Around(in Threat threat,Vector2 p)=>threat.Covers(p+new Vector2(12,0)) && threat.Covers(p-new Vector2(12,0)) && threat.Covers(p+new Vector2(0,12)) && threat.Covers(p-new Vector2(0,12));
     /// <summary>The marked ground touches the traveller or lies one step away.</summary>
