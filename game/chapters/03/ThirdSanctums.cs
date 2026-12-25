@@ -70,6 +70,7 @@ internal sealed partial class ThirdHall:ThirdForm
         glint=sea?"73d6cc":sand?"ffce76":"b4e5ff";
         edge=stone[0];
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Dark(int x,int y,int w,int h,float amount)
     {
         var night=Canvas.Ink("0b0d1f");
@@ -90,6 +91,7 @@ internal sealed partial class ThirdHall:ThirdForm
         Frames(doors);
         return sheet;
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Floor()
     {
         int row=sand?18:sea?13:15;
@@ -140,6 +142,7 @@ internal sealed partial class ThirdHall:ThirdForm
             }
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Bricks(int x,int y,int w,int h,int lift)
     {
         for(int b=0;b<h;b+=9)for(int a=-random.Next(12);a<w;){
@@ -152,6 +155,7 @@ internal sealed partial class ThirdHall:ThirdForm
             if(tall>5)Box(x+from+1,y+b+tall-2,to-from-1,1,wall[1]);
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void North()
     {
         Bricks(View.Left,View.Top,View.Width,Top-View.Top-6,0);
@@ -178,6 +182,7 @@ internal sealed partial class ThirdHall:ThirdForm
         Box(x-8,Top-9,17,9,wall[0]);Box(x-7,Top-8,15,6,wall[3]);Box(x-7,Top-8,15,1,wall[5]);
         Dark(x+7,-31,4,Top+20,.32f);
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Niche(int a)
     {
         // Each house keeps its own window: sea glass, a sun disc or arrow slits.
@@ -212,6 +217,7 @@ internal sealed partial class ThirdHall:ThirdForm
         Box(x-8,-17,17,3,edge);Box(x-7,-17,15,1,trim);
         Box(x-5,7,11,3,wall[0]);Box(x-4,7,9,1,trim);
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Side(bool west)
     {
         int x=west?View.Left:Right,w=west?Left-View.Left:View.Right-Right;
@@ -264,6 +270,7 @@ internal sealed partial class ThirdHall:ThirdForm
             for(int s=-1;s<=1;s+=2)for(int j=0;j<3;j++)Line(x,y+3-j*7,x+s*6,y-4-j*7,2,j==0?"f4fdff":trim);
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void South()
     {
         // The near wall is seen from behind, so only its worn top catches light.
@@ -282,6 +289,7 @@ internal sealed partial class ThirdHall:ThirdForm
             }else{Box(a-8,Bottom+13,17,20,wall[1]);Box(a-6,Bottom+15,13,16,wall[2]);Box(a-6,Bottom+15,13,1,trim);Oval(a,Bottom+23,4,5,wall[0]);Oval(a,Bottom+23,2,3,trim);}
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Edges()
     {
         // Silt and weed, blown sand or snow gather where nobody walks.
@@ -333,6 +341,7 @@ internal sealed partial class ThirdHall:ThirdForm
             for(int i=-15;i<16;i+=3)Box(x+i,y-1-random.Next(2),4,3,"d5ecf3");
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Light()
     {
         // Every window lays a slanted, paned patch of light on the floor.

@@ -1,9 +1,11 @@
 using System;
+using System.Runtime.CompilerServices;
 
 // The hall of Old Hollow: Willowbrook, carved in wood by something that has only felt it through its roots.
 internal sealed partial class RiverPaint
 {
     /// <param name="still">The fight is over. The windows go dark, and nothing else changes.</param>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void CarvedVillage(bool still)
     {
         const int earth=0x3d342b,night=0x141a2c;

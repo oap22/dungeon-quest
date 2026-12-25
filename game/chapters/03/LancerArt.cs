@@ -133,6 +133,7 @@ static partial class Bestiary
 public partial class Room
 {
     /// <summary>The north wall of the court is gone. Behind it the sea has no water, only fog.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void AnchorCourt(Brush b)
     {
         const int L=Arena.Left,T=Arena.Top,R=Arena.Right;

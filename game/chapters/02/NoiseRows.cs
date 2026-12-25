@@ -5,44 +5,86 @@ using System.Numerics;
 // The noise of the landscapes, a row at a time. See Noise in BeyondTheRiver.cs.
 internal sealed partial class RiverPaint
 {
-    /// <summary>Smooth noise for a row of pixels: Noise((x+from)*scale,y,size) for every x from 0.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    void NoiseRow(Span<float> into,int from,float scale,float y,float size)
+    int Salt=>seed*69069;
+    /// <summary>Smooth noise for rows of pixels: Noise((x+from)*scale,y,size) for every x from 0, and any y between two heights.</summary>
+    /// <remarks>The lattice only changes every few rows, so its lines are mixed once, and a row is a mix of two of them.</remarks>
+    sealed class Weave
     {
-        y/=size;
-        int b=(int)MathF.Floor(y);
-        float v=y-b;
-        v*=v*(3-2*v);
-        int lanes=Vector<float>.Count,i=0,low=b*668265263+seed*69069,high=(b+1)*668265263+seed*69069;
-        Vector<float> one=Vector<float>.One,two=new(2f),three=new(3f),up=new(1-v),down=new(v);
-        for(;i+lanes<=into.Length;i+=lanes){
-            var x=Vector.ConvertToSingle(Counted+new Vector<int>(i+from))*new Vector<float>(scale)/new Vector<float>(size);
-            var floor=Vector.Floor(x);
-            var a=Vector.ConvertToInt32(floor);
-            var u=x-floor;
-            u*=u*(three-two*u);
-            var left=a*374761393;var right=(a+Vector<int>.One)*374761393;
-            var top=Dots(left+new Vector<int>(low))*(one-u)+Dots(right+new Vector<int>(low))*u;
-            var foot=Dots(left+new Vector<int>(high))*(one-u)+Dots(right+new Vector<int>(high))*u;
-            (top*up+foot*down).CopyTo(into[i..]);
+        readonly float[] lines;
+        readonly float size;
+        readonly int wide,first;
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        internal Weave(RiverPaint land,int wide,int from,float scale,float size,float top,float bottom)
+        {
+            this.size=size;this.wide=wide;
+            first=(int)MathF.Floor(top/size);
+            int count=(int)MathF.Floor(bottom/size)-first+2,lanes=Vector<float>.Count;
+            lines=GC.AllocateUninitializedArray<float>(count*wide);
+            var row=new Vector<int>(land.Salt);
+            Vector<float> one=Vector<float>.One,two=new(2f),three=new(3f);
+            int i=0;
+            for(;i+lanes<=wide;i+=lanes){
+                var x=Vector.ConvertToSingle(Counted+new Vector<int>(i+from))*new Vector<float>(scale)/new Vector<float>(size);
+                var floor=Vector.Floor(x);
+                var a=Vector.ConvertToInt32(floor);
+                var u=x-floor;
+                u*=u*(three-two*u);
+                var left=a*374761393+row;var right=(a+Vector<int>.One)*374761393+row;
+                for(int b=0;b<count;b++){
+                    var down=new Vector<int>(unchecked((b+first)*668265263));
+                    (Dots(left+down)*(one-u)+Dots(right+down)*u).CopyTo(lines,b*wide+i);
+                }
+            }
+            for(;i<wide;i++){
+                float x=(i+from)*scale/size;
+                int a=(int)MathF.Floor(x);
+                float u=x-a;
+                u*=u*(3-2*u);
+                for(int b=0;b<count;b++)lines[b*wide+i]=land.Lattice(a,b+first)*(1-u)+land.Lattice(a+1,b+first)*u;
+            }
         }
-        for(;i<into.Length;i++)into[i]=Smooth((i+from)*scale,size,b,v);
         static Vector<float> Dots(Vector<int> key)
         {
             var h=Vector.AsVectorUInt32(key);
             h=(h^h>>>13)*1274126177;
             return Vector.ConvertToSingle(Vector.AsVectorInt32((h^h>>>16)&new Vector<uint>(1023)))/new Vector<float>(511.5f)-Vector<float>.One;
         }
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        internal void Row(Span<float> into,float y)
+        {
+            y/=size;
+            int b=(int)MathF.Floor(y);
+            float v=y-b;
+            v*=v*(3-2*v);
+            ReadOnlySpan<float> top=lines.AsSpan((b-first)*wide,wide),low=lines.AsSpan((b-first+1)*wide,wide);
+            int i=0,lanes=Vector<float>.Count;
+            Vector<float> up=new(1-v),down=new(v);
+            for(;i+lanes<=into.Length;i+=lanes)(new Vector<float>(top[i..])*up+new Vector<float>(low[i..])*down).CopyTo(into[i..]);
+            for(;i<into.Length;i++)into[i]=top[i]*(1-v)+low[i]*v;
+        }
     }
-    // The end of a row, with the height worked out already.
-    float Smooth(float x,float size,int b,float v)
+    /// <summary>The noise of one column of pixels: Noise(x,y,size) for one x. Most steps down stay in the same square of the lattice.</summary>
+    ref struct Upright(RiverPaint land,float x,float size)
     {
-        x/=size;
-        int a=(int)MathF.Floor(x);
-        float u=x-a;
-        u*=u*(3-2*u);
-        float top=Lattice(a,b)*(1-u)+Lattice(a+1,b)*u,low=Lattice(a,b+1)*(1-u)+Lattice(a+1,b+1)*u;
-        return top*(1-v)+low*v;
+        int known=int.MinValue;
+        float top,low;
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        internal float At(float y)
+        {
+            y/=size;
+            int b=(int)MathF.Floor(y);
+            if(b!=known){
+                known=b;
+                float along=x/size;
+                int a=(int)MathF.Floor(along);
+                float u=along-a;
+                u*=u*(3-2*u);
+                top=land.Lattice(a,b)*(1-u)+land.Lattice(a+1,b)*u;low=land.Lattice(a,b+1)*(1-u)+land.Lattice(a+1,b+1)*u;
+            }
+            float v=y-b;
+            v*=v*(3-2*v);
+            return top*(1-v)+low*v;
+        }
     }
     static readonly Vector<int> Counted=Vector.ConvertToInt32(Waves.Steps);
 }

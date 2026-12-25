@@ -186,6 +186,7 @@ internal sealed class Brush(Canvas sheet)
 {
     internal readonly Canvas Sheet=sheet;
     internal void Box(int x,int y,int w,int h,string hex)=>Sheet.FillRect(x,y,w,h,Canvas.Bits(hex));
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal void Oval(float x,float y,float w,float h,string hex)
     {
         for(int j=(int)-h;j<=h;j++){
@@ -193,6 +194,7 @@ internal sealed class Brush(Canvas sheet)
             Box((int)x-r,(int)y+j,2*r+1,1,hex);
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal void Line(float x,float y,float u,float v,int size,string hex)
     {
         int steps=Math.Max(1,(int)Math.Max(Math.Abs(u-x),Math.Abs(v-y)));
@@ -208,6 +210,7 @@ internal sealed class Brush(Canvas sheet)
         Sheet.BlendRect(clay.Bake(),new(0,0,width,height),new(x-width/2,y-height+8));
     }
     /// <summary>A hole into a sky that does not belong here.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal void Sky(Func<int,int,bool> inside,int left,int top,int right,int foot,int seed,string deep="070612",string haze="2a1f4e")
     {
         var random=new Random(seed);

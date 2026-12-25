@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using V=System.Numerics.Vector2;
+using System.Runtime.CompilerServices;
 
 public partial class UnderPuddle:CountryLayer
 {
@@ -37,7 +38,7 @@ public partial class Room
         var town=Willowbrook();
         var lane=Roadside();
         foreach(string key in new[]{"west","east"})lane.BlendRect(art[key],new(Vector2I.Zero,art[key].GetSize()),Vector2I.Zero);
-        Parallel.For(GlassTop,GlassTop+GlassHeight,y=>{for(int x=View.Left;x<View.Right;x++){
+        Parallel.For(GlassTop,GlassTop+GlassHeight,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=View.Left;x<View.Right;x++){
             float grain=Noise(x,y*3,41)*.6f+Noise(x+90,y*4,13)*.4f;
             float r=.018f+grain*.014f,g=.02f+grain*.016f,b=.038f+grain*.03f;
             // The inn and the bridge hang under the lights. The green hangs under the way in.

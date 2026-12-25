@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 
 /// <summary>Walls, floor and doors that every hall of one site shares.</summary>
 /// <param name="Face">Upper wall: log, brick, block, plank, earth or ice.</param>
@@ -99,6 +100,7 @@ internal sealed partial class RiverPaint
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Floor(HallStone s)
     {
         int c=s.Floor,x0=L-2,w=R-L+4;

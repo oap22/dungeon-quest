@@ -36,6 +36,7 @@ public partial class Room : SatchelScreen
             return;
         }
         if(OS.GetEnvironment("QUEST_BENCH") is {Length:>0} bench){
+            WarmUp.Start();
             try{Bench(bench);}catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
             return;
         }
@@ -59,6 +60,7 @@ public partial class Room : SatchelScreen
             }catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
             return;
         }
+        WarmUp.Start();
         if(OS.GetEnvironment("QUEST_PLAYTEST") is {Length:>0} folder){OpenPlaytest(folder);return;}
         if(OS.GetEnvironment("QUEST_PRACTICE") is {Length:>0} ring){OpenPractice(ring);return;}
         ReadSettings();

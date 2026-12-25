@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using V=System.Numerics.Vector2;
+using System.Runtime.CompilerServices;
 
 // Khepra, Devourer of Kings. It was here before the desert had a name. The crowns in its shell are not a trophy. It forgot to spit them out.
 static partial class Bestiary
@@ -308,6 +309,7 @@ public partial class Room
     }
 
     // A den under a dead city. The wall tells the story of the kings. In each picture the last figure has been scratched out.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void KingsDen(Brush b)
     {
         const int L=Arena.Left,R=Arena.Right,Foot=80;

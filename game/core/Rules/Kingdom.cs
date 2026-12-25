@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 public sealed partial class Visit
 {
@@ -16,9 +17,11 @@ public sealed partial class Visit
             return Road(p);
         }
         /// <summary>An arm of the crossing that leads nowhere is left to the forest.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         internal bool Overgrown(Vector2 p)=>Blind!="" && (p.Y<183 && Blind.Contains('N') || p.Y>340 && Blind.Contains('S') ||
             p.X<280 && Blind.Contains('W') || p.X>540 && Blind.Contains('E'));
         /// <summary>The shape of the roads, without the things that stand on them.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         internal bool Road(Vector2 p)
         {
             if(p.X<8 || p.Y<8 || p.X>Width-8 || p.Y>Height-8)return false;

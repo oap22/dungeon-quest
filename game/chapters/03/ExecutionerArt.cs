@@ -117,6 +117,7 @@ static partial class Bestiary
 public partial class Room
 {
     /// <summary>The wall where names are cut out for a king who wants to keep them.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void WallOfNames(Brush b)
     {
         const int L=Arena.Left,T=Arena.Top,R=Arena.Right;

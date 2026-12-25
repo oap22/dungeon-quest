@@ -23,6 +23,7 @@ internal sealed partial class RiverPaint
     void Stand(int y,Action draw)=>standing.Add((y,draw));
     float Edge(int x,int y)=>edge[Math.Clamp(y,0,height-1)*width+Math.Clamp(x,0,width-1)];
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     float Lattice(int x,int y)
     {
         uint h=(uint)(x*374761393+y*668265263+seed*69069);
@@ -63,13 +64,16 @@ internal sealed partial class RiverPaint
             float[] from=edge,to=gap;
             const int r=8;
             if(pass%2==0)Parallel.For(0,height,[MethodImpl(MethodImplOptions.AggressiveOptimization)](line)=>{
-                int start=line*width,count=width;
+                // Room beside the row, so that its ends need no test.
+                Span<float> row=stackalloc float[width+2*r+1];
+                from.AsSpan(line*width,width).CopyTo(row[r..]);
+                row[..r].Fill(row[r]);row[(r+width)..].Fill(row[r+width-1]);
                 float sum=0;
-                float At(int i)=>from[start+Math.Clamp(i,0,count-1)];
-                for(int i=-r;i<=r;i++)sum+=At(i);
-                for(int i=0;i<count;i++){
-                    to[start+i]=sum/(2*r+1);
-                    sum+=At(i+r+1)-At(i-r);
+                for(int i=0;i<=2*r;i++)sum+=row[i];
+                var into=to.AsSpan(line*width,width);
+                for(int i=0;i<into.Length;i++){
+                    into[i]=sum/(2*r+1);
+                    sum+=row[i+2*r+1]-row[i];
                 }
             });
             else{
@@ -106,12 +110,14 @@ internal sealed partial class RiverPaint
         for(int y=0;y<height;y++){
             if(y>0)Relax(gap,y*width,(y-1)*width);
             var row=gap.AsSpan(y*width,width);
-            for(int x=1;x<width;x++)if(row[x-1]+1<row[x])row[x]=row[x-1]+1;
+            float last=row[0];
+            for(int x=1;x<row.Length;x++){last++;if(last<row[x])row[x]=last;else last=row[x];}
         }
         for(int y=height-1;y>=0;y--){
             if(y<height-1)Relax(gap,y*width,(y+1)*width);
             var row=gap.AsSpan(y*width,width);
-            for(int x=width-2;x>=0;x--)if(row[x+1]+1<row[x])row[x]=row[x+1]+1;
+            float last=row[^1];
+            for(int x=row.Length-2;x>=0;x--){last++;if(last<row[x])row[x]=last;else last=row[x];}
         }
         return gap;
     }
@@ -137,10 +143,30 @@ internal sealed partial class RiverPaint
         }
     }
 
-    bool[] Mask(Func<int,int,bool> inside)
+    /// <summary>Where the cliffs stand: off the road, down to a row, and not on a plot.</summary>
+    bool[] Mesa(string area,bool[] stones,int last)
     {
         var mask=new bool[pixels.Length];
-        Parallel.For(0,height,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=0;x<width;x++)mask[y*width+x]=inside(x,y);});
+        var kept=plots.TryGetValue(area,out var list)?list:Array.Empty<(int X,int Y,int W,int H)>();
+        var front=new float[width];
+        new Weave(this,width,0,1,19,3,3).Row(front,3);
+        var waves=new Weave(this,width,0,1,15,0,height);
+        Parallel.For(0,Math.Min(height,last+1),[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
+            Span<float> wave=stackalloc float[width];
+            waves.Row(wave,y);
+            var far=edge.AsSpan(y*width,width);var stone=stones.AsSpan(y*width,width);var row=mask.AsSpan(y*width,width);
+            for(int x=0;x<row.Length;x++)row[x]=stone[x] && far[x]<=-1.9f && far[x]<-7+5*wave[x];
+            if(y<=118)return;
+            // Noise moves the border of a plot by 7 pixels at most.
+            foreach(var r in kept)if(y>r.Y-3 && y<r.Y+r.H+3)
+                for(int x=Math.Max(0,r.X-3);x<Math.Min(width,r.X+r.W+3);x++){
+                    if(!row[x] || y<=126+7*front[x])continue;
+                    int a=x+(int)(7*wave[x]);
+                    if(a<=r.X+4 || a>=r.X+r.W-4)continue;
+                    int b=y+(int)(6*Noise(y,x,13));
+                    if(b>r.Y+4 && b<r.Y+r.H-4)row[x]=false;
+                }
+        });
         return mask;
     }
 
@@ -157,11 +183,14 @@ internal sealed partial class RiverPaint
         int earth=mixed?0x7f6a52:rock?0x6b5d60:area=="deepwood"?0x5d5344:0x6c5d4a;
         var stones=new bool[pixels.Length];
         if(rock)Array.Fill(stones,true);
-        else if(mixed)Parallel.For(0,height,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
-            Span<float> wave=stackalloc float[width];
-            NoiseRow(wave,0,1,y,46);
-            for(int x=0;x<width;x++)stones[y*width+x]=x>478+34*wave[x];
-        });
+        else if(mixed){
+            var border=new Weave(this,width,0,1,46,0,height);
+            var wave=new float[width];
+            for(int y=0;y<height;y++){
+                border.Row(wave,y);
+                for(int x=0;x<width;x++)stones[y*width+x]=x>478+34*wave[x];
+            }
+        }
         bool Stony(int x,int y)=>stones[Math.Clamp(y,0,height-1)*width+Math.Clamp(x,0,width-1)];
         Ground(grass,scree,earth,paved,stones);
         if(paved)Paving(rock?0x6e626a:area=="grove"?0x6a7064:0x6d6a62,town?3:9);
@@ -172,14 +201,7 @@ internal sealed partial class RiverPaint
         }
         if(area=="crossroads")River();
         if(area=="pass")Chasm();
-        // Noise stays between -1 and 1, so most of the ground is decided without it.
-        bool plotted=plots.ContainsKey(area);
-        if(rock || mixed)Cliffs(Mask((x,y)=>{
-            int k=y*width+x;
-            if(!stones[k] || edge[k]>-1.9f || area=="pass" && y>270 || mixed && y>418)return false;
-            float wave=Noise(x,y,15);
-            return edge[k]<-7+5*wave && !(plotted && y>118 && y>126+7*Noise(x,3,19) && Kept(area,x+(int)(7*wave),y+(int)(6*Noise(y,x,13)),-4));
-        }),area);
+        if(rock || mixed)Cliffs(Mesa(area,stones,area=="pass"?270:mixed?418:height),area);
         if(area is "pass" or "ironhaven")Snow(area);
         Verge(area,Stony);
         if(!rock)Woods(area,Stony);
@@ -211,9 +233,10 @@ internal sealed partial class RiverPaint
         int dark=Shade(earth,-34),dim=Shade(earth,-15);
         var worns=new int[3];var trodden=new int[3];
         for(int i=0;i<3;i++){worns[i]=Shade(earth,i*8-8);trodden[i]=Shade(worns[i],6);}
+        Weave thread=new(this,width,0,1,7,0,height),broad=new(this,width,0,.7f,27,0,height),bend=new(this,width,0,1,31,0,height),wear=new(this,width,0,.5f,19,0,height);
         Parallel.For(0,height,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
             Span<float> fines=stackalloc float[width],broads=stackalloc float[width],bends=stackalloc float[width],wears=stackalloc float[width];
-            NoiseRow(fines,0,1,y,7);NoiseRow(broads,0,.7f,y,27);NoiseRow(bends,0,1,y,31);NoiseRow(wears,0,.5f,y,19);
+            thread.Row(fines,y);broad.Row(broads,y);bend.Row(bends,y);wear.Row(wears,y);
             for(int x=0;x<width;x++){
                 int k=y*width+x,c;
                 float d=edge[k],fine=fines[x],t=d-(paved?2:9)-(paved?8:11)*bends[x]-3*fine;
@@ -242,6 +265,7 @@ internal sealed partial class RiverPaint
             else if(!road && i%3==0){Rect(x,y,4,2,Shade(scree,-32));Rect(x,y-1,3,2,Shade(scree,14));Rect(x,y-1,2,1,Shade(scree,40));}
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Tuft(int x,int y,int h,int c)
     {
         for(int i=-2;i<=2;i++){
@@ -274,6 +298,7 @@ internal sealed partial class RiverPaint
         }
     }
     // Cart wheels wore two grooves along each road.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Ruts(int earth,int grass,Func<int,int,bool> stony)
     {
         void Groove(int x,int y,bool across){
@@ -305,14 +330,33 @@ internal sealed partial class RiverPaint
             if(Edge(x,y)>20){Rect(x,y,3,2,Shade(earth,-18));Rect(x+4,y+3,3,2,Shade(earth,-18));}
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Shade()
     {
-        Parallel.For(0,height,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=width-1;x>=0;x--){
-            if(solid[y*width+x])continue;
-            int near=0;
-            for(int k=1;k<=4;k++){int a=x-k*3,b=y-k*2;if(a>=0 && b>=0 && solid[b*width+a]){near=k;break;}}
-            if(near>0)Dim(x,y,near<4?.42:.22);
-        }});
+        Parallel.For(0,height,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
+            // How far the nearest solid place to the upper left is, in steps of 3 by 2.
+            Span<byte> near=stackalloc byte[width];
+            near.Clear();
+            for(int k=4;k>=1;k--){
+                int b=y-k*2,x=k*3,lanes=System.Numerics.Vector<byte>.Count;
+                if(b<0)continue;
+                var from=System.Runtime.InteropServices.MemoryMarshal.AsBytes(solid.AsSpan(b*width,width-x));
+                var to=near[x..];
+                var mark=new System.Numerics.Vector<byte>((byte)k);
+                int i=0;
+                for(;i+lanes<=from.Length;i+=lanes)
+                    System.Numerics.Vector.ConditionalSelect(System.Numerics.Vector.Equals(new System.Numerics.Vector<byte>(from[i..]),System.Numerics.Vector<byte>.Zero),new System.Numerics.Vector<byte>(to[i..]),mark).CopyTo(to[i..]);
+                for(;i<from.Length;i++)if(from[i]!=0)to[i]=(byte)k;
+            }
+            for(int x=0;x<near.Length;x++){
+                if(near[x]==0){
+                    int next=near[x..].IndexOfAnyExcept((byte)0);
+                    if(next<0)break;
+                    x+=next;
+                }
+                if(!solid[y*width+x])Dim(x,y,near[x]<4?.42:.22);
+            }
+        });
     }
 
     // Parts of the map that belong to a building or landmark.
@@ -328,9 +372,13 @@ internal sealed partial class RiverPaint
         ["thorncourt"]=new[]{(362,440,96,80)},
         ["crucible"]=new[]{(560,120,130,96)}
     };
-    static bool Kept(string area,int x,int y,int pad=0)=>plots.TryGetValue(area,out var list) &&
-        Array.Exists(list,r=>x>r.X-pad && x<r.X+r.W+pad && y>r.Y-pad && y<r.Y+r.H+pad);
+    static bool Kept(string area,int x,int y,int pad=0)
+    {
+        if(plots.TryGetValue(area,out var list))foreach(var r in list)if(x>r.X-pad && x<r.X+r.W+pad && y>r.Y-pad && y<r.Y+r.H+pad)return true;
+        return false;
+    }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Woods(string area,Func<int,int,bool> stony)
     {
         bool deep=area=="deepwood";
@@ -384,6 +432,7 @@ internal sealed partial class RiverPaint
             else Stand(y,()=>Bush(x,y,size));
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Puddle(int x,int y,int w,int h)
     {
         for(int j=-h;j<=h;j++)for(int i=-w;i<=w;i++){

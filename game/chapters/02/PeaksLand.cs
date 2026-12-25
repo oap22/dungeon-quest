@@ -7,11 +7,14 @@ using V=System.Numerics.Vector2;
 // The Mountain Pass, Ironhaven and the Old Mines: snow that does not touch the rock, and a hill that turns into something else.
 internal sealed partial class RiverPaint
 {
-    /// <summary>The colour of the cliffs. Close to the mine gate the stone goes red.</summary>
-    int Cliff(string area,int x,int y,int c)
+    /// <summary>The colour of the cliffs near the mines. Close to the gate the stone goes red.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    int Cliff(int x,int y,int c)
     {
-        if(area!="mines")return c;
-        double near=1-Math.Sqrt(Math.Pow((x-410)/300.0,2)+Math.Pow((y-30)/250.0,2))+.2*Noise(x,y,31);
+        double across=(x-410)/300.0,down=(y-30)/250.0,near=1-Math.Sqrt(across*across+down*down);
+        // The noise adds .2 at most.
+        if(near<-.13)return c;
+        near+=.2*Noise(x,y,31);
         if(near<=.08)return c;
         return near>.52?0x7a3540:near>.38?0x70404a:near>.22?0x6e4a55:0x6d5561;
     }
@@ -19,9 +22,10 @@ internal sealed partial class RiverPaint
     void Snow(string area)
     {
         float much=area=="pass"?.05f:.42f;
+        Weave broad=new(this,width,0,.8f,34,-2.6f,height*1.3f),fine=new(this,width,0,1,11,-2,height);
         Parallel.For(0,height,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
             Span<float> wide=stackalloc float[width],small=stackalloc float[width],wideUp=stackalloc float[width],smallUp=stackalloc float[width];
-            NoiseRow(wide,0,.8f,y*1.3f,34);NoiseRow(small,0,1,y,11);NoiseRow(wideUp,0,.8f,(y-2)*1.3f,34);NoiseRow(smallUp,0,1,y-2,11);
+            broad.Row(wide,y*1.3f);fine.Row(small,y);broad.Row(wideUp,(y-2)*1.3f);fine.Row(smallUp,y-2);
             for(int x=0;x<width;x++){
             int k=y*width+x;
             float d=edge[k];

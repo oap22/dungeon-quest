@@ -3,6 +3,7 @@ using System;
 using System.IO;
 using System.Linq;
 using V=System.Numerics.Vector2;
+using System.Runtime.CompilerServices;
 
 // Mudbell. It has sat in the mud below the mill for so long that the village set its clocks by it.
 static partial class Bestiary
@@ -112,6 +113,7 @@ public partial class Room
 {
     Canvas mudFloor;
     /// <summary>Wet mud over the old stone, with the marks of the last two hundred years.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void MudPool(Brush b)
     {
         string[] mud={"0e0c10","1a1618","2a2220","3e322a","564636","75624a"};

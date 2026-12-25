@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using V=System.Numerics.Vector2;
+using System.Runtime.CompilerServices;
 
 // Astraea, the Crystal Weaver. She holds the stars up. Somebody has to.
 static partial class Bestiary
@@ -263,6 +264,7 @@ public partial class Room
     });
 
     // A plate of old ice over nothing. Above it are five holes, and behind each hole there is a sky.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void StarLoft(Brush b)
     {
         const int L=Arena.Left,R=Arena.Right,Edge=78;

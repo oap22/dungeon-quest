@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using V=System.Numerics.Vector2;
+using System.Runtime.CompilerServices;
 
 // His Majesty, the Rat King. All that he wears was taken from the village.
 static partial class Bestiary
@@ -339,6 +340,7 @@ public partial class Room
     }
 
     // The hall is dug, not built. Everything in it had an owner.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void ThroneRoom(Brush b)
     {
         const int T=Arena.Top;
