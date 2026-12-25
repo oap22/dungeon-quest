@@ -5,6 +5,7 @@
 #   WORKDIR  a folder outside the repo for the practice fights (100 MB for each seed), the runs and the finished models
 #   DESIGN   names from Plans in checks/NetSchool.cs. Default: all of them
 # QUEST_SKILL is how good the opponents are, a range in percent such as 0-100. Default: the ordinary ones.
+# QUEST_MOVING=1 leaves out the opponents who stand still for long. The measurements keep them, and count them apart.
 # QUEST_ROUNDS is how many rounds of its own fights a net gets after the random ones, and QUEST_PEOPLE how many opponents each round has. Default: 2 and 1000.
 # Each run writes loss.csv (every step) and hits.csv (after every level, against ordinary and skilled opponents).
 # QUEST_SEEDS is the list of seeds. Default: "0 1 2 3 4". Finished runs are skipped, so the command can be started again.

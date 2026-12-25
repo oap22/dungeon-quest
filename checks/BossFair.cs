@@ -32,8 +32,15 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
         if(victories.Length>0){v.Progress.Victories=victories;v.EnterHall();}
         // Other weapons are found in other places, so they go straight into the hand.
         if(!rusty && weapon!="sword"){v.Gear.Slots[20]=weapon;if(Inventory.TwoHanded(weapon))v.Gear.Slots[21]=null;}
-        v.Hero.ChangeHealth(9);
+        Fill(v);
         return v;
+    }
+    /// <summary>Full hearts, and as many as the victories give. The victories above came without their fights, so nobody handed out the life blessings,
+    /// and the blows already cost what they cost at that point of the story.</summary>
+    internal static void Fill(Visit v)
+    {
+        v.Hero.MaxHearts=v.EarnedHearts;
+        v.Hero.ChangeHealth(v.Hero.MaxHearts);
     }
     /// <summary>The start of a playtest: the real sword and shield, and one potion.</summary>
     internal static void WriteStart(JsonNode save,string file)

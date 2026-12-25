@@ -233,7 +233,7 @@ public partial class Room
         float low=0,slow=0;
         for(int i=0;i<samples.Length;i++){
             float white=(float)random.NextDouble()*2-1,t=i/(float)SoundRate;
-            low+=(white-low)*.7f;slow+=(low-slow)*.22f;
+            low+=(white-low)*.32f;slow+=(low-slow)*.1f;
             float brush=.45f+.55f*MathF.Pow(MathF.Abs(MathF.Sin(t*MathF.PI*2.6f)),3);
             samples[i]=(low-slow)*brush*.3f;
         }

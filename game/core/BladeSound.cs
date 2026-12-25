@@ -15,13 +15,13 @@ public partial class Room
         string weapon=visit.Gear.Item(Inventory.WeaponSlot);
         float age=hero.Fight?.AnswerAge ?? 9;
         // One clear note. The bigger the blow, the lower the note.
-        if(age<heardAnswer && age<.2f)BladeVoice(ref answerNote,1.5f,s=>Tone(s,0,880,.42f,3.2f),-4,1.5f-.25f*Math.Clamp(hero.Fight.Answer,2,4));
+        if(age<heardAnswer && age<.2f)BladeVoice(ref answerNote,1.5f,s=>Tone(s,0,880,.42f,4.5f),-9,1.5f-.25f*Math.Clamp(hero.Fight.Answer,2,4));
         heardAnswer=age;
         bool thrust=hero.Thrusts(weapon);
         if(thrust && !heardThrust)BladeVoice(ref longThrust,.62f,Rush,-5);
         heardThrust=thrust;
         bool prick=hero.Fight!=null && Array.Exists(hero.Fight.Foes,f=>f.Pricked>Encounter.PrickSeconds*.6f);
-        if(prick && !heardPrick)BladeVoice(ref cleanPoint,.8f,s=>{Tone(s,0,2350,.26f,9);Tone(s,.05f,3130,.12f,7);},-5);
+        if(prick && !heardPrick)BladeVoice(ref cleanPoint,.8f,s=>{Tone(s,0,1175,.2f,10);Tone(s,.05f,1568,.08f,9);},-5);
         heardPrick=prick;
         if(hero.Dawn>heardDawn+.3f)BladeVoice(ref dawnChord,1.7f,s=>{Tone(s,0,523,.17f,2.4f);Tone(s,.05f,659,.15f,2.2f);Tone(s,.1f,784,.14f,2);},-5);
         heardDawn=hero.Dawn;
@@ -54,7 +54,7 @@ public partial class Room
         var random=new Random(4);
         float low=0,slow=0;
         for(int i=0;i<samples.Length;i++){
-            float t=i/(float)samples.Length,open=.08f+.5f*t;
+            float t=i/(float)samples.Length,open=.06f+.24f*t;
             low+=((float)random.NextDouble()*2-1-low)*open;slow+=(low-slow)*.06f;
             samples[i]=(low-slow)*.7f*MathF.Sin(MathF.PI*MathF.Pow(t,.55f))*(1-t*.3f);
         }
