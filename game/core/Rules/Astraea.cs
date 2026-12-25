@@ -105,7 +105,9 @@ internal sealed class Astraea(Visit visit):Bout(visit,"crystalabyss")
     {
         foreach(var web in Webs)web.Age+=dt;
         Webs.RemoveAll(w=>w.Age>Web.Seconds);
-        if(Webs.Any(w=>w.Age>.5f && Vector2.Distance(w.At,hero.Feet)<Web.Size))hero.PullTo(step,Vector2.Distance(step,hero.Feet)*.42f);
+        bool stuck=false;
+        foreach(var w in Webs)stuck|=w.Age>.5f && Vector2.Distance(w.At,hero.Feet)<Web.Size;
+        if(stuck)hero.PullTo(step,Vector2.Distance(step,hero.Feet)*.42f);
         step=hero.Feet;
     }
     static readonly string[] Kinds={"pluck","drop","web"};

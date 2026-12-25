@@ -126,7 +126,12 @@ internal sealed class Sanctuary:IBossFight
         }
         return p;
     }
-    bool HandPasses(Vector2 p)=>Encounter.Inside(p)==p && !Enumerable.Range(0,4).Any(i=>!Fallen[i] && Vector2.Distance(p,Pillars[i])<22);
+    bool HandPasses(Vector2 p)
+    {
+        if(Encounter.Inside(p)!=p)return false;
+        for(int i=0;i<4;i++)if(!Fallen[i] && Vector2.Distance(p,Pillars[i])<22)return false;
+        return true;
+    }
 
     /// <summary>His small net. It chooses only while the door is open, among moves that are all fair. It knows one thing about the traveller: the side they step to.
     /// Turn: a plain reach, a false one, a sweep or a pillar. Cover: the second line of a false reach goes to the feet, or a step to the usual side.

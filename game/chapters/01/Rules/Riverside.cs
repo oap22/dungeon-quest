@@ -61,7 +61,8 @@ public sealed partial class Visit
 
     void SetBank()
     {
-        int near=SafeWalk?-1:Array.FindIndex(banks,y=>Math.Abs(y-Feet.Y)<158);
+        int near=-1;
+        if(!SafeWalk)for(int i=0;i<banks.Length && near<0;i++)if(Math.Abs(banks[i]-Feet.Y)<158)near=i;
         if(near==riverBank)return;
         // A band follows for a while. It gives up when the traveller is far enough away.
         if(!SafeWalk && riverBank>=0 && !Hero.Fight.Cleared &&

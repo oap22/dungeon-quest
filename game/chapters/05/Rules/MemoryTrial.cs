@@ -472,7 +472,7 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
         place=Mind.Choose(HeadPlace);
         var feet=Eye;
         var to=place.Pick switch{1=>(feet+At)/2,2=>feet+(World.Hero.Moving?Vector2.Normalize(Direction(World.Hero.Walks))*46:Vector2.Zero),_=>feet};
-        var taken=new List<Vector2>();
+        var taken=new List<Vector2>(count);
         for(int tries=0;tries<60 && taken.Count<count;tries++){
             float a=Roll()*MathF.Tau,far=taken.Count==0?0:34+Roll()*(20+tries*2);
             var p=to+new Vector2(MathF.Cos(a),MathF.Sin(a)*Flat)*far;

@@ -108,6 +108,9 @@ public sealed partial class Visit
     void GatherSpoils()
     {
         if(Hero.Hearts<=0 || Progress.Spoils.Count==0)return;
+        bool any=false;
+        foreach(var (_,drop) in Progress.Spoils)any|=drop.Hall==Progress.Area && !(Vector2.Distance(Feet,new(drop.X,drop.Y))>27);
+        if(!any)return;
         foreach(var (foe,drop) in Progress.Spoils.ToArray()){
             if(drop.Hall!=Progress.Area || Vector2.Distance(Feet,new(drop.X,drop.Y))>27)continue;
             if(drop.Gold){Progress.Purse.Add(foe);GainGold(1);}

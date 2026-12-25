@@ -186,7 +186,11 @@ internal sealed class Horde
         Pack.Add(one);
         Battle.Foes=Pack.Select(f=>f.Body).ToArray();
     }
-    internal Fiend Of(Foe foe)=>Pack.Find(f=>f.Body==foe);
+    internal Fiend Of(Foe foe)
+    {
+        foreach(var f in Pack)if(f.Body==foe)return f;
+        return null;
+    }
     internal bool Reachable(Foe foe)=>Of(foe)?.Bare==true;
     /// <summary>A lunge reaches one that a blade cannot.</summary>
     internal bool Lunged(Foe foe)=>Of(foe)?.Bare==false;
@@ -194,8 +198,19 @@ internal sealed class Horde
     internal bool Floats(Foe foe)=>Of(foe)?.Floats==true;
     internal string KindOf(Foe foe)=>Of(foe)?.Kind ?? "";
     internal Vector2 Eyes=>Battle.Seen(World.Hero.Feet);
-    internal bool Threatens(Vector2 spot)=>Pack.Exists(f=>f.Body.Life>0 && f.Threatens(spot)) || Traces.Exists(t=>t.Age<t.Seconds && t.Holds(spot,7));
-    bool Taken(Fiend but)=>!but.Alone && Pack.Count(f=>f!=but && !f.Alone && f.Body.Life>0 && f.Body.Attack>f.Blow.After)>=together;
+    internal bool Threatens(Vector2 spot)
+    {
+        foreach(var f in Pack)if(f.Body.Life>0 && f.Threatens(spot))return true;
+        foreach(var t in Traces)if(t.Age<t.Seconds && t.Holds(spot,7))return true;
+        return false;
+    }
+    bool Taken(Fiend but)
+    {
+        if(but.Alone)return false;
+        int busy=0;
+        foreach(var f in Pack)if(f!=but && !f.Alone && f.Body.Life>0 && f.Body.Attack>f.Blow.After)busy++;
+        return busy>=together;
+    }
     /// <summary>Whether something solid is within a step of this spot.</summary>
     internal bool Walled(Vector2 p)
     {
@@ -259,7 +274,7 @@ internal sealed class Horde
             if(trace.Harmful && trace.Holds(hero.Feet) && Battle.Impact<=0)
                 Battle.ResolveHit(hero,gear,Encounter.Unit(trace.At-hero.Feet),Encounter.AttackKind.Melee,.5f);
         }
-        Traces.RemoveAll(t=>t.Age>t.Seconds+.4f);
+        if(Traces.Count>0)Traces.RemoveAll(t=>t.Age>t.Seconds+.4f);
         Spread();
     }
     int begins;

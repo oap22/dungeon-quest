@@ -23,7 +23,13 @@ public sealed partial class Visit
         new("key","mossroad",new(684,212),"A real key, on a nail beside the wooden door. It doesn't fit. There is no keyhole."),
         new("shoe","deepwood",new(566,218),"A real shoe, a small one. The wooden doors have all been set down facing it.")};
     internal bool Carries(string thing)=>Progress.Real.Contains(thing);
-    RealThing ThingHere=>Array.Find(RealThings,t=>t.Area==Progress.Area && !Carries(t.Name) && Vector2.Distance(Feet,t.At)<26);
+    RealThing ThingHere
+    {
+        get{
+            foreach(var t in RealThings)if(t.Area==Progress.Area && !Carries(t.Name) && Vector2.Distance(Feet,t.At)<26)return t;
+            return null;
+        }
+    }
 
     internal static readonly Vector2 DoorTree=new(708,214),SignOne=new(770,212),SignTwo=new(236,322),ChairSpot=new(646,322),GapSpot=new(724,214),
         GuestSpot=new(782,286);

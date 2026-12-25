@@ -144,7 +144,9 @@ public sealed partial class Visit
     internal Vector2 Steer(Vector2 from,Vector2 goal)
     {
         if(Chamber is {} hall && Facts(hall).Fittings!=null)return Maze().Way(from,goal) ?? Encounter.Unit(goal-from);
-        foreach(var solid in Solids()){
+        standingNow.Clear();
+        Stand(standingNow,false);
+        foreach(var solid in standingNow){
             if(solid.Misses(from,goal,1))continue;
             Vector2 a=solid.Scale(from,Berth),b=solid.Scale(goal,Berth);
             float far=a.Length(),angle=MathF.Atan2(a.Y,a.X);
