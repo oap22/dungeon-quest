@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 
 // Flat pixel brushes for the baked castle. Light falls from the upper left.
 internal partial class Stonework
@@ -45,7 +46,9 @@ internal partial class Stonework
     static int Patch(int x,int y,int size,int step)=>((int)(Cloud(x,y,size)*4.99)-2)*step;
 
     void Rect(int x,int y,int w,int h,int color)=>c.FillRect(new(x,y,w,h),Hue(color));
-    void Clear(int x,int y,int w,int h)=>c.FillRect(new(x,y,w,h),new Color(0,0,0,0));
+    /// <summary>Doorways: the only places where a hall is not solid.</summary>
+    readonly List<Rect2I> cleared=new();
+    void Clear(int x,int y,int w,int h){cleared.Add(new(x,y,w,h));c.FillRect(new(x,y,w,h),new Color(0,0,0,0));}
     void Tint(int x,int y,int w,int h,int color,double amount)
     {
         var hue=Hue(color);
@@ -95,6 +98,7 @@ internal partial class Stonework
             int span=polished?course*2:course+8+R(course+8),a=Math.Max(i,x),n=Math.Min(i+span,x+w)-a;
             int b=Math.Min(course,y+h-j),face=Tone(color,Patch(i+span/2,j,58,5)+(polished?((i/span+row)&1)*7-3:R(3)*3-3));
             if(n>2){
+                laid.Add((a,j,n-1,b-1));
                 Rect(a,j,n-1,b-1,face);
                 Rect(a,j,n-1,1,Tone(face,8));Rect(a,j+1,1,b-2,Tone(face,5));
                 Rect(a+1,j+b-2,n-2,1,Tone(face,-7));

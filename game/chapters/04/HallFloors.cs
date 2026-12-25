@@ -1,4 +1,5 @@
 using System;
+using Godot;
 
 // What lies flat in the halls of the cathedral and the castle. All of it can be walked on,
 // so nothing here has a side that faces the traveller, and nothing here is gold.
@@ -156,7 +157,9 @@ internal partial class Stonework
         int[] size={76,73,58,55,34,31};
         for(int k=0;k<6;k++)for(int j=-size[k]*62/76;j<=size[k]*62/76;j++){
             int ry=size[k]*62/76,r=(int)(size[k]*Math.Sqrt(1-j*j/(double)(ry*ry)));
-            for(int i=-r;i<=r;i+=6)Rect(x+i,y+j,Math.Min(6,r-i+1),1,Tone(ground,tones[k]+Patch(x+i,y+j,60,3)));
+            // The next ring covers the middle.
+            int next=k<5?size[k+1]:0,high=next*62/76,hidden=Math.Abs(j)<high?(int)(next*Math.Sqrt(1-j*j/(double)(high*high))):0;
+            for(int i=-r;i<=r;i+=6)if(i<-hidden || i+5>hidden)Rect(x+i,y+j,Math.Min(6,r-i+1),1,Tone(ground,tones[k]+Patch(x+i,y+j,60,3)));
         }
         // The slabs of each ring run out from the middle.
         for(int i=0;i<24;i++){
@@ -321,6 +324,8 @@ internal partial class Stonework
     void Woven(int x,int y,int right,int bottom,int hue)
     {
         Rect(x-1,y-1,right-x+3,bottom-y+3,Tone(hue,-62));
+        // Only a few threads of colour, so each is mixed once.
+        var threads=new Color?[128];
         for(int j=y;j<bottom;j++)for(int i=x;i<right;i++){
             int e=Math.Min(Math.Min(i-x,right-1-i),Math.Min(j-y,bottom-1-j)),tone;
             if(e<2)tone=-44;else if(e<4)tone=30;else if(e<7)tone=-30;else if(e<8)tone=16;
@@ -329,7 +334,8 @@ internal partial class Stonework
                 tone=leaf is 16 or 17?20:leaf is >7 and <10?13:leaf<3?26:leaf<8?-9:0;
                 tone+=Cloud(i,j,90)>.6?7:0;
             }
-            Rect(i,j,1,1,Tone(hue,tone-(j%3==0?4:0)));
+            tone-=j%3==0?4:0;
+            c.SetPixel(i,j,threads[tone+64]??=Hue(Tone(hue,tone)));
         }
         for(int j=y;j<bottom;j+=2){Rect(x-4,j,4,1,Tone(hue,34));Rect(right,j,4,1,Tone(hue,10));}
     }

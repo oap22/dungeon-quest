@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 // How each hall of the cathedral, the crypts and the armory was used. All of it is worn into the floor:
 // a few tones of the same stone, no edge that could be a step, and nothing brighter than a slab.
@@ -82,50 +83,67 @@ internal partial class Stonework
                 break;
         }
     }
-    /// <summary>A path that feet have made paler, around a line of points.</summary>
+    /// <summary>The slabs of the floor, as they were laid.</summary>
+    readonly List<(int X,int Y,int W,int H)> laid=new();
+    /// <summary>A path along a line of points. A slab is worn as a whole, so the path ends at the joints.</summary>
     void Track(int half,double amount,params int[] p)
     {
-        // The ragged edge moves a border by less than half of its width, so only a box around each stretch is measured.
-        const int wide=Rt-L,high=B-T;
-        float reach=half*1.46f,limit=reach*reach;
-        var near=new float[wide*high];
-        Array.Fill(near,float.MaxValue);
-        int first=B,last=T;
         for(int i=0;i+3<p.Length;i+=2){
-            float u=p[i+2]-p[i],v=p[i+3]-p[i+1],size=u*u+v*v;
-            int x0=Math.Max(L+10,(int)(Math.Min(p[i],p[i+2])-reach)-1),x1=Math.Min(Rt-4,(int)(Math.Max(p[i],p[i+2])+reach)+1);
-            int y0=Math.Max(T+3,(int)(Math.Min(p[i+1],p[i+3])-reach)-1),y1=Math.Min(B-4,(int)(Math.Max(p[i+1],p[i+3])+reach)+1);
-            first=Math.Min(first,y0);last=Math.Max(last,y1);
-            for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){
-                float t=Math.Clamp(((x-p[i])*u+(y-p[i+1])*v)/size,0,1),a=x-p[i]-u*t,b=(y-p[i+1]-v*t)*1.35f,d=a*a+b*b;
-                int at=(y-T)*wide+x-L;
-                if(d<near[at])near[at]=d;
-            }
+            int px=p[i],py=p[i+1];
+            float u=p[i+2]-px,v=p[i+3]-py,size=u*u+v*v;
+            Rub(Math.Min(px,p[i+2])-half,Math.Min(py,p[i+3])-half,Math.Max(px,p[i+2])+half,Math.Max(py,p[i+3])+half,amount,(x,y)=>{
+                float t=Math.Clamp(((x-px)*u+(y-py)*v)/size,0,1),a=x-px-u*t,b=(y-py-v*t)*1.35f;
+                return a*a+b*b<half*half;
+            });
         }
-        var plain=Hue(ground);var pale=Hue(0xd8c8b4);
-        for(int y=first;y<=last;y++)for(int x=L+10;x<Rt-3;x++){
-            float best=near[(y-T)*wide+x-L];
-            if(best>limit || c.GetPixel(x,y).G<plain.G*.88f)continue;
-            double d=Math.Sqrt(best)/half+(Cloud(x,y*2,13)-.5)*.9;
-            if(d<1)c.Tint(x,y,pale,(float)(d<.55?amount:amount*.5));
+        worn.Clear();
+        // Heels have scraped it here and there, always the way people went.
+        var own=new Random(p[0]*31+p[1]*7+p.Length);
+        for(int k=0;k<9;k++){
+            int i=own.Next(p.Length/2-1)*2;
+            double t=own.NextDouble(),u=p[i+2]-p[i],v=p[i+3]-p[i+1],far=Math.Sqrt(u*u+v*v),off=own.Next(half*2)-half;
+            Scuff((int)(p[i]+u*t-v/far*off),(int)(p[i+1]+v*t+u/far*off),u/far,v/far,3+own.Next(3));
         }
     }
-    /// <summary>Only the face of a stone gets paler. The joints stay dark, or the path would lie over the floor like mist.</summary>
-    void Rub(int x,int y,double amount)
+    readonly HashSet<int> worn=new();
+    /// <summary>Each slab with enough of the path on it gets one paler tone, once. Joints and cracks stay dark.</summary>
+    void Rub(int left,int top,int right,int bottom,double amount,Func<int,int,bool> trodden)
     {
-        var now=c.GetPixel(x,y);
-        var plain=Hue(ground);
-        if(now.G<plain.G*.88f)return;
-        c.Tint(x,y,Hue(0xd8c8b4),(float)amount);
+        var pale=Hue(0xd8c8b4);
+        float dull=Hue(ground).G*.88f;
+        for(int k=0;k<laid.Count;k++){
+            var (x,y,w,h)=laid[k];
+            if(x>right || y>bottom || x+w<left || y+h<top || worn.Contains(k))continue;
+            int hit=0,all=0;
+            for(int j=y+2;j<y+h;j+=4)for(int i=x+2;i<x+w;i+=4){all++;if(trodden(i,j))hit++;}
+            if(hit*100<all*36)continue;
+            worn.Add(k);
+            // At night only a trace of it is left.
+            float ink=(float)(hit*100<all*62?amount*.6:amount)*(dawn?1.25f:.8f);
+            for(int j=y;j<y+h;j++)for(int i=x;i<x+w;i++)
+                if(!(aisle && i is >188 and <294) && c.GetPixel(i,j).G>dull)c.Tint(i,j,pale,ink);
+        }
+    }
+    /// <summary>A carpet covers the middle of the floor.</summary>
+    bool aisle;
+    void Scuff(int x,int y,double a,double b,int n)
+    {
+        if(x<L+12 || x>Rt-12 || y<T+6 || y>B-8 || aisle && x is >184 and <296)return;
+        for(int i=0;i<n;i++){
+            int u=x+(int)Math.Round(a*i),v=y+(int)Math.Round(b*i);
+            Rect(u,v,1,1,Tone(ground,-25));Rect(u,v+1,1,1,Tone(ground,17));
+        }
     }
     void Lap(int x,int y,int rx,int ry)
     {
-        for(int j=T+3;j<B-3;j++)for(int i=L+10;i<Rt-3;i++){
-            double u=(i-x)/(double)rx,v=(j-y)/(double)ry,far=u*u+v*v;
-            if(far is <.70 or >1.35)continue;
-            double d=Math.Abs(Math.Sqrt(far)-1)*9;
-            d+=(Cloud(i,j*2,15)-.5)*.8;
-            if(d<1)Rub(i,j,d<.5?.13:.065);
+        Rub(L,T,Rt,B,.12,(i,j)=>{
+            double u=(i-x)/(double)rx,v=(j-y)/(double)ry;
+            return Math.Abs(Math.Sqrt(u*u+v*v)-1)<.10;
+        });
+        worn.Clear();
+        for(int k=0;k<22;k++){
+            double a=k*Math.Tau/22+R(20)/100.0,far=1+(R(17)-8)/100.0,u=-rx*Math.Sin(a),v=ry*Math.Cos(a),size=Math.Sqrt(u*u+v*v);
+            Scuff(x+(int)(rx*far*Math.Cos(a)),y+(int)(ry*far*Math.Sin(a)),u/size,v/size,3+R(3));
         }
     }
     /// <summary>Single prints along a line, left and right in turn.</summary>
