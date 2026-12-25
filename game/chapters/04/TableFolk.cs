@@ -154,37 +154,61 @@ static partial class Bestiary
     /// <summary>He holds one finger to his lips. In a windup the other hand has already found your chair.</summary>
     static void Butler(Clay c,Pose p)
     {
-        float w=p.Wind,h=p.Hit,s=p.Step,lean=-2*w+9*h,dip=3*h,hip=-24+dip;
+        // One step lighter than the coats at the table, because he walks in the rain at night.
+        const string suit="0c0b16 1d1b2e 302e46 4c4a68 7a7898",lining="14121f 25203a 3b3458 5a5080 8078a8",hairs="3a3846 5e5c6c 8c8a98 b8b6c0 e6e4e8";
+        bool rests=Resting(p);
+        float w=p.Wind,h=p.Hit,s=rests?0:p.Step,lean=-2*w+9*h,dip=3*h,hip=-24+dip,wave=rests?Wave(p,1.2f):p.Step,late=rests?Wave(p,2.2f):p.Lift;
+        float breath=rests?Inhale(p):p.Breath*.4f,nod=rests?Inhale(p,1):breath;
+        float sx=lean,sy=-48+dip+breath;
+        // The two tails of his coat hang behind the legs. They swing a moment after he does.
         for(int d=1;d>=-1;d-=2){
-            float foot=d*3.4f+s*d*-3+(d>0?8:-6)*h,up=Math.Max(0,-p.Lift*d)*1.6f;
-            c.Tube(Evening,d>0?Far:null,d*3,hip,3.7f,(d*3+foot)/2+.8f,-12-up,3.1f,foot,-3-up,2.6f);
-            c.Ball(foot+2,-1.8f-up,4.8f,2.3f,Dark);
+            float u=sx*.4f+d*2.4f-1.5f,ex=d*6-3*h-2-w+wave*1.1f+(d>0?0:late*.5f);
+            c.Plate(d>0?lining:suit,d>0?1:2,(x,y)=>y>-14?0:y<-20?-1:0,u-3.4f,hip-4,u+3.4f,hip-4,ex+2.6f,-9,ex-.6f,-6,ex-3.6f,-10);
         }
-        float sx=lean,sy=-48+dip+p.Breath*.4f;
-        // Coat tails that never swing out of place.
-        for(int d=1;d>=-1;d-=2)c.Plate(Evening,d>0?0:1,sx*.4f+d*2-3,hip-4,sx*.4f+d*2+3,hip-4,d*6-3*h-1,-7,d*4-4-4*h,-10);
-        c.Tube(Evening,0,hip-1,6.4f,sx*.6f,(hip+sy)/2,7,sx,sy+3,8.4f);
-        c.Plate(Glove,2,sx-2,sy-1,sx+6,sy-1,sx*.8f+3,sy+15);
-        c.Line(sx-3,sy,sx*.8f+3,sy+16,"433d55");c.Line(sx+7,sy,sx*.8f+3,sy+16,"433d55");
+        for(int d=1;d>=-1;d-=2){
+            float foot=d*3.8f+s*d*-3+(d>0?8:-6)*h,up=rests?0:Math.Max(0,-p.Lift*d)*1.6f,knee=(d*3+foot)/2+.8f;
+            // A pressed crease runs down the front of each leg.
+            c.Tube(suit,(u,v)=>(d>0?-1:0)+(Math.Abs(v-.15f)<.16f?1:0),d*3.2f,hip,3.6f,knee,-12-up,3,foot,-3-up,2.5f);
+            c.Ball(foot+2,-1.8f-up,4.8f,2.3f,"07060e 100e1a 1e1c2e 383650 6e6c8c");c.Dot(foot+1,-3.4f-up,2,1,"8a88a8");
+        }
+        c.Tube(suit,(u,v)=>v>.62f?-1:0,0,hip-1,6.2f,sx*.6f,(hip+sy)/2,6.8f,sx,sy+3,8.2f);
+        // Shirt, waistcoat and two lapels.
+        c.Plate(Glove,2,(x,y)=>x>sx+4?-1:0,sx-2,sy-1,sx+6,sy-1,sx*.8f+3,sy+15);
+        c.Plate(lining,2,sx*.8f,sy+13,sx*.8f+5.2f,sy+13,sx*.7f+4.4f,sy+19,sx*.7f+.4f,sy+19);
+        c.Line(sx-3,sy,sx*.8f+2,sy+15,"7a7898");c.Line(sx-4,sy+1,sx*.8f+1,sy+15,"0c0b16");
+        c.Line(sx+7,sy,sx*.8f+4,sy+15,"4c4a68");c.Line(sx+8,sy+1,sx*.8f+5,sy+15,"0c0b16");
+        c.Line(sx*.7f+1.6f,sy+19,sx*.45f+1,hip-3,"0c0b16");
         for(int d=-1;d<=1;d+=2)c.Spike(Sash,sx+2.5f+d*5,sy+1,d>0?3.14f:0,5.5f,5,2);
-        for(int i=0;i<2;i++)c.Dot(sx*.7f+1,sy+17+i*4,1,1,"e0a451");
+        for(int i=0;i<2;i++)c.Dot(sx*.7f+2,sy+12+i*4,1,1,"e0a451");
         // Grey hair, combed flat. The face has been polished until nothing was left on it.
-        float hx=sx+2,hy=sy-10,tilt=.12f*w-.1f*h;
+        float hx=sx+2,hy=-58+dip+nod,tilt=.12f*w-.1f*h;
         c.Tube(Pale,Far,sx+1,sy,2.7f,hx,hy+5,2.7f);
         c.Ball(hx,hy,7.2f,8.8f,Pale,tilt);
         c.Line(hx-1,hy,hx,hy+1,Tones(Pale,1));c.Line(hx+4,hy+1,hx+5,hy,Tones(Pale,1));
         if(w>.5f||h>0)for(int d=0;d<2;d++)c.Dot(hx-1+d*5,hy,1,2,"150d1c");
-        c.Ball(hx-2,hy-5,7,4.4f,"3a3846 5e5c6c 8c8a98 b8b6c0 e6e4e8",tilt-.05f,(u,v)=>(int)MathF.Floor(v*6+u*2+20)%2==0?-1:0,.3f);
-        c.Tube("3a3846 5e5c6c 8c8a98 b8b6c0 e6e4e8",Far,hx-6,hy-3,1.8f,hx-6.2f,hy+2,1.2f);
-        // The finger stays where it is, even when he runs.
-        c.Tube(Evening,sx+7,sy+3,3.3f,sx+14,sy+10,3.1f,hx+8,hy+10,2.5f);
-        c.Ball(hx+7.5f,hy+7.5f,2.7f,2.6f,Glove);c.Tube(Glove,hx+6.5f,hy+6.5f,1.1f,hx+4,hy+3,.8f);
+        c.Ball(hx-2,hy-5,7,4.4f,hairs,tilt-.05f,(u,v)=>(int)MathF.Floor(v*6+u*2+20)%2==0?-1:0,.3f);
+        c.Tube(hairs,Far,hx-6,hy-3,1.8f,hx-6.2f,hy+2,1.2f);
+        // The finger stays where it is, even when he runs. At rest the wrist turns a little.
+        float turn=rests?late:0,wx=hx+7.8f,wy=hy+8.4f;
+        c.Tube(suit,Far,sx+7,sy+3,3.3f,sx+14,sy+10,3.1f,wx+.6f,wy+2,2.5f);
+        c.Ball(wx,wy,1.9f,1.7f,Glove,0,Far);
+        c.Ball(hx+7.5f,hy+7,2.7f,2.6f,Glove);c.Tube(Glove,hx+6.5f,hy+6,1.1f,hx+4,hy+3,.8f);
+        c.Dot(hx+8+turn*.7f,hy+4.4f,1,2,"d4d0d8");
         if(w>0||h>0){
             float gx=sx+(h>0?27:21),gy=sy+(h>0?9:16-8*w);
-            c.Tube(Evening,sx-7,sy+3,3.6f,sx+(h>0?8:5),sy+(h>0?12:15),3.4f,gx-3,gy+1,2.7f);
+            c.Tube(suit,sx-7,sy+3,3.6f,sx+(h>0?8:5),sy+(h>0?12:15),3.4f,gx-3,gy+1,2.7f);
+            c.Ball(gx-3,gy+1,1.8f,2.6f,Glove,0,Far);
             for(int i=-2;i<=2;i++)c.Spike(Glove,gx,gy,(h>0?.1f:-.3f)+i*.36f,8,2,3);
             c.Ball(gx,gy,3,2.8f,Glove);
         }
-        else{c.Tube(Evening,sx-7,sy+3,3.6f,sx-10,sy+13,3.3f,sx-8,sy+22,2.7f);c.Ball(sx-7.5f,sy+25,2.8f,3,Glove);}
+        else{
+            // A thin gap keeps the arm apart from the coat.
+            c.Line(sx-5.4f,sy+9,sx-5.4f,sy+21,"0c0b16");c.Line(sx-4.6f,sy+9,sx-4.6f,sy+20,"25203a");
+            c.Tube(suit,sx-7,sy+3,3.5f,sx-10.8f,sy+13,3.1f,sx-9.4f,sy+21.6f,2.5f);
+            c.Ball(sx-9.2f,sy+23,2.5f,1.3f,Glove,0,Far);c.Ball(sx-8.9f,sy+25.4f,2.6f,2.8f,Glove);
+            c.Dot(sx-8,sy+27.4f,1,1,"a09cac");
+        }
+        // Light on the shoulder that faces the lamps.
+        c.Line(sx-9,sy+1,sx-6,sy-.4f,"a4a2c0");
     }
 }

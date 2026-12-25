@@ -35,7 +35,7 @@ public partial class Room
             if(p>.35f)return;
         }
         int rank=glass.Beaten?Bestiary.Shatters:state==PerfectKnight.Do.Crack?Bestiary.Cracks:glass.Guards?Bestiary.Blocks:Bestiary.Reflects;
-        int step=glass.Walks?(int)(clock*8)&7:2+((int)(clock*1.5f)&1);
+        int step=glass.Walks?(int)(clock*8)&7:Bestiary.RestFrame(clock);
         if(sings)step=8+Math.Min(2,(int)(p*4));
         else if(state is PerfectKnight.Do.Dash or PerfectKnight.Do.Swung)step=11;
         else if(state==PerfectKnight.Do.Rest && glass.T<.2f)step=12;
@@ -55,11 +55,33 @@ public partial class Room
                 var q=V.Lerp(at,glass.From,k*.09f);
                 frame.Glow((int)q.X,(int)q.Y-32,16,32,Canvas.Ink("bfe2ff"),.3f-.06f*k);
             }
-            DrawGlassKnight(glass.Weapon,at-new V(0,high),glass.Side,new(step,Bestiary.GlassRank(rank,lost,glass.Shielded)),hurt);
+            Pose pose=new(step,Bestiary.GlassRank(rank,lost,glass.Shielded));
+            if(step>=Bestiary.Rests)RestGlass(glass.Weapon,pose,glass.Side);
+            DrawGlassKnight(glass.Weapon,at-new V(0,high),glass.Side,pose,hurt);
         });
         if(sings)nearer.Add(()=>GlassGlint(at-new V(0,high),glass.Glint,p));
         if(glass.Broke<.7f)nearer.Add(()=>GlassBreaks(at+new V(glass.Gone==1?glass.Side*18:0,-36),30,glass.Broke/.7f,glass.Gone));
         if(state==PerfectKnight.Do.Crack && !glass.Beaten)Stars(at.X,at.Y-82,13);
+    }
+    /// <summary>Bakes one frame in which it stands and breathes, from the frames of its walk.</summary>
+    void RestGlass(string weapon,Pose pose,int side)
+    {
+        string name="Glass "+weapon;
+        if(!Bestiary.All.TryGetValue(name,out var kind))kind=Bestiary.All[name="Glass sword"];
+        if(beasts.ContainsKey((name,pose,side)))return;
+        int beat=pose.Frame-Bestiary.Rests;
+        var (moving,crown)=Model(name,pose with {Frame=beat},side);
+        // In this frame of the walk both feet are on the ground.
+        Canvas sways=new(moving),stands=new(Model(name,pose with {Frame=2},side).Body),rest=new(kind.Width,kind.Height);
+        int middle=kind.Width/2,waist=kind.Foot-31,neck=kind.Foot-58,chest=beat is >=1 and <=4?1:0,head=beat is >=2 and <=5?1:0;
+        for(int y=0;y<kind.Height;y++)for(int x=0;x<kind.Width;x++){
+            // One row is repeated at the waist and one at the neck, so nothing stretches.
+            int from=Math.Min(kind.Height-1,y+(y<neck?head:y<waist?chest:0)),way=(x-middle)*side;
+            bool boots=from>=kind.Foot-15 && way is >-18 and <20;
+            var ink=(boots?stands:sways).GetPixel(x,from);
+            if(ink.A>0)rest.SetPixel(x,y,ink);
+        }
+        beasts[(name,pose,side)]=(rest.Image,crown+head);
     }
     /// <summary>The blow itself: a clean white edge on exactly the ground that was marked.</summary>
     void GlassBlow(PerfectKnight glass,Danger blow)

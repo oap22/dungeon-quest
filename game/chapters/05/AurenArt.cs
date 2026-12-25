@@ -152,6 +152,19 @@ public partial class Room
     /// <param name="fire">How strongly the hand burns.</param>
     void AurenArm(V shoulder,V elbow,V hand,float spread=.3f,float fire=0,bool red=false)
     {
+        if(visit.Challenge is MemoryTrial {Hurt:true}){
+            // The arm flashes together with the body, in the same tone.
+            var before=frame.Duplicate();
+            AurenSleeve(shoulder,elbow,hand,spread,red);
+            int x0=(int)MathF.Min(shoulder.X,MathF.Min(elbow.X,hand.X))-24,x1=(int)MathF.Max(shoulder.X,MathF.Max(elbow.X,hand.X))+24,
+                y0=(int)MathF.Min(shoulder.Y,MathF.Min(elbow.Y,hand.Y))-24,y1=(int)MathF.Max(shoulder.Y,MathF.Max(elbow.Y,hand.Y))+30;
+            for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++)
+                if(frame.Has(x,y) && frame.GetPixel(x,y)!=before.GetPixel(x,y))frame.Tint(x,y,Canvas.Ink("fff3c8"),.66f);
+        }else AurenSleeve(shoulder,elbow,hand,spread,red);
+        if(fire>0)AurenFire(hand,V.Normalize(hand-elbow),fire);
+    }
+    void AurenSleeve(V shoulder,V elbow,V hand,float spread,bool red)
+    {
         int cloth=red?7:6;
         var gap=V.Normalize(hand-elbow);
         Bone(8,false,new Vector3(elbow.X+gap.X*8,elbow.Y+gap.Y*8,3.2f),new Vector3(hand.X,hand.Y,2.6f));
@@ -167,7 +180,9 @@ public partial class Room
             Bone(8,false,new Vector3(hand.X,hand.Y,1.9f),new Vector3(one.X,one.Y,1.6f),new Vector3(two.X,two.Y,.8f));
         }
         Knuckle(8,hand.X,hand.Y,4.2f,3.8f);
-        if(fire<=0)return;
+    }
+    void AurenFire(V hand,V gap,float fire)
+    {
         for(int i=0;i<70*fire;i++){
             float t=(clock*(.9f+Speck(i,13)*.8f)+Speck(i,14))%1,a=i*2.4f,r=9*(1-t*.5f);
             int x=(int)(hand.X+gap.X*7+r*MathF.Cos(a)+3*MathF.Sin(t*7+i)),y=(int)(hand.Y+gap.Y*7+r*.8f*MathF.Sin(a)-t*32);
@@ -179,9 +194,30 @@ public partial class Room
     void Figure(string name,V at,int side,Pose pose,bool hurt=false)
     {
         var kind=Bestiary.All[name];
-        frame.Contact((int)at.X,(int)at.Y,kind.Girth+6,Math.Max(4,kind.Girth/3),.55f);
+        var trial=visit.Challenge as MemoryTrial;
+        var age=trial==null?null:Array.Find(trial.Ages,a=>a.Name==name);
+        bool cloth=name is not ("Old Throne" or "Empty Robe"),king=name=="Auren";
+        // Whoever stands still breathes. The caller only knows two pictures of rest.
+        bool walks=king?trial?.Moving==true && pose.Rank==Bestiary.Stands:age?.Moving==true;
+        if(cloth && !walks && (pose.Frame<=1 || pose.Rank==Bestiary.Clings && pose.Frame<8))pose=pose with {Frame=Bestiary.RestFrame(clock+at.X*.013f)};
         var body=Model(name,pose,side).Body;
-        frame.BlendRect(hurt?Flash(body):body,new(0,0,kind.Width,kind.Height),new((int)at.X-kind.Width/2,(int)at.Y-kind.Foot));
+        var cell=new Rect2I(0,0,kind.Width,kind.Height);
+        var corner=new Vector2I((int)at.X-kind.Width/2,(int)at.Y-kind.Foot);
+        float high=age==null?0:Leaps(trial,age);
+        if(high>0)frame.Contact((int)at.X+(int)high/5,(int)(at.Y+high),(int)(kind.Girth*(1-high/90)),Math.Max(3,(int)(kind.Girth*(1-high/90)/3)),.42f);
+        else{
+            // While the room turns he hangs in it, and there is no floor for his shadow.
+            if(!king || trial?.Now is not (MemoryTrial.Turn.Turning or MemoryTrial.Turn.Cling))frame.Cast(body,cell,corner,kind.Foot,.34f,king?.46f:.5f);
+            frame.Contact((int)at.X,(int)at.Y,kind.Girth+6,Math.Max(4,kind.Girth/3),.55f);
+        }
+        frame.BlendRect(hurt?Flash(body):body,cell,corner);
+    }
+    /// <summary>How high a younger king is in his jump. The shadow stays on the boards.</summary>
+    static float Leaps(MemoryTrial t,MemoryTrial.Age a)
+    {
+        if(t.Marks.Find(m=>m.By>=0 && t.Ages[m.By]==a && m.Shown) is not {Down:false,Kind:MemoryTrial.What.Fall,Time:<.32f} one)return 0;
+        float u=1-one.Time/.32f;
+        return 46*4*u*(1-u);
     }
     /// <summary>A younger king climbs out of a picture. Progress 0 is paint, and 1 stands on the floor.</summary>
     void StepsOut(string name,V picture,V floor,int side,float progress)
