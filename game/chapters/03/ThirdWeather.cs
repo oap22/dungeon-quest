@@ -15,7 +15,8 @@ public partial class Room
             var open=((FracturedLands)section).Glints;
             for(int i=0;i<open.Length;i+=3){
                 var p=open[i];
-                int w=(int)(8*Math.Sin(time*1.6+i*.7));
+                // The light blinks where it is. The water under it does not move.
+                int w=(int)(8*MathF.Sin(time*1.6f+i*.7f));
                 if(w>0)Box(p.X-cx,p.Y-cy,w,1,w>6?"a5e2d3":tide?"64b4ae":"3f8492");
             }
             if(area=="shoals"){

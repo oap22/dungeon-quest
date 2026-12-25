@@ -13,7 +13,9 @@ public partial class Room
         string state=room.Name+open;
         if(thirdHall!=state){
             thirdHall=state;
-            thirdMasonry=new ThirdHall(room,sea,sand,open).Paint(visit.Current);
+            var hall=new ThirdHall(room,sea,sand,open);
+            thirdMasonry=hall.Paint(visit.Current);
+            hallMoves=hall.Moves;
         }
         // Door bars and locks are dynamic and already rendered by DrawHall.
         void Copy(int x,int y,int right,int bottom)=>frame.BlitRect(thirdMasonry,new(x,y,right-x,bottom-y),new(x,y));
@@ -32,6 +34,7 @@ public partial class Room
         Copy(View.Left,south,View.Right,View.Bottom);
         if(sea)Swell();
         if(sand)ExpanseHall();
+        HallLife(sea,sand);
         // Flames, sea lamps or cold candles stand beside the north door.
         foreach(int x in new[]{193,287})for(int k=-2;k<=2;k++){
             int h=8+(int)(Math.Sin(clock*7+k*1.9+x)*3)-Math.Abs(k)*2;
@@ -53,6 +56,7 @@ internal sealed partial class ThirdHall:ThirdForm
     readonly bool sea,sand;
     readonly Visit.Hall room;
     readonly Random random;
+    readonly System.Collections.Generic.List<Rect2I> slabs=new();
     readonly string[] stone,wall;
     readonly string trim,glint,edge;
     const int Left=Arena.Left,Right=Arena.Right,Top=Arena.Top,Bottom=Arena.Bottom;
@@ -60,6 +64,7 @@ internal sealed partial class ThirdHall:ThirdForm
     internal ThirdHall(Visit.Hall room,bool sea,bool sand,bool open):base(new Canvas())
     {
         this.room=room;this.sea=sea;this.sand=sand;this.open=open;
+        mark=(uint)(room.X*37+room.Y*101+(sea?7:sand?19:43)+4096);
         random=new Random(73*room.X+311*room.Y);
         // Joint, shadow, two middles, light, glint.
         stone=(sea?"152833 1f3742 28444d 2d4c54 3b626a 4d7b7f":sand?"331f2a 4a2e34 5b3b3a 664240 80543f a06a49":"1a2540 283854 33455f 3a4f6a 4e6884 6d8ca6").Split(' ');
@@ -76,6 +81,7 @@ internal sealed partial class ThirdHall:ThirdForm
     internal Canvas Paint(Visit.District doors)
     {
         Box(View.Left,View.Top,View.Width,View.Height,wall[0]);
+        ways=doors;
         Floor();
         North();
         Side(true);Side(false);
@@ -99,11 +105,22 @@ internal sealed partial class ThirdHall:ThirdForm
             w=to-from;
             // Stones near the middle are calm. Worn and lifted ones lie along the walls.
             bool calm=from>70 && to<410 && y>50 && y<235;
-            string body=stone[random.Next(calm?5:4)==0?3:2];
-            if(!calm && random.Next(5)==0)body=stone[1];
-            Box(from,y,w,h,stone[0]);Box(from+1,y+1,w-1,h-1,body);
-            Box(from+1,y+1,w-2,1,stone[calm?3:4]);Box(from+1,y+1,1,h-2,stone[3]);
-            Box(from+2,y+h-1,w-2,1,stone[1]);
+            int mx=from+w/2,my=y+h/2;
+            // Neighbours that settled together share a tone. The way between the doors is worn a little lighter.
+            bool trodden=Trodden(mx,my);
+            uint patch=ThirdLandscape.Patch(mx+400,my+300+(int)mark);
+            string body=stone[trodden || patch%3==0?3:2];
+            if(random.Next(9)==0)body=stone[body==stone[3]?2:3];
+            if(!calm && !trodden && random.Next(5)==0)body=stone[1];
+            bool border=ThirdLandscape.Patch(from+396,my+300+(int)mark)!=patch;
+            string joint=calm || trodden?stone[border && !trodden?0:1]:stone[0];
+            slabs.Add(new(from,y,w,h));
+            Box(from,y,w,h,body);Box(from,y,w,1,joint);Box(from,y,1,h,joint);
+            if(trodden)Box(from+2,y+1,w/3,1,stone[4]);
+            else{
+                Box(from+1,y+1,w-2,1,stone[calm?3:4]);Box(from+1,y+1,1,h-2,stone[3]);
+                Box(from+2,y+h-1,w-2,1,stone[1]);
+            }
             if(random.Next(3)==0 && w>12)Box(from+random.Next(2,w-9),y+random.Next(3,Math.Max(4,h-3)),random.Next(3,8),1,random.Next(2)==0?stone[1]:stone[3]);
             if(!calm && random.Next(6)==0 && w>10){
                 int a=from+random.Next(4,w-5);
@@ -120,23 +137,7 @@ internal sealed partial class ThirdHall:ThirdForm
             int x=k%2==0?Left+15:Right-16,y=k<2?Top+19:Bottom-14;
             Oval(x,y,6,5,stone[0]);Oval(x,y,5,4,stone[4]);Oval(x,y,2,2,trim);
         }
-        // Recessed inlay, low enough contrast to leave the targeting rings distinct.
-        int count=sea?8:sand?7:6;
-        for(int layer=1;layer>=0;layer--){
-            string hue=layer==1?stone[0]:stone[4];
-            for(int i=0;i<count;i++){
-                double a=i*Math.Tau/count;
-                for(int s=-1;s<=1;s+=2){
-                    int x=240+(int)(82*Math.Sin(a)),y=145+layer+(int)(60*Math.Cos(a));
-                    int u=240+(int)(35*Math.Sin(a+s*.43)),v=145+layer+(int)(25*Math.Cos(a+s*.43));
-                    Line(x,y,u,v,2,hue);Line(u,v,240,145+layer,1,hue);
-                }
-            }
-            for(int i=0;i<220;i++){
-                double a=i*Math.Tau/220;
-                if(i%11>1)Box(240+(int)(96*Math.Cos(a)),145+layer+(int)(71*Math.Sin(a)),2,1,hue);
-            }
-        }
+        Inlay();
     }
     void Bricks(int x,int y,int w,int h,int lift)
     {
@@ -160,24 +161,35 @@ internal sealed partial class ThirdHall:ThirdForm
         Dark(Left,Top,Right-Left,5,.5f);Dark(Left,Top+5,Right-Left,5,.28f);
         for(int side=0;side<2;side++)for(int i=0;i<4;i++){
             int a=side==0?14+i*51:466-i*51,post=side==0?a+25:a-25;
-            Pilaster(post);
-            Niche(a);
+            Pilaster(post,side*4+i);
+            Niche(a,side*4+i);
         }
-        Pilaster(-11);Pilaster(491);
+        if(sand){
+            // A loose bay on the side without the fallen cap, or a joint beside a pillar in the gate.
+            int bay=0;
+            while(bay<8 && Bay(bay)!=Window.Broken)bay++;
+            Moves.Leak=bay<8?(bay<4?14+bay*51:466-(bay-4)*51)+6:103;
+        }
+        Pilaster(-11,8);Pilaster(491,9);
         for(int side=0;side<2;side++)Brazier(side==0?193:287);
     }
-    void Pilaster(int x)
+    void Pilaster(int x,int place)
     {
         Box(x-6,View.Top,13,Top-View.Top-1,wall[0]);
         Box(x-5,View.Top,11,Top-View.Top-2,wall[2]);
         Box(x-5,View.Top,3,Top-View.Top-2,wall[4]);Box(x-1,View.Top,1,Top-View.Top-4,wall[1]);Box(x+2,View.Top,1,Top-View.Top-4,wall[1]);
         Box(x+4,View.Top,2,Top-View.Top-2,wall[1]);
-        Box(x-8,-37,17,6,wall[0]);Box(x-7,-36,15,3,wall[4]);Box(x-7,-36,15,1,wall[5]);
+        if(place==LostCap){
+            // The cap came down long ago. The break is pale and rough.
+            for(int j=-6;j<7;j++)Box(x+j,-39+(j*j+j*3)%5,1,6-(j*j+j*3)%5,wall[0]);
+            for(int j=-5;j<6;j++)Box(x+j,-33-(j*7+20)%3,1,2,j<1?wall[5]:wall[3]);
+        }else{Box(x-8,-37,17,6,wall[0]);Box(x-7,-36,15,3,wall[4]);Box(x-7,-36,15,1,wall[5]);}
         Box(x-8,Top-9,17,9,wall[0]);Box(x-7,Top-8,15,6,wall[3]);Box(x-7,Top-8,15,1,wall[5]);
         Dark(x+7,-31,4,Top+20,.32f);
     }
-    void Niche(int a)
+    void Niche(int a,int place)
     {
+        var bay=Bay(place);
         // Each house keeps its own window: sea glass, a sun disc or arrow slits.
         for(int j=-13;j<=13;j++){
             int rise=sand?0:sea?(int)(Math.Pow(Math.Abs(j)/13.0,1.6)*13):Math.Abs(j);
@@ -185,20 +197,24 @@ internal sealed partial class ThirdHall:ThirdForm
             if(Math.Abs(j)<12)Box(a+j,-35+rise,1,34-rise,j<-8?wall[1]:wall[4]);
             if(Math.Abs(j)<9)Box(a+j,-32+rise,1,30-rise,"080b19");
         }
-        if(sea){
+        if(bay==Window.Bricked)Fill(a);
+        else if(sea){
             for(int j=-7;j<=7;j++){
                 int top=-29+(int)(Math.Pow(Math.Abs(j)/13.0,1.6)*13);
                 for(int y=top;y<-4;y++){
                     int pane=(y+40)/7+(j+9)/5;
+                    if(bay==Window.Broken && Missing(j,y))continue;
                     Box(a+j,y,1,1,(j+9)%5==0 || (y+40)%7==0?"17323d":pane%4==0?"b8f0dd":pane%4==1?"58bfb9":pane%4==2?"3a96a0":"78d3c4");
                 }
             }
-            Oval(a,-20,4,4,"17323d");Oval(a,-20,3,3,"f3e6a4");
+            if(bay==Window.Whole){Oval(a,-20,4,4,"17323d");Oval(a,-20,3,3,"f3e6a4");}
         }else if(sand){
-            Orb(a,-19,9,9,"3a2230 8f5434 c98a48 f0bd69 fff0b4");Oval(a,-19,5,5,"3a2230");Orb(a,-19,3,3,"8f5434 c98a48 f0bd69 fff0b4 ffffff");
+            // Where a disc was taken away only its pins are left.
+            if(bay==Window.Broken){foreach(var (u,v) in new[]{(-6,-26),(5,-26),(-6,-13),(5,-13)}){Box(a+u,v,2,2,"8f5434");Box(a+u,v,1,1,"d99c5c");}}
+            else Orb(a,-19,9,9,"3a2230 8f5434 c98a48 f0bd69 fff0b4");if(bay==Window.Whole){Oval(a,-19,5,5,"3a2230");Orb(a,-19,3,3,"8f5434 c98a48 f0bd69 fff0b4 ffffff");}
             for(int j=-1;j<=1;j++)Line(a,-9,a+j*8,-3,1,"c98a48");
         }else{
-            for(int s=-1;s<=1;s+=2)for(int y=-22;y<-3;y++){Box(a+s*4-1,y,3,1,y%6==0?"4b7ea5":"a8def2");Box(a+s*4-1,y,1,1,"e9fbff");}
+            for(int s=-1;s<=1;s+=2)for(int y=-22;y<-3;y++){if(bay==Window.Broken && (s>0?y<-9-(y&1):y>-8))continue;Box(a+s*4-1,y,3,1,y%6==0?"4b7ea5":"a8def2");Box(a+s*4-1,y,1,1,"e9fbff");}
             for(int j=-11;j<12;j+=3)Box(a+j,-1,2,random.Next(3,10),j%2==0?"e4f6fb":"9cc5d8");
         }
         Box(a-15,-3,31,4,wall[0]);Box(a-14,-3,29,2,trim);Box(a-14,-3,20,1,wall[5]);
@@ -246,18 +262,22 @@ internal sealed partial class ThirdHall:ThirdForm
         }else if(sea){
             for(int j=0;j<3;j++){
                 int a=x+random.Next(-14,13),b=y-random.Next(20,34);
-                for(int k=0;k<34;k++){
-                    int u=a+(int)(Math.Sin(k*.3+j)*2.4);
-                    Box(u,b+k,2,1,k%5==0?"5f9a7c":"2e645a");
-                    if(k%4==0)Box(u+(k%8==0?2:-2),b+k,3,2,"6fa386");
-                }
+                for(int k=0;k<34-HallMoves.Tip;k++)Frond(Box,a,b,j,k,0);
+                Moves.Weeds.Add(new(a,b,j));
             }
         }else{
-            Box(x-9,y-24,19,44,wall[0]);
+            if(y==FallenBanner && west==(mark%2==0)){
+                Torn(x,y);
+                return;
+            }
+            // The cloth ends in a tongue. The lower part of two banners is drawn live, because a draught lifts it.
+            bool lifts=west==(mark%2==0)?y==Top+48+(int)((mark+1)%3)*66:y==Top+48+(int)(mark/3%3)*66;
             for(int i=-8;i<=8;i++){
-                int length=38+(8-Math.Abs(i))/2;
+                int length=38+(8-Math.Abs(i))/2-(lifts?HallMoves.Hem:0);
                 Box(x+i,y-22,1,length,(i+9)%6<2?"9c4256":(i+9)%6<4?"7b3049":"56243d");
             }
+            Box(x-9,y-22,1,lifts?30:38,wall[0]);Box(x+9,y-22,1,lifts?30:38,wall[0]);
+            if(lifts)Moves.Banners.Add(new(x,y));
             Box(x-10,y-24,21,3,trim);Box(x-8,y-21,17,1,"3a1a30");
             for(int s=-1;s<=1;s+=2)for(int j=0;j<3;j++)Line(x,y+3-j*7,x+s*6,y-4-j*7,2,j==0?"f4fdff":trim);
         }
@@ -293,8 +313,8 @@ internal sealed partial class ThirdHall:ThirdForm
         }
         for(int k=0;k<4;k++){
             int x=k%2==0?Left+20:Right-22,y=k<2?Top+24:Bottom-9;
-            if(k==random.Next(4))continue;
-            Rubble(x,y);
+            if(k==random.Next(4) || k>1 && room.Name=="Drowned Crypt" || room.Name=="Grand Nave")continue;
+            Corner(x,y,(k*3+(int)(mark%4))%4);
         }
         if(room.Name is "Broken Causeway" or "Drowned Crypt" or "Storm Stair")for(int side=-1;side<=1;side+=2){
             int x=240+side*193;
@@ -306,37 +326,14 @@ internal sealed partial class ThirdHall:ThirdForm
             }
         }
     }
-    void Rubble(int x,int y)
-    {
-        sheet.Contact(x+3,y+1,17,5,.5f);
-        if(sea){
-            // A fallen drum of a column and a few shells.
-            Limb(x-9,y-6,x+9,y-4,7,7,"101f2b 28444d 47707a 7ea39c c3dccb");
-            Orb(x+10,y-4,5,7,"101f2b 28444d 47707a 7ea39c c3dccb");Oval(x+10,y-4,2,3,"28444d");
-            Box(x-14,y+1,4,3,"e7cfa6");Box(x-13,y,2,1,"fff3d2");Box(x+17,y+3,3,2,"d98f7c");
-        }else if(sand){
-            // Clay jars left for the king.
-            Orb(x-7,y-8,7,9,"331b24 7a4334 a9653f d69355 f6cd88");Box(x-10,y-19,7,4,"331b24");Box(x-9,y-18,5,2,"d69355");
-            Box(x-12,y-9,11,2,"2c6b72");
-            Orb(x+8,y-5,6,6,"331b24 6d3a36 96563d bd7c4b e9b878");Box(x+5,y-13,7,4,"331b24");Box(x+6,y-12,5,2,"bd7c4b");
-        }else{
-            for(int i=-2;i<=2;i++){
-                int h=27-Math.Abs(i)*6;
-                for(int j=0;j<h;j++){
-                    int w=Math.Min(4,j/2),a=x+i*6+i*(h-j)/7;
-                    Box(a-w-1,y-h+j,2*w+2,1,"1c3a5c");Box(a-w,y-h+j,w,1,"9fdcec");Box(a,y-h+j,w,1,"4684a8");
-                    if(w>2)Box(a-w,y-h+j,1,1,"effdff");
-                }
-            }
-            for(int i=-15;i<16;i+=3)Box(x+i,y-1-random.Next(2),4,3,"d5ecf3");
-        }
-    }
     void Light()
     {
         // Every window lays a slanted, paned patch of light on the floor.
         var glow=Canvas.Ink(sea?"74ded2":sand?"ffc46a":"b5e2ff");
         for(int side=0;side<2;side++)for(int i=0;i<4;i++){
             int a=side==0?14+i*51:466-i*51;
+            if(Bay(side*4+i)==Window.Bricked)continue;
+            if(i==1+side || Moves.Shafts.Count<side)Moves.Shafts.Add(a);
             for(int j=0;j<58;j++)for(int k=-9;k<=9;k++){
                 if((k+9)%6==0 || j%19==0 || j>44 && (j+k)%2==0)continue;
                 int x=a+k+13+j*2/5,y=Top+8+j;
@@ -345,7 +342,7 @@ internal sealed partial class ThirdHall:ThirdForm
         }
         var flame=Canvas.Ink(sea?"5fd8cf":sand?"ff9a48":"9ad4ff");
         foreach(int x in new[]{193,287}){sheet.Glow(x,-14,44,38,flame,.6f);sheet.Glow(x+3,Top+14,58,30,flame,.42f);}
-        for(int side=0;side<2;side++)sheet.Glow(side==0?14:466,-18,36,28,glow,.25f);
+        for(int side=0;side<2;side++)if(Bay(side*4)!=Window.Bricked)sheet.Glow(side==0?14:466,-18,36,28,glow,.25f);
         sheet.Glow(240,150,150,96,Canvas.Ink(sea?"5fa9a6":sand?"d99a62":"7fa9cf"),.2f);
     }
     void Frames(Visit.District doors)

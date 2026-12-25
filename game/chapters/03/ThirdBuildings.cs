@@ -118,10 +118,10 @@ internal sealed partial class ThirdLandscape
     }
     void Pier(int x,int y,int w)
     {
-        Dim(x-4,y+2,w+9,14,.42f);
+        Dim(x-4,y+2,w+9,14,.42f);Stands(x-4,y,w+9,17);
         for(int i=0;i<w;i+=23){
             Beam(x+i,y,8,17);B(x+i,y+10,8,4,"33535a");
-            B(x+i-3,y+16,15,1,"77bcb2");
+            for(int u=-5;u<14;u++)Lap(x+i+u,y+16,0,1,.6f);
         }
         Beam(x-4,y-5,w+8,8);
     }
@@ -148,8 +148,16 @@ internal sealed partial class ThirdLandscape
         for(int i=0;i<14;i++){
             int x=468+i*11;
             B(x,101,11,12,i%2==0?"517f84":"d5bc92");
-            E(x+5,112,5,4,i%2==0?"325866":"ad805c");
         }
+        Hems(14,new(466,106,160,14),(i,push,lift)=>{
+            int x=473+i*11;
+            string hue=i%2==0?"325866":"ad805c";
+            E(x,112,5,4,hue);
+            if(push==0)return;
+            // The free edge swings out: it shows its lit side and leaves the wall.
+            canvas.FillRect(new(x-5,114,11,3),Godot.Colors.Transparent);
+            B(x-3+push,114,7,1,hue);B(x-2+push,115-lift,5,1,i%2==0?"517f84":"d5bc92");
+        });
         for(int i=0;i<3;i++){
             int x=484+24*i;
             E(x,152,10,5,Ink);B(x-9,136,18,17,Oak);
@@ -169,15 +177,19 @@ internal sealed partial class ThirdLandscape
         Beam(279,118,68,5);
         Pier(470,154,83);Timber(470,74,83,77);Gable(509,77,46,54,false);
         Casement(511,86,21,false);Beam(463,112,97,7);
-        for(int i=0;i<4;i++)L(475+i*18,121,489+i*18,146,Ink,4);
+        for(int i=0;i<4;i++)Brace(474+i*18,119,488+i*18,147);
         Pier(275,451,72);Timber(275,401,72,49);
         for(int x=279;x<350;x+=56)Beam(x,360,7,45);
         Tiles(263,364,93,34,37,true);
-        B(308,361,4,16,Honey);E(310,386,12,14,"a96637");
-        B(303,378,5,15,Brass);Beam(293,393,35,5);Casement(311,413,16,false);
+        TideBell(310,371);Beam(293,394,35,5);Casement(311,413,16,false);
         Pier(473,450,131);Timber(473,397,131,52);Tiles(469,396,138,34,4,true);
-        Arch(519,448,32,19,Honey,Oak);Casement(577,412,16,false);
-        for(int j=0;j<6;j++)L(549+j*5,393,558+j*4,370+j*3,Ink,3);
+        
+        // The deck runs through in front of the arch.
+        var deck=canvas.GetRegion(new(486,445,67,40));
+        Arch(519,448,32,19,Honey,Oak);Slipway(519,446);
+        canvas.BlitRect(deck,new(0,0,67,40),new(486,445));deck.Dispose();
+        Casement(577,412,16,false);
+        BrokenRoof(541,362);
     }
     void Plaster(int x,int y,int w,int h)
     {
@@ -199,8 +211,17 @@ internal sealed partial class ThirdLandscape
             int x=184+i*11;
             string c=i%4==0?"f2c985":i%2==0?"346978":"285262";
             for(int j=0;j<21;j++)B(x-j/5,110+j,11,1,j%8==0?"b98050":c);
-            E(x+1,131,5,5,c);B(x,135,2,4,Brass);
         }
+        Hems(16,new(178,124,184,18),(i,push,lift)=>{
+            int x=184+i*11;
+            string c=i%4==0?"f2c985":i%2==0?"346978":"285262";
+            E(x+1,131,5,5,c);
+            if(push>0){
+                canvas.FillRect(new(x-4,134,11,3),Godot.Colors.Transparent);
+                B(x-1+push,134,7-2*lift,1,c);B(x+push,135-lift,4,1,i%4==0?"ffe3ab":"4b8792");
+            }
+            B(x+push,135-lift,2,4,Brass);
+        });
         E(557,90,49,42,"244759");
         for(int j=-46;j<47;j++){
             int h=(int)Math.Sqrt(47*47-j*j);
@@ -231,11 +252,22 @@ internal sealed partial class ThirdLandscape
         Gable(559,119,50,86,true);Casement(561,83,16);
         for(int i=0;i<3;i++)Casement(529+i*32,136);
         for(int i=0;i<15;i++)B(514+6*i,124,2,rng.Next(2,12),Snow);
-        B(478,101,25,59,"47243a");B(480,103,21,54,"993b44");
-        for(int j=0;j<3;j++)for(int s=-1;s<=1;s+=2)L(490,143-j*6,490+s*(7+j),136-j*7,Brass,2);
+        Banner(490,103,11,57,()=>{for(int j=0;j<3;j++)for(int s=-1;s<=1;s+=2)L(490,143-j*6,490+s*(7+j),136-j*7,Brass,2);});
     }
     void Stone(int x,int y,int w,int h)
     {
+        if(cross){
+            // Old field stone under a worn cap. Moss holds on where the rain stays.
+            Blocks(x,y,w,h,10,"232c36","606a68","515b5c","8a9286");
+            B(x-2,y-4,w+4,5,"2a343a");B(x-2,y-4,w+4,3,"a2a98f");B(x-2,y-1,w+4,1,"74817a");
+            for(int i=0;i<w;){
+                int length=4+(int)(Mixed(x+i,y,41)%9);
+                B(x+i,y-4,length,2,"7f965e");B(x+i+1,y-2,length-2,1+(int)(Mixed(x+i,y,43)%3),"587c4d");B(x+i+1,y-4,length/2,1,"a4b46a");
+                i+=length+9+(int)(Mixed(x+i,y,42)%14);
+            }
+            B(x,y+2,w,2,"2f3a40");Dim(x+w*4/5,y+3,w/5,h-3,.28f);B(x,y+3,1,h-4,"9aa391");
+            return;
+        }
         Blocks(x,y,w,h,10,Ink,"515971","424964","768296");
         B(x-2,y-4,w+4,5,Snow);B(x,y+2,w,3,"303247");
         Dim(x+w*4/5,y+3,w/5,h-3,.26f);B(x,y+4,1,h-5,"93a3b9");
