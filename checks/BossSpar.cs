@@ -35,7 +35,7 @@ sealed class BossSpar
         /// <summary>How many reflexes there were when it looked last.</summary>
         internal int Round;
     }
-    readonly Dictionary<object,Note> read=new();
+    readonly Dictionary<object,Note> read=new(256);
     readonly List<Threat> threats=new(),seen=new();
     // The notes of the threats of this frame, and whether each one lies under its feet. Most ground stays marked for many frames, in the same place of the list.
     readonly List<(object Key,Note Note,bool Here)> now=new();
