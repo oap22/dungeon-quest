@@ -45,9 +45,21 @@ static class SetTables
     /// <summary>A table stands between two places.</summary>
     public static bool Between(Vector2 a,Vector2 b)
     {
-        float far=Vector2.Distance(a,b);
-        for(float d=0;d<far;d+=4)if(Blocks(Vector2.Lerp(a,b,d/far)))return true;
-        return Blocks(b);
+        // Exact, also for a line that only cuts a corner. Else he runs at a traveller and stops at the table after one step.
+        for(int i=0;i<Tables.Length;i++){
+            var (west,north,east,south)=Ground(i);
+            float first=0,last=1;
+            if(Cut(a.X,b.X-a.X,west,east,ref first,ref last) && Cut(a.Y,b.Y-a.Y,north,south,ref first,ref last) && first<last)return true;
+        }
+        return false;
+        // Keeps the piece of the line that lies between low and high.
+        static bool Cut(float from,float way,float low,float high,ref float first,ref float last)
+        {
+            if(way==0)return from>low && from<high;
+            float one=(low-from)/way,two=(high-from)/way;
+            first=Math.Max(first,Math.Min(one,two));last=Math.Min(last,Math.Max(one,two));
+            return true;
+        }
     }
     /// <summary>The next place to walk to on the way round the tables. The middle of the room is always free.</summary>
     public static Vector2 Path(Vector2 from,Vector2 to)

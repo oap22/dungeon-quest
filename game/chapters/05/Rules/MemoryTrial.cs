@@ -149,7 +149,7 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     /// Place: chairs fall round the traveller, between the two of them, or where the traveller is going.
     /// First: which of the younger kings strikes first. Pause: how long he waits. Hold: how long a blow hangs over ground that no longer moves.
     /// Again: when the last light of an attack misses, he lets it go, or he takes it back. Then it swings to where the traveller went, once, or there and back.</summary>
-    internal static readonly MindPlan Plan=new("Auren","auren",12,("Turn",4),("Lead",3),("Place",3),("First",2),("Pause",3),("Hold",3),("Again",3));
+    internal static readonly MindPlan Plan=new("Auren","auren",12,("Turn",4),("Lead",3),("Place",3),("First",2),("Pause",3),("Hold",3),("Again",3)){Sharp=true};
     static readonly string[] turns={"Great Blow","Hand of Light","Falling Chairs","The Turn"};
     static readonly int[][] offers={new[]{0,1},new[]{1,2,3},new[]{0,1}};
     public FoeMind Mind {get;private set;}

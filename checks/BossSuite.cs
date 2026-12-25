@@ -267,9 +267,11 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
         foreach(bool skilled in new[]{true,false}){
             string who=skilled?"skilled":"ordinary";
             Page chance=Meet(blank,People,people,skilled,true);
-            Switch?.Invoke(false);
+            // The boss before also chose as every boss did then.
+            var sharp=FoeMind.AllSharp;
+            Switch?.Invoke(false);FoeMind.AllSharp=false;
             Page was;
-            try{was=Meet(before,People,people,skilled);}finally{Switch?.Invoke(true);}
+            try{was=Meet(before,People,people,skilled);}finally{Switch?.Invoke(true);FoeMind.AllSharp=sharp;}
             // The main score is about players who keep moving. Those who stop have a line of their own, and nothing passes because of them.
             foreach(bool stops in new[]{false,true})
                 Console.WriteLine($"{who}, {(stops?"stop at some moment":"keep moving")} ({chance.Only(stops).Wins.Length} players): random choices {chance.Only(stops)}. {Fair.Name} before {was.Only(stops)}");
