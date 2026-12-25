@@ -21,36 +21,13 @@ public partial class Room
         }
         if(m.Room<2)return;
         if(m.Room==6){
-            for(int j=0;j<3;j++){
-                int x=(int)Visit.Wheels[j].X;
-                bool on=(visit.Progress.Sluices&(1<<j))!=0;
-                for(int i=0;i<7;i++){
-                    Box(x-13,66+i*8,27,7,on?"1c2c38":"5e3a2b");
-                    Box(x-13,66+i*8,27,1,on?"3a565b":"a0724e");
-                    Box(x-13,72+i*8,27,1,on?"121d28":"3a2526");
-                }
-                if(on)for(int k=-11;k<=11;k++){
-                    Box(x+k,76,1,68,k%3==0?"427588":"5c92a1");
-                    Box(x+k,77+(k*k+(int)(clock*38))%60,1,6,"97d2ce");
-                    Box(x+k,142+(k*k+(int)(clock*14))%4,2,1,"bbeee0");
-                }
-                Oval(x,108,20,20,"1d1824");Oval(x,108,18,18,"af7543");
-                Oval(x,108,16,16,"60402f");Oval(x,108,14,14,"231e28");
-                for(int k=0;k<8;k++){
-                    double a=k*Math.PI/4+(on?clock*.36:0);
-                    int tx=x+(int)(17*Math.Cos(a)),ty=108+(int)(17*Math.Sin(a));
-                    Stroke(x,108,tx,ty,3,"995631");Stroke(x,107,tx,ty-1,1,"d6a259");
-                    Box(tx,ty,2,2,"e7b56b");
-                }
-                Oval(x,108,6,6,"33242a");Oval(x,108,4,4,on?"8be4d0":"bd7b40");
-            }
+            MillLamps();
+            for(int j=0;j<3;j++)Sluice(j);
             Coffer();
             string hint=visit.AtCache?"Open coffer":visit.UnderCoffer?"The chest hangs out of reach. Three wheels feed its winch.":
                 visit.AtWheel>=0 && visit.Progress.Sluices!=7?"Turn wheel":"";
             if(hint!="")Prompt(hint,Foot(249),!hint.StartsWith("The"));
         }
-        if(m.Room==6)foreach(int x in new[]{24,424})
-            Oval(x,33,1,3+(int)(clock*8)%2,"fffbd8");
         if(m.Room==4 && !visit.Progress.RootsClear)
             for(int i=0;i<8;i++){
                 int x=220+i*5;
@@ -68,6 +45,58 @@ public partial class Room
             foreach(int y in new[]{39,54}){Box(224,y-1,33,5,"100c16");Box(224,y,33,3,"5f5c6c");Box(224,y,33,1,"c5c2cc");}
         }
         if(visit.AtLift && visit.Target=="")Prompt("Ride lift outside",Foot(249));
+    }
+
+    // One race with its board, its wheel and the basin below. Each keeps its own time.
+    void Sluice(int j)
+    {
+        int x=(int)Visit.Wheels[j].X;
+        bool on=(visit.Progress.Sluices&(1<<j))!=0;
+        float own=clock+j*2.37f;
+        for(int i=0;i<7;i++){
+            Box(x-13,66+i*8,27,7,on?"1c2c38":"5e3a2b");
+            Box(x-13,66+i*8,27,1,on?"3a565b":"a0724e");
+            Box(x-13,72+i*8,27,1,on?"121d28":"3a2526");
+        }
+        if(on){
+            for(int k=-11;k<=11;k++){
+                int strand=Hash(k+40,j),foot=140+(Math.Abs(k)<8?3:0)+strand%2,at=(int)(own*(34+strand%9))+strand%60;
+                Box(x+k,76,1,foot-76,strand%3==0?"427588":strand%3==1?"4f8496":"5c92a1");
+                int y=77+at%60,low=Math.Min(foot,y+5+strand%4);
+                Box(x+k,y,1,low-y,"97d2ce");
+                if(strand%4==0)Box(x+k,77+(at+31)%58,1,3,"c4ece4");
+            }
+            // The water breaks on the basin: rings, uneven foam and a few thrown drops.
+            for(int k=0;k<2;k++){
+                float t=(own*.55f+k*.5f)%1,rx=12+20*t,ry=3+4.5f*t;
+                for(int a=0;a<72;a++){
+                    if((a/5+k)%4==0)continue;
+                    float angle=a*MathF.Tau/72;
+                    int u=(int)MathF.Round(rx*MathF.Cos(angle)),v=(int)MathF.Round(ry*MathF.Sin(angle));
+                    if(u*u/1050f+v*v/52f<1)frame.Tint(x+u,144+v,Canvas.Ink("b9e6df"),.6f*(1-t));
+                }
+            }
+            int boil=(int)(own*9);
+            for(int k=-13;k<=13;k++){
+                float edge=1-k*k/196f;
+                int up=1+(int)(edge*3*Noise(k+boil+60,83+j,4)),down=1+(int)(edge*3*Noise(k-boil+900,84+j,4));
+                Box(x+k,143-up,1,up+down,"9fd2cd");Box(x+k,143-up,1,Math.Max(1,up-1),Hash(k,boil)%3==0?"ffffff":"dcf5ec");
+            }
+            for(int k=0;k<4;k++){
+                float t=(own*1.25f+k*.27f)%1;
+                int side=k%2==0?1:-1;
+                Box(x+side*(7+(int)(t*(9+k*2))),141-(int)(t*(1-t)*(26+k*7))+(int)(t*3),t<.5f?2:1,t<.5f?2:1,t<.6f?"dff5ee":"8fc4c4");
+            }
+        }
+        Oval(x,108,20,20,"1d1824");Oval(x,108,18,18,"af7543");
+        Oval(x,108,16,16,"60402f");Oval(x,108,14,14,"231e28");
+        for(int k=0;k<8;k++){
+            double a=k*Math.PI/4+(on?own*.36:j*.21);
+            int tx=x+(int)(17*Math.Cos(a)),ty=108+(int)(17*Math.Sin(a));
+            Stroke(x,108,tx,ty,3,"995631");Stroke(x,107,tx,ty-1,1,"d6a259");
+            Box(tx,ty,2,2,"e7b56b");
+        }
+        Oval(x,108,6,6,"33242a");Oval(x,108,4,4,on?"8be4d0":"bd7b40");
     }
 
     // The coffer hangs from the winch until all three wheels run, then rides down to its plate.

@@ -11,9 +11,9 @@ static partial class Bestiary
 public partial class Room
 {
     static readonly V boneLight=new(-.52f,-.66f);
-    // Pale flesh, broken, struck, bark, bare wood, dead bark, purple cloth, red cloth, white skin.
+    // Pale flesh, broken, struck, bark, bare wood, dead bark, purple cloth, red cloth, white skin, flesh that is just broken.
     static readonly string[] boneRamps={Bestiary.Pallor,Bestiary.Bruised,"8a6a5a e8d0b0 fff3d8 ffffff ffffff","331d27 63392d 9a643f c8935a ebca8a","7a5a48 b89a78 e2cca0 f8ecc8 fffdf0","24171a 452c26 6b4836 8f6848 b58c62",
-        "160a22 321a48 54306e 7c5296 b48ec4","2a0a14 581824 8c2c34 c05048 f0967a","6a5a68 a898a0 dccfcc f6eee4 ffffff"};
+        "160a22 321a48 54306e 7c5296 b48ec4","2a0a14 581824 8c2c34 c05048 f0967a","6a5a68 a898a0 dccfcc f6eee4 ffffff","171d30 384465 6a7a97 9cabbc ccd5d7"};
     readonly Color[][] boneInks=new Color[boneRamps.Length][];
     Color[] Bones(int kind)=>boneInks[kind]??=Array.ConvertAll(boneRamps[kind].Split(' '),Canvas.Ink);
     /// <summary>A round limb along a curve through the joints. X, Y and Z are the place on the screen and the radius.</summary>
@@ -73,15 +73,16 @@ public partial class Room
             var (hx,hy,ex,ey,fx,fy)=pair switch{0=>(20f,2f,49f,48f,46f,14f),1=>(36f,21f,56f,56f,74f,24f),_=>(27f,42f,48f,64f,64f,47f)};
             float strain=hand.Strain*MathF.Sin(clock*31+hand.Arm)*1.2f;
             // Under the last strain the elbows sink to where a sword can reach them.
-            if(pair==0){ex-=8*hand.Strain;ey+=36*hand.Strain;fx+=6*hand.Strain;fy+=12*hand.Strain;}
+            if(pair==0){float sunk=Sinking(hand.Strain);ex-=8*sunk;ey+=36*sunk;fx+=6*sunk;fy+=12*sunk;}
             hx=body.X+d*(hx+strain);
-            AldrenLimb(kind,hand.Arm,2,new(sx,sy,5.6f),new(body.X+d*ex,ey+breath,5),new(body.X+d*fx,fy+breath*.5f,4.2f),new(hx+d*8,hy,3.4f));
-            AldrenFingers(hand,new(hx,hy),new(-d,-.12f+pair*.1f),kind);
+            AldrenAlive(hand,kind,new Vector3[]{new(sx,sy,5.6f),new(body.X+d*ex,ey+breath,5),new(body.X+d*fx,fy+breath*.5f,4.2f),new(hx+d*8,hy,3.4f)},new(hx,hy),new(-d,-.12f+pair*.1f));
             return;
         }
         if(hand.Grip==Grip.Broken){
             float ex=body.X+d*(24+pair*13),ey=body.Y-42+pair*3,hx=body.X+d*(31+pair*21),hy=body.Y+5+pair*3;
-            AldrenLimb(1,hand.Arm,1,new(sx,sy+4,5),new(ex,ey,4.4f),new((ex+hx)/2+d*2,(ey+hy)/2+4,3.8f),new(hx,hy,2.8f));
+            var rest=new Vector3[]{new(sx,sy+4,5),new(ex,ey,4.4f),new((ex+hx)/2+d*2,(ey+hy)/2+4,3.8f),new(hx,hy,2.8f)};
+            if(AldrenFalling(hand,rest,new(d,.35f)))return;
+            AldrenLimb(1,hand.Arm,1,rest);
             AldrenFingers(hand,new(hx,hy),new(d,.35f),1);
             return;
         }
@@ -89,11 +90,10 @@ public partial class Room
         // The upper arm lifts, and the long forearm falls onto the palm.
         var up=new V(sx+reach*.42f+d*6,Math.Min(sy,palmY)-arch*.55f+breath);
         var low=new V(sx+reach*.86f+d*8,sy+drop*.42f-arch*.3f+breath);
-        AldrenLimb(kind,hand.Arm,2,new(sx,sy,5.8f),new(up.X,up.Y,5.2f),new(low.X,low.Y,4.6f),new((low.X+palmX)/2+d*2,(low.Y+palmY)/2,4),new(palmX,palmY-5,3.2f));
         var way=new V(palmX-low.X,(palmY-low.Y)*1.2f);
         way=way.LengthSquared()<1?V.UnitY:V.Normalize(way);
         if(way.Y<.35f)way=V.Normalize(new V(way.X,.35f));
-        AldrenFingers(hand,new(palmX,palmY),way,kind);
+        AldrenAlive(hand,kind,new Vector3[]{new(sx,sy,5.8f),new(up.X,up.Y,5.2f),new(low.X,low.Y,4.6f),new((low.X+palmX)/2+d*2,(low.Y+palmY)/2,4),new(palmX,palmY-5,3.2f)},new(palmX,palmY),way);
     }
     // The fight is read from the fingers. Closed fingers are one spear. Open fingers are a wide fan with floor between them.
     void AldrenFingers(AldrenHand hand,V palm,V way,int kind)
@@ -148,8 +148,8 @@ public partial class Room
                 for(int i=0;i<4;i++)AldrenDigit(kind,new(palm.X-12,palm.Y-6+i*4,1.6f),new(palm.X,palm.Y-4+i*4,1.9f),new(palm.X+12,palm.Y-7+i*4,1));
                 break;
             default:
-                for(int i=-1;i<=2;i++)AldrenDigit(1,new(palm.X,palm.Y,1.6f),new(palm.X+way.X*5+i*2,palm.Y+3+i%2,1.2f),new(palm.X+way.X*7+i*3,palm.Y+6,.6f));
-                AldrenPalm(1,palm+new V(0,0),4.4f,3,way);
+                for(int i=-1;i<=2;i++)AldrenDigit(kind,new(palm.X,palm.Y,1.6f),new(palm.X+way.X*5+i*2,palm.Y+3+i%2,1.2f),new(palm.X+way.X*7+i*3,palm.Y+6,.6f));
+                AldrenPalm(kind,palm+new V(0,0),4.4f,3,way);
                 break;
         }
     }
@@ -308,12 +308,13 @@ public partial class Room
         if(gone>=1)return;
         var behind=gone>0?frame.Duplicate():null;
         int Kind(AldrenHand h)=>h.Flash>.09f?2:0;
-        bool Near(AldrenHand h)=>h.Grip is not (Grip.Hold or Grip.Broken);
+        bool Near(AldrenHand h)=>h.Grip is not (Grip.Hold or Grip.Broken) || FallsInFront(h);
         for(int pair=2;pair>=0;pair--)foreach(var hand in hands)if(hand.Arm/2==pair && !Near(hand))AldrenArm(body,hand,Kind(hand));
         Pedestal("Doorkeeper",new((int)(clock*4)%8),1,(int)body.X,(int)body.Y);
         float flicker=.9f+.1f*MathF.Sin(clock*11)+.06f*MathF.Sin(clock*17);
         foreach(int d in new[]{-1,1})frame.Glow((int)body.X+d*14,(int)body.Y-66,26,20,Canvas.Ink("ffb060"),.42f*flicker);
         foreach(var hand in hands)if(Near(hand)){
+            if(hand.Grip==Grip.Broken){AldrenArm(body,hand,1);continue;}
             int x=(int)hand.At.X,y=(int)hand.At.Y;
             float near=1-Math.Clamp(hand.Height/70,0,.75f);
             frame.Contact(x,y+3,(int)(15*near)+3,(int)(5*near)+2,.3f+.25f*near);
@@ -325,10 +326,23 @@ public partial class Room
             AldrenArm(body,hand,Kind(hand));
         }
         if(behind==null)return;
-        // He comes apart like dust, from the hem up to the hands.
-        for(int j=View.Top;j<(int)body.Y+30;j++)for(int i=(int)body.X-110;i<=body.X+110;i++){
-            float fleck=(i*71+j*13+i*j)%29/29f;
-            if(gone*200>body.Y+30-j+fleck*40)frame.SetPixel(i,j,behind.GetPixel(i,j));
+        // He comes apart like dust, from the hem up to the hands. Whole tatters go first, and each leaves a pale breath that drifts off.
+        float front=gone*200;
+        int foot=(int)body.Y+30;
+        var breath=new System.Collections.Generic.List<(int X,int Y,Color Ink,float Fade)>();
+        for(int j=View.Top&~1;j<foot;j+=2)for(int i=(int)body.X-110&~1;i<=body.X+110;i+=2){
+            int grain=Hash(i>>1,j>>1);
+            float age=front-(foot-j)-(Noise(i,j,11)*.68f+(grain&15)/15f*.32f)*44;
+            if(age<=0)continue;
+            var skin=frame.GetPixel(i,j);
+            bool his=age<20 && grain/16%5<2 && skin!=behind.GetPixel(i,j);
+            for(int n=0;n<2;n++)for(int m=0;m<2;m++)frame.SetPixel(i+m,j+n,behind.GetPixel(i+m,j+n));
+            if(his)breath.Add((i+2+(int)(age*.2f),j-1-(int)(age*(.15f+grain/80%4*.06f)),skin,age/20));
+        }
+        foreach(var (x,y,skin,fade) in breath){
+            var pale=skin.Lerp(Canvas.Ink("dfe4f2"),.55f);
+            int size=fade<.5f?2:1;
+            for(int n=0;n<size;n++)for(int m=0;m<size;m++)frame.Tint(x+m,y+n,pale,fade<.6f?.95f:.6f);
         }
     }
 }

@@ -19,8 +19,13 @@ public partial class Room
         for(int i=0;i<105;i++){
             float f=Math.Clamp(t*1.7f-i*.005f,0,1);
             double a=i*2.4+f*3;
-            int u=(int)(x+(240-x)*f+Math.Sin(a)*Math.Sin(f*Math.PI)*66);
-            int v=(int)(y-25+(140-y)*f-Math.Sin(f*Math.PI)*(28+i%65));
+            // Every second pair rises from the tatter that leaves at that moment, low ones first. The rest start at his chest.
+            bool low=i%4<2;
+            int from=low?y+38-i:y-25,aside=low?Hash(i,7)%53-26:0;
+            // Each spark keeps its own distance, so the cloud is full in the middle and thin at the edge.
+            int reach=18+Hash(i,3)%52,rise=28+i%65+Hash(i,5)%19-9;
+            int u=(int)(x+aside*(1-f)+(240-x)*f+Math.Sin(a)*Math.Sin(f*Math.PI)*reach);
+            int v=(int)(from+(140-from)*f-Math.Sin(f*Math.PI)*rise);
             if(f<1)Box(u,v,2,2,i%2==0?"ffc86a":"b2ffe4");
             if(t>.45f){
                 double r=(t-.45f)*170+i%4;
