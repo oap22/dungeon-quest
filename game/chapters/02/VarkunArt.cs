@@ -118,6 +118,13 @@ static partial class Bestiary
 public partial class Room
 {
     const float StarBodyWidth=HeartRing.Body;
+    static readonly System.Numerics.Vector<float> steps=Steps();
+    static System.Numerics.Vector<float> Steps()
+    {
+        var all=new float[System.Numerics.Vector<float>.Count];
+        for(int i=0;i<all.Length;i++)all[i]=i;
+        return new(all);
+    }
     float[] bodyNear;int[] bodyAt;int bodyX0,bodyX1,bodyY0,bodyY1;
     static float Speck(int a,int b)
     {
@@ -130,8 +137,9 @@ public partial class Room
     (float[] Run,float[] Size,V[] Way) TraceBody(IReadOnlyList<V> line,Func<float,float> thick)
     {
         int n=line.Count,wide=View.Width,high=View.Height;
-        bodyNear??=new float[wide*high];bodyAt??=new int[wide*high];
-        Array.Fill(bodyNear,1e9f);
+        if(bodyNear==null){bodyNear=new float[wide*high];bodyAt=new int[wide*high];Array.Fill(bodyNear,1e9f);}
+        // Only the ground under the last body has to be cleared.
+        else for(int y=bodyY0;y<=bodyY1;y++)bodyNear.AsSpan(y*wide+bodyX0,bodyX1-bodyX0+1).Fill(1e9f);
         (bodyX0,bodyX1,bodyY0,bodyY1)=(wide,-1,high,-1);
         var run=new float[n];var size=new float[n];var way=new V[n];
         for(int i=0;i<n;i++){
@@ -146,11 +154,24 @@ public partial class Room
             if(x0>x1||y0>y1)continue;
             bodyX0=Math.Min(bodyX0,x0);bodyX1=Math.Max(bodyX1,x1);bodyY0=Math.Min(bodyY0,y0);bodyY1=Math.Max(bodyY1,y1);
             float per=1/(r*r);
+            int strip=System.Numerics.Vector<float>.Count;
+            var mark=new System.Numerics.Vector<int>(i);
             for(int y=y0;y<=y1;y++){
                 float dy=(y-cy)*(y-cy),half=r*r-dy;
                 if(half<=0)continue;
                 half=MathF.Sqrt(half);
-                for(int x=Math.Max(x0,(int)MathF.Ceiling(cx-half)),at=y*wide+x;x<=x1 && x<cx+half;x++,at++){
+                int x=Math.Max(x0,(int)MathF.Ceiling(cx-half)),at=y*wide+x;
+                var middle=new System.Numerics.Vector<float>(cx);
+                for(;x+strip-1<=x1 && x+strip-1<cx+half;x+=strip,at+=strip){
+                    var off=steps+new System.Numerics.Vector<float>(x)-middle;
+                    var far=(off*off+new System.Numerics.Vector<float>(dy))*per;
+                    var old=new System.Numerics.Vector<float>(bodyNear,at);
+                    var closer=System.Numerics.Vector.LessThan(far,old);
+                    if(System.Numerics.Vector.EqualsAll(closer,System.Numerics.Vector<int>.Zero))continue;
+                    System.Numerics.Vector.ConditionalSelect(closer,far,old).CopyTo(bodyNear,at);
+                    System.Numerics.Vector.ConditionalSelect(closer,mark,new System.Numerics.Vector<int>(bodyAt,at)).CopyTo(bodyAt,at);
+                }
+                for(;x<=x1 && x<cx+half;x++,at++){
                     float far=((x-cx)*(x-cx)+dy)*per;
                     if(far<bodyNear[at]){bodyNear[at]=far;bodyAt[at]=i;}
                 }
@@ -167,96 +188,17 @@ public partial class Room
     /// <param name="from">Pixels of body before this line, so that two pieces match.</param>
     void StarBody(IReadOnlyList<V> line,float rim,float ice,IReadOnlyList<StarLight> lights,float taper=0,float from=0,bool cut=false)
     {
-        line=Thin(line);
-        if(line.Count<2)return;
-        int n=line.Count,wide=View.Width;
-        var (run,size,way)=TraceBody(line,left=>StarBodyWidth*(taper>0?MathF.Min(1,.06f+MathF.Pow(left/taper,.75f)):1));
-        Color ink=Canvas.Ink("04040b"),deep=Canvas.Ink("0b0f22"),dusk=Canvas.Ink("191338"),high0=Canvas.Ink("e4f8ff"),low0=Canvas.Ink("4a86bc"),soft=Canvas.Ink("27477c"),far0=Canvas.Ink("131d3c");
-        Color c1a3c68=Canvas.Ink("1a3c68"),c2c4c98=Canvas.Ink("2c4c98"),c2c6294=Canvas.Ink("2c6294"),c3c4a78=Canvas.Ink("3c4a78"),c4c8fbe=Canvas.Ink("4c8fbe"),c5a4038=Canvas.Ink("5a4038"),c6d80b4=Canvas.Ink("6d80b4"),c7ab0f0=Canvas.Ink("7ab0f0"),c8cc8e6=Canvas.Ink("8cc8e6"),ca8c4ff=Canvas.Ink("a8c4ff"),cb8a088=Canvas.Ink("b8a088"),cc05a20=Canvas.Ink("c05a20"),cd8f4ff=Canvas.Ink("d8f4ff"),cffc860=Canvas.Ink("ffc860"),cffd6a0=Canvas.Ink("ffd6a0"),cffffff=Canvas.Ink("ffffff");
-        // Rows do not touch each other, so they can be shaded side by side.
-        System.Threading.Tasks.Parallel.For(bodyY0,bodyY1+1,y=>{for(int x=bodyX0;x<=bodyX1;x++){
-            int at=y*wide+x;
-            if(bodyNear[at]>1)continue;
-            int i=bodyAt[at];
-            float px=x+View.Left-line[i].X,py=y+View.Top-line[i].Y,r=size[i];
-            float along=px*way[i].X+py*way[i].Y,side=px*-way[i].Y+py*way[i].X;
-            if(cut && (i==0 && along<-1 || i==n-1 && along>1))continue;
-            float s=from+run[i]+along,edge=r-MathF.Sqrt(px*px+py*py),q=side/r;
-            float nx=-way[i].Y*q,ny=way[i].X*q,l=-(nx*.62f+ny*.78f);
-            float grain=((x&1)*2+(y&1)*3&3)*.25f;
-            // Overlapping scales, brightest along the lit side.
-            int row=(int)MathF.Floor(side/6+50);
-            float u=(s+(row&1)*4.5f)%9-4.5f,v=side-(row-50)*6-3,arc=MathF.Sqrt((u-1.5f)*(u-1.5f)+v*v*1.5f);
-            var paint=ink;
-            if(arc>3.3f && arc<4.6f && u>-1)paint=l>.25f?far0:deep;
-            else if(l+grain*.4f>.72f)paint=deep;
-            // Thin violet clouds drift inside him.
-            float cloud=MathF.Sin(s*.043f+side*.09f+clock*.3f)+MathF.Sin(s*.021f-side*.13f+2)+MathF.Sin(s*.011f+clock*.17f);
-            if(cloud+grain*.5f>1.5f)paint=paint.Lerp(dusk,.75f);
-            // Small stars, fixed in his body.
-            int a=(int)MathF.Floor(s/8),b=(int)MathF.Floor(side/8+40);
-            float seed=Speck(a,b);
-            if(seed<.36f && (int)(s-a*8)==(int)(seed*21) && (int)(side+320-b*8)==(int)(seed*97)%8){
-                bool dim=MathF.Sin(clock*(1.5f+seed*4)+seed*90)<-.3f;
-                paint=(seed<.05f?cffffff:seed<.12f?cffd6a0:seed<.2f?ca8c4ff:dim?c3c4a78:c6d80b4);
-            }
-            if(ice>0){
-                // Ice grows in plates. Each plate leans its own way and keeps one tone.
-                float best=1e9f,next=1e9f,face=0,seedAt=0;
-                int ca=(int)MathF.Floor(s/13),cb=(int)MathF.Floor(side/11+40);
-                for(int j=-1;j<=1;j++)for(int k=-1;k<=1;k++){
-                    float h=Speck(ca+k,cb+j+77),g=Speck(ca+k+31,cb+j);
-                    float ox=(ca+k+h)*13-s,oy=(cb+j+g-40)*11-side,d=ox*ox+oy*oy;
-                    if(d<best){next=best;best=d;face=h;seedAt=g;}else if(d<next)next=d;
-                }
-                float seam=MathF.Sqrt(next)-MathF.Sqrt(best);
-                if(seedAt<ice*1.05f){
-                    float tone=l*.55f+face*.7f+(seam<1.2f?.5f:0)+grain*.12f;
-                    paint=paint.Lerp((tone>1?cd8f4ff:tone>.75f?c8cc8e6:tone>.45f?c4c8fbe:tone>.15f?c2c6294:c1a3c68),tone>1?.95f:.82f);
-                }
-            }
-            // Every star he holds lights him from inside.
-            for(int k=0;k<lights.Count;k++){
-                var one=lights[k];
-                if(one.State==Swallowed.Gone)continue;
-                float dx=x+View.Left-one.At.X,dy=y+View.Top-one.At.Y,d=dx*dx+dy*dy;
-                bool warm=one.State==Swallowed.Warm;
-                float reach=warm?30+2*MathF.Sin(clock*7):25;
-                if(d>reach*reach)continue;
-                float glow=1-MathF.Sqrt(d)/reach;
-                glow=MathF.Floor(glow*6+grain)/6;
-                paint=paint.Lerp((warm?glow>.5f?cffc860:cc05a20:k%3==1?glow>.5f?cb8a088:c5a4038:glow>.5f?c7ab0f0:c2c4c98),MathF.Min(.92f,glow*(warm?1.25f:1.05f)));
-            }
-            if(rim>0){
-                float light=Math.Clamp(l*.75f+.45f,0,1);
-                if(edge<1.15f)paint=paint.Lerp(low0.Lerp(high0,light),rim);
-                else if(edge<2.3f)paint=paint.Lerp(soft.Lerp(low0,light*.6f),rim*.8f);
-                else if(edge<4.6f+grain*2)paint=paint.Lerp(far0,rim*.6f);
-            }
-            frame.SetPixel(x+View.Left,y+View.Top,paint);
-        }});
-        // Frost stands on his back, and icicles hang below. A bare gap has none.
-        if(rim>.3f){
-            float next=9;
-            for(int i=1;i<n-1;i++){
-                if(run[i]<next || size[i]<7)continue;
-                int id=(int)((from+run[i])/3);
-                float h=Speck(id,5),r=size[i],up=way[i].X>0?1:-1;
-                next=run[i]+9+h*9;
-                var normal=new V(way[i].Y,-way[i].X)*up;
-                float steep=MathF.Abs(normal.Y);
-                var top=line[i]+normal*(r-1.5f);
-                float tall=(5+h*8)*(.55f+.45f*steep)*rim*(1+.5f*ice);
-                Shard(top,normal*tall-way[i]*up*tall*.45f,3+h*2.2f);
-                if(steep<.35f)continue;
-                var under=line[i]-normal*(r-1)+way[i]*4;
-                int drop=(int)((3+Speck(id,9)*12)*rim*(1+.6f*ice));
-                for(int j=0;j<drop;j++)Box((int)under.X,(int)under.Y+j,j<drop/3?2:1,1,j<2?"4a86bc":j<drop*2/3?"9fd6f2":"e4f8ff");
-            }
-        }
-        foreach(var one in lights)StarCore(one);
+        var skin=SkinFor(line,rim,ice,lights,taper,from,cut);
+        if(skin.Line.Length>=2){
+            if(skin.Sights==2)Bake(skin);
+            if(skin.Baked)Lay(skin);
+            else Shade(skin);
+        }else return;
+        foreach(var one in skin.Lights)StarCore(one);
     }
-    void Shard(V foot,V way,float thick)
+    static readonly uint shardTip=Canvas.Bits("ffffff"),shardLit=Canvas.Bits("c4ecfc"),shardFoot=Canvas.Bits("2c5a8c"),shardDark=Canvas.Bits("5f9fcc");
+    void Shard(V foot,V way,float thick)=>Shard(frame,foot,way,thick);
+    static void Shard(Canvas onto,V foot,V way,float thick)
     {
         float length=way.Length();
         if(length<1)return;
@@ -267,7 +209,7 @@ public partial class Room
             for(float k=-half;k<=half;k+=.6f){
                 var p=at+side*k;
                 bool lit=side.X*k+side.Y*k<0;
-                frame.SetPixel((int)MathF.Round(p.X),(int)MathF.Round(p.Y),Canvas.Ink(t>length-2?"ffffff":lit?"c4ecfc":t<2?"2c5a8c":"5f9fcc"));
+                onto.FillRect((int)MathF.Round(p.X),(int)MathF.Round(p.Y),1,1,t>length-2?shardTip:lit?shardLit:t<2?shardFoot:shardDark);
             }
         }
     }
