@@ -44,6 +44,9 @@ public sealed partial class Visit
     static partial void RegisterSecond();
     internal static bool HasCrossroads=>country.ContainsKey("crossroads");
     string destinationArea;
+    internal static District Country(string area)=>country[area];
+    /// <summary>The land or hall that the fade leads to. Empty when nobody travels, and after the arrival.</summary>
+    internal string Bound=>Transitioning && !arrived && destination==Place.Country?destinationArea:"";
 
     void ToDistrict(string area,Vector2 point,string facing)
     {

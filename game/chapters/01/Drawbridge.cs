@@ -41,36 +41,60 @@ public partial class Room
         var plate=art["meadow"];
         var g=new Canvas(Visit.GreenWidth,640);
         g.BlitRect(plate,new(0,0,Plate,640),Vector2I.Zero);
-        var source=new Canvas(plate);
-        Spread(0,640,[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] (y)=>{for(int x=Plate;x<g.Width;x++){
-            float depth=RiverDepth(x,y);
-            int mirror=2*Plate-1-x,seam=x-Plate-(int)(Noise(x,y,8)*16);
-            Color c;
-            if(depth>0 || y is >=150 and <=163 && x<near[y]+3){
-                c=source.GetPixel(312+Fold(x-Plate,240),592+Fold(y,40));
-                if(depth>0){
-                    if(depth<2.2f)c=Canvas.Ink(Noise(x,y,5)>.35f?"a8cfc8":"5c98a4");
-                    else if(depth<11 && x<960)c=c.Darkened(.34f*(1-depth/11));
+        var source=Canvas.Read(plate);
+        int wide=g.Width-Plate;
+        // Where each column looks in the water, the grass and the road of the plate.
+        var wet=new int[wide];var turf=new int[wide];var trod=new int[wide];var shores=new float[wide];
+        for(int i=0;i<wide;i++){
+            int x=Plate+i;
+            wet[i]=312+Fold(i,240);turf[i]=627+Fold(x-830,170);trod[i]=668+Fold(x-868,130);shores[i]=3*(Noise(x,3,9)-.5f);
+        }
+        uint foam=Canvas.Bits("a8cfc8"),shoal=Canvas.Bits("5c98a4"),soil=Canvas.Bits("4c3a35"),weed=Canvas.Bits("5f8a3b"),clay=Canvas.Bits("6e5238"),moss=Canvas.Bits("87a243");
+        Spread(0,640,[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] (y)=>{
+            var row=g.Pixels.AsSpan(y*g.Width,g.Width);
+            ReadOnlySpan<uint> Line(int at)=>source.Pixels.AsSpan(at*source.Width,source.Width);
+            ReadOnlySpan<uint> old=Line(y),water=Line(592+Fold(y,40)),grass=Line(172+Fold(y-172,140)),earth=Line(328+Fold(y-328,24));
+            bool ford=y is >=150 and <=163,path=y is >140 and <174;
+            for(int x=Plate;x<g.Width;x++){
+                int i=x-Plate;
+                float depth=Math.Min(x-near[y],far[y]-x);
+                uint p;
+                if(depth>0 || ford && x<near[y]+3){
+                    uint c=water[wet[i]];
+                    p=depth is <=0 or >=2.2f?Canvas.Trip(c):Noise(x,y,5)>.35f?foam:shoal;
+                    if(depth>=2.2f && depth<11 && x<960)p=Canvas.Bits(Canvas.Unpack(c).Darkened(.34f*(1-depth/11)));
+                }else{
+                    // The seam reaches less than 40 columns in.
+                    int seam=i<40?i-(int)(Noise(x,y,8)*16):i;
+                    p=Canvas.Trip(path && seam<24 && depth<-6 || seam<(y<140?12:18)?old[2*Plate-1-x]:grass[turf[i]]);
                 }
-            }else if(y is >140 and <174 && seam<24 && depth<-6 || seam<(y<140?12:18))c=source.GetPixel(mirror,y);
-            else c=source.GetPixel(627+Fold(x-830,170),172+Fold(y-172,140));
-            // The pond ends in a point under the last of the painted bank.
-            float shore=y-632-(x-Plate)*.2f-3*(Noise(x,3,9)-.5f);
-            if(shore>-3 && depth<=0)c=shore>0?source.GetPixel(312+Fold(x-Plate,240),592+Fold(y,40)):Canvas.Ink(shore>-1?"4c3a35":"5f8a3b");
-            if(depth is <=0 and >-7 && y is <150 or >163){
-                c=Canvas.Ink(depth>-3?"4c3a35":depth>-5?"6e5238":Hash(x,y/2)%3==0?"87a243":"5f8a3b");
+                if(depth<=0){
+                    // The pond ends in a point under the last of the painted bank.
+                    if(y>620){
+                        float shore=y-632-(x-Plate)*.2f-shores[i];
+                        if(shore>-3)p=shore>0?Canvas.Trip(water[wet[i]]):shore>-1?soil:weed;
+                    }
+                    if(depth>-7 && !ford)p=depth>-3?soil:depth>-5?clay:Hash(x,y/2)%3==0?moss:weed;
+                    // The road lies between rows 341 and 345 and is less than 30 wide on each side.
+                    if(y is >=310 and <=376){
+                        float gap=RoadGap(x,y);
+                        if(gap<30 && gap-24-7*(Noise(x,y,15)-.5f)-(Hash(x/3,y/2)&1) is <0 and var road){
+                            uint sand=earth[trod[i]];
+                            p=Canvas.Trip(sand);
+                            bool rim=road>-3;
+                            // Old and new earth fade into each other across the edge of the plate.
+                            if(rim || x<Plate+56){
+                                var c=Canvas.Unpack(sand);
+                                if(rim)c=c.Darkened(.16f);
+                                if(x<Plate+56 && Canvas.Unpack(old[2*Plate-1-x]) is var worn && worn.R>worn.G*1.1f)c=worn.Lerp(c,(x-Plate)/56f);
+                                p=Canvas.Bits(c);
+                            }
+                        }
+                    }
+                }
+                row[x]=p;
             }
-            // The road lies between rows 341 and 345 and is less than 30 wide on each side.
-            float road=y is <310 or >376?1:RoadGap(x,y)-24-7*(Noise(x,y,15)-.5f)-(Hash(x/3,y/2)&1);
-            if(road<0 && depth<=0){
-                c=source.GetPixel(668+Fold(x-868,130),328+Fold(y-328,24));
-                if(road>-3)c=c.Darkened(.16f);
-                // Old and new earth fade into each other across the edge of the plate.
-                var old=source.GetPixel(mirror,y);
-                if(x<Plate+56 && old.R>old.G*1.1f)c=old.Lerp(c,(x-Plate)/56f);
-            }
-            g.SetPixel(x,y,c);
-        }});
+        });
         // Banks, stones and flowers. The road and both bridgeheads stay clear.
         for(int i=0;i<430;i++){
             int x=Plate+Hash(i,61)%356,y=176+Hash(i,62)%456;

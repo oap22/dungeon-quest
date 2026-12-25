@@ -4,15 +4,22 @@ using System.Runtime.CompilerServices;
 using System.Collections.Generic;
 using System.Numerics;
 using V=System.Numerics.Vector2;
+using Vector4=System.Numerics.Vector4;
 
 // Varkun's body holds still for most of the time, and only the clouds and stars inside him move.
 // A body that was drawn twice in the same place is kept, with both colours of every pixel that can change.
 public partial class Room
 {
-    static readonly Color starInk=Canvas.Ink("04040b"),starDeep=Canvas.Ink("0b0f22"),starDusk=Canvas.Ink("191338"),starHigh=Canvas.Ink("e4f8ff"),starLow=Canvas.Ink("4a86bc"),starSoft=Canvas.Ink("27477c"),starFar=Canvas.Ink("131d3c"),
-        starDim=Canvas.Ink("3c4a78"),starPlain=Canvas.Ink("6d80b4"),starWhite=Canvas.Ink("ffffff"),starAmber=Canvas.Ink("ffd6a0"),starBlue=Canvas.Ink("a8c4ff");
-    static readonly Color[] iceTones={Canvas.Ink("1a3c68"),Canvas.Ink("2c6294"),Canvas.Ink("4c8fbe"),Canvas.Ink("8cc8e6"),Canvas.Ink("d8f4ff")};
-    static readonly Color glowGold=Canvas.Ink("ffc860"),glowRust=Canvas.Ink("c05a20"),glowSand=Canvas.Ink("b8a088"),glowClay=Canvas.Ink("5a4038"),glowSky=Canvas.Ink("7ab0f0"),glowDeep=Canvas.Ink("2c4c98");
+    // Four numbers at a time do the same sums as the engine's own mix of two colours, and much faster.
+    static Vector4 Paint(string hex)=>Unsafe.BitCast<Color,Vector4>(Canvas.Ink(hex));
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    static Vector4 Blend(Vector4 from,Vector4 to,float part)=>from+(to-from)*part;
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    static uint Bits(Vector4 paint)=>Canvas.Bits(Unsafe.BitCast<Vector4,Color>(paint));
+    static readonly Vector4 starInk=Paint("04040b"),starDeep=Paint("0b0f22"),starDusk=Paint("191338"),starHigh=Paint("e4f8ff"),starLow=Paint("4a86bc"),starSoft=Paint("27477c"),starFar=Paint("131d3c"),
+        starDim=Paint("3c4a78"),starPlain=Paint("6d80b4"),starWhite=Paint("ffffff"),starAmber=Paint("ffd6a0"),starBlue=Paint("a8c4ff");
+    static readonly Vector4[] iceTones={Paint("1a3c68"),Paint("2c6294"),Paint("4c8fbe"),Paint("8cc8e6"),Paint("d8f4ff")};
+    static readonly Vector4 glowGold=Paint("ffc860"),glowRust=Paint("c05a20"),glowSand=Paint("b8a088"),glowClay=Paint("5a4038"),glowSky=Paint("7ab0f0"),glowDeep=Paint("2c4c98");
     static readonly uint icicleTop=Canvas.Bits("4a86bc"),icicle=Canvas.Bits("9fd6f2"),icicleTip=Canvas.Bits("e4f8ff");
 
     sealed class StarSkin
@@ -87,20 +94,20 @@ public partial class Room
             var row=frame.Pixels.AsSpan(y*wide,wide);
             for(int x=x0;x<=x1;x++){
                 int at=y*wide+x;
-                if(bodyNear[at]<=1 && StarPixel(c,x,y,bodyAt[at],clock,0,out var paint,out _))row[x]=Canvas.Bits(paint);
+                if(bodyNear[at]<=1 && StarPixel(c,x,y,bodyAt[at],clock,false,out var paint,out _,out _))row[x]=Bits(paint);
             }
         });
         Frost(c,frame);
     }
     /// <summary>Where a pixel lies on the body, for the parts of it that move.</summary>
     struct StarSpot { internal float S,Side,Grain,Seed; internal bool Star; }
-    /// <param name="force">0 asks the clock. -1 leaves the cloud out and lets stars shine. 1 is a cloud, or a dim star.</param>
+    /// <param name="both">Do not ask the clock: paint is without the cloud and lets stars shine, and other is a cloud, or a dim star.</param>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    static bool StarPixel(StarSkin c,int x,int y,int i,float clock,int force,out Color paint,out StarSpot spot)
+    static bool StarPixel(StarSkin c,int x,int y,int i,float clock,bool both,out Vector4 paint,out Vector4 other,out StarSpot spot)
     {
         V p=c.Line[i],way=c.Way[i];
         float r=c.Size[i],rim=c.Rim,ice=c.Ice;
-        paint=starInk;spot=default;
+        paint=other=starInk;spot=default;
         float px=x+View.Left-p.X,py=y+View.Top-p.Y;
         float along=px*way.X+py*way.Y,side=px*-way.Y+py*way.X;
         if(c.Cut && (i==0 && along<-1 || i==c.Line.Length-1 && along>1))return false;
@@ -113,8 +120,9 @@ public partial class Room
         bool star=seed<.36f && (int)(s-a*8)==(int)(seed*21) && (int)(side+320-b*8)==(int)(seed*97)%8;
         spot.S=s;spot.Side=side;spot.Grain=grain;spot.Seed=seed;spot.Star=star;
         if(star){
-            bool dim=seed>=.2f && (force==0?MathF.Sin(clock*(1.5f+seed*4)+seed*90)<-.3f:force>0);
+            bool dim=!both && seed>=.2f && MathF.Sin(clock*(1.5f+seed*4)+seed*90)<-.3f;
             paint=seed<.05f?starWhite:seed<.12f?starAmber:seed<.2f?starBlue:dim?starDim:starPlain;
+            other=both && seed>=.2f?starDim:paint;
         }else{
             // Overlapping scales, brightest along the lit side.
             int row=(int)MathF.Floor(side/6+50);
@@ -122,7 +130,8 @@ public partial class Room
             if(arc>3.3f && arc<4.6f && u>-1)paint=l>.25f?starFar:starDeep;
             else if(l+grain*.4f>.72f)paint=starDeep;
             // Thin violet clouds drift inside him.
-            if(force==0?Cloud(s*.043f+side*.09f,MathF.Sin(s*.021f-side*.13f+2),s*.011f,grain*.5f,clock):force>0)paint=paint.Lerp(starDusk,.75f);
+            other=both?Blend(paint,starDusk,.75f):paint;
+            if(!both && Cloud(s*.043f+side*.09f,MathF.Sin(s*.021f-side*.13f+2),s*.011f,grain*.5f,clock))paint=Blend(paint,starDusk,.75f);
         }
         if(ice>0){
             // Ice grows in plates. Each plate leans its own way and keeps one tone.
@@ -136,7 +145,9 @@ public partial class Room
             float seam=MathF.Sqrt(next)-MathF.Sqrt(best);
             if(seedAt<ice*1.05f){
                 float tone=l*.55f+face*.7f+(seam<1.2f?.5f:0)+grain*.12f;
-                paint=paint.Lerp(iceTones[tone>1?4:tone>.75f?3:tone>.45f?2:tone>.15f?1:0],tone>1?.95f:.82f);
+                var plate=iceTones[tone>1?4:tone>.75f?3:tone>.45f?2:tone>.15f?1:0];
+                float cover=tone>1?.95f:.82f;
+                paint=Blend(paint,plate,cover);other=Blend(other,plate,cover);
             }
         }
         // Every star he holds lights him from inside.
@@ -150,13 +161,17 @@ public partial class Room
             if(d>reach*reach)continue;
             float glow=1-MathF.Sqrt(d)/reach;
             glow=MathF.Floor(glow*6+grain)/6;
-            paint=paint.Lerp(warm?glow>.5f?glowGold:glowRust:k%3==1?glow>.5f?glowSand:glowClay:glow>.5f?glowSky:glowDeep,MathF.Min(.92f,glow*(warm?1.25f:1.05f)));
+            var shine=warm?glow>.5f?glowGold:glowRust:k%3==1?glow>.5f?glowSand:glowClay:glow>.5f?glowSky:glowDeep;
+            float much=MathF.Min(.92f,glow*(warm?1.25f:1.05f));
+            paint=Blend(paint,shine,much);other=Blend(other,shine,much);
         }
         if(rim>0){
             float light=Math.Clamp(l*.75f+.45f,0,1);
-            if(edge<1.15f)paint=paint.Lerp(starLow.Lerp(starHigh,light),rim);
-            else if(edge<2.3f)paint=paint.Lerp(starSoft.Lerp(starLow,light*.6f),rim*.8f);
-            else if(edge<4.6f+grain*2)paint=paint.Lerp(starFar,rim*.6f);
+            if(edge<4.6f+grain*2){
+                var frost=edge<1.15f?Blend(starLow,starHigh,light):edge<2.3f?Blend(starSoft,starLow,light*.6f):starFar;
+                float much=edge<1.15f?rim:edge<2.3f?rim*.8f:rim*.6f;
+                paint=Blend(paint,frost,much);other=Blend(other,frost,much);
+            }
         }
         return true;
     }
@@ -166,6 +181,7 @@ public partial class Room
         return cloud+grain>1.5f;
     }
     /// <summary>Frost stands on his back, and icicles hang below. A bare gap has none.</summary>
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void Frost(StarSkin c,Canvas onto)
     {
         var (line,way,run,size)=(c.Line,c.Way,c.Run,c.Size);
@@ -188,6 +204,7 @@ public partial class Room
             for(int j=0;j<drop;j++)onto.FillRect((int)under.X,(int)under.Y+j,j<drop/3?2:1,1,j<2?icicleTop:j<drop*2/3?icicle:icicleTip);
         }
     }
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Bake(StarSkin c)
     {
         Trace(c);
@@ -224,9 +241,8 @@ public partial class Room
                 c.A[to]=c.SinA[to]=c.CosA[to]=c.B[to]=c.SinB[to]=c.CosB[to]=c.Still[to]=0;c.Rest[to]=-9;
                 if(frost[at]!=0){c.Clear[to]=c.Cloudy[to]=frost[at];continue;}
                 int i=bodyAt[at];
-                StarPixel(c,x,y,i,0,-1,out var clear,out var spot);
-                StarPixel(c,x,y,i,0,1,out var cloudy,out _);
-                c.Clear[to]=Canvas.Bits(clear);c.Cloudy[to]=Canvas.Bits(cloudy);
+                StarPixel(c,x,y,i,0,true,out var clear,out var cloudy,out var spot);
+                c.Clear[to]=Bits(clear);c.Cloudy[to]=Bits(cloudy);
                 foreach(var one in c.Lights){
                     if(one.State!=Swallowed.Warm)continue;
                     float dx=x+View.Left-one.At.X,dy=y+View.Top-one.At.Y;
@@ -277,6 +293,6 @@ public partial class Room
         foreach(var (at,dim,speed,phase) in c.Blinks)if(MathF.Sin(now*speed+phase)<-.3f)pixels[at]=dim;
         if(c.Warm.Count==0)return;
         c.Reach=30+2*MathF.Sin(now*7);
-        foreach(var (x,y,i) in c.Warm){StarPixel(c,x,y,i,now,0,out var paint,out _);pixels[y*wide+x]=Canvas.Bits(paint);}
+        foreach(var (x,y,i) in c.Warm){StarPixel(c,x,y,i,now,false,out var paint,out _,out _);pixels[y*wide+x]=Bits(paint);}
     }
 }

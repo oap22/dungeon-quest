@@ -7,10 +7,16 @@ public partial class Room
     // Sow the bare patches from the healthy end of the field.
     void Regrow(Canvas g)
     {
-        var source=new Canvas(art["meadow"]);
-        for(int y=0;y<128;y++)for(int x=434+Hash(y,3)%4;x<702;x++){
-            if(y>107 && x is >488 and <626)continue; // The apothecary roof.
-            g.SetPixel(x,y,source.GetPixel(702+Fold(702-x,96),y));
+        var source=Canvas.Read(art["meadow"]);
+        Span<int> from=stackalloc int[702-434];
+        for(int i=0;i<from.Length;i++)from[i]=702+Fold(702-434-i,96);
+        for(int y=0;y<128;y++){
+            var row=source.Pixels.AsSpan(y*source.Width,source.Width);
+            var to=g.Pixels.AsSpan(y*g.Width,g.Width);
+            for(int x=434+Hash(y,3)%4;x<702;x++){
+                if(y>107 && x is >488 and <626)continue; // The apothecary roof.
+                to[x]=Canvas.Trip(row[from[x-434]]);
+            }
         }
     }
     static readonly (int X,int Y,int U,int V)[] bunting={(268,186,498,186),(286,418,500,376),(576,376,656,362)};
@@ -18,9 +24,11 @@ public partial class Room
     void Harvest(Canvas g)
     {
         // The channel runs high and bright.
-        for(int y=60;y<170;y++)for(int x=0;x<900;x++){
-            var c=g.GetPixel(x,y);
-            if(Watery(c) && (y<82 || y>145 || x is >260 and <285))g.SetPixel(x,y,c.Lerp(Canvas.Ink("5fc0cc"),.3f));
+        for(int y=60;y<170;y++){
+            bool all=y is <82 or >145;
+            var row=g.Pixels.AsSpan(y*g.Width,g.Width);
+            for(int x=all?0:261;x<(all?900:285);x++)
+                if(Watery(row[x]))row[x]=Canvas.Bits(Canvas.Unpack(row[x]).Lerp(Canvas.Ink("5fc0cc"),.3f));
         }
         void Sheaf(int x,int y)
         {

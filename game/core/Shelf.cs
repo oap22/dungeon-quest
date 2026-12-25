@@ -15,9 +15,8 @@ internal sealed class Shelf
     readonly ConcurrentDictionary<string,Image> ready=new();
     readonly ConcurrentDictionary<string,Lazy<bool>> due=new();
     readonly ConcurrentQueue<Lazy<bool>> queue=new();
-    // For hands that have nothing else to do.
-    readonly ConcurrentQueue<Action> spare=new();
     readonly List<Task> hands=new();
+    Thread quiet;
     volatile bool closed;
 
     public Image this[string key]
@@ -44,18 +43,19 @@ internal sealed class Shelf
     /// <summary>Start on the promises. One core stays free for the game.</summary>
     public void Start(bool eager)
     {
-        if(Eager=eager)Warmth.Spread(spare.Enqueue);
-        for(int i=Math.Clamp(System.Environment.ProcessorCount-1,1,4);i>0;i--)Hire(i==1);
+        for(int i=Math.Clamp(System.Environment.ProcessorCount-1,1,4);i>0;i--)Hire();
+        if(!(Eager=eager))return;
+        // The pictures come first. Then one thread compiles, and more would only take the cores from the game.
+        var first=hands.ToArray();
+        quiet=Warmth.Quietly(()=>{Task.WaitAll(first);Warmth.Compile(()=>closed);});
     }
-    // One hand takes the spare work too. The others would only take the cores from the game.
-    void Hire(bool patient=false)
+    void Hire()
     {
         hands.RemoveAll(hand=>hand.IsCompleted);
         hands.Add(Task.Run(()=>{
             while(!closed)
                 try{
                     if(queue.TryDequeue(out var work))_=work.Value;
-                    else if(patient && spare.TryDequeue(out var warm))warm();
                     else return;
                 }catch(Exception ex){GD.PrintErr(ex);}
         }));
@@ -69,22 +69,31 @@ internal sealed class Shelf
         if(hands.TrueForAll(hand=>hand.IsCompleted))Hire();
     }
     /// <summary>The engine must not close while a thread still talks to it.</summary>
-    public void Close(){closed=true;Task.WaitAll(hands.ToArray());}
+    public void Close(){closed=true;Task.WaitAll(hands.ToArray());quiet?.Join();}
 }
 /// <summary>Compiles the game's own code before it is needed, so that the first picture of a place does not wait for it.</summary>
 static class Warmth
 {
-    /// <summary>Hand out the work in small parts, with the painters first.</summary>
-    internal static void Spread(Action<Action> later)
+    /// <summary>A thread for work that nobody waits for. The system runs it after the threads that draw.</summary>
+    internal static Thread Quietly(Action work)
     {
-        later(()=>RuntimeHelpers.RunClassConstructor(typeof(Outfit).TypeHandle));
-        later(()=>{
-            var types=typeof(Room).Assembly.GetTypes().Where(type=>!type.ContainsGenericParameters && !type.IsSubclassOf(typeof(Delegate))).OrderBy(Turn).ToArray();
-            // Code that is tuned from the start comes out better after its class is ready, so it goes last.
-            foreach(bool tuned in new[]{false,true})foreach(var type in types)
-                foreach(var part in type.GetMethods(all).Concat<MethodBase>(type.GetConstructors(all)).Where(method=>Whole(method) && Tuned(method)==tuned).Chunk(32))
-                    later(()=>{foreach(var method in part)RuntimeHelpers.PrepareMethod(method.MethodHandle);});
-        });
+        var thread=new Thread(()=>{try{work();}catch(Exception ex){GD.PrintErr(ex);}}){IsBackground=true,Priority=ThreadPriority.BelowNormal};
+        thread.Start();
+        return thread;
+    }
+    /// <summary>Compile everything, with the painters first.</summary>
+    internal static void Compile(Func<bool> closed)
+    {
+        RuntimeHelpers.RunClassConstructor(typeof(Outfit).TypeHandle);
+        var types=typeof(Room).Assembly.GetTypes().Where(type=>!type.ContainsGenericParameters && !type.IsSubclassOf(typeof(Delegate))).OrderBy(Turn)
+            // The first sound of a place comes in the middle of the game.
+            .Concat([typeof(AudioStream),typeof(AudioStreamWav),typeof(AudioStream.MethodName),typeof(AudioStreamWav.MethodName),typeof(AudioStreamPlayer),typeof(AudioStreamPlayer.MethodName)]).ToArray();
+        // Code that is tuned from the start comes out better after its class is ready, so it goes last.
+        foreach(bool tuned in new[]{false,true})foreach(var type in types)
+            foreach(var method in type.GetMethods(all).Concat<MethodBase>(type.GetConstructors(all)).Where(method=>Whole(method) && Tuned(method)==tuned)){
+                if(closed())return;
+                RuntimeHelpers.PrepareMethod(method.MethodHandle);
+            }
     }
     const BindingFlags all=BindingFlags.Instance|BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly;
     static bool Whole(MethodBase method)=>!method.IsAbstract && !method.ContainsGenericParameters;
@@ -93,6 +102,57 @@ static class Warmth
     {
         while(type.DeclaringType!=null)type=type.DeclaringType;
         return type==typeof(Canvas) || type==typeof(Outfit)?0:type==typeof(Room)?1:2;
+    }
+}
+/// <summary>A few large pictures of one kind. Each is painted from a few facts of the story, and the oldest makes room for a new one.</summary>
+/// <param name="room">How many stay. More than the ones that somebody can walk to next only fill the memory.</param>
+/// <param name="paint">Only looks at the facts, because another thread may run it.</param>
+/// <param name="drop">Gives the memory of a finished picture back, if the collector does not do that alone.</param>
+internal sealed class Several<TFacts,TMade>(int room,Func<TFacts,TMade> paint,Action<TMade> drop=null) where TFacts:struct,IEquatable<TFacts>
+{
+    // The last one is the newest.
+    readonly List<(TFacts Facts,Lazy<TMade> Made)> kept=new();
+    int Find(TFacts facts)
+    {
+        for(int i=kept.Count-1;i>=0;i--)if(kept[i].Facts.Equals(facts))return i;
+        return -1;
+    }
+    /// <summary>Paint it on another thread, unless it is here already.</summary>
+    public void Promise(TFacts now,Shelf shelf)
+    {
+        if(Find(now)>=0)return;
+        var work=Begin(now);
+        shelf.Soon(()=>_=work.Value);
+    }
+    /// <summary>The picture for these facts, for this frame. Waits for the other thread, or paints it here if nobody started.</summary>
+    public TMade For(TFacts now)
+    {
+        int at=Find(now);
+        if(at<0)return Begin(now).Value;
+        var one=kept[at];
+        // The one in use stays the newest, so a promise never throws it away.
+        if(at<kept.Count-1){kept.RemoveAt(at);kept.Add(one);}
+        return one.Made.Value;
+    }
+    public bool Shows(TFacts now)=>Find(now) is >=0 and var at && kept[at].Made.IsValueCreated;
+    /// <summary>Paint something more on another thread, from a picture that was promised before.</summary>
+    public void After(TFacts now,Action<TMade> then,Shelf shelf)
+    {
+        int at=Find(now);
+        if(at<0)return;
+        var made=kept[at].Made;
+        shelf.Soon(()=>then(made.Value));
+    }
+    Lazy<TMade> Begin(TFacts now)
+    {
+        if(kept.Count==room){
+            // Work that another thread still does is left to the collector.
+            if(kept[0].Made.IsValueCreated)drop?.Invoke(kept[0].Made.Value);
+            kept.RemoveAt(0);
+        }
+        Lazy<TMade> made=new(()=>paint(now));
+        kept.Add((now,made));
+        return made;
     }
 }
 /// <summary>One large picture that is painted from a few facts of the story. Another thread can paint it before somebody walks in.</summary>

@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 
@@ -9,33 +10,6 @@ internal sealed partial class RiverPaint
     {
         // Paint half of the pixels where the tone is between two steps.
         if(((x&1)*2+(y&1)*3&3)*.25f<amount)Rect(x,y,1,1,c);
-    }
-    /// <summary>Noise for a whole row of whole places. The corners are asked for once in each cell.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    void Noise(Span<float> to,int x0,float y,float size)
-    {
-        y/=size;
-        int b=(int)MathF.Floor(y),last=int.MinValue;
-        float v=y-b,p=0,q=0,r=0,s=0;
-        v*=v*(3-2*v);
-        for(int i=0;i<to.Length;i++){
-            float x=(x0+i)/size;
-            int a=(int)MathF.Floor(x);
-            if(a!=last){last=a;p=Lattice(a,b);q=Lattice(a+1,b);r=Lattice(a,b+1);s=Lattice(a+1,b+1);}
-            float u=x-a;
-            u*=u*(3-2*u);
-            float high=p*(1-u)+q*u,low=r*(1-u)+s*u;
-            to[i]=high*(1-v)+low*v;
-        }
-    }
-    // Rect for one pixel.
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    void Dot(int x,int y,int c)
-    {
-        x+=left;y+=top;
-        if((uint)x>=(uint)width || (uint)y>=(uint)height)return;
-        pixels[y*width+x]=c;
-        if(raised)solid[y*width+x]=true;
     }
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal void LowestRoom()
@@ -141,7 +115,7 @@ internal sealed partial class RiverPaint
 
 public partial class Room
 {
-    partial void PaintThirdHall(RiverPaint paint)
+    static partial void PaintThirdHall(RiverPaint paint,HallLook visit)
     {
         if(visit.Temple.Door=="undertow" && visit.Chamber.Guardian=="Nerath")paint.LowestRoom();
         if(visit.Temple.Door=="tomb" && visit.Chamber.Guardian=="Azhar")paint.NameWall();

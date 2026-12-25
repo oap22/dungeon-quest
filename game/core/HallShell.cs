@@ -8,7 +8,7 @@ using System.Runtime.CompilerServices;
 internal sealed record HallStone(int Wall,int Floor,int Trim,int Light,string Face,string Ground,string Edge)
 {
     // Below the first rooms the Foundry stops being a building.
-    internal static HallStone For(Visit visit)=>visit.Temple.Door!="mines"?For(visit.Temple.Door):For(visit.Progress.Area switch{
+    internal static HallStone For(HallLook visit)=>visit.Temple.Door!="mines"?For(visit.Temple.Door):For(visit.Area switch{
         "mines/2" or "mines/3" or "mines/4"=>"flesh","mines/5" or "mines/6" or "mines/7"=>"night",_=>"mines"});
     internal static HallStone For(string door)=>door switch{
         "grove"=>new(0x5c4a38,0x3c4d43,0x7a7850,0x97d68a,"log","flag","root"),
@@ -35,7 +35,7 @@ internal sealed partial class RiverPaint
     // Floor corners follow Arena. The outer rows of the window are the wall tops.
     const int L=Arena.Left,T=Arena.Top,R=Arena.Right,B=Arena.Bottom,Crown=T-41;
 
-    internal RiverPaint Shell(Visit visit)
+    internal RiverPaint Shell(HallLook visit)
     {
         var s=HallStone.For(visit);
         var d=visit.Current;
@@ -82,7 +82,7 @@ internal sealed partial class RiverPaint
         return this;
     }
 
-    partial void PaintBody(HallStone s,Visit visit);
+    partial void PaintBody(HallStone s,HallLook visit);
 
     // Coping stones. A long wall is split across its length.
     void Cap(int x,int y,int w,int h,int c,bool upright)
@@ -366,13 +366,13 @@ internal sealed partial class RiverPaint
         }
         for(int i=0;i<3;i++){int a=x+(across?i*17-17:0),b=y+(across?-1:i*17-17);Disc(a,b,2,2,0x4a1230);Rect(a-1,b-1,2,2,0xc0344e);}
     }
-    void Door(HallStone s,Visit visit,string id,int side)
+    void Door(HallStone s,HallLook visit,string id,int side)
     {
         if(id=="")return;
         if(visit.Hidden(id)){if(visit.Temple.Door is "mines" or "tomb")return;if(visit.Marked(id))OldMarks(side);else DryRoots(side);return;}
         bool open=visit.PassageOpen(id),outside=id==visit.Temple.Door;
         int sill=Shade(s.Floor,20),frame=Shade(s.Trim,2),night=0x0d0d1a;
-        int sun=outside?visit.Progress.Blessed?0xffe9b0:0x9fb6c4:s.Light;
+        int sun=outside?visit.Blessed?0xffe9b0:0x9fb6c4:s.Light;
         void Stone(int x,int y,int w,int h,int c){
             Rect(x,y,w,h,Shade(c,-58));Rect(x,y,w-1,h-1,c);Rect(x,y,w-1,1,Shade(c,34));Rect(x,y,1,h-1,Shade(c,20));
             Rect(x+w-3,y+1,2,h-2,Shade(c,-24));

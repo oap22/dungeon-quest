@@ -171,6 +171,7 @@ sealed class BodyTrace
         return low;
     }
     /// <summary>How much light falls on each pixel, from the slope of the skin. It goes to A.</summary>
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public void Light(float x,float y,float z)
     {
         for(int k=0;k<Count;k+=Vector<float>.Count)

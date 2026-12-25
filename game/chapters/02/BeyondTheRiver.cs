@@ -1,17 +1,19 @@
 using Godot;
 using System;
+using System.Buffers;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
 public partial class BeyondTheRiver : CountryLayer
 {
-    internal override Image Terrain(Visit visit,Image tree,Image meadow)
-    {
+    internal override Func<LandFacts,Image,Terrain> Painter=>(facts,_)=>{
+        var here=Visit.Country(facts.Area);
         int seed=0;
-        foreach(char c in visit.Current.Name)seed=unchecked(seed*31+c);
-        return new RiverPaint(Visit.District.Width,Visit.District.Height,seed).Landscape(visit);
-    }
+        foreach(char c in here.Name)seed=unchecked(seed*31+c);
+        return new(new RiverPaint(Visit.District.Width,Visit.District.Height,seed).Landscape(facts,here));
+    };
 }
 
 internal sealed partial class RiverPaint
@@ -43,37 +45,53 @@ internal sealed partial class RiverPaint
     }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    void Survey(Visit visit)
+    void Survey(Visit.District here)
     {
-        edge=new float[pixels.Length];solid=new bool[pixels.Length];
-        var open=new bool[pixels.Length];
-        // Roads run on past the map border.
-        var here=visit.Current;
-        Parallel.For(0,height,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=0;x<width;x++)
-            open[y*width+x]=here.Road(new(Math.Clamp(x,8,width-8),Math.Clamp(y,8,height-8)));});
+        solid=new bool[pixels.Length];
+        var open=ArrayPool<bool>.Shared.Rent(pixels.Length);
+        // Roads run on past the map border. They are straight, so a row changes only where one of them starts or ends.
+        for(int y=0;y<height;y++){
+            var row=open.AsSpan(y*width,width);
+            if(y>0 && RoadRows(y)==RoadRows(y-1)){open.AsSpan((y-1)*width,width).CopyTo(row);continue;}
+            for(int x=0;x<row.Length;x++)row[x]=here.Road(new(Math.Clamp(x,8,width-8),Math.Clamp(y,8,height-8)));
+        }
         // One side writes the ground inside the roads and the other the ground outside.
+        edge=ArrayPool<float>.Shared.Rent(pixels.Length);
+        var gap=ArrayPool<float>.Shared.Rent(pixels.Length);var spare=ArrayPool<float>.Shared.Rent(pixels.Length);
         var far=edge;
-        float[] gap=null;
-        Parallel.For(0,2,[MethodImpl(MethodImplOptions.AggressiveOptimization)](side)=>{
-            var mine=Gaps(open,side==0);
-            for(int i=0;i<mine.Length;i++)if(mine[i]>0)far[i]=side==0?mine[i]:-mine[i];
-            if(side==0)gap=mine;
-        });
+        Parallel.For(0,2,[MethodImpl(MethodImplOptions.AggressiveOptimization)](side)=>Gaps(open,side==0,side==0?gap:spare,far));
+        ArrayPool<float>.Shared.Return(spare);ArrayPool<bool>.Shared.Return(open);
         // Two box blurs round off the square corners.
         for(int pass=0;pass<4;pass++){
             float[] from=edge,to=gap;
             const int r=8;
-            if(pass%2==0)Parallel.For(0,height,[MethodImpl(MethodImplOptions.AggressiveOptimization)](line)=>{
-                // Room beside the row, so that its ends need no test.
-                Span<float> row=stackalloc float[width+2*r+1];
-                from.AsSpan(line*width,width).CopyTo(row[r..]);
-                row[..r].Fill(row[r]);row[(r+width)..].Fill(row[r+width-1]);
-                float sum=0;
-                for(int i=0;i<=2*r;i++)sum+=row[i];
-                var into=to.AsSpan(line*width,width);
-                for(int i=0;i<into.Length;i++){
-                    into[i]=sum/(2*r+1);
-                    sum+=row[i+2*r+1]-row[i];
+            if(pass%2==0)Parallel.For(0,(height+3)/4,[MethodImpl(MethodImplOptions.AggressiveOptimization)](four)=>{
+                // Four rows go side by side. Each has room beside it, so that its ends need no test.
+                int room=width+2*r+1,most=Math.Min(4,height-four*4);
+                Span<float> rows=stackalloc float[4*room];
+                for(int i=0;i<most;i++){
+                    var row=rows.Slice(i*room,room);
+                    from.AsSpan((four*4+i)*width,width).CopyTo(row[r..]);
+                    row[..r].Fill(row[r]);row[(r+width)..].Fill(row[r+width-1]);
+                }
+                Span<float> sums=stackalloc float[4];
+                sums.Clear();
+                for(int k=0;k<most;k++)for(int i=0;i<=2*r;i++)sums[k]+=rows[k*room+i];
+                if(most==4){
+                    ReadOnlySpan<float> a=rows[..room],b=rows.Slice(room,room),c=rows.Slice(2*room,room),d=rows.Slice(3*room,room);
+                    Span<float> ta=to.AsSpan(four*4*width,width),tb=to.AsSpan((four*4+1)*width,width),tc=to.AsSpan((four*4+2)*width,width),td=to.AsSpan((four*4+3)*width,width);
+                    float sa=sums[0],sb=sums[1],sc=sums[2],sd=sums[3];
+                    for(int i=0;i<ta.Length;i++){
+                        ta[i]=sa/(2*r+1);tb[i]=sb/(2*r+1);tc[i]=sc/(2*r+1);td[i]=sd/(2*r+1);
+                        sa+=a[i+2*r+1]-a[i];sb+=b[i+2*r+1]-b[i];sc+=c[i+2*r+1]-c[i];sd+=d[i+2*r+1]-d[i];
+                    }
+                    return;
+                }
+                for(int k=0;k<most;k++){
+                    ReadOnlySpan<float> row=rows.Slice(k*room,room);
+                    var into=to.AsSpan((four*4+k)*width,width);
+                    float sum=sums[k];
+                    for(int i=0;i<into.Length;i++){into[i]=sum/(2*r+1);sum+=row[i+2*r+1]-row[i];}
                 }
             });
             else{
@@ -88,11 +106,11 @@ internal sealed partial class RiverPaint
                     for(int i=0;i<height;i++){
                         var line=to.AsSpan(i*width+x0,n);
                         ReadOnlySpan<float> next=from.AsSpan(Row(i+r+1),n),last=from.AsSpan(Row(i-r),n);
-                        int x=0,lanes=System.Numerics.Vector<float>.Count;
+                        int x=0,lanes=Vector<float>.Count;
                         for(;x+lanes<=n;x+=lanes){
-                            var total=new System.Numerics.Vector<float>(sum[x..]);
-                            (total/new System.Numerics.Vector<float>(2*r+1)).CopyTo(line[x..]);
-                            (total+(new System.Numerics.Vector<float>(next[x..])-new System.Numerics.Vector<float>(last[x..]))).CopyTo(sum[x..]);
+                            var total=new Vector<float>(sum[x..]);
+                            (total/new Vector<float>(2*r+1)).CopyTo(line[x..]);
+                            (total+(new Vector<float>(next[x..])-new Vector<float>(last[x..]))).CopyTo(sum[x..]);
                         }
                         for(;x<n;x++){line[x]=sum[x]/(2*r+1);sum[x]+=next[x]-last[x];}
                     }
@@ -100,40 +118,81 @@ internal sealed partial class RiverPaint
             }
             (edge,gap)=(gap,edge);
         }
+        ArrayPool<float>.Shared.Return(gap);
     }
-    /// <summary>Steps to the nearest ground of the other kind. Ground of the other kind itself has none.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    float[] Gaps(bool[] open,bool inside)
+    // Which of the heights in District.Road a row lies between. Two rows with the same answer have the same roads.
+    static int RoadRows(int y)
     {
-        var gap=new float[open.Length];
-        for(int i=0;i<gap.Length;i++)gap[i]=open[i]==inside?999:0;
-        for(int y=0;y<height;y++){
-            if(y>0)Relax(gap,y*width,(y-1)*width);
+        y=Math.Clamp(y,8,Visit.District.Height-8);
+        return (y<80?1:0)|(y>440?2:0)|(Math.Abs(y-260)<44?4:0)|(y<183?8:0)|(y>340?16:0);
+    }
+    /// <summary>Steps to the nearest ground of the other kind, for one kind of ground. They go to far, below zero outside the roads.</summary>
+    /// <remarks>Ground of the other kind has none, so only the runs of this kind in each row need work.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    void Gaps(bool[] open,bool inside,float[] gap,float[] far)
+    {
+        gap.AsSpan(0,pixels.Length).Clear();
+        for(int y=0;y<height;y++)for(int from=0,end;Run(open,y,inside,ref from,out end);from=end){
             var row=gap.AsSpan(y*width,width);
-            float last=row[0];
-            for(int x=1;x<row.Length;x++){last++;if(last<row[x])row[x]=last;else last=row[x];}
+            row[from..end].Fill(999);
+            if(y>0)Relax(gap,y*width,(y-1)*width,from,end);
+            Along(row,Math.Max(1,from),end);
         }
-        for(int y=height-1;y>=0;y--){
-            if(y<height-1)Relax(gap,y*width,(y+1)*width);
+        var one=new Vector<float>(1f);
+        for(int y=height-1;y>=0;y--)for(int from=0,end;Run(open,y,inside,ref from,out end);from=end){
+            if(y<height-1)Relax(gap,y*width,(y+1)*width,from,end);
             var row=gap.AsSpan(y*width,width);
-            float last=row[^1];
-            for(int x=row.Length-2;x>=0;x--){last++;if(last<row[x])row[x]=last;else last=row[x];}
+            for(int x=Math.Min(end-1,width-2);x>=from;){
+                // Most rows are right already.
+                int low=x-Vector<float>.Count+1;
+                if(low>=from && Vector.GreaterThanOrEqualAll(new Vector<float>(row[(low+1)..])+one,new Vector<float>(row[low..]))){x=low-1;continue;}
+                for(int stop=Math.Max(from,low);x>=stop;x--){float next=row[x+1]+1;if(next<row[x])row[x]=next;}
+            }
+            var into=far.AsSpan(y*width,width)[from..end];
+            if(inside)row[from..end].CopyTo(into);
+            else{
+                ReadOnlySpan<float> mine=row[from..end];
+                int x=0;
+                for(;x+Vector<float>.Count<=into.Length;x+=Vector<float>.Count)(-new Vector<float>(mine[x..])).CopyTo(into[x..]);
+                for(;x<into.Length;x++)into[x]=-mine[x];
+            }
         }
-        return gap;
+        static void Along(Span<float> row,int x,int end)
+        {
+            var one=new Vector<float>(1f);
+            while(x<end){
+                int stop=x+Vector<float>.Count;
+                if(stop<=end && Vector.GreaterThanOrEqualAll(new Vector<float>(row[(x-1)..])+one,new Vector<float>(row[x..]))){x=stop;continue;}
+                for(stop=Math.Min(stop,end);x<stop;x++){float next=row[x-1]+1;if(next<row[x])row[x]=next;}
+            }
+        }
+    }
+    // The next run of one kind of ground in a row, from a place on.
+    bool Run(bool[] open,int y,bool kind,ref int from,out int end)
+    {
+        end=width;
+        if(from>=width)return false;
+        ReadOnlySpan<bool> row=open.AsSpan(y*width,width);
+        int start=row[from..].IndexOf(kind);
+        if(start<0)return false;
+        from+=start;
+        int stop=row[from..].IndexOf(!kind);
+        if(stop>=0)end=from+stop;
+        return true;
     }
     // The three neighbours in the row that is done. The smallest sum wins, whatever the order.
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    void Relax(float[] gap,int row,int done)
+    void Relax(float[] gap,int row,int done,int from,int end)
     {
-        int lanes=System.Numerics.Vector<float>.Count,x=1;
-        System.Numerics.Vector<float> one=new(1f),slant=new(1.4f);
-        for(;x+lanes<width;x+=lanes){
-            var best=System.Numerics.Vector.Min(new System.Numerics.Vector<float>(gap,row+x),new System.Numerics.Vector<float>(gap,done+x)+one);
-            best=System.Numerics.Vector.Min(best,System.Numerics.Vector.Min(new System.Numerics.Vector<float>(gap,done+x-1),new System.Numerics.Vector<float>(gap,done+x+1))+slant);
+        int lanes=Vector<float>.Count,x=from;
+        Vector<float> one=new(1f),slant=new(1.4f);
+        if(x==0)One(x++);
+        for(int last=Math.Min(end,width-1);x+lanes<=last;x+=lanes){
+            var best=Vector.Min(new Vector<float>(gap,row+x),new Vector<float>(gap,done+x)+one);
+            best=Vector.Min(best,Vector.Min(new Vector<float>(gap,done+x-1),new Vector<float>(gap,done+x+1))+slant);
             best.CopyTo(gap,row+x);
         }
-        One(0);
-        for(;x<width;x++)One(x);
+        for(;x<end;x++)One(x);
         void One(int x)
         {
             float best=Math.Min(gap[row+x],gap[done+x]+1);
@@ -170,15 +229,15 @@ internal sealed partial class RiverPaint
         return mask;
     }
 
-    internal Image Landscape(Visit visit)
+    internal Image Landscape(LandFacts facts,Visit.District here)
     {
-        string area=visit.Progress.Area;
-        bool rock=area is "pass" or "ironhaven" or "mines" or "crucible",town=visit.Current.Settlement;
+        string area=facts.Area;
+        bool rock=area is "pass" or "ironhaven" or "mines" or "crucible",town=here.Settlement;
         bool paved=town || area is "grove" or "mines" or "thorncourt",mixed=area=="crossroads";
-        dawn=visit.Progress.Blessed;
-        relieved=dawn || Array.Exists(visit.Progress.Victories,v=>v==(rock?"Varkun":"Sylvaran"));
-        blight=!dawn && visit.Progress.Victories.Length>=2;
-        Survey(visit);
+        dawn=facts.Blessed;
+        relieved=dawn || (rock?facts.Varkun:facts.Sylvaran);
+        blight=!dawn && facts.Two;
+        Survey(here);
         int grass=dawn?0x587a42:relieved?0x4a6b44:blight?0x3f5546:0x46624a,scree=dawn?0x6e6466:0x574f5b;
         int earth=mixed?0x7f6a52:rock?0x6b5d60:area=="deepwood"?0x5d5344:0x6c5d4a;
         var stones=new bool[pixels.Length];
@@ -221,36 +280,58 @@ internal sealed partial class RiverPaint
         }
         Landmarks(area);
         if(area is "pass" or "ironhaven" or "mines")PeaksMarks(area);
-        if(visit.ClosedPass)Rockslide();
+        if(facts.Shut)Rockslide();
         if(blight)Wash(400,230,610,420,0x4e204e,.12);
+        ArrayPool<float>.Shared.Return(edge);
+        edge=null;
         return BakeOnce();
     }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Ground(int grass,int scree,int earth,bool paved,bool[] stones)
     {
-        // The road has only a few tones.
-        int dark=Shade(earth,-34),dim=Shade(earth,-15);
-        var worns=new int[3];var trodden=new int[3];
-        for(int i=0;i<3;i++){worns[i]=Shade(earth,i*8-8);trodden[i]=Shade(worns[i],6);}
+        // The ground has only a few hundred tones: 8 of the road, then 7 for each kind of soil at each depth.
+        const int depths=34,treads=8;
+        var tones=new int[treads+2*depths*7];
+        tones[0]=Shade(earth,-34);tones[1]=Shade(earth,-15);
+        for(int i=0;i<3;i++){tones[2+i]=Shade(earth,i*8-8);tones[5+i]=Shade(tones[2+i],6);}
+        ReadOnlySpan<int> hues=stackalloc int[]{0,7,-8,6,13,-2,17};
+        for(int stone=0;stone<2;stone++)for(int deep=0;deep<depths;deep++){
+            int soil=stone==1?scree:grass;
+            if(deep>0)soil=Shade(soil,Math.Max(stone==1?-24:-54,-21-deep));
+            for(int i=0;i<7;i++)tones[treads+(stone*depths+deep)*7+i]=Shade(soil,hues[i]);
+        }
         Weave thread=new(this,width,0,1,7,0,height),broad=new(this,width,0,.7f,27,0,height),bend=new(this,width,0,1,31,0,height),wear=new(this,width,0,.5f,19,0,height);
         Parallel.For(0,height,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
-            Span<float> fines=stackalloc float[width],broads=stackalloc float[width],bends=stackalloc float[width],wears=stackalloc float[width];
-            thread.Row(fines,y);broad.Row(broads,y);bend.Row(bends,y);wear.Row(wears,y);
-            for(int x=0;x<width;x++){
-                int k=y*width+x,c;
-                float d=edge[k],fine=fines[x],t=d-(paved?2:9)-(paved?8:11)*bends[x]-3*fine;
+            // Room for a whole last step.
+            int lanes=Vector<float>.Count,room=(width+lanes-1)/lanes*lanes;
+            Span<float> fines=stackalloc float[room],broads=stackalloc float[room],bends=stackalloc float[room],wears=stackalloc float[room],gaps=stackalloc float[room];
+            thread.Row(fines[..width],y);broad.Row(broads[..width],y);bend.Row(bends[..width],y);wear.Row(wears[..width],y);
+            edge.AsSpan(y*width,width).CopyTo(gaps);
+            Span<int> pick=stackalloc int[room];
+            Vector<int> one=Vector<int>.One,two=new(2),three=new(3),six=new(6);
+            for(int x=0;x<room;x+=lanes){
+                Vector<float> d=new(gaps[x..]),fine=new(fines[x..]),worn=new(wears[x..]),wide=new(broads[x..]);
+                var t=d-new Vector<float>(paved?2f:9f)-new Vector<float>(paved?8f:11f)*new Vector<float>(bends[x..])-new Vector<float>(3f)*fine;
                 // Mown and trodden bands follow the road.
-                if(t>0){
-                    int worn=wears[x]>.35f?2:wears[x]<-.35f?0:1;
-                    c=t<2?dark:t<4?dim:t>13?trodden[worn]:worns[worn];
-                }else{
-                    bool stone=stones[k];
-                    int soil=stone?scree:grass;
-                    if(d<-9+5*fine)soil=Shade(soil,Math.Max(stone?-24:-54,-22+(int)(d*.55f)));
-                    c=t>-1.4f?Shade(soil,17):Shade(soil,(broads[x]>.3f?7:broads[x]<-.32f?-8:0)+(fine>.62f?6:0));
-                }
-                pixels[k]=c;
+                var tread=two+Vector.ConditionalSelect(Vector.GreaterThan(worn,new(.35f)),two,Vector.ConditionalSelect(Vector.LessThan(worn,new(-.35f)),Vector<int>.Zero,one));
+                tread=Vector.ConditionalSelect(Vector.GreaterThan(t,new(13f)),tread+three,tread);
+                tread=Vector.ConditionalSelect(Vector.LessThan(t,new(2f)),Vector<int>.Zero,Vector.ConditionalSelect(Vector.LessThan(t,new(4f)),one,tread));
+                // From 9 pixels off the road on, the ground gets darker.
+                var deep=Vector.Min(new Vector<int>(depths-1),one-Vector.ConvertToInt32(d*new Vector<float>(.55f)));
+                deep=Vector.ConditionalSelect(Vector.LessThan(d,new Vector<float>(-9f)+new Vector<float>(5f)*fine),deep,Vector<int>.Zero);
+                var hue=Vector.ConditionalSelect(Vector.GreaterThan(wide,new(.3f)),one,Vector.ConditionalSelect(Vector.LessThan(wide,new(-.32f)),two,Vector<int>.Zero));
+                hue=Vector.ConditionalSelect(Vector.GreaterThan(fine,new(.62f)),hue+three,hue);
+                hue=Vector.ConditionalSelect(Vector.GreaterThan(t,new(-1.4f)),six,hue);
+                Vector.ConditionalSelect(Vector.GreaterThan(t,Vector<float>.Zero),tread,new Vector<int>(treads)+deep*7+hue).CopyTo(pick[x..]);
+            }
+            var row=pixels.AsSpan(y*width,width);
+            var stony=stones.AsSpan(y*width,width);
+            var table=tones.AsSpan();
+            for(int x=0;x<row.Length;x++){
+                int i=pick[x];
+                if(i>=treads && stony[x])i+=depths*7;
+                row[x]=table[i];
             }
         });
         for(int i=0;i<1500;i++){
@@ -333,19 +414,20 @@ internal sealed partial class RiverPaint
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Shade()
     {
+        int[] close=Night(.42),off=Night(.22);
         Parallel.For(0,height,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
             // How far the nearest solid place to the upper left is, in steps of 3 by 2.
             Span<byte> near=stackalloc byte[width];
             near.Clear();
             for(int k=4;k>=1;k--){
-                int b=y-k*2,x=k*3,lanes=System.Numerics.Vector<byte>.Count;
+                int b=y-k*2,x=k*3,lanes=Vector<byte>.Count;
                 if(b<0)continue;
                 var from=System.Runtime.InteropServices.MemoryMarshal.AsBytes(solid.AsSpan(b*width,width-x));
                 var to=near[x..];
-                var mark=new System.Numerics.Vector<byte>((byte)k);
+                var mark=new Vector<byte>((byte)k);
                 int i=0;
                 for(;i+lanes<=from.Length;i+=lanes)
-                    System.Numerics.Vector.ConditionalSelect(System.Numerics.Vector.Equals(new System.Numerics.Vector<byte>(from[i..]),System.Numerics.Vector<byte>.Zero),new System.Numerics.Vector<byte>(to[i..]),mark).CopyTo(to[i..]);
+                    Vector.ConditionalSelect(Vector.Equals(new Vector<byte>(from[i..]),Vector<byte>.Zero),new Vector<byte>(to[i..]),mark).CopyTo(to[i..]);
                 for(;i<from.Length;i++)if(from[i]!=0)to[i]=(byte)k;
             }
             for(int x=0;x<near.Length;x++){
@@ -354,7 +436,7 @@ internal sealed partial class RiverPaint
                     if(next<0)break;
                     x+=next;
                 }
-                if(!solid[y*width+x])Dim(x,y,near[x]<4?.42:.22);
+                if(!solid[y*width+x])Dim(x,y,near[x]<4?close:off);
             }
         });
     }

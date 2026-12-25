@@ -15,7 +15,8 @@ public sealed partial class Visit
     internal bool Flooded=>Fallen>=3 && !Progress.Blessed;
     internal bool BothRelics=>Progress.Taken.Contains("grove:Relic of Growth") &&
         Progress.Taken.Contains("mines:Relic of Flame");
-    internal bool ClosedPass=>Progress.Area=="crossroads" && !Progress.SecondDream;
+    internal bool ClosedPass=>ShutPass(Progress.Area);
+    internal bool ShutPass(string area)=>area=="crossroads" && !Progress.SecondDream;
     void ValidateChronicle()
     {
         if(Progress.Letter && !BothRelics || Progress.SecondDream && !Progress.Letter ||

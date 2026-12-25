@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Threading.Tasks;
 using V=System.Numerics.Vector2;
 using System.Runtime.CompilerServices;
 
@@ -261,6 +262,7 @@ public partial class Room
             Mist(at.X,at.Y+3,34,6,.25f,"a8e0dc");
         });
     }
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void Helm(int cx,int cy,float turn)
     {
         for(int y=-23;y<=23;y++)for(int x=-23;x<=23;x++){
@@ -343,13 +345,13 @@ public partial class Room
         var random=new Random(33);
         // There is no wall around the ship, only the night.
         bool Out(int x,int y)=>y<T || (x<L || x>=R || y>Arena.Bottom+6) && !(y>Arena.Bottom && x is >202 and <278);
-        for(int y=-45;y<View.Bottom;y++)for(int x=View.Left;x<View.Right;x++){
+        var fog=Brush.Inks("0a0f22","111c34","1a2f48","28485c","3d6672","5a8a8c");
+        Parallel.For(-45,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=View.Left;x<View.Right;x++){
             if(!Out(x,y))continue;
             float bank=MathF.Sin(x*.018f+MathF.Sin(y*.08f)*1.4f)+MathF.Sin(x*.041f-y*.1f+2)*.6f;
             float light=(y<T?(y+45)/52f*2.6f:2.6f-MathF.Min(2.3f,(x<L?L-x:x>=R?x-R:20)/26f))+bank*.7f+(((x&1)*2+(y&1)*3)&3)*.24f;
-            string[] fog={"0a0f22","111c34","1a2f48","28485c","3d6672","5a8a8c"};
-            b.Box(x,y,1,1,fog[Math.Clamp((int)light,0,5)]);
-        }
+            b.Dot(x,y,fog[Math.Clamp((int)light,0,5)]);
+        }});
         for(int i=0;i<520;i++){int x=random.Next(View.Left,View.Right),y=random.Next(-45,View.Bottom);if(!Out(x,y)||y>T-14&&y<T)continue;b.Box(x,y,1,1,i%5==0?"ffffff":i%3==0?"ffd9a0":"8fa8d8");if(i%17==0){b.Box(x-1,y,3,1,"b9c4ff");b.Box(x,y-1,1,3,"b9c4ff");b.Box(x,y,1,1,"ffffff");}}
         // Another ship, far away. Nobody has ever reached it.
         for(int i=0;i<3;i++){int x=404+i*11,h=20-Math.Abs(i-1)*5;b.Box(x,-16-h,1,h,"16263c");for(int k=0;k<h-4;k++)b.Box(x+1,-14-h+k,(int)(2+MathF.Sin(k*.3f)*4+3),1,k%4==0?"1a2f48":"20384f");}
@@ -370,26 +372,27 @@ public partial class Room
         foreach(int m in new[]{128,352})for(int d=-1;d<=1;d+=2){for(int k=0;k<4;k++)b.Line(m+d*(8+k*5),-45,m+d*(60+k*9),T-10,1,"8a7656");for(int j=0;j<8;j++){float t=.2f+j*.1f;b.Line(m+d*(8+t*52),-45+t*46,m+d*(23+t*64),-45+t*46,1,"57483a");}}
         // The bulwark.
         string[] hull={"1f1118","3f2320","6b3d2a","9a6240","cc9a68"};
-        for(int y=T-18;y<T+8;y++)for(int x=L;x<R;x++){
+        Parallel.For(T-18,T+8,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=L;x<R;x++){
             int v=y-T+18;float light=v<3?4:v<5?3:v is 5 or 6?0:1.7f+MathF.Sin(x*.12f+v)*.3f+(((x&1)*2+(y&1)*3)&3)*.2f-(v>20?.8f:0);
             if(v>6 && (v-6)%6==0)light-=1.2f;
             if(v<5 && (x+80)%46==0)light=0;
             b.Box(x,y,1,1,hull[Math.Clamp((int)light,0,4)]);
-        }
+        }});
         for(int x=L+10;x<R;x+=34){b.Box(x,T-14,5,22,"1f1118");b.Box(x+1,T-14,3,22,"6b3d2a");b.Box(x+1,T-14,1,22,"cc9a68");b.Box(x+1,T-10,2,2,"e6b655");}
         // The deck: long planks, tarred seams, a tree nail at each end. Salt has bleached the middle.
-        string[] deck={"24141b","3a2022","56302a","784834","9c684a","c09068"};
-        for(int y=T+8;y<=Arena.Bottom+2;y++)for(int x=L;x<R;x++){
+        var deck=Brush.Inks("24141b","3a2022","56302a","784834","9c684a","c09068");
+        uint seam=Canvas.Bits("190e15");
+        Parallel.For(T+8,Arena.Bottom+3,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=L;x<R;x++){
             int row=(y-T-8)/11,v=(y-T-8)%11,off=row*53%131,u=(x+100+off)%131,plank=(x+100+off)/131;
             float n=MathF.Sin(x*.06f+row*3+MathF.Sin(y*.9f+x*.02f)*.7f)*.35f+((row*7+plank*5)%5-2)*.17f;
             float d=(x-240)*(x-240)/56000f+(y-150)*(y-150)/17000f;
             float light=1.75f+n+Math.Max(0,1.1f-d)*.95f+(((x&1)*2+(y&1)*3)&3)*.24f-.36f;
             if((int)(x*.5f+MathF.Sin(y*2.1f+row)*9+400)%23==0 && v is >2 and <9)light-=.7f;
             if(v==1)light+=.8f;
-            string ink=v==0||u==0?"190e15":deck[Math.Clamp((int)light,0,5)];
-            if((u is 4 or 126)&&v is 3 or 8 && u is 4 or 126)ink="190e15";
-            b.Box(x,y,1,1,ink);
-        }
+            uint ink=v==0||u==0?seam:deck[Math.Clamp((int)light,0,5)];
+            if((u is 4 or 126)&&v is 3 or 8 && u is 4 or 126)ink=seam;
+            b.Dot(x,y,ink);
+        }});
         // Side rails: seen from above, with posts.
         foreach(int side in new[]{L-7,R}){
             for(int y=T-18;y<=Arena.Bottom+6;y++)for(int k=0;k<7;k++)b.Box(side+k,y,1,1,k is 0 or 6?"1f1118":(y+60)%30<4?k<4?"e6b655":"b87c30":k==1?"cc9a68":k<4?"9a6240":"6b3d2a");

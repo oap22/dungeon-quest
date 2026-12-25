@@ -339,7 +339,7 @@ internal sealed partial class RiverPaint
         Disc(240,T-19,7,7,Ink);Disc(240,T-19,6,6,0x2f6a58);Disc(239,T-20,4,4,0x7fe0b4);Rect(237,T-23,2,2,0xeafff0);
         Wash(240,T-14,40,26,0x7fe0b4,.16);
     }
-    void Sanctum(Visit visit)
+    void Sanctum(HallLook visit)
     {
         if(visit.Chamber.Name=="Atrium")GreatDoor(visit.Has("West brazier") && visit.Has("East brazier"));
         switch(visit.Chamber.Name){

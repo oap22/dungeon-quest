@@ -9,22 +9,28 @@ internal sealed partial class RiverPaint
     {
         const int foot=SetTables.WallFoot,wall=0x4a4260,floor=0x4c465e;
         // Polished squares of dark stone. Two colours, both nearly the same in this light.
-        Parallel.For(foot,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=L-1;x<=R;x++){
+        Parallel.For(foot,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
+            Span<float> broad=stackalloc float[R-L+2],fine=stackalloc float[R-L+2];
+            Noise(broad,L-1,y,15);Noise(fine,L+59,y*2,6);
+            for(int x=L-1;x<=R;x++){
             int a=(int)MathF.Floor((x-240)/30f),b=(y-foot)/21,i=(int)((x-240)-a*30),j=(y-foot)%21;
             int c=((a+b)&1)==0?0:-13;
             c+=((a*37+b*61)&7)-4;
-            float n=Noise(x,y,15)*.6f+Noise(x+60,y*2,6)*.4f;
+            float n=broad[x-L+1]*.6f+fine[x-L+1]*.4f;
             c+=n>.4f?5:n<-.42f?-6:0;
             if(i==0||j==0)c-=17;else if(i==1||j==1)c+=8;else if(i==29||j==20)c-=7;
             // A slow shine lies across the floor.
             if(((x+y*2)%97)<13 && i>2)c+=5;
-            Rect(x,y,1,1,Shade(floor,c));
+            Dot(x,y,Shade(floor,c));
         }});
         for(int i=0;i<26;i++){int x=L+8+Next(R-L-20),y=foot+16+Next(B-foot-20);for(int j=0;j<9+Next(14);j++){Rect(x,y,1,1,Shade(floor,-30));Rect(x,y+1,1,1,Shade(floor,12));x+=1;y+=Next(3)-1;}}
         // A long carpet comes in from the south door and stops where he stands.
-        Parallel.For(112,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=198;x<=282;x++){
+        Parallel.For(112,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
+            Span<float> weave=stackalloc float[85];
+            Noise(weave,396,y,5,2);
+            for(int x=198;x<=282;x++){
             int d=Math.Min(x-198,282-x),e=Math.Min(d,y-112);
-            float n=Noise(x*2,y,5);
+            float n=weave[x-198];
             int c=0x2c3a62;
             if(e<2)c=0x141a30;else if(e<5)c=0xa8823c;else if(e<7)c=0x1c2644;else if(e<9)c=0x6a5630;
             else{
@@ -36,12 +42,15 @@ internal sealed partial class RiverPaint
         }});
         for(int x=200;x<282;x+=3)Rect(x,109,1,4,0xc8a452);
         // The wall: deep courses of stone, then tall windows with the night in them.
-        Parallel.For(View.Top,foot,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=View.Left;x<View.Right;x++){
+        Parallel.For(View.Top,foot,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
+            Span<float> stain=stackalloc float[View.Width];
+            Noise(stain,View.Left,y,15);
+            for(int x=View.Left;x<View.Right;x++){
             int row=(y-View.Top)/12,shift=row%2*16,k=(x-View.Left+shift)%32,j=(y-View.Top)%12;
             int c=((x-View.Left+shift)/32*29+row*13)%9-4;
             if(j==0||k==0)c-=14;else if(j==1)c+=8;
-            float n=Noise(x,y,15);
-            Rect(x,y,1,1,Shade(wall,c+(n>.35f?5:n<-.35f?-7:0)-Math.Max(0,(y-foot+13)*2)));
+            float n=stain[x-View.Left];
+            Dot(x,y,Shade(wall,c+(n>.35f?5:n<-.35f?-7:0)-Math.Max(0,(y-foot+13)*2)));
         }});
         foreach(int x in new[]{-44,22,458,524}){
             for(int j=0;j<66;j++){
@@ -89,7 +98,7 @@ internal sealed partial class RiverPaint
             int x=240+d*276;
             for(int j=0;j<96;j++){int y=y0-j,w=j<6||j>90?11:8;Rect(x-w-1,y,w*2+3,1,0x120e1a);for(int i=-w;i<=w;i++)Rect(x+i,y,1,1,Shade(wall,(i<-w/2?22:i>w/2?-24:4)+(i%4==0?-8:0)));}
         }
-        for(int x=L-1;x<=R;x++)for(int y=foot;y<foot+15+(int)(4*Noise(x,3,13));y++)Dim(x,y,y<foot+6?.5:.27);
+        for(int x=L-1;x<=R;x++)for(int y=foot,end=foot+15+(int)(4*Noise(x,3,13));y<end;y++)Dim(x,y,y<foot+6?.5:.27);
         for(int t=0;t<4;t++)Dinner(t);
     }
     void Dinner(int index)
@@ -108,17 +117,18 @@ internal sealed partial class RiverPaint
         }
         Dusk(x-6,y+high+6,wide+20,12,.5);
         // The cloth: flat on top, then long folds down the front.
-        for(int j=0;j<cloth;j++)for(int i=0;i<wide;i++){
+        Span<float> worn=stackalloc float[wide];
+        for(int j=0;j<cloth;j++){Noise(worn,x,y+j,13);for(int i=0;i<wide;i++){
             bool front=j>=high-8;
-            float n=Noise(x+i,y+j,13);
+            float n=worn[i];
             int c=0x6c2438;
             int t=front?(int)(MathF.Sin(i*.29f+MathF.Sin(i*.08f)*2)*13)-20-(j-high+8):(n>.35f?6:n<-.35f?-7:0)+((i^j)&1)*2;
             if(front&&j>cloth-4+(int)(1.6f*MathF.Sin(i*.29f)))continue;
             if(!front&&(j==0||i==0||i==wide-1))t+=22;
             if(j==high-9)t+=26;
             if(j==cloth-6||j==cloth-7){c=0xb08a44;t+=8;}
-            Rect(x+i,y+j,1,1,Shade(c,t));
-        }
+            Dot(x+i,y+j,Shade(c,t));
+        }}
         // A pale runner with a gold edge goes the whole length.
         for(int i=4;i<wide-4;i++){for(int j=5;j<12;j++)Rect(x+i,y+j,1,1,j is 5 or 11?0xb08a44:Shade(0xb8a890,((i/3+j)&1)*-9-12));}
         foreach(var p in SetTables.Plates)if(p.X>x&&p.X<x+wide&&p.Y>y&&p.Y<y+high)Setting((int)p.X,(int)p.Y);
@@ -145,7 +155,7 @@ internal sealed partial class RiverPaint
 
 public partial class Room
 {
-    partial void PaintFourthHall(RiverPaint paint)
+    static partial void PaintFourthHall(RiverPaint paint,HallLook visit)
     {
         if(visit.Temple.Door=="gardens" && visit.Chamber.Guardian=="Caelan")paint.DinnerHall();
     }

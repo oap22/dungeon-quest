@@ -22,6 +22,28 @@ public partial class Room
         float n00=Corner(k),n10=Corner(k+374761393),n01=Corner(k+668265263),n11=Corner(k+374761393+668265263);
         return (n00*(1-u)+n10*u)*(1-v)+(n01*(1-u)+n11*u)*v;
     }
+    /// <summary>A row or a column of Noise: every point is some steps after the last one. The numbers are the same.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    static void NoiseLine(Span<float> to,int x,int y,int cell,int step,bool down)
+    {
+        const uint Right=374761393,Below=668265263;
+        int still=down?x:y,move=down?y:x;
+        int b=(int)MathF.Floor(still/(float)cell),last=int.MinValue;
+        float v=still/(float)cell-b,n00=0,n10=0,n01=0,n11=0;
+        v=v*v*(3-2*v);
+        for(int i=0;i<to.Length;i++,move+=step){
+            float part=move/(float)cell;
+            int a=(int)MathF.Floor(part);
+            float u=part-a;
+            u=u*u*(3-2*u);
+            if(a!=last){
+                last=a;
+                uint k=down?(uint)b*Right+(uint)a*Below:(uint)a*Right+(uint)b*Below;
+                n00=Corner(k);n10=Corner(k+Right);n01=Corner(k+Below);n11=Corner(k+Right+Below);
+            }
+            to[i]=down?(n00*(1-v)+n10*v)*(1-u)+(n01*(1-v)+n11*v)*u:(n00*(1-u)+n10*u)*(1-v)+(n01*(1-u)+n11*u)*v;
+        }
+    }
     static float Corner(uint h)
     {
         h=(h^h>>13)*1274126177;
@@ -90,6 +112,8 @@ public partial class Room
         g.Cast(shape.Image,new(0,0,200,height),new(x,y-height),height,amount);
     }
     static bool Watery(Color c)=>c.B>c.R+.1f;
+    // Most pixels have less blue than red, and that shows without the floats.
+    static bool Watery(uint p)=>(p>>16&255)>(p&255) && Watery(Canvas.Unpack(p));
 
     readonly record struct Town(bool Harvest,bool Lowered,bool Shut);
     Town TownNow=>new(visit.AldrenFallen,visit.Progress.BridgeDown,visit.DoorsShut);
@@ -367,7 +391,7 @@ public partial class Room
         }
         // The bank drops to a pale waterline with stones, reeds and lilies.
         for(int x=0;x<800;x++)for(int y=530;y<638;y++){
-            if(!Watery(g.GetPixel(x,y)) || Watery(g.GetPixel(x,y-1)))continue;
+            if(!Watery(g.Pixels[y*g.Width+x]) || Watery(g.Pixels[(y-1)*g.Width+x]))continue;
             if(x is >116 and <300 && y<575)break;
             for(int j=0;j<6;j++)g.Tint(x,y+j,Canvas.Bits("16283f"),Canvas.Weight(.5f-j*.07f));
             if((x/5+Hash(x/5,1))%3!=0)g.Tint(x,y+7+Hash(x/6,2)%3,Canvas.Bits("a8cfc8"),Canvas.Weight(.55f));
@@ -488,6 +512,7 @@ public partial class Room
             if(i%2!=0){Oval(x+1,y-3,3,1,"6f8f45");Box(x-1,y-4,3,1,"a9b957");}
         }
     }
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void Smoke(int x,int y)
     {
         for(int i=0;i<7;i++){

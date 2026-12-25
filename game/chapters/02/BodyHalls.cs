@@ -64,9 +64,9 @@ internal sealed partial class RiverPaint
         }
         Rect(x-thick/2-4,foot-1,thick+8,3,0x1c0e18);Rect(x-thick/2-3,foot-1,thick+6,2,Shade(c,-30));
     }
-    partial void PaintBody(HallStone s,Visit visit)
+    partial void PaintBody(HallStone s,HallLook visit)
     {
-        int depth=Visit.Depth(visit.Progress.Area);
+        int depth=Visit.Depth(visit.Area);
         if(depth<2)return;
         bool night=depth==3,last=visit.Chamber.Guardian!="",beds=visit.Chamber.Secret;
         int wall=s.Wall,bone=night?0x8d7f92:0xc3ab95;
@@ -121,7 +121,7 @@ internal sealed partial class RiverPaint
     }
     void Pix(int x,int y,int c){x+=left;y+=top;if(x>=0 && y>=0 && x<width && y<height)pixels[y*width+x]=c;}
 
-    void BodyFloor(HallStone s,Visit visit,bool night,bool last,bool beds)
+    void BodyFloor(HallStone s,HallLook visit,bool night,bool last,bool beds)
     {
         if(last)return;
         if(night && !beds){

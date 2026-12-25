@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using Godot;
 using System.Numerics;
@@ -10,13 +11,16 @@ using System.Runtime.CompilerServices;
 static class BelowIce
 {
     const int W=Visit.District.Width,H=Visit.District.Height;
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static float Capsule(float x,float y,float ax,float ay,float bx,float by,float r)
     {
         float dx=bx-ax,dy=by-ay,t=Math.Clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy),0,1);
         return MathF.Sqrt((x-ax-t*dx)*(x-ax-t*dx)+(y-ay-t*dy)*(y-ay-t*dy))-r;
     }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static float Oval(float x,float y,float cx,float cy,float rx,float ry)=>(MathF.Sqrt((x-cx)*(x-cx)/(rx*rx)+(y-cy)*(y-cy)/(ry*ry))-1)*MathF.Min(rx,ry);
     /// <summary>How far a point is from the body, and a number above 0 where a pale line runs over it.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static (float Far,float Line) Body(int place,float x,float y)
     {
         float far=999,line=0;
@@ -63,21 +67,40 @@ static class BelowIce
         }
         return (far,line);
     }
-    static readonly Dictionary<(string,int),Canvas> known=new();
+    static readonly ConcurrentDictionary<(string,int),Lazy<Canvas>> known=new();
+    static readonly ConcurrentDictionary<string,Lazy<int[]>> shores=new();
+    internal static bool Known(string area,int place)=>known.ContainsKey((area,place));
     // The engine's own rounding of a colour.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static uint Ink(Color c)=>Byte(c.R)|Byte(c.G)<<8|Byte(c.B)<<16|Byte(c.A)<<24;
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static uint Byte(float v)=>(uint)Math.Clamp(v*255.0,0,255);
     /// <summary>A picture to lay over the ice. Place -1 is the empty bottom of the lake.</summary>
-    internal static Canvas Picture(string area,bool[] ice,int place)
+    internal static Canvas Picture(string area,bool[] ice,int place)=>Promise(area,ice,place).Value;
+    static Lazy<Canvas> Promise(string area,bool[] ice,int place)=>
+        known.TryGetValue((area,place),out var made)?made:known.GetOrAdd((area,place),new Lazy<Canvas>(()=>Paint(shores.GetOrAdd(area,new Lazy<int[]>(()=>Shore(ice))).Value,place)));
+    /// <summary>Paint a picture on another thread, before the shape moves there.</summary>
+    internal static void Ahead(string area,bool[] ice,int place,Shelf shelf)
     {
-        if(known.TryGetValue((area,place),out var image))return image;
-        image=new Canvas(W,H);
-        var to=image.Pixels;
-        var random=new Random(place*31+7);
-        // How far each pixel lies from the shore. The ice is white there, and hides more.
+        if(known.ContainsKey((area,place)))return;
+        var next=Promise(area,ice,place);
+        shelf.Soon(()=>_=next.Value);
+    }
+    /// <summary>How far each pixel lies from the shore. The ice is white there, and hides more.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    static int[] Shore(bool[] ice)
+    {
         var shore=new int[W*H];
         for(int i=0;i<shore.Length;i++)shore[i]=!ice[i]?0:i<W || i%W==0?20:Math.Min(20,1+Math.Min(shore[i-1],shore[i-W]));
         for(int i=shore.Length-1;i>=0;i--)if(shore[i]>0)shore[i]=Math.Min(shore[i],1+Math.Min(i%W==W-1?20:shore[i+1],i>=W*(H-1)?20:shore[i+W]));
+        return shore;
+    }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    static Canvas Paint(int[] shore,int place)
+    {
+        var image=new Canvas(W,H);
+        var to=image.Pixels;
+        var random=new Random(place*31+7);
         Color lying=new("2b5a72"),empty=new("173e58"),mark=new("4b86a0"),deep=new("071c33");
         // Each row stands alone.
         Parallel.For(0,H,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=0;x<W;x++){
@@ -101,7 +124,7 @@ static class BelowIce
             if(Capsule(x,y,60,330,660,200,80)<0 || (to[y*W+x]>>24)/255f<.1f || (to[y*W+Math.Min(W-1,x+r+3)]>>24)/255f<.1f)continue;
             for(int j=0;j<=r;j++)for(int i=-r-j/2;i<=r;i++)to[(y+j)*W+x+i]=Ink(new Color(j==0?"7fb0bd":"3f7389",.8f));
         }
-        return known[(area,place)]=image;
+        return image;
     }
 }
 
@@ -142,7 +165,7 @@ internal sealed partial class ThirdLandscape
 public partial class Room
 {
     AudioStreamPlayer iceVoice;
-    AudioStreamWav iceGroan;
+    Lazy<AudioStreamWav> iceGroan;
     int heardPlace=-1;
     static readonly (int X,int Y)[] lakeFlags={(478,303),(534,300),(592,303),(646,299),(700,304),(752,300),(800,303)},townFlags={(26,303),(82,300),(136,304),(188,300)};
     void SmallFlag(int x,int y,bool old)
@@ -160,23 +183,39 @@ public partial class Room
         if(area=="greyhold" && visit.LakeClear && !visit.Progress.Blessed)stand(336,()=>SmallFlag(446-cx,336-cy,false));
         if(visit.OnDarkIce)foreach(var mark in visit.ShapeMarks.ToArray())stand((int)mark.Y,()=>SmallFlag((int)mark.X-cx,(int)mark.Y-cy,false));
     }
+    (string Area,int Place) iceAhead;
+    partial void IceAhead(string area)
+    {
+        if(area is not ("watch" or "caverns"))return;
+        int place=visit.LakeClear?-1:visit.ShapePlace;
+        if(iceAhead==(area,place) || BelowIce.Known(area,place))return;
+        iceAhead=(area,place);
+        Lands.After(LandNow(area),land=>{if(land.Ice!=null)BelowIce.Picture(area,land.Ice,place);},art);
+    }
     /// <summary>The ice of the lake, before anybody stands on it.</summary>
     void DarkIce()
     {
-        if(!visit.OnDarkIce || section is not FracturedLands {Ice:{} ice})return;
+        if(!visit.OnDarkIce || ground.Ice is not {} ice)return;
         string area=visit.Progress.Area;
         // There is no lake bed in the caverns, only rock.
         int place=visit.LakeClear?-1:visit.ShapePlace;
         frame.BlendRect(BelowIce.Picture(area,ice,place),new(cx+View.Left,cy+View.Top,View.Width,View.Height),new(View.Left,View.Top));
+        if(art.Eager && !visit.LakeClear)BelowIce.Ahead(area,ice,visit.NextShape,art);
+        // Another thread mixes the sound, because the ice stays quiet at first.
+        if(iceGroan==null && !visit.LakeClear){
+            var mixed=iceGroan=new(()=>OneShot(2.4f,Groan));
+            if(art.Eager)art.Soon(()=>_=mixed.Value);
+        }
         if(heardPlace!=place){
             // The ice groans a moment after. By then it is over.
             if(heardPlace>=0 && place>=0 && !titleActive){
-                if(iceVoice==null){iceVoice=new AudioStreamPlayer{Bus="Effects"};AddChild(iceVoice);iceGroan=OneShot(2.4f,Groan);}
-                iceVoice.Stream=iceGroan;iceVoice.VolumeDb=-7;iceVoice.PitchScale=.85f+place*.07f;iceVoice.Play();
+                if(iceVoice==null){iceVoice=new AudioStreamPlayer{Bus="Effects"};AddChild(iceVoice);}
+                iceVoice.Stream=iceGroan.Value;iceVoice.VolumeDb=-7;iceVoice.PitchScale=.85f+place*.07f;iceVoice.Play();
             }
             heardPlace=place;
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void Groan(float[] s)
     {
         // A long low note that slides down, and two cracks that run away over the lake.
@@ -197,7 +236,7 @@ public partial class Room
     /// <summary>Held over the ice, the lens takes the frost away. Snow hides the rest for a moment.</summary>
     void OverIce()
     {
-        if(!visit.OnDarkIce || section is not FracturedLands {Ice:{} ice})return;
+        if(!visit.OnDarkIce || ground.Ice is not {} ice)return;
         int x=(int)visit.Feet.X-cx,y=(int)visit.Feet.Y-cy;
         if(visit.Holds(Visit.IceLens) && visit.Hero.Fight is not {Cleared:false}){
             var under=BelowIce.Picture(visit.Progress.Area,ice,visit.LakeClear?-1:visit.ShapePlace);

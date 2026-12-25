@@ -1,22 +1,26 @@
 using System;
+using System.Runtime.CompilerServices;
 using V=System.Numerics.Vector2;
 
 // The materials of the warnings on the ground. See Omen for the signal that they share.
 public partial class Room
 {
     // Old Hollow sews the ground. Thread runs through the cloth of the floor and pulls it together.
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void ThreadFill(Omen mark,float ready)
     {
         var on=Study(mark);
         bool band=mark.Shape==Omen.Form.Band;
-        OmenShade(on,"150c0a",.16f,.42f,ready,i=>on.Along[i]);
+        OmenShade(on,"150c0a",.16f,.42f,ready,on.Along);
         if(band){
+            uint gap=Canvas.Bits("0d0708"),fold=Canvas.Bits("9a7a58"),dark=Canvas.Bits("0a0506"),gold=Canvas.Bits("ffcf7a"),bark=Canvas.Bits("8a6644");
+            int deepest=Canvas.Weight(.85f),bright=Canvas.Weight(.9f),dim=Canvas.Weight(.55f);
             // Folds in the floor, where the seams pull at it.
             for(int i=0;i*13<mark.Far;i++)foreach(int d in new[]{-1,1}){
                 float at=(i*13+6+Grain(i,d)*4)/mark.Far,deep=(5+Grain(i,d+5)*9)*(.35f+.65f*ready);
                 for(float k=0;k<deep;k++){
                     var p=mark.Place(at,d*(mark.Wide-2-k))+new V(MathF.Sin(k*.35f+i)*1.4f,0);
-                    OmenIn(on,p,"0d0708",.75f*(1-k/deep));OmenIn(on,p+new V(1,0),"9a7a58",.45f*(1-k/deep));
+                    OmenIn(on,p,gap,Canvas.Weight(.75f*(1-k/deep)));OmenIn(on,p+new V(1,0),fold,Canvas.Weight(.45f*(1-k/deep)));
                 }
             }
             // The five twigs of the branch: their furrows open along the way that it will go.
@@ -25,7 +29,7 @@ public partial class Room
                 var p=mark.Place(i/mark.Far,f*mark.Wide*.34f+bend);
                 if(Grain((int)(i/9),f+9)<.18f)continue;
                 bool tip=i>mark.Far*ready-26;
-                OmenIn(on,p,"0a0506",.85f);OmenIn(on,p+new V(0,1),tip?"ffcf7a":"8a6644",tip?.9f:.55f);
+                OmenIn(on,p,dark,deepest);OmenIn(on,p+new V(0,1),tip?gold:bark,tip?bright:dim);
             }
         }else{
             // A drawstring: the threads run to the middle and tighten.
@@ -56,6 +60,7 @@ public partial class Room
     }
 
     /// <summary>One cup of an arm of Nerath, as it presses into the wet stone.</summary>
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Sucker(OmenGround on,V at,float size,bool wet)
     {
         int r=(int)MathF.Ceiling(size);
@@ -68,11 +73,12 @@ public partial class Room
         }
     }
     /// <summary>The shadow of an arm along a line, with two rows of cups. Each point has its half width.</summary>
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void ArmPrint(OmenGround on,V[] line,float[] half,int shown)
     {
         Godot.Color edge=Canvas.Ink("010608"),rim=Canvas.Ink("1d5450"),flesh=Canvas.Ink("0e3336");
         // Each pixel gets its tone once, so that the coil does not turn black where it lies close.
-        var body=new float[on.Depth.Length];
+        var body=new float[on.Size];
         bool straight=on.Mark.Shape==Omen.Form.Band;
         for(int i=0;i<shown;i++){
             int r=(int)MathF.Ceiling(half[i]),x0=(int)MathF.Round(line[i].X)-on.Left,y0=(int)MathF.Round(line[i].Y)-on.Top;
@@ -100,10 +106,11 @@ public partial class Room
         }
     }
     // Nerath: the print of an arm that has not come yet.
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void SuckerFill(Omen mark,float ready)
     {
         var on=Study(mark);
-        OmenShade(on,"03101a",.18f,.4f,ready,i=>on.Along[i]);
+        OmenShade(on,"03101a",.18f,.4f,ready,on.Along);
         bool band=mark.Shape==Omen.Form.Band;
         // Across the hall it lies straight. In a circle it lies coiled, and the tip is in the middle.
         int points=band?240:190;
@@ -122,6 +129,7 @@ public partial class Room
         }
     }
     // Ink seeps up through the floor before it bursts.
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void InkFill(Omen mark,float ready)
     {
         var on=Study(mark);
@@ -149,10 +157,11 @@ public partial class Room
         }
     }
     // The beak opens under the floor. Its two halves close as the bite comes.
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void BeakFill(Omen mark,float ready)
     {
         var on=Study(mark);
-        OmenShade(on,"03101a",.3f,.62f,ready,i=>1-on.Along[i]);
+        OmenShade(on,"03101a",.3f,.62f,ready,on.Along,back:true);
         float gap=mark.Far*mark.Flat*.62f*(1-ready);
         for(int x=(int)-mark.Far;x<=mark.Far;x++)foreach(int d in new[]{-1,1}){
             float u=x/mark.Far,hook=MathF.Pow(1-MathF.Abs(u),2.3f),edge=mark.Far*mark.Flat*MathF.Sqrt(Math.Max(0,1-u*u));
@@ -167,11 +176,12 @@ public partial class Room
 
     // The Mower: wheat that nobody planted stands up in the ground that he will cut, and leans the way of the blade.
     /// <param name="side">1 if the blade goes to the larger angles, -1 if it goes back.</param>
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void WheatFill(Omen mark,float ready,int side)
     {
         var on=Study(mark);
         var turn=on.Turn;
-        OmenShade(on,"2a1a0c",.1f,.44f,ready,i=>(turn[i]*side/mark.Wide+1)/2);
+        OmenShade(on,"2a1a0c",.1f,.44f,ready,turn,side);
         // Far rows first, so that each ear stands in front of the row behind it.
         var ears=new System.Collections.Generic.List<(V At,float T,int Id)>();
         for(int row=0;row<4;row++){
@@ -206,11 +216,12 @@ public partial class Room
     }
     /// <summary>What the scythe leaves: stubble behind the blade and cut ears in the air.</summary>
     /// <param name="swept">0 to 1 over the swing.</param>
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void WheatCut(Omen mark,float swept,int side)
     {
         var on=Study(mark);
         var turn=on.Turn;
-        OmenShade(on,"2a1a0c",.44f,.3f,swept,i=>(turn[i]*side/mark.Wide+1)/2);
+        OmenShade(on,"2a1a0c",.44f,.3f,swept,turn,side);
         for(int i=0;i<90;i++){
             float t=Grain(i,1);
             var at=mark.Place(.08f+.84f*Grain(i,2),side*mark.Wide*(t*2-1));
@@ -234,10 +245,11 @@ public partial class Room
     }
 
     // The Frost Guard: frost grows from its feet like ferns on a window.
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void FrostFill(Omen mark,float ready)
     {
         var on=Study(mark);
-        OmenShade(on,"0a1c34",.14f,.5f,ready,i=>on.Along[i]);
+        OmenShade(on,"0a1c34",.14f,.5f,ready,on.Along);
         const int ferns=5;
         for(int i=0;i<ferns;i++){
             float a=mark.Wide*(-.86f+1.72f*i/(ferns-1)),long_=.9f+Grain(i,3)*.08f;
@@ -271,10 +283,11 @@ public partial class Room
     }
     /// <summary>The blow of the Frost Guard: ice stands up out of all of that ground.</summary>
     /// <param name="swept">0 to 1 over the blow.</param>
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void FrostBurst(Omen mark,float swept)
     {
         var on=Study(mark);
-        OmenShade(on,"cfeeff",.35f,.35f,1,_=>0);
+        OmenShade(on,"cfeeff",.35f,.35f,1,on.Along);
         float rise=MathF.Min(1,swept*3);
         for(int row=0;row<4;row++){
             int count=2+row*2;

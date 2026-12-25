@@ -3,9 +3,9 @@ using System;
 
 public partial class Room
 {
-    partial void PaintHall(RiverPaint paint){if(visit.Challenge is RiverTrial or HollowTrial or HeartTrial)paint.Interior(visit);PaintThirdHall(paint);PaintFourthHall(paint);}
-    partial void PaintThirdHall(RiverPaint paint);
-    partial void PaintFourthHall(RiverPaint paint);
+    static partial void PaintHall(RiverPaint paint,HallLook visit){if(visit.Temple.Door is "grove" or "mines")paint.Interior(visit);PaintThirdHall(paint,visit);PaintFourthHall(paint,visit);}
+    static partial void PaintThirdHall(RiverPaint paint,HallLook visit);
+    static partial void PaintFourthHall(RiverPaint paint,HallLook visit);
     // The fittings are part of the baked hall. Only water and sparks move.
     void RiverMotion(bool wood)
     {
@@ -97,11 +97,11 @@ internal sealed partial class RiverPaint
         Line(x-16,T-29,x+15,T-11,0x9a4334,2);Rect(x+14,T-13,4,4,0xc5533e);
     }
 
-    internal void Interior(Visit visit)
+    internal void Interior(HallLook visit)
     {
         var hall=visit.Chamber;
         string room=hall.Name;
-        bool wood=visit.Temple.Door=="grove",active=visit.Has(hall.Object),still=visit.Hero.Fight.Cleared;
+        bool wood=visit.Temple.Door=="grove",active=visit.Has(hall.Object),still=visit.Cleared;
         var s=HallStone.For(visit);
         if(room is "Mine Lift" or "Survey Office" or "Archive" or "Silent Threshold")Deck(wood?0x4f463b:0x54433f);
         if(room is "Atrium" or "Hall of Offerings" or "Western Shrine" or "Crown of Roots"){

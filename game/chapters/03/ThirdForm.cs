@@ -15,7 +15,8 @@ internal class ThirdForm
     }
     protected ThirdForm(Canvas sheet)=>this.sheet=sheet;
 
-    static readonly Dictionary<string,Color[]> palettes=new();
+    // Halls are painted on other threads too.
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string,Color[]> palettes=new();
     // Outline, shadow, middle, light, glint.
     static Color[] Tones(string hues)
     {

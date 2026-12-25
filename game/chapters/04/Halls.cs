@@ -4,16 +4,23 @@ using System.Runtime.CompilerServices;
 
 public partial class Room
 {
+    /// <param name="Dark">The candles are out. In the morning that shows no more.</param>
+    readonly record struct Chapel(string Area,bool Dawn,bool Dark);
     Canvas.Decal relief;
-    string reliefKey;
+    // The old hall stays on the screen while the next one is painted, so there are two.
+    Several<Chapel,Canvas.Decal> reliefBaked;
+    Several<Chapel,Canvas.Decal> ReliefBaked=>reliefBaked??=new(2,facts=>new(Stonework.Hall(new(new(){Area=facts.Area}),facts.Dawn,facts.Dark)));
+    Chapel ChapelNow(string area)=>new(area,visit.Progress.Blessed,!visit.Progress.Blessed && AllDark(area));
+    partial void FourthAhead(string area)
+    {
+        var (site,room)=Visit.Indoor(area);
+        // The last two enemies of the castle and the dinner have halls of their own.
+        if(site.Door is "gardens" or "keep" && room.Enemy is not ("Caelan" or "Castellan" or "Auren") || site.Door=="armory")
+            ReliefBaked.Promise(ChapelNow(area),art);
+    }
     void DrawRelief()
     {
-        bool unlit=AllDark;
-        string key=visit.Progress.Area+(visit.Progress.Blessed?"-dawn":unlit?"-dark":"");
-        if(key!=reliefKey){
-            relief=new(Stonework.Hall(visit,unlit,relief?.Art));
-            reliefKey=key;
-        }
+        relief=Veiled(ReliefBaked,ChapelNow(visit.Progress.Area),relief??new(new()));
         frame.Blend(relief);
         int lit=Sconce();
         bool cold=visit.Current.Chapter==5 && visit.Chamber.Y<=-4 && !visit.Progress.Blessed;
@@ -38,19 +45,17 @@ internal partial class Stonework
     partial void SkyBelow();
     partial void NoFloor();
     internal static readonly (int X,int Y)[] Sconces={(-27,24),(-27,200),(507,24),(507,200)};
-    /// <param name="old">The last hall. Its pixels are painted over.</param>
-    internal static Canvas Hall(Visit visit,bool unlit=false,Canvas old=null)
+    internal static Canvas Hall(HallLook visit,bool restored,bool unlit)
     {
-        if(old!=null)Array.Clear(old.Pixels);
         var h=visit.Chamber;
-        var s=new Stonework(old??new(),132+h.X*7+h.Y*89,visit.Progress.Blessed){dark=unlit};
+        var s=new Stonework(new(),132+h.X*7+h.Y*89,restored){dark=unlit};
         s.Interior(visit);
         return s.c;
     }
 
     // Stage coordinates. The floor fills the whole Arena. Doors belong to the shared hall.
     const int L=Arena.Left,T=Arena.Top,Rt=Arena.Right,B=Arena.Bottom;
-    void Interior(Visit visit)
+    void Interior(HallLook visit)
     {
         var h=visit.Chamber;
         var d=visit.Current;
@@ -205,7 +210,7 @@ internal partial class Stonework
         }
     }
 
-    void Figure(Visit.Hall h,Visit visit,int pane,bool abyss,bool arms)
+    void Figure(Visit.Hall h,HallLook visit,int pane,bool abyss,bool arms)
     {
         if(arms){
             // Six memorial brasses. A knight's light returns with each seal.
@@ -357,7 +362,7 @@ internal partial class Stonework
     }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    void Backwall(Visit.Hall h,Visit visit,int face,int pane,bool keep,bool crypt,bool arms)
+    void Backwall(Visit.Hall h,HallLook visit,int face,int pane,bool keep,bool crypt,bool arms)
     {
         bool shafts=true;
         for(int side=0;side<2;side++){

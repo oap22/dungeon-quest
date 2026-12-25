@@ -15,18 +15,20 @@ public partial class Room
     static bool LitGlass(Color c)=>c.R>.72f && c.G>.58f && c.B<.72f && c.R>c.B+.18f;
     void Cottage(Canvas g,int x,int foot,bool blue,bool lit)
     {
-        var plate=new Canvas(art["meadow"]);
+        var plate=Canvas.Read(art["meadow"]);
         g.CastBlock(x,foot,HouseWide,58,42,.4f);
         for(int j=HouseTop;j<HouseFoot;j++)for(int i=-4;i<HouseWide+4;i++){
             int eave=421;
             if((i<0 || i>=HouseWide) && j>=eave)continue;
             int u=HouseLeft+Math.Clamp(i,0,HouseWide-1),y=foot-HouseFoot+j;
             if(j>=eave && u>=226)u=420-u;
-            var c=plate.GetPixel(u,j);
+            uint p=plate.Pixels[j*plate.Width+u];
+            var c=Canvas.Unpack(p);
             bool door=u is >=197 and <=224 && j is >=469 and <=499;
             if(LitGlass(c)){if(!lit)c=j>eave && u<180 && !blue?Canvas.Ink("7a6048"):Canvas.Ink("343a52");}
             else if(door && blue && c.R>c.B*1.12f)c=new Color(c.B*.75f,c.G*1.15f,Math.Min(1,c.R*1.55f));
             else if(!blue && j<eave){float grey=(c.R+c.G+c.B)/3;c=c.Lerp(new Color(grey*.92f,grey,grey*1.12f),.75f);}
+            else{g.FillRect(x+i,y,1,1,Canvas.Trip(p));continue;}
             g.SetPixel(x+i,y,c);
         }
         for(int i=x-4;i<x+HouseWide+4;i++){
@@ -44,19 +46,27 @@ public partial class Room
     {
         const int w=Visit.RoadWidth;
         Canvas g=new(w,360),front=new(w,360);
-        string[] green={"4d7638","597f3b","66903e","7d9f45"},floor={"22382c","2a4431","335238","3d5f3c"},earth={"8f7250","a28259","b19264","c1a275"};
-        Spread(0,180,[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] (pair)=>{int y=pair*2;for(int x=-(Hash(y,2)&3);x<w;x+=4){
-            float n=Noise(x,y*2,41)*.75f+Noise(x,y*3,10)*.25f+(Hash(x>>2,y)&7)*.016f-.05f;
-            int tone=Math.Clamp((int)(n*5.4f)-1,0,3);
-            Dab(g,x,y,4,2,(x+(n-.5f)*160<Woods?floor:green)[tone]);
-        }});
+        uint[] green=Array.ConvertAll(new[]{"4d7638","597f3b","66903e","7d9f45"},Canvas.Bits),floor=Array.ConvertAll(new[]{"22382c","2a4431","335238","3d5f3c"},Canvas.Bits),earth=Array.ConvertAll(new[]{"8f7250","a28259","b19264","c1a275"},Canvas.Bits);
+        uint rim=Canvas.Bits("7a6440");
+        Spread(0,180,[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] (pair)=>{
+            int y=pair*2,from=-(Hash(y,2)&3);
+            Span<float> slow=stackalloc float[(w-from+3)/4],fast=stackalloc float[slow.Length];
+            NoiseLine(slow,from,y*2,41,4,false);NoiseLine(fast,from,y*3,10,4,false);
+            for(int i=0,x=from;x<w;x+=4,i++){
+                float n=slow[i]*.75f+fast[i]*.25f+(Hash(x>>2,y)&7)*.016f-.05f;
+                int tone=Math.Clamp((int)(n*5.4f)-1,0,3);
+                g.FillRect(x,y,4,2,(x+(n-.5f)*160<Woods?floor:green)[tone]);
+            }
+        });
         Spread(0,w,[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] (x)=>{
             int top=199+(int)(Noise(x,1,17)*8-Noise(x,2,5)*3),bottom=269+(int)(Noise(x,3,19)*8);
+            Span<float> slow=stackalloc float[bottom-top];
+            NoiseLine(slow,x,top*2,27,2,true);
             for(int y=top;y<bottom;y++){
                 int side=Math.Min(y-top,bottom-y);
-                float n=Noise(x,y*2,27)*.7f+(Hash(x/3,y>>1)&7)*.05f;
+                float n=slow[y-top]*.7f+(Hash(x/3,y>>1)&7)*.05f;
                 int tone=side<4?0:Math.Clamp((int)(n*4.6f)-(y is >219 and <227 or >245 and <253?1:0),0,3);
-                Dab(g,x,y,1,1,side<2?"7a6440":earth[tone]);
+                g.Pixels[y*w+x]=side<2?rim:earth[tone];
             }
         });
         for(int i=0;i<520;i++){

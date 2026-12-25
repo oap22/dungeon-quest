@@ -8,27 +8,20 @@ using System.Runtime.InteropServices;
 
 public partial class FracturedLands : BeyondTheRiver
 {
-    /// <summary>Open water where the sea may sparkle. Empty inland.</summary>
-    internal Vector2I[] Glints=Array.Empty<Vector2I>();
-    /// <summary>The Flooded Quarter with the sea in its street.</summary>
-    internal Image Risen;
-    internal bool[] Ice;
-    internal override Image Terrain(Visit visit,Image tree,Image meadow)
+    internal override Func<LandFacts,Image,Terrain> Painter=>Paint;
+    static Terrain Paint(LandFacts facts,Image tree)
     {
         // Everything that a land is made of. Its district never changes in anything that shows.
-        var (area,away,open)=(visit.Progress.Area,!visit.SeaStill,visit.DoorOpen);
+        var (area,away,open)=(facts.Area,!facts.Still,facts.Open);
         string kept=Room.SharedFile($"land-{area}-{away}-{open}");
         if(kept!=null && File.Exists(kept))return Take(kept);
-        var land=new ThirdLandscape(area,visit.Current,away,open);
-        var image=land.Paint();
-        Glints=land.Glints.ToArray();
-        Ice=land.Ice;
-        Risen?.Dispose();Risen=land.Risen;
-        if(kept!=null)Keep(kept,image);
-        return image;
+        var painter=new ThirdLandscape(area,Visit.Country(area),away,open);
+        var land=new Terrain(painter.Paint()){Glints=painter.Glints.ToArray(),Ice=painter.Ice,Risen=painter.Risen};
+        if(kept!=null)Keep(kept,land);
+        return land;
     }
     // The six orders of a shared story proof visit the same lands again and again, so the first one paints a land for all of them.
-    void Keep(string path,Image image)
+    static void Keep(string path,Terrain land)
     {
         // Another process may look for the file now, so it gets its name when it is whole.
         string part=path+"-"+System.Environment.ProcessId;
@@ -39,13 +32,13 @@ public partial class FracturedLands : BeyondTheRiver
                 file.Write(MemoryMarshal.AsBytes(new ReadOnlySpan<int>(in count)));
                 file.Write(MemoryMarshal.AsBytes<T>(all));
             }
-            Add(Canvas.Read(image).Pixels);
-            Add(Risen==null?null:Canvas.Read(Risen).Pixels);
-            Add(Glints);Add(Ice);
+            Add(Canvas.Read(land.Picture).Pixels);
+            Add(land.Risen==null?null:Canvas.Read(land.Risen).Pixels);
+            Add(land.Glints);Add(land.Ice);
         }
         File.Move(part,path,true);
     }
-    Image Take(string path)
+    static Terrain Take(string path)
     {
         using var file=File.OpenRead(path);
         T[] Next<T>() where T:unmanaged
@@ -58,11 +51,13 @@ public partial class FracturedLands : BeyondTheRiver
             return all;
         }
         static Image Picture(uint[] pixels)=>pixels==null?null:Canvas.Made(new(pixels,Visit.District.Width,Visit.District.Height));
-        var image=Picture(Next<uint>());
-        Risen?.Dispose();Risen=Picture(Next<uint>());
-        Glints=Next<Vector2I>();Ice=Next<bool>();
-        return image;
+        return new(Picture(Next<uint>())){Risen=Picture(Next<uint>()),Glints=Next<Vector2I>(),Ice=Next<bool>()};
     }
+}
+
+public partial class Room
+{
+    partial void ThirdFacts(ref LandFacts facts)=>facts=facts with {Still=visit.SeaStill,Open=visit.DoorOpen};
 }
 
 // Static pixels are baked on district entry. The district owns the entire walk mask.
@@ -75,7 +70,7 @@ internal sealed partial class ThirdLandscape
     readonly Visit.District land;
     readonly bool sea,dry,open,sand,cross,quay,ice,paved;
     readonly string[] soil,rock;
-    readonly float[] broad,mid,fine,edge=new float[W*H];
+    readonly float[] broad,mid,fine,fold,edge;
     readonly byte[] level=new byte[W*H];
     readonly List<(int Y,Action Draw)> props=new();
     readonly List<(int X,int Y,int R)> lights=new();
@@ -108,35 +103,29 @@ internal sealed partial class ThirdLandscape
             area=="caverns"?"1c3a5c 2b5a7c 4384a0 6bb4c2 b2ebeb":
             "1d2942 2f4159 465c74 667f94 9ab4c2").Split(' ');
         rng=new(seed);
-        broad=Field(74,58);mid=Field(23,17);fine=Field(7,6);
+        // Nothing else asks for a random number before the folds of the ground, so all four fields and the edge grow at once.
+        Cloth wide=new(rng,74,58),middle=new(rng,23,17),small=new(rng,7,6),long_=sea?new(rng,41,8):new(rng,58,19);
+        broad=Borrow();mid=Borrow();fine=Borrow();fold=Borrow();edge=Borrow();
+        var beside=Beside(out var parts);
+        Rows((from,to)=>{
+            wide.Fill(broad,from,to);middle.Fill(mid,from,to);small.Fill(fine,from,to);long_.Fill(fold,from,to);
+            Measure(beside,parts,from,to);
+        });
     }
 
-    // Value noise over the whole district. One lattice row is mixed at a time.
-    // A land is painted once in a while, so these loops have to be fast the first time they run.
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    // Value noise over the whole district.
     float[] Field(int cw,int ch)
     {
-        int columns=W/cw+3,rows=H/ch+3;
-        var knots=new float[columns*rows];
-        for(int i=0;i<knots.Length;i++)knots[i]=rng.NextSingle();
-        static float Ease(float t)=>t*t*(3-2*t);
-        var blend=new float[W];
-        for(int x=0;x<W;x++)blend[x]=Ease(x%cw/(float)cw);
-        var line=new float[columns];
-        var field=GC.AllocateUninitializedArray<float>(W*H);
-        for(int y=0;y<H;y++){
-            int top=y/ch*columns;
-            float t=Ease(y%ch/(float)ch);
-            for(int k=0;k<columns;k++)line[k]=knots[top+k]+(knots[top+columns+k]-knots[top+k])*t;
-            Mix(line,blend,cw,field.AsSpan(y*W,W));
-        }
+        var cloth=new Cloth(rng,cw,ch);
+        var field=Borrow();
+        Rows((from,to)=>cloth.Fill(field,from,to));
         return field;
     }
     // Distance to the walk mask. Live exits run past the picture.
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    void Measure()
+    float[][] Beside(out List<Rect2I> parts)
     {
-        var parts=new List<Rect2I>{new(280,183,261,158)};
+        parts=new List<Rect2I>{new(280,183,261,158)};
         int left=land.West!=""?-60:100,right=land.East!=""?W+60:720;
         int top=land.North!=""?-60:80,bottom=land.South!=""?H+60:440;
         parts.Add(new(left,216,right-left+1,89));parts.Add(new(362,top,97,bottom-top+1));
@@ -148,8 +137,13 @@ internal sealed partial class ThirdLandscape
             var line=beside[n]=new float[W];
             for(int x=0;x<W;x++){float u=Math.Max(0,Math.Max(from-x,x-past+1));line[x]=u*u;}
         }
+        return beside;
+    }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    void Measure(float[][] beside,List<Rect2I> parts,int y0,int y1)
+    {
         var up=new float[parts.Count];
-        for(int y=0;y<H;y++){
+        for(int y=y0;y<y1;y++){
             for(int n=0;n<up.Length;n++){float v=Math.Max(0,Math.Max(parts[n].Position.Y-y,y-parts[n].End.Y+1));up[n]=v*v;}
             for(int x=0;x<W;x+=Vector<float>.Count){
                 int at=Math.Min(x,W-Vector<float>.Count);
@@ -172,12 +166,39 @@ internal sealed partial class ThirdLandscape
             canvas.FillRect(x-r,y+i,2*r+1,1,hue);
         }
     }
+    /// <summary>A line of squares. Each row of the picture gets one run of pixels.</summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void L(int x,int y,int u,int v,string color,int n=1)
     {
         int len=Math.Max(1,Math.Max(Math.Abs(u-x),Math.Abs(v-y)));
         uint hue=Hue(color);
-        for(int i=0;i<=len;i++)canvas.FillRect(x+(u-x)*i/len,y+(v-y)*i/len,n,n,hue);
+        // Go down the picture. The squares that touch a row lie next to each other.
+        bool turned=v<y;
+        Span<int> across=len<256?stackalloc int[len+1]:new int[len+1],down=len<256?stackalloc int[len+1]:new int[len+1];
+        Walk(across,x,u-x,len,turned);Walk(down,y,v-y,len,turned);
+        int first=0,last=0,wide=canvas.Width,left=canvas.OffsetX,top=canvas.OffsetY;
+        var pixels=canvas.Pixels;
+        int end=Math.Min(Math.Max(y,v)+n,canvas.Height-top);
+        for(int row=Math.Min(y,v);row<end;row++){
+            while(last<len && down[last+1]<=row)last++;
+            while(down[first]<=row-n)first++;
+            int a=across[first],b=across[last];
+            if(a>b)(a,b)=(b,a);
+            if(row+top<0)continue;
+            a=Math.Max(0,a+left);b=Math.Min(wide,b+n+left);
+            for(int at=(row+top)*wide+a,to=at+b-a;at<to;at++)pixels[at]=hue;
+        }
+    }
+    // All the places on the way from one number to another in equal steps, rounded towards the start.
+    static void Walk(Span<int> to,int from,int way,int len,bool turned)
+    {
+        int step=way<0?-1:1,part=0;
+        way=Math.Abs(way);
+        for(int i=0;i<=len;i++){
+            to[turned?len-i:i]=from;
+            part+=way;
+            if(part>=len){part-=len;from+=step;}
+        }
     }
     void Dim(int x,int y,int w,int h,float amount)=>canvas.TintRect(x,y,w,h,Canvas.Bits(Night),Canvas.Weight(amount));
     void Blocks(int x,int y,int w,int h,int row,string joint,string body,string alt,string rim)
@@ -201,7 +222,6 @@ internal sealed partial class ThirdLandscape
 
     internal Image Paint()
     {
-        Measure();
         bool pale=!sea && !sand && !cross;
         Terraces();
         Ground();
@@ -222,6 +242,7 @@ internal sealed partial class ThirdLandscape
         if(bare!=null)built=(uint[])canvas.Pixels.Clone();
         foreach(var (x,y,r) in lights)canvas.Glow(x,y,r,r*3/4,Canvas.Ink(pale?"ff8b3c":"ffb060"),pale?.27f:.42f);
         if(bare!=null)Flood(bare);
+        GiveBack();
         return canvas.Finished();
     }
 
@@ -234,9 +255,32 @@ internal sealed partial class ThirdLandscape
         float need=area switch{"saltroad"=>.50f,"shoals" or "undertow" or "graveyard"=>.80f,"junction"=>.66f,
             "whitewood" or "frostroad"=>.66f,"frostpass" or "tower" or "caverns"=>.49f,_=>.56f};
         bool built=area is not ("saltroad" or "frostpass" or "whitewood" or "watch" or "caverns" or "frostroad" or "glassdunes");
+        Rows((from,to)=>Steps(from,to,need,built));
+        // Round the outline until no sliver or narrow cleft is left.
+        byte[] wide=BorrowBytes(),next=BorrowBytes();
+        for(int step=2;step>0;step--)for(int pass=0;pass<2;pass++){
+            var least=(byte)step;
+            Rows((from,to)=>Across(level,wide,least,from,to));
+            Columns((from,to)=>Down(wide,next,from,to));
+            Rows((from,to)=>Settle(next,least,from,to));
+        }
+    }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    void Settle(byte[] next,byte step,int y0,int y1)
+    {
+        Vector<byte> here=new(step),under=new((byte)(step-1));
+        for(int i=y0*W,end=y1*W;i<end;i+=Vector<byte>.Count){
+            int at=Math.Min(i,end-Vector<byte>.Count);
+            var old=new Vector<byte>(level,at);
+            Vector.ConditionalSelect(Vector.Equals(new Vector<byte>(next,at),Vector<byte>.Zero),Vector.Min(old,under),Vector.Max(old,here)).CopyTo(level,at);
+        }
+    }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    void Steps(int y0,int y1,float need,bool built)
+    {
         int drop=Drop,size=Vector<float>.Count;
         var picks=new int[W];
-        for(int y=0;y<H;y++){
+        for(int y=y0;y<y1;y++){
             int row=y*W,below=Math.Min(y+drop+9,H-1)*W;
             bool any=false;
             for(int x=0;x<W;x+=size){
@@ -253,30 +297,40 @@ internal sealed partial class ThirdLandscape
             }
             if(any)for(int x=0;x<W;x++)level[row+x]=(byte)picks[x];
         }
-        // Round the outline until no sliver or narrow cleft is left.
-        for(int step=2;step>0;step--)for(int pass=0;pass<2;pass++){
-            var next=Smooth(Smooth(level,step,true),1,false);
-            Vector<byte> here=new((byte)step),under=new((byte)(step-1));
-            for(int i=0;i<level.Length;i+=Vector<byte>.Count){
-                int at=Math.Min(i,level.Length-Vector<byte>.Count);
-                var old=new Vector<byte>(level,at);
-                Vector.ConditionalSelect(Vector.Equals(new Vector<byte>(next,at),Vector<byte>.Zero),Vector.Min(old,under),Vector.Max(old,here)).CopyTo(level,at);
-            }
-        }
     }
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Ground()
     {
         // Long folds of ground, lit where they face the upper left.
-        var fold=sea?Field(41,8):Field(58,19);
         var ink=Array.ConvertAll(soil,Canvas.Bits);
         var turf=Array.ConvertAll("384f4b 435b4f 516a55 648060".Split(' '),Canvas.Bits);
+        Rows((from,to)=>Folds(ink,turf,from,to));
+        // Short marks follow the folds: ripples, wind lines, grass or swell.
+        for(int n=0;n<(sea?1500:cross?2600:1500);n++){
+            int x=rng.Next(W),y=rng.Next(H),i=y*W+x,w=rng.Next(3,sea?17:13);
+            bool lit=fold[Math.Min(y+3,H-1)*W+x]>fold[i];
+            if(cross){
+                string blade=lit?"6b8a58":"24403d";
+                B(x,y-2,1,3,blade);B(x+2,y-3,1,4,blade);B(x+4,y-1,1,2,blade);
+            }else if(sea){
+                if(!lit || level[i]>0)continue;
+                B(x,y,w,1,soil[4]);B(x+w/3,y-1,w/3,1,n%4==0?"64a7a5":soil[4]);
+                if(!dry && edge[i]>30 && level[i]==0 && n%3==0)Glints.Add(new(x,y));
+            }else if(lit){
+                B(x,y,w,1,soil[4]);
+                if(n%3==0)B(x+2,y-1,w/2,1,soil[5]);
+            }else B(x,y,w,1,soil[1]);
+        }
+    }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    void Folds(uint[] ink,uint[] turf,int y0,int y1)
+    {
         var tones=new int[W];
         var high=new float[W];
         var to=canvas.Pixels;
         int side=sea?2:5,size=Vector<float>.Count;
         float steep=sea?1.5f:2.1f,rough=sea?.3f:.55f,start=sea?1.7f:2.05f,wide=sea?1.5f:1.1f,lit1=sea?1.5f:1.8f;
-        for(int y=0;y<H;y++){
+        for(int y=y0;y<y1;y++){
             int row=y*W,ahead=Math.Min(y+(sea?2:4),H-1)*W;
             for(int x=0;x<W;x++)high[x]=level[row+x]*.75f;
             int n=0;
@@ -298,78 +352,28 @@ internal sealed partial class ThirdLandscape
                 if(sea && edge[i]<34+mid[i]*20)tone+=1-edge[i]/(34+mid[i]*20)+.4f;
                 tones[n]=(int)(sea && level[i]>0?tone-.4f:tone+.5f);
             }
-            for(int x=0;x<W;x++)to[row+x]=sea && level[row+x]>0?turf[Math.Clamp(tones[x],0,3)]:ink[Math.Clamp(tones[x],0,4)];
-        }
-        // Short marks follow the folds: ripples, wind lines, grass or swell.
-        for(int n=0;n<(sea?1500:cross?2600:1500);n++){
-            int x=rng.Next(W),y=rng.Next(H),i=y*W+x,w=rng.Next(3,sea?17:13);
-            bool lit=fold[Math.Min(y+3,H-1)*W+x]>fold[i];
-            if(cross){
-                string blade=lit?"6b8a58":"24403d";
-                B(x,y-2,1,3,blade);B(x+2,y-3,1,4,blade);B(x+4,y-1,1,2,blade);
-            }else if(sea){
-                if(!lit || level[i]>0)continue;
-                B(x,y,w,1,soil[4]);B(x+w/3,y-1,w/3,1,n%4==0?"64a7a5":soil[4]);
-                if(!dry && edge[i]>30 && level[i]==0 && n%3==0)Glints.Add(new(x,y));
-            }else if(lit){
-                B(x,y,w,1,soil[4]);
-                if(n%3==0)B(x+2,y-1,w/2,1,soil[5]);
-            }else B(x,y,w,1,soil[1]);
+            for(int x=0;x<W;x+=size){
+                int at=Math.Min(x,W-size);
+                var tone=new Vector<int>(tones,at);
+                var hue=Pick(ink,5,tone);
+                if(sea)hue=Vector.ConditionalSelect(Vector.AsVectorUInt32(Vector.GreaterThan(new Vector<float>(high,at),F(0))),Pick(turf,4,tone),hue);
+                hue.CopyTo(to,row+at);
+            }
         }
     }
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Raise(int step)
     {
-        if(level.AsSpan().IndexOfAnyInRange((byte)step,(byte)9)<0 && !(sea && area=="saltroad")){Field(13,90);return;}
-        // A step throws its shadow down and to the right, then shows its front.
-        uint night=Canvas.Bits(Night);
-        int faint=Canvas.Weight(.08f),soft=Canvas.Weight(.2f),deep=Canvas.Weight(.3f);
+        var crack=new Cloth(rng,13,90);
+        if(level.AsSpan().IndexOfAnyInRange((byte)step,(byte)9)<0 && !(sea && area=="saltroad"))return;
         var to=canvas.Pixels;
         var plane=High(step);
+        var crease=Borrow();
+        var fronts=BorrowBytes();
+        Rows((from,past)=>Overcast(plane,from,past));
+        Rows((from,past)=>{crack.Fill(crease,from,past);Fronts(plane,fronts,from,past);});
+        Columns((from,past)=>Faces(crease,fronts,from,past));
         var marks=new byte[W];
-        for(int y=0;y<H;y++){
-            Shade(plane,y,10,3,true,marks);
-            for(int x=Next(marks,0);x<W;x=Next(marks,x+1))
-                to[y*W+x]=Canvas.Mix(to[y*W+x],night,marks[x]>6?(x+y)%2==0?faint:soft:deep);
-        }
-        var ink=Array.ConvertAll(rock,Canvas.Bits);
-        var crease=Field(13,90);
-        // Where the step stands at all, in any row close by.
-        var stands=new byte[Wide*H];
-        for(int y=0;y<H;y++)for(int k=-28;k<=28;k+=4){
-            int row=Math.Clamp(y+k,0,H-1)*Wide;
-            for(int x=0;x<Wide;x+=Vector<byte>.Count){
-                int at=Math.Min(x,Wide-Vector<byte>.Count);
-                (new Vector<byte>(stands,y*Wide+at)|new Vector<byte>(plane,row+at)).CopyTo(stands,y*Wide+at);
-            }
-        }
-        uint foam=Hue("8fcabf"),under=Hue("4a908f");
-        var feet=new int[4];
-        for(int j=1;j<5;j++)feet[j-1]=Canvas.Weight(sea?.2f:.5f-j*.08f);
-        for(int y=0;y<H-1;y++)for(int x=Front(plane,y,0,marks);x<W;x=Next(marks,x+1)){
-            int i=y*W+x,at=y*Wide+Side+x;
-            // The front gets lower toward each end, so it curves into the ground.
-            int side=0;
-            while(side<26 && (stands[at-side]&stands[at+side])!=0)side++;
-            float bend=side/26f;
-            int tall=(int)(Drop*(.72f+mid[i]*.5f)*Mathf.Sqrt(bend*(2-bend)));
-            for(int j=1;j<=tall && y+j<H;j++){
-                int k=(y+j)*W+x;
-                float face=(crease[Math.Min(x+3,W-1)+(y+j)*W]-crease[k])*4.6f+(fine[k]-.5f)*.9f;
-                int layer=(j+(int)(mid[k]*9))%11;
-                int tone=face>.42f?3:face<-.62f?1:2;
-                if(layer==0)tone=Math.Max(0,tone-1);
-                if(layer==1 && tone==3)tone=4;
-                if(j>tall*3/4)tone=Math.Max(tone-1,0);
-                if(j==1)tone=1;
-                to[k]=ink[tone];
-            }
-            for(int j=1;j<5;j++)canvas.Tint(x,y+tall+j,night,feet[j-1]);
-            if(sea){
-                int line=y+tall+(int)(fine[Math.Min(y+tall,H-1)*W+x]*4);
-                canvas.FillRect(x,line,1,1,foam);if(x%7<4)canvas.FillRect(x,line+2,1,1,under);
-            }
-        }
         string cap=sea?"87a077":sand?"e9ac68":cross?"8fa765":Snow;
         uint top=Hue(cap),rim=Hue(sea?"7d9868":soil[5]),dull=Hue(sea?"7d9868":soil[4]);
         for(int y=1;y<H-1;y++)for(int x=Rim(plane,y,marks);x<W;x=Next(marks,x+1)){
@@ -387,16 +391,94 @@ internal sealed partial class ThirdLandscape
             }
         }
     }
+    // A step throws its shadow down and to the right.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    void Overcast(byte[] plane,int y0,int y1)
+    {
+        uint night=Canvas.Bits(Night);
+        int faint=Canvas.Weight(.08f),soft=Canvas.Weight(.2f),deep=Canvas.Weight(.3f);
+        var to=canvas.Pixels;
+        var marks=new byte[W];
+        for(int y=y0;y<y1;y++){
+            Shade(plane,y,10,3,true,marks);
+            for(int x=Next(marks,0);x<W;x=Next(marks,x+1))
+                to[y*W+x]=Canvas.Mix(to[y*W+x],night,marks[x]>6?(x+y)%2==0?faint:soft:deep);
+        }
+    }
+    /// <summary>How tall the front is below each pixel, and 1 more. 0 where there is no front.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    void Fronts(byte[] plane,byte[] fronts,int y0,int y1)
+    {
+        var marks=new byte[W];
+        // Where the step stands at all, in any row close by.
+        var stands=new byte[Wide];
+        for(int y=y0;y<y1;y++){
+            var into=fronts.AsSpan(y*W,W);
+            into.Clear();
+            if(y==H-1)return;
+            int x=Front(plane,y,0,marks);
+            if(x==W)continue;
+            stands.AsSpan().Clear();
+            for(int k=-28;k<=28;k+=4){
+                int row=Math.Clamp(y+k,0,H-1)*Wide;
+                for(int n=0;n<Wide;n+=Vector<byte>.Count){
+                    int at=Math.Min(n,Wide-Vector<byte>.Count);
+                    (new Vector<byte>(stands,at)|new Vector<byte>(plane,row+at)).CopyTo(stands,at);
+                }
+            }
+            for(;x<W;x=Next(marks,x+1)){
+                // The front gets lower toward each end, so it curves into the ground.
+                int side=0,at=Side+x;
+                while(side<26 && (stands[at-side]&stands[at+side])!=0)side++;
+                float bend=side/26f;
+                into[x]=(byte)(1+(int)(Drop*(.72f+mid[y*W+x]*.5f)*Mathf.Sqrt(bend*(2-bend))));
+            }
+        }
+    }
+    // A front only paints straight down, so strips of columns can be painted side by side.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    void Faces(float[] crease,byte[] fronts,int x0,int x1)
+    {
+        uint night=Canvas.Bits(Night);
+        var ink=Array.ConvertAll(rock,Canvas.Bits);
+        var to=canvas.Pixels;
+        uint foam=Hue("8fcabf"),under=Hue("4a908f");
+        var feet=new int[4];
+        for(int j=1;j<5;j++)feet[j-1]=Canvas.Weight(sea?.2f:.5f-j*.08f);
+        for(int y=0;y<H-1;y++){
+            ReadOnlySpan<byte> row=fronts.AsSpan(y*W+x0,x1-x0);
+            for(int n=Next(row,0);n<row.Length;n=Next(row,n+1)){
+                int x=x0+n,tall=row[n]-1;
+                for(int j=1;j<=tall && y+j<H;j++){
+                    int k=(y+j)*W+x;
+                    float face=(crease[Math.Min(x+3,W-1)+(y+j)*W]-crease[k])*4.6f+(fine[k]-.5f)*.9f;
+                    int layer=(j+(int)(mid[k]*9))%11;
+                    int tone=face>.42f?3:face<-.62f?1:2;
+                    if(layer==0)tone=Math.Max(0,tone-1);
+                    if(layer==1 && tone==3)tone=4;
+                    if(j>tall*3/4)tone=Math.Max(tone-1,0);
+                    if(j==1)tone=1;
+                    to[k]=ink[tone];
+                }
+                for(int j=1;j<5;j++)canvas.Tint(x,y+tall+j,night,feet[j-1]);
+                if(sea){
+                    int line=y+tall+(int)(fine[Math.Min(y+tall,H-1)*W+x]*4);
+                    canvas.FillRect(x,line,1,1,foam);if(x%7<4)canvas.FillRect(x,line+2,1,1,under);
+                }
+            }
+        }
+    }
     // Mark the high pixels of a row that have low ground just below them, and find the first.
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    static int Front(byte[] plane,int y,int x,byte[] marks)
+    static int Front(byte[] plane,int y,int x,byte[] marks,int end=W)
     {
         int row=y*Wide+Side;
-        for(;x<W;x+=Vector<byte>.Count){
+        int first=x;
+        for(;x<end;x+=Vector<byte>.Count){
             int at=Math.Min(x,W-Vector<byte>.Count);
             Vector.AndNot(new Vector<byte>(plane,row+at),new Vector<byte>(plane,row+Wide+at)).CopyTo(marks,at);
         }
-        return Next(marks,0);
+        return Next(marks,first);
     }
     // The same for low ground below, above or to the left. The left edge of the picture is no rim.
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
