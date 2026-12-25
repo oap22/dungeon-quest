@@ -119,6 +119,16 @@ internal sealed partial class ThirdLandscape
             if(v<1.06f)B(x,y,1,1,low);
             else{canvas.SetPixel(x,y,bare.GetPixel(x,y));path[i]=false;}
         }
+        // A chip that is narrower than a finger is no stone any more.
+        for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+            if(!path[y*W+x])continue;
+            int end=x;
+            while(end<W && path[y*W+end])end++;
+            if(end-x<6 && x>0 && end<W)for(int u=x;u<end;u++){canvas.SetPixel(u,y,bare.GetPixel(u,y));path[y*W+u]=false;}
+            x=end;
+        }
+        // A slab may be drawn a little wider than it is. What lies on the open ground goes.
+        for(int y=0,i=0;y<H;y++)for(int x=0;x<W;x++,i++)if(!path[i] && edge[i]>14 && edge[i]<60 && !Apron(x,y))canvas.SetPixel(x,y,bare.GetPixel(x,y));
         var night=Canvas.Ink(Night);
         for(int y=1;y<H;y++)for(int x=1;x<W;x++){
             int i=y*W+x;

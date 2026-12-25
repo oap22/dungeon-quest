@@ -70,9 +70,8 @@ internal sealed partial class ThirdLandscape
                             Stone(x-38,121,76,56);
                             Shard(x-12,125);Shard(x+18,118);
                             for(int j=0;j<3;j++)Stone(x-43+j*32,93+j*7,18,46);
-                            B(x-14,133,29,37,"752f46");
-                            for(int k=-1;k<=1;k++)for(int d=-1;d<=1;d+=2)
-                                L(x,143+k*6,x+10*d,151+k*6,Snow,2);
+                            Banner(x,133,14,37,()=>{for(int k=-1;k<=1;k++)for(int d=-1;d<=1;d+=2)
+                                L(x,143+k*6,x+10*d,151+k*6,Snow,2);});
                         }
                     }else if(sand){
                         Ground(x-46,180,91,40,30);

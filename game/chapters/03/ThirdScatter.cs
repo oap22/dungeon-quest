@@ -41,8 +41,30 @@ internal sealed partial class ThirdLandscape
         "shoals"=>y<190 && x is >186 and <330 || x is >500 and <562 && y is >134 and <262,
         "undertow" or "tomb" or "glacier"=>y<184 && x is >248 and <366 || y<184 && x is >450 and <580,
         _=>false};
+    // What already stands here, with its place in the list of props. A wood of firs may close up, everything else keeps its own ground.
+    readonly List<(Rect2I Box,char Kind,int Prop)> taken=new();
+    /// <summary>Ask for ground right before the prop is put there. A tree takes it from a stone or a tuft, but not from another tree.</summary>
+    bool Clear(char kind,params Rect2I[] parts)
+    {
+        static bool Low(char k)=>k is 'c' or 'o' or 'g' or 'b';
+        var gone=new List<int>();
+        if(kind!='f')foreach(var part in parts)foreach(var (box,other,prop) in taken){
+            if(kind=='s' && other=='s' || kind is 'o' or 'g' && other=='f')continue;
+            var both=part.Intersection(box);
+            if(both.Size.X<=0 || both.Size.Y<=0 || both.Area*4<=Math.Min(part.Area,box.Area))continue;
+            if(Low(kind) || !Low(other) || prop<0)return false;
+            gone.Add(prop);
+        }
+        foreach(int prop in gone){props[prop]=(0,()=>{});taken.RemoveAll(t=>t.Prop==prop);}
+        foreach(var part in parts)taken.Add((part,kind,props.Count));
+        return true;
+    }
+    static Rect2I Trunk(int x,int y,int half,int tall)=>new(x-half,y-tall,half*2+1,tall+2);
+    // A crown on a thin stem counts as two parts.
+    static Rect2I[] Tree(int x,int y,int crown,int high,int low)=>new[]{new Rect2I(x-crown,y-high,crown*2+1,high-low),Trunk(x,y,4,low)};
     void Scatter()
     {
+        if(!sea && !land.Settlement)foreach(var (x,y) in new[]{(268,206),(552,322)})taken.Add((Trunk(x,y,11,14),'o',-1));
         bool wood=area is "whitewood" or "frostroad" || cross;
         int across=area=="whitewood"?35:wood?44:52,down=area=="whitewood"?29:wood?35:39;
         for(int b=14;b<H+70;b+=down)for(int a=0;a<W+20;a+=across){
@@ -51,29 +73,30 @@ internal sealed partial class ThirdLandscape
             if(wood && kind<(area=="whitewood"?88:64)){
                 if(!Free(x,y,24,cross?88:97))continue;
                 bool leafy=cross && kind%3==0;
+                if(!Clear('f',Tree(x,y,20,cross?74:90,16)))continue;
                 if(leafy)Put(x,y,32,76,Oakling,9);else Put(x,y,34,104,()=>Fir(cross),9);
             }else if(area=="caverns" && kind<62){
-                if(Free(x,y,24,50))Put(x,y,34,70,()=>Shard(0,0,x,y),20);
+                if(Free(x,y,24,50) && Clear('s',Trunk(x,y,18,44)))Put(x,y,34,70,()=>Shard(0,0,x,y),20);
             }else if(area=="glassdunes" && kind<36){
-                if(Free(x,y,24,50))Put(x,y,34,70,()=>Shard(0,0,x,y),20);
+                if(Free(x,y,24,50) && Clear('s',Trunk(x,y,18,44)))Put(x,y,34,70,()=>Shard(0,0,x,y),20);
             }else if(sand && kind<52){
-                if(area is "sunhaven" or "glassdunes" && kind<24){if(Free(x,y,17,62))Put(x,y,38,78,Palm,7);}
-                else if(area=="tomb" && kind<22){if(Free(x,y,12,40))Put(x,y,18,54,Ruin,11);}
-                else if(kind<38){if(Free(x,y,9,34))Put(x,y,20,44,Cactus,8);}
-                else if(kind<40 && Free(x,y,16,16))Put(x,y,34,26,Bones,18);
-            }else if(!sand && !cross && kind<22){if(Free(x,y,20,76))Put(x,y,34,104,()=>Fir(false),9);}
-            else if(!sand && !cross && kind<32){if(Free(x,y,11,46))Put(x,y,27,58,Snag,6);}
+                if(area is "sunhaven" or "glassdunes" && kind<24){if(Free(x,y,17,62) && Clear('p',Tree(x,y,22,66,38)))Put(x,y,38,78,Palm,7);}
+                else if(area=="tomb" && kind<22){if(Free(x,y,12,40) && Clear('r',Trunk(x,y,9,32)))Put(x,y,18,54,Ruin,11);}
+                else if(kind<38){if(Free(x,y,9,34) && Clear('c',Trunk(x,y,12,33)))Put(x,y,20,44,Cactus,8);}
+                else if(kind<40 && Free(x,y,16,16) && Clear('b',Trunk(x,y,18,16)))Put(x,y,34,26,Bones,18);
+            }else if(!sand && !cross && kind<22){if(Free(x,y,20,76) && Clear('f',Tree(x,y,20,90,16)))Put(x,y,34,104,()=>Fir(false),9);}
+            else if(!sand && !cross && kind<32){if(Free(x,y,11,46) && Clear('n',Tree(x,y,14,48,26)))Put(x,y,27,58,Snag,6);}
             else if(kind<82){
                 int w=rng.Next(9,25),h=rng.Next(9,14+w*2/3);
-                if(Free(x,y,w,h))Put(x,y,w+5,h+7,()=>Boulder(w,h),w);
-            }else if(Free(x,y,9,12))Put(x,y,14,17,Bush,9);
+                if(Free(x,y,w,h) && Clear('o',Trunk(x,y,w,h)))Put(x,y,w+5,h+7,()=>Boulder(w,h),w);
+            }else if(Free(x,y,9,12) && Clear('g',Trunk(x,y,8,10)))Put(x,y,14,17,Bush,9);
         }
         // Small stones and tufts soften the way from the road into the open.
         for(int n=0;n<(sea?0:260);n++){
             int x=rng.Next(W),y=rng.Next(H);
             float d=Edge(x,y);
             if(d<10 || d>70 || Plot(x,y) || Level(x,y)!=Level(x,y-Drop) || Level(x,y)!=Level(x,y+4))continue;
-            if(n%4==0)Put(x,y,9,12,Bush,0);
+            if(n%4==0){if(Clear('g',Trunk(x,y,8,10)))Put(x,y,14,17,Bush,0);}
             else{
                 int w=rng.Next(2,6);
                 canvas.Contact(x+1,y+1,w+2,2);
@@ -230,11 +253,30 @@ internal sealed partial class ThirdLandscape
     }
     void Bush()
     {
-        string[] c=(sand?"5b4038 857049 b59a5b e0c67c":cross?"24423d 426345 6d8a51 a4b46a":"35495e 5f7e8e 97b9c4 dcecf0").Split(' ');
-        for(int n=-7;n<=7;n++){
-            int u=n*5/4,v=-11+Math.Abs(n)+rng.Next(3);
-            L(n/3,0,u,v,c[0],2);L(n/3,0,u,v,c[n<-2?3:n<3?2:1]);
+        // Dark, middle and light. Snow or bleached straw lies only on the tips that look at the light.
+        string[] c=(sand?"5b4038 8a7049 b59a5b e0c67c":cross?"24423d 426345 6d8a51 a4b46a":"2c4259 4b6a80 7f9fb2 dcecf0").Split(' ');
+        int kind=rng.Next(4);
+        // Where each blade ends: to the side, up, and how much it bends over.
+        var blades=(kind switch{
+            0=>new[]{(8,-5,2),(5,-9,1),(-9,-5,2),(-5,-9,1),(2,-11,0),(-2,-12,0)},
+            1=>new[]{(9,-3,3),(6,-8,2),(-7,-6,2),(0,-10,1),(-4,-11,0)},
+            2=>new[]{(7,-7,1),(-10,-4,3),(3,-10,1),(-7,-8,2),(-2,-11,1),(-1,-7,0)},
+            _=>new[]{(8,-4,3),(-8,-7,1),(4,-9,1),(-3,-10,1),(1,-12,0)}});
+        Dim(-3,1,11,1,.4f);Dim(0,2,8,1,.24f);
+        for(int n=0;n<blades.Length;n++){
+            var (u,v,bend)=blades[n];
+            string tone=u>4?c[0]:u>0?c[1]:n%2==0?c[1]:c[2];
+            int len=-v,foot=Math.Sign(u)*Math.Min(2,Math.Abs(u)/3);
+            for(int j=0;j<=len;j++){
+                float t=j/(float)len;
+                // It leans out more and more, and the last part hangs.
+                int x=foot+(int)MathF.Round((u-foot)*t*t),y=-j+(j>len-2?bend/2:0);
+                B(x,y,j<len*3/4?3:j<len-1?2:1,1,c[0]);B(x,y,j<len*3/4 && u<4?2:1,1,tone);
+            }
+            if(u<0 && n%2==1)B(u,v+bend/2,1,2,c[3]);
+            else if(u<=0)B(u,v+bend/2,1,1,c[3]);
         }
+        B(-3,0,8,1,c[0]);B(-3,-1,3,1,c[1]);
     }
     void Fir(bool green)
     {
@@ -262,9 +304,16 @@ internal sealed partial class ThirdLandscape
     void Snag()
     {
         void Limb(int x,int y,int u,int v,int n){L(x,y,u,v,Ink,n+2);L(x,y,u,v,"57536a",n);L(x-1,y-1,u-1,v-1,"c4dbe3");}
+        // Two roots grip the ground beside the trunk.
+        L(1,0,-6,5,Ink,3);L(1,0,-5,5,"57536a",2);L(5,1,12,5,Ink,3);L(5,1,11,5,"3d3a50",2);
         Limb(0,0,-1,-27,5);Limb(-1,-25,7,-49,3);
         Limb(-1,-20,-14,-36,2);Limb(-10,-31,-19,-33,1);Limb(3,-33,17,-43,2);Limb(12,-40,15,-50,1);Limb(-1,-27,-9,-46,2);
-        B(-8,-1,16,3,"9dbacd");
+        // The wind has laid a small drift around the foot.
+        int more=rng.Next(3);
+        B(-3,3,9+more,1,"dcecf0");B(-1,2,3,1,"dcecf0");
+        B(-6-more,4,11+more,1,"dcecf0");B(5,4,5+more,1,"a9c4d6");
+        B(-8,5,9,1,"c4dbe3");B(1,5,11+more,1,"9dbacd");
+        B(-7,6,16+more,1,"6f8dab");B(-3,4,3,1,"f4fbff");
     }
     void Palm()
     {

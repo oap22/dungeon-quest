@@ -79,17 +79,20 @@ internal sealed partial class ThirdLandscape
         static float Ease(float t)=>t*t*(3-2*t);
         var blend=new float[W];
         for(int x=0;x<W;x++)blend[x]=Ease(x%cw/(float)cw);
-        var line=new float[columns];
         var field=new float[W*H];
-        for(int y=0,i=0;y<H;y++){
-            int top=y/ch*columns;
-            float t=Ease(y%ch/(float)ch);
-            for(int k=0;k<columns;k++)line[k]=knots[top+k]+(knots[top+columns+k]-knots[top+k])*t;
-            for(int x=0;x<W;x++,i++){
-                int k=x/cw;
-                field[i]=line[k]+(line[k+1]-line[k])*blend[x];
+        // The random row is used up by now, so all cores can help.
+        Parallel.For(0,(H+31)/32,band=>{
+            var line=new float[columns];
+            for(int y=band*32,i=y*W;y<Math.Min(H,band*32+32);y++){
+                int top=y/ch*columns;
+                float t=Ease(y%ch/(float)ch);
+                for(int k=0;k<columns;k++)line[k]=knots[top+k]+(knots[top+columns+k]-knots[top+k])*t;
+                for(int x=0;x<W;x++,i++){
+                    int k=x/cw;
+                    field[i]=line[k]+(line[k+1]-line[k])*blend[x];
+                }
             }
-        }
+        });
         return field;
     }
     // Distance to the walk mask. Live exits run past the picture.
@@ -157,6 +160,7 @@ internal sealed partial class ThirdLandscape
         Measure();
         bool pale=!sea && !sand && !cross;
         Terraces();
+        Settle();
         Ground();
         Raise(1);Raise(2);
         Road();
@@ -179,7 +183,10 @@ internal sealed partial class ThirdLandscape
         }
         Moves.Lamps.RemoveAll(p=>canvas.GetPixel(p.X,p.Y) is not {R:>.97f,G:>.8f});
         if(bare!=null)Built=(Image)canvas.Image.Duplicate();
-        foreach(var (x,y,r) in lights)canvas.Glow(x,y,r,r*3/4,Canvas.Ink(pale?"ff8b3c":"ffb060"),pale?.27f:.42f);
+        foreach(var (x,y,r) in lights){
+            canvas.Glow(x,y,r,r*3/4,Canvas.Ink(pale?"ff8b3c":"ffb060"),pale?.27f:.42f);
+            foreach(var flag in Moves.Flags)foreach(var hem in flag.Poses)hem.Glow(x,y,r,r*3/4,Canvas.Ink(pale?"ff8b3c":"ffb060"),pale?.27f:.42f);
+        }
         if(bare!=null){Flood(bare);bare.Dispose();}
         return canvas.Image;
     }
@@ -204,7 +211,7 @@ internal sealed partial class ThirdLandscape
         // Round the outline until no sliver or narrow cleft is left.
         for(int step=2;step>0;step--)for(int pass=0;pass<2;pass++)Round(step,7);
         rough=(byte[])level.Clone();
-        for(int step=2;step>0;step--){if(sea)Heal(step);Widen(step);Sweep(step,true);Sweep(step,false);Round(step,5);}
+        for(int step=2;step>0;step--){if(sea)Heal(step);Widen(step);Sweep(step,true);Sweep(step,false);Pockets(step);Round(step,7);Sweep(step,false);}
     }
     // Each pixel follows most of its neighbours in the row, and then in the column.
     void Round(int step,int reach)
@@ -330,15 +337,15 @@ internal sealed partial class ThirdLandscape
         var fold=sea?Field(41,8):Field(58,19);
         var ink=Array.ConvertAll(soil,Canvas.Ink);
         var turf=Array.ConvertAll("384f4b 435b4f 516a55 648060".Split(' '),Canvas.Ink);
-        for(int y=0,i=0;y<H;y++)for(int x=0;x<W;x++,i++){
+        Parallel.For(0,H,y=>{for(int x=0,i=y*W;x<W;x++,i++){
             int k=Math.Min(y+(sea?2:4),H-1)*W+Math.Min(x+(sea?2:5),W-1);
             float slope=(fold[k]-fold[i])*(sea?1.5f:2.1f)+(mid[k]-mid[i])*(sea?.3f:.55f);
-            float tone=(sea?1.7f:2.05f)+(broad[i]-.5f)*(sea?1.5f:1.1f)+slope*(sea?1.5f:1.8f)+level[i]*.75f;
+            float tone=(sea?1.7f:2.05f)+(broad[i]-.5f)*(sea?1.5f:1.1f)+slope*(sea?1.5f:1.8f)+(sea?0:Lift(x,y,i));
             if(sea && edge[i]<34+mid[i]*20)tone+=1-edge[i]/(34+mid[i]*20)+.4f;
             // Grass on an island grows in patches of three tones.
-            if(sea && level[i]>0){float patch=Drift(x,y*2,34,29);tone=2.75f+(patch>.66f?.8f:patch<.36f?-.9f:0)+slope*.6f+(level[i]-1)*.4f;}
+            if(sea && level[i]>0){float patch=Drift(x,y*2,34,29);tone=2.75f+(patch>.66f?.8f:patch<.36f?-.9f:0)+slope*.6f+(Lift(x,y,i)-.75f)*.55f;}
             canvas.SetPixel(x,y,sea && level[i]>0?turf[Math.Clamp((int)(tone-.4f),0,3)]:ink[Math.Clamp((int)(tone+.5f),0,4)]);
-        }
+        }});
         // Short marks follow the folds: ripples, wind lines, grass or swell.
         for(int n=0;n<(sea?1500:cross?2600:1500);n++){
             int x=rng.Next(W),y=rng.Next(H),i=y*W+x,w=rng.Next(3,sea?17:13);

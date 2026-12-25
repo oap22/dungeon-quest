@@ -169,15 +169,19 @@ internal sealed partial class ThirdLandscape
         Beam(279,118,68,5);
         Pier(470,154,83);Timber(470,74,83,77);Gable(509,77,46,54,false);
         Casement(511,86,21,false);Beam(463,112,97,7);
-        for(int i=0;i<4;i++)L(475+i*18,121,489+i*18,146,Ink,4);
+        for(int i=0;i<4;i++)Brace(474+i*18,119,488+i*18,147);
         Pier(275,451,72);Timber(275,401,72,49);
         for(int x=279;x<350;x+=56)Beam(x,360,7,45);
         Tiles(263,364,93,34,37,true);
-        B(308,361,4,16,Honey);E(310,386,12,14,"a96637");
-        B(303,378,5,15,Brass);Beam(293,393,35,5);Casement(311,413,16,false);
+        TideBell(310,371);Beam(293,394,35,5);Casement(311,413,16,false);
         Pier(473,450,131);Timber(473,397,131,52);Tiles(469,396,138,34,4,true);
-        Arch(519,448,32,19,Honey,Oak);Casement(577,412,16,false);
-        for(int j=0;j<6;j++)L(549+j*5,393,558+j*4,370+j*3,Ink,3);
+        
+        // The deck runs through in front of the arch.
+        var deck=canvas.GetRegion(new(486,445,67,40));
+        Arch(519,448,32,19,Honey,Oak);Slipway(519,446);
+        canvas.BlitRect(deck,new(0,0,67,40),new(486,445));deck.Dispose();
+        Casement(577,412,16,false);
+        BrokenRoof(541,362);
     }
     void Plaster(int x,int y,int w,int h)
     {
@@ -231,8 +235,7 @@ internal sealed partial class ThirdLandscape
         Gable(559,119,50,86,true);Casement(561,83,16);
         for(int i=0;i<3;i++)Casement(529+i*32,136);
         for(int i=0;i<15;i++)B(514+6*i,124,2,rng.Next(2,12),Snow);
-        B(478,101,25,59,"47243a");B(480,103,21,54,"993b44");
-        for(int j=0;j<3;j++)for(int s=-1;s<=1;s+=2)L(490,143-j*6,490+s*(7+j),136-j*7,Brass,2);
+        Banner(490,103,11,57,()=>{for(int j=0;j<3;j++)for(int s=-1;s<=1;s+=2)L(490,143-j*6,490+s*(7+j),136-j*7,Brass,2);});
     }
     void Stone(int x,int y,int w,int h)
     {

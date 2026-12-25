@@ -12,6 +12,8 @@ internal sealed partial class ThirdLandscape
         internal readonly List<Vector2I[]> Veins=new();
         /// <summary>Torn canvas, from wind out over no wind to wind in. One pose is laid over the land at a time.</summary>
         internal readonly List<(Canvas[] Poses,Vector2I At)> Cloth=new();
+        /// <summary>The hems of banners in three poses, each in its own place on the land. The rest of the cloth is baked.</summary>
+        internal readonly List<(Canvas[] Poses,Rect2I Area)> Flags=new();
         internal bool[] Road=new bool[W*H];
         internal bool On(int x,int y)=>(uint)x<W && (uint)y<H && Road[y*W+x];
     }
@@ -44,6 +46,13 @@ public partial class Room
             int middle=cloth.Poses.Length/2,pose=Math.Clamp(middle+(int)MathF.Round(visit.Wind*middle),0,middle*2);
             var art=cloth.Poses[pose];
             if(Near(cloth.At.X-cx,cloth.At.Y-cy,120))frame.BlendRect(art,new(0,0,art.Width,art.Height),cloth.At-new Vector2I(cx,cy));
+        }
+        for(int n=0;n<stir.Flags.Count;n++){
+            // A draught lifts the hem twice, and then it rests.
+            int beat=(int)(time*4+n*5)%15,pose=beat<8?new[]{0,1,2,1,0,1,2,1}[beat]:0;
+            var (hems,spot)=stir.Flags[n];
+            var at=spot.Position-new Vector2I(cx,cy);
+            if(Near(at.X,at.Y,40))frame.BlendRect(hems[pose],spot,at);
         }
         foreach(var lamp in stir.Lamps){
             int x=lamp.X-cx,y=lamp.Y-cy,beat=(int)(time*7+lamp.X*.37f)%5;

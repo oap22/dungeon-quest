@@ -11,19 +11,29 @@ public partial class Room
         void Box(int a,int b,int wide,int high,string hue)=>c.FillRect(new(a,b,wide,high),Canvas.Ink(hue));
         Box(x-5,from,w+10,to-from,"14242e");Box(x-4,from,3,to-from,"6b8b8d");Box(x+w+1,from,3,to-from,"55747a");
         Box(x-4,from,1,to-from,"9dbab0");
-        // Two depths of water, cut in broad soft shapes. Every fourth value is enough, the rest lie on a line between them.
+        // Two depths of water, cut in broad soft shapes. They are found on a coarse grid, and the rest lies on a line between.
         Color[] depths={Canvas.Ink("1a4356"),Canvas.Ink("163b4e"),Canvas.Ink("113146")};
-        float Deep(int a,int b)=>ThirdLandscape.Drift(a,b*2,58,13)*.7f+ThirdLandscape.Drift(a,b*2,23,29)*.3f;
-        for(int y=from;y<to;y++){
-            float last=Deep(x,y);
-            for(int i=0;i<w;i+=4){
-                float next=Deep(x+i+4,y);
-                for(int k=0;k<4 && i+k<w;k++){
-                    float deep=last+(next-last)*k/4;
-                    c.SetPixel(x+i+k,y,depths[deep>.56f?2:deep>.36f?1:0]);
+        const int across=8,down=4;
+        int columns=(w-1)/across+2;
+        float[] Row(int y){
+            var row=new float[columns];
+            for(int i=0;i<columns;i++)row[i]=ThirdLandscape.Drift(x+i*across,y*2,58,13)*.7f+ThirdLandscape.Drift(x+i*across,y*2,23,29)*.3f;
+            return row;
+        }
+        var upper=Row(from);
+        for(int y=from;y<to;y+=down){
+            var under=Row(y+down);
+            for(int j=0;j<down && y+j<to;j++){
+                float t=j/(float)down;
+                for(int i=0;i<columns-1;i++){
+                    float left=upper[i]+(under[i]-upper[i])*t,right=upper[i+1]+(under[i+1]-upper[i+1])*t;
+                    for(int k=0;k<across && i*across+k<w;k++){
+                        float deep=left+(right-left)*k/across;
+                        c.SetPixel(x+i*across+k,y+j,depths[deep>.56f?2:deep>.36f?1:0]);
+                    }
                 }
-                last=next;
             }
+            upper=under;
         }
         // The north wall of the channel goes down in two courses, with weed where the tide stops.
         const int wall=11;
