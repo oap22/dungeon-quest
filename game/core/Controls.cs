@@ -56,13 +56,15 @@ public partial class Room
         _=>false
     };
 
+    // The engine makes a new string for each question, and the prompts ask in every frame.
+    static readonly System.Collections.Generic.Dictionary<int,string> keyNames=new();
     static string Named(Bind bind)=>bind.Kind switch{
         'b'=>(JoyButton)bind.Code switch{
             JoyButton.Back=>"View",JoyButton.Start=>"Menu",JoyButton.LeftShoulder=>"LB",JoyButton.RightShoulder=>"RB",
             JoyButton.LeftStick=>"L3",JoyButton.RightStick=>"R3",JoyButton.DpadUp=>"Pad up",JoyButton.DpadRight=>"Pad right",
             JoyButton.DpadDown=>"Pad down",JoyButton.DpadLeft=>"Pad left",var other=>other.ToString()},
         't'=>(JoyAxis)bind.Code==JoyAxis.TriggerLeft?"LT":"RT",
-        'k'=>OS.GetKeycodeString((Key)bind.Code),
+        'k'=>keyNames.TryGetValue(bind.Code,out var name)?name:keyNames[bind.Code]=OS.GetKeycodeString((Key)bind.Code),
         'm'=>(MouseButton)bind.Code switch{MouseButton.Left=>"Left click",MouseButton.Right=>"Right click",MouseButton.Middle=>"Middle click",var side=>"Mouse "+(side-MouseButton.Xbutton1+4)},
         _=>""
     };

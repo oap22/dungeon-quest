@@ -5,24 +5,29 @@ public partial class Room
 {
     // Gold or red light circles the traveller, then a label names the gift.
     // An item or a boon is held overhead with its name and one line on what it does.
+    static readonly string[] LifeInk={"fff6d0","ffb06a","d8485a"},CoinInk={"fff3b8","ffd25e","c98a2c"},HeartInk={"ffd0c8","fd5a55","a52342"},FindInk={"f2fbff","9fd6f0","4f86b0"};
     void DrawRewards(int x,int y,bool front)
     {
+        if(visit.Rewards.Count==0)return;
         int lines=0,row=0;
+        Span<(int X,int Y,int Size,int Tone)> sparks=stackalloc (int,int,int,int)[60];
         foreach(var gift in visit.Rewards){
             float t=gift.Age/gift.Seconds,fade=Math.Clamp((1-t)*4,0,1);
             bool life=gift.Kind.StartsWith("life-");
-            string[] ink=life?new[]{"fff6d0","ffb06a","d8485a"}:gift.Kind switch{"coin"=>new[]{"fff3b8","ffd25e","c98a2c"},"heart"=>new[]{"ffd0c8","fd5a55","a52342"},_=>new[]{"f2fbff","9fd6f0","4f86b0"}};
+            string[] ink=life?LifeInk:gift.Kind switch{"coin"=>CoinInk,"heart"=>HeartInk,_=>FindInk};
             string edge=gift.Kind=="coin"?"6b3d14":gift.Kind=="heart" || life?"4a1026":"1c3350";
             // Two passes: a dark edge keeps the light readable on grass and sand.
-            for(int pass=0;pass<2;pass++)for(int arm=0;arm<3;arm++)for(int k=19;k>=0;k--){
-                float turn=gift.Age*7+arm*MathF.Tau/3-k*.085f+row*.6f;
-                if(MathF.Sin(turn)>0!=front || k>19*fade)continue;
+            int count=0;
+            for(int arm=0;arm<3;arm++)for(int k=19;k>=0;k--){
+                float turn=gift.Age*7+arm*MathF.Tau/3-k*.085f+row*.6f,deep=MathF.Sin(turn);
+                if(deep>0!=front || k>19*fade)continue;
                 float radius=24-4*t,rise=3+40*Math.Clamp(t*1.2f,0,1)-k*.45f;
                 int size=k<3?4:k<9?3:k<15?2:1;
-                int a=x+(int)(MathF.Cos(turn)*radius)-size/2,b=y-(int)rise+(int)(MathF.Sin(turn)*8)-size/2;
-                if(pass==0)Box(a-1,b-1,size+2,size+2,edge);
-                else Box(a,b,size,size,ink[k<3?0:k<10?1:2]);
+                sparks[count++]=(x+(int)(MathF.Cos(turn)*radius)-size/2,y-(int)rise+(int)(deep*8)-size/2,size,k<3?0:k<10?1:2);
             }
+            uint dark=Canvas.Bits(edge);
+            foreach(var (a,b,size,_) in sparks[..count])frame.FillRect(a-1,b-1,size+2,size+2,dark);
+            foreach(var (a,b,size,tone) in sparks[..count])Box(a,b,size,size,ink[tone]);
             row++;
             if(!front)continue;
             if(t<.5f)frame.Glow(x,y-20,30,30,Canvas.Ink(ink[1]),.5f*(1-t*2));

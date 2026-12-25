@@ -251,11 +251,13 @@ public partial class Room
     void DrawPractice()
     {
         // The picked fight stands to the right of the menu.
-        var stage=frame.Duplicate();
-        frame.Fill(Canvas.Ink("0e0b18"));
-        frame.BlitRect(stage,new(View.Left+110,View.Top,View.Width-110,View.Height),new(View.Left+110+160,View.Top));
-        frame.Wash(Canvas.Ink("0e0b18"),.35f);
-        int wide=PickWide+22,right=View.Left+wide;
+        const int from=110,shift=160,wide=PickWide+22,right=View.Left+wide;
+        for(int y=View.Top;y<View.Bottom;y++){
+            var row=frame.Row(View.Left,y,View.Width);
+            row[from..(View.Width-shift)].CopyTo(row[(from+shift)..]);
+        }
+        // The menu hides everything left of the stage.
+        frame.Shade(right,View.Top,View.Width-wide,View.Height,Canvas.Bits("0e0b18"),Canvas.Weight(.35f));
         Box(View.Left,View.Top,wide,View.Height,"1c1525");
         Box(right,View.Top,1,View.Height,"8a5a35");Box(right+1,View.Top,1,View.Height,"2a1f30");
         Label("Practice room",PickLeft,View.Top+16,"gold");

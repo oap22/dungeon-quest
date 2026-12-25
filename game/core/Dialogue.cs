@@ -14,25 +14,36 @@ public partial class Room
         if(space>end/2 && text[end]!=' ')end=space;
         return text[..end].TrimEnd(' ','.',',')+"...";
     }
-    List<string> Wrap(string text,int width)
+    // Speech, notes and the menu ask for the same lines again in every frame.
+    readonly Dictionary<(string Text,int Width),List<string>> folded=new();
+    List<string> Wrap(string text,int width)=>new(Folded(text,width));
+    /// <summary>The lines of Wrap, kept for the next frame. Do not change the list.</summary>
+    List<string> Folded(string text,int width)
+    {
+        if(folded.TryGetValue((text,width),out var known))return known;
+        if(folded.Count>=400)folded.Clear();
+        return folded[(text,width)]=Broken(text,width);
+    }
+    List<string> Broken(string text,int width)
     {
         var lines=new List<string>();
+        var row=new System.Text.StringBuilder();
         foreach(string paragraph in text.Split('\n')){
-            string row="";
+            row.Clear();
             int used=0;
             foreach(string word in paragraph.Split(' ',StringSplitOptions.RemoveEmptyEntries)){
                 if(used>0 && used+4+Width(word)>width){
-                    lines.Add(row);row="";used=0;
+                    lines.Add(row.ToString());row.Clear();used=0;
                 }
-                if(used>0){row+=" ";used+=4;}
+                if(used>0){row.Append(' ');used+=4;}
                 foreach(char c in word){
-                    int advance=metrics[Glyph(c)].width+1;
-                    if(used+advance>width){lines.Add(row);row="";used=0;}
-                    row+=c;
+                    int advance=Advance(c);
+                    if(used+advance>width){lines.Add(row.ToString());row.Clear();used=0;}
+                    row.Append(c);
                     used+=advance;
                 }
             }
-            lines.Add(row);
+            lines.Add(row.ToString());
         }
         return lines;
     }
@@ -141,16 +152,98 @@ public partial class Room
         if(visit.Line=="")return;
         DrawSpeech(visit.Speaker,visit.Line,visit.Options,visit.Selected,Horizontal);
     }
+    // The box is painted on its own sheet when its words or its place change. Only the shadow and the arrow are new in each frame.
+    Canvas speechSheet;
+    (short From,short To)[] speechSolid;
+    (string Speaker,string Text,int Selected,bool Horizontal,int Page,int Choice,bool Murmur,string Key,int Top) speechKey;
+    readonly List<string> speechOptions=new();
+    int[] speechShade;
+    int speechHeight;
+    bool speechArrow;
+    bool SameOptions(Visit.Reply[] options)
+    {
+        if(options.Length!=speechOptions.Count)return false;
+        for(int i=0;i<options.Length;i++)if(options[i].Text!=speechOptions[i])return false;
+        return true;
+    }
     void DrawSpeech(string speaker,string text,Visit.Reply[] options,int selected,bool horizontal)
     {
-        answers.Clear();
+        var key=(speaker,text,selected,horizontal,speechPage,choicePage,visit.Murmuring,ActKey,speechKey.Top);
+        bool same=speechSheet!=null && key==speechKey && SameOptions(options);
+        if(!same)speechHeight=SpeechHeight(speaker,text,options,selected,horizontal);
+        int top=speechHeight==0?Foot(212):SpeechTop(speechHeight);
+        if(!same || top!=speechKey.Top){
+            key.Top=top;
+            speechSheet=new();
+            // Everything below draws on the frame, so the sheet takes its place for a moment.
+            (frame,speechSheet)=(speechSheet,frame);
+            try{PaintSpeech(speaker,text,options,selected,top);}
+            finally{(frame,speechSheet)=(speechSheet,frame);}
+            speechSolid=speechSheet.Solid();
+            speechKey=key;
+            speechShade=frame.ShadowMarks(70,top+speechBounds.Size.Y,342,speechBounds.Size.Y-6,7);
+            speechOptions.Clear();
+            foreach(var option in options)speechOptions.Add(option.Text);
+        }
+        int h=speechBounds.Size.Y;
+        frame.CastMarks(speechShade,.55f);
+        frame.Lay(speechSheet,speechSolid,speechBounds.Grow(6));
+        if(!speechArrow)return;
+        int arrow=top+h-20+(int)MathF.Round(2*MathF.Sin(clock*MathF.Tau));
+        for(int j=0;j<5;j++)Box(SpeechRight-10+j,arrow+j,9-2*j,1,moreChoice?"763d29":"ffcf76");
+    }
+    const int SpeechLeft=132,SpeechRight=396,SpeechInset=46;
+    readonly List<string> speechLines=new();
+    readonly List<(string line,int index)> speechChoices=new();
+    int speechFirst,speechCount;
+    /// <summary>Lay out the words and return the height of the box, or 0 for the low box with two answers side by side.</summary>
+    int SpeechHeight(string speaker,string text,Visit.Reply[] options,int selected,bool horizontal)
+    {
         moreSpeech=moreChoice=false;
-        const int left=132,right=396,inset=46;
         string name=speaker.ToUpperInvariant();
-        if(horizontal && Width(name)<=54 && Width(text)<=246 && options.All(o=>Width(o.Text)<=130)){
-            speechBounds=new(68,Foot(212),344,52);
-            frame.CastBlock(70,Foot(212)+52,342,46,7,.55f);
-            Panel(Foot(212),52,inset);
+        if(horizontal && Width(name)<=54 && Width(text)<=246 && options.All(o=>Width(o.Text)<=130))return 0;
+        var lines=Wrap(text,234);
+        // Keep the nameplate short while retaining the complete attribution.
+        if(Width(name)>238)lines.InsertRange(0,Wrap(speaker,234));
+        int start=speechPage*SpeechRows;
+        moreSpeech=lines.Count>start+SpeechRows;
+        speechLines.Clear();
+        speechLines.AddRange(lines.Skip(start).Take(SpeechRows));
+        speechChoices.Clear();
+        int focus=0;
+        if(!moreSpeech)for(int i=0;i<options.Length;i++){
+            var reply=Folded(options[i].Text,222);
+            if(i==selected){
+                focus=speechChoices.Count;
+                moreChoice=reply.Count>(choicePage+1)*ChoiceRows;
+            }
+            foreach(string line in reply.Skip(i==selected?choicePage*ChoiceRows:0).Take(ChoiceRows))
+                speechChoices.Add((line,i));
+        }
+        speechCount=Math.Min(ChoiceRows,speechChoices.Count);
+        speechFirst=Math.Min(focus,speechChoices.Count-speechCount);
+        return 36+Math.Max(2,speechLines.Count)*13+(speechCount>0?5+speechCount*15:0);
+    }
+    int SpeechTop(int h)
+    {
+        int top=visit.InShop && visit.Map!=Visit.Place.Store?Foot(265)-h:Foot(259)-h;
+        // Go to the upper edge when that hides less of the two people talking.
+        if(!visit.InShop && !visit.Unfolded && !visit.ShowDrawing && visit.Scene!=Visit.Beat.Arrival){
+            float feet=visit.Map==Visit.Place.Mill?visit.Shrine!=null?Sanctuary.Body.Y:0:visit.Feet.Y-cy;
+            float low=feet+(visit.Facing=="s"?24:4),high=feet-(visit.Facing=="n"?78:52);
+            if(low-top>Math.Max(4,Head(10)+h-high))top=Head(10);
+        }
+        return top;
+    }
+    void PaintSpeech(string speaker,string text,Visit.Reply[] options,int selected,int top)
+    {
+        const int left=SpeechLeft,right=SpeechRight;
+        answers.Clear();
+        speechArrow=false;
+        string name=speaker.ToUpperInvariant();
+        if(speechHeight==0){
+            speechBounds=new(68,top,344,52);
+            Panel(top,52,SpeechInset);
             Label(name,84,Foot(221),"gold");
             Label(text,145,Foot(221));
             for(int i=0;i<2;i++){
@@ -161,36 +254,9 @@ public partial class Room
             }
             return;
         }
-        var lines=Wrap(text,234);
-        // Keep the nameplate short while retaining the complete attribution.
-        if(Width(name)>238)lines.InsertRange(0,Wrap(speaker,234));
-        int start=speechPage*SpeechRows;
-        moreSpeech=lines.Count>start+SpeechRows;
-        var visible=lines.Skip(start).Take(SpeechRows).ToArray();
-        var choices=new List<(string line,int index)>();
-        int focus=0;
-        if(!moreSpeech)for(int i=0;i<options.Length;i++){
-            var reply=Wrap(options[i].Text,222);
-            if(i==selected){
-                focus=choices.Count;
-                moreChoice=reply.Count>(choicePage+1)*ChoiceRows;
-            }
-            foreach(string line in reply.Skip(i==selected?choicePage*ChoiceRows:0).Take(ChoiceRows))
-                choices.Add((line,i));
-        }
-        int count=Math.Min(ChoiceRows,choices.Count);
-        int first=Math.Min(focus,choices.Count-count);
-        int h=36+Math.Max(2,visible.Length)*13+(count>0?5+count*15:0);
-        int top=visit.InShop && visit.Map!=Visit.Place.Store?Foot(265)-h:Foot(259)-h;
-        // Go to the upper edge when that hides less of the two people talking.
-        if(!visit.InShop && !visit.Unfolded && !visit.ShowDrawing && visit.Scene!=Visit.Beat.Arrival){
-            float feet=visit.Map==Visit.Place.Mill?visit.Shrine!=null?Sanctuary.Body.Y:0:visit.Feet.Y-cy;
-            float low=feet+(visit.Facing=="s"?24:4),high=feet-(visit.Facing=="n"?78:52);
-            if(low-top>Math.Max(4,Head(10)+h-high))top=Head(10);
-        }
+        int h=speechHeight,count=speechCount;
         speechBounds=new(68,top,344,h);
-        frame.CastBlock(70,top+h,342,h-6,7,.55f);
-        Panel(top,h,inset);
+        Panel(top,h,SpeechInset);
         if(speaker=="Aldren")AldrenPortrait(left-31,top+31);
         else Portrait(speaker,left-31,top+31);
         string title=Short(name,238);
@@ -199,10 +265,10 @@ public partial class Room
         Box(divider,top+15,right-divider,1,"71513f");
         Diamond(divider,top+15,"edb864");
         int y=top+26;
-        foreach(string line in visible){Label(line,left,y,visit.Murmuring?"faint":"type");y+=13;}
+        foreach(string line in speechLines){Label(line,left,y,visit.Murmuring?"faint":"type");y+=13;}
         y=top+h-10-count*15;
         int previous=-1;
-        foreach(var (line,i) in choices.Skip(first).Take(count)){
+        foreach(var (line,i) in speechChoices.Skip(speechFirst).Take(count)){
             bool active=i==selected;
             answers.Add((new(left-3,y-3,right-left+3,15),i));
             if(active)Box(left-3,y-3,right-left+3,15,"f5c779");
@@ -211,11 +277,10 @@ public partial class Room
             Label(line,left+16,y,active?"dark":"type");
             y+=15;
         }
-        if(choices.Count>count)Label($"{selected+1}/{options.Length}",left-45,top+h-23,"gold");
+        if(speechChoices.Count>count)Label($"{selected+1}/{options.Length}",left-45,top+h-23,"gold");
         if(count==0 || moreChoice){
             Label(ActKey,right-15-Width(ActKey),top+h-22,moreChoice?"dark":"gold");
-            int arrow=top+h-20+(int)MathF.Round(2*MathF.Sin(clock*MathF.Tau));
-            for(int j=0;j<5;j++)Box(right-10+j,arrow+j,9-2*j,1,moreChoice?"763d29":"ffcf76");
+            speechArrow=true;
         }
     }
     void DialogueMouse(InputEventMouseButton mouse)

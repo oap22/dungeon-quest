@@ -51,6 +51,7 @@ public partial class Room
         selection = 0;
         titleError = "";
         rows.Clear();
+        titleKept = false;
         int latest = -1;
         for (int i = 0; i < chapterSlots.Length; i++)
         {
@@ -133,10 +134,12 @@ public partial class Room
     {
         titleTime += dt;
         if (transition > 0) transition += dt;
-        if (transition < .45f) PaintTitle();
-        else if (transition < .6f) frame.Fill(Colors.Black);
+        bool same = false;
+        if (transition < .45f) { PaintTitle(); same = titleSame; }
+        else if (transition < .6f) { frame.Fill(Colors.Black); titleKept = false; }
         else
         {
+            titleKept = false;
             Render();
             if (transition >= 1.1f)
             {
@@ -145,6 +148,7 @@ public partial class Room
         }
         float brightness = transition < .45f ? 1 - transition / .45f : Mathf.Clamp((transition - .6f) * 2, 0, 1);
         Modulate = new Color(brightness, brightness, brightness);
-        screen.Update(frame.Image);
+        // The texture still holds a picture that did not change.
+        if (!same) screen.Update(frame.Image);
     }
 }
