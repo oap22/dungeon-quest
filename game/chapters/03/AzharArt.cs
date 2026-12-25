@@ -94,8 +94,14 @@ static partial class Bestiary
             float hem=i*12.4f+s*MathF.Sin(i*1.7f),low=-9+(i*i%3)*2;
             c.Tube(pass==0?KingClothFar:KingCloth,(u,v)=>(int)MathF.Floor(v*3+u*2+30)%3==0?-1:0,i*3.6f,-98,6.5f,i*5.2f,-70,8,i*8.4f,-36,9.4f,hem,low-8,9.6f,hem*1.02f,low,7);
             // Gold thread along the hem, with names in it.
-            for(int k=-3;k<=3;k++)if((k*5+i*3&3)!=0)c.Dot(hem+k*2.2f,low-10+MathF.Abs(k)*.4f,2,1,"d49c3e");
-            c.Line(hem-8,low-6,hem+8,low-6,"94602a");
+            // It follows the round of each fold: it hangs lowest in the middle, turns dark on the shaded side, and is gone in the gaps.
+            for(int k=-8;k<=8;k++){
+                float q=k/8.6f;
+                int sag=(int)MathF.Round(2.4f*(1-q*q));
+                string gold=pass==1 && k is >-7 and <1?"d49c3e":"94602a";
+                if(k is >-8 and <7 && ((k+8)/2*5+i*3&3)!=0)c.Dot(hem+k,low-10+sag,1,1,gold);
+                if(k<8)c.Dot(hem+k,low-7+sag,1,1,k is >-6 and <-1 && pass==1?"d49c3e":"94602a");
+            }
         }
         // A stiff panel of blue and gold runs down the front.
         c.Plate(RoyalGold,2,-11,-90,11,-90,15,2,-15,2);

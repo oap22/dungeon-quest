@@ -58,7 +58,7 @@ static partial class Bestiary
         }
         if(p.Hit>0)for(int i=0;i<12;i++)c.Dot(14+push+i*11%26,-4-i*7%20,2,2,i%2==0?"ffffff":"c6dcea");
     }
-    /// <summary>The rank of a strike after the block has left the hands.</summary>
+    /// <summary>The rank of a pose after the block has left the hands.</summary>
     internal const int Threw=9;
     /// <summary>The block in the air. Three frames are a quarter turn, and then it looks the same again. The middle is 14 above the foot.</summary>
     static void ThrownIce(Clay c,Pose p)
@@ -88,7 +88,7 @@ static partial class Bestiary
             c.Tube(hide,d>0?Far:null,d*8,y+16,8.5f,foot,-7,7);
             c.Ball(foot+2,-4,9,4.6f,hide,0,d>0?Far:null);
         }
-        bool threw=p.Rank==Threw && p.Hit>0;
+        bool empty=p.Rank==Threw,threw=empty && p.Hit>0;
         float bx=lean+(threw?30:p.Hit>0?34:p.Wind>0?10:24),by=threw?y+2-6*p.Hit:p.Hit>0?-20:p.Wind>0?y-26-10*p.Wind:y+2;
         void Arm(int d)
         {
@@ -112,7 +112,7 @@ static partial class Bestiary
         c.Ball(hx2+2.5f,hy2+2,2.6f,2.2f,hide);
         c.Line(hx2-2,hy2+8,hx2+3,hy2+7,"22333c");c.Line(hx2+3,hy2+7,hx2+9,hy2+8,"22333c");
         for(int d=0;d<2;d++)c.Spike(Bone,hx2-1.5f+d*9,hy2+8,-1.57f,5,2.6f);
-        if(!threw){
+        if(!empty){
             // The block, with something dark frozen in it.
             c.Plate(Ice,3,bx-11,by-9,bx+8,by-11,bx+8,by+7,bx-11,by+9);
             c.Plate(Ice,4,bx-11,by-9,bx-6,by-15,bx+13,by-17,bx+8,by-11);

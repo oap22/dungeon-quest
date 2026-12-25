@@ -34,9 +34,10 @@ public partial class Room
     {
         float fly=troll.Striking?1:troll.Warning?Math.Max(0,(troll.Ready-.6f)/.4f):0;
         var pose=HordePose(troll);
-        if(fly>0)pose=new(fly<.5f?11:12);
-        // From here on the hands are empty.
-        Beast(troll.Art,troll.Body,pose.Hit>0?pose with {Rank=Bestiary.Threw}:pose,way);
+        // From here on the hands are empty. They stay up beside the block until it is on its way, then push after it.
+        if(fly>0)pose=new(fly<.25f?10:fly<.6f?11:12,Bestiary.Threw);
+        else if(pose.Hit>0)pose=pose with {Rank=Bestiary.Threw};
+        Beast(troll.Art,troll.Body,pose,way);
         if(fly<=0)return;
         V ground=V.Lerp(troll.Body.Enemy,troll.Target,fly);
         float lift=MathF.Sin(fly*MathF.PI)*34+62*(1-fly)+8*fly;
@@ -62,11 +63,40 @@ public partial class Room
             Box(px,py,s,s,t<.7f?"ffffff":"abc5d9");Box(px,py+s,s,1,"6484aa");
         }
     }
-    /// <summary>The sea comes in and goes out with something's breath. Inside a hall it stays on the floor.</summary>
+    Image foamLand;
+    bool[] foamBed;
+    /// <summary>The bare bed of the sea in a coast district. Raised roads, docks, roofs, boats and rocks are not part of it.</summary>
+    bool[] SeaBed()
+    {
+        if(foamLand==landscape && foamBed!=null)return foamBed;
+        foamLand=landscape;
+        int w=landscape.GetWidth(),h=landscape.GetHeight();
+        byte[] all=landscape.GetData();
+        int step=all.Length/(w*h);
+        // The tones of the ground itself, from FracturedLands.cs: damp sand, or water once the sea is back.
+        var tones=Array.ConvertAll((visit.SeaStill?"0c2740 0f2e47 13374f 184459 215a68 3a8086":"2d2d37 403f44 565250 6c665d 857c6c a0947d").Split(' '),c=>Canvas.Ink(c));
+        // How much of the ground lies around each pixel. A lone stone does not cut the foam, a roof does.
+        var sum=new int[(w+1)*(h+1)];
+        for(int y=0;y<h;y++)for(int x=0,line=0;x<w;x++){
+            int at=(y*w+x)*step;
+            foreach(var c in tones)if(Math.Abs(all[at]-c.R8)<7 && Math.Abs(all[at+1]-c.G8)<7 && Math.Abs(all[at+2]-c.B8)<7){line++;break;}
+            sum[(y+1)*(w+1)+x+1]=sum[y*(w+1)+x+1]+line;
+        }
+        foamBed=new bool[w*h];
+        const int near=4;
+        for(int y=near;y<h-near;y++)for(int x=near;x<w-near;x++){
+            int a=(y-near)*(w+1),b=(y+near+1)*(w+1);
+            foamBed[y*w+x]=sum[b+x+near+1]-sum[a+x+near+1]-sum[b+x-near]+sum[a+x-near]>=60;
+        }
+        return foamBed;
+    }
+    /// <summary>The sea comes in and goes out with something's breath. It stays on the floor of a hall, and on the bed of the sea outside.</summary>
     void SeaFoam(float time)
     {
         float turn=time%ThirdFolk.Breath/ThirdFolk.Breath,full=.5f-.5f*MathF.Cos(turn*MathF.Tau),shift=(ThirdFolk.SeaComesIn(time)?1:-1)*(turn*2%1)*44;
         bool hall=visit.Chamber!=null;
+        var bed=hall || landscape==null?null:SeaBed();
+        int wide=bed==null?0:landscape.GetWidth(),tall=bed==null?0:landscape.GetHeight();
         Color light=Canvas.Ink("e6fff8"),shade=Canvas.Ink("6fb7b0");
         int left=hall?Arena.Left+2:View.Left,right=hall?Arena.Right-2:View.Right-1,top=hall?Arena.Top+6:View.Top,low=hall?Arena.Bottom-3:View.Bottom-1;
         // Five lengths of foam. The long ones are bright in the middle, and every line runs out thin.
@@ -80,6 +110,7 @@ public partial class Room
                     int at=next+i,end=Math.Min(i,length-1-i);
                     int x=(int)(at+shift+row*17),y=(int)(View.Top+row*44+20+4*MathF.Sin(at*.09f+row));
                     if(x<left || x>right || y<top || y>=low)continue;
+                    if(bed!=null && ((uint)(x+cx)>=(uint)wide || (uint)(y+cy)>=(uint)tall || !bed[(y+cy)*wide+x+cx]))continue;
                     float fade=strength*(end<3?.45f:end<6?.75f:1);
                     frame.Tint(x,y,light,(.18f+.42f*full)*fade);
                     if(end>=4)frame.Tint(x,y+1,shade,(.12f+.36f*full)*fade);

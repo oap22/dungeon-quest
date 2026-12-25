@@ -11,28 +11,23 @@ static partial class Bestiary
     {
         float u=MathF.Cos(angle),v=MathF.Sin(angle);
         V P(float along,float over)=>new(u*along-v*over*edge,v*along+u*over*edge);
-        c.Tube(AxeHaft,(t,_)=>(int)(t*26)%4==0?-1:0,P(-44,0).X,P(-44,0).Y,2.3f,P(50,0).X,P(50,0).Y,2.3f);
+        c.Tube(AxeHaft,(t,_)=>(int)(t*26)%4==0?-1:0,P(-44,0).X,P(-44,0).Y,2.3f,P(45,0).X,P(45,0).Y,2.3f);
         for(int k=0;k<4;k++){var a=P(-34+k*9,-2.6f);var b=P(-31+k*9,2.6f);c.Tube(KingGold,a.X,a.Y,1.3f,b.X,b.Y,1.3f);}
         c.Ball(P(-46,0).X,P(-46,0).Y,4,4,KingGold);
         // A moon. The outer edge has been sharpened so often that it is almost light.
         var p=new float[(15+13)*2];int n=0;
         for(int i=0;i<15;i++){float a=-1.95f+i*3.9f/14;var q=P(38+MathF.Sin(a)*29,4+MathF.Cos(a)*27);p[n++]=q.X;p[n++]=q.Y;}
         for(int i=0;i<13;i++){float a=1.7f-i*3.4f/12;var q=P(38+MathF.Sin(a)*23,-3+MathF.Cos(a)*18);p[n++]=q.X;p[n++]=q.Y;}
-        // Dark metal closes the corner between the socket and the back of the moon.
-        var c0=P(28,13);var c1=P(34,7);var c2=P(42,7);var c3=P(48,13);var c4=P(38,18);
-        c.Plate(MoonGold,1,c0.X,c0.Y,c1.X,c1.Y,c2.X,c2.Y,c3.X,c3.Y,c4.X,c4.Y);
-        // Socket and straps are one casting. It spreads where it goes in behind the back of the moon.
-        ReadOnlySpan<float> half=stackalloc float[]{0,20, 2.4f,18, 3.2f,9, 3.8f,3.6f, 11.6f,9.2f, 12.6f,14.4f, 19,10, 15.4f,7.6f, 5,0, 4,-2};
-        var yoke=new float[half.Length*2];
+        // The end of the haft sits close behind the boss.
+        var e0=P(43,0);var e1=P(45,0);c.Tube("2c1820 54301f 84502a b07a3c dca858",e0.X,e0.Y,2.8f,e1.X,e1.Y,2.6f);
+        // Socket and straps are one solid casting. Its sides curve out where it goes in behind the back of the moon.
+        ReadOnlySpan<float> half=stackalloc float[]{0,20, 12.6f,14.4f, 19,9.6f, 15,9, 10.6f,7.4f, 7.4f,4.6f, 5.6f,1, 5,-2};
+        var web=new float[half.Length*2];
         for(int i=0;i<half.Length;i+=2){
-            var q=P(38+half[i],half[i+1]);yoke[i]=q.X;yoke[i+1]=q.Y;
-            q=P(38-half[i],half[i+1]);yoke[^(i+2)]=q.X;yoke[^(i+1)]=q.Y;
+            var q=P(38+half[i],half[i+1]);web[i]=q.X;web[i+1]=q.Y;
+            q=P(38-half[i],half[i+1]);web[^(i+2)]=q.X;web[^(i+1)]=q.Y;
         }
-        c.Plate("3a1c1c 6a3a1c a87028 dca848 f8dc90",2,(x,y)=>{
-            // The collar and the outer ends are a little darker.
-            float al=x*u+y*v-38,ov=(y*u-x*v)*edge;
-            return ov is >8 and <10 && MathF.Abs(al)<4||ov>16?-1:0;
-        },yoke);
+        c.Plate("3a1c1c 6a3a1c a87028 dca848 f8dc90",2,web);
         // Gold on the bevel, then the plate, a darker spine, and a dark foot where the straps hold it.
         c.Plate(MoonGold,2,(x,y)=>{
             float al=x*u+y*v,ov=(y*u-x*v)*edge,rim=1-MathF.Sqrt((al-38)*(al-38)/841+(ov-4)*(ov-4)/729),back=MathF.Sqrt((al-38)*(al-38)/529+(ov+3)*(ov+3)/324)-1;
@@ -49,7 +44,6 @@ static partial class Bestiary
         }
         // A rivet through the blade over each end of the casting.
         foreach(int d in new[]{-1,1}){var q=P(38+d*16.5f,13);c.Dot(q.X-1,q.Y-1,2,2,"5c3018");c.Dot(q.X-1,q.Y-1,1,1,"fff8c4");}
-        var e0=P(48,0);var e1=P(50,0);c.Tube("2c1820 54301f 84502a b07a3c dca858",e0.X,e0.Y,2.8f,e1.X,e1.Y,2.6f);
         var w0=P(38,-3);c.Ball(w0.X,w0.Y,5.4f,5.4f,KingGold);c.Ball(w0.X,w0.Y,3,3,TombLapis);
         // The back of the socket is short and blunt.
         var h=P(38,-8);var tail=P(38,-9.4f);c.Tube(KingGold,h.X,h.Y,2.6f,tail.X,tail.Y,2);
