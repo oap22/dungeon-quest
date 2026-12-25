@@ -121,9 +121,10 @@ internal sealed class FoeMind
         bool wild=Curiosity>0 && Roll()<Curiosity;
         for(int i=0;i<count;i++)sum+=weight[i]=!open[from+i]?0:wild?1:MathF.Exp((weight[i]-best)/heat);
         if(sharp && !wild){
-            int free=0;
-            for(int i=0;i<count;i++)if(open[from+i])free++;
-            for(int i=0;i<count;i++)if(open[from+i])weight[i]=weight[i]/sum*(1-free*Least)+Least;
+            // Only the answers below the least share are lifted. The others give up a part of theirs for it.
+            float high=0;int low=0;
+            for(int i=0;i<count;i++)if(open[from+i]){if((weight[i]/=sum)<Least)low++;else high+=weight[i];}
+            for(int i=0;i<count;i++)if(open[from+i])weight[i]=weight[i]<Least?Least:weight[i]*(1-low*Least)/high;
             sum=1;
         }
         float roll=Roll()*sum;
