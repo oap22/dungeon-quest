@@ -5,7 +5,7 @@ using System;
 public partial class Room
 {
     /// <summary>The traveller, changed by the blessing at work.</summary>
-    void Traveller(Image figure,int x,int y)
+    void Traveller(Canvas.Sheet figure,int x,int y)
     {
         var gifts=visit.Hero.Gifts;
         var fight=visit.Hero.Fight;
@@ -14,15 +14,17 @@ public partial class Room
             Figure(figure,new(0,0,Outfit.Width,Outfit.Height),x,y,foot:Outfit.Foot);
             return;
         }
-        var body=new Canvas(figure);
+        var body=figure.Pixels;
         int left=x-Outfit.Width/2,top=y-Outfit.Foot;
-        bool Solid(int i,int j)=>i>=0 && j>=0 && i<Outfit.Width && j<Outfit.Height && body.GetPixel(i,j).A>.5f;
-        bool Edge(int i,int j)=>Solid(i,j) && (!Solid(i-1,j) || !Solid(i+1,j) || !Solid(i,j-1) || !Solid(i,j+1));
+        // More than half solid.
+        bool Solid(int i,int j)=>i>=0 && j>=0 && i<Outfit.Width && j<Outfit.Height && body[j*Outfit.Width+i]>=0x80000000;
+        bool Edge(int i,int j)=>!Solid(i-1,j) || !Solid(i+1,j) || !Solid(i,j-1) || !Solid(i,j+1);
         void Shape(int dx,int dy,string ink,float amount,bool rim=false)
         {
-            var color=Canvas.Ink(ink);
+            uint color=Canvas.Bits(ink);
+            int weight=(int)(Math.Clamp(amount,0,1)*256);
             for(int j=0;j<Outfit.Height;j++)for(int i=0;i<Outfit.Width;i++)
-                if(rim?Edge(i,j):Solid(i,j))frame.Tint(left+i+dx,top+j+dy,color,amount);
+                if(body[j*Outfit.Width+i]>=0x80000000 && (!rim || Edge(i,j)))frame.Tint(left+i+dx,top+j+dy,color,weight);
         }
         if(gifts.Unseen>0){
             // Only the edge stays, and it comes back in the last second.

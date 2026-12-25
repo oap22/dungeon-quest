@@ -132,7 +132,8 @@ static class WeaponRig
     public static float Spin(string id, Act act) => id == "crescent" && act.Do == Act.Kind.Release
         ? -Tau * SmoothStep(0, .5f, act.T) : 0;
 
-    public static Hold Sample(string id, int facing, Act act, bool running, float phase, Vector2 body)
+    /// <param name="both">False skips the search for the second fist, for callers that follow only the blade.</param>
+    public static Hold Sample(string id, int facing, Act act, bool running, float phase, Vector2 body, bool both = true)
     {
         float spin = Spin(id, act), heading = facing * Pi / 4 + spin;
         int d = PosMod(facing + RoundToInt(spin / (Pi / 4)), 8);
@@ -182,7 +183,7 @@ static class WeaponRig
         var axis = new Vector3(Cos(r) * Cos(y), Cos(r) * Sin(y), Sin(r));
         // The second fist slides along the shaft to the closest place that the left arm can reach.
         float second = style.Second;
-        if (second != 0)
+        if (second != 0 && both)
         {
             var left = new Vector3(0, -5, 27);
             float best = float.MaxValue;
