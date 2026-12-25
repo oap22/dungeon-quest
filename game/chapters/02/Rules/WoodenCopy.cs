@@ -34,7 +34,13 @@ internal sealed class BlowBook
         Landed?.Invoke(deed);
     }
     /// <summary>Always three. Plain swings stand in for blows that never came.</summary>
-    internal OwnBlow[] Last(Inventory gear)=>Enumerable.Repeat(new OwnBlow(gear.Item(Inventory.WeaponSlot),false,1),3-deeds.Count).Concat(deeds).ToArray();
+    internal OwnBlow[] Last(Inventory gear)
+    {
+        var last=new OwnBlow[3];
+        int missing=3-deeds.Count;
+        for(int i=0;i<3;i++)last[i]=i<missing?new(gear.Item(Inventory.WeaponSlot),false,1):deeds[i-missing];
+        return last;
+    }
 }
 
 /// <summary>A wooden you. It walks up and does your last three blows, in your order and with your pauses.</summary>

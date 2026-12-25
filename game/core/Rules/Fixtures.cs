@@ -120,13 +120,19 @@ public sealed partial class Visit
         p=FloorPoint(p);
         // A plinth can rise where the hero stands after a fight. Let them walk out.
         // This is asked for many points in every frame, so it uses one list again and again.
-        standingNow.Clear();
-        Stand(standingNow,false);
+        if(!floorHeld){
+            standingNow.Clear();
+            Stand(standingNow,false);
+        }
         if(standingNow.Count==0)return p;
         var feet=Hero.Feet;
         foreach(var solid in standingNow)if(!solid.Holds(feet))p=FloorPoint(solid.Push(p));
         return p;
     }
+    bool floorHeld;
+    /// <summary>Until LetFloor, nothing on this floor changes, so Ground looks at its solids only once. For someone who asks about many points and does nothing else.</summary>
+    internal void HoldFloor(){standingNow.Clear();Stand(standingNow,false);floorHeld=true;}
+    internal void LetFloor()=>floorHeld=false;
     internal bool ClearWay(Vector2 a,Vector2 b)
     {
         standingNow.Clear();

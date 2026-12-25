@@ -163,7 +163,9 @@ internal static class Footwork
         var target=fight.Target;
         var goal=target ?? fight.Post;
         var step=fight.Path(feet,goal);
+        v.HoldFloor();
         var move=Way(ref land,feet,step,step!=goal?1:target==null?6:Math.Min(26,reach),pace:Pace(v),lands:true);
+        v.LetFloor();
         var aim=goal-feet;
         // A long weapon reaches from far away, so leaving in time comes before another swing.
         bool safe=!land.Soon(feet);

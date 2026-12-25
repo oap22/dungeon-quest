@@ -147,8 +147,15 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
             if(!Sparks && Now!=Turn.Freeze)return new(240,196);
             // Behind the nearest anvil that is not in front of his teeth.
             var mouth=Mouth;
-            return HeartRing.Anvils.Where(a=>Vector2.Distance(a,mouth)>80).Select(a=>a+new Vector2(0,3)+Vector2.Normalize(a-mouth)*27)
-                .MinBy(p=>Vector2.DistanceSquared(p,World.Hero.Feet));
+            var feet=World.Hero.Feet;
+            Vector2 best=default;float least=float.MaxValue;
+            foreach(var a in HeartRing.Anvils){
+                if(!(Vector2.Distance(a,mouth)>80))continue;
+                var p=a+new Vector2(0,3)+Vector2.Normalize(a-mouth)*27;
+                float far=Vector2.DistanceSquared(p,feet);
+                if(far<least)(best,least)=(p,far);
+            }
+            return best;
         }
     }
     /// <summary>The way to a place, or to the side of an anvil that stands between.</summary>
