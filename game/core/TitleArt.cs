@@ -67,12 +67,29 @@ public partial class Room
 
     Canvas crest;
     int Ripple(int y, int t) => Mathf.RoundToInt(1.5f * MathF.Sin(y * 9 + t * .23f));
+    // The gap in the clouds repeated itself upside down. Cloud from just below closes the lower right of it,
+    // so that one uneven gap slopes up to the right.
+    static void CloseCloud(Canvas sky)
+    {
+        Vector2I o = Canvas.Window.Position;
+        var below = sky.GetRegion(new(o.X + 526, o.Y + 40, 90, 40));
+        for (int y = 30; y < 57; y++) for (int x = 533; x < 596; x++)
+            {
+                float edge = 47 - (x - 536) * .36f + 2.2f * MathF.Abs(MathF.Sin(x * .31f)) + 1.3f * MathF.Sin(x * .83f);
+                var now = sky.GetPixel(o.X + x, o.Y + y);
+                // Only the bright gap changes, never the cloud, the smoke or the leaves.
+                if (y < edge || now.B < .86f) continue;
+                var cloud = below.GetPixel(x - 526, Math.Min(y + 12, 63) - 40);
+                sky.SetPixel(o.X + x, o.Y + y, cloud);
+            }
+    }
     void PaintTitle()
     {
         if (crest == null)
         {
             crest = new Canvas();
             crest.BlitRect(willow, new(0, 0, View.Width, View.Height), Canvas.Window.Position);
+            CloseCloud(crest);
             crest.Glow(267 + 80, 115, 70, 60, Canvas.Ink("e08a3c"), .22f);
             Word(crest, "DUNGEON", Head(56), 3);
             Word(crest, "QUEST", Head(94), 4);

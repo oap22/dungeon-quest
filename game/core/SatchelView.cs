@@ -170,7 +170,17 @@ public abstract partial class SatchelScreen
     protected void Cubby(Rect2I rect, string id, bool chosen, bool worn = false, bool waits = false, int quick = -1, int count = 0)
     {
         var (x, y) = (rect.Position.X, rect.Position.Y);
-        Rim(rect, chosen ? "ffda79" : id == "" ? "4a3330" : "a36d46", chosen ? "5b3d31" : id == "" ? "1e161c" : "241b21");
+        if (id == "" && !chosen)
+        {
+            // An empty place is a hollow in the wood: shaded above and on the left, with light on its lower lip.
+            Ink(rect, "120c12"); Ink(new(x + 1, y + 1, 25, 25), "7d5038");
+            Ink(new(x + 1, y + 1, 24, 24), "261a1d");
+            Ink(new(x + 1, y + 1, 24, 3), "150e14"); Ink(new(x + 1, y + 1, 2, 24), "150e14");
+            Ink(new(x + 3, y + 4, 22, 2), "1d1419"); Ink(new(x + 3, y + 4, 1, 21), "1d1419");
+            Ink(new(x + 5, y + 21, 18, 3), "2e2022"); Ink(new(x + 21, y + 8, 3, 14), "2e2022");
+            return;
+        }
+        Rim(rect, chosen ? "ffda79" : "a36d46", chosen ? "5b3d31" : "241b21");
         if (chosen) Rim(rect.Grow(-1), "bf8844", "5b3d31");
         if (id == "") return;
         ItemIcons.Draw(board, id, x + 13, y + 13);
@@ -233,14 +243,20 @@ public abstract partial class SatchelScreen
         TextAt(280, y - 2, name, 10);
         for (int i = 0; i < 5; i++) { Ink(new(328 + i * 13, y + 1, 11, 7), "120c14"); Ink(new(329 + i * 13, y + 2, 9, 5), i < full ? "f0bd6c" : "3a2a2c"); }
     }
-    void DrawDetail(string id)
+    /// <summary>The large picture of the chosen thing. Null leaves the frame empty.</summary>
+    protected void DrawPicture(string id)
     {
-        Rim(new(280, 64, 58, 58), "a36d46", "17101a");
+        Rim(new(280, 64, 58, 58), id == null ? "5e4034" : "a36d46", "17101a");
+        if (id == null) return;
         var icon = new Canvas(24, 24);
         ItemIcons.Draw(icon, id, 12, 12);
         var big = (Image)icon.Image.Duplicate();
         big.Resize(48, 48, Image.Interpolation.Nearest);
         board.BlendRect(big, new Rect2I(0, 0, 48, 48), new(285, 69));
+    }
+    void DrawDetail(string id)
+    {
+        DrawPicture(id);
         int y = 64;
         foreach (string line in Lines(Inventory.Name(id), 90)) { TextAt(345, y, line, 11, "ffdb99"); y += 12; }
         bool two = OnWeapon && Inventory.TwoHanded(id);

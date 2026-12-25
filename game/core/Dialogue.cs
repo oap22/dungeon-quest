@@ -68,57 +68,16 @@ public partial class Room
     // Things and lost kings have no walking sprite, so they get a small carving.
     Image Emblem(string name)
     {
-        var c=new Canvas(24,24);
-        void Fill(int x,int y,int w,int h,string hex)=>c.FillRect(new(x,y,w,h),Canvas.Ink(hex));
-        switch(name){
-            case "Letter":
-                Fill(4,6,16,12,"4a2d32");Fill(5,7,14,10,"dcb676");Fill(5,7,14,1,"f7dfae");Fill(5,16,14,1,"b88850");
-                for(int i=0;i<7;i++){Fill(5+i,8+i*2/3,1,1,"8a5a35");Fill(18-i,8+i*2/3,1,1,"8a5a35");}
-                Fill(10,11,4,4,"7d2430");Fill(10,11,3,3,"c4414a");Fill(10,11,1,1,"f08a78");
-                break;
-            case "Voice inside":
-                // A shut door with one line of light under it.
-                Fill(4,3,16,19,"1a1218");Fill(5,4,14,17,"6b4530");Fill(5,4,14,1,"a8714a");
-                foreach(int a in new[]{8,12,16})Fill(a,5,1,16,"4a2f25");
-                Fill(5,8,14,2,"3a3440");Fill(5,16,14,2,"3a3440");Fill(16,12,2,2,"d8a24c");Fill(5,21,14,1,"e8a24c");
-                break;
-            case "Inscription" or "Memory":
-                Fill(5,4,14,17,"0b0918");Fill(6,3,12,1,"0b0918");Fill(6,4,12,16,"66627c");Fill(6,4,12,1,"a9a4b8");Fill(6,4,1,16,"8a8499");
-                Fill(16,5,2,15,"4b4863");Fill(6,18,12,2,"36334d");
-                for(int i=0;i<4;i++)Fill(8,7+i*3,4+i*5%4,1,name=="Memory"?"9fe0ea":"25233a");
-                break;
-            case "Forge":
-                Fill(4,8,16,5,"140f1c");Fill(5,8,15,4,"5c6072");Fill(5,8,15,1,"b4bccb");Fill(3,9,3,2,"5c6072");
-                Fill(9,12,7,4,"3a3c4c");Fill(9,12,2,4,"5c6072");Fill(7,16,11,3,"3a3c4c");Fill(7,16,11,1,"767c90");
-                Fill(9,6,6,2,"ff9d3c");Fill(10,6,3,1,"ffe9a0");Fill(7,4,1,1,"ffcf76");Fill(17,3,1,1,"ffcf76");Fill(14,2,1,1,"ff9d3c");
-                break;
-            case "Hollow tree":
-                Fill(0,0,24,24,"3a2824");Fill(1,0,4,24,"6b4c3c");Fill(19,0,4,24,"53392f");Fill(2,0,1,24,"8f6a50");
-                Fill(5,3,14,21,"15131f");Fill(7,1,10,3,"15131f");
-                foreach(int a in new[]{6,13}){Fill(a,7,5,5,"1f8a74");Fill(a,8,5,3,"8affd8");Fill(a+1,7,3,5,"8affd8");Fill(a+2,8,1,3,"0c0a16");Fill(a+1,8,1,1,"ffffff");}
-                break;
-            case "Willowbrook":
-                for(int i=0;i<8;i++){Fill(11-i,4+i,2*i+2,1,"8d342c");Fill(11-i,4+i,i+1,1,"c4553a");}
-                Fill(6,12,12,8,"4a2f2a");Fill(7,12,10,7,"d9a867");Fill(13,12,4,7,"a87345");Fill(10,14,4,5,"4e3529");Fill(8,14,1,2,"ffe9a0");Fill(15,14,1,2,"ffe9a0");
-                break;
-            default:
-                var bust=new Canvas(48,48);
-                Warden(bust,name,24,80,false);
-                return bust.Image;
-        }
-        var image=c.Image;
-        image.Resize(48,48,Image.Interpolation.Nearest);
-        return image;
+        if(Busts.Thing(name) is {} thing)return thing;
+        var bust=new Canvas(48,48);
+        Warden(bust,name,24,80,false);
+        return bust.Image;
     }
     void PreparePortraits()
     {
         // Children of the Weald, and Rowan.
         foreach(string id in new[]{"10","11","17"})Load(id,ProjectSettings.GlobalizePath($"res://art/town/{id}.png"));
-        foreach(var id in "keeper 03 hood 02 04 09 14 08 05 06 07 11 12 13 15 16 17 idle-s".Split()){
-            var im=art[id].GetRegion(new(12,id is "08" or "09" or "11"?10:2,24,24));
-            im.Resize(48,48,Image.Interpolation.Nearest);
-            art["face"+id]=im;
-        }
+        foreach(var id in "keeper 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 hood idle-s".Split())art["face"+id]=Busts.Paint(id);
     }
     void Diamond(int x,int y,string color)
     {
