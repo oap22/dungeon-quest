@@ -336,6 +336,8 @@ public sealed class HeroBatch
     readonly int[] actions,ends,tasks,frames,script;
     readonly byte[] allowed;
     readonly float[] before;
+    /// <summary>A fight that ended stays over: it costs nothing more, and "ends" keeps how it went. For a measurement of one fight each.</summary>
+    public bool Once {get;set;}
     static T[] Pinned<T>(int size)=>GC.AllocateArray<T>(size,true);
 
     /// <summary>Every boss of the practice room: the guardians and the champions.</summary>
@@ -393,6 +395,7 @@ public sealed class HeroBatch
     /// <summary>One decision in every fight. A fight that ends starts again at once: "seen" shows the new one and "last" the end of the old one.
     /// "frames" and "progress" are those of the fight that the action went to.</summary>
     public void Step()=>Parallel.For(0,fights.Length,threads,i=>{
+        if(Once && ends[i]!=0)return;
         var f=fights[i];
         int move=actions[i*2],deed=actions[i*2+1];
         if(move is <0 or >=HeroPad.Moves || deed is <0 or >=HeroPad.Deeds)throw new ArgumentException($"Fight {i} has no action {move}, {deed}");
@@ -404,13 +407,14 @@ public sealed class HeroBatch
         ends[i]=(int)end;tasks[i]=f.Task;frames[i]=f.Frames;progress[i]=1-f.Left;
         if(end!=HeroFight.End.None){
             HeroSight.See(f,Row(last,i));
+            if(Once)return;
             f.Begin();now=Worth(f);
         }
         before[i]=now;
         Show(i);
     });
     /// <summary>Fills "script" with what the careful scripted player would press now.</summary>
-    public void Script()=>Parallel.For(0,fights.Length,threads,i=>{var (move,deed)=fights[i].Script();script[i*2]=move;script[i*2+1]=(int)deed;});
+    public void Script()=>Parallel.For(0,fights.Length,threads,i=>{if(Once && ends[i]!=0)return;var (move,deed)=fights[i].Script();script[i*2]=move;script[i*2+1]=(int)deed;});
     internal HeroFight Fight(int i)=>fights[i];
     internal ReadOnlySpan<float> Seen=>seen;
     internal ReadOnlySpan<float> Rewards=>reward;

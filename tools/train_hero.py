@@ -11,12 +11,17 @@ docs/handoffs/hero-agent.md explains the choices.
 The fights run in C# (checks/HeroEnv.cs). Only the arithmetic of learning is here.
 """
 import argparse
+import contextlib
 import csv
 import json
 import math
 import os
 import pathlib
 import time
+from concurrent.futures import ThreadPoolExecutor
+
+# The helpers of PyTorch would spin while they wait for work, and take the cores from the fights. It must be set before PyTorch loads.
+os.environ.setdefault("OMP_WAIT_POLICY", "PASSIVE")
 
 import numpy as np
 import torch
@@ -28,6 +33,8 @@ from hero_env import FELL, LATE, WON, HeroEnv
 HOME = pathlib.Path(__file__).resolve().parent.parent / ".local" / "hero"
 # Three groups of fights that never mix: to learn, to pick the best net, and to report.
 CHOOSE, REPORT = 1_000_001, 2_000_003
+# With --halves, how far the seed of the second half of the training fights is from the first.
+SECOND = 3_000_000
 
 
 # ---- The net
@@ -88,56 +95,165 @@ def advantages(reward, worth, after, ended, discount, trace):
     return better
 
 
+def settle(device):
+    """Waits until the card has done all that it was asked. The thread sleeps. A plain copy to the CPU would spin on a core instead."""
+    if device.type == "cuda":
+        done = torch.cuda.Event(blocking=True)
+        done.record()
+        done.synchronize()
+
+
+def pin(array):
+    """Lets the card read the memory of the game itself, without a copy in between. Without it, all still works."""
+    try:
+        return int(torch.cuda.cudart().cudaHostRegister(array.ctypes.data, array.nbytes, 0)) == 0
+    except Exception:
+        return False
+
+
 class Trainer:
     def __init__(self, options, folder):
         self.o, self.folder = options, folder
         self.device = torch.device(options.device)
+        self.card = self.device.type == "cuda"
         torch.manual_seed(options.seed)
         self.dice = torch.Generator(self.device).manual_seed(options.seed)
-        self.env = HeroEnv(options.fights, options.bosses, options.weapons, options.seed, seconds=options.seconds,
-                           late_starts=options.late_starts, discount=options.discount, cores=options.cores)
+        self.halves, self.ahead = getattr(options, "halves", False), getattr(options, "ahead", False)
+        self.short, self.pinned = getattr(options, "short_floats", False), False
+        if self.halves and options.fights < 2:
+            raise SystemExit("Two halves need two fights.")
+        sizes = [options.fights - options.fights // 2, options.fights // 2] if self.halves else [options.fights]
+        self.envs = [HeroEnv(size, options.bosses, options.weapons, options.seed + SECOND * i, seconds=options.seconds,
+                             late_starts=options.late_starts, discount=options.discount, cores=options.cores) for i, size in enumerate(sizes)]
+        self.env, self.count = self.envs[0], options.fights
+        # The place of each environment in a row of all fights.
+        self.spans = [slice(sum(sizes[:i]), sum(sizes[:i + 1])) for i in range(len(sizes))]
+        self.hand = ThreadPoolExecutor(1) if self.halves else None
+        if self.card and getattr(options, "pin", False):
+            self.pinned = all([pin(array) for env in self.envs for array in (env.seen, env.allowed)])
+            print("The card reads the memory of the game." if self.pinned else "The memory of the game cannot be pinned here. It is copied.", flush=True)
         self.net = Hero(self.env.size, self.env.side, self.env.moves, self.env.deeds, len(self.env.bosses), options.width).to(self.device)
-        self.adam = torch.optim.Adam(self.net.parameters(), options.rate, eps=1e-5)
+        self.adam = torch.optim.Adam(self.net.parameters(), options.rate, eps=1e-5, fused=True if getattr(options, "fused", False) else None)
+        self.presses, self.worth = self.net.presses, self.net.worth
+        if getattr(options, "compile", False):
+            self.presses, self.worth = torch.compile(self.net.presses), torch.compile(self.net.worth)
         self.done, self.best = 0, -1.
-        self.boss = self.take(self.env.tasks).long()
+        self.boss = torch.from_numpy(np.concatenate([env.tasks for env in self.envs])).to(self.device).long()
+        self.room = self._room()
+
+    def _room(self):
+        """Where the numbers of one stretch stay on the card. It is used again for each stretch. The view has one row more: what came last."""
+        rows, on = (self.o.stretch, self.count), dict(device=self.device)
+        return dict(seen=torch.empty(rows[0] + 1, rows[1], self.env.size, **on), allowed=torch.empty(*rows, self.env.moves + self.env.deeds, dtype=torch.bool, **on),
+                    move=torch.empty(rows, dtype=torch.long, **on), deed=torch.empty(rows, dtype=torch.long, **on), chance=torch.empty(rows, **on))
 
     def take(self, array):
-        return torch.from_numpy(array.copy()).to(self.device)
+        return torch.from_numpy(array).to(self.device)
 
     def fight(self):
         """One stretch of every fight, played by the net as it is now."""
-        o, env, rows = self.o, self.env, []
-        teach = self.teaching()
-        ends = np.zeros(4, int)
-        for _ in range(o.stretch):
-            seen, allowed = self.take(env.seen), self.take(env.allowed).bool()
-            with torch.no_grad():
-                moves, deeds = self.net.presses(seen, allowed)
-                move, deed = pick(moves, self.dice), pick(deeds, self.dice)
-                worth = self.net.worth(seen, self.boss)
-            row = dict(seen=seen, allowed=allowed, move=move, deed=deed, chance=of(moves, move) + of(deeds, deed), worth=worth)
-            if teach > 0:
-                lesson = self.take(env.script()).long()
-                # The script may ask for a press that does nothing now. The game takes that as no press.
-                works = allowed[:, env.moves:].gather(1, lesson[:, 1:])[:, 0]
-                row.update(shown_move=lesson[:, 0], shown_deed=lesson[:, 1] * works)
-            env.step(torch.stack([move, deed], 1).cpu().numpy())
-            ends += np.bincount(env.ends, minlength=4)
-            row.update(reward=self.take(env.reward), ended=self.take(env.ends != 0), after=torch.zeros_like(worth))
+        played = self._fight(self.net, self.teaching() > 0, self.room)
+        self.done += self.o.stretch * self.count
+        return played
+
+    def _fight(self, net, teach, room):
+        """The card gets a view, and answers with presses. All that can wait until the end of the stretch waits, and then goes in one piece.
+        With two halves, one half fights while the card answers the other."""
+        o, shape = self.o, (self.o.stretch, self.count)
+        reward, ends, lessons = np.empty(shape, np.float32), np.empty(shape, np.int32), np.empty((*shape, 2), np.int32) if teach else None
+        fought, cut = [None] * len(self.envs), []
+
+        def ask(t, env, span):
+            """What the net presses in each fight."""
+            seen, allowed = room["seen"][t, span], room["allowed"][t, span]
+            seen.copy_(torch.from_numpy(env.seen), non_blocking=self.pinned)
+            allowed.copy_(torch.from_numpy(env.allowed), non_blocking=self.pinned)
+            moves, deeds = net.presses(seen, allowed)
+            move, deed = pick(moves, self.dice), pick(deeds, self.dice)
+            for key, value in dict(move=move, deed=deed, chance=of(moves, move) + of(deeds, deed)).items():
+                room[key][t, span] = value
+            pressed = torch.stack([move, deed], 1)
+            # The card works on its answer now, so the cores have time for the script.
+            if teach:
+                lessons[t, span] = env.script()
+            settle(self.device)
+            return pressed.cpu().numpy()
+
+        def keep(t, i, env, span):
+            """What came of the presses."""
+            if fought[i]:
+                fought[i].result()
+            reward[t, span], ends[t, span] = env.reward, env.ends
             late = np.flatnonzero(env.ends == LATE)
             if len(late):
-                with torch.no_grad():
-                    row["after"][late] = self.net.worth(self.take(env.last[late]), self.boss[late])
-            rows.append(row)
-        data = {key: torch.stack([row[key] for row in rows]) for key in rows[0]}
+                cut.append((t, late + span.start, env.last[late]))
+
         with torch.no_grad():
-            following = torch.cat([data["worth"][1:], self.net.worth(self.take(env.seen), self.boss)[None]])
-        data["after"] = torch.where(data["ended"], data["after"], following)
-        data["better"] = advantages(data["reward"], data["worth"], data["after"], data["ended"], o.discount, o.trace)
-        data["goal"] = data["better"] + data["worth"]
-        data["boss"] = self.boss.expand(o.stretch, -1)
-        self.done += o.stretch * env.count
-        return {key: value.reshape(-1, *value.shape[2:]) for key, value in data.items()}, ends
+            for t in range(o.stretch):
+                for i, (env, span) in enumerate(zip(self.envs, self.spans)):
+                    if t and self.halves:
+                        keep(t - 1, i, env, span)
+                    pressed = ask(t, env, span)
+                    if self.halves:
+                        fought[i] = self.hand.submit(env.step, pressed)
+                    else:
+                        env.step(pressed)
+                        keep(t, i, env, span)
+            for i, (env, span) in enumerate(zip(self.envs, self.spans)):
+                if self.halves:
+                    keep(o.stretch - 1, i, env, span)
+                room["seen"][-1, span] = self.take(env.seen)
+            # The judge has not learned since the first row, so it can say all at once what each view was worth.
+            views, boss = room["seen"].flatten(0, 1), self.boss.repeat(o.stretch + 1)
+            part = max(1, 8192 // self.count) * self.count
+            worth = torch.cat([net.worth(*rows) for rows in zip(views.split(part), boss.split(part))]).view(o.stretch + 1, self.count)
+            data = dict(room, seen=room["seen"][:-1], worth=worth[:-1], reward=self.take(reward), ended=self.take(ends != 0))
+            after = torch.zeros_like(data["worth"])
+            for t, late, last in cut:
+                late = self.take(late)
+                after[t, late] = net.worth(self.take(last), self.boss[late])
+            data["after"] = torch.where(data["ended"], after, worth[1:])
+            data["better"] = advantages(data["reward"], data["worth"], data["after"], data["ended"], o.discount, o.trace)
+            data["goal"] = data["better"] + data["worth"]
+            data["boss"] = boss[:-self.count].view(shape)
+            if teach:
+                lesson = self.take(lessons).long()
+                # The script may ask for a press that does nothing now. The game takes that as no press.
+                works = room["allowed"][:, :, self.env.moves:].gather(2, lesson[:, :, 1:])[:, :, 0]
+                data.update(shown_move=lesson[:, :, 0], shown_deed=lesson[:, :, 1] * works)
+        return {key: value.reshape(-1, *value.shape[2:]) for key, value in data.items()}, np.bincount(ends.ravel(), minlength=4)
+
+    def stretches(self):
+        """The stretches to learn from, one after the other. With --ahead, the next one is fought while the net learns.
+        The net that fights is then one round older than the one that learns. Its chances are kept with its presses, so the sums of PPO hold."""
+        if not self.ahead:
+            while self.done < self.o.steps:
+                yield self.fight()
+            return
+        size, rooms = self.o.stretch * self.count, [self.room, self._room()]
+        old = Hero(**self.net.shape).to(self.device)
+        lane = torch.cuda.Stream(self.device) if self.card else None
+
+        def begin(room):
+            old.load_state_dict(self.net.state_dict())
+            settle(self.device)
+            return helper.submit(fight, self.teaching() > 0, room)
+
+        def fight(teach, room):
+            # The card can do two things at once only in two lanes.
+            with torch.cuda.stream(lane) if self.card else contextlib.nullcontext():
+                played = self._fight(old, teach, room)
+                settle(self.device)
+                return played
+
+        with ThreadPoolExecutor(1) as helper:
+            coming = begin(rooms[0])
+            while coming:
+                played = coming.result()
+                self.done += size
+                rooms.reverse()
+                coming = begin(rooms[0]) if self.done < self.o.steps else None
+                yield played
 
     def teaching(self):
         """How much the script still counts. It fades to nothing, so the net can become better than the script."""
@@ -147,19 +263,24 @@ class Trainer:
         o, teach = self.o, self.teaching()
         for group in self.adam.param_groups:
             group["lr"] = o.rate * max(.05, 1 - self.done / o.steps)
-        sums, count = np.zeros(4), 0
+        # Only what the sums below need travels into each batch.
+        needs = ["seen", "allowed", "boss", "move", "deed", "chance", "better", "goal"] + (["shown_move", "shown_deed"] if teach > 0 and "shown_move" in data else [])
+        data, sums = {key: data[key] for key in needs}, []
+        short = lambda: torch.autocast(self.device.type, torch.bfloat16, enabled=self.short)
         for _ in range(o.passes):
             for part in torch.randperm(len(data["seen"]), device=self.device).split(o.batch):
                 d = {key: value[part] for key, value in data.items()}
-                moves, deeds = self.net.presses(d["seen"], d["allowed"])
+                with short():
+                    moves, deeds = self.presses(d["seen"], d["allowed"])
+                    worth = self.worth(d["seen"], d["boss"])
                 change = of(moves, d["move"]) + of(deeds, d["deed"]) - d["chance"]
                 ratio = change.exp()
                 better = (d["better"] - d["better"].mean()) / (d["better"].std() + 1e-8)
                 act = -torch.min(ratio * better, ratio.clamp(1 - o.clip, 1 + o.clip) * better).mean()
-                judge = .5 * (self.net.worth(d["seen"], d["boss"]) - d["goal"]).square().mean()
+                judge = .5 * (worth.float() - d["goal"]).square().mean()
                 spread = -((moves.exp() * moves).sum(1) + (deeds.exp() * deeds).sum(1)).mean()
                 loss = act + judge - o.spread * spread
-                if teach > 0 and "shown_move" in d:
+                if "shown_move" in d:
                     loss = loss - teach * (of(moves, d["shown_move"]) + of(deeds, d["shown_deed"])).mean()
                 self.adam.zero_grad()
                 loss.backward()
@@ -168,13 +289,14 @@ class Trainer:
                 nn.utils.clip_grad_norm_(self.net.judge.parameters(), .5)
                 self.adam.step()
                 with torch.no_grad():
-                    moved = (ratio - 1 - change).mean().item()
-                sums += [act.item(), judge.item(), spread.item(), moved]
-                count += 1
+                    sums.append(torch.stack([act, judge, spread, (ratio - 1 - change).mean()]))
+            # The card is asked once for each pass. Each question makes it and this thread wait for each other.
+            settle(self.device)
             # The net has moved too far from the one that fought. These fights teach it nothing true any more.
-            if moved > o.far:
+            if sums[-1][3].item() > o.far:
                 break
-        return sums / count
+        sums = torch.stack(sums).cpu().numpy().astype(float)
+        return sums.sum(0) / len(sums)
 
     def save(self, name, **more):
         state = dict(net=self.net.state_dict(), shape=self.net.shape, names=self.env.names, bosses=self.env.bosses, options=vars(self.o),
@@ -191,13 +313,13 @@ class Trainer:
         self.adam.load_state_dict(state["adam"])
         self.done, self.best = state["done"], state["best"]
         # New fights, not the first ones again.
-        self.env.reset(self.o.seed + self.done % 1_000_000)
+        for i, env in enumerate(self.envs):
+            env.reset(self.o.seed + self.done % 1_000_000 + SECOND * i)
         self.dice.manual_seed(self.o.seed + self.done)
 
     def run(self):
         o, begun, first, due = self.o, time.time(), self.done, self.done
-        while self.done < o.steps:
-            data, ends = self.fight()
+        for data, ends in self.stretches():
             act, judge, spread, moved = self.learn(data)
             var = data["goal"].var().item()
             known = 1 - (data["goal"] - data["worth"]).var().item() / var if var > 0 else 0.
@@ -239,18 +361,17 @@ def same_view(state, env):
 # ---- Measuring
 def measure(net, bosses, each, seed, options, device):
     """The first fight of `each` travellers against every boss: won, fell, late. The first only, or short fights would count more often."""
-    env = HeroEnv(each * len(bosses), bosses, options.weapons, seed, seconds=options.seconds, discount=options.discount, cores=options.cores)
+    env = HeroEnv(each * len(bosses), bosses, options.weapons, seed, seconds=options.seconds, discount=options.discount, cores=options.cores, once=True)
     dice = torch.Generator(device).manual_seed(seed)
-    ends = np.zeros(env.count, int)
     presses = np.zeros((env.count, 2), np.int32)
-    while (ends == 0).any():
-        open_ = np.flatnonzero(ends == 0)
+    while len(open_ := np.flatnonzero(env.ends == 0)):
         with torch.no_grad():
             moves, deeds = net.presses(torch.from_numpy(env.seen[open_]).to(device), torch.from_numpy(env.allowed[open_]).to(device).bool())
-            presses[open_] = torch.stack([pick(moves, dice), pick(deeds, dice)], 1).cpu().numpy()
+            pressed = torch.stack([pick(moves, dice), pick(deeds, dice)], 1)
+            settle(device)
+            presses[open_] = pressed.cpu().numpy()
         env.step(presses)
-        ends = np.where(ends == 0, env.ends, ends)
-    return {boss: [int(((ends == end) & (env.tasks == i)).sum()) for end in (WON, FELL, LATE)] for i, boss in enumerate(bosses)}
+    return {boss: [int(((env.ends == end) & (env.tasks == i)).sum()) for end in (WON, FELL, LATE)] for i, boss in enumerate(bosses)}
 
 
 def wilson(won, n):
@@ -310,10 +431,19 @@ def main():
     a("--cores", type=int, default=0, help="0 uses all")
     a("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     a("--resume", action="store_true")
+    # Faster ways that do not learn the very same net for the same seed.
+    a("--ahead", action="store_true", help="fight the next stretch while the net learns. The net that fights is one round older")
+    a("--halves", action="store_true", help="one half of the fights goes on while the card answers the other")
+    a("--fused", action="store_true", help="the fused form of Adam, with other rounding")
+    a("--short-floats", action="store_true", help="learn with 16-bit numbers where PyTorch thinks it safe")
+    a("--compile", action="store_true", help="let PyTorch compile the net for learning")
+    a("--pin", action="store_true", help="let the card read the memory of the game itself")
     options = parser.parse_args()
     folder = HOME / options.name
     if options.cores:
         torch.set_num_threads(options.cores)
+    if options.device.startswith("cuda"):
+        torch.set_num_threads(1)  # The card does the arithmetic. The cores are for the fights.
     if options.what == "measure":
         return report(options, folder)
     if (folder / "log.csv").exists() and not options.resume:
