@@ -44,7 +44,8 @@ public sealed partial class Visit
 internal static class ThreatReader
 {
     [ThreadStatic] static List<Threat> spare;
-    static List<Threat> Now(IBossFight fight){var all=spare??=new();all.Clear();fight.Threats(all);return all;}
+    /// <summary>What the boss threatens now, in a list that the next call on this thread fills again.</summary>
+    internal static List<Threat> Now(IBossFight fight){var all=spare??=new();all.Clear();fight.Threats(all);return all;}
     internal static bool Threatens(this IBossFight fight)=>Now(fight).Count>0;
     /// <summary>True if something lands within so many seconds of this moment.</summary>
     internal static bool Lands(this IBossFight fight,float time,float within)

@@ -48,8 +48,6 @@ public sealed partial class Canvas
         }
         for(;i<over.Length;i++)over[i]=Pack(Unpack(under[i]).Lerp(Unpack(over[i]),part));
     }
-    /// <summary>The weight that Tint and Wash give to an amount.</summary>
-    public static int Weight(float amount)=>(int)(Math.Clamp(amount,0,1)*256);
     /// <summary>The part of the stage that this picture covers.</summary>
     public Godot.Rect2I Bounds=>Area;
     /// <summary>One row of this picture from a stage point.</summary>

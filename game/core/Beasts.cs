@@ -82,7 +82,7 @@ public partial class Room
                 grain=(grain^grain>>13)*2654435761>>28;
                 if(grain<age*17)continue;
                 int rise=(int)(age*age*(10+grain));
-                frame.Tint(x-kind.Width/2+i,y-kind.Foot-last.Lift+j-rise,Canvas.Worn(ink),weight);
+                frame.Tint(x-kind.Width/2+i,y-kind.Foot-last.Lift+j-rise,Canvas.Trip(ink),weight);
             }
             Dust(x,y,age,0);
         }

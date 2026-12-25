@@ -50,7 +50,7 @@ public partial class Room
         if(folk.Joined)Hands(folk);
     }
     static readonly uint warmBits=Canvas.Bits(warm),brightBits=Canvas.Bits(bright);
-    void Mark(V p,uint ink,float strength)=>frame.Tint((int)MathF.Round(p.X)-cx,(int)MathF.Round(p.Y)-cy,ink,Canvas.Part(strength));
+    void Mark(V p,uint ink,float strength)=>frame.Tint((int)MathF.Round(p.X)-cx,(int)MathF.Round(p.Y)-cy,ink,Canvas.Weight(strength));
     void Mark(V p,Color ink,float strength)=>frame.Tint((int)MathF.Round(p.X)-cx,(int)MathF.Round(p.Y)-cy,ink,strength);
 
     // The wheat colour fills the ground that the scythe will cross. The gap at the feet stays clear.

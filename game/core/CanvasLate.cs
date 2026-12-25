@@ -64,8 +64,6 @@ public sealed partial class Canvas
         x=Math.Max(0,x+left);y=Math.Max(0,y+top);
         if(right>x)for(;y<bottom;y++)Mix(pixels.AsSpan(y*Width+x,right-x),color,weight);
     }
-    /// <summary>A pixel after its trip through a Color and back. A few bytes lose one on the way, and that is part of the pictures.</summary>
-    public static uint Trip(uint p)=>trips[p&255]|trips[p>>8&255]<<8|trips[p>>16&255]<<16|trips[p>>24]<<24;
     /// <summary>A colour like 0x7a707c as one pixel, with the rounding of Color8 and back.</summary>
     public static uint Dye(int rgb)=>trips[rgb>>16&255]|trips[rgb>>8&255]<<8|trips[rgb&255]<<16|0xff000000;
     /// <summary>Move each pixel towards one colour and then towards another, with a weight for each pixel.</summary>

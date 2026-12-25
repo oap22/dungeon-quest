@@ -43,7 +43,7 @@ public partial class Room
         int weight=Canvas.Weight(.92f*left);
         for(int j=0;j<kind.Height;j++)for(int i=0;i<kind.Width;i++){
             uint ink=body.Pixels[j*body.Width+i];
-            if(ink>>24!=0)frame.Tint(x-kind.Width/2+i,y-kind.Foot+j,Canvas.Worn(ink),weight);
+            if(ink>>24!=0)frame.Tint(x-kind.Width/2+i,y-kind.Foot+j,Canvas.Trip(ink),weight);
         }
     }
 

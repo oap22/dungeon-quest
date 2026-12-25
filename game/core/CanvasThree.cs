@@ -4,10 +4,6 @@ using System.Numerics;
 
 public sealed partial class Canvas
 {
-    /// <summary>A pixel after a trip through a colour of floats and back.</summary>
-    public static uint Trip(uint p)=>trips[p&255]|trips[p>>8&255]<<8|trips[p>>16&255]<<16|trips[p>>24]<<24;
-    /// <summary>The weight that Tint gives to this amount.</summary>
-    public static int Weight(float amount)=>(int)(Math.Clamp(amount,0,1)*256);
     /// <summary>A finished colour on its way to another one.</summary>
     public static uint Lerp(string from,string to,float part)=>Bits(Ink(from).Lerp(Ink(to),part));
     /// <summary>The engine image of a picture that nobody paints on any more. Read then finds the pixels without a copy.</summary>

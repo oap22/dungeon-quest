@@ -64,7 +64,7 @@ public partial class Room
         for(int i=0;i<44;i++){
             int x=(int)(284+(i*71+clock*46)%552),y=150+i*7%14;
             if(x is >368 and <406)continue;
-            for(int k=0;k<5+i%4;k++)frame.Tint(x+k-cx,y-cy,0xffffffff,Canvas.Part(.34f));
+            for(int k=0;k<5+i%4;k++)frame.Tint(x+k-cx,y-cy,0xffffffff,Canvas.Weight(.34f));
         }
         if(visit.Fallen>3 && !visit.Progress.Blessed)return;
         // A small flock has come back to the fields.
@@ -73,7 +73,7 @@ public partial class Room
             int x=(int)(t*1200)-90+i%3*17-cx,y=60+i*13%60+(int)(18*MathF.Sin(t*9+i*.4f))-cy,flap=(int)(clock*9+i)%4;
             Box(x,y,2,1,"2a2433");
             for(int k=1;k<4;k++){int rise=flap==0?-k:flap==2?k/2:-k/2;Box(x-k,y+rise,1,1,"2a2433");Box(x+1+k,y+rise,1,1,"2a2433");}
-            frame.Tint(x+12,y+46,0xff000000,Canvas.Part(.22f));frame.Tint(x+13,y+46,0xff000000,Canvas.Part(.22f));
+            frame.Tint(x+12,y+46,0xff000000,Canvas.Weight(.22f));frame.Tint(x+13,y+46,0xff000000,Canvas.Weight(.22f));
         }
     }
 }

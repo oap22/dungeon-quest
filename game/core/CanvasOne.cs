@@ -7,8 +7,6 @@ using Godot;
 // Whole picture passes and short strokes for the outdoor scenes.
 public sealed partial class Canvas
 {
-    /// <summary>The weight for Tint and Mix that stands for a part from 0 to 1.</summary>
-    public static int Part(float amount)=>(int)(Math.Clamp(amount,0,1)*256);
     /// <summary>Move a short horizontal stroke towards a finished colour.</summary>
     public void TintRow(int x,int y,int width,uint color,int weight)
     {

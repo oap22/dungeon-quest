@@ -31,7 +31,7 @@ public partial class Room
         }
         for(int i=x-4;i<x+HouseWide+4;i++){
             Dab(g,i,foot-HouseFoot+HouseTop-1,1,1,"2a2438");
-            if(i>=x && i<x+HouseWide)for(int j=0;j<5;j++)g.Tint(i,foot-HouseFoot+421+j,Canvas.Bits("14152c"),Canvas.Part(.5f-j*.09f));
+            if(i>=x && i<x+HouseWide)for(int j=0;j<5;j++)g.Tint(i,foot-HouseFoot+421+j,Canvas.Bits("14152c"),Canvas.Weight(.5f-j*.09f));
         }
         Footing(g,x,foot,HouseWide,x+79);
         if(!lit)Bowl(g,x+79+16,foot+3);
@@ -75,7 +75,7 @@ public partial class Room
             int s=Hash(x*3,y);
             Stalk(g,x,y+s%4,54+s%13,Lean(s),s,Math.Clamp((150-y)/420f,0,.25f));
         }
-        for(int x=Woods+30;x<Village1-20;x+=2)if(x is <720 or >758)for(int j=0;j<5;j++)g.Tint(x+j%2,197+j,Canvas.Bits("2a1c20"),Canvas.Part(.45f-j*.08f));
+        for(int x=Woods+30;x<Village1-20;x+=2)if(x is <720 or >758)for(int j=0;j<5;j++)g.Tint(x+j%2,197+j,Canvas.Bits("2a1c20"),Canvas.Weight(.45f-j*.08f));
         for(int y=334;y<424;y+=7)for(int x=Woods+40+Hash(y,6)%7;x<Village1-34;x+=3+Hash(x,y)%2){
             int s=Hash(x*3,y);
             Stalk(roadFront,x,y+s%4,50+s%13,Lean(s),s,.1f);
@@ -153,7 +153,7 @@ public partial class Room
             uint gray=Canvas.Bits("9fb6c8");
             for(int i=0;i<(int)(420*visit.Gloom);i++){
                 int x=View.Left+Hash(i,57)%View.Width,y=View.Top-7+Mathf.PosMod(Hash(i,58)+(int)(clock*(230+i%5*31)),View.Height+8);
-                for(int j=0;j<7;j++)frame.Tint(x,y+j,gray,Canvas.Part(.1f+j*.03f));
+                for(int j=0;j<7;j++)frame.Tint(x,y+j,gray,Canvas.Weight(.1f+j*.03f));
             }
             frame.Wash(Canvas.Ink("04060c"),.9f*visit.Gloom);
         }

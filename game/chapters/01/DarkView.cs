@@ -112,7 +112,7 @@ public partial class Room
             for(int x=px-rx;x<px+rx;x++){
                 int yy=y+(int)(Noise(x+cx,row*91,60)*16);
                 float u=(x-px)/(float)rx,w=(yy-py)/(float)ry,d=u*u+w*w;
-                if(d<1){frame.Tint(x,yy,0xff000000,Canvas.Part(.4f*(1-d)*lanternGlow));frame.Tint(x,yy+1,seam,Canvas.Part(.16f*(1-d)*lanternGlow));}
+                if(d<1){frame.Tint(x,yy,0xff000000,Canvas.Weight(.4f*(1-d)*lanternGlow));frame.Tint(x,yy+1,seam,Canvas.Weight(.16f*(1-d)*lanternGlow));}
             }
         }
         for(int k=-3;k<=3;k++){
@@ -120,7 +120,7 @@ public partial class Room
             for(int y=py-ry;y<py+ry;y++){
                 int xx=x+(int)(Noise(column*77,y+cy,48)*18);
                 float u=(xx-px)/(float)rx,w=(y-py)/(float)ry,d=u*u+w*w;
-                if(d<1)frame.Tint(xx,y,0xff000000,Canvas.Part(.5f*(1-d)*lanternGlow));
+                if(d<1)frame.Tint(xx,y,0xff000000,Canvas.Weight(.5f*(1-d)*lanternGlow));
             }
         }
     }
@@ -132,14 +132,14 @@ public partial class Room
         int x=DarkX+(int)at.X,y=135+(int)at.Y;
         float flicker=glow*(.85f+.15f*MathF.Sin(clock*(2.1f+i*.3f)+i*2));
         frame.Glow(x,y,26,20,Canvas.Ink("ff9a3c"),.8f*flicker);
-        for(int j=-2;j<=2;j++)for(int k=-2;k<=2;k++)if(k*k+j*j<=5)frame.Tint(x+k,y+j,Canvas.Bits("f08a30"),Canvas.Part(.8f*flicker));
-        frame.Tint(x-1,y,Canvas.Bits("ffb648"),Canvas.Part(flicker));frame.Tint(x+1,y,Canvas.Bits("ffb648"),Canvas.Part(flicker));
-        frame.Tint(x,y-1,Canvas.Bits("ffb648"),Canvas.Part(flicker));frame.Tint(x,y+1,Canvas.Bits("ff8a30"),Canvas.Part(flicker));
-        frame.Tint(x,y,Canvas.Bits("fff0c0"),Canvas.Part(flicker));
+        for(int j=-2;j<=2;j++)for(int k=-2;k<=2;k++)if(k*k+j*j<=5)frame.Tint(x+k,y+j,Canvas.Bits("f08a30"),Canvas.Weight(.8f*flicker));
+        frame.Tint(x-1,y,Canvas.Bits("ffb648"),Canvas.Weight(flicker));frame.Tint(x+1,y,Canvas.Bits("ffb648"),Canvas.Weight(flicker));
+        frame.Tint(x,y-1,Canvas.Bits("ffb648"),Canvas.Weight(flicker));frame.Tint(x,y+1,Canvas.Bits("ff8a30"),Canvas.Weight(flicker));
+        frame.Tint(x,y,Canvas.Bits("fff0c0"),Canvas.Weight(flicker));
         // Its own small mark on the wet stone.
         for(int j=0;j<11;j++){
             int sway=(int)MathF.Round(1.4f*MathF.Sin(j*1.9f+darkRain*5+i));
-            for(int k=-1;k<=1;k++)frame.Tint(x+sway+k,y+9+j*2,Canvas.Bits("e08a3c"),Canvas.Part((k==0?.6f:.25f)*flicker*(1-j/11f)));
+            for(int k=-1;k<=1;k++)frame.Tint(x+sway+k,y+9+j*2,Canvas.Bits("e08a3c"),Canvas.Weight((k==0?.6f:.25f)*flicker*(1-j/11f)));
         }
     }
     void Reflection(FirstFight v,int px,int py)
@@ -170,7 +170,7 @@ public partial class Room
         for(int j=0;j<Outfit.Foot;j++){
             int row=Outfit.Foot-1-j,sway=still?0:(int)MathF.Round(1.1f*MathF.Sin(j*.55f+darkRain*6)*j/22f);
             float fade=strength*Math.Max(0,1-j/64f)*lanternGlow;
-            int part=Canvas.Part(fade);
+            int part=Canvas.Weight(fade);
             for(int i=0;i<Outfit.Width;i++){
                 uint c=plate.Pixels[row*plate.Width+pose*Outfit.Width+i];
                 // 102 of 255 is .4.
@@ -209,7 +209,7 @@ public partial class Room
             float tip=150-(150+back*bow)*grasp;
             // While it lingers the fingers curl up beside the traveller, within reach of the sword.
             for(float s=150;s>tip;s-=.5f){
-                int fade=Canvas.Part(.62f*Math.Clamp((150-s)/60,0,1));
+                int fade=Canvas.Weight(.62f*Math.Clamp((150-s)/60,0,1));
                 float near=(s-tip)/18,wide=half*Math.Min(1,near<1?MathF.Sqrt(Math.Max(0,near)):1);
                 float joint=1+.16f*MathF.Sin(s*.21f+f*1.7f),bend=lane+3*MathF.Sin(s*.045f+f)*(s/90);
                 int w=Math.Max(1,(int)(wide*joint));
@@ -222,7 +222,7 @@ public partial class Room
                     var rim=root+toward*s+across*(bend+side*(w+1));
                     int x=(int)MathF.Round(rim.X),y=(int)MathF.Round(rim.Y);
                     float u=(x-px)/132f,q=(y-py)/92f,light=Math.Max(0,1-u*u-q*q);
-                    frame.Tint(x,y,rimInk,Canvas.Part((hurt?.9f:.75f)*light));
+                    frame.Tint(x,y,rimInk,Canvas.Weight((hurt?.9f:.75f)*light));
                 }
             }
         }
@@ -231,7 +231,7 @@ public partial class Room
                 float lane=from+(to-from)*(f+.5f)/count;
                 for(float s=46;s>-back;s-=1){
                     var at=root+toward*s+across*lane;
-                    frame.Tint((int)at.X,(int)at.Y,Canvas.Bits("f2ecff"),Canvas.Part(.75f*(1-v.Time/.14f)));
+                    frame.Tint((int)at.X,(int)at.Y,Canvas.Bits("f2ecff"),Canvas.Weight(.75f*(1-v.Time/.14f)));
                 }
             }
         if(hurt){
@@ -256,7 +256,7 @@ public partial class Room
             int x=px-116+Hash(i,turn)%232,y=py-78+Hash(turn,i)%156;
             float u=(x-px)/132f,w=(y-py)/92f,light=Math.Max(0,1-u*u-w*w)*lanternGlow*(1-age);
             int r=1+(int)(age*7);
-            int part=Canvas.Part(light*.42f);
+            int part=Canvas.Weight(light*.42f);
             for(int a=0;a<16;a++){
                 var (cos,sin)=rippleTurns[a];
                 frame.Tint(x+(int)MathF.Round(r*cos),y+(int)MathF.Round(r*.5f*sin),gold,part);
@@ -274,7 +274,7 @@ public partial class Room
             int y=View.Top-9+Mathf.PosMod(Hash(i,18)+(int)(darkRain*(210+near*70)),View.Height+10);
             float u=(x-px)/150f,w=(y-py)/120f,light=Math.Max(0,1-u*u-w*w)*lanternGlow;
             for(int j=0;j<4+near*2;j++)
-                frame.Tint(x,y+j,light>.05f?warmDrop:coldDrop,Canvas.Part((.13f+light*.42f)*all*(.4f+j*.1f)));
+                frame.Tint(x,y+j,light>.05f?warmDrop:coldDrop,Canvas.Weight((.13f+light*.42f)*all*(.4f+j*.1f)));
         }
     }
     void DarkHints(FirstFight v)
@@ -326,7 +326,7 @@ public partial class Room
         for(int i=0;i<240;i++){
             int near=i%3,x=View.Left+Hash(i,17)%View.Width;
             int y=View.Top-9+Mathf.PosMod(Hash(i,18)+(int)(darkRain*(210+near*70)),View.Height+10);
-            for(int j=0;j<4+near*2;j++)frame.Tint(x,y+j,drop,Canvas.Part(.1f+near*.04f));
+            for(int j=0;j<4+near*2;j++)frame.Tint(x,y+j,drop,Canvas.Weight(.1f+near*.04f));
         }
     }
 }

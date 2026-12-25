@@ -117,6 +117,10 @@ public sealed partial class Canvas
     static uint Pack(Color c)=>Bits(c);
     /// <summary>One pixel as a colour.</summary>
     public static Color Unpack(uint p)=>new((p&255)/255f,(p>>8&255)/255f,(p>>16&255)/255f,(p>>24)/255f);
+    /// <summary>A pixel after a trip through a colour and back. A few bytes lose one on the way, and that is part of the pictures.</summary>
+    public static uint Trip(uint p)=>trips[p&255]|trips[p>>8&255]<<8|trips[p>>16&255]<<16|trips[p>>24]<<24;
+    /// <summary>The weight for Tint and Mix that stands for an amount from 0 to 1.</summary>
+    public static int Weight(float amount)=>(int)(Math.Clamp(amount,0,1)*256);
 
     int At(int x,int y)
     {

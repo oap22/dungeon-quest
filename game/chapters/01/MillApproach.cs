@@ -92,7 +92,7 @@ partial class Mill
             Box(x,y,1,1,x is 366 or 387?"231d28":joint?"413d48":x<373?"a39a90":block%2==0?"7f7a7c":"6b666d");
         }
         Box(362,-25,30,6,"231d28");Box(363,-24,28,4,"8d8788");Box(363,-24,28,1,"c5bcae");
-        for(int i=0;i<14;i++)for(int j=0;j<20-i;j++)g.Tint(388+i,6+i/2+j,Canvas.Bits("15121f"),Canvas.Part(.4f));
+        for(int i=0;i<14;i++)for(int j=0;j<20-i;j++)g.Tint(388+i,6+i/2+j,Canvas.Bits("15121f"),Canvas.Weight(.4f));
         // A gap in the roof shows rafters until the mill runs again.
         for(int j=0;j<23;j++){
             int l=212+Room.Hash(j/3,4)%6,r=243-Room.Hash(j/3,6)%7;
@@ -197,7 +197,7 @@ partial class Mill
         for(int i=0;i<26;i++){
             int rise=(f+i*23)%120;
             int x=72+i*37%100+(int)(5*Math.Sin(i+f*.05)),y=190-rise;
-            img.Tint(x,y,Canvas.Bits("c79bff"),Canvas.Part(.8f*(1-rise/120f)));img.Tint(x,y+1,Canvas.Bits("8a4fd0"),Canvas.Part(.5f*(1-rise/120f)));
+            img.Tint(x,y,Canvas.Bits("c79bff"),Canvas.Weight(.8f*(1-rise/120f)));img.Tint(x,y+1,Canvas.Bits("8a4fd0"),Canvas.Weight(.5f*(1-rise/120f)));
         }
     }
 
@@ -206,7 +206,7 @@ partial class Mill
     {
         for(int i=0;i<34;i++){
             int x=74+i*37%88,y=192+i*53%118;
-            for(int k=0;k<5+i%6;k++)img.Tint(x+k+(int)(2*Math.Sin(f*.02+i)),y,Canvas.Bits("7f8f4e"),Canvas.Part(.5f));
+            for(int k=0;k<5+i%6;k++)img.Tint(x+k+(int)(2*Math.Sin(f*.02+i)),y,Canvas.Bits("7f8f4e"),Canvas.Weight(.5f));
         }
     }
     void Freed(Canvas img,int f)
@@ -216,7 +216,7 @@ partial class Mill
             int r=2+(int)(t*7);
             int a=377+(int)(t*30+Math.Sin(f*.03+i*2)*3*t),b=-26-(int)(t*30);
             for(int y=-r;y<=r;y++)for(int x=-r;x<=r;x++)
-                if(x*x+y*y*2<=r*r)img.Tint(a+x,b+y,Canvas.Bits(y<0?"d2ced2":"8d8a9a"),Canvas.Part(.3f*(1-t)));
+                if(x*x+y*y*2<=r*r)img.Tint(a+x,b+y,Canvas.Bits(y<0?"d2ced2":"8d8a9a"),Canvas.Weight(.3f*(1-t)));
         }
     }
 }

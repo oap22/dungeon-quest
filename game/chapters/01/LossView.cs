@@ -163,7 +163,7 @@ public partial class Room
                 if(Hash(i,y)%4==0)Dab(g,x+i,y+3+Hash(y,i)%3,2,1,"33232a");
             }
         }
-        for(int j=foot-56;j<foot;j++)for(int i=68;i<92;i++)if(Noise(i,j,6)>.3f)g.Tint(x+i,j,Canvas.Bits("b19264"),Canvas.Part(.7f));
+        for(int j=foot-56;j<foot;j++)for(int i=68;i<92;i++)if(Noise(i,j,6)>.3f)g.Tint(x+i,j,Canvas.Bits("b19264"),Canvas.Weight(.7f));
         void Flower(int a,int b,int tall,int s,string petal){
             Dab(g,a,b-tall,1,tall+1,"3f6a38");Dab(g,a-3,b-tall/2,3,2,"7fb04a");Dab(g,a+1,b-tall/2-3,3,2,"5f8a3b");Dab(g,a-2,b-2,5,2,"486c3c");
             Disc(g,a,b-tall-2,3,3,"3a2526");Disc(g,a,b-tall-2,2,2,petal);Dab(g,a-1,b-tall-4,2,1,"fff0c8");Dab(g,a,b-tall-2,1,1,"5e3526");

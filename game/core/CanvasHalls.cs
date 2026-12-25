@@ -76,8 +76,6 @@ public sealed partial class Canvas
         sheets.Add(image,sheet);
         return image;
     }
-    /// <summary>A pixel after one trip through a Color and back, which some pictures rely on.</summary>
-    internal static uint Trip(uint p)=>trips[p&255]|trips[p>>8&255]<<8|trips[p>>16&255]<<16|trips[p>>24]<<24;
 }
 /// <summary>Sines for many pixels at once.</summary>
 /// <remarks>They are a hair off the real ones, by less than Hair. Where a picture steps from one tone to the next, ask MathF.</remarks>

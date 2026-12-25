@@ -50,7 +50,7 @@ internal static class HeroSight
     internal static bool Marks(Visit v,List<Mark> marks)
     {
         marks.Clear();
-        if(v.Boss is {} boss)foreach(var t in boss.Threats())marks.Add(new(t.Covers,Math.Max(0,t.In),t.Shield));
+        if(v.Boss is {} boss)foreach(var t in ThreatReader.Now(boss))marks.Add(new(t.Covers,Math.Max(0,t.In),t.Shield));
         else if(v.Challenge is Bout bout)Add(bout.Blows,marks,bout is IronColossus?bout.Threat:null);
         else if(v.Challenge is RiverTrial or OathTrial or ThirdTrial)Plain(v,marks);
         else if(v.Map==Visit.Place.Mill && v.Toad is {} toad)Add(toad.Blows,marks,null);
