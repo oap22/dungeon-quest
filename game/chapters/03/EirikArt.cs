@@ -232,10 +232,12 @@ public partial class Room
                 float melt=state==CommanderEirik.Do.Ice?0:p;
                 var block=Sculpt("eirik-ice",130,150,136,1,c=>{Bestiary.Berg(c,46,118,8);}).Body;
                 // The ice is clear enough to see him, and it goes from the top.
-                for(int j=(int)(melt*150);j<150;j++)for(int i=0;i<130;i++){
-                    var ink=block.GetPixel(i,j);if(ink.A<=0)continue;
-                    bool rim=i==0||j==0||i==129||block.GetPixel(i-1,j).A<=0||block.GetPixel(Math.Min(129,i+1),j).A<=0||j<=(int)(melt*150)+1;
-                    frame.Tint(x-65+i,y-134+j,ink,rim?.95f:.44f);
+                var ice=Canvas.Read(block).Pixels;
+                int strong=Canvas.Weight(.95f),clear=Canvas.Weight(.44f),top=(int)(melt*150);
+                for(int j=top;j<150;j++)for(int i=0;i<130;i++){
+                    uint ink=ice[j*130+i];if(ink>>24==0)continue;
+                    bool rim=i==0||j==0||i==129||ice[j*130+i-1]>>24==0||ice[j*130+i+1]>>24==0||j<=top+1;
+                    frame.Tint(x-65+i,y-134+j,Canvas.Trip(ink),rim?strong:clear);
                 }
                 if(melt>0){frame.Glow(x,y-50,90,70,Canvas.Ink("ffb04c"),.35f*(1-melt));for(int i=0;i<26;i++){float t=(clock*1.5f+i*.17f)%1;Box(x-44+i*37%88,(int)(y-110+melt*100+t*40),1,3,i%3==0?"ffffff":"8cd8ee");}}
             }
@@ -281,7 +283,9 @@ public partial class Room
         }
         void Snowfall()
         {
-            for(int i=0;i<70;i++){float t=(clock*(.10f+i%5*.02f)+i*.137f)%1;int sx=(int)(View.Left+(i*83+t*170+MathF.Sin(clock+i)*8)%View.Width),sy=(int)(View.Top+t*(View.Height-20));nearer.Add(()=>Box(sx,sy,i%7==0?2:1,i%7==0?2:1,i%3==0?"ffffff":"c0dcea"));}
+            // Every flake has always had this size and this blue.
+            uint snow=Canvas.Bits("c0dcea");
+            nearer.Add(()=>{for(int i=0;i<70;i++){float t=(clock*(.10f+i%5*.02f)+i*.137f)%1;int sx=(int)(View.Left+(i*83+t*170+MathF.Sin(clock+i)*8)%View.Width),sy=(int)(View.Top+t*(View.Height-20));frame.FillRect(sx,sy,2,2,snow);}});
         }
     }
 }

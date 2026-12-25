@@ -24,7 +24,9 @@ public partial class Room
         WinterBelow(her,there);
         DrawWindows();
         foreach(var hole in t.Holes)BrokenIce(hole.At,LakeTrial.HoleWide,hole.Mend);
-        if(t.Gale is >0)WhiteWind(t.Source,p=>!t.Blown(p),t.GaleProgress);
+        int fires=0;
+        for(int i=0;i<t.Lit.Length;i++)if(t.Lit[i])fires|=1<<i;
+        if(t.Gale is >0)WhiteWind(t.Source,fires,p=>!t.Blown(p),t.GaleProgress);
         foreach(var one in t.Lines){
             if(!one.Down)LineBorder(one);
             IceSpikes(one.Path,one.Down?Math.Min(1.99f,one.Progress):Math.Min(.99f,one.Progress));
@@ -45,7 +47,7 @@ public partial class Room
         Stones(t);
         WinterAbove(her,t.Snow*(1-.97f*t.Still));
         if(t.Still>.02f)StillSnow(t.Still);
-        if(t.Gale is <=0){float blows=t.GaleProgress;nearer.Add(()=>WhiteWind(t.Source,p=>!t.Blown(p),blows));}
+        if(t.Gale is <=0){float blows=t.GaleProgress;nearer.Add(()=>WhiteWind(t.Source,fires,p=>!t.Blown(p),blows));}
         float storm=t.Part switch{1=>.75f,2=>.45f,_=>0}*(1-t.Still)*Math.Min(1,t.Snow*1.3f);
         if(storm>.02f)nearer.Add(()=>Snowstorm(storm));
         if(t.Open && (t.Part<3 || t.Felt)){
@@ -83,12 +85,12 @@ public partial class Room
     /// <summary>The exact ground of one line of spikes.</summary>
     void LineBorder(LakeTrial.Line one)
     {
-        int run=0;
+        int run=0,weight=Canvas.Weight(.4f);uint dark=Canvas.Bits("3a1420");
         for(int i=1;i<one.Path.Length;i++){
             var a=one.Path[i-1];var line=one.Path[i]-a;float far=line.Length();var way=line/far;var side=new V(-way.Y,way.X)*LakeTrial.LineWide;
             for(float d=0;d<far;d++,run++){
                 if(run%14>9 && !Late(one.Progress))continue;
-                for(float w=run%2;w<LakeTrial.LineWide*2-1;w+=2){var g=a+way*d+side*(w/LakeTrial.LineWide-1);if(g.Y>LakeIce.Shore)frame.Tint((int)g.X,(int)g.Y,Canvas.Ink("3a1420"),.4f);}
+                for(float w=run%2;w<LakeTrial.LineWide*2-1;w+=2){var g=a+way*d+side*(w/LakeTrial.LineWide-1);if(g.Y>LakeIce.Shore)frame.Tint((int)g.X,(int)g.Y,dark,weight);}
                 foreach(int k in new[]{-1,1}){
                     var p=a+way*d+side*k;
                     if(p.Y>LakeIce.Shore && p.Y<=Arena.Bottom && p.X>=Arena.Left && p.X<=Arena.Right)Box((int)p.X,(int)p.Y,2,2,Warning(one.Progress));
@@ -119,13 +121,22 @@ public partial class Room
 
     // ---- The four stones
     const int StoneWide=17,StoneTall=60;
-    readonly Color[] stonePixels=new Color[4*(StoneWide*2+1)*StoneTall];
+    // Each pixel of the four stones: the places in the picture, always the same, and the paint that was there.
+    static int[][] stonePlaces;
+    uint[][] stonePaints;
     /// <summary>Takes the stones from the picture of the hall, so that she lies under them and people can walk behind them.</summary>
     void LiftStones()
     {
-        int at=0;
-        foreach(var p in LakeIce.Stones)for(int j=0;j<StoneTall;j++)for(int k=-StoneWide;k<=StoneWide;k++)
-            stonePixels[at++]=StoneAt((int)p.X,k,j)?frame.GetPixel((int)p.X+k,(int)p.Y-StoneTall+4+j):default;
+        stonePlaces??=Array.ConvertAll(LakeIce.Stones,p=>{
+            var places=new System.Collections.Generic.List<int>();
+            for(int j=0;j<StoneTall;j++)for(int k=-StoneWide;k<=StoneWide;k++)if(StoneAt((int)p.X,k,j))places.Add(((int)p.Y-StoneTall+4+j-View.Top)*View.Width+(int)p.X+k-View.Left);
+            return places.ToArray();
+        });
+        stonePaints??=Array.ConvertAll(stonePlaces,one=>new uint[one.Length]);
+        for(int n=0;n<4;n++){
+            var places=stonePlaces[n];var paints=stonePaints[n];
+            for(int i=0;i<places.Length;i++)paints[i]=Canvas.Trip(frame.Pixels[places[i]]);
+        }
     }
     /// <summary>True inside the outline that RiverPaint gives to a stone.</summary>
     static bool StoneAt(int x,int k,int j)
@@ -146,8 +157,8 @@ public partial class Room
             bool lit=t.Alive && t.Lit[i];
             if(lit)frame.Glow(x,y,70,50,Canvas.Ink("ff9a48"),.55f);
             Sorted(y,()=>{
-                int at=n*(StoneWide*2+1)*StoneTall;
-                for(int j=0;j<StoneTall;j++)for(int k=-StoneWide;k<=StoneWide;k++)if(stonePixels[at++] is {A:>0} ink)frame.SetPixel(x+k,y-StoneTall+4+j,ink);
+                var places=stonePlaces[n];var paints=stonePaints[n];
+                for(int i=0;i<places.Length;i++)if(paints[i]>>24>0)frame.Pixels[places[i]]=paints[i];
             });
             // An old fire bowl of the knights hangs on each stone.
             Sorted(y+1,()=>StoneFire(x,y-14,lit));

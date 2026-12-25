@@ -19,7 +19,9 @@ sealed class BodyTrace
     public float[] S=[],Off=[],Q=[],R=[],Edge=[],Nx=[],Ny=[],Z=[],Grain=[];
     /// <summary>Room for what a look works out itself.</summary>
     public float[] A=[],B=[],C=[];
-    float[] px=[],py=[],wx=[],wy=[];
+    /// <summary>The direction of the joint, up and down.</summary>
+    public float[] Steep=[];
+    float[] px=[],py=[],wx=[];
     readonly float[] near=new float[Wide*High+64];
     readonly int[] owner=new int[Wide*High+64],low=new int[High],top=new int[High];
     static readonly Vector<int> steps=Vector.ConvertToInt32(Wave.Steps);
@@ -86,7 +88,7 @@ sealed class BodyTrace
                 int i=owner[at];
                 At[count]=at;Joint[count]=i;
                 px[count]=x+View.Left-Line[i].X;py[count]=y+View.Top-Line[i].Y;
-                wx[count]=Way[i].X;wy[count]=Way[i].Y;R[count]=Size[i];S[count]=back?total-Run[i]:Run[i];
+                wx[count]=Way[i].X;Steep[count]=Way[i].Y;R[count]=Size[i];S[count]=back?total-Run[i]:Run[i];
                 Grain[count]=((x&1)*2+(y&1)*3&3)*.25f;
                 count++;
             }
@@ -94,7 +96,7 @@ sealed class BodyTrace
         Count=count;
         var way=new Vector<float>(side);
         for(int k=0;k<count;k+=lanes){
-            Vector<float> x=new(px,k),y=new(py,k),u=new(wx,k),v=new(wy,k),r=new(R,k),s=new(S,k);
+            Vector<float> x=new(px,k),y=new(py,k),u=new(wx,k),v=new(Steep,k),r=new(R,k),s=new(S,k);
             var along=x*u+y*v;
             var off=(x*-v+y*u)*way;
             var q=off/r;
@@ -111,7 +113,21 @@ sealed class BodyTrace
         S=new float[size];Off=new float[size];Q=new float[size];R=new float[size];Edge=new float[size];
         Nx=new float[size];Ny=new float[size];Z=new float[size];Grain=new float[size];
         A=new float[size];B=new float[size];C=new float[size];
-        px=new float[size];py=new float[size];wx=new float[size];wy=new float[size];
+        px=new float[size];py=new float[size];wx=new float[size];Steep=new float[size];
+    }
+    /// <summary>What is left after whole steps, the same as s%step for numbers from 0 up.</summary>
+    public static Vector<float> Rest(Vector<float> s,float step)
+    {
+        var rest=s-Vector.ConvertToSingle(Vector.ConvertToInt32(s/step))*step;
+        // The division may have rounded up to the next whole number.
+        return Vector.ConditionalSelect(Vector.LessThan(rest,Vector<float>.Zero),rest+new Vector<float>(step),rest);
+    }
+    /// <summary>The first pixel on this row of the stage or below it.</summary>
+    public int From(int row)
+    {
+        int at=(row-View.Top)*Wide,low=0,high=Count;
+        while(low<high){int mid=(low+high)/2;if(At[mid]<at)low=mid+1;else high=mid;}
+        return low;
     }
     /// <summary>How much light falls on each pixel, from the slope of the skin. It goes to A.</summary>
     public void Light(float x,float y,float z)

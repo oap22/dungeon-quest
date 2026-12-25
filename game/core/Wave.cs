@@ -17,7 +17,7 @@ static class Wave
     /// <remarks>Good for a first look. When the result decides something and lies close to the limit, ask Exact again.</remarks>
     public static Vector<float> Near(Vector<float> x)
     {
-        if(!Vector.LessThanAll(Vector.Abs(x),F(8000)))return Exact(x);
+        if(!Vector.LessThanAll(Vector.Abs(x),F(50000)))return Exact(x);
         var n=x*F(0.636619772f)+F(12582912);
         var q=Vector.AsVectorInt32(n);
         n-=F(12582912);
