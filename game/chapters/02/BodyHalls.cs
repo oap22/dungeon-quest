@@ -22,11 +22,15 @@ internal sealed partial class RiverPaint
         return list.ToArray();
     }
     // Wet red flesh, or the night with a red rim.
-    int Meat(int x,int y,int c,bool night)
+    void MeatRow(Span<float> broad,Span<float> fine,int x,int y,bool night)
     {
-        float broad=Noise(x*.8f,y*1.4f,23),fine=Noise(x,y*1.7f,7);
+        if(night){NoiseRow(broad,x+700,1,y*1.3f,38);NoiseRow(fine,x+50,1,y,11);}
+        else{NoiseRow(broad,x,.8f,y*1.4f,23);NoiseRow(fine,x,1,y*1.7f,7);}
+    }
+    static int Meat(float broad,float fine,int c,bool night)
+    {
         if(night){
-            float cloud=Noise(x+700,y*1.3f,38)+.35f*Noise(x+50,y,11);
+            float cloud=broad+.35f*fine;
             int tone=cloud>.75f?30:cloud>.45f?19:cloud>.15f?9:cloud<-.6f?-7:0;
             return Shade(cloud>.45f?0x251a48:0x120d28,tone/2);
         }
@@ -65,11 +69,13 @@ internal sealed partial class RiverPaint
         int wall=s.Wall,bone=night?0x8d7f92:0xc3ab95;
         // Walls and wall tops are one skin. Only a ridge shows where the wall turns up.
         Parallel.For(View.Top,View.Bottom,y=>{
+            Span<float> broad=stackalloc float[View.Width],fine=stackalloc float[View.Width],rough=stackalloc float[View.Width];
+            MeatRow(broad,fine,View.Left,y,night);NoiseRow(rough,View.Left,1,y,9);
             for(int x=View.Left;x<View.Right;x++){
                 bool floor=x>=L && x<=R && y>=T && y<=B;
                 if(floor)continue;
                 bool face=y>=Crown && y<T && x>=L-20 && x<=R+20,side=!face && y>=Crown && y<=B+4 && (x>=L-21 && x<L || x>R && x<=R+21);
-                int c=Meat(x,y,wall,night);
+                int c=Meat(broad[x-View.Left],fine[x-View.Left],wall,night);
                 if(!night){
                     c=Shade(c,face?(y<Crown+12?6:y<T-10?0:-16):side?x<L?-24:-4:-30);
                     // Wet light runs along the folds.
@@ -77,7 +83,7 @@ internal sealed partial class RiverPaint
                 }else if(!face && !side)c=Shade(c,-5);
                 int ridge=Math.Min(Math.Abs(y-Crown),(y>=Crown && y<=B+4)?Math.Min(Math.Abs(x-(L-22)),Math.Abs(x-(R+22))):99);
                 if(x<L-24 || x>R+24)ridge=y>=Crown && y<=B+4?Math.Min(Math.Abs(x-(L-22)),Math.Abs(x-(R+22))):99;
-                ridge+=(int)(1.6f*Noise(x,y,9));
+                ridge+=(int)(1.6f*rough[x-View.Left]);
                 if(ridge<4)c=Shade(night?0x3d2038:wall,ridge<1?30:ridge<2?12:-26);
                 Pix(x,y,c);
             }
@@ -115,12 +121,16 @@ internal sealed partial class RiverPaint
         if(last)return;
         if(night && !beds){
             // Black glass over a sky. The seams of the plates are the only sign that there is a floor.
-            for(int y=T;y<=B;y++)for(int x=L;x<=R;x++){
-                int c=Meat(x+311,y+97,0,true);
+            Parallel.For(T,B+1,y=>{
+                Span<float> broad=stackalloc float[R-L+1],fine=stackalloc float[R-L+1];
+                MeatRow(broad,fine,L+311,y+97,true);
+                for(int x=L;x<=R;x++){
+                int c=Meat(broad[x-L],fine[x-L],0,true);
                 float lean=((x-y*.8f)%67+67)%67;
                 if(lean<5)c=Shade(c,9);
                 Pix(x,y,c);
-            }
+                }
+            });
             for(int i=0;i<230;i++){int x=L+2+Next(R-L-4),y=T+3+Next(B-T-5);Pix(x,y,i%7==0?0xf4ecd4:i%3==0?0x8f86b8:0x564c80);}
             for(int k=0;k<5;k++)for(int x=L;x<=R;x++){
                 int y=T+9+k*43+(int)(9*Noise(x,k*50,44));
@@ -148,11 +158,14 @@ internal sealed partial class RiverPaint
             return;
         }
         // Soft dark ground, ridged like a palate. The miners laid boards over it.
-        for(int y=T;y<=B;y++)for(int x=L;x<=R;x++){
-            float ridge=MathF.Sin((y+5*Noise(x,y,37))*.42f);
-            int c=Shade(Meat(x+90,y+400,s.Floor,false),ridge>.75f?8:ridge<-.8f?-9:0);
-            Pix(x,y,c);
-        }
+        Parallel.For(T,B+1,y=>{
+            Span<float> broad=stackalloc float[R-L+1],fine=stackalloc float[R-L+1],bend=stackalloc float[R-L+1];
+            MeatRow(broad,fine,L+90,y+400,false);NoiseRow(bend,L,1,y,37);
+            for(int x=L;x<=R;x++){
+                float ridge=MathF.Sin((y+5*bend[x-L])*.42f);
+                Pix(x,y,Shade(Meat(broad[x-L],fine[x-L],s.Floor,false),ridge>.75f?8:ridge<-.8f?-9:0));
+            }
+        });
         for(int i=0;i<9;i++)Vein(L+20+Next(R-L-40),T+20+Next(B-T-40),Next(60)*.1,20+Next(16),Shade(s.Floor,20));
         void Boards(int x,int y,int w,int h,bool across)
         {

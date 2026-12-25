@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using V=System.Numerics.Vector2;
 
 // The bottom of the mine. The floor has ended, and the sky is below it.
@@ -16,7 +17,7 @@ internal sealed partial class RiverPaint
             int h=(a*7349+b*9151+a*b*31&0x7fffffff)%997;
             return (new((a+.5f+(b&1)*.5f)*cell+h%15-7,(b+.5f)*cell*.62f+h/15%9-4),h%19-9);
         }
-        for(int y=T-6;y<View.Bottom;y++)for(int x=View.Left;x<View.Right;x++){
+        Parallel.For(T-6,View.Bottom,y=>{for(int x=View.Left;x<View.Right;x++){
             var p=new V(x,y);
             float edge=HeartRing.Edge(p);
             if(edge<0)continue;
@@ -41,7 +42,7 @@ internal sealed partial class RiverPaint
             bool south=y>240;
             if(edge<1.2f)c=south?26:46;else if(edge<3)c+=south?10:18;else if(edge<7)c-=9;
             Rect(x,y,1,1,Shade(edge<1.2f && !south?0x5a4a48:slate,c));
-        }
+        }});
         // Old cracks run in from the edge, and there is sky in them.
         foreach(var (x0,y0,dx,dy,n) in new[]{(168,72,-1f,.7f,46),(318,70,1f,.6f,52),(250,104,.3f,1f,40),(-10,190,1f,-.2f,38),(492,160,-1f,.35f,44),(60,278,.6f,-1f,30),(420,276,-.5f,-1f,34)}){
             float x=x0,y=y0;
@@ -80,17 +81,24 @@ internal sealed partial class RiverPaint
     // The body of the mine has turned into night: thin clouds, old ribs, and red threads that once were flesh.
     void Night(bool still)
     {
-        for(int y=View.Top;y<View.Bottom;y++)for(int x=View.Left;x<View.Right;x++){
-            float a=Noise(x+300,y+300,70)*.55f+Noise(x+90,y+500,31)*.3f+Noise(x,y+40,13)*.15f;
-            float red=Noise(x+700,y+100,46)*.7f+Noise(x+20,y+900,17)*.3f;
+        var clouds=new[]{0x05050f,0x080818,0x0d0c24,0x141033,0x1e1744,0x2b2158};
+        Parallel.For(View.Top,View.Bottom,y=>{
+            const int wide=View.Width;
+            Span<float> n70=stackalloc float[wide],n31=stackalloc float[wide],n13=stackalloc float[wide],n46=stackalloc float[wide],n17=stackalloc float[wide];
+            NoiseRow(n70,View.Left+300,1,y+300,70);NoiseRow(n31,View.Left+90,1,y+500,31);NoiseRow(n13,View.Left,1,y+40,13);NoiseRow(n46,View.Left+700,1,y+100,46);NoiseRow(n17,View.Left+20,1,y+900,17);
+            for(int x=View.Left;x<View.Right;x++){
+            int k=x-View.Left;
+            float a=n70[k]*.55f+n31[k]*.3f+n13[k]*.15f;
+            float red=n46[k]*.7f+n17[k]*.3f;
             // An ordered pattern keeps the clouds in clean steps.
             float grain=((x&1)*2+(y&1)*3&3)*.045f;
             int level=(int)Math.Clamp(MathF.Floor((a+grain+.35f)*5),0,5);
-            int c=new[]{0x05050f,0x080818,0x0d0c24,0x141033,0x1e1744,0x2b2158}[level];
+            int c=clouds[level];
             if(red+grain>.28f)c=Shade(c,0)+(red+grain>.5f?0x180408:0x0c0204);
             if(still)c=Shade(c,7);
             Rect(x,y,1,1,c);
-        }
+            }
+        });
         // Ribs stand around the heart, so large that they look like cliffs.
         foreach(int d in new[]{-1,1})for(int i=3;i>=0;i--){
             for(int k=0;k<150;k++){

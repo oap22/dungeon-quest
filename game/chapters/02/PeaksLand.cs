@@ -18,16 +18,19 @@ internal sealed partial class RiverPaint
     void Snow(string area)
     {
         float much=area=="pass"?.05f:.42f;
-        Parallel.For(0,height,y=>{for(int x=0;x<width;x++){
+        Parallel.For(0,height,y=>{
+            Span<float> wide=stackalloc float[width],small=stackalloc float[width],wideUp=stackalloc float[width],smallUp=stackalloc float[width];
+            NoiseRow(wide,0,.8f,y*1.3f,34);NoiseRow(small,0,1,y,11);NoiseRow(wideUp,0,.8f,(y-2)*1.3f,34);NoiseRow(smallUp,0,1,y-2,11);
+            for(int x=0;x<width;x++){
             int k=y*width+x;
             float d=edge[k];
             if(solid[k] || area=="pass" && y>=300 && d<-4+5*Noise(x,y,13))continue;
-            float drift=Noise(x*.8f,y*1.3f,34)+.45f*Noise(x,y,11)-(d>14?(d-14)*.1f:0);
+            float drift=wide[x]+.45f*small[x]-(d>14?(d-14)*.1f:0);
             // The warm stone and the bare rock have melted a ring around them.
             if(area=="pass"){float ring=V.Distance(new(x,y),new(612,214));if(ring<34+4*Noise(x,y,9))continue;}
             if(drift<much-.18f)continue;
             int c=drift<much?0xa9b6c8:drift<much+.3f?0xc6d2e0:0xdde7f0;
-            if(drift>=much && y>0 && Noise(x*.8f,(y-2)*1.3f,34)+.45f*Noise(x,y-2,11)-(d>14?(d-14)*.1f:0)<much-.1f)c=0x8d9bb2;
+            if(drift>=much && y>0 && wideUp[x]+.45f*smallUp[x]-(d>14?(d-14)*.1f:0)<much-.1f)c=0x8d9bb2;
             pixels[k]=Shade(c,blight?-34:-18);
         }});
     }
