@@ -45,9 +45,11 @@ internal sealed class Dense(Mind mind):Brain
 {
     internal override float[] Guess(float[] seen,bool[] allowed)
     {
-        var hidden=mind.Features(seen);
+        Span<float> hidden=stackalloc float[mind.Hidden];
+        mind.Features(seen,hidden);
         var guess=new float[mind.Outputs];
-        for(int i=0;i<guess.Length;i++)if(allowed[i])guess[i]=mind.Value(hidden,i);
+        mind.Values(hidden,guess);
+        for(int i=0;i<guess.Length;i++)if(!allowed[i])guess[i]=0;
         return guess;
     }
 }

@@ -40,12 +40,14 @@ static class FightJobs
                     break;
                 case "answers":
                     var all=new List<float>();
+                    var graph=new Graph(weights);
                     foreach(var book in NetSchool.Open(job.Pool)){
-                        var graph=new Graph(weights);
                         var memory=design.Fresh(graph);
-                        foreach(var step in book)
-                            if(step.Facts!=null){if(design.Remembers)design.Observe(graph,memory,step.Facts);}
+                        foreach(var step in book){
+                            graph.Recycle();
+                            if(step.Facts!=null){if(design.Remembers){design.Observe(graph,memory,step.Facts);graph.Keep(memory);}}
                             else if(!float.IsNaN(step.Harm))all.Add(design.Values(graph,step.Seen,memory).V[step.Output]);
+                        }
                     }
                     var raw=new byte[all.Count*4];
                     Buffer.BlockCopy(all.ToArray(),0,raw,0,raw.Length);

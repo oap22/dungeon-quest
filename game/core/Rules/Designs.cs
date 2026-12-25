@@ -57,7 +57,7 @@ internal abstract class Design
 internal sealed class Linear(int inputs,int states,int outputs):Design(inputs,states,outputs)
 {
     internal override int Weights=>Graph.Size(Inputs,Outputs);
-    internal override Graph.Vec Values(Graph g,float[] seen,List<Graph.Vec> memory)=>g.Layer(g.Of(seen),Outputs,0);
+    internal override Graph.Vec Values(Graph g,float[] seen,List<Graph.Vec> memory)=>g.Layer(g.Given(seen),Outputs,0);
 }
 
 /// <summary>One or more hidden layers. With one layer its weights lie in the same order as in Mind.</summary>
@@ -73,7 +73,7 @@ internal sealed class Layers(int inputs,int states,int outputs,params int[] hidd
     }
     internal override Graph.Vec Values(Graph g,float[] seen,List<Graph.Vec> memory)
     {
-        var x=g.Of(seen);
+        var x=g.Given(seen);
         int at=0;
         foreach(int size in hidden){
             int next=at+Graph.Size(x.Length,size);
@@ -91,10 +91,10 @@ internal sealed class Experts(int inputs,int states,int outputs,int experts,int 
     internal override int Weights=>Graph.Size(Inputs-States,experts)+experts*One;
     internal override Graph.Vec Values(Graph g,float[] seen,List<Graph.Vec> memory)
     {
-        var x=g.Of(seen);
-        var shares=g.Softmax(g.Layer(g.Of(seen[States..]),experts,0));
+        var x=g.Given(seen);
+        var shares=g.Softmax(g.Layer(g.Given(seen.AsSpan(States)),experts,0));
         int at=Graph.Size(Inputs-States,experts);
-        var all=new Graph.Vec[experts];
+        var all=g.Room(0,experts);
         for(int k=0;k<experts;k++,at+=One)
             all[k]=g.Layer(g.Tanh(g.Layer(x,hidden,at)),Outputs,at+Graph.Size(Inputs,hidden));
         return g.Mix(shares,all);
@@ -113,7 +113,7 @@ internal sealed class Recurrent(int inputs,int states,int outputs,int memory,int
     internal override void Observe(Graph g,List<Graph.Vec> kept,float[] what)
     {
         var old=kept[0];
-        var x=g.Of(what);
+        var x=g.Given(what);
         var both=g.Join(x,old);
         var renew=g.Sigmoid(g.Layer(both,memory,0));
         var look=g.Sigmoid(g.Layer(both,memory,Gate));
@@ -122,7 +122,7 @@ internal sealed class Recurrent(int inputs,int states,int outputs,int memory,int
     }
     internal override Graph.Vec Values(Graph g,float[] seen,List<Graph.Vec> kept)
     {
-        var x=g.Join(g.Of(seen[..States]),kept[0]);
+        var x=g.Join(g.Given(seen.AsSpan(0,States)),kept[0]);
         return g.Layer(g.Tanh(g.Layer(x,hidden,3*Gate)),Outputs,3*Gate+Graph.Size(States+memory,hidden));
     }
 }
@@ -141,19 +141,19 @@ internal sealed class Attention(int inputs,int states,int outputs,int length,int
         kept.Length%(2*width)==0 && kept.Length<=2*length*width && Array.TrueForAll(kept,v=>Math.Abs(v)<=1)?Cut(g,kept,width):null;
     internal override void Observe(Graph g,List<Graph.Vec> kept,float[] what)
     {
-        var x=g.Of(what);
+        var x=g.Given(what);
         kept.Add(g.Tanh(g.Layer(x,width,0)));
         kept.Add(g.Tanh(g.Layer(x,width,Label)));
         if(kept.Count>2*length)kept.RemoveRange(0,2);
     }
     internal override Graph.Vec Values(Graph g,float[] seen,List<Graph.Vec> kept)
     {
-        var now=g.Of(seen[..States]);
+        var now=g.Given(seen.AsSpan(0,States));
         Graph.Vec found;
         if(kept.Count==0)found=g.Of(new float[width]);
         else{
-            var labels=new Graph.Vec[kept.Count/2];
-            var notes=new Graph.Vec[labels.Length];
+            var labels=g.Room(0,kept.Count/2);
+            var notes=g.Room(1,labels.Length);
             for(int k=0;k<labels.Length;k++)(labels[k],notes[k])=(kept[2*k],kept[2*k+1]);
             found=g.Mix(g.Softmax(g.Fade(g.Match(g.Layer(now,width,2*Label),labels),length,2*Label+Ask)),notes);
         }
@@ -168,7 +168,7 @@ internal sealed class Split(int inputs,int states,int[] groups,int hidden):Desig
     internal override int Weights=>groups.Sum(size=>Graph.Size(Inputs,hidden)+Graph.Size(hidden,size));
     internal override Graph.Vec Values(Graph g,float[] seen,List<Graph.Vec> memory)
     {
-        var x=g.Of(seen);
+        var x=g.Given(seen);
         Graph.Vec all=null;
         int at=0;
         foreach(int size in groups){
@@ -188,13 +188,16 @@ internal sealed class Ensemble(int inputs,int states,int outputs,int members,int
     internal override bool Halves=>true;
     internal override Graph.Vec[] Voices(Graph g,float[] seen,List<Graph.Vec> memory)
     {
-        var x=g.Of(seen);
-        return Enumerable.Range(0,members).Select(k=>g.Layer(g.Tanh(g.Layer(x,hidden,k*One)),Outputs,k*One+Graph.Size(Inputs,hidden))).ToArray();
+        var x=g.Given(seen);
+        var all=new Graph.Vec[members];
+        for(int k=0;k<members;k++)all[k]=Voice(g,x,k);
+        return all;
     }
+    Graph.Vec Voice(Graph g,Graph.Vec x,int k)=>g.Layer(g.Tanh(g.Layer(x,hidden,k*One)),Outputs,k*One+Graph.Size(Inputs,hidden));
     internal override Graph.Vec Values(Graph g,float[] seen,List<Graph.Vec> memory)=>
         g.Mix(g.Of(Enumerable.Repeat(1f/members,members).ToArray()),Voices(g,seen,memory));
     /// <summary>One net decides each time, and the next one takes the next choice. Where they disagree the foe tries different things.</summary>
-    internal override float[] Guess(Graph g,float[] seen,List<Graph.Vec> memory,int turn)=>Voices(g,seen,memory)[turn%members].V;
+    internal override float[] Guess(Graph g,float[] seen,List<Graph.Vec> memory,int turn)=>Voice(g,g.Given(seen),turn%members).V;
 }
 
 /// <summary>Three different kinds of net give their opinion: dense, recurrent and attention. A gate looks at the moment and gives each one a probability.</summary>
@@ -232,7 +235,7 @@ internal sealed class Council:Design
         memory.Clear();memory.AddRange(own);memory.AddRange(past);
     }
     /// <summary>The probability that the gate gives to each net now.</summary>
-    internal Graph.Vec Shares(Graph g,float[] seen)=>g.Softmax(g.Layer(g.Of(seen),3,0));
+    internal Graph.Vec Shares(Graph g,float[] seen)=>g.Softmax(g.Layer(g.Given(seen),3,0));
     internal override Graph.Vec[] Voices(Graph g,float[] seen,List<Graph.Vec> memory)
     {
         int start=g.Start;
