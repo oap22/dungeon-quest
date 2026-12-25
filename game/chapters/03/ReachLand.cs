@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using System.Numerics;
+using System.Threading.Tasks;
 using V=System.Numerics.Vector2;
 
 /// <summary>What lies under the ice. Each picture shows another part of the same body, because it is never all there.</summary>
@@ -60,18 +62,24 @@ static class BelowIce
         }
         return (far,line);
     }
-    static readonly Dictionary<(string,int),Image> known=new();
+    static readonly Dictionary<(string,int),Canvas> known=new();
+    // The engine's own rounding of a colour.
+    static uint Ink(Color c)=>Byte(c.R)|Byte(c.G)<<8|Byte(c.B)<<16|Byte(c.A)<<24;
+    static uint Byte(float v)=>(uint)Math.Clamp(v*255.0,0,255);
     /// <summary>A picture to lay over the ice. Place -1 is the empty bottom of the lake.</summary>
-    internal static Image Picture(string area,bool[] ice,int place)
+    internal static Canvas Picture(string area,bool[] ice,int place)
     {
         if(known.TryGetValue((area,place),out var image))return image;
-        image=Image.CreateEmpty(W,H,false,Image.Format.Rgba8);
+        image=new Canvas(W,H);
+        var to=image.Pixels;
         var random=new Random(place*31+7);
         // How far each pixel lies from the shore. The ice is white there, and hides more.
         var shore=new int[W*H];
         for(int i=0;i<shore.Length;i++)shore[i]=!ice[i]?0:i<W || i%W==0?20:Math.Min(20,1+Math.Min(shore[i-1],shore[i-W]));
         for(int i=shore.Length-1;i>=0;i--)if(shore[i]>0)shore[i]=Math.Min(shore[i],1+Math.Min(i%W==W-1?20:shore[i+1],i>=W*(H-1)?20:shore[i+W]));
-        for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+        Color lying=new("2b5a72"),empty=new("173e58"),mark=new("4b86a0"),deep=new("071c33");
+        // Each row stands alone.
+        Parallel.For(0,H,y=>{for(int x=0;x<W;x++){
             int off=shore[y*W+x];
             if(off<4)continue;
             float thick=off<7?.35f:off<11?.6f:off<16?.82f:1;
@@ -79,18 +87,18 @@ static class BelowIce
             if(place<0){
                 // The bottom: stones everywhere, except where it lay.
                 float bed=Capsule(x,y,60,330,660,200,72)+wave*2;
-                image.SetPixel(x,y,new Color(bed<0?"2b5a72":"173e58",((bed<0?.62f:.72f)-(MathF.Abs(bed)<3?.2f:0))*thick));
+                to[y*W+x]=Ink(new Color(bed<0?lying:empty,((bed<0?.62f:.72f)-(MathF.Abs(bed)<3?.2f:0))*thick));
                 continue;
             }
             var (far,line)=Body(place,x,y);
             far+=wave;
             float dark=far<-16?.8f:far<-6?.66f:far<5?.48f:far<18?.3f:.2f;
-            image.SetPixel(x,y,line>0 && far<-4?new Color("4b86a0",(line>1.2f?.75f:.5f)*thick):new Color("071c33",(dark-(far is >-24 and <24?shade:0))*thick));
-        }
+            to[y*W+x]=Ink(line>0 && far<-4?new Color(mark,(line>1.2f?.75f:.5f)*thick):new Color(deep,(dark-(far is >-24 and <24?shade:0))*thick));
+        }});
         if(place<0)for(int n=0;n<420;n++){
             int x=random.Next(6,W-8),y=random.Next(6,H-6),r=random.Next(1,4);
-            if(Capsule(x,y,60,330,660,200,80)<0 || image.GetPixel(x,y).A<.1f || image.GetPixel(Math.Min(W-1,x+r+3),y).A<.1f)continue;
-            for(int j=0;j<=r;j++)for(int i=-r-j/2;i<=r;i++)image.SetPixel(x+i,y+j,new Color(j==0?"7fb0bd":"3f7389",.8f));
+            if(Capsule(x,y,60,330,660,200,80)<0 || (to[y*W+x]>>24)/255f<.1f || (to[y*W+Math.Min(W-1,x+r+3)]>>24)/255f<.1f)continue;
+            for(int j=0;j<=r;j++)for(int i=-r-j/2;i<=r;i++)to[(y+j)*W+x+i]=Ink(new Color(j==0?"7fb0bd":"3f7389",.8f));
         }
         return known[(area,place)]=image;
     }
@@ -205,11 +213,23 @@ public partial class Room
         }
         float snow=visit.Squall;
         if(snow<=0)return;
-        var white=Canvas.Ink("dcebf4");
-        for(int b=View.Top;b<View.Bottom;b++)for(int a=View.Left;a<View.Right;a++){
-            float drift=MathF.Sin((a+cx)*.031f+b*.05f-clock*9)*.16f+MathF.Sin(a*.013f-b*.021f-clock*5)*.14f;
-            float cover=snow*1.75f-.45f+drift;
-            if(cover>.04f)frame.Tint(a,b,white,MathF.Min(cover,.98f));
+        var white=new Vector<uint>(Canvas.Bits("dcebf4"));
+        static Vector<float> F(float v)=>new(v);
+        static bool Near(Vector<float> a,float b)=>Vector.LessThanAny(Vector.Abs(a-F(b)),F(3e-6f));
+        var to=frame.Pixels;
+        float now=clock*9,later=clock*5,base1=snow*1.75f-.45f;
+        for(int b=View.Top,row=0;b<View.Bottom;b++,row+=View.Width)for(int x1=0;x1<View.Width;x1+=Vector<float>.Count){
+            var a=F(View.Left+x1)+Wave.Steps;
+            Vector<float> one=(a+F(cx))*.031f+F(b*.05f)-F(now),two=a*.013f-F(b*.021f)-F(later);
+            var cover=F(base1)+(Wave.Near(one)*.16f+Wave.Near(two)*.14f);
+            // Close to a whole step the quick sine could fall on the wrong side.
+            var part=cover*256;
+            if(Near(cover,.04f) || Vector.LessThanAny(Vector.Abs(part-Vector.ConvertToSingle(Vector.ConvertToInt32(part+F(.5f)))),F(1e-3f)))
+                cover=F(base1)+(Wave.Exact(one)*.16f+Wave.Exact(two)*.14f);
+            var seen=Vector.GreaterThan(cover,F(.04f));
+            if(seen==Vector<int>.Zero)continue;
+            var weight=Vector.AsVectorUInt32(Vector.ConvertToInt32(Vector.Min(cover,F(.98f))*256)&seen);
+            Canvas.Mix(new Vector<uint>(to,row+x1),white,weight).CopyTo(to,row+x1);
         }
     }
     bool ReachOddity(string name,int x,int y)

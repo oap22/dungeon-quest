@@ -1,3 +1,4 @@
+using Godot;
 using System;
 using System.Numerics;
 
@@ -9,6 +10,13 @@ public sealed partial class Canvas
     public static int Weight(float amount)=>(int)(Math.Clamp(amount,0,1)*256);
     /// <summary>A finished colour on its way to another one.</summary>
     public static uint Lerp(string from,string to,float part)=>Bits(Ink(from).Lerp(Ink(to),part));
+    /// <summary>The engine image of a picture that nobody paints on any more. Read then finds the pixels without a copy.</summary>
+    public Image Finished()
+    {
+        var image=Image;
+        sheets.AddOrUpdate(image,new(pixels,Width,Height));
+        return image;
+    }
     /// <summary>Move a rectangle towards a finished colour. The weight goes from 0 to 256.</summary>
     public void TintRect(int x,int y,int width,int height,uint color,int weight)
     {
