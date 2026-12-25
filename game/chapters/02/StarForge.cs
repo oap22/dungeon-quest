@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using V=System.Numerics.Vector2;
 
@@ -17,14 +18,17 @@ internal sealed partial class RiverPaint
             int h=(a*7349+b*9151+a*b*31&0x7fffffff)%997;
             return (new((a+.5f+(b&1)*.5f)*cell+h%15-7,(b+.5f)*cell*.62f+h/15%9-4),h%19-9);
         }
-        Parallel.For(T-6,View.Bottom,y=>{for(int x=View.Left;x<View.Right;x++){
+        const int a0=-8,b0=-4,across=40,down=40;
+        var stones=new (V At,int Tone)[across*down];
+        for(int b=0;b<down;b++)for(int a=0;a<across;a++)stones[b*across+a]=Stone(a+a0,b+b0);
+        Parallel.For(T-6,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=View.Left;x<View.Right;x++){
             var p=new V(x,y);
             float edge=HeartRing.Edge(p);
             if(edge<0)continue;
             int a=(int)MathF.Floor(x/(float)cell),b=(int)MathF.Floor(y/(cell*.62f));
             float near=1e9f,next=1e9f;V at=default;int tone=0;
             for(int j=-1;j<=1;j++)for(int i=-2;i<=1;i++){
-                var s=Stone(a+i,b+j);
+                ref readonly var s=ref stones[(b+j-b0)*across+a+i-a0];
                 var d=p-s.At;d.Y*=1.5f;
                 float far=d.Length();
                 if(far<near){next=near;near=far;at=s.At;tone=s.Tone;}else if(far<next)next=far;
@@ -82,7 +86,7 @@ internal sealed partial class RiverPaint
     void Night(bool still)
     {
         var clouds=new[]{0x05050f,0x080818,0x0d0c24,0x141033,0x1e1744,0x2b2158};
-        Parallel.For(View.Top,View.Bottom,y=>{
+        Parallel.For(View.Top,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
             const int wide=View.Width;
             Span<float> n70=stackalloc float[wide],n31=stackalloc float[wide],n13=stackalloc float[wide],n46=stackalloc float[wide],n17=stackalloc float[wide];
             NoiseRow(n70,View.Left+300,1,y+300,70);NoiseRow(n31,View.Left+90,1,y+500,31);NoiseRow(n13,View.Left,1,y+40,13);NoiseRow(n46,View.Left+700,1,y+100,46);NoiseRow(n17,View.Left+20,1,y+900,17);

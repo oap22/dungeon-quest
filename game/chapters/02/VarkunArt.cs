@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Runtime.CompilerServices;
 using System.Collections.Generic;
 using V=System.Numerics.Vector2;
 
@@ -127,6 +128,7 @@ public partial class Room
     }
     /// <summary>Find the nearest point of a long body for every pixel that it covers, in bodyNear and bodyAt.</summary>
     /// <param name="thick">Half the thickness, from the distance to the thin end.</param>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     (float[] Run,float[] Size,V[] Way) TraceBody(IReadOnlyList<V> line,Func<float,float> thick)
     {
         int n=line.Count,wide=View.Width,high=View.Height;

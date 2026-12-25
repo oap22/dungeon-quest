@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Runtime.CompilerServices;
 using System.Collections.Generic;
 using System.Numerics;
 using V=System.Numerics.Vector2;
@@ -81,7 +82,7 @@ public partial class Room
         Trace(c);
         int wide=View.Width,x0=bodyX0,x1=bodyX1;
         // Rows do not touch each other, so they can be shaded side by side.
-        System.Threading.Tasks.Parallel.For(bodyY0,bodyY1+1,y=>{
+        System.Threading.Tasks.Parallel.For(bodyY0,bodyY1+1,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
             var row=frame.Pixels.AsSpan(y*wide,wide);
             for(int x=x0;x<=x1;x++){
                 int at=y*wide+x;
@@ -93,6 +94,7 @@ public partial class Room
     /// <summary>Where a pixel lies on the body, for the parts of it that move.</summary>
     struct StarSpot { internal float S,Side,Grain,Seed; internal bool Star; }
     /// <param name="force">0 asks the clock. -1 leaves the cloud out and lets stars shine. 1 is a cloud, or a dim star.</param>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static bool StarPixel(StarSkin c,int x,int y,int i,float clock,int force,out Color paint,out StarSpot spot)
     {
         V p=c.Line[i],way=c.Way[i];
@@ -214,7 +216,7 @@ public partial class Room
             c.Clear=new uint[count];c.Cloudy=new uint[count];
             c.A=new float[count];c.SinA=new float[count];c.CosA=new float[count];c.B=new float[count];c.SinB=new float[count];c.CosB=new float[count];c.Still=new float[count];c.Rest=new float[count];
         }
-        System.Threading.Tasks.Parallel.For(0,c.Runs.Count,k=>{
+        System.Threading.Tasks.Parallel.For(0,c.Runs.Count,[MethodImpl(MethodImplOptions.AggressiveOptimization)](k)=>{
             var (from,start,many)=c.Runs[k];
             for(int j=0;j<many;j++){
                 int at=from+j,to=start+j,x=at%wide,y=at/wide;
@@ -241,6 +243,7 @@ public partial class Room
         c.Baked=true;
     }
     /// <summary>Lay a kept body on the picture, with the clouds where the clock has them.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Lay(StarSkin c)
     {
         float now=clock,turnA=now*.3f,turnB=now*.17f;

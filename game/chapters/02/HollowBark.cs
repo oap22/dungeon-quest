@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Runtime.CompilerServices;
 using System.Collections.Generic;
 using N=System.Numerics.Vector3;
 using V=System.Numerics.Vector2;
@@ -100,6 +101,7 @@ public partial class Room
             if(BarkSpot(n,seed+70)<.6f){int f=(int)MathF.Round(MathF.Sin(clock*2+n));Box((int)e.X+f-1,(int)e.Y-1,4,3,"1a140c");Box((int)e.X+f,(int)e.Y-1,2,2,"a8743c");Box((int)e.X+f,(int)e.Y-1,1,1,"d8a458");}
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void GrowLimb(WoodLimb limb)
     {
         var p=limb.Joints;int kind=limb.Kind,seed=limb.Seed;

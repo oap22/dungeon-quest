@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Godot;
 using V=System.Numerics.Vector2;
@@ -68,7 +69,7 @@ internal sealed partial class RiverPaint
         bool night=depth==3,last=visit.Chamber.Guardian!="",beds=visit.Chamber.Secret;
         int wall=s.Wall,bone=night?0x8d7f92:0xc3ab95;
         // Walls and wall tops are one skin. Only a ridge shows where the wall turns up.
-        Parallel.For(View.Top,View.Bottom,y=>{
+        Parallel.For(View.Top,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
             Span<float> broad=stackalloc float[View.Width],fine=stackalloc float[View.Width],rough=stackalloc float[View.Width];
             MeatRow(broad,fine,View.Left,y,night);NoiseRow(rough,View.Left,1,y,9);
             for(int x=View.Left;x<View.Right;x++){
@@ -121,7 +122,7 @@ internal sealed partial class RiverPaint
         if(last)return;
         if(night && !beds){
             // Black glass over a sky. The seams of the plates are the only sign that there is a floor.
-            Parallel.For(T,B+1,y=>{
+            Parallel.For(T,B+1,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
                 Span<float> broad=stackalloc float[R-L+1],fine=stackalloc float[R-L+1];
                 MeatRow(broad,fine,L+311,y+97,true);
                 for(int x=L;x<=R;x++){
@@ -158,7 +159,7 @@ internal sealed partial class RiverPaint
             return;
         }
         // Soft dark ground, ridged like a palate. The miners laid boards over it.
-        Parallel.For(T,B+1,y=>{
+        Parallel.For(T,B+1,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
             Span<float> broad=stackalloc float[R-L+1],fine=stackalloc float[R-L+1],bend=stackalloc float[R-L+1];
             MeatRow(broad,fine,L+90,y+400,false);NoiseRow(bend,L,1,y,37);
             for(int x=L;x<=R;x++){

@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Runtime.CompilerServices;
 using System.Collections.Generic;
 using System.Numerics;
 using V=System.Numerics.Vector2;
@@ -99,6 +100,7 @@ public partial class Room
         }
     }
     /// <summary>One pixel of the ball.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void HeartDot(int i,int j,float r,float beat,float power,ref uint pixel)
     {
         float d=(i*i+j*j)/(r*r);
@@ -117,6 +119,7 @@ public partial class Room
     }
     /// <summary>The same sum for a strip of pixels.</summary>
     /// <param name="close">True if a pixel is too near a step between two tones to trust the quick sines.</param>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     Vector<uint> HeartRow(int i,int j,float r,float beat,float power,Vector<uint> under,out bool close)
     {
         Vector<float> X=Waves.Steps+new Vector<float>(i),one=Vector<float>.One,edge=new(5e-5f);
@@ -267,7 +270,7 @@ public partial class Room
         bool now=progress>1;
         var ground=RingStone();
         Color line=Canvas.Ink(now?"ffffff":Warning(progress)),pale=Canvas.Ink("cfeeff"),white=Canvas.Ink("ffffff"),light=Canvas.Ink("d4f2ff"),blue=Canvas.Ink("8cc8ec"),deep=Canvas.Ink("5a9ccc");
-        System.Threading.Tasks.Parallel.For(Arena.Top,Arena.Bottom+1,y=>{
+        System.Threading.Tasks.Parallel.For(Arena.Top,Arena.Bottom+1,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
             bool left=false,here=HeartRing.Cold(new(Arena.Left,y),mouth,aim);
             for(int x=Arena.Left;x<=Arena.Right;x++){
                 var p=new V(x,y);

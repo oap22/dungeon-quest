@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Godot;
 using V=System.Numerics.Vector2;
@@ -18,7 +19,7 @@ internal sealed partial class RiverPaint
     void Snow(string area)
     {
         float much=area=="pass"?.05f:.42f;
-        Parallel.For(0,height,y=>{
+        Parallel.For(0,height,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
             Span<float> wide=stackalloc float[width],small=stackalloc float[width],wideUp=stackalloc float[width],smallUp=stackalloc float[width];
             NoiseRow(wide,0,.8f,y*1.3f,34);NoiseRow(small,0,1,y,11);NoiseRow(wideUp,0,.8f,(y-2)*1.3f,34);NoiseRow(smallUp,0,1,y-2,11);
             for(int x=0;x<width;x++){

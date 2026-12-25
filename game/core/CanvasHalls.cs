@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Godot;
@@ -14,6 +15,7 @@ internal sealed partial class RiverPaint
         return Canvas.Made(new(all,width,height));
     }
     /// <summary>Smooth noise for a row of pixels: Noise((x+from)*scale,y,size) for every x from 0.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void NoiseRow(Span<float> into,int from,float scale,float y,float size)
     {
         y/=size;
@@ -54,6 +56,7 @@ internal sealed partial class RiverPaint
     static readonly Vector<int> Counted=Vector.ConvertToInt32(Waves.Steps);
     /// <summary>Put the finished picture on a canvas of the same size.</summary>
     internal void Finish(Canvas target)=>Finish(target.Pixels);
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Finish(uint[] target)
     {
         // Painters keep red in the high byte. Pixels keep it in the low one.

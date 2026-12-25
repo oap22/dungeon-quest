@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Runtime.CompilerServices;
 using V=System.Numerics.Vector2;
 
 public partial class Room
@@ -34,7 +35,7 @@ public partial class Room
         for(int i=0;i<inks.Length;i++)inks[i]=Canvas.Bits(new Color(tint,.15f*Math.Min(1,i/5f)));
         var pixels=hallLight.Pixels;
         Array.Clear(pixels);
-        System.Threading.Tasks.Parallel.For(View.Top,View.Bottom,y=>{
+        System.Threading.Tasks.Parallel.For(View.Top,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
             // Outside the beam there is nothing to lay.
             int from=Math.Max(View.Left,(int)(y*.55f+38)),to=Math.Min(View.Right,(int)(y*.55f+134));
             for(int x=from;x<to;x++){

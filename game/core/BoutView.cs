@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Runtime.CompilerServices;
 using System.Collections.Generic;
 using V=System.Numerics.Vector2;
 
@@ -120,6 +121,7 @@ public partial class Room
     readonly Ground[] grounds=new Ground[24];
     long groundTurn;
     bool[] groundHeld=System.Array.Empty<bool>();
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     Ground GroundOf(Danger blow,int roof)
     {
         var shape=(blow.Shape,blow.At,blow.To,blow.Size,blow.Hollow,blow.Angle,blow.Half,roof);

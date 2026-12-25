@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 
 // Plants, stones, cliffs and water of the river lands.
@@ -127,7 +128,7 @@ internal sealed partial class RiverPaint
     {
         bool inside(int x,int y)=>x>=0 && y>=0 && x<width && y<height && mask[y*width+x];
         int c=dawn?0x857a80:blight?0x62566a:0x6c6170;
-        Parallel.For(0,width,x=>{
+        Parallel.For(0,width,[MethodImpl(MethodImplOptions.AggressiveOptimization)](x)=>{
             int rise=0,tier=0,tall=0,known=-1,ledge=0,lift=0;
             for(int y=height+36;y>=0;y--){
                 if(y<height && !inside(x,y)){rise=0;tier=0;continue;}
@@ -174,7 +175,7 @@ internal sealed partial class RiverPaint
     void Chasm()
     {
         int far=dawn?0x9db4c4:0x3d4662;
-        Parallel.For(0,width,x=>{
+        Parallel.For(0,width,[MethodImpl(MethodImplOptions.AggressiveOptimization)](x)=>{
             int up=0,fall=52+(int)(18*Noise(x,3,39)+7*Noise(x,8,9)),c;
             var crests=new int[3];
             for(int r=0;r<3;r++)crests[r]=386+r*42-(int)(26*Noise(x+r*300,r*50,64)+9*Noise(x,r*70,17));
@@ -197,6 +198,7 @@ internal sealed partial class RiverPaint
             }
         });
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void River()
     {
         int deep=dawn?0x3d7590:0x2b4a62;
