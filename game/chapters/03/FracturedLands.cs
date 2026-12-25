@@ -70,6 +70,16 @@ internal sealed partial class ThirdLandscape
         broad=Field(74,58);mid=Field(23,17);fine=Field(7,6);
     }
 
+    // All cores call these for every pixel. The library's own versions count their first calls in one shared place,
+    // and the cores then wait for each other. That made the first picture of a road up to twice as slow.
+    static int Most(int a,int b)=>a>b?a:b;
+    static int Least(int a,int b)=>a<b?a:b;
+    static int Size(int a)=>a<0?-a:a;
+    static int Within(int v,int low,int high)=>v<low?low:v>high?high:v;
+    static float Most(float a,float b)=>a>b?a:b;
+    static float Least(float a,float b)=>a<b?a:b;
+    static float Size(float a)=>a<0?-a:a;
+    static float Within(float v,float low,float high)=>v<low?low:v>high?high:v;
     // Value noise over the whole district. One lattice row is mixed at a time.
     float[] Field(int cw,int ch)
     {
@@ -83,7 +93,7 @@ internal sealed partial class ThirdLandscape
         // The random row is used up by now, so all cores can help.
         Parallel.For(0,(H+31)/32,band=>{
             var line=new float[columns];
-            for(int y=band*32,i=y*W;y<Math.Min(H,band*32+32);y++){
+            for(int y=band*32,i=y*W;y<Least(H,band*32+32);y++){
                 int top=y/ch*columns;
                 float t=Ease(y%ch/(float)ch);
                 for(int k=0;k<columns;k++)line[k]=knots[top+k]+(knots[top+columns+k]-knots[top+k])*t;
@@ -106,17 +116,17 @@ internal sealed partial class ThirdLandscape
         // The rows do not depend on each other, so all cores can help.
         Parallel.For(0,H,y=>{
             foreach(var r in parts){
-                float v=Math.Max(0,Math.Max(r.Position.Y-y,y-r.End.Y+1));
+                float v=Most(0,Most(r.Position.Y-y,y-r.End.Y+1));
                 for(int x=0,i=y*W;x<W;x++,i++){
-                    float u=Math.Max(0,Math.Max(r.Position.X-x,x-r.End.X+1));
+                    float u=Most(0,Most(r.Position.X-x,x-r.End.X+1));
                     float d=u==0?v:v==0?u:MathF.Sqrt(u*u+v*v);
                     if(d<edge[i])edge[i]=d;
                 }
             }
         });
     }
-    float Edge(int x,int y)=>edge[Math.Clamp(y,0,H-1)*W+Math.Clamp(x,0,W-1)];
-    int Level(int x,int y)=>level[Math.Clamp(y,0,H-1)*W+Math.Clamp(x,0,W-1)];
+    float Edge(int x,int y)=>edge[Within(y,0,H-1)*W+Within(x,0,W-1)];
+    int Level(int x,int y)=>level[Within(y,0,H-1)*W+Within(x,0,W-1)];
     // The land before the sea has worn its coast. What stands on it or beside it was placed by this one.
     byte[] firm;
     int Firm(int x,int y)=>firm[Math.Clamp(y,0,H-1)*W+Math.Clamp(x,0,W-1)];
@@ -187,11 +197,11 @@ internal sealed partial class ThirdLandscape
         Moves.Lamps.RemoveAll(p=>canvas.GetPixel(p.X,p.Y) is not {R:>.97f,G:>.8f});
         if(bare!=null)Built=(Image)canvas.Image.Duplicate();
         foreach(var (x,y,r) in lights){
-            canvas.Glow(x,y,r,r*3/4,Canvas.Ink(pale?"ff8b3c":"ffb060"),pale?.27f:.42f);
-            foreach(var flag in Moves.Flags)foreach(var hem in flag.Poses)hem.Glow(x,y,r,r*3/4,Canvas.Ink(pale?"ff8b3c":"ffb060"),pale?.27f:.42f);
+            canvas.Glow(x,y,r,r*3/4,Canvas.Ink(pale?"ff8b3c":"ffb060"),pale?.27f:.42f,true);
+            foreach(var flag in Moves.Flags)foreach(var hem in flag.Poses)hem.Glow(x,y,r,r*3/4,Canvas.Ink(pale?"ff8b3c":"ffb060"),pale?.27f:.42f,true);
             foreach(var sway in Moves.Sways){
                 var at=new Vector2I(x,y)-sway.At+sway.From.Position;
-                if(sway.From.Grow(r).HasPoint(at))foreach(var pose in sway.Poses)pose.Glow(at.X,at.Y,r,r*3/4,Canvas.Ink(pale?"ff8b3c":"ffb060"),pale?.27f:.42f);
+                if(sway.From.Grow(r).HasPoint(at))foreach(var pose in sway.Poses)pose.Glow(at.X,at.Y,r,r*3/4,Canvas.Ink(pale?"ff8b3c":"ffb060"),pale?.27f:.42f,true);
             }
         }
         if(bare!=null){Flood(bare);bare.Dispose();}
@@ -208,11 +218,11 @@ internal sealed partial class ThirdLandscape
             "whitewood" or "frostroad"=>.66f,"frostpass" or "tower" or "caverns"=>.49f,_=>.56f};
         bool built=area is not ("saltroad" or "frostpass" or "whitewood" or "watch" or "caverns" or "frostroad" or "glassdunes");
         int fall=Drop+9;
-        Parallel.For(0,H,y=>{for(int x=0,i=y*W,low=Math.Min(y+fall,H-1)*W;x<W;x++,i++){
-            float d=Math.Min(edge[i],edge[low+x]);
-            if(built)d=Math.Min(d,20+Math.Max(Math.Abs(x-408)-262,y-176));
+        Parallel.For(0,H,y=>{for(int x=0,i=y*W,low=Least(y+fall,H-1)*W;x<W;x++,i++){
+            float d=Least(edge[i],edge[low+x]);
+            if(built)d=Least(d,20+Most(Size(x-408)-262,y-176));
             if(d<20)continue;
-            float v=broad[i]*.74f+mid[i]*.22f+Math.Min(0,(d-52)/75)+Math.Clamp((d-52)/260,0,.3f);
+            float v=broad[i]*.74f+mid[i]*.22f+Least(0,(d-52)/75)+Within((d-52)/260,0,.3f);
             if(!sea && y>330)v-=.07f;
             if(v>need)level[i]=(byte)(v>need+.21f?2:1);
         }});
@@ -235,11 +245,11 @@ internal sealed partial class ThirdLandscape
             var line=level.AsSpan(y*W,W);
             int first=line.IndexOfAnyInRange((byte)step,byte.MaxValue);
             if(first<0)return;
-            int last=Math.Min(W,line.LastIndexOfAnyInRange((byte)step,byte.MaxValue)+reach+1);
-            first=Math.Max(0,first-reach);
+            int last=Least(W,line.LastIndexOfAnyInRange((byte)step,byte.MaxValue)+reach+1);
+            first=Most(0,first-reach);
             var to=row.AsSpan(y*W,W);
             int sum=0;
-            for(int x=Math.Max(0,first-reach);x<Math.Min(W,first+reach);x++)if(line[x]>=step)sum++;
+            for(int x=Most(0,first-reach);x<Least(W,first+reach);x++)if(line[x]>=step)sum++;
             for(int x=first;x<last;x++){
                 if(x+reach<W && line[x+reach]>=step)sum++;
                 if(x>first && x>reach && line[x-reach-1]>=step)sum--;
@@ -348,13 +358,13 @@ internal sealed partial class ThirdLandscape
         var ink=Array.ConvertAll(soil,Canvas.Ink);
         var turf=Array.ConvertAll("384f4b 435b4f 516a55 648060".Split(' '),Canvas.Ink);
         Parallel.For(0,H,y=>{for(int x=0,i=y*W;x<W;x++,i++){
-            int k=Math.Min(y+(sea?2:4),H-1)*W+Math.Min(x+(sea?2:5),W-1);
+            int k=Least(y+(sea?2:4),H-1)*W+Least(x+(sea?2:5),W-1);
             float slope=(fold[k]-fold[i])*(sea?1.5f:2.1f)+(mid[k]-mid[i])*(sea?.3f:.55f);
             float tone=(sea?1.7f:2.05f)+(broad[i]-.5f)*(sea?1.5f:1.1f)+slope*(sea?1.5f:1.8f)+(sea?0:Lift(x,y,i));
             if(sea && edge[i]<34+mid[i]*20)tone+=1-edge[i]/(34+mid[i]*20)+.4f;
             // Grass on an island grows in patches of three tones.
             if(sea && level[i]>0){float patch=Drift(x,y*2,34,29);tone=2.75f+(patch>.66f?.8f:patch<.36f?-.9f:0)+slope*.6f+(Lift(x,y,i)-.75f)*.55f;}
-            canvas.SetPixel(x,y,sea && level[i]>0?turf[Math.Clamp((int)(tone-.4f),0,3)]:ink[Math.Clamp((int)(tone+.5f),0,4)]);
+            canvas.SetPixel(x,y,sea && level[i]>0?turf[Within((int)(tone-.4f),0,3)]:ink[Within((int)(tone+.5f),0,4)]);
         }});
         // Short marks follow the folds: ripples, wind lines, grass or swell.
         for(int n=0;n<(sea?1500:cross?2600:1500);n++){

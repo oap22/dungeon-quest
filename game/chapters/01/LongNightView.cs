@@ -22,7 +22,9 @@ public partial class Room
                     Box(x+d*span-5,y-i*7-7,11,1,"c7b592");
                 }
             }
-            for(int i=0;i<6;i++)Diamond(x-20+i*8,y-14,p.Passage?"ffda7b":"514e62");
+            // The sill that holds the studs
+            if(drawn){Box(x-22,y-17,44,6,"2a2333");Box(x-22,y-17,44,1,"3a3246");}
+            for(int i=0;i<6;i++)Stud(x-20+i*8,y-14,p.Passage);
         }
         if(visit.BridgeGuest && visit.Map==Visit.Place.Green)Person("Stranger","hood",(int)Visit.Crossing.X,(int)Visit.Crossing.Y);
         if(visit.Map==Visit.Place.Riverside && p.Searching && visit.Missing){
@@ -43,6 +45,16 @@ public partial class Room
             Actor("08",(int)visit.Feet.X-23,(int)visit.Feet.Y+4,visit.Moving?4:3);
         if(p.Reunited && visit.Map==Visit.Place.Inn)Person("Pip","08",(int)Visit.FireSeat.X,(int)Visit.FireSeat.Y);
         if(visit.ShowDrawing)Drawing();
+    }
+
+    /// <summary>A round stud of brass in the sill. It is dull until the way is open.</summary>
+    void Stud(int x,int y,bool lit)
+    {
+        Box(x-2,y-3,5,7,"15101e");Box(x-3,y-2,7,5,"15101e");
+        Box(x-1,y-2,3,5,lit?"d9963f":"555165");Box(x-2,y-1,5,3,lit?"d9963f":"555165");
+        // Light on the upper left, shade on the lower right
+        Box(x-1,y-2,2,1,lit?"f6c768":"767287");Box(x-2,y-1,1,2,lit?"f6c768":"767287");Box(x-1,y-1,1,1,lit?"fff0b4":"9a96a8");
+        Box(x+2,y,1,2,lit?"8d5530":"37334a");Box(x,y+2,2,1,lit?"8d5530":"37334a");
     }
 
     // A rounded stone or body part, lit from the upper left. Tones run from outline to highlight.

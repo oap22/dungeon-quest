@@ -224,6 +224,7 @@ internal partial class Stonework
             Rect(a,b,n,8,Tone(cloth,26));Rect(a,b,n,1,Tone(cloth,54));Rect(a,b+8,n,12,cloth);Rect(a+n-2,b,2,20,Tone(cloth,-18));
             Disc(a+n/2,b+20,n/2,5,Ink);Disc(a+n/2,b+19,Math.Max(1,n/2-1),4,Tone(cloth,-20));
         }
+        if(!broken)Stirs(Stir.Hem,x-3,y-57,w+6,12);
         if(broken){
             Line(x+5,y-45,x+w-14,y-17,Ink,6);Line(x+5,y-46,x+w-14,y-18,Tone(Wood,30),3);
             Rubble(x+w/2,y+6,4);

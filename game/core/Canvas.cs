@@ -76,7 +76,8 @@ public sealed partial class Canvas
     }
     static uint Pack(Color c)
     {
-        static uint Byte(float v)=>(uint)Math.Clamp(v*255,0,255);
+        // Written out, because many cores call it at once and the library counts its first calls in one shared place.
+        static uint Byte(float v)=>(uint)((v*=255)<0?0:v>255?255:v);
         return Byte(c.R)|Byte(c.G)<<8|Byte(c.B)<<16|Byte(c.A)<<24;
     }
     static Color Unpack(uint p)=>new((p&255)/255f,(p>>8&255)/255f,(p>>16&255)/255f,(p>>24)/255f);

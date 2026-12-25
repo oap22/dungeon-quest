@@ -59,6 +59,9 @@ internal partial class Stonework
         c.CastBlock(x-5,y,10,4,20,.32f);
         Disc(x,y-1,7,3,Ink);Disc(x,y-2,6,2,Brass);Rect(x-2,y-34,4,32,Ink);Rect(x-1,y-34,1,31,Gold);Rect(x,y-34,1,31,Brass);
         Rect(x-13,y-36,27,4,Ink);Rect(x-12,y-35,25,2,Brass);Rect(x-12,y-35,12,1,Gold);
+        // A short stem carries the middle candle over the bar.
+        Rect(x-2,y-41,4,6,Ink);Rect(x-1,y-41,1,6,Gold);Rect(x,y-41,1,6,Brass);
+        Rect(x-4,y-42,9,4,Ink);Rect(x-3,y-41,7,2,Brass);Rect(x-3,y-41,3,1,Gold);
         for(int d=-1;d<=1;d++){
             int b=y-36-(d==0?5:0);
             Rect(x+d*10-2,b-9,5,10,Ink);Rect(x+d*10-1,b-8,3,8,0xeadcb8);Rect(x+d*10+1,b-8,1,8,0xb79c84);

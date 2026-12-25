@@ -338,6 +338,8 @@ internal partial class Stonework
         if(h.Name=="Memorial Hall")return;
         for(int i=0;i<at.Length;i+=2){
             int x=at[i]+R(12)-6,y=at[i+1]+R(8)-4;
+            // Only the edge of the throne room is worn. Its middle stays free for the fight.
+            if(h.Name=="Empty Throne" && x is >34 and <430 && y is >34 and <240)continue;
             switch(h.Name){
                 case "Forbidden Archives": case "Hall of Records": case "Trial Register":
                     Shade(x+1,y+1,10,8,.4);Rect(x,y,10,7,0xcdb994);Rect(x,y,10,1,0xeadbb6);for(int j=2;j<6;j+=2)Rect(x+2,y+j,5+R(2),1,0x8a755f);
@@ -373,6 +375,10 @@ internal partial class Stonework
     {
         bool shafts=true;
         int stained=0;
+        // Orange on the ground means danger. A lit window only makes the stone paler.
+        bool lamplit=!dawn && !dark && pane==Lamplight;
+        int spill=dawn?0xffd58a:lamplit?0xc9b0a6:pane;
+        double strength=dawn?.3:lamplit?.11:.2;
         for(int side=0;side<2;side++){
             int a=side==0?-10:290,mid=a+100;
             int[] three={a+30,mid,a+170},four={a+22,a+74,a+126,a+178};
@@ -487,12 +493,12 @@ internal partial class Stonework
             if(!keep && !arms && h.Name.StartsWith("Tr"))Ivy(side==0?2:478,-28,4);
             if(shafts)foreach(int x in three){
                 bool tinted=dawn && stained!=0 && x==mid;
-                Shaft(x-14,T+5,30,58,tinted?stained:dawn?0xffd58a:pane,tinted?.22:dawn?.3:.2,Rt);
+                Shaft(x-14,T+5,30,58,tinted?stained:spill,tinted?.22:strength,Rt);
             }
         }
         if(visit.Current.North!="")return;
         // A closed north wall still has a centre.
-        if(h.Name=="Chamber of the Oath" || !keep){Lancet(240,3,46,24,dawn?0xffd98c:0x5f9ac4);Wheel(240,-20,14,7,0x5490b8);Shaft(226,T+5,30,arms?48:58,dawn?0xffd58a:pane,dawn?.3:.2,Rt);foreach(int x in new[]{206,274})Column(x,T+3,54,7,Tone(face,20));}
+        if(h.Name=="Chamber of the Oath" || !keep){Lancet(240,3,46,24,dawn?0xffd98c:0x5f9ac4);Wheel(240,-20,14,7,0x5490b8);Shaft(226,T+5,30,arms?48:58,spill,strength,Rt);foreach(int x in new[]{206,274})Column(x,T+3,54,7,Tone(face,20));}
         else if(crypt){Rect(214,-34,52,42,Ink);Wheel(240,-13,18,7,pane);foreach(int x in new[]{206,274})Column(x,T+3,54,7,Tone(face,20));}
         else{Banner(240,-37,46,Wine,20);foreach(int x in new[]{206,274})Column(x,T+3,54,7,Tone(face,20));}
     }

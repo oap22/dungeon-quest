@@ -29,8 +29,8 @@ internal sealed partial class ThirdLandscape
         Parallel.For(0,H,y=>{for(int i=y*W,p=i*4;i<(y+1)*W;i++,p+=4){
             if(worldPath[i] || level[i]>0 || solid[i])continue;
             if(old[p]==now[p] && old[p+1]==now[p+1] && old[p+2]==now[p+2]){wet[i]=true;continue;}
-            float r=old[p]/255f,g=old[p+1]/255f,b=old[p+2]/255f,t=(g-now[p+1]/255f)/Math.Max(.02f,g-night.G);
-            wet[i]=t is >0 and <1.35f && Math.Abs(now[p]/255f-r-(night.R-r)*t)<.05f && Math.Abs(now[p+2]/255f-b-(night.B-b)*t)<.07f;
+            float r=old[p]/255f,g=old[p+1]/255f,b=old[p+2]/255f,t=(g-now[p+1]/255f)/Most(.02f,g-night.G);
+            wet[i]=t is >0 and <1.35f && Size(now[p]/255f-r-(night.R-r)*t)<.05f && Size(now[p+2]/255f-b-(night.B-b)*t)<.07f;
         }});
         return wet;
     }

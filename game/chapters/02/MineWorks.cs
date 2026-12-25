@@ -47,17 +47,19 @@ internal sealed partial class RiverPaint
                 break;}
             case "Survey Office":{
                 // Chalk lines of an old survey, half worn away by boots.
+                // The traces stay close to the walls and to the colour of the boards. Long pale lines in the middle would look like a warning.
+                static bool Bare(int u,int v)=>u is >L+76 and <R-76 && v is >T+76 and <B-64;
                 void Chalk(int x,int y,int a,int b,int q){
                     int n=Math.Max(Math.Abs(a-x),Math.Abs(b-y));
-                    for(int i=0;i<=n;i++){int u=x+(a-x)*i/n,v=y+(b-y)*i/n;if(Lattice(u/5,v/5+q)<-.1f || (u-240)*(u-240)/1700f+(v-150)*(v-150)/900f<1)continue;Rect(u,v,1,1,0x857a70);}
+                    for(int i=0;i<=n;i++){int u=x+(a-x)*i/n,v=y+(b-y)*i/n;if(Lattice(u/5,v/5+q)<-.1f || Bare(u,v))continue;Rect(u,v,1,1,0x6b5d56);}
                 }
                 for(int x=72;x<440;x+=56)Chalk(x,T+42,x,B-34,1);
                 for(int y=T+66;y<B-34;y+=44)Chalk(L+38,y,R-38,y,2);
-                for(int x=72;x<440;x+=56)for(int y=T+66;y<B-34;y+=44)if((x/56+y/44)%3!=0){Rect(x-3,y,7,1,0x9d9184);Rect(x,y-3,1,7,0x9d9184);}
+                for(int x=72;x<440;x+=56)for(int y=T+66;y<B-34;y+=44)if((x/56+y/44)%3!=0 && !Bare(x,y)){Rect(x-3,y,7,1,0x776a61);Rect(x,y-3,1,7,0x776a61);}
                 // One gallery is traced as a crooked line with its bearings.
                 (int X,int Y)[] way={(94,204),(128,176),(150,190),(184,206),(300,206),(338,170),(372,182),(398,118)};
                 for(int i=0;i+1<way.Length;i++){Chalk(way[i].X,way[i].Y,way[i+1].X,way[i+1].Y,3);Chalk(way[i].X,way[i].Y+1,way[i+1].X,way[i+1].Y+1,4);}
-                foreach(var (x,y) in way){Rect(x-2,y-2,5,1,0x8f8478);Rect(x-2,y+2,5,1,0x8f8478);Rect(x-2,y-2,1,5,0x8f8478);Rect(x+2,y-2,1,5,0x8f8478);}
+                foreach(var (x,y) in way)if(!Bare(x,y)){Rect(x-2,y-2,5,1,0x71635b);Rect(x-2,y+2,5,1,0x71635b);Rect(x-2,y-2,1,5,0x71635b);Rect(x+2,y-2,1,5,0x71635b);}
                 // Torn paper by the desks.
                 foreach(var (x,y,w) in new[]{(22,T+36,8),(38,T+45,6),(12,T+48,7),(436,T+37,8),(452,T+47,6),(426,T+50,7),(58,T+60,5)}){Rect(x+1,y+2,w,4,Shade(0x54433f,-50));Rect(x,y,w,5,0x9a8f7c);Rect(x,y,w-2,1,0xb8ac94);Rect(x+w-2,y,2,2,0x7a705f);Rect(x+1,y+2,w-4,1,0x6f665a);}
                 break;}

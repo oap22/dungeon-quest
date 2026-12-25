@@ -380,6 +380,13 @@ internal partial class Stonework
         Stirs(Stir.Fall,x,y,w,h-covered);
     }
 
+    /// <summary>Light in an arrow slit: orange at the top and lighter at the foot, behind the thickness of the wall.</summary>
+    void Slit(int u)
+    {
+        Rect(u-2,104,4,6,Kindle(false,0,0));Rect(u-2,110,4,10,Kindle(false,1,0));Rect(u-2,120,4,8,Kindle(false,2,0));
+        Rect(u-2,104,1,24,Kindle(true,0,-1));
+        Glow(u,118,16,24,Glass,.24,(a,b)=>a>=u-3 && a<u+4 && b>=93 && b<130 || b is >=106 and <111 && a>=u-8 && a<u+8);
+    }
     void Walls()
     {
         // The outer curtain and its two gate towers
@@ -389,7 +396,7 @@ internal partial class Stonework
             Slabs(x,14,276,32,0x6d6873,11);Battlement(x,44,276,0x807885);
             for(int i=0;i<4;i++){
                 int u=x+38+i*66;
-                Rect(u-5,92,10,38,Tone(Stone,34));Rect(u-3,93,7,37,Ink);Rect(u-8,106,16,5,Ink);if(dawn)Rect(u-2,104,4,24,0xe5a65a);
+                Rect(u-5,92,10,38,Tone(Stone,34));Rect(u-3,93,7,37,Ink);Rect(u-8,106,16,5,Ink);if(dawn)Slit(u);
                 Column(u+33,196,132,8,0x7d7684,false);
             }
             for(int i=0;i<7;i++){int u=x+R(270);Rect(u,150+R(30),2,10+R(16),0x5b5663);}

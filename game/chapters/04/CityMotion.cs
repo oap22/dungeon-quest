@@ -4,7 +4,7 @@ using Godot;
 
 // The districts are painted once. Whatever moves in them leaves its place here while it is painted,
 // and the room stirs those places again in every frame.
-internal enum Stir { Fall,Pool,Puddle,Fountain,Fire,Lamp,Candle,Cloth,Wash,Leaves }
+internal enum Stir { Fall,Pool,Puddle,Fountain,Fire,Lamp,Candle,Cloth,Wash,Hem,Leaves }
 internal readonly record struct Stirring(Stir Kind,int X,int Y,int W,int H);
 
 internal partial class Stonework
@@ -37,6 +37,7 @@ public partial class Room
                 case Stir.Lamp: Lantern(x,y,one.X);break;
                 case Stir.Candle: Candlelight(x,y,one.X+one.Y);break;
                 case Stir.Cloth: case Stir.Wash: Sway(one);break;
+                case Stir.Hem: Flutter(one);break;
                 case Stir.Leaves: Rustle(one);break;
             }
         }
@@ -205,6 +206,14 @@ public partial class Room
             if(side>0)Shift(one.X-1,one.Y+j,one.W+1,1,1,0);
             else if(side<0)Shift(one.X,one.Y+j,one.W+1,1,-1,0);
         }
+    }
+    /// <summary>The scallops of an awning. A slow wave runs along the cloth and lets each one down by a pixel.</summary>
+    void Flutter(Stirring one)
+    {
+        float beat=clock*2.4f+one.X*.13f,gust=.25f*MathF.Sin(clock*.7f+one.X*.01f);
+        // The cloth and the posts behind it run straight down, so the piece leaves no seam above it.
+        for(int i=0;i<one.W;i+=11)
+            if(MathF.Sin(beat-i*.085f)>.15f+gust)Shift(one.X+i,one.Y,Math.Min(11,one.W-i),one.H,0,1);
     }
     static readonly (int X,int Y,int W,int H)[] clusters={(-17,-52,11,6),(-6,-64,12,6),(5,-52,12,7),(-9,-42,10,5)};
     void Rustle(Stirring one)

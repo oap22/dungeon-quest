@@ -61,14 +61,14 @@ internal sealed partial class ThirdLandscape
         // The great cliffs in the north of the salt road keep their line.
         int from=area=="saltroad"?325:0;
         Parallel.For(from,H,y=>{
-            float worn=from==0?1:Math.Min(1,(y-from)/12f);
-            int top=Math.Max(0,y-reach),low=Math.Min(H,y+reach+1);
+            float worn=from==0?1:Least(1,(y-from)/12f);
+            int top=Most(0,y-reach),low=Least(H,y+reach+1);
             for(int x=0,i=y*W;x<W;x++,i++){
                 if(level[i]==0)continue;
-                int left=Math.Max(0,x-reach),right=Math.Min(W,x+reach+1),room=(right-left)*(low-top);
+                int left=Most(0,x-reach),right=Least(W,x+reach+1),room=(right-left)*(low-top);
                 int land=sum[low*row+right]-sum[top*row+right]-sum[low*row+left]+sum[top*row+left];
                 if(land==room)continue;
-                float bay=Math.Clamp((Drift(x,y,31,67)-.22f)*1.5f,0,1)*.44f+(fine[i]-.5f)*.07f;
+                float bay=Within((Drift(x,y,31,67)-.22f)*1.5f,0,1)*.44f+(fine[i]-.5f)*.07f;
                 if(land<room*(.5f+bay*worn))level[i]=0;
             }
         });
@@ -134,7 +134,7 @@ internal sealed partial class ThirdLandscape
     {
         float free=bend[y/8*(W/8+1)+x/8];
         if(free==0)return level[i]*.75f;
-        int u=x+(int)((mid[i]-.5f)*42*free+(fine[i]-.5f)*5*free),v=y+(int)((mid[Math.Max(0,i-W*9)]-.5f)*34*free);
+        int u=x+(int)((mid[i]-.5f)*42*free+(fine[i]-.5f)*5*free),v=y+(int)((mid[Most(0,i-W*9)]-.5f)*34*free);
         return Level(u,v)*.75f+free*.5f*(Level(u+3,v+4)-Level(u-3,v-4));
     }
     void Raise(int step)
