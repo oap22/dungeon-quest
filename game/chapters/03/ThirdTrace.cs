@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using V=System.Numerics.Vector2;
 
@@ -9,7 +10,7 @@ using V=System.Numerics.Vector2;
 sealed class BodyTrace
 {
     const int Wide=View.Width,High=View.Height;
-    /// <summary>Along the middle line: way from its start, half of the thickness and direction.</summary>
+    /// <summary>Along the middle line: the way that S counts, half of the thickness and direction.</summary>
     public float[] Run=new float[256],Size=new float[256];
     public V[] Line=new V[256],Way=new V[256];
     public int Joints,Count;
@@ -32,7 +33,7 @@ sealed class BodyTrace
     /// <param name="thick">Half of the thickness, from the distance to the end of the line.</param>
     /// <param name="side">1, or -1 to swap the two sides.</param>
     /// <param name="back">S counts from the end of the line instead of from its start.</param>
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Trace(IReadOnlyList<V> line,Func<float,float> thick,int side=1,bool back=false)
     {
         int n=Joints=line.Count;Count=0;
@@ -80,21 +81,45 @@ sealed class BodyTrace
         for(int y=first;y<=last;y++)room+=Math.Max(0,top[y]-low[y]+1);
         if(room+16>At.Length)Grow(room+room/2+64);
         float total=Run[n-1];int count=0;
+        // First which pixels, then what their joints know. There is room for every pixel of every row.
+        ref int places=ref MemoryMarshal.GetArrayDataReference(At);
+        ref int joints=ref MemoryMarshal.GetArrayDataReference(Joint);
         for(int y=first;y<=last;y++){
-            int row=y*Wide;
-            for(int x=low[y];x<=top[y];x++){
-                int at=row+x;
-                float far=near[at];near[at]=1e9f;
-                if(far>1)continue;
-                int i=owner[at];
-                At[count]=at;Joint[count]=i;
-                px[count]=x+View.Left-Line[i].X;py[count]=y+View.Top-Line[i].Y;
-                wx[count]=Way[i].X;Steep[count]=Way[i].Y;R[count]=Size[i];S[count]=back?total-Run[i]:Run[i];
-                Grain[count]=((x&1)*2+(y&1)*3&3)*.25f;
-                count++;
+            int from=low[y],width=top[y]-from+1,row=y*Wide+from,begun=count;
+            if(width<=0)continue;
+            for(int x=0;x<width;x++){
+                Unsafe.Add(ref places,count)=row+x;
+                Unsafe.Add(ref joints,count)=Unsafe.Add(ref owners,row+x);
+                count+=Unsafe.Add(ref nearest,row+x)<=1?1:0;
+            }
+            near.AsSpan(row,width).Fill(1e9f);
+            var level=new Vector<float>(y+View.Top);
+            Vector<int> edge=new(y*Wide),odd=new((y&1)*3),mask=new(3),view=new(View.Left);
+            for(int k=begun;k<count;k+=lanes){
+                var x=new Vector<int>(At,k)-edge;
+                Vector.ConvertToSingle(x+view).CopyTo(px,k);level.CopyTo(py,k);
+                (Vector.ConvertToSingle((x&Vector<int>.One)*2+odd&mask)*.25f).CopyTo(Grain,k);
             }
         }
         Count=count;
+        ref var lines=ref MemoryMarshal.GetArrayDataReference(Line);
+        ref var ways=ref MemoryMarshal.GetArrayDataReference(Way);
+        ref float runs=ref MemoryMarshal.GetArrayDataReference(Run);
+        ref float sizes=ref MemoryMarshal.GetArrayDataReference(Size);
+        ref float pxs=ref MemoryMarshal.GetArrayDataReference(px);
+        ref float pys=ref MemoryMarshal.GetArrayDataReference(py);
+        ref float wxs=ref MemoryMarshal.GetArrayDataReference(wx);
+        ref float steeps=ref MemoryMarshal.GetArrayDataReference(Steep);
+        ref float rs=ref MemoryMarshal.GetArrayDataReference(R);
+        ref float ss=ref MemoryMarshal.GetArrayDataReference(S);
+        if(back)for(int i=0;i<n;i++)Run[i]=total-Run[i];
+        for(int k=0;k<count;k++){
+            int i=Unsafe.Add(ref joints,k);
+            var at=Unsafe.Add(ref lines,i);var to=Unsafe.Add(ref ways,i);
+            Unsafe.Add(ref pxs,k)-=at.X;Unsafe.Add(ref pys,k)-=at.Y;
+            Unsafe.Add(ref wxs,k)=to.X;Unsafe.Add(ref steeps,k)=to.Y;
+            Unsafe.Add(ref rs,k)=Unsafe.Add(ref sizes,i);Unsafe.Add(ref ss,k)=Unsafe.Add(ref runs,i);
+        }
         var way=new Vector<float>(side);
         for(int k=0;k<count;k+=lanes){
             Vector<float> x=new(px,k),y=new(py,k),u=new(wx,k),v=new(Steep,k),r=new(R,k),s=new(S,k);

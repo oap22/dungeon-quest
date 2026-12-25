@@ -41,7 +41,7 @@ public sealed partial class Canvas
             var dusk=new Dusk(amount*(1-.45f*row/reach));
             var body=source.pixels.AsSpan((line0+from)*source.Width+column+first,last-first);
             var ground=pixels.AsSpan(line*Width+edge+first,last-first);
-            for(int i=0;i<body.Length;i++)if(body[i]>>24>=128)ground[i]=Dim(ground[i],dusk);
+            DimRow(body,ground,dusk,128);
         }
     }
     /// <summary>Blend finished pixels, each with its own weight from 0 to 256.</summary>

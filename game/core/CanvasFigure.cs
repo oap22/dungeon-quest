@@ -34,7 +34,6 @@ public sealed partial class Canvas
     public void Cast(Sheet sheet,Rect2I crop,Vector2I at,int feet,int tall,float amount=.38f,float length=.58f,int solid=128)
     {
         int width=sheet.Width,reach=(int)(tall*length);
-        uint least=(uint)solid<<24;
         // Only every second row is drawn.
         for(int row=0;row<reach;row+=2){
             int from=crop.Position.Y+feet-1-(int)((row+.5f)/length);
@@ -47,19 +46,7 @@ public sealed partial class Canvas
             if(last<=first)continue;
             var body=sheet.Pixels.AsSpan(from*width+crop.Position.X+first,last-first);
             var ground=pixels.AsSpan(line*Width+edge+first,last-first);
-            var dusk=new Dusk(ink);
-            int i=0,wide=Vector<uint>.Count;
-            Vector<uint> limit=new(least),odd=new(0xff00ff),even=new(0xff00),high=new(0xff000000);
-            uint blue=(uint)dusk.Blue,rest=256-blue;
-            Vector<uint> rb=new((shade&0xff00ff)*blue),g=new((shade&0xff00)*blue);
-            for(;i<=body.Length-wide;i+=wide){
-                var hit=Vector.GreaterThanOrEqual(new Vector<uint>(body[i..]),limit);
-                if(hit==Vector<uint>.Zero)continue;
-                var p=new Vector<uint>(ground[i..]);
-                var dark=(((p&odd)*dusk.Keep>>>8&odd)*rest+rb>>>8&odd)|(((p&even)*dusk.Keep>>>8&even)*rest+g>>>8&even)|p&high;
-                Vector.ConditionalSelect(hit,dark,p).CopyTo(ground[i..]);
-            }
-            for(;i<body.Length;i++)if(body[i]>=least)ground[i]=Dim(ground[i],dusk);
+            DimRow(body,ground,new(ink),solid);
         }
     }
 }

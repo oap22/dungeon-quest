@@ -20,17 +20,60 @@ public sealed partial class Canvas
         public readonly uint Keep=(uint)(int)(256*(1-amount));
         public readonly int Blue=(int)(amount*70);
     }
+    // The same for a strip. The colour's part of the sum comes ready made.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    static Vector<uint> Dim(Vector<uint> p,Dusk dusk,Vector<uint> rb,Vector<uint> g)
+    {
+        Vector<uint> odd=new(0xff00ff),even=new(0xff00);
+        uint rest=256-(uint)dusk.Blue;
+        return ((p&odd)*dusk.Keep>>>8&odd)*rest+rb>>>8&odd|((p&even)*dusk.Keep>>>8&even)*rest+g>>>8&even|p&new Vector<uint>(0xff000000);
+    }
+    /// <summary>Darken the ground wherever a row of a sprite is solid.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    static void DimRow(ReadOnlySpan<uint> body,Span<uint> ground,Dusk dusk,int solid)
+    {
+        uint least=(uint)solid<<24,blue=(uint)dusk.Blue;
+        int i=0,wide=Vector<uint>.Count;
+        Vector<uint> limit=new(least),rb=new((shade&0xff00ff)*blue),g=new((shade&0xff00)*blue);
+        for(;i<=body.Length-wide;i+=wide){
+            var hit=Vector.GreaterThanOrEqual(new Vector<uint>(body[i..]),limit);
+            if(hit==Vector<uint>.Zero)continue;
+            var p=new Vector<uint>(ground[i..]);
+            Vector.ConditionalSelect(hit,Dim(p,dusk,rb,g),p).CopyTo(ground[i..]);
+        }
+        for(;i<body.Length;i++)if(body[i]>=least)ground[i]=Dim(ground[i],dusk);
+    }
 
     /// <summary>Darken the ground directly under a body.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public void Contact(int x,int y,int rx,int ry,float amount=.42f)
     {
         Dusk near=new(amount),far=new(amount*.62f);
-        for(int j=-ry;j<=ry;j++)for(int i=-rx;i<=rx;i++){
-            float d=i*i/(rx*rx+.6f)+j*j/(ry*ry+.6f);
-            if(d>1)continue;
-            int at=At(x+i,y+j);
+        int low=Math.Max(-ry,-top-y),high=Math.Min(ry,Height-1-top-y),start=Math.Max(-rx,-left-x),stop=Math.Min(rx,Width-1-left-x),wide=Vector<uint>.Count;
+        if(stop<start || high<low)return;
+        uint nearBlue=(uint)near.Blue,farBlue=(uint)far.Blue;
+        Vector<uint> nearRb=new((shade&0xff00ff)*nearBlue),nearG=new((shade&0xff00)*nearBlue),farRb=new((shade&0xff00ff)*farBlue),farG=new((shade&0xff00)*farBlue);
+        Vector<float> across=new(rx*rx+.6f),one=Vector<float>.One,half=new(.5f);
+        var steps=Steps;
+        for(int j=low;j<=high;j++){
+            float v=j*j/(ry*ry+.6f);
+            var row=pixels.AsSpan((y+j+top)*Width+x+start+left,stop-start+1);
+            var down=new Vector<float>(v);
+            int n=0;
             // Two flat steps keep the edge in the pixel style.
-            if(at>=0)pixels[at]=Dim(pixels[at],d<.5f?near:far);
+            for(;n<=row.Length-wide;n+=wide){
+                var i=steps+new Vector<int>(start+n);
+                var d=Vector.ConvertToSingle(i*i)/across+down;
+                if(Vector.GreaterThanAll(d,one))continue;
+                var p=new Vector<uint>(row[n..]);
+                var dark=Vector.ConditionalSelect(Vector.AsVectorUInt32(Vector.LessThan(d,half)),Dim(p,near,nearRb,nearG),Dim(p,far,farRb,farG));
+                Vector.ConditionalSelect(Vector.AsVectorUInt32(Vector.GreaterThan(d,one)),p,dark).CopyTo(row[n..]);
+            }
+            for(;n<row.Length;n++){
+                int i=start+n;
+                float d=i*i/(rx*rx+.6f)+v;
+                if(d<=1)row[n]=Dim(row[n],d<.5f?near:far);
+            }
         }
     }
 
@@ -59,8 +102,7 @@ public sealed partial class Canvas
             var dusk=new Dusk(ink);
             var body=sheet.Pixels.AsSpan(from*width+crop.Position.X+first,last-first);
             var ground=pixels.AsSpan(line*Width+edge+first,last-first);
-            for(int i=0;i<body.Length;i++)
-                if(body[i]>>24>=solid)ground[i]=Dim(ground[i],dusk);
+            DimRow(body,ground,dusk,solid);
         }
     }
 
@@ -98,6 +140,10 @@ public sealed partial class Canvas
         // Dark or strange lights keep the plain sum. The fast one needs numbers that are not negative.
         float strong=amount*256;
         bool plain=r<0 || g<0 || b<0 || !(strong>=0 && strong<=8192) || Math.Max(r,Math.Max(g,b))>1024;
+        // How far out each column lies is the same on every row.
+        Span<float> outs=!plain && far-near<800?stackalloc float[Math.Max(0,far-near+1)]:default;
+        for(int i=0;i<outs.Length;i++)outs[i]=(near+i)*(near+i)/(float)(rx*rx);
+        plain|=outs.IsEmpty;
         for(int j=low;j<=high;j++){
             float v=j*j/(float)(ry*ry);
             if(v>=1)continue;
@@ -109,12 +155,11 @@ public sealed partial class Canvas
             var row=pixels.AsSpan((y+j+top)*Width+x+start+left,stop-start+1);
             int n=0;
             if(!plain){
-                Vector<float> square=new(rx*rx),down=new(v),seven=new(7f),one=Vector<float>.One,power=new(amount);
+                Vector<float> down=new(v),seven=new(7f),one=Vector<float>.One,power=new(amount);
                 Vector<uint> red=new((uint)r),green=new((uint)g),blue=new((uint)b),full=new(255),extra=new(24);
                 Vector<float> dither=Dither(x+start,odd);
                 for(int wide=Vector<uint>.Count;n<=row.Length-wide;n+=wide){
-                    var i=Steps+new Vector<int>(start+n);
-                    var d=one-Vector.SquareRoot(Vector.ConvertToSingle(i*i)/square+down);
+                    var d=one-Vector.SquareRoot(new Vector<float>(outs[(start-near+n)..])+down);
                     if(Vector.LessThanOrEqualAll(d,Vector<float>.Zero))continue;
                     var level=Vector.Floor(d*seven+dither)/seven;
                     var w=Vector.AsVectorUInt32(Vector.ConvertToInt32(Vector.Min(one,level)*power*256f)&Vector.GreaterThan(d,Vector<float>.Zero));
