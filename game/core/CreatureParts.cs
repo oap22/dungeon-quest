@@ -32,7 +32,7 @@ static partial class Bestiary
         c.Ball(lean+6*b,chest-4,3.6f*b,3*b,s.Plate,.4f,Far);
         // Coat tails, a narrow waist and a breastplate that widens to the shoulders.
         for(int i=2;i>=0;i--){
-            float u=lean*.2f+(i-1)*4.6f*b,w=2.8f*b,sway=(p.Step*.8f-lean*.35f)*(i==1?.6f:1);
+            float u=lean*.2f+(i-1)*4.6f*b,w=2.8f*b,sway=(p.Sway*.8f-lean*.35f)*(i==1?.6f:1);
             c.Plate(s.Cloth,i==1?3:2,u-w,hip-2,u+w,hip-2,u+w*1.15f-sway,hip+6+i%2*2,u-sway,hip+8+i%2*2,u-w*1.15f-sway,hip+6+i%2*2);
         }
         c.Tube(s.Plate,s.Weave??((u,v)=>Math.Abs(v)<.12f?1:0),lean*.2f,hip-3,5*b,lean*.4f,chest+4,6.4f*b,lean*.55f,chest-2,7.2f*b);
@@ -103,7 +103,7 @@ static partial class Bestiary
     // A body that rises from its own pool. The fins open before a bite.
     static void Serpent(Clay c,Pose p,string skin,string belly,string eye,bool lure)
     {
-        float lean=-6*p.Wind+13*p.Hit,sway=p.Step*2,rise=4*p.Wind-9*p.Hit,hx=9+lean,hy=-37-rise+p.Breath*2;
+        float lean=-6*p.Wind+13*p.Hit,sway=p.Sway*2,rise=4*p.Wind-9*p.Hit,hx=9+lean,hy=-37-rise+p.Breath*2;
         if(belly==Brass){
             // A land snake rests on two coils.
             c.Tube(skin,Bands,-19,-4,3,-4,-7,4.5f,13,-5,4);c.Tube(skin,Bands,14,-5,4.5f,0,-3,5,-16,-3.5f,4.5f);
@@ -127,7 +127,7 @@ static partial class Bestiary
         c.Dot(hx+14,hy-2,1,1,"0f1424");
         c.Eye(hx+3,hy-2,eye);
         if(lure){
-            float lx=hx+14+3*p.Hit,ly=hy-13+p.Step*1.5f;
+            float lx=hx+14+3*p.Hit,ly=hy-13+p.Sway*1.5f;
             c.Tube(skin,hx,hy-6,1.5f,hx+7,hy-15,1,lx,ly,.8f);
             c.Ball(lx+1,ly+2,3.2f,3.2f,"a8542a e0903c ffc75c ffeb9c ffffe8");
         }else for(int i=0;i<4;i++)c.Spike(belly,hx-6+i*3,hy-4,-2.3f+i*.25f,9-i,3.6f);

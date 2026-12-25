@@ -4,14 +4,14 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using V=System.Numerics.Vector2;
 
-/// <summary>One moment of a creature. Idle frames run 0 to 7, windup 8 to 10, strike 11 and 12.</summary>
+/// <summary>One moment of a creature. Idle frames run 0 to 7, windup 8 to 10, strike 11 and 12, and 13 is on the way back from a strike.</summary>
 /// <param name="Stands">All feet stay on the ground. It only breathes.</param>
 readonly record struct Pose(int Frame,int Rank=0,bool Stands=false)
 {
     public static Pose At(float clock,float wind,float hit,int rank=0)=>new(
         hit>0?hit>.5f?11:12:wind>0?8+Math.Min(2,(int)(wind*3)):(int)(clock*8)&7,rank);
     public float Wind=>Frame is >=8 and <=10?(Frame-7)/3f:0;
-    public float Hit=>Frame==11?1:Frame==12?.6f:0;
+    public float Hit=>Frame==11?1:Frame==12?.6f:Frame==13?.3f:0;
     float Phase=>Frame<8?Frame*MathF.Tau/8:0;
     public float Step=>Stands?0:Sway;
     public float Lift=>Stands?0:MathF.Cos(Phase);

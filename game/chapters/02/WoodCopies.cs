@@ -61,7 +61,9 @@ static partial class Bestiary
     // Someone asleep on a bed of moss. The moss does the walking. The chest only breathes out.
     static void Sleeper(Clay c,Pose p)
     {
-        float open=p.Hit>.9f?1:p.Hit>0?.86f:p.Wind>0?.2f+.5f*p.Wind:.022f*(1+p.Lift),shake=p.Wind>.9f?1:0,creep=p.Step*1.5f,sink=p.Breath*.5f;
+        // The lid is heavy. It falls through a half open drawing (12) and presses the body down when it shuts (13).
+        bool falls=p.Frame==12,shuts=p.Frame==13,blows=p.Frame==11;
+        float open=blows?1:falls?.4f:shuts?0:p.Wind>0?.2f+.5f*p.Wind:.022f*(1+p.Lift),shake=p.Wind>.9f?1:0,creep=p.Step*1.5f,sink=shuts?1:p.Breath*.5f;
         c.Ball(0,-3,34,6,Leafy,0,Far);
         for(int i=0;i<9;i++)c.Ball(-30+i*7.5f+creep*(i%2*2-1),-1.5f-i%3,5,2.6f,Leafy,0,i%2==0?null:Far);
         // Legs. One is shorter than the other.
@@ -74,13 +76,13 @@ static partial class Bestiary
         c.Plate(Limb,1,-14,-9,-6,-7,-7,-4,-14,-4);
         // The lid turns on pegs along the back edge. It begins flat, and ends leaning away with its inner side in view.
         float back=-21+sink,swing=1.8f*open,edge=back+19*(.3f*MathF.Cos(swing)-.93f*MathF.Sin(swing)),spread=1.5f*open;
-        bool inner=edge<back-3,glows=p.Wind>.5f || p.Hit>0;
+        bool inner=edge<back-3,glows=p.Wind>.5f || blows || falls;
         c.Plate(Hollow,1,-12,back,12,back-1,12,-14,-12,-13);
         if(inner){
-            c.Plate(LidBoards,p.Hit>0?2:1,(u,v)=>(int)MathF.Floor((u+80)/6)%2==0?0:-1,
+            c.Plate(LidBoards,blows?2:1,(u,v)=>(int)MathF.Floor((u+80)/6)%2==0?0:-1,
                 -12+shake,back+1,-13-spread+shake,edge+2,13+spread-shake,edge+1,12-shake,back);
             // The light in the chest falls on the lower boards.
-            if(glows)for(int i=0;i<(p.Hit>0?5:3);i++)for(int j=-11+i;j<=11-i;j++)
+            if(glows)for(int i=0;i<(blows?5:3);i++)for(int j=-11+i;j<=11-i;j++)
                 if((j+60)%6!=0)c.Dot(j,back-i-1,1,1,i<2?"bb78a4":"8a4f74");
             c.Plate(Carved,3,-14-spread+shake,edge+1,-13-spread+shake,edge-2,-3,edge-3,7,edge-2.4f,13+spread-shake,edge-2.6f,14+spread-shake,edge+.6f);
             c.Tube(Carved,-12.5f+shake,back,1.1f,-13.3f-spread+shake,edge+1,1.1f);
@@ -90,7 +92,7 @@ static partial class Bestiary
         for(int d=-1;d<=1;d+=2)c.Ball(d*10,back+.6f,inner?2:1.5f,inner?1.7f:1.2f,Limb);
         if(glows)c.Ball(0,-16.5f+sink,9,2.6f,"54344a 8a4f74 bb78a4 dda5cf f8d8f0");
         Splinter(c,12+spread,inner?edge+3:edge-1,-.35f,6);
-        float mouth=p.Hit>0?-39+sink:inner?edge-1:-23.5f+sink;
+        float mouth=blows?-39+sink:inner?edge-1:-23.5f+sink;
         // The near arm lies on the moss.
         Pegged(c,3,false,11,-11,3,-5,-7+creep*.5f,-4);
         // The head is turned toward the visitor, with the eyes carved shut.
@@ -100,11 +102,13 @@ static partial class Bestiary
         (float,float)[] caps={(33,-3),(-21,-1.5f),(-16,-2)};
         foreach(var (u,v) in caps){c.Dot(u,v-2,1,3,"f0dcb8");c.Ball(u,v-3,3,2,Blood,0,null,.3f);}
         // Dust. It never goes back in.
-        int puffs=p.Hit>0?16:p.Wind>0?5:3;
+        int puffs=blows?16:p.Wind>0 || falls?5:3;
         for(int i=0;i<puffs;i++){
-            float up=p.Hit>0?3+(i*13+i*i*5)%21:3+(i*5+p.Frame)%8;
+            float up=blows?3+(i*13+i*i*5)%21:3+(i*5+p.Frame)%8;
             c.Dot(-12+(i*37+i*i*11)%25,mouth-up,i%3==0?3:2,i%3==0?3:2,i%2==0?"e8b8ec":"a86fc0");
         }
+        // What was still inside goes out at the rim.
+        if(shuts)foreach(var (u,v,r) in new[]{(-17,-19,3),(-20,-21,2),(16,-20,3),(19,-23,2)})c.Dot(u,v+sink,r,2,r==3?"a86fc0":"e8b8ec");
     }
 
     // A hollow stump that copies a voice. It beckons first.

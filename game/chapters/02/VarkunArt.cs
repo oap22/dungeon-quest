@@ -326,11 +326,21 @@ public partial class Room
         var back=new V(-side*MathF.Cos(tilt),-MathF.Sin(tilt));
         float pull=MathF.Max(40,V.Distance(head,foot)*.55f);
         V a=head,b=head+back*pull,c=foot+on*pull*.8f,d=foot;
+        // Where a side has closed, the foot stands higher than a biting head. Then he goes on up and turns over in a wide arch, because a straight way would break his neck.
+        float drop=Math.Clamp(V.Dot(foot-head,on)/40,0,1),arch=shut.Length>3?drop*drop*(3-2*drop)*shut[side<0?1:3]:0;
+        var off=head-foot;off-=on*V.Dot(off,on);
+        float across=MathF.Max(1,off.Length()),wide=MathF.Min(52,across*.5f);
+        off/=across;
+        V top=foot+on*50+off*wide;
+        float lead=V.Distance(head,top)*.42f;
+        static V Curve(V a,V b,V c,V d,float t){float s=1-t;return a*s*s*s+b*3*s*s*t+c*3*s*t*t+d*t*t*t;}
         var rough=new List<V>();
         int steps=(int)(V.Distance(head,foot)/2.2f)+12;
         for(int i=0;i<steps;i++){
-            float t=i/(float)steps,s=1-t;
-            rough.Add(a*s*s*s+b*3*s*s*t+c*3*s*t*t+d*t*t*t);
+            float t=i/(float)steps;
+            var p=Curve(a,b,c,d,t);
+            if(arch>0)p=V.Lerp(p,t<.5f?Curve(head,head+back*lead,top+off*lead,top,t*2):Curve(top,top-off*wide*.55f,foot+on*27,foot,t*2-1),arch);
+            rough.Add(p);
         }
         rough.AddRange(HeartRing.Line(turn,to,shut));
         // Points at even steps. Two halves with other steps would show a joint.

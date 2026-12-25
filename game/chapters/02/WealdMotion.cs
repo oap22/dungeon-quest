@@ -12,7 +12,9 @@ static partial class Bestiary
     /// <summary>Pixels of ground for one full cycle of the legs. The feet of the drawing move just as far.</summary>
     internal static readonly Dictionary<string,float> Strides=new(){
         ["Briarwolf"]=34,["Miner"]=22,["Stonebound"]=26,["Briar Knight"]=32,
-        ["Archer"]=20,["Archer Up"]=20,["Archer High"]=20,["Archer Low"]=20,["Archer Down"]=20};
+        ["Rootling"]=20,["Archer"]=20,["Archer Up"]=20,["Archer High"]=20,["Archer Low"]=20,["Archer Down"]=20};
+    /// <summary>Walkers of the secret sites. Their legs keep their own time, and stop when they stop.</summary>
+    internal static bool Roams(string name)=>name is "Rat" or "Spider" or "Cave Beetle" or "Snake" or "Thornling" or "Bloom" or "Scorpion" || name.StartsWith("Warden ");
     internal static readonly Image[] Swallowed=new Image[4];
     /// <summary>What goes around a dead star: three stones and the lamp of a miner.</summary>
     internal static Image Falling(int i)
@@ -51,18 +53,29 @@ public partial class Room
         if(name=="Rootling"){
             // An arm comes first, then the head, then the rest.
             float age=Climbed(foe);
-            if(age>=.25f)return;
-            pose=new(10,pose.Rank);
-            sunk=age<.08f?30:age<.16f?18:7;
-            return;
+            if(age<.25f){
+                pose=new(10,pose.Rank);
+                sunk=age<.08f?30:age<.16f?18:7;
+                return;
+            }
+            // The sword comes halfway down once both boots are out.
+            if(age<.36f){pose=new(8,pose.Rank);return;}
         }
+        if(name=="Sporecap" && WildOf(foe)!=null && foe.Attack is >0 and <=Wilds.Spent){
+            // The lid falls shut.
+            float spent=Wilds.Spent-foe.Attack;
+            if(spent<.17f)pose=new(spent<.09f?12:13,pose.Rank);
+        }
+        // The pick comes out of the floor first, and then it goes back to the shoulder.
+        if(name=="Miner" && pose.Hit<=0 && FiendOf(foe) is {Open:true} worker && worker.Blow.After*.6f-foe.Attack<.1f)pose=new(13,pose.Rank);
         if(name is "Slime" or "Small Slime" or "Beetle")pose=pose with{Rank=Bestiary.Apart};
         // The nerve strains for as long as the eye burns.
         if(name=="Bat" && pose.Frame==11)pose=pose with{Rank=1+(int)(clock*9)%8};
         // A pick or a fist in the floor holds still, and so do the boots behind it.
         if(name=="Miner" && pose.Hit>0 || name=="Stonebound" && pose.Frame==12)pose=pose with{Stands=true};
         bool walks=Bestiary.Strides.TryGetValue(name,out float stride);
-        if(!walks && name!="Beetle")return;
+        bool roams=Bestiary.Roams(name);
+        if(!walks && !roams && name!="Beetle")return;
         if(!treads.TryGetValue(foe,out var tread))
             // Nobody saw it before. A creature in the middle of a blow stands, and any other one walks.
             treads.Add(foe,tread=new(){At=foe.Enemy,Walked=foe.Enemy.X*side+foe.Enemy.Y,Clock=clock,Moved=foe.Attack>0?clock-1:clock,Turn=clock*2.6f});
@@ -78,9 +91,10 @@ public partial class Room
             tread.Turn+=Math.Clamp(gone,0,.1f)*2.6f/Pulled(foe);
             (tread.At,tread.Clock)=(foe.Enemy,clock);
         }
-        if(!walks || pose.Frame>7 || pose.Rank>=10)return;
-        if(clock-tread.Moved>.1f)pose=pose with{Stands=true};
-        else pose=pose with{Frame=(int)MathF.Floor(tread.Walked/stride*8)&7};
+        if(!walks && !roams || pose.Frame>7 || pose.Rank>=10)return;
+        // The copy does not even breathe.
+        if(clock-tread.Moved>.1f)pose=pose with{Stands=true,Frame=name=="Rootling"?0:pose.Frame};
+        else if(walks)pose=pose with{Frame=(int)MathF.Floor(tread.Walked/stride*8)&7};
     }
     /// <summary>How far out the stones fly around a dead star. 1 is their place at rest.</summary>
     float Pulled(Foe foe)
@@ -104,6 +118,14 @@ public partial class Room
             }
         }
         if(name=="Rootling")Burst(foe,x,y,front);
+        if(name=="Miner" && front && pose.Frame==13 && FiendOf(foe) is {} lifter){
+            // Crumbs of stone drop from the point.
+            float age=lifter.Blow.After*.6f-foe.Attack;
+            for(int i=0;i<3;i++){
+                int a=x+side*(29+i*3-2),b=Math.Min(y,y-7+i%2*3+(int)(420*age*age+30*age));
+                Box(a,b+1,2,1,"231c2b");Box(a,b,2,1,i==1?"8a7a92":"5a4c66");
+            }
+        }
         if(name=="Miner" && front && pose.Hit>0 && FiendOf(foe) is {} miner)
             Chipped(x+side*26,y+1,side,miner.Blow.Strike+miner.Blow.After-foe.Attack,"8a7a92","5a4c66");
     }

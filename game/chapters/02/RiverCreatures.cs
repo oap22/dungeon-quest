@@ -60,7 +60,7 @@ static partial class Bestiary
     }
 
     // The lower point of the pick stands in the floor. Then he levers it out.
-    static (float,float,float) Digs(Pose p)=>p.Hit>.9f?(14,-16,.25f):(17,-19,.5f);
+    static (float,float,float) Digs(Pose p)=>p.Hit>.9f?(14,-16,.25f):p.Hit>.5f?(17,-19,.5f):(13,-19,-.1f);
 
     static void Wolf(Clay c,Pose p,string fur,string briar,string eye)
     {
@@ -107,7 +107,7 @@ static partial class Bestiary
         const string fur="2c2230 51404a 7c6463 ab8d7a dac3a0",pink="6b3a44 a35f5f d08d7d f0bda0 ffe6cc";
         float push=-5*p.Wind+8*p.Hit,rise=4*p.Hit,step=p.Step*3,bob=p.Breath-rise,rear=7*p.Wind-9*bow;
         float hx=15+push+3*bow,hy=-14+bob-rear;
-        c.Tube(pink,(u,v)=>(int)(u*22)%2==0?-1:0,-15,-8+bob,2.6f,-25,-3-rise,2,-32,-5-p.Step*2,1.5f,-40,-13-p.Step*3-4*p.Wind,.9f);
+        c.Tube(pink,(u,v)=>(int)(u*22)%2==0?-1:0,-15,-8+bob,2.6f,-25,-3-rise,2,-32,-5-p.Sway*2,1.5f,-40,-13-p.Sway*3-4*p.Wind,.9f);
         void Paw(float x,float y,float foot,float up,bool hind,bool far)
         {
             Func<float,float,int> mark=far?Far:Fell;
@@ -145,7 +145,7 @@ static partial class Bestiary
         }
         void Arm(int d)
         {
-            float reach=spit?-4:10,sx=lean+d*8,sy=y-3,hx=sx+d*(9+3*p.Wind)+reach*p.Hit,hy=sy+7-(spit?-3:19)*p.Wind-(spit?-2:7)*p.Hit+p.Step*d;
+            float reach=spit?-4:10,sx=lean+d*8,sy=y-3,hx=sx+d*(9+3*p.Wind)+reach*p.Hit,hy=sy+7-(spit?-3:19)*p.Wind-(spit?-2:7)*p.Hit+p.Sway*d;
             c.Tube(Bark,Grain,sx,sy,2.8f,(sx+hx)/2+d*3,(sy+hy)/2+2,2.4f,hx,hy,2);
             float way=spit?1.57f:p.Hit>0?.3f:p.Wind>0?-1.57f:1.4f;
             for(int j=-1;j<=1;j++)c.Spike(Bark,hx,hy,way+j*.55f*d,8,2.6f);
@@ -177,7 +177,7 @@ static partial class Bestiary
             c.Tube(Bark,null,lean-6,y-7,2,lean+2,y-5,2.4f,lean+10,y-8,1.6f);
             for(int i=0;i<7;i++){
                 float a=-2.75f+i*.4f;
-                c.Leaf(lean+(i-3)*2.2f,y-9,a+p.Step*.05f,10+i%2*4,i%3==1?"3c3324 5f5429 8a8036 bdb04b e9dd82":Leafy);
+                c.Leaf(lean+(i-3)*2.2f,y-9,a+p.Sway*.05f,10+i%2*4,i%3==1?"3c3324 5f5429 8a8036 bdb04b e9dd82":Leafy);
             }
             c.Ball(lean,y-12,3,2.6f,Blood);
         }
