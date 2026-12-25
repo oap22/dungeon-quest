@@ -30,6 +30,12 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     const float MostWounds=6;
     /// <summary>What a full opening costs him when he judges an attack, in blows that hit. Without it he only counts blows, and he gives his life away for them.</summary>
     const float OpeningCost=.15f;
+    /// <summary>How often the room turns after one attack instead of two, in his second part. 0 is off: then the turn is nearly always the third attack,
+    /// and a player can count to it. QUEST_EARLY=33 turns early in 33 of 100. It waits for a playtest.</summary>
+    internal static float EarlyTurn=int.TryParse(Environment.GetEnvironmentVariable("QUEST_EARLY"),out int early)?Math.Clamp(early,0,100)/100f:0;
+    /// <summary>How many times he turned the room after one attack, and after two.</summary>
+    internal int TurnedSoon {get;private set;}
+    internal int TurnedLate {get;private set;}
 
     internal enum Turn { Stranger, Wake, Rest, Go, Pay, Seek, Strike, Tip, Turning, Cling, Meadow, Ages, Forget, Child, Quiet }
     internal Turn Now {get;private set;}
@@ -141,6 +147,14 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
     readonly BlowBook blows=new();
     readonly HashSet<string> returned=new();
     uint dice=2463534242;
+    /// <summary>A roll that also depends on where the traveller stands. The other rolls are the same in every fight after the same number of deaths, and somebody could learn those.</summary>
+    float Unseen()
+    {
+        foreach(float where in new[]{Eye.X,Eye.Y})dice=(dice^(uint)BitConverter.SingleToInt32Bits(where))*16777619;
+        if(dice==0)dice=1;
+        Roll();
+        return Roll();
+    }
     float Roll(){dice^=dice<<13;dice^=dice>>17;dice^=dice<<5;return dice/(float)uint.MaxValue;}
 
     // ---- The mind
@@ -372,8 +386,11 @@ internal sealed class MemoryTrial(Visit visit):Trial(visit),IBossFight
         // The last thing that he can pay with.
         if(Part==3 && !paidLast && Mine(0)){paidLast=true;turn=null;last=0;row=1;Battle.Used(turns[0]);Pay(0);return;}
         if(!mine.Any(Mine))return;
-        turn=Mind.Choose(HeadTurn,mine.Any(Fresh)?Fresh:Mine);
+        // Chance and not the net: it would rather wait, because the turn opens him and hardly ever hits.
+        bool soon=EarlyTurn>0 && Part==2 && last>=0 && !Gives(last) && row==1 && Mine(3) && Unseen()<EarlyTurn;
+        turn=Mind.Choose(HeadTurn,soon?pick=>pick==3:mine.Any(Fresh)?Fresh:Mine);
         int now=turn.Pick;
+        if(Part==2 && now==3 && last>=0 && !Gives(last)){if(row==1)TurnedSoon++;else TurnedLate++;}
         Battle.Used(turns[now]);
         row=last>=0 && Gives(last)==Gives(now)?row+1:1;
         last=now;

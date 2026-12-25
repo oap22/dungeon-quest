@@ -153,6 +153,37 @@ static class AurenChecks
         Require(two.Covers(new(260,160)) && !two.Covers(new(220,160)),"the second stroke spares the ground of the first");
         Console.WriteLine($"PASS Auren took {swings} lights back, each after a miss, with full warnings; {hits} hit a careful traveller, and {opened} times he was open after it");
     }
+    /// <summary>With the switch on, the turn of the room comes after one attack or after two, so nobody can count to it. Without it he nearly always waits for two.</summary>
+    static void Soon()
+    {
+        float before=MemoryTrial.EarlyTurn;
+        try{
+            foreach(float chance in new[]{0,.33f}){
+                MemoryTrial.EarlyTurn=chance;
+                int soon=0,late=0;
+                for(int round=0;round<12;round++){
+                    var v=Door("sword",round%2==1);
+                    // Each fight gets other dice.
+                    v.Progress.Deaths=round;
+                    var t=(MemoryTrial)v.Challenge;
+                    // This brain never picks the turn by itself.
+                    t.Skip(2);t.Mind.Brain=new Bent(1);
+                    for(int i=0;i<60*200 && t.Alive;i++){
+                        var pad=Footwork.Careful(v,t);
+                        v.Step(1f/60,pad.Move,v.Line!="",guard:pad.Guard,aim:pad.Aim);v.Hero.ChangeHealth(9);
+                    }
+                    soon+=t.TurnedSoon;late+=t.TurnedLate;
+                }
+                Require(soon+late>=80,$"he turned the room only {soon+late} times");
+                float share=soon/(float)(soon+late);
+                Require(chance==0?share<.2f:share is >.15f and <.55f,$"chance {chance}: {soon} of {soon+late} turns came after one attack");
+                Console.WriteLine($"PASS Auren turns the room early in {soon} of {soon+late} turns, with the chance at {chance*100:F0} %");
+            }
+            // The early turn has to be as fair as the late one.
+            Whole();
+            Fair.Run();
+        }finally{MemoryTrial.EarlyTurn=before;}
+    }
     internal static void Run()
     {
         Back();
@@ -160,5 +191,6 @@ static class AurenChecks
         Falls();
         Meadow();
         Fair.Run();
+        Soon();
     }
 }

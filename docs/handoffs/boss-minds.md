@@ -129,6 +129,8 @@ When the last hand of light of an attack misses, he lets it go, or he pays with 
 
 In his second part, after two attacks without an opening the third is always a turn of the room. That is a rule. The net may turn it earlier, but it does so in only about 1 % of its free choices, because the turn gives an opening and hardly ever hits. So a count of free choices makes the turn look rare. It is more than a quarter of his attacks there.
 
+Because of this the turn is nearly always his third attack, and a player can count to it. `QUEST_EARLY=33 ./Practice.command` turns the room after one attack instead of two in about a third of the cases. Chance decides it, not the net, so the net's share of free choices stays under the 3 % of the suite. He wins as often with it as without it. It is off until it has been played.
+
 A great blow or a turn of the room costs a picture. When both pictures of a move have burned, he looks at an empty frame and does nothing. He pays for one last blow with the picture of his mother.
 
 ## The practice players have the hearts of the game
