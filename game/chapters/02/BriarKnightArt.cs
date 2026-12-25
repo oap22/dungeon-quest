@@ -27,26 +27,30 @@ static partial class Bestiary
     static void BriarKnight(Clay c,Pose p)
     {
         int grown=p.Rank%10,mode=p.Rank/10*10;
-        float s=p.Step,w=p.Wind,h=p.Hit;
+        // One foot at a time carries him. What hangs on him comes one frame later.
+        bool walks=mode==Walks && p.Frame<8 && !p.Stands;
+        float s=walks?p.Trail*1.4f:p.Stands?p.Sway*.5f:p.Step,w=p.Wind,h=p.Hit,stride=mode==Walks?p.Reach*8:0;
         bool kneels=mode==Emptied,held=mode==Trapped,roots=mode==Grows;
-        float dip=(kneels?17:held?7:roots?3:0)+2*w+4*h+p.Breath*.4f,lean=kneels?5:held?9:-5*w+9*h-(roots?2:0);
+        float dip=(kneels?17:held?7:roots?3:0)+2*w+4*h+p.Breath*.4f+Math.Abs(stride)*.28f,lean=kneels?5:held?9:-5*w+9*h-(roots?2:0);
         float hip=-28+dip*.7f,sx=lean,sy=-52+dip;
         // Briars drag behind him. When he heals, they hold on to the floor and pull.
         float pull=roots?1:0;
         for(int i=0;i<(roots?6:4);i++){
             int d=i%2==0?1:-1;
             float far=d*(30+i*6+pull*18),y=-2+(i%3)*3;
-            Vine(c,p,s,d*4,-9,3.4f,d*(13+i*2),-3-pull*(8+i%3*5)-s*(i%2),3,far*.62f,y+2-pull*3*(i%2),2.3f,far,y-3+s*.6f,.9f);
+            // On the walk each one is held by the floor, goes tight, and snaps forward in its turn.
+            float turn=(p.Frame/8f+i*.25f)%1,held_=walks?turn<.75f?turn/.75f:4-turn*4:0,drag=-13*held_;
+            Vine(c,p,s,d*4,-9,3.4f,d*(13+i*2)+drag*.3f,-3-pull*(8+i%3*5)-s*(i%2)+held_,3,far*.62f+drag*.7f,y+2-pull*3*(i%2)-held_*2,2.3f,far+drag,y-3+s*.6f+held_*2,.9f);
         }
         // An old green cape, torn by thorns.
         for(int i=-3;i<=1;i++){
-            float hem=sx-10+i*5.6f-8*h+3*w+s*(1+.3f*i),low=-5-(i*i%3)*4+(kneels?3:0);
+            float hem=sx-10+i*5.6f-8*h+3*w+s*(1+.3f*i)-(walks?3:0),low=-5-(i*i%3)*4+(kneels?3:0);
             c.Tube(i%2==0?Worn:"0c1618 162c2a 264a3e 3e6c54 68947c",(u,v)=>(int)MathF.Floor(v*3+u*2+30)%3==0?-1:0,sx-6+i*2.6f,sy,4,sx-10+i*4.4f-3*h,(sy+low)*.5f,5,hem,low-2,4);
             c.Spike(Worn,hem-1,low-1,1.7f-i*.1f,6+i*i%4,4.4f,1);
         }
         // The wooden leg is a trunk that grips the floor with toes of root.
         {
-            float foot=11+9*h+3*w+(kneels?3:0),knee=lean*.4f+(kneels?17:12),up=Math.Max(0,-p.Lift)*1.6f*(roots||held?0:1);
+            float foot=11+9*h+3*w+(kneels?3:0)-stride,up=mode==Walks?p.Foot(-1)*3.6f:0,knee=lean*.4f+(kneels?17:12)-stride*.45f+up*.5f;
             c.Tube(HeartwoodFar,Furrow,lean*.5f+5,hip,7.2f,knee,-15+dip*.2f,5.6f,foot,-5-up,5.4f);
             for(int i=0;i<5;i++)c.Tube(HeartwoodFar,Furrow,foot-1,-5-up,3.4f,foot-8+i*5,-2-up+i%2,2.2f,foot-13+i*7.4f,.5f-up*.5f+i%2*1.5f,.8f);
             c.Ball(knee+1,-15+dip*.2f,4,3.4f,Heartwood,.4f,(u,v)=>(u*u+v*v*1.4f)is >.2f and <.42f?-2:0);
@@ -81,7 +85,8 @@ static partial class Bestiary
         }
         // Near leg: plate, with moss in the joints.
         {
-            float foot=kneels?-14:-9-8*h-4*w,knee=kneels?-3:(lean*.5f-5+foot)*.5f+2,rise=kneels?-5:-15,up=Math.Max(0,p.Lift)*1.6f*(roots||held?0:1);
+            float foot=kneels?-14:-9-8*h-4*w,knee=kneels?-3:(lean*.5f-5+foot)*.5f+2,rise=kneels?-5:-15,up=mode==Walks?p.Foot(1)*3.8f:0;
+            foot+=stride;knee+=stride*.5f+up*.6f;
             c.Tube(OldSteel,lean*.5f-4,hip,5.6f,knee,rise-up*.5f,4.6f);
             c.Tube(OldSteel,(u,v)=>Math.Abs(v)<.14f?1:0,knee,rise-up*.5f,4.4f,foot,-5-up,3.8f);
             c.Ball(knee+1,rise-up*.5f,4.4f,4.2f,OldSteel);c.Spike(Tarnish,knee+3,rise-up*.5f,-.3f,5,3,3);
@@ -140,7 +145,7 @@ static partial class Bestiary
         else if(h>=1)(gx,gy,angle)=(sx+22,sy+19,.12f);
         else if(h>0)(gx,gy,angle)=(sx+20,sy+25,.7f);
         else if(w>0)(gx,gy,angle)=(sx-12-10*w,sy+16-24*w,-1.5f-1.3f*w);
-        else(gx,gy,angle)=(sx-15,sy+23+s*.7f,2.0f);
+        else(gx,gy,angle)=(sx-15-(walks?s:0),sy+23+s*.7f,2.0f+(walks?s*.05f:0));
         float ox=sx-11,oy=sy+3,mx=(ox+gx)/2-(w>0?7:kneels||held?0:5),my=(oy+gy)/2+(w>0?1:6);
         if(w>0)Blade();
         c.Tube(OldSteel,ox,oy,4.6f,mx,my,4,gx,gy,3.2f);c.Ball(mx,my,4.1f,3.8f,OldSteel);c.Spike(Tarnish,mx-1,my+1,2.6f,4.5f,2.8f,3);
@@ -226,13 +231,19 @@ public partial class Room
     /// <summary>The path of his blade. It shows where the sword is, not what it hurts.</summary>
     void Slash(V at,int side,float age)
     {
-        if(age>.6f)return;
-        for(int k=0;k<44;k++){
-            float a=-1.5f+k*.05f*Math.Min(1,age*4+.3f),fade=1-age/.6f;
-            for(int r=0;r<5;r++){
-                float far=46+r*1.5f;
-                frame.Tint((int)(at.X-cx+side*far*MathF.Cos(a)),(int)(at.Y-cy-27+far*.72f*MathF.Sin(a)),Canvas.Ink(r>3?"ffffff":"c8dcd8"),fade*k/44f*.75f);
-            }
+        // Three drawings: the whole swing, its last half, and what is left at the tip.
+        int step=(int)(age*10);
+        if(step>2)return;
+        float from=step switch{0=>.04f,1=>.4f,_=>.7f},thick=step switch{0=>17,1=>12,_=>6};
+        int ox=(int)at.X-cx+side*4,oy=(int)at.Y-cy-34;
+        const float raised=-2.65f,level=.14f;
+        for(int j=-84;j<=14;j++)for(int i=-84;i<=74;i++){
+            float part=(MathF.Atan2(j,i)-raised)/(level-raised);
+            if(part<from || part>1)continue;
+            // The tip of the sword runs along the outer edge.
+            float outer=81-10*part-step,deep=outer-MathF.Sqrt(i*i+j*j),wide=thick*MathF.Pow((part-from)/(1-from),.7f);
+            if(deep<0 || deep>wide)continue;
+            frame.SetPixel(ox+side*i,oy+j,Canvas.Ink(deep<wide*.28f && step<2?"ffffff":deep<wide*.62f?"c8dcd8":"7f98a4"));
         }
     }
     float briarFell=-1;

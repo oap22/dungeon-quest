@@ -72,7 +72,9 @@ public partial class Room
             }
             // The body bends a little, so the warm star is drawn where the line is.
             for(int i=0;i<lights.Count;i++)if(lights[i].State==Swallowed.Warm)lights[i]=lights[i] with {At=line.MinBy(p=>V.DistanceSquared(p,lights[i].At))};
-            if(line.Count>2)StarBody(line,.16f+.2f*t.Returned/3f,0,lights,110);
+            shaded.Clear();
+            if(line.Count>2)StarBody(line,.16f+.2f*t.Returned/3f,0,lights,110,shade:true);
+            HeadShade(line[0],way.X<0?-1:1,MathF.Atan2(way.Y,MathF.Abs(way.X)),Bestiary.Shut);
             StarHead(line[0],way.X<0?-1:1,MathF.Atan2(way.Y,MathF.Abs(way.X)),Bestiary.Shut);
         }
         foreach(var fall in t.Falls)TailBody(fall);
@@ -80,16 +82,24 @@ public partial class Room
     /// <summary>The spot that his tail falls on.</summary>
     void TailMark(HeartTrial.Fall fall)
     {
+        // His shadow grows on the ground as the tip comes down, and shrinks when it goes up again.
+        float high=TailHeight(fall);
+        if(high<150){int wide=5+(int)((150-high)/150*4)*4;frame.Contact((int)fall.At.X+3,(int)fall.At.Y+2,wide,wide/3+1,.44f);}
         if(!fall.Down)TailFrost(fall.At,fall.Progress);
         else{
             float age=-fall.Time/HeartTrial.FallenSeconds;
             for(int i=0;i<26;i++){float a=i*2.4f,far=(8+34*age)*(.6f+.4f*Speck(i,4));Box((int)(fall.At.X+MathF.Cos(a)*far),(int)(fall.At.Y+MathF.Sin(a)*far*.62f-10*MathF.Sin(age*MathF.PI)),age<.5f?2:1,1,i%3==0?"ffffff":"a8d8f0");}
         }
     }
+    static float TailHeight(HeartTrial.Fall fall)
+    {
+        float age=-fall.Time/HeartTrial.FallenSeconds;
+        return fall.Time>.16f?999:fall.Time>0?fall.Time/.16f*190:age>.6f?(age-.6f)/.4f*230:0;
+    }
     void TailBody(HeartTrial.Fall fall)
     {
         if(fall.Time>.16f)return;
-        float age=-fall.Time/HeartTrial.FallenSeconds,high=fall.Time>0?fall.Time/.16f*190:age>.6f?(age-.6f)/.4f*230:0;
+        float high=TailHeight(fall);
         var tip=fall.At-new V(0,high);
         var line=new List<V>();
         for(int i=0;i<110;i++){float s=i*3;line.Add(new(tip.X+s*.34f+10*MathF.Sin(s*.02f),tip.Y-s));}
@@ -118,7 +128,10 @@ public partial class Room
             tilt=.17f+.34f*strike;
             mode=strike>.3f?Bestiary.Biting:Bestiary.Watching;
         }
-        StarRing(head,-1,tilt,mode,1,0,closed,lights);
+        // The neck keeps clear of the star that runs to the closing side.
+        float leaves=.26f;
+        foreach(var one in t.Lights)if(!one.Gone)leaves=MathF.Min(leaves,one.Turn-.02f);
+        StarRing(head,-1,tilt,mode,1,0,closed,lights,MathF.Max(.2f,leaves));
     }
     void Breath(HeartTrial t)
     {
@@ -135,7 +148,7 @@ public partial class Room
             lights.Add(new(HeartRing.At(t.Corner<0?turn:1-turn,closed),one.Gone?Swallowed.Gone:Swallowed.Cold));
         }
         int mode=cold>0?Bestiary.Freezing:t.Sparks || t.Gaping?Bestiary.Drinking:Bestiary.Shut;
-        StarRing(neck,t.Corner,HeartTrial.Tilt,mode,1,.55f+.12f*t.Returned/3f,closed,lights);
+        StarRing(neck,t.Corner,HeartTrial.Tilt,mode,1,.55f+.12f*t.Returned/3f,closed,lights,.26f);
         if(t.Sparks)DrinkSparks(mouth,t.Pulling?1:.45f);
         if(cold>1)ColdBreath(mouth,t.Aim,cold);
         foreach(var one in t.Lights)if(one.Warm)StarCore(new(one.At,Swallowed.Warm,one.Body.Flash*4));
@@ -146,7 +159,7 @@ public partial class Room
         Array.Clear(closed);
         var lights=new List<StarLight>();
         for(int i=0;i<6;i++)lights.Add(new(HeartRing.At(.3f+i*.12f,closed),Swallowed.Gone));
-        StarRing(new V(392,158),-1,.17f,Bestiary.Slack,.5f,.12f,closed,lights);
+        StarRing(new V(392,158),-1,.17f,Bestiary.Slack,.5f,.12f,closed,lights,.29f);
     }
     /// <summary>The exact edge of an oval of ground that is about to hurt.</summary>
     void StarMark(V at,float wide,float deep,float progress)

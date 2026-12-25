@@ -10,11 +10,14 @@ static partial class Bestiary
     const string Horn="4b1c3d 7a2a50 aa4470 d6759a f7b7c9";
 
     /// <summary>Colours and size of an upright fighter.</summary>
-    readonly record struct Suit(string Cloth,string Plate,float Bulk=1,float Rise=0,Func<float,float,int> Weave=null);
+    /// <param name="Strikes">Where the near hand goes in a strike, and the angle of the weapon. Without it, the blow crosses the body.</param>
+    /// <param name="Wide">How far a foot moves to each side of its place.</param>
+    readonly record struct Suit(string Cloth,string Plate,float Bulk=1,float Rise=0,Func<float,float,int> Weave=null,
+        Func<Pose,(float X,float Y,float Angle)> Strikes=null,float Wide=3);
     // The near hand carries the weapon from a high guard, back, then across the body.
     static void Guard(Clay c,Pose p,Suit s,Action<float,float> head,Action<float,float> far,Action<float,float,float> near)
     {
-        float b=s.Bulk,lean=-3*p.Wind+6*p.Hit,sink=3*p.Wind+2*p.Hit+p.Breath,step=p.Step*3;
+        float b=s.Bulk,lean=-3*p.Wind+6*p.Hit,sink=3*p.Wind+2*p.Hit+p.Breath,step=(s.Wide>3?p.Reach:p.Step)*s.Wide;
         float hip=-15-s.Rise*.55f+sink*.6f,chest=-25-s.Rise+sink,neck=-36-s.Rise-(b-1)*7+sink;
         void Leg(float x,float foot,float raise,bool back)
         {
@@ -37,7 +40,8 @@ static partial class Bestiary
         far?.Invoke(fx,fy);
         head(lean+1.5f,neck);
         float sx=lean-6.5f*b,sy=chest-3,hx,hy,angle;
-        if(p.Hit>0){hx=lean+11*b+2*p.Hit;hy=chest+(p.Hit>.9f?0:5);angle=p.Hit>.9f?-.15f:.6f;}
+        if(p.Hit>0 && s.Strikes!=null)(hx,hy,angle)=s.Strikes(p);
+        else if(p.Hit>0){hx=lean+11*b+2*p.Hit;hy=chest+(p.Hit>.9f?0:5);angle=p.Hit>.9f?-.15f:.6f;}
         else{
             hx=sx-3*b-2*p.Wind;hy=chest+8-17*p.Wind;
             angle=-1.35f-1.3f*p.Wind+p.Breath*.06f;

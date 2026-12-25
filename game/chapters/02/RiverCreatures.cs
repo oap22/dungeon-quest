@@ -35,7 +35,9 @@ static partial class Bestiary
         // Five drawings cover every direction once they are mirrored.
         foreach(var (name,aim) in new[]{("",0f),(" Up",-1.57f),(" High",-.79f),(" Low",.79f),(" Down",1.57f)})
             Add("Archer"+name,88,88,12,(c,p)=>Hunter(c,p,aim));
-        Add("Miner",92,84,13,(c,p)=>Guard(c,p,new("2d2536 4a3b4b 6f5a60 9c8178 cbb196",Rust,1.08f),(x,y)=>{
+        Add("Miner",92,84,13,(c,p)=>Guard(c,p,new("2d2536 4a3b4b 6f5a60 9c8178 cbb196",Rust,1.08f,Strikes:Digs,Wide:5.4f),(x,y)=>{
+            // He bends over the blow.
+            x+=3*p.Hit;y+=5*p.Hit;
             // The face is worn smooth. Two faint dents are left where the eyes were.
             c.Ball(x+.5f,y+2,6.8f,7.6f,"6a4238 9a6a54 c99878 e8c4a2 fbe6cc");
             c.Dot(x,y+3,2,1,"b58467");c.Dot(x+5,y+3,2,1,"b58467");c.Dot(x+2,y+7,3,1,"b58467");
@@ -56,6 +58,9 @@ static partial class Bestiary
         }));
         Add("Stonebound",100,92,19,Golem);
     }
+
+    // The lower point of the pick stands in the floor. Then he levers it out.
+    static (float,float,float) Digs(Pose p)=>p.Hit>.9f?(14,-16,.25f):(17,-19,.5f);
 
     static void Wolf(Clay c,Pose p,string fur,string briar,string eye)
     {
@@ -249,15 +254,19 @@ static partial class Bestiary
     static void Golem(Clay c,Pose p)
     {
         Func<float,float,int> crack=(u,v)=>(int)MathF.Floor(u*3+v*1.5f+MathF.Sin(v*6)*.5f+20)%3==0?-1:0;
-        float lean=-3*p.Wind+7*p.Hit,sink=3*p.Wind+2*p.Hit+p.Breath,y=-26+sink;
+        // His weight comes down with each foot, and all of it with the fist.
+        bool lands=p.Frame==12;
+        float lean=-3*p.Wind+(lands?12:10*p.Hit),sink=3*p.Wind+(lands?8:4*p.Hit)+p.Breath+2*Math.Abs(p.Reach),y=-26+sink;
         for(int d=1;d>=-1;d-=2){
-            float foot=d*8+p.Step*2*d+(d>0?5:-3)*p.Hit;
-            c.Tube(Stone,d>0?Far:crack,d*6,y+11,6,foot,-6,6.5f);
-            c.Ball(foot+1,-4,7.5f,4.5f,Stone,0,d>0?Far:null);
+            float foot=d*8+p.Reach*6*d+(p.Hit>0?d>0?5:-5:0),up=p.Foot(d)*3.4f;
+            c.Tube(Stone,d>0?Far:crack,d*6,y+11,6,foot,-6-up,6.5f);
+            c.Ball(foot+1,-4-up,7.5f,4.5f,Stone,0,d>0?Far:null);
         }
         void Arm(int d)
         {
-            float sx=lean+d*14,sy=y-7,hx=sx+d*5+p.Hit*(d>0?8:24),hy=sy+18-26*p.Wind-4*p.Hit;
+            float sx=lean+d*14,sy=y-7,hx=sx+d*5-p.Reach*d*3,hy=sy+18-26*p.Wind;
+            // The leading fist goes down to the floor. The other one swings back.
+            if(p.Hit>0)(hx,hy)=d>0?(35,lands?-7:-11):(sx-7,sy+12-(lands?0:5));
             c.Tube(Stone,d>0?Far:crack,sx,sy,6,(sx+hx)/2+d*3,(sy+hy)/2,5,hx,hy,6);
             c.Ball(hx,hy+1,7.5f,7,Stone,.4f,d>0?Far:crack);
             c.Line(hx-3,hy-1,hx+2,hy+2,"ff9a45");
@@ -283,6 +292,8 @@ public partial class Room
         bool ranged=species is "Archer" or "Spitter";
         float ready=foe.Attack>1.65f?(2.4f-foe.Attack)/.75f+.01f:0;
         float hit=foe.Attack is >1.15f and <=1.65f?ranged?(foe.Attack-1.15f)*2:1:0;
+        // The fist stays on the floor for a moment after the charge.
+        if(species=="Stonebound" && foe.Attack is >.75f and <=1.15f)hit=.5f;
         int side=foe.Enemy.X<=visit.Feet.X?1:-1;
         const int lift=0;
         int me=Array.IndexOf(visit.Hero.Fight.Foes,foe);
@@ -295,6 +306,7 @@ public partial class Room
             side=Math.Abs(slope)>1.18f || aim.X>=0?1:-1;
         }
         Beast(body,foe,Pose.At(t.Clock+foe.Enemy.X*.01f,ready,hit,Math.Clamp(t.Rank-2,0,2)),side,lift);
+        if(species=="Stonebound" && hit is >0 and <1)Chipped((int)foe.Enemy.X-cx+side*35,(int)foe.Enemy.Y-cy+1,side,1.15f-foe.Attack,"918584","453d4f");
         if(t.Staggered(me)){
             // Dazed by the lantern: three sparks circle the head.
             int head=(int)foe.Enemy.Y-Model(body,new(0),side).Crown-lift-4;
