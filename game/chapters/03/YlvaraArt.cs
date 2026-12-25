@@ -33,11 +33,14 @@ public partial class Room
         var (run,size,way)=TraceBody(line,left=>ribs?Figure(total-left):thin+(thick-thin)*MathF.Min(1,left/150));
         int water=ribs?(int)points[0].Y+1:-999;
         Color[] ink={Canvas.Ink("0f3868"),Canvas.Ink("1c5798"),Canvas.Ink("327fc4"),Canvas.Ink("5aabe4"),Canvas.Ink("96d6f8"),Canvas.Ink("d8f6ff")};
-        Color rim=Canvas.Ink("f0fdff"),soft=Canvas.Ink("9adcf8"),bone=Canvas.Ink("bdeaff");
+        Color rim=Canvas.Ink("f0fdff"),soft=Canvas.Ink("9adcf8"),bone=Canvas.Ink("bdeaff"),lake=Canvas.Ink("143a66");
         if(bodyY1>=0)Parallel.For(bodyY0,bodyY1+1,y=>{
             for(int x=bodyX0;x<=bodyX1;x++){
                 int at=y*wide+x;
-                if(bodyNear[at]>1||y+View.Top<water)continue;
+                if(bodyNear[at]>1||y+View.Top<water-2)continue;
+                // Right under the broken ice she is almost as dark as the lake.
+                float under=ribs?y+View.Top-water-IceBreak(x+View.Left-points[0].X):99;
+                if(under<0)continue;
                 int i=bodyAt[at];
                 float px=x+View.Left-line[i].X,py=y+View.Top-line[i].Y,r=size[i];
                 float along=px*way[i].X+py*way[i].Y,off=px*-way[i].Y+py*way[i].X,s=run[i]+along,q=off/r,edge=r-MathF.Sqrt(px*px+py*py);
@@ -59,15 +62,23 @@ public partial class Room
                     else if(cage)paint=rib<1.8f?paint.Lerp(bone,.72f):rib<3.4f?ink[0]:paint;
                 }
                 if(edge<1.15f)paint=rim;else if(edge<2.4f && r>4)paint=soft;
+                if(under<8)paint=paint.Lerp(lake,under<4?edge<2.4f?.88f:.74f:edge<2.4f?.62f:.44f);
                 frame.Tint(x+View.Left,y+View.Top,paint,power*(edge<1.15f?1:.93f));
             }
         });
     }
-    // The edge of the ice at one place around her: how far it stands up, and how far it comes down in front.
-    static (int Rise,int Sink) WaterLip(int x)
+    // How far below her line the ice breaks at one place around her. It has broken in four broad faces.
+    static readonly int[] iceBreak=IceFaces();
+    static int IceBreak(float x)=>iceBreak[Math.Clamp((int)MathF.Round(x)+60,0,120)];
+    static int[] IceFaces()
     {
-        float bump=MathF.Sin(x*.21f+1)+.7f*MathF.Sin(x*.47f+2),front=1-x*x/2209f;
-        return (Math.Clamp((int)MathF.Round(.9f+bump*.8f),0,2),Math.Clamp((int)MathF.Round(.7f+front*1.7f+MathF.Sin(x*.27f+4)*.8f+(Speck((x+60)/5,90)-.5f)),1,4));
+        float[] at={-60,-37,-25,-12,-11,3,4,17,18,29,38,61},deep={7,6,2,0,4,5,2,3,-1,1,5,7};
+        var faces=new int[121];
+        for(int x=-60,i=1;x<=60;x++){
+            while(x>=at[i])i++;
+            faces[x+60]=(int)MathF.Round(deep[i-1]+(deep[i]-deep[i-1])*(x-at[i-1])/(at[i]-at[i-1]));
+        }
+        return faces;
     }
     // Half of her width on the way down: a dress, a waist, a chest, and then all of it once more.
     static float Figure(float s)
@@ -98,11 +109,11 @@ public partial class Room
         for(int i=1;i<n;i++)total+=V.Distance(line[i],line[i-1]);
         bool dress=thick>14;
         var (run,size,way)=TraceBody(line,left=>dress?MathF.Min(Figure((total-left)*1.02f),total-left>66?MathF.Max(5,17-(total-left-66)*.6f):99):thin+(thick-thin)*MathF.Min(1,left/130));
-        int water=dress?(int)points[0].Y:9999;
+        int water=(int)points[0].Y-2;
         Color white=Canvas.Ink("fafeff"),light=Canvas.Ink("dcecf6"),mid=Canvas.Ink("a8c6da"),low=Canvas.Ink("6c90ae"),glass=Canvas.Ink("d4ecfa"),shade=Canvas.Ink("16283e");
         for(int y=bodyY0;y<=bodyY1;y++)for(int x=bodyX0;x<=bodyX1;x++){
             int at=y*wide+x;
-            if(bodyNear[at]>1||y+View.Top>water)continue;
+            if(bodyNear[at]>1||dress && y+View.Top>=water+IceBreak(x+View.Left-points[0].X))continue;
             shapeMask[at]=true;
             int i=bodyAt[at];
             float px=x+View.Left-line[i].X,py=y+View.Top-line[i].Y,r=size[i];
@@ -205,26 +216,23 @@ public partial class Room
             if(i%2==0){var m=(root+tip)*.5f;Stroke((int)m.X,(int)m.Y,(int)(m.X+MathF.Sign(i+.1f)*7),(int)m.Y+5,1,"d8f6ff");}
         }
     }
-    /// <summary>Where she meets the ice, it has closed around her. It is thicker in some places and broken in others.</summary>
+    /// <summary>Where she meets the ice, it has broken in broad faces. Only a few of its edges catch the light.</summary>
     void WaterEdge(WinterShape her,float power)
     {
         if(power<=0)return;
-        var o=her.Stand;float t=clock;
-        for(int x=-47;x<=47;x++){
-            int far=Math.Abs(x),u=(int)o.X+x;
-            var (rise,sink)=WaterLip(x);
-            int top=(int)o.Y+1-rise,low=(int)o.Y+sink;
-            if(far>40 && Speck(x>>1,92)<.5f)continue;
-            float fade=power*(far>43?.5f:.95f);
-            for(int y=top;y<=low;y++)frame.Tint(u,y,Canvas.Ink(y==top?"e6f8ff":y==low?"5aabe4":y==low-1?"8cc6ea":"b8e0f6"),fade);
-            // Below the edge the ice bends what is behind it, so she is darker there.
-            if(far<34){frame.Tint(u,low+1,Canvas.Ink("0f3868"),power*.8f);if(Speck(x>>2,91)<.6f)frame.Tint(u,low+2,Canvas.Ink("1c5798"),power*.7f);}
+        var o=her.Stand;
+        int Edge(int x)=>(int)o.Y+1+IceBreak(x);
+        for(int x=-33;x<=33;x++){
+            // The ice is thick. Its cut side is dark, and darker where a face turns away.
+            int top=Edge(x);bool away=IceBreak(x+1)>IceBreak(x-1);
+            frame.Tint((int)o.X+x,top-1,Canvas.Ink("0f3868"),power*.75f);
+            frame.Tint((int)o.X+x,top,Canvas.Ink(away?"0f3868":"1c5798"),power*.7f);
         }
-        // Broken lights move along it, each at its own slow speed.
-        for(int i=0;i<4;i++){
-            int from=(int)(-33+i*19+7*MathF.Sin(t*(.5f+i*.13f)+i*2.1f)),length=5+i*3%5;
-            for(int k=0;k<length;k++)frame.Tint((int)o.X+from+k,(int)o.Y+1-WaterLip(from+k).Rise,Canvas.Ink("ffffff"),power);
-            for(int k=0;k<length-3;k++)frame.Tint((int)o.X+from+k+3,(int)o.Y+7+i%2*2,Canvas.Ink("d8f6ff"),power*.6f);
+        // Short lights, one on each face that looks up to the left. They move a little and come and go.
+        for(int i=0;i<3;i++){
+            float beat=MathF.Sin(clock*(.6f+i*.17f)+i*2.3f);
+            int from=(i==0?-21:i==1?6:20)+(int)(2*beat),length=(i==1?5:7)+(int)(2*beat);
+            for(int k=0;k<length;k++)frame.Tint((int)o.X+from+k,Edge(from+k)-1,Canvas.Ink(k<length-2?"e6f8ff":"8cc6ea"),power*(.75f+.2f*beat));
         }
     }
     /// <summary>What can be seen of her above the ice.</summary>

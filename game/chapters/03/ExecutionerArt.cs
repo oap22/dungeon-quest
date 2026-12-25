@@ -32,16 +32,20 @@ static partial class Bestiary
             var q=P(38+MathF.Sin(a)*28,4+MathF.Cos(a)*26);
             c.Dot(q.X,q.Y,1,1,hot?lit>-.35f?"ffffff":"fff8c4":lit>.05f?"fff8c4":lit>-.55f?"f0c858":"d8a040");
         }
-        // Two straps and a socket hold the moon to the haft.
+        // Two straps come out of the socket and bend along the back of the moon. Each ends in a rivet.
+        const string strap="3a1c1c 6a3a1c a87028 dca848 f8dc90";
         foreach(int d in new[]{-1,1}){
-            var from=P(38+d*2,0);var knee=P(38+d*7,8);var to=P(38+d*9,18);
-            c.Tube("2c1820 54301f 84502a b07a3c dca858",from.X,from.Y,1.5f,knee.X,knee.Y,1.2f,to.X,to.Y,1.4f);c.Dot(to.X,to.Y,1,1,"fff8c4");
+            var from=P(38+d*3,1);var knee=P(38+d*11,5);var bend=P(38+d*16,10);var to=P(38+d*17,15);
+            c.Tube(strap,from.X,from.Y,1.8f,knee.X,knee.Y,1.6f,bend.X,bend.Y,1.5f,to.X,to.Y,1.5f);
+            c.Dot(to.X-1,to.Y-1,2,2,"5c3018");c.Dot(to.X-1,to.Y-1,1,1,"fff8c4");
         }
-        var s0=P(38,-2);var s1=P(38,11);var s2=P(38,20);
-        c.Tube(KingGold,(t,_)=>t is >.42f and <.56f?-1:0,s0.X,s0.Y,3.8f,s1.X,s1.Y,3,s2.X,s2.Y,1.6f);
+        // The socket is wide at the haft and narrow where it goes into the plate.
+        var s0=P(38,1);var s1=P(38,10);var s2=P(38,18);
+        c.Tube(KingGold,(t,_)=>t is >.36f and <.48f?-1:0,s0.X,s0.Y,5,s1.X,s1.Y,3.8f,s2.X,s2.Y,2.4f);
         var e0=P(48,0);var e1=P(50,0);c.Tube("2c1820 54301f 84502a b07a3c dca858",e0.X,e0.Y,2.8f,e1.X,e1.Y,2.6f);
         var w0=P(38,-3);c.Ball(w0.X,w0.Y,5.4f,5.4f,KingGold);c.Ball(w0.X,w0.Y,3,3,TombLapis);
-        var h=P(38,-8);var tail=P(38,-18);c.Tube(KingGold,h.X,h.Y,3,tail.X,tail.Y,1);
+        // The back of the socket is short and blunt.
+        var h=P(38,-8);var tail=P(38,-11);c.Tube(KingGold,h.X,h.Y,2.8f,tail.X,tail.Y,2.2f);
     }
     /// <summary>The executioner. He has a mask of gold, and there is no face on it.</summary>
     /// <param name="mask">1 on, 0 fallen off.</param>

@@ -30,15 +30,40 @@ static partial class Bestiary
         c.Ball(-13,-2,8,3,wave,.1f);c.Ball(11+3*p.Hit,-1.5f,10+4*p.Hit,3,wave,-.1f);
         for(int i=0;i<5;i++)c.Dot(-20+i*9+s,-4-i%2*2,4,1,"e4fbff");
     }
+    /// <summary>A bank of something loose, such as fog or dug snow. It has no outline, because it has no edge of its own.</summary>
+    /// <param name="ink">Five colours from the shaded foot to the light on the upper left.</param>
+    /// <param name="ragged">Leaves gaps in the lowest edge, so that the ground shows through.</param>
+    /// <param name="p">Lumps as (x, y, half width, half height).</param>
+    static void Lumps(Clay c,string[] ink,bool ragged,params float[] p)
+    {
+        float near=1e9f,far=-1e9f,high=1e9f,low=-1e9f,step=1/c.Scale;
+        for(int i=0;i<p.Length;i+=4){near=Math.Min(near,p[i]-p[i+2]);far=Math.Max(far,p[i]+p[i+2]);high=Math.Min(high,p[i+1]-p[i+3]);low=Math.Max(low,p[i+1]+p[i+3]);}
+        // A mirrored bank is lit from the same side. The callback of a hidden ball tells which way this cell faces: its first column is on the left.
+        float left=0;
+        c.Ball(p[0],p[1],1.2f,1.2f,Bone,0,(u,v)=>{if(left==0 && MathF.Abs(u)>.2f)left=u<0?1:-1;return 0;});
+        for(float y=MathF.Floor(high);y<=low;y+=step)for(float x=MathF.Floor(near);x<=far;x+=step){
+            float top=0,a=0,b=0;int own=0;
+            for(int i=0;i<p.Length;i+=4){
+                float u=(x-p[i])/p[i+2],v=(y-p[i+1])/p[i+3],z=1-u*u-v*v;
+                if(z<=0 || z*p[i+3]<=top)continue;
+                top=z*p[i+3];a=u;b=v;own=i;
+            }
+            if(top<=0)continue;
+            if(ragged && b>.35f && top<p[own+3]*.34f && ((int)MathF.Floor(x)+(int)MathF.Floor(y)&1)==0)continue;
+            float l=-a*.42f*left-b*.86f;
+            c.Dot(x,y,1,1,ink[l>.70f?4:l>.34f?3:l>-.18f?2:l>-.58f?1:0]);
+        }
+    }
+    static readonly string[] fogInk={"5a7078","70878d","8b9ea2","acbbba","e2eae5"},snowInk={"6484aa","86a5c4","abc5d9","d5e6ef","ffffff"};
     // The sea is gone, so it swims in the fog.
     static void FogEel(Clay c,Pose p)
     {
-        const string skin="0f1830 1c2c50 2f4676 5478aa a0c4e0",fog="6f8088 95a5a8 b8c5c4 d6dfdb f2f6f2";
+        const string skin="0f1830 1c2c50 2f4676 5478aa a0c4e0";
         float s=p.Step*2,lean=-9*p.Wind+13*p.Hit,hx=20+lean,hy=-29-5*p.Wind+9*p.Hit+p.Breath*2,jaw=1.5f+4*p.Wind+6*p.Hit;
         int Back(float u,float v)=>v<-.45f?2:v>.5f?-1:0;
-        // One low bank of fog behind it and one in front. Neither has an edge inside.
-        float roll=p.Frame<8?p.Frame*3:0;
-        c.Tube(fog,(t,v)=>v>-.2f?-2:-1,-36,-5,3,-24,-7-s*.3f,5,-8,-6,4,12,-7+s*.3f,5.4f,32,-4,2.6f);
+        // Fog lies behind it and in front of it. Each lump of it swells in its own time.
+        float Swell(int i)=>p.Frame<8?MathF.Sin(p.Frame*MathF.Tau/8+i*2.1f):0;
+        Lumps(c,fogInk,false,-29,-5+Swell(0)*.6f,10,5,-13,-7+Swell(1)*.7f,9,5,15,-6+Swell(2)*.7f,12,5.5f,30,-3,8,3.5f);
         c.Tube(skin,Back,-40,-6,2,-33,-14-s,4,-22,-20-s,6,-10,-15,6.6f,-2,-5,6.4f);
         c.Plate("3a5478 5478aa 7ea4cc a8cbe4 d6ecf6",2,-34,-17-s,-24,-32-s,-17,-25-s,-13,-20);
         c.Tube(skin,Back,-1,-3,6.4f,5,-9,6.6f,9+lean*.4f,-19-3*p.Wind,6.2f,hx-5,hy+1,5.6f);
@@ -51,14 +76,11 @@ static partial class Bestiary
         c.Ball(hx+4,hy-2,2.8f,2.8f,"5a3a1c 9a6a28 d8a040 ffd46a fff2b8");c.Dot(hx+4,hy-4,1,4,"120b14");
         if(p.Wind>0)c.Dot(hx+3,hy-3,1,1,"fffbe0");
         for(int i=0;i<3;i++)c.Line(hx-6-i*3,hy-1+i*3,hx-5-i*3,hy+3+i*3,"0f1830");
-        c.Soft=true;
-        c.Tube(fog,(t,v)=>v>.35f?-1:v<-.55f?1:0,-40,-1.4f,2.6f,-27,-3.4f-s*.3f,5,-13,-2,3.6f,3,-3.8f+s*.3f,5.6f,19,-2,3.8f,30,-2.6f-s*.2f,4.4f,40,-1.2f,2.4f);
-        c.Soft=false;
-        // Thin strands drift along it.
-        for(int i=0;i<4;i++){
-            float x=(i*24+roll)%96-46,lift=-6-i%2*2-MathF.Sin(x*.12f);if(MathF.Abs(x)>30)continue;
-            c.Dot(x,lift,6,1,"d6dfdb");c.Dot(x+3,lift-1,5,1,"f2f6f2");c.Dot(x-3,-1,7,1,"b8c5c4");
-        }
+        // The lower edge is torn, and two lumps roll up against the body.
+        Lumps(c,fogInk,true,
+            -35+Swell(3),0,7,3,-25,-2+Swell(0)*.5f,9,5,-15,1,7,3.4f,-8+Swell(1),-4+Swell(1)*.8f,7.5f,6,2,0,8,3.6f,
+            13,-3.4f+Swell(2)*.8f,8,5.6f,21,.6f,7,3.2f,30,-1+Swell(4)*.5f,7,3.4f,38-Swell(3),1,4.5f,2,
+            -44+Swell(2)*1.4f,-1,2.6f,1.4f,-20+Swell(4)*1.4f,5.4f,3.4f,1.3f,8+Swell(0)*1.4f,5.2f,3,1.2f,45+Swell(1)*1.4f,-1.6f,2.6f,1.2f);
     }
     // She sings to the deep, not to you.
     static void Siren(Clay c,Pose p)

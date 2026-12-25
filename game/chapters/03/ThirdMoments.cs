@@ -47,4 +47,69 @@ public partial class Room
         int turn=troll.Striking?0:(int)(fly*9)%3;
         frame.BlendRect(Model("Thrown Ice",new(turn),1).Body,new(0,0,kind.Width,kind.Height),new(x-kind.Width/2,(int)(y-lift+14)-kind.Foot));
     }
+    /// <summary>Snow that something pushes up from below: a cracked mound in front, and a broken tail along the way it came.</summary>
+    void SnowRidge(Tunneler deep)
+    {
+        // Sixteen ways are enough, so that each ridge is baked once.
+        int turn=(int)MathF.Round(MathF.Atan2(deep.Aim.Y,deep.Aim.X)*16/MathF.Tau)&15;
+        float a=turn*MathF.Tau/16,u=MathF.Cos(a),v=MathF.Sin(a);
+        int x=(int)deep.Body.Enemy.X-cx,y=(int)deep.Body.Enemy.Y-cy;
+        Lay(Sculpt("snow-ridge"+turn,96,96,48,1,c=>Bestiary.Ridge(c,u,v)),48,x,y);
+        // Crumbs roll off the mound on both sides while it digs.
+        for(int i=0;i<3;i++){
+            float t=(clock*1.3f+i*.37f)%1,k=(i==1?-1:1)*(5+8*t),back=-3-i*3;
+            int s=i==0?2:1,px=(int)(x+u*back-v*k),py=(int)(y+v*back+u*k*.6f-5*MathF.Sin(t*MathF.PI));
+            Box(px,py,s,s,t<.7f?"ffffff":"abc5d9");Box(px,py+s,s,1,"6484aa");
+        }
+    }
+    /// <summary>The sea comes in and goes out with something's breath. Inside a hall it stays on the floor.</summary>
+    void SeaFoam(float time)
+    {
+        float turn=time%ThirdFolk.Breath/ThirdFolk.Breath,full=.5f-.5f*MathF.Cos(turn*MathF.Tau),shift=(ThirdFolk.SeaComesIn(time)?1:-1)*(turn*2%1)*44;
+        bool hall=visit.Chamber!=null;
+        Color light=Canvas.Ink("e6fff8"),shade=Canvas.Ink("6fb7b0");
+        int left=hall?Arena.Left+2:View.Left,right=hall?Arena.Right-2:View.Right-1,top=hall?Arena.Top+6:View.Top,low=hall?Arena.Bottom-3:View.Bottom-1;
+        // Five lengths of foam. The long ones are bright in the middle, and every line runs out thin.
+        ReadOnlySpan<int> lengths=stackalloc int[]{46,18,31,11,24};
+        for(int row=0;row<7;row++){
+            int k=row*3,next=View.Left-110+row*31;
+            while(next<View.Right+50){
+                int length=lengths[k%5],gap=20+k*7%5*6;
+                float strength=.6f+.4f*length/46f;
+                for(int i=0;i<length;i++){
+                    int at=next+i,end=Math.Min(i,length-1-i);
+                    int x=(int)(at+shift+row*17),y=(int)(View.Top+row*44+20+4*MathF.Sin(at*.09f+row));
+                    if(x<left || x>right || y<top || y>=low)continue;
+                    float fade=strength*(end<3?.45f:end<6?.75f:1);
+                    frame.Tint(x,y,light,(.18f+.42f*full)*fade);
+                    if(end>=4)frame.Tint(x,y+1,shade,(.12f+.36f*full)*fade);
+                }
+                next+=length+gap;k++;
+            }
+        }
+    }
+}
+
+static partial class Bestiary
+{
+    /// <summary>The snow over a digger that moves along (u, v). (0,0) is the front of it.</summary>
+    internal static void Ridge(Clay c,float u,float v)
+    {
+        // One long back, as high as it is wide. It gets thin towards the tail and falls apart there.
+        for(int y=-46;y<=46;y++)for(int x=-46;x<=46;x++){
+            float t=-(x*u+y*v),o=y*u-x*v;
+            if(t<-2 || t>38)continue;
+            float half=7.6f-t*.13f+1.1f*MathF.Sin(t*.55f+(o>0?1.7f:0))+.7f*MathF.Sin(t*1.3f+o*.2f),q=(o-1.6f*MathF.Sin(t*.21f))/half;
+            if(MathF.Abs(q)>1 || t>21 && MathF.Sin(t*1.05f+.6f)+q*q*.5f>.78f)continue;
+            // Lit from the upper left, with a blue foot on the other side.
+            float l=(v*.50f-u*.86f)*q+.16f*MathF.Sin(t*.8f+o*.9f)+.14f;
+            c.Dot(x,y-(MathF.Abs(q)<.5f?1:0),1,2,snowInk[l>.62f?4:l>.24f?3:l>-.18f?2:l>-.56f?1:0]);
+        }
+        // The mound in front is pushed up from below, in three lumps that touch.
+        Lumps(c,snowInk,false,0,-1.5f,8.6f,5.4f,-v*7-u*3,u*5-v*3,5,3.6f,v*7-u*4,-u*5-v*4-1,4.6f,3.4f,u*6+v*3,v*5-u*3+1,3.4f,2.4f);
+        // Its back has cracked open where it is highest.
+        c.Line(-6,-4,-2,-2,"6484aa");c.Line(-2,-2,1,-4,"6484aa");c.Line(1,-4,5,-2,"86a5c4");c.Line(-2,-2,-1,1,"86a5c4");c.Line(-6,-3,-3,-1,"ffffff");c.Line(2,-3,5,-1,"ffffff");
+        // Two flat plates of crust have slid off in front.
+        c.Dot(u*11-2,v*8,4,2,"d5e6ef");c.Dot(u*11-2,v*8+2,4,1,"6484aa");c.Dot(u*9-v*6,v*8+u*4+1,3,1,"ffffff");c.Dot(u*9-v*6,v*8+u*4+2,3,1,"6484aa");
+    }
 }

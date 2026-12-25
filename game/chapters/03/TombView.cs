@@ -105,8 +105,19 @@ public partial class Room
         bool low=t.Now is TombTrial.Turn.Read or TombTrial.Turn.Bow;
         int mode=low?t.Court.Any(d=>d.Coming)?Bestiary.Speaks:Bestiary.Reads:leaves || t.StuckIn>=0?Bestiary.Bows:t.Dark!=null?Bestiary.Speaks:Bestiary.Stares;
         int reach=t.Cut!=null?t.Cut.Down?t.Cut.In:t.Cut.Time<.45f?t.Cut.In:-1:-1;
+        // The blade comes out of the other door. If he stands in front of that door, the arm begins behind him.
+        bool cuts=t.Cut is {Down:true} && t.Cut.Time>-.42f;
+        float behind=0,swung=0,back=0;V mouth=default,hand2=default;
+        if(cuts){
+            var way=V.Normalize(t.Cut.To-t.Cut.From);
+            swung=Math.Min(1,-t.Cut.Time/.13f);back=Math.Clamp((-t.Cut.Time-.22f)/.2f,0,1);
+            mouth=TombDoors.Mouth(t.Cut.Out)+new V(0,4);hand2=t.Cut.From+way*(40+190*swung)*(1-back);
+            if(!shading)behind=BehindKing(ArmLine(mouth,(mouth+hand2)*.5f-new V(0,8),hand2,mouth-TombDoors.Out(t.Cut.Out)*10),foot,head);
+        }
+        void LongArm(float first,float last)=>KingArm(mouth,(mouth+hand2)*.5f-new V(0,8),hand2,from:mouth-TombDoors.Out(t.Cut.Out)*10,high:26,lit:Math.Max(0,1+t.Cut.Time*2),door:t.Cut.Out,first:first,last:last);
         void Body()
         {
+            if(behind>0)LongArm(-99,behind);
             FoldedKing(foot,head,mode,t.Hurt && t.StuckIn<0);
             // One hand holds the stone. The head hangs over it when he reads. The other goes for the door.
             int far=reach>=0?-side:side;
@@ -120,7 +131,7 @@ public partial class Room
                 float k=t.Cut.Down?1:1-t.Cut.Time/.45f;
                 var rest=foot+new V(far*52,-8);
                 var hand=rest+(TombDoors.Mouth(reach)+TombDoors.Out(reach)*4+new V(0,14)-rest)*k;
-                KingArm(shoulder,(shoulder+hand)*.5f+new V(0,-14),hand,t.Hurt && t.StuckIn>=0,into:k<1?0:24,high:84,lit:.9f);
+                KingArm(shoulder,(shoulder+hand)*.5f+new V(0,-14),hand,t.Hurt && t.StuckIn>=0,into:k<1?0:24,high:84,lit:.9f,door:reach);
                 StampKing("King Shoulder",shoulder,far,0);
                 if(k<1)KingHand(hand,far>0?.2f:2.9f,.4f);
             }else if(t.Swing==null && !leaves){
@@ -136,14 +147,11 @@ public partial class Room
         if(shading)Body();
         bool covers=MathF.Abs(feet.X-foot.X)<84 || V.Distance(feet,head)<70;
         if(!shading)Sorted(covers?Math.Min(foot.Y,feet.Y-1):foot.Y,Body);
-        // The blade comes out of the other door.
-        if(t.Cut is {Down:true} cut && cut.Time>-.42f){
-            var way=V.Normalize(cut.To-cut.From);float a=MathF.Atan2(way.Y,way.X),k=Math.Min(1,-cut.Time/.13f),back=Math.Clamp((-cut.Time-.22f)/.2f,0,1);
-            float far=(40+190*k)*(1-back);
+        if(cuts){
+            var cut=t.Cut;var way=V.Normalize(cut.To-cut.From);float a=MathF.Atan2(way.Y,way.X),k=swung;
             void Reaches(){
-                var mouth=TombDoors.Mouth(cut.Out)+new V(0,4);
-                var hand=cut.From+way*far;
-                KingArm(mouth,(mouth+hand)*.5f-new V(0,8),hand,from:mouth-TombDoors.Out(cut.Out)*10,high:26,lit:Math.Max(0,1+cut.Time*2));
+                var hand=hand2;
+                LongArm(behind>0?behind:-99,1e9f);
                 if(!shading && back<.6f)for(float d=10;d<TombTrial.CutLong*k;d+=1.5f)for(float w=-TombTrial.Wide(d);w<=TombTrial.Wide(d);w+=2.5f){
                     var p=cut.From+way*d+new V(-way.Y,way.X)*w;
                     if(p.Y>TombDoors.WallFoot && ((int)p.X*3+(int)p.Y*5&7)<4*(1-back))frame.Tint((int)p.X,(int)p.Y,Canvas.Ink("fff0b8"),.6f*(1-back));

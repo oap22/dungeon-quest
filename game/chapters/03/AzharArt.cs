@@ -117,10 +117,13 @@ public partial class Room
     readonly Color[][] royalInks=new Color[3][];
     /// <summary>His body or one of his arms, along any line. The thin end is last.</summary>
     /// <param name="linen">An arm in wound cloth. Without it, the body in purple with the bones of the back showing.</param>
-    /// <param name="starts">How far the first end stands in the dark of a door.</param>
+    /// <param name="starts">How far the first end stands in a door.</param>
     /// <param name="ends">The same for the last end.</param>
     /// <param name="lit">How bright that door is. In a bright door the arm goes into the light.</param>
-    void RoyalLimb(IReadOnlyList<V> points,bool linen,float thick,float thin,bool struck=false,float starts=0,float ends=0,float lit=0)
+    /// <param name="door">The door, or -1 for his own. Only what lies inside its opening takes its dark or its light.</param>
+    /// <param name="first">Draw only from here on, in pixels along the line.</param>
+    /// <param name="last">Draw only up to here.</param>
+    void RoyalLimb(IReadOnlyList<V> points,bool linen,float thick,float thin,bool struck=false,float starts=0,float ends=0,float lit=0,int door=-1,float first=-99,float last=1e9f)
     {
         var line=Thin(points);
         int n=line.Count,wide=View.Width;
@@ -130,7 +133,11 @@ public partial class Room
         var ink=royalInks[kind]??=Array.ConvertAll(royalRamps[kind],Canvas.Ink);
         Color night=Canvas.Ink("100812"),thread=Canvas.Ink("e0aa48"),word=Canvas.Ink("7a3626"),bone=Canvas.Ink("ece0c4"),bone2=Canvas.Ink("a49884");
         float lap=linen?8.5f:17,total=run[n-1];
-        Color inside=night.Lerp(Canvas.Ink("ffb648"),lit);
+        // Through two warm or dark tones into the door. The third step is the door itself.
+        Color inside=night.Lerp(Canvas.Ink("f0a03c"),MathF.Sqrt(lit)),deeper=night.Lerp(Canvas.Ink("ffc658"),MathF.Sqrt(lit));
+        var sill=door<0?TombDoors.Middle:TombDoors.Frame(door);
+        int half=door<0?34:15,tall=door<0?91:84;
+        bool Opening(int x,int y){float j=sill.Y-1-y;return j>=0 && j<tall && MathF.Abs(x-sill.X)<=half-j*half/(tall*4);}
         if(bodyY1>=0)Parallel.For(bodyY0,bodyY1+1,y=>{
             for(int x=bodyX0;x<=bodyX1;x++){
                 int at=y*wide+x;
@@ -138,14 +145,19 @@ public partial class Room
                 int i=bodyAt[at];
                 float px=x+View.Left-line[i].X,py=y+View.Top-line[i].Y,r=size[i];
                 float along=px*way[i].X+py*way[i].Y,off=px*-way[i].Y+py*way[i].X,s=run[i]+along,q=off/r,edge=r-MathF.Sqrt(px*px+py*py);
-                // It steps into the dark of the door, along the turns of the cloth.
-                float deep=starts+ends<=0?0:MathF.Max(starts-s,ends-(total-s))+q*2,gone=deep<=0?0:deep>18?.92f:deep>12?.74f:deep>6?.52f:.28f;
-                if(edge<1.1f){frame.SetPixel(x+View.Left,y+View.Top,gone>0?night.Lerp(inside,gone):night);continue;}
+                if(s<first || s>=last)continue;
                 float nx=-way[i].Y*q,ny=way[i].X*q,z=MathF.Sqrt(Math.Max(0,1-q*q)),l=nx*-.52f+ny*-.60f+z*.56f;
                 float grain=((x&1)*2+(y&1)*3&3)*.25f;
                 // Each turn of the cloth lies over the one before, at a changing angle.
                 float slant=(linen?5.5f:9)*q+(linen?2:4)*MathF.Sin(s*.031f+1)*q*q,turn=(s+slant)/lap,part=turn-MathF.Floor(turn);
                 int band=(int)MathF.Floor(turn);
+                // It goes into the door turn by turn, and only inside the opening.
+                float deep=starts+ends<=0?0:MathF.Max(starts-s-slant,ends-(total-s-slant)),gone=0;
+                if(deep>0 && Opening(x+View.Left,y+View.Top)){
+                    if(deep>18)continue;
+                    gone=deep>12?.82f:deep>6?.55f:.28f;
+                }
+                if(edge<1.1f){frame.SetPixel(x+View.Left,y+View.Top,gone>0?night.Lerp(inside,gone):night);continue;}
                 l+=(Speck(band,linen?3:4)-.5f)*.16f+(part<.10f?-.55f:part<.24f?.17f:part>.86f?-.16f:0)+(grain-.375f)*.10f;
                 int tone=l>.92f?5:l>.70f?4:l>.46f?3:l>.16f?2:l>-.18f?1:0;
                 var paint=ink[tone];
@@ -162,14 +174,14 @@ public partial class Room
                     if(d<1 && s>14)paint=d<.45f?(knob+dq<0?bone:bone2):ink[0];
                     else if(d<1.7f && s>14)paint=ink[1];
                 }
-                if(gone>0)paint=paint.Lerp(inside,gone);
+                if(gone>0)paint=paint.Lerp(gone>.6f?deeper:inside,gone);
                 frame.SetPixel(x+View.Left,y+View.Top,paint);
             }
         });
         if(!linen)return;
         // Loose ends hang down and move a little.
         for(int i=3;i<n-3;i++){
-            if(run[i]<starts || run[n-1]-run[i]<ends || Speck(i,(int)thick+31)>.10f)continue;
+            if(run[i]<starts || run[n-1]-run[i]<ends || run[i]<first || run[i]>=last || Speck(i,(int)thick+31)>.10f)continue;
             int length=7+(int)(Speck(i,32)*15);
             for(int j=0;j<length;j++){
                 int x=(int)(line[i].X+2*MathF.Sin(clock*1.6f+i+j*.25f)*j/length),y=(int)(line[i].Y+size[i]-1+j);
@@ -370,14 +382,34 @@ public partial class Room
     {
         if(shading){HeadShade(head,foot.Y+14);return;}
         int side=head.X>=foot.X?1:-1;
-        float sway=2*MathF.Sin(clock*1.1f),roof=View.Top+20;
         frame.Contact((int)foot.X,(int)foot.Y+2,74,17,.6f);
-        var top=foot-new V(0,88);
-        float gap=MathF.Abs(head.X-foot.X);
-        var line=DeepArms.Curve(new V[]{top+new V(0,30),top+new V(0,8),top+new V(-side*10,-24+sway),new(foot.X-side*(12-gap*.08f),MathF.Min(roof+22,top.Y-40)),new(foot.X+side*gap*.42f,roof-6),new(head.X+side*7,roof+20+sway),head+new V(side*4,-26),head+new V(0,-6)});
-        RoyalLimb(line,false,24,13,struck);
+        RoyalLimb(KingSpine(foot,head),false,24,13,struck);
         StampKing("Folded King Robe",foot,1,0);
         StampKing("Folded King Head",head,-side,mode);
+    }
+    /// <summary>The line of the long body, from the robe under the ceiling to the face.</summary>
+    List<V> KingSpine(V foot,V head)
+    {
+        int side=head.X>=foot.X?1:-1;
+        float sway=2*MathF.Sin(clock*1.1f),roof=View.Top+20,gap=MathF.Abs(head.X-foot.X);
+        var top=foot-new V(0,88);
+        return DeepArms.Curve(new V[]{top+new V(0,30),top+new V(0,8),top+new V(-side*10,-24+sway),new(foot.X-side*(12-gap*.08f),MathF.Min(roof+22,top.Y-40)),new(foot.X+side*gap*.42f,roof-6),new(head.X+side*7,roof+20+sway),head+new V(side*4,-26),head+new V(0,-6)});
+    }
+    /// <summary>How much of an arm out of a door lies behind him, because he stands in front of that door.</summary>
+    float BehindKing(IReadOnlyList<V> arm,V foot,V head)
+    {
+        var spine=KingSpine(foot,head);
+        bool Covers(V p)
+        {
+            float up=foot.Y+4-p.Y;
+            if(up is >-6 and <104 && MathF.Abs(p.X-foot.X)<68-up*.42f)return true;
+            foreach(var q in spine)if(V.DistanceSquared(p,q)<26*26)return true;
+            return false;
+        }
+        var line=Thin(arm);
+        float run=0;
+        for(int i=0;i<line.Count;i++){if(i>0)run+=V.Distance(line[i],line[i-1]);if(!Covers(line[i]))return run;}
+        return 0;
     }
     void StampKing(string part,V at,int side,int mode)
     {
@@ -389,16 +421,19 @@ public partial class Room
     /// <param name="from">A place behind the shoulder, inside a door. The arm grows out of the dark there.</param>
     /// <param name="into">How much of the hand's end is already in the dark of another door.</param>
     /// <param name="high">How high the shoulder is above the floor. Only the shadow needs it.</param>
-    void KingArm(V shoulder,V elbow,V hand,bool struck=false,float thick=10,V? from=null,float into=0,float high=8,float lit=0)
+    /// <param name="door">The door that one end is in, or -1 for his own.</param>
+    void KingArm(V shoulder,V elbow,V hand,bool struck=false,float thick=10,V? from=null,float into=0,float high=8,float lit=0,int door=-1,float first=-99,float last=1e9f)
     {
-        var line=DeepArms.Curve(new[]{from??shoulder+(shoulder-elbow)*.2f,shoulder,shoulder+(elbow-shoulder)*.55f+new V(0,5),elbow,elbow+(hand-elbow)*.5f+new V(0,-4),hand,hand+(hand-elbow)*.1f});
+        var line=ArmLine(shoulder,elbow,hand,from);
         if(shading){
             var strip=Fine(line);
             for(int i=0;i<strip.Count;i+=4){float t=i/(float)strip.Count,h=high+(9-high)*t;ShadeSpot(strip[i]+Fall(h),thick+(5.5f-thick)*t-1,h<26?2:1);}
             return;
         }
-        RoyalLimb(line,true,thick,6.5f,struck,from==null?0:18,into,lit);
+        RoyalLimb(line,true,thick,6.5f,struck,from==null?0:24,into,lit,door,first,last);
     }
+    static List<V> ArmLine(V shoulder,V elbow,V hand,V? from=null)=>
+        DeepArms.Curve(new[]{from??shoulder+(shoulder-elbow)*.2f,shoulder,shoulder+(elbow-shoulder)*.55f+new V(0,5),elbow,elbow+(hand-elbow)*.5f+new V(0,-4),hand,hand+(hand-elbow)*.1f});
     // His shadows lie on the wall and on the floor, below every warning. They are one flat shape in three steps.
     bool shading;
     byte[] shadeDepth;

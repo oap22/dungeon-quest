@@ -298,20 +298,39 @@ public partial class Room
         {
             // Snow takes him quickly. It has waited a long time.
             int rx=(int)man.At.X,ry=(int)man.At.Y;
-            // The wind comes from the left: a long back, a crest, and a short hollow lee.
-            float High(int i){float u=i<9?Math.Clamp((i+43)/52f,0,1):Math.Clamp((40-i)/31f,0,1);return t*(i<9?22*u*u*(3-2*u)+2.4f*MathF.Sin(i*.31f)*u*(1-u)*3:22*MathF.Pow(MathF.Sin(u*MathF.PI/2),.8f));}
-            for(int i=-34;i<=58;i++)for(int j=0;j<9;j++){float reach=High(i-12-j)*.55f;if(j<reach)frame.Contact(rx+i,ry+6+j,0,0,.30f);}
-            Sorted(ry+1,()=>{for(int i=-43;i<=40;i++){
-                int high=(int)High(i),foot=ry+4+(int)(6*MathF.Sqrt(Math.Max(0,1-(i+2)*(i+2)/1850f)));if(high<1)continue;
-                float slope=High(i+1)-High(i-1);
-                for(int j=0;j<high+foot-ry-4;j++){
-                    // The crest leans over the lee, so the shade starts on a curved line.
-                    float down=j/(float)(high+3),lee=i-(9-down*down*13);
-                    int fold=(int)MathF.Floor((j+i*.34f+2*MathF.Sin(i*.13f))/5);
-                    string ink=j<2&&slope>.3f||j<1&&i<16?"ffffff":j<1?"d2e8f0":lee>6?"7494ba":lee>0?"94b4d0":down>.86f?"94b4d0":(fold&1)==0&&down>.2f?"b4d0e2":"d2e8f0";
-                    Box(rx+i,ry+4-high+j,1,1,ink);
+            // The wind comes from the left: a long back, a low crest, two ledges and a torn lee.
+            float High(int i)
+            {
+                if(i<-43 || i>44)return 0;
+                if(i<=8){float u=(i+43)/51f;return t*(15*u*u*(3-2*u)+2.2f*MathF.Sin(i*.31f)*u*(1-u)*3);}
+                // The lee falls in steps, and its edge crumbles.
+                float fall=i<16?15-(i-8)*.24f:i<21?13-(i-16)*.8f:i<29?9-(i-21)*.14f:i<33?7.8f-(i-29)*.85f:4.4f-(i-33)*.4f;
+                return t*Math.Max(0,fall+(Speck(i>>1,140)-.5f)*(i<29?.9f:1.8f));
+            }
+            // The foot runs out in tongues of different length.
+            int Foot(int i)=>(int)(5*MathF.Sqrt(Math.Max(0,1-(i+2)*(i+2)/2100f))+2.2f*MathF.Max(0,MathF.Sin(i*.37f+.6f))+1.6f*MathF.Max(0,MathF.Sin(i*.83f)));
+            // The shadow narrows to a torn point.
+            var night=Canvas.Ink("22305c");
+            for(int j=0;j<11;j++){
+                float reach=t*(j<3?66-j*2:60-(j-3)*(j-3)*.9f-j*2.4f)+5*(Speck(j,141)-.5f);
+                for(int i=-20+j*4;i<reach;i++){if(i>reach-9 && (i+j&1)==0)continue;frame.Tint(rx+i,ry+3+j,night,(i>reach-14?.20f:.32f)*t);}
+            }
+            Sorted(ry+1,()=>{
+                for(int i=-43;i<=44;i++){
+                    int high=(int)High(i),foot=Foot(i);if(high<1)continue;
+                    float slope=High(i+1)-High(i-1);
+                    bool step=i is >16 and <22 or >29 and <34;
+                    for(int j=0;j<high+foot;j++){
+                        // The crest leans over the lee, so the shade starts on a curved line.
+                        float down=j/(float)(high+3),lee=i-(8-down*down*12);
+                        int fold=(int)MathF.Floor((j+i*.34f+2*MathF.Sin(i*.13f))/5);
+                        string ink=j<2&&slope>.3f||j<1&&i<9?"ffffff":lee>0?step?j<4?"7494ba":"86a5c8":j<1?"e6f3f8":j<2?"b4d0e2":down>.8f?"7494ba":"94b4d0":down>.86f?"94b4d0":(fold&1)==0&&down>.2f?"b4d0e2":"d2e8f0";
+                        Box(rx+i,ry+4-high+j,1,1,ink);
+                    }
                 }
-            }});
+                // Lumps that have broken off lie in the lee.
+                if(t>.8f)foreach(var (i,j,w) in new[]{(47,6,3),(52,8,2),(39,10,3),(58,5,1),(28,12,2)}){Box(rx+i,ry+j,w,2,"94b4d0");Box(rx+i,ry+j,Math.Max(1,w-1),1,"f4fbff");Box(rx+i+1,ry+j+2,w,1,"6484aa");}
+            });
         }
         void Marks(){foreach(var blow in man.Blows)MarkGround(blow,blow.Kind=="old"?"ffd28a":"ffa53c");}
         // How far one face of the ice stands above the melting line. The faces are uneven, but always the same.
