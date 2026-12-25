@@ -32,9 +32,10 @@ public partial class Room
     internal static void Dab(Canvas g,int x,int y,int w,int h,string hex)=>g.FillRect(x,y,w,h,Canvas.Bits(hex));
     internal static void Disc(Canvas g,int x,int y,int rx,int ry,string hex)
     {
+        uint ink=Canvas.Bits(hex);
         for(int j=-ry;j<=ry;j++){
             int r=(int)(rx*MathF.Sqrt(1-j*j/(ry*ry+.7f)));
-            Dab(g,x-r,y+j,r*2+1,1,hex);
+            g.FillRect(x-r,y+j,r*2+1,1,ink);
         }
     }
     // A clump of grass in the same strokes as the painted meadow.
@@ -429,16 +430,21 @@ public partial class Room
     }
     /// <summary>The lantern on the leaning post at the mill road.</summary>
     static readonly Vector2I Lamp=new((int)Visit.Post.X+22,(int)Visit.Post.Y-36);
+    static Canvas shaft;
     void Well(int x,int y)
     {
         if(x<View.Left-30 || x>View.Right+30 || y<View.Top-10 || y>View.Bottom+60)return;
         // Round shaft: lit left stones, dark right side, thick rim around the water.
-        for(int j=0;j<13;j++)for(int i=-20;i<=20;i++){
-            int b=y-10+j+(int)(6*MathF.Sqrt(1-i*i/441f));
-            int block=(i+40+(j/4%2)*5)/10;
-            bool joint=j%4==3 || (i+40+(j/4%2)*5)%10==0;
-            Box(x+i,b,1,1,joint?"3d3a44":i<-9?block%2==0?"a39a8a":"958c80":i<8?block%2==0?"857d78":"79726f":"585460");
+        if(shaft==null){
+            shaft=new Canvas(41,24,20,10);
+            for(int j=0;j<13;j++)for(int i=-20;i<=20;i++){
+                int b=-10+j+(int)(6*MathF.Sqrt(1-i*i/441f));
+                int block=(i+40+(j/4%2)*5)/10;
+                bool joint=j%4==3 || (i+40+(j/4%2)*5)%10==0;
+                Dab(shaft,i,b,1,1,joint?"3d3a44":i<-9?block%2==0?"a39a8a":"958c80":i<8?block%2==0?"857d78":"79726f":"585460");
+            }
         }
+        frame.BlendRect(shaft,new(-20,-10,41,24),new(x-20,y-10));
         Oval(x,y-11,21,9,"4a4650");Oval(x,y-12,21,9,"8f887f");Oval(x-1,y-13,19,7,"b9ae98");
         Oval(x,y-12,15,6,"241f33");
         Oval(x,y-11,13,4,visit.AldrenFallen?"2f8c94":"262237");

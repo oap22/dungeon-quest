@@ -7,8 +7,13 @@ using System.Collections.Generic;
 public partial class Room
 {
     // Pixels of a stalk, kept by shape, so a whole field can move every frame. Each place holds only the ink that ends on top.
-    readonly record struct Stem(int Left,int Right,int Top,int Bottom,(short X,short Y,uint Ink)[] Parts);
+    // Flat is the same list for the game window: the step from the foot, and the finished colour.
+    sealed record Stem(int Left,int Right,int Top,int Bottom,(short X,short Y,uint Ink)[] Parts,(int Step,uint Ink)[] Flat);
     static readonly Dictionary<int,Stem> stalks=new();
+    // The shapes that every field uses, by lean, height and seed.
+    static readonly Stem[] common=new Stem[64*64*12];
+    static Stem Field(int lean,int tall,int seed)=>(uint)(lean+32)<64 && (uint)tall<64?
+        common[((lean+32)*64+tall)*12+seed]??=StalkParts(lean,tall,seed):StalkParts(lean,tall,seed);
     static readonly string[] stalkInks={"5b4128","80602f","b98d3f","a67c36","93713a","ffe697","eebb50","d79d3b","9d6b2b","f3cd6c","f8dc8c"};
     static readonly uint[] litInks=Array.ConvertAll(stalkInks,Canvas.Bits);
     static Stem StalkParts(int lean,int tall,int seed)
@@ -42,27 +47,32 @@ public partial class Room
         }
         // A slow drift through every shape must not fill the memory.
         if(stalks.Count>=20000)stalks.Clear();
-        return stalks[key]=new(left,right,top,bottom,kept.ToArray());
+        return stalks[key]=new(left,right,top,bottom,kept.ToArray(),kept.ConvertAll(p=>(p.Y*View.Width+p.X,litInks[p.Ink])).ToArray());
     }
     /// <summary>One stalk taller than the traveller. No wind moves it.</summary>
     internal static void Stalk(Canvas g,int x,int y,int tall,float lean,int seed,float shade=0)
     {
-        if(shade<=0){Stalk(g,x,y,StalkParts((int)MathF.Round(lean),tall,seed%12),litInks);return;}
+        if(shade<=0){Stalk(g,x,y,Field((int)MathF.Round(lean),tall,seed%12),litInks);return;}
         var dark=Canvas.Ink("2a2030");
         Span<uint> inks=stackalloc uint[stalkInks.Length];
         for(int i=0;i<inks.Length;i++)inks[i]=Canvas.Bits(Canvas.Ink(stalkInks[i]).Lerp(dark,shade));
-        Stalk(g,x,y,StalkParts((int)MathF.Round(lean),tall,seed%12),inks);
+        Stalk(g,x,y,Field((int)MathF.Round(lean),tall,seed%12),inks);
     }
-    static void Stalk(Canvas g,int x,int y,in Stem stem,ReadOnlySpan<uint> inks)
+    static void Stalk(Canvas g,int x,int y,Stem stem,ReadOnlySpan<uint> inks)
     {
         x+=g.OffsetX;y+=g.OffsetY;
         int width=g.Width,height=g.Height;
         if(x+stem.Right<0 || x+stem.Left>=width || y+stem.Bottom<0 || y+stem.Top>=height)return;
         var pixels=g.Pixels;
         bool whole=x+stem.Left>=0 && x+stem.Right<width && y+stem.Top>=0 && y+stem.Bottom<height;
+        if(whole && width==View.Width && inks==litInks){
+            int foot=y*width+x;
+            foreach(var (step,ink) in stem.Flat)pixels[foot+step]=ink;
+            return;
+        }
         foreach(var (a,b,ink) in stem.Parts){
             int u=x+a,v=y+b;
-            if(whole || (uint)u<(uint)width && (uint)v<(uint)height)pixels[v*width+u]=inks[(int)ink];
+            if((uint)u<(uint)width && (uint)v<(uint)height)pixels[v*width+u]=inks[(int)ink];
         }
     }
 
@@ -122,7 +132,7 @@ public partial class Room
                 tall-=(int)(12*turn*(1-Math.Clamp(Math.Abs(dx)/60,0,1)));
             }
             if(green)tall=Math.Min(tall,y+30);
-            Stalk(frame,x-cx,y-cy,StalkParts(lean/2*2,tall,s%12),litInks);
+            Stalk(frame,x-cx,y-cy,Field(lean/2*2,tall,s%12),litInks);
         }
     }
 
