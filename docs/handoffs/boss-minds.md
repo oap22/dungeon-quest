@@ -27,6 +27,20 @@ tools/train_boss.sh auren
 
 The story uses `standard.json`. Without it the boss has a blank net: all its choices look equal, and only its lessons about the player change them.
 
+### The nets of the story
+
+`tools/train_story.sh WORKDIR` trains a small net (`dense`, 24 hidden) for each of the eight bosses, three seeds each, against opponents from ordinary to skilled. It then measures them with learning on, as in the game. The best seed goes to `game/models/<boss>/standard.json` only when all of this is true:
+
+- the boss passes all of his rule checks with it: among others, a careful player beats him with every weapon in four minutes, and standing still is not safe
+- on opponents that did not pick it, it lands more hits a minute than the blank net, by more than three standard errors
+- that gain is also more than the gap between the best and the worst seed
+
+`QUEST_MODELS=FOLDER` writes the winners somewhere else, to look first. Add names to train only some bosses.
+
+These nets do not see the habit profile. Their weights for the habits are 0 (`BossSchool.Blind`), and `BrainChecks` refuses a `standard.json` that breaks this. The lessons still learn the player. The profile was tested with nets that had learned to use it: it helped in the first fight against a boss, and over five fights with learning on it gave nothing.
+
+Before `standard.json` goes into `main`, Owen plays it.
+
 `QUEST_ROUNDS`, `QUEST_PEOPLE`, `QUEST_PASSES`, `QUEST_HIDDEN`, `QUEST_KEEP` and `QUEST_SEED` change the size of a run. `QUEST_BOSS=old-hollow QUEST_CENSUS=1 QUEST_ARENA=300 dotnet run -c Release --project checks` shows how often each choice is made and how much it hurts.
 
 ## Compare designs
@@ -139,7 +153,9 @@ Rules: `DinnerTrial.cs` in `game/chapters/04/Rules`; the tables, plates and cand
 
 Rules: `MemoryTrial.cs` in `game/chapters/05/Rules`; the pictures and the blows are in `MemoryRoom.cs`. He chooses seven things: his next turn, where he aims (at the feet, or a step to one side), where the chairs fall (round the player, between the two of them, or where the player is going), which younger king strikes first, how long he waits, how long a blow hangs over ground that is already marked, and whether he takes a missed light back. His next turn scores +1 for each blow of it that hits, and loses up to .15 for the wounds he takes until the turn is over: .15 for a full opening of six. At .3 he is as strong, but he hardly ever chooses the great blow. At 0 he gives his life away. All other choices score +1 for a hit and 0 for a miss. Two of his twelve inputs say whether the player is nearly beaten, and which way that player ran the last times. The younger kings always strike one after the other, at least a second apart. That is a rule, not a choice of the net.
 
-When the last hand of light of an attack misses, he lets it go, or he pays with the moment itself. Then the light swings from its old line to the side where the player went. It swings once, or there and back over the other side. Each stroke has a warning of 1.5 s, the two fall a second apart, and the ground of the way back never moves. The way out is over the old line. Then he has forgotten what he was doing, and he is open for 3 s, for half the wounds of his other openings. Letting go scores 0. A swing scores +1 if one of its strokes hits. `QUEST_LOOK="outdir auren 1 2 30"` films it.
+When the last hand of light of an attack misses, he lets it go, or he pays with the moment itself. Then the light swings from its old line to the side where the player went. It swings once, or there and back over the other side. Each stroke has a warning of 1.5 s, the two fall a second apart, and the ground of the way back never moves. The way out is over the old line. Then he has forgotten what he was doing, and he is open for 3 s, for half the wounds of his other openings. Letting go scores 0. A swing scores +1 if one of its strokes hits. Letting go more often does not make him stronger. `QUEST_LOOK="outdir auren 1 2 30"` films it.
+
+In his second part, after two attacks without an opening the third is always a turn of the room. That is a rule. The net may turn it earlier, but it does so in only about 1 % of its free choices, because the turn gives an opening and hardly ever hits. So a count of free choices makes the turn look rare. It is more than a quarter of his attacks there.
 
 A great blow or a turn of the room costs a picture. When both pictures of a move have burned, he looks at an empty frame and does nothing. He pays for one last blow with the picture of his mother.
 

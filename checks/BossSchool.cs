@@ -84,12 +84,19 @@ static class BossSchool
         return bouts;
     }
 
+    /// <summary>A net for the story does not see the habit profile. Its weights for the habits start at 0, and an input of 0 never moves them.</summary>
+    internal static void Blind(Mind net,int states)
+    {
+        for(int j=0;j<net.Hidden;j++)Array.Clear(net.Weights,j*(net.Inputs+1)+states,Habit.Count);
+    }
     internal static void Train(string file)
     {
         var pupil=Pick();
         var plan=pupil.Plan;
         int rounds=Number("QUEST_ROUNDS",12),people=Number("QUEST_PEOPLE",4000),passes=Number("QUEST_PASSES",3),hidden=Number("QUEST_HIDDEN",24);
         var net=new Mind(plan.Inputs,hidden,plan.Outputs);
+        bool blind=Environment.GetEnvironmentVariable("QUEST_BLIND")=="1";
+        if(blind)Blind(net,plan.States);
         // Another seed gives other opponents and another order of lessons. The arena's opponents start at 900 million.
         int seed=Number("QUEST_SEED",0);
         if(seed is <0 or >799)throw new ArgumentException("QUEST_SEED goes from 0 to 799");
@@ -103,7 +110,11 @@ static class BossSchool
             var brain=new Dense(net);
             Parallel.For(0,people,k=>{
                 var notes=new List<Lesson>();
-                Meet(pupil,brain,seed*1_000_000+round*people+k,3,m=>{m.Curiosity=curiosity;m.Fixed=true;},(move,harm)=>notes.Add(new(move.Seen,move.Output,harm)));
+                int one=seed*1_000_000+round*people+k;
+                Meet(pupil,brain,one,3,m=>{m.Curiosity=curiosity;m.Fixed=true;},(move,harm)=>{
+                    if(blind)Array.Clear(move.Seen,plan.States,Habit.Count);
+                    notes.Add(new(move.Seen,move.Output,harm));
+                },skill:Skill(one));
                 books[k]=notes;
             });
             // One pair of opponents in ten is only for the exam: one early fight and one late fight.
@@ -133,7 +144,8 @@ static class BossSchool
             About=$"One hidden layer of {hidden}. {rounds} rounds, {people} opponents each, seed {seed}.",Inputs=plan.Inputs,Outputs=plan.Outputs,
             Shape=new Dictionary<string,int>{["Hidden"]=hidden},Levels=pages},new JsonSerializerOptions{WriteIndented=true})+"\n");
         plan.Standard=BrainFile.Read(File.ReadAllText(file)).Levels[^1].Brain;
-        Arena(pupil,400);
+        // tools/train_story.sh measures its nets itself.
+        if(!blind)Arena(pupil,400);
     }
 
     static double Pace(Bout[][] all,int n)=>all.Sum(b=>(double)b[n].Hits)/all.Sum(b=>(double)b[n].Seconds)*60;
