@@ -22,7 +22,7 @@ static class HollowChecks
         if(late){v.Progress.Victories=new[]{"Aldren","Varkun"};v.EnterHall();}
         // Other weapons are found in other places, so they go straight into the hand.
         if(!rusty && weapon!="sword"){v.Gear.Slots[20]=weapon;if(Inventory.TwoHanded(weapon))v.Gear.Slots[21]=null;}
-        v.Hero.ChangeHealth(9);
+        BossFair.Fill(v);
         return v;
     }
     /// <summary>The save that Playtest.command starts from: a sword, a shield and one potion at the door of the hall.</summary>
