@@ -12,7 +12,7 @@ public partial class Room
         bool thaw=taken.Contains("glacier:Relic of Winter");
         float time=visit.Time;
         if(area is "salthaven" or "graveyard" or "quarter" or "shoals" or "undertow" or "saltroad"){
-            var open=((FracturedLands)section).Glints;
+            var open=ground.Glints;
             for(int i=0;i<open.Length;i+=3){
                 var p=open[i];
                 int w=(int)(8*Math.Sin(time*1.6+i*.7));

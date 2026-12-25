@@ -4,7 +4,25 @@ using Godot;
 
 public abstract partial class CountryLayer : Node2D
 {
-    internal abstract Image Terrain(Visit visit,Image tree,Image meadow);
+    /// <summary>What paints the lands of this chapter. It runs on other threads too, so it must not touch the node.</summary>
+    internal abstract Func<LandFacts,Image,Terrain> Painter {get;}
+}
+/// <summary>Everything that the ground of a land depends on. A painter may ask for nothing else.</summary>
+/// <param name="Shut">The pass is closed.</param>
+/// <param name="Two">At least two guardians have fallen.</param>
+/// <param name="Still">The sea has gone out. Chapter III knows.</param>
+/// <param name="Open">The door of the desert is open. Chapter III knows this too.</param>
+/// <param name="Dark">The candles of the city are out. Chapter IV knows.</param>
+readonly record struct LandFacts(string Area,bool Blessed,bool CastleOpen,bool Shut,bool Sylvaran,bool Varkun,bool Two,bool Still=false,bool Open=false,bool Dark=false);
+/// <summary>The finished ground of a land, with what its painter noted down on the way.</summary>
+internal sealed record Terrain(Image Picture)
+{
+    /// <summary>Open water where the sea may sparkle. Empty inland.</summary>
+    internal Vector2I[] Glints=Array.Empty<Vector2I>();
+    /// <summary>The Flooded Quarter with the sea in its street.</summary>
+    internal Image Risen;
+    internal bool[] Ice;
+    internal void Dispose(){Picture.Dispose();Risen?.Dispose();}
 }
 
 public partial class Room
@@ -17,30 +35,47 @@ public partial class Room
     partial void WealdStands(string area,Action<int,Action> stand);
     partial void CityStands(Action<int,Action> stand);
     partial void CityLife();
-    CountryLayer section;
-    int sectionNumber;
-    (string Area, string[] Victories, bool Blessed, bool CastleOpen, bool Shut) landscapeState;
+    partial void ThirdFacts(ref LandFacts facts);
+    partial void FourthFacts(ref LandFacts facts);
+    // The land that is on the screen, and its picture.
+    Terrain ground;
     Image landscape;
+    readonly Dictionary<int,Func<LandFacts,Image,Terrain>> painters=new();
+    Several<LandFacts,Terrain> lands;
+    /// <summary>The lands that were seen last, and those that other threads have painted ahead. One takes 4 to 8 MB.</summary>
+    Several<LandFacts,Terrain> Lands
+    {
+        get {
+            if(lands!=null)return lands;
+            var tree=art["tree"];
+            // Another thread only looks at the numbers.
+            Canvas.Read(tree);
+            return lands=new(4,facts=>painters[Visit.Country(facts.Area).Chapter](facts,tree),land=>land.Dispose());
+        }
+    }
+    LandFacts LandNow(string area)
+    {
+        var progress=visit.Progress;
+        LandFacts facts=new(area,progress.Blessed,progress.CastleOpen,visit.ShutPass(area),
+            Array.IndexOf(progress.Victories,"Sylvaran")>=0,Array.IndexOf(progress.Victories,"Varkun")>=0,progress.Victories.Length>=2);
+        ThirdFacts(ref facts);FourthFacts(ref facts);
+        // The scene of a chapter names its painter.
+        int chapter=Visit.Country(area).Chapter;
+        if(!painters.ContainsKey(chapter)){
+            var section=GD.Load<PackedScene>(Campaign.Scene(chapter)).Instantiate<CountryLayer>();
+            painters[chapter]=section.Painter;
+            section.Free();
+        }
+        return facts;
+    }
     void DrawCountry()
     {
         if(visit.Chamber!=null){DrawHall();return;}
         var district=visit.Current;
-        if(sectionNumber!=district.Chapter){
-            section?.QueueFree();
-            var scene=Campaign.Scene(district.Chapter);
-            section=GD.Load<PackedScene>(scene).Instantiate<CountryLayer>();
-            AddChild(section);
-            sectionNumber=district.Chapter;
-            landscapeState=default;
-        }
-        // A victory replaces the array. The scenery can change even while the camera stays in town.
+        // The scenery can change even while the camera stays in town.
         var progress=visit.Progress;
-        var state=(progress.Area,progress.Victories,progress.Blessed,progress.CastleOpen,visit.ClosedPass);
-        if(landscapeState!=state){
-            landscape?.Dispose();
-            landscape=section.Terrain(visit,art["tree"],art["meadow"]);
-            landscapeState=state;
-        }
+        ground=Lands.For(LandNow(progress.Area));
+        landscape=ground.Picture;
         frame.Show(landscape,cx,cy);
         DrawWindows();
         // Everything that stands in the street is drawn in the order of its feet.

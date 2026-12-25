@@ -100,7 +100,7 @@ public sealed partial class Visit
     /// <summary>The dry wall within reach of the lantern.</summary>
     internal (string Id,Vector2 At,int Side)? DryWall=>HiddenDoor is {} door && Has("Ember Lantern") && Hero.Fight?.Cleared!=false && Vector2.Distance(Feet,door.At)<(Marked(door.Id)?30:62)?door:null;
     /// <summary>A room with a weapon is a deep secret. Three old marks on the wall are its only sign.</summary>
-    internal bool Marked(string id)=>chambers.TryGetValue(id,out var room) && room.Hall.Secret && room.Hall.Gear!="";
+    internal static bool Marked(string id)=>chambers.TryGetValue(id,out var room) && room.Hall.Secret && room.Hall.Gear!="";
     internal void OpenWall()
     {
         if(DryWall is not {} door)return;
@@ -121,6 +121,10 @@ public sealed partial class Visit
     /// <summary>What lies past the door of the first room.</summary>
     internal string Beyond=>Chamber is null || Current.South!=Temple.Door?"":SecretHomes.TryGetValue(Temple.Door,out string home)?
         home=="green"?"Willowbrook":country[home].Name:country[Temple.Door].Name;
+    /// <summary>The land where the door of this site stands, or "green" for the village.</summary>
+    internal string Outside=>SecretHomes.TryGetValue(Temple.Door,out string home)?home:Temple.Door;
+    internal static bool Indoors(string area)=>chambers.ContainsKey(area);
+    internal static (Site Site,Hall Hall) Indoor(string area)=>chambers[area];
     void LeaveSite()
     {
         string door=Temple.Door;

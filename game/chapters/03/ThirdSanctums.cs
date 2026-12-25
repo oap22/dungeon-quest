@@ -6,17 +6,25 @@ using System.Threading.Tasks;
 public partial class Room
 {
     Canvas thirdMasonry;
-    string thirdHall;
+    /// <param name="Open">The way out of the lake or the desert is free.</param>
+    readonly record struct Masonry(string Area,bool Open);
+    // The old hall stays on the screen while the next one is painted, so there are two.
+    Several<Masonry,Canvas> thirdBaked;
+    Several<Masonry,Canvas> ThirdBaked=>thirdBaked??=new(2,facts=>{
+        var (site,room)=Visit.Indoor(facts.Area);
+        return new ThirdHall(room,site.Door=="undertow",site.Door=="tomb",facts.Open).Paint(Visit.Country(facts.Area));
+    });
+    Masonry MasonryNow(string area)=>new(area,Visit.Indoor(area).Site.Door switch{"undertow"=>false,"tomb"=>visit.DoorOpen,_=>visit.LakeClear});
+    partial void ThirdAhead(string area)
+    {
+        // The rooms of the three guardians have walls of their own.
+        var (site,room)=Visit.Indoor(area);
+        if(site.Door is "undertow" or "tomb" or "glacier" && room.Guardian=="")ThirdBaked.Promise(MasonryNow(area),art);
+    }
 
     void SanctuaryStone(bool sea,bool sand)
     {
-        var room=visit.Chamber;
-        bool open=sea?false:sand?visit.DoorOpen:visit.LakeClear;
-        string state=room.Name+open;
-        if(thirdHall!=state){
-            thirdHall=state;
-            thirdMasonry=new ThirdHall(room,sea,sand,open).Paint(visit.Current);
-        }
+        thirdMasonry=Veiled(ThirdBaked,MasonryNow(visit.Progress.Area),thirdMasonry??Night());
         // Door bars and locks are dynamic and already rendered by DrawHall.
         void Copy(int x,int y,int right,int bottom)=>frame.BlitRect(thirdMasonry,new(x,y,right-x,bottom-y),new(x,y));
         const int west=Arena.Left-40,east=Arena.Right+41,north=Arena.Top-52,south=Arena.Bottom+36;

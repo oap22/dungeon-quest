@@ -141,7 +141,7 @@ internal sealed partial class RiverPaint
 
 public partial class Room
 {
-    partial void PaintThirdHall(RiverPaint paint)
+    static partial void PaintThirdHall(RiverPaint paint,HallLook visit)
     {
         if(visit.Temple.Door=="undertow" && visit.Chamber.Guardian=="Nerath")paint.LowestRoom();
         if(visit.Temple.Door=="tomb" && visit.Chamber.Guardian=="Azhar")paint.NameWall();

@@ -77,6 +77,17 @@ public sealed partial class Visit
         }
     }
     internal int Burnt=>burnt.Count;
+    /// <summary>One bit for each fitting of this hall that has burned away, in the order of its layout.</summary>
+    internal ulong BurnedAway
+    {
+        get {
+            if(Chamber is null || Facts(Chamber).Fittings is not {} all)return 0;
+            ulong cut=0;
+            bool gone=Has("Thorns");
+            for(int i=0;i<all.Length;i++)if(all[i].Kind=="bramble" && (gone || burnt.Contains(all[i])))cut|=1ul<<i;
+            return cut;
+        }
+    }
     /// <summary>Brambles across a passage that the lantern can reach from here.</summary>
     internal Fitting BrambleNear=>Chamber is null || !Has("Ember Lantern")?null:
         Fittings.FirstOrDefault(f=>f.Kind=="bramble" && f.Body.Holds(Feet,38));

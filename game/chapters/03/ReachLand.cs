@@ -63,15 +63,20 @@ static class BelowIce
         }
         return (far,line);
     }
-    static readonly Dictionary<(string,int),Canvas> known=new();
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<(string,int),Lazy<Canvas>> known=new();
     // The engine's own rounding of a colour.
     static uint Ink(Color c)=>Byte(c.R)|Byte(c.G)<<8|Byte(c.B)<<16|Byte(c.A)<<24;
     static uint Byte(float v)=>(uint)Math.Clamp(v*255.0,0,255);
     /// <summary>A picture to lay over the ice. Place -1 is the empty bottom of the lake.</summary>
     internal static Canvas Picture(string area,bool[] ice,int place)
     {
-        if(known.TryGetValue((area,place),out var image))return image;
-        image=new Canvas(W,H);
+        // Another thread may have begun with it. Then this waits.
+        return known.GetOrAdd((area,place),_=>new(()=>Paint(ice,place))).Value;
+    }
+    internal static bool Known(string area,int place)=>known.ContainsKey((area,place));
+    static Canvas Paint(bool[] ice,int place)
+    {
+        var image=new Canvas(W,H);
         var to=image.Pixels;
         var random=new Random(place*31+7);
         // How far each pixel lies from the shore. The ice is white there, and hides more.
@@ -101,7 +106,7 @@ static class BelowIce
             if(Capsule(x,y,60,330,660,200,80)<0 || (to[y*W+x]>>24)/255f<.1f || (to[y*W+Math.Min(W-1,x+r+3)]>>24)/255f<.1f)continue;
             for(int j=0;j<=r;j++)for(int i=-r-j/2;i<=r;i++)to[(y+j)*W+x+i]=Ink(new Color(j==0?"7fb0bd":"3f7389",.8f));
         }
-        return known[(area,place)]=image;
+        return image;
     }
 }
 
@@ -160,10 +165,19 @@ public partial class Room
         if(area=="greyhold" && visit.LakeClear && !visit.Progress.Blessed)stand(336,()=>SmallFlag(446-cx,336-cy,false));
         if(visit.OnDarkIce)foreach(var mark in visit.ShapeMarks.ToArray())stand((int)mark.Y,()=>SmallFlag((int)mark.X-cx,(int)mark.Y-cy,false));
     }
+    (string Area,int Place) iceAhead;
+    partial void IceAhead(string area)
+    {
+        if(area is not ("watch" or "caverns"))return;
+        int place=visit.LakeClear?-1:visit.ShapePlace;
+        if(iceAhead==(area,place) || BelowIce.Known(area,place))return;
+        iceAhead=(area,place);
+        Lands.After(LandNow(area),land=>{if(land.Ice!=null)BelowIce.Picture(area,land.Ice,place);},art);
+    }
     /// <summary>The ice of the lake, before anybody stands on it.</summary>
     void DarkIce()
     {
-        if(!visit.OnDarkIce || section is not FracturedLands {Ice:{} ice})return;
+        if(!visit.OnDarkIce || ground.Ice is not {} ice)return;
         string area=visit.Progress.Area;
         // There is no lake bed in the caverns, only rock.
         int place=visit.LakeClear?-1:visit.ShapePlace;
@@ -197,7 +211,7 @@ public partial class Room
     /// <summary>Held over the ice, the lens takes the frost away. Snow hides the rest for a moment.</summary>
     void OverIce()
     {
-        if(!visit.OnDarkIce || section is not FracturedLands {Ice:{} ice})return;
+        if(!visit.OnDarkIce || ground.Ice is not {} ice)return;
         int x=(int)visit.Feet.X-cx,y=(int)visit.Feet.Y-cy;
         if(visit.Holds(Visit.IceLens) && visit.Hero.Fight is not {Cleared:false}){
             var under=BelowIce.Picture(visit.Progress.Area,ice,visit.LakeClear?-1:visit.ShapePlace);
