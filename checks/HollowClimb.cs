@@ -53,6 +53,8 @@ static class HollowClimb
                 });
                 foreach(bool still in new[]{false,true}){
                     var some=Enumerable.Range(0,people).Where(k=>stops[k]==still).ToArray();
+                    // Nobody good stands still for long, so this group can be empty.
+                    if(some.Length==0)continue;
                     double mean=some.Average(k=>won[k]),error=Math.Sqrt(some.Sum(k=>(won[k]-mean)*(won[k]-mean)))/some.Length;
                     double time=some.Sum(k=>minutes[k]),pace=some.Sum(k=>hits[k])/time,off=Math.Sqrt(some.Sum(k=>Math.Pow(hits[k]-pace*minutes[k],2)))/time;
                     Console.WriteLine(FormattableString.Invariant($"{Path.GetFileName(file)} {(skill==0?"ordinary":"skilled"),-8} {(still?"stop":"move")}: {pace:F3} +- {off:F3} hits a minute, wins {mean*100:F1} +- {error*100:F1} in 100, {time/some.Length/4*60:F0} s a fight"));

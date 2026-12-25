@@ -61,12 +61,12 @@ public partial class Room
         cityClock=clock;
         if(visit.BellRung!=bellHeard){
             bellHeard=visit.BellRung;
-            if(bellHeard)CityVoice(ref ownBell,.9f,s=>{Ring(s,0,1320,.2f,7);Ring(s,.16f,1320,.14f,8);},-6);
+            if(bellHeard)CityVoice(ref ownBell,.9f,s=>{Ring(s,0,660,.24f,7);Ring(s,.16f,660,.17f,8);},-6);
         }
         bool answer=visit.BellAnswered && !visit.CandlesOut;
         if(answer!=answerHeard){
             answerHeard=answer;
-            if(answer)CityVoice(ref houseBells,2.6f,s=>{for(int i=0;i<9;i++)Ring(s,.08f+i*.17f+i%3*.05f,1050+i*173%700,.045f+i%4*.012f,6);},-8);
+            if(answer)CityVoice(ref houseBells,2.6f,s=>{for(int i=0;i<9;i++)Ring(s,.08f+i*.17f+i%3*.05f,440+i*173%350,.055f+i%4*.014f,6);},-8);
         }
         ShadowsInWindows(dt,answer);
         if(!visit.Progress.Blessed)PrintsStepAside();

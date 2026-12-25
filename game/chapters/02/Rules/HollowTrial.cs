@@ -16,6 +16,8 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     const int Rounds=3;
     /// <summary>Marked ground follows the traveller at first. For this long before the blow it stands still.</summary>
     const float LoopSet=.55f,StripSet=.8f,ChipSet=.6f;
+    /// <summary>The splinters: how flat their ground is, how near the trunk they fall behind the traveller, and how far a step must go to count.</summary>
+    const float ChipFlat=.6f,ChipNear=44,ChipStay=6;
     /// <summary>How far a warning has come. From .75 on, where its edge starts to flash, the ground stands still.</summary>
     static float Ripe(float left,float length,float set)=>left>set?.75f*(length-left)/(length-set):.75f+.25f*(1-Math.Max(0,left)/set);
     const float LoopLead=22,StripLead=22,ChipLead=26,CopyLead=20;
@@ -44,8 +46,8 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     internal readonly record struct Strip(float Y,float Half,float Progress){ internal bool Covers(Vector2 p)=>MathF.Abs(p.Y-Y)<Half; }
     internal Strip? Band {get;private set;}
     internal bool Sweeping=>Now==Turn.Sweep && Time<=0;
-    internal sealed class Chip { internal Vector2 At;internal float Time,Length;internal FoeMind.Move Move;internal bool Down=>Time<=0;internal float Progress=>Ripe(Time,Length,ChipSet);
-        internal bool Covers(Vector2 p)=>new Vector2(p.X-At.X,(p.Y-At.Y)/.6f).Length()<ChipRadius; }
+    internal sealed class Chip { internal Vector2 At,Lead;internal float Time,Length;internal FoeMind.Move Move;internal bool Down=>Time<=0;internal float Progress=>Ripe(Time,Length,ChipSet);
+        internal bool Covers(Vector2 p)=>new Vector2(p.X-At.X,(p.Y-At.Y)/ChipFlat).Length()<ChipRadius; }
     internal readonly List<Chip> Chips=new();
     internal WoodenCopy Copy {get;private set;}
     /// <summary>0 to 1 while the copy steps out of the trunk.</summary>
@@ -106,7 +108,8 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
 
     // ---- The mind
     internal const int HeadTurn=0,HeadLoop=1,HeadSweep=2,HeadChip=3,HeadCopy=4,HeadDraw=5,HeadCross=6;
-    /// <summary>Turn: sew, sweep or drop splinters. The next four aim at the feet, a step one way, or a step the other way.
+    /// <summary>Turn: sew, sweep or drop splinters. Loop, Sweep and Copy aim at the feet, a step one way, or a step the other way.
+    /// Splinters: on the way to the open trunk, or a step to the west or the east. A shield turns nearly all that fall at the feet, so that is no choice.
     /// Draw: after a run of loops that missed, let the stitch go or pull the thread tight. Cross: the first line lies under the middle of the feet, or more to the north or the south.</summary>
     internal static readonly MindPlan Plan=new("Old Hollow","old-hollow",12,("Turn",3),("Loop",3),("Sweep",3),("Splinters",3),("Copy",3),("Draw",2),("Cross",3));
     public FoeMind Mind {get;private set;}
@@ -500,19 +503,36 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     }
 
     // ---- Splinters
-    static Vector2 ChipAt(FoeMind.Move move,Vector2 feet)=>Floor(feet+new Vector2(move.Pick==0?0:move.Pick==1?-ChipLead:ChipLead,0));
+    /// <summary>How far from the feet it falls: a step to the west, a step to the east, or on the way to the open trunk. Whoever is already there gets it behind them.
+    /// None of these falls on someone who stays where they are. Without a move it falls at the feet.</summary>
+    static Vector2 ChipBeside(FoeMind.Move move,Vector2 feet)
+    {
+        if(move==null)return default;
+        if(move.Pick>0)return new(move.Pick==1?-ChipLead:ChipLead,0);
+        // The marked ground is flatter than it is wide.
+        var way=Door-feet;way.Y/=ChipFlat;
+        way=way.Length()<1?Vector2.UnitY:Vector2.Normalize(way);
+        if(Vector2.Distance(feet,Door)<ChipNear)way=-way;
+        return new Vector2(way.X,way.Y*ChipFlat)*ChipLead;
+    }
+    /// <summary>Where the traveller stood when the last splinters came loose, and how far they went from there since.</summary>
+    Vector2 rained;
+    float strayed;
     void Rain(){falling=2;next=0;Begin(Turn.Chips,0);}
     void StepChips(StreetRun hero,float dt)
     {
+        strayed=Math.Max(strayed,Vector2.Distance(hero.Feet,rained));
         if(Now==Turn.Chips && falling>0 && next<=0 && !Battle.Unseen){
-            var move=Mind.Choose(HeadChip);
-            Chips.Add(new(){At=ChipAt(move,Eye),Time=Warning,Length=Warning,Move=move});
-            falling--;next=.6f;
+            // Whoever stands still while the first splinters fall gets the next ones at the feet. That is a rule and not a choice, so it teaches him nothing.
+            var move=falling==1 && strayed<ChipStay?null:Mind.Choose(HeadChip);
+            var beside=ChipBeside(move,Eye);
+            Chips.Add(new(){At=Floor(Eye+beside),Lead=beside,Time=Warning,Length=Warning,Move=move});
+            rained=hero.Feet;strayed=0;falling--;next=.6f;
         }
         foreach(var chip in Chips){
             bool before=chip.Down;
             chip.Time-=dt;
-            if(chip.Time>ChipSet)chip.At=ChipAt(chip.Move,Eye);
+            if(chip.Time>ChipSet)chip.At=Floor(Eye+chip.Lead);
             if(before || !chip.Down)continue;
             bool hit=chip.Covers(hero.Feet),turned=hit && hero.Guarding(World.Gear);
             // A raised shield throws the splinters at the copy.

@@ -22,7 +22,7 @@ static class HollowChecks
         if(late){v.Progress.Victories=new[]{"Aldren","Varkun"};v.EnterHall();}
         // Other weapons are found in other places, so they go straight into the hand.
         if(!rusty && weapon!="sword"){v.Gear.Slots[20]=weapon;if(Inventory.TwoHanded(weapon))v.Gear.Slots[21]=null;}
-        v.Hero.ChangeHealth(9);
+        BossFair.Fill(v);
         return v;
     }
     /// <summary>The save that Playtest.command starts from: a sword, a shield and one potion at the door of the hall.</summary>
@@ -287,10 +287,47 @@ static class HollowChecks
         Require(old.Valid(HollowTrial.Plan.Cells) && old.Shift(3)>0,"an older memory grows and keeps its lessons");
         Console.WriteLine($"PASS {all} drawn threads, each after a run that missed, with a full warning, and then the stitch is open");
     }
+    /// <summary>Splinters that he aims fall beside someone who stays. Whoever stays while the first ones fall gets the second ones at the feet, and whoever walks does not.</summary>
+    static void Rains()
+    {
+        int first=HollowTrial.Plan.First(HollowTrial.HeadChip),rains=0,behind=0;
+        foreach(bool walks in new[]{false,true})foreach(bool near in new[]{false,true})for(int answer=0;answer<3;answer++){
+            var v=Crown("sword",false);
+            var t=(HollowTrial)v.Challenge;
+            t.Skip(2);t.Mind.Brain=new Bent(first+answer);
+            var met=new HashSet<object>();
+            int count=0;
+            for(int i=0;i<60*60 && t.Alive && t.Part==2;i++){
+                bool rain=t.Now==HollowTrial.Turn.Chips;
+                if(!rain)count=0;
+                var post=near?HollowTrial.Door+new Vector2(0,30):t.Post;
+                // Before the splinters it goes to its place. Then it stays, or walks up and down.
+                var pad=rain?new Pad(walks?new(MathF.Sin(i/15f)>0?1:-1,0):default):Vector2.Distance(v.Feet,post)>4 && t.Now==HollowTrial.Turn.Duel && t.Copy?.Threat==null?new Pad(Vector2.Normalize(post-v.Feet)):Footwork.Careful(v,t);
+                v.Step(1f/60,pad.Move,false,guard:pad.Guard,aim:pad.Aim);
+                v.Hero.ChangeHealth(9);
+                foreach(var chip in t.Chips)if(met.Add(chip)){
+                    count++;rains++;
+                    Require(chip.Length>=1.25f,$"splinters have a full warning, not {chip.Length:F2} s");
+                    if(count==2 && !walks)Require(chip.Move==null && chip.Covers(v.Feet),"whoever stays gets the second splinters at the feet");
+                    else{
+                        Require(chip.Move!=null,"splinters at the feet are only for someone who stays");
+                        if(answer==0 && count==1){
+                            bool there=Vector2.Distance(v.Feet,HollowTrial.Door)<44;
+                            Require(chip.At.Y>v.Feet.Y==there,"these splinters fall on the way to the trunk, or behind someone who is there");
+                            if(there)behind++;
+                        }
+                    }
+                }
+            }
+        }
+        Require(rains>=24 && behind>0,$"only {rains} splinters, {behind} of them behind the traveller");
+        Console.WriteLine($"PASS {rains} splinters: beside the feet when he aims them, at the feet of whoever stays");
+    }
     internal static void Run()
     {
         Copies();
         Pulls();
+        Rains();
         Forbidden();
         foreach(bool late in new[]{false,true})foreach(string weapon in new[]{"rusty-sword","sword","axe","thornlash","sting"}){
             float total=0,longest=0,shortest=999,worst=0;
