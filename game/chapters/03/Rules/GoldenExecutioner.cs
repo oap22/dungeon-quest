@@ -58,7 +58,7 @@ internal sealed class GoldenExecutioner(Visit visit):Bout(visit,"tomb")
                 // The long axe is no good at close range, so he makes room.
                 else if(Sees && Vector2.Distance(At,Target)<56){Me.Enemy=Low(At-Unit(Target-At)*dt*30);Travel+=dt*30;}
                 if(!Called && Me.Life<=FullLife/2 && Quiet){Call();break;}
-                if(over && Quiet && Sees)Decide();
+                if(Moment(over && Quiet && Sees,dt))Decide();
                 break;
             case Do.Drag:
                 if(!over)break;

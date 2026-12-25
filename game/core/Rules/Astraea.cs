@@ -42,7 +42,7 @@ internal sealed class Astraea(Visit visit):Bout(visit,"crystalabyss")
         Sticky(hero,dt);
         if(Snip(hero,dt))return;
         switch(State){
-            case Do.Weave:if(over && Quiet && Sees)Decide(hero);break;
+            case Do.Weave:if(Moment(over && Quiet && Sees,dt))Decide(hero);break;
             case Do.Pluck:
                 if(Blows.Any(b=>b.Kind=="light" && !b.Landed))break;
                 Note(hero);Wit.Ended(Landed?1:0);

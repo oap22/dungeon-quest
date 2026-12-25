@@ -31,6 +31,10 @@ if(Environment.GetEnvironmentVariable("QUEST_FOES") is string foes){
     if(Environment.GetEnvironmentVariable("QUEST_PUBLISH") is {Length:>0} models)FoeSchool.Publish(foes,work,models);else FoeSchool.Train(foes,work);
     return;
 }
+if(Environment.GetEnvironmentVariable("QUEST_REWARDS") is {Length:>0} rewards){RewardSchool.Run(rewards);return;}
+if(Environment.GetEnvironmentVariable("QUEST_TRAITS") is {Length:>0} traits){RewardSchool.Traits(traits);return;}
+if(Environment.GetEnvironmentVariable("QUEST_JUDGE") is {Length:>0} nights){RewardSchool.JudgeTiming(nights);return;}
+if(Environment.GetEnvironmentVariable("QUEST_TIMING") is {Length:>0} timing){TimingSchool.Train(timing,Environment.GetEnvironmentVariable("QUEST_OUT") ?? throw new ArgumentException("QUEST_OUT names a folder for the runs"));return;}
 if(Environment.GetEnvironmentVariable("QUEST_STORY") is {Length:>0} story){StorySchool.Publish(story);return;}
 if(Environment.GetEnvironmentVariable("QUEST_JOBS") is {Length:>0} jobs){FightJobs.Run(jobs);return;}
 if(Environment.GetEnvironmentVariable("QUEST_GATHER") is {Length:>0} pool){NetSchool.Pool(pool);return;}
@@ -63,6 +67,7 @@ switch(Environment.GetEnvironmentVariable("QUEST_ONLY")){
     case "ylvara":YlvaraChecks.Run();return;
     case "caelan":CaelanChecks.Run();return;
     case "auren":AurenChecks.Run();return;
+    case "poise":PoiseChecks.Run();return;
     case "brains":BrainChecks.Run();return;
     case "paths":PathChecks.Run();return;
     case "focus":FocusChecks.Run();return;
@@ -76,7 +81,7 @@ var (part,parts)=Environment.GetEnvironmentVariable("QUEST_PART")?.Split('/') is
 if(parts<1 || part<1 || part>parts)throw new ArgumentException("QUEST_PART is a number of all parts, such as 2/3");
 var groups=new Action[]{
     WeaponChecks.Run,SceneryChecks.Run,CampaignSaveChecks.Run,SecretChecks.Run,()=>BoutChecks.Run(),
-    ToadChecks.Run,WealdChecks.Run,WitChecks.Run,HordeChecks.Run,MillChecks.Run,
+    ToadChecks.Run,WealdChecks.Run,WitChecks.Run,HordeChecks.Run,PoiseChecks.Run,MillChecks.Run,
     MillRoadChecks.Run,FocusChecks.Run,AldrenChecks.Run,ThirdChecks.Run,HallChecks.Run,BlessingChecks.Run,
     GiftChecks.Run,HollowChecks.Run,VarkunChecks.Run,NerathChecks.Run,AzharChecks.Run,
     YlvaraChecks.Run,CaelanChecks.Run,AurenChecks.Run,BrainChecks.Run,DesignChecks.Run,

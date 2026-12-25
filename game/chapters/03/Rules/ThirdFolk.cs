@@ -52,6 +52,7 @@ internal static class ThirdFolk
 /// <summary>They counted the breaths for too long. Now they laugh.</summary>
 internal sealed class MadSailor(float x,float y,float life,MadSailor.Part part):Fiend("Mad Sailor",x,y,life)
 {
+    internal override bool Steps=>true;
     internal enum Part {Cutlass,Hook,Net}
     internal readonly Part Role=part;
     /// <summary>Seconds that a net still holds, and where it lies.</summary>
@@ -188,6 +189,7 @@ internal sealed class Doorway(float x,float y,float life):Fiend("Tall One",x,y,l
 /// <summary>A blue and gold beetle that takes names off the walls. Now and then it stops to eat.</summary>
 internal sealed class Scraper(float x,float y,float life):Fiend("Scarab",x,y,life)
 {
+    internal override bool Steps=>true;
     readonly float hunger=x*.37f%3.4f;
     internal bool Eating=>(Horde.Clock+hunger)%3.4f<.9f;
     internal override Timing Blow=>new(.6f,.14f,.75f);

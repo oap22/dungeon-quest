@@ -227,7 +227,7 @@ public partial class Room
         Sorted(at.Y,()=>{
             frame.Contact(x,y+1,30,10,.5f);
             if(gone && after>2.8f)model=Fading($"eirik-gone{hand}{turn}",model,Math.Clamp((int)((after-2.8f)*5),1,7));
-            Lay(model,150,x,y,hurt);
+            Lay(model,150,x,y-Hop(man.Poise),hurt);
             if(state is CommanderEirik.Do.Ice or CommanderEirik.Do.Thaw){
                 float melt=state==CommanderEirik.Do.Ice?0:p;
                 var block=Sculpt("eirik-ice",130,150,136,1,c=>{Bestiary.Berg(c,46,118,8);}).Body;

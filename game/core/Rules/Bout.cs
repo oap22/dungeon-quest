@@ -81,6 +81,16 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     private protected Cunning Wit;
     /// <summary>For the training tool.</summary>
     internal Cunning Mind=>Wit;
+    /// <summary>When it begins a move, and when it steps away from a blade.</summary>
+    internal Poise Poise {get;private set;}
+    /// <summary>Whether it is quick enough for a step to the side. Great, rooted and slow ones are not.</summary>
+    private protected virtual bool Nimble=>false;
+    /// <summary>The place where its feet end up when it moves there.</summary>
+    private protected virtual Vector2 Foothold(Vector2 to)=>World.Ground(Beside(to));
+    /// <summary>It may begin a move now. Does it? Ask in each frame in which it walks freely.</summary>
+    private protected bool Moment(bool can,float dt)=>Poise.Between(Me,can,Life/FullLife,dt,Nimble && Hurtable);
+    /// <summary>It is in the middle of a step, so it does not walk.</summary>
+    private protected bool Stepping=>Poise.Stepping>0;
     /// <summary>The last move hit the traveller.</summary>
     private protected bool Landed;
     float swing;
@@ -179,6 +189,7 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
         Battle.Foes=new[]{new Foe{Life=cleared?0:FullLife,Enemy=new(240,96)}};
         if(cleared){After=99;return;}
         Wit=new(World,Species);
+        Poise=new(World,Species,true,(_,to)=>Foothold(to),Wit.Habits);
         Arrive();
     }
     private protected override void Startle()
@@ -210,8 +221,9 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
             // A strike outside an opening does half the harm.
             if(Strike(Me,Open?1:.5f,1))Wounded();
             else if(Me.Life<before)Wounded();
-            if(Beaten)return;
+            if(Beaten){Poise.Look(0,FullLife,dt);return;}
         }
+        Poise.Look(Life,FullLife,dt);
         // While its breath is held it stands like a statue, and only blades reach it.
         if(dt<=0)return;
         float step=Battle.Pace(Me,dt);
@@ -235,7 +247,7 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     {
         float before=World.Hero.Hearts;
         Hit(source,damage,grab);
-        if(World.Hero.Hearts<before)Landed=true;
+        if(World.Hero.Hearts<before){Landed=true;Poise.Hit();}
     }
     /// <summary>Where the boss believes the traveller is. The Hush can hide the true place.</summary>
     private protected Vector2 Target=>Battle.Seen(World.Hero.Feet);

@@ -58,7 +58,7 @@ internal sealed class SilasBlackwake(Visit visit):Bout(visit,"blackwake")
                 var way=gap.Length()>112?Route(Target):gap.Length()<70?-Unit(gap):new Vector2(-gap.Y,gap.X)/Math.Max(1,gap.Length())*.6f;
                 Me.Enemy=Low(Beside(At+way*dt*40));
                 Travel+=dt*40;
-                if(over && Quiet && Sees)Decide();
+                if(Moment(over && Quiet && Sees,dt))Decide();
                 break;
             case Do.Still:
                 Face(Target);

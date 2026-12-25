@@ -33,6 +33,8 @@ internal abstract class Fiend
     }
     internal Horde Horde;
     internal Wit Wit;
+    /// <summary>When it strikes and when it steps away. Only a kind with choices has one.</summary>
+    internal Poise Poise;
     internal Wit.Choice Pick;
     /// <summary>The way it means to strike, and the spot it aims at.</summary>
     internal Vector2 Aim=Vector2.UnitY,Target;
@@ -59,6 +61,8 @@ internal abstract class Fiend
     internal virtual bool Harmless=>false;
     /// <summary>It walks around things that stand in its way.</summary>
     internal virtual bool Moves=>true;
+    /// <summary>It can step away from a blade.</summary>
+    internal virtual bool Steps=>false;
     /// <summary>A strong blow or a whip can push and pull it.</summary>
     internal virtual bool Light=>Moves;
     /// <summary>It can strike past things that stand in the way.</summary>
@@ -182,7 +186,7 @@ internal sealed class Horde
     internal void Add(Fiend one)
     {
         one.Horde=this;
-        if(one.Choices.Length>0)one.Wit=new(World,one.Kind,one.Choices);
+        if(one.Choices.Length>0){one.Wit=new(World,one.Kind,one.Choices);one.Poise=new(World,one.Kind,one.Steps,(from,to)=>Step(from,to));}
         Pack.Add(one);
         Battle.Foes=Pack.Select(f=>f.Body).ToArray();
     }
@@ -217,6 +221,7 @@ internal sealed class Horde
             f.Below=one.Hidden || f.Walked;
             f.Flash=Math.Max(0,f.Flash-dt);
             if(f.Life>0 && (one.Bare || f.Pierced && !one.Hidden || f.Shown>0) && Battle.Strike(f,hero,gear,Encounter.Unit(f.Enemy-hero.Feet)) && !begun){begun=true;World.Learn(Habit.Waits,-1);}
+            one.Poise?.Look(f.Life,one.MaxLife,dt);
             if(f.Life<=0){
                 if(f.Walked)one.Aim=f.Away;
                 one.Lie(hero,gear,dt);
@@ -243,7 +248,8 @@ internal sealed class Horde
             if(Battle.Unseen && f.Attack<=0)continue;
             one.Tick(pace);
             if(f.Attack>0)Act(one,hero,gear,pace);
-            else if(one.Rest<=0 && one.Wants(far) && !Taken(one) && (one.Through || sight(f.Enemy,feet)) && Battle.Starts(f))Begin(one,hero,gear);
+            else if(Ready(one,far,feet) is var can && (one.Poise?.Between(f,can,f.Life/one.MaxLife,pace) ?? can) && Battle.Starts(f))Begin(one,hero,gear);
+            else if(one.Poise?.Stepping>0)one.Aim=Encounter.Unit(feet-f.Enemy);
             else{
                 one.Aim=Encounter.Unit(feet-f.Enemy);
                 // They have seen the third swing too often, so they are already gone.
@@ -262,6 +268,7 @@ internal sealed class Horde
         Traces.RemoveAll(t=>t.Age>t.Seconds+.4f);
         Spread();
     }
+    bool Ready(Fiend one,float far,Vector2 feet)=>one.Rest<=0 && one.Wants(far) && !Taken(one) && (one.Through || sight(one.Body.Enemy,feet));
     int begins;
     /// <summary>With the warrior sword, one who always ends with the thrust teaches them to step back from it.</summary>
     internal bool Wary(StreetRun hero,Inventory gear)=>gear.Item(Inventory.WeaponSlot)=="sword" && hero.ThrustComes && World.HabitOf(Habit.Swings)>.15f;
@@ -299,8 +306,10 @@ internal sealed class Horde
             if(!one.Struck && one.Harm>0 && one.Covers(hero.Feet)){
                 one.Struck=true;
                 one.Wit?.Result(one.Pick,1);
+                float hearts=hero.Hearts;
                 bool guarded=Battle.ResolveHit(hero,gear,Encounter.Unit(f.Enemy-hero.Feet),
                     one.Magic?Encounter.AttackKind.Projectile:Encounter.AttackKind.Melee,one.Harm);
+                if(hero.Hearts<hearts)one.Poise?.Hit();
                 World.Learn(Habit.Guards,guarded?1:-1);
                 one.Landed(guarded);
             }

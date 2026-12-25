@@ -134,3 +134,26 @@ A practice opponent stands at the door with the hearts that its victories give (
 ## Check a boss
 
 `checks/BossFair.cs` asks the same questions of every boss that can be read through `IBossFight`: does each blow land only on marked ground, was the mark there for the whole warning, can a careful traveller win with every weapon, and does a careless one get hurt? A new boss needs one line with its door and the names of its attacks. `QUEST_ONLY=varkun dotnet run -c Release --project checks` runs one boss. `QUEST_WHY=1` prints every hit.
+
+## When to strike and when to step away
+
+`Poise` (`game/core/Rules/Poise.cs`) is a second small net beside the one that chooses how to strike. It works for every regular enemy with a net except the Rootling, for Mudbell and for the 13 bosses that are a `Bout`. The main bosses choose their pauses with their own `Pause` choice. Without `game/models/<enemy>/timing.json` an enemy strikes as soon as it can and never steps, as before.
+
+- Four enemies have such a file: the Scarab, the King's Guard, the Rat King and Rosethorn, who only waits and strikes. All were trained with `QUEST_SKILL=0-100 QUEST_ROUNDS=160` and the score below, for 320,000 fights. The best of five seeds went in: 2, 1, 1 and 1. The other 40 kinds gained one win in 100 or less against skilled players after 80,000 fights, so they stay as before. Four times the training helped these four, so it may help others too. On 2,000 new players each (`QUEST_FIRST=90000000`), wins in 100 without and with the net:
+
+| Enemy | Ordinary players | Skilled players |
+| --- | --- | --- |
+| Scarab (three at once) | 9.5, 15.6 | 4.6, 12.4 |
+| King's Guard | 7.5, 14.5 | 0.5, 8.7 |
+| Rosethorn | 59.6, 63.6 | 47.6, 56.6 |
+| Rat King | 28.9, 31.4 | 3.9, 5.4 |
+
+- In the practice room the line "When it strikes" switches the net off, to compare with the old way.
+- Choices: strike, wait, step west, step east, step back. It decides ten times a second while it walks freely, never in its own blow or in the rest after it. It holds back a strike for 1.6 seconds at most.
+- A step is 32 pixels in .15 seconds, then none for 3 seconds. Only the quick ones can step: Briarwolf, Archer, Mad Sailor, Scarab, Star Eye, Watchman, King's Guard, Rat King, Sir Veyron, Eirik, Lyra and the Perfect Knight. Caelan can't be hurt outside his openings, so he has nothing to step away from.
+- It sees the player's swing, charge and special .2 seconds late. The other inputs: the way to the player, whether they come closer, their weapon, guard and hearts, its own life, whether it could strike and how long it has waited, the room on each side, and the habit profile.
+- Score: hit +1, its whole life lost -3, player falls +5, step -.05, second -.01. A later event counts half after 10 seconds. `QUEST_REWARD` changes all six numbers. The 10 seconds matter most: with .5 or 3 seconds the Scarab and the King's Guard hardly learn anything. The other numbers can change a lot without a clear difference.
+- The practice players have the hearts of the story point where the enemy first stands (3 to 10). Before that fix all had 3 or 4. Do not compare numbers from before and after it.
+- `checks/RewardSchool.cs` compares rewards. `QUEST_REWARDS=list.txt` with `QUEST_BOSS` and `QUEST_OUT` trains and judges a boss with each reward in the list, on the same players. For five bosses the best was `blows=1 open=1`: +1 for each blow that lands before the next choice of the same kind, minus up to 1 for a full opening. `QUEST_JUDGE` judges runs of `tools/train_timing.sh`. Judge on players who keep moving (`QUEST_TRAITS` lists the others).
+
+`tools/train_timing.sh WORKDIR [ENEMIES]` trains it with PPO in whole fights. `QUEST_SKILL=0-100` adds skilled players and a second exam against the best ones. `QUEST_ONLY=poise` runs its rule checks.

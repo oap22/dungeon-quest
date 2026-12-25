@@ -49,7 +49,7 @@ public partial class Room
             return;
         }
         bool hurt=glass.Body.Flash>.09f && !glass.Beaten;
-        float high=glass.High>0?34*MathF.Sin(MathF.PI*glass.High):0;
+        float high=glass.High>0?34*MathF.Sin(MathF.PI*glass.High):Hop(glass.Poise);
         Sorted(at.Y,()=>{
             if(state==PerfectKnight.Do.Dash)for(int k=4;k>0;k--){
                 var q=V.Lerp(at,glass.From,k*.09f);

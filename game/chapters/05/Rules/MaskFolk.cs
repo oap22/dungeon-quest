@@ -19,6 +19,7 @@ internal static class MaskFolk
 /// <summary>The king's face over a face that is blank. Take the mask off, and it sits down.</summary>
 internal sealed class MaskedGuard(float x,float y,float life):Fiend("King's Guard",x,y,life)
 {
+    internal override bool Steps=>true;
     /// <summary>Its last blow came right after the one before.</summary>
     internal bool Second;
     internal override Timing Blow=>new(.85f,.16f,.85f);

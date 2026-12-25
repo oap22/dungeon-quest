@@ -115,6 +115,7 @@ internal sealed class HollowStar(float x,float y,float life):PeakFiend("Hollow S
 /// <summary>A star with an eye, on a nerve. It opens on the beat and burns what it looks at.</summary>
 internal sealed class StarEyed(float x,float y,float life):PeakFiend("Star Eye",x,y,life)
 {
+    internal override bool Steps=>true;
     internal override Timing Blow=>new(1.0f,1.15f,1.1f);
     internal override Ground Cover=>new(global::Cover.Line,176,12);
     internal override string Art=>"Bat";

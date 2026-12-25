@@ -39,6 +39,7 @@ internal sealed class PerfectKnight(Visit visit):Bout(visit,"")
     internal bool Guards=>Gone==0 && Shielded && State==Do.Stand;
     internal override bool Hurtable=>State is not (Do.Glass or Do.Step or Do.Fade) && !Guards;
     internal override bool Open=>State is Do.Rest or Do.Crack;
+    private protected override bool Nimble=>true;
     internal override bool Lantern=>false;
     internal override bool Allows(Visit.Hall next)=>true;
     internal override bool Movable(Foe foe)=>false;
@@ -66,7 +67,7 @@ internal sealed class PerfectKnight(Visit visit):Bout(visit,"")
             case Do.Step:if(over)Enter(Do.Stand,.6f);break;
             case Do.Stand:
                 Pace(dt);
-                if(over && Quiet && Sees)Decide();
+                if(Moment(over && Quiet && Sees,dt))Decide();
                 break;
             case Do.Fade:
                 if(!over)break;
@@ -102,7 +103,7 @@ internal sealed class PerfectKnight(Visit visit):Bout(visit,"")
     void Pace(float dt)
     {
         Face(Target);
-        if(!Sees)return;
+        if(!Sees || Stepping)return;
         var gap=Target-At;float far=gap.Length();
         float want=Hits switch{Way.Bow=>190,Way.Whip=>112,Way.Thrust=>74,_=>54};
         if(far>want+12)Walks=!Walk(Target,58,dt);

@@ -38,6 +38,7 @@ internal static class CityFolk
 /// <summary>It stands on the inside of the door. When one of them turns, all of them turn.</summary>
 internal sealed class Watchman(float x,float y,float life):Fiend("Watchman",x,y,life)
 {
+    internal override bool Steps=>true;
     bool turned;
     internal override float Sight=>62;
     internal override int Rank=>Awake>=0?1:0;
