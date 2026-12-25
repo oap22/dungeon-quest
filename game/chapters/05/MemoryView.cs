@@ -92,34 +92,8 @@ public partial class Room
             }
         }
     }
-    void FallGround(MemoryTrial.Mark one)
-    {
-        const float r=MemoryTrial.FallWide,flat=MemoryTrial.Flat;
-        string edge=Warning(one.Progress);
-        bool late=Late(one.Progress);
-        var warm=Canvas.Ink(edge);
-        for(int y=(int)(-r*flat);y<=r*flat;y++)for(int x=(int)-r;x<=r;x++)
-            if(new V(x,y/flat).Length()<r*one.Progress)frame.Tint((int)one.At.X+x,(int)one.At.Y+y,warm,.2f);
-        for(int i=0;i<180;i++){
-            float a=i*MathF.Tau/180;
-            if(i%10<7 || late)Box((int)(one.At.X+r*MathF.Cos(a)),(int)(one.At.Y+r*flat*MathF.Sin(a)),late?2:1,late?2:1,edge);
-        }
-    }
-    void StepGround(MemoryTrial.Mark one)
-    {
-        const int wide=(int)MemoryTrial.StepWide;
-        string edge=Warning(one.Progress);
-        bool late=Late(one.Progress);
-        var warm=Canvas.Ink(edge);
-        var side=new V(-one.Way.Y,one.Way.X);
-        float end=one.Long+10,run=-8+(end+8)*one.Progress;
-        for(float d=-8;d<=end;d+=.7f)for(float k=-wide;k<=wide;k+=.7f){
-            var p=one.At+one.Way*d+side*k;
-            bool rim=MathF.Abs(k)>wide-1 || d<-7 || d>end-1;
-            if(rim){if(late || (int)(d+k+90)%9<6)Box((int)p.X,(int)p.Y,late?2:1,late?2:1,edge);}
-            else if(d<run && ((int)p.X+(int)p.Y&1)==0)frame.Tint((int)p.X,(int)p.Y,warm,.2f);
-        }
-    }
+    void FallGround(MemoryTrial.Mark one)=>Foretell(Omen.Spot(one.At,MemoryTrial.FallWide,MemoryTrial.Flat),Matter.Paper,one.Progress);
+    void StepGround(MemoryTrial.Mark one)=>Foretell(Omen.Line(one.At-one.Way*8,one.Way,one.Long+18,MemoryTrial.StepWide),Matter.Paper,one.Progress);
     /// <summary>The line that the needle went.</summary>
     void RedCut(MemoryTrial.Mark one,float age)
     {

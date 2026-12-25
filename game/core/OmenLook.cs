@@ -9,8 +9,10 @@ public partial class Room
     // QUEST_LOOK="outdir omens FOE PART FROM TO RATE [calm]": films any fight of the practice room, to review its attack warnings.
     // Write _ for a space in the name. PART starts at 1. Against a boss a careful player fights. Against others the traveller walks up, stands still and looks away. With "calm" nobody strikes, so a boss lives long enough to show every attack.
     // At the end it prints how long the frames took to draw. times.txt has each frame, in milliseconds.
+    // QUEST_LOOK="outdir omens materials" draws every material on a line, an arc and a spot, early, halfway and just before the blow.
     void OmenLook(string folder,string[] words)
     {
+        if(words[0]=="materials"){OmenMaterials(folder);return;}
         mill=null;titleActive=false;paused=false;
         string name=words[0].Replace('_',' ');
         var foe=Array.Find(PracticeRoom.Foes,f=>f.Name==name || f.Id==name);
@@ -44,5 +46,20 @@ public partial class Room
         File.WriteAllLines(Path.Combine(folder,"times.txt"),took.Select(t=>$"{t:0.000}"));
         took.Sort();
         if(took.Count>0)GD.Print($"{foe.Name}: middle frame {took[took.Count/2]:0.0} ms, average {took.Average():0.0} ms, slowest 1 in 20 {took[took.Count*19/20]:0.0} ms");
+    }
+    void OmenMaterials(string folder)
+    {
+        clock=7;cx=cy=0;
+        foreach(var matter in Enum.GetValues<Matter>()){
+            for(int y=View.Top;y<=View.Bottom;y++)for(int x=View.Left;x<=View.Right;x++)frame.SetPixel(x,y,Canvas.Ink(Grain(x/24,y/14)<.5f?"6c645e":"5e5752"));
+            for(int k=0;k<3;k++){
+                float ready=new[]{.3f,.65f,.95f}[k];int x=View.Left+8+k*212;
+                Foretell(Omen.Line(new(x,View.Top+50),V.UnitX,196,24),matter,ready);
+                Foretell(Omen.Arc(new(x+4,View.Top+190),V.UnitX,96,1.1f),matter,ready);
+                Foretell(Omen.Spot(new(x+150,View.Top+190),44),matter,ready);
+                Foretell(Omen.Spot(new(x+70,View.Top+320),34,.7f),matter,ready);
+            }
+            frame.SavePng(Path.Combine(folder,matter+".png"));
+        }
     }
 }

@@ -215,21 +215,21 @@ public partial class Room
     {
         const float r=MemoryRoom.Blow;
         bool now=progress>1;
-        float age=now?progress-1:0,grown=now?1:progress;
+        if(!now){
+            // A memory burns away under his hand.
+            Foretell(Omen.Spot(at,r,.74f),Matter.Paper,progress);
+            return;
+        }
+        float age=progress-1;
         for(int i=0;i<13;i++){
             float a=i*MathF.Tau/13+.2f,b=a;var p=at;
-            int n=(int)(r*(.7f+Speck(i,21)*.34f)*grown);
+            int n=(int)(r*(.7f+Speck(i,21)*.34f));
             for(int j=0;j<n;j++){
                 b+=(Speck(i*90+j,22)-.5f)*.42f;b+=(a-b)*.06f;
                 p+=new V(MathF.Cos(b),MathF.Sin(b)*.74f);
-                int w=now?j<n*.5f?4:2:j<n*.4f?2:1;
-                Box((int)p.X-w/2,(int)p.Y,w,now?2:1,now?age<.4f?"ffffff":"ffe28a":j<n*.6f?"fff0b0":"f0a040");
+                int w=j<n*.5f?4:2;
+                Box((int)p.X-w/2,(int)p.Y,w,2,age<.4f?"ffffff":"ffe28a");
             }
-        }
-        if(!now){
-            for(int i=0;i<230;i++){float a=i*MathF.Tau/230;if(i%10<7||Late(progress))Box((int)(at.X+r*MathF.Cos(a)),(int)(at.Y+r*.74f*MathF.Sin(a)),Late(progress)?2:1,Late(progress)?2:1,Warning(progress));}
-            frame.Glow((int)at.X,(int)at.Y,(int)(r*progress)+8,(int)(r*.74f*progress)+6,Canvas.Ink("ffb050"),.4f);
-            return;
         }
         for(int k=0;k<3;k++){
             float q=r*(age*1.3f-k*.12f);if(q<4)continue;
@@ -248,14 +248,10 @@ public partial class Room
         var side=new V(-way.Y,way.X);
         bool now=progress>1;
         float age=now?progress-1:0,half=MemoryRoom.Beam;
-        for(float t=8;t<700;t+=now?.55f:1){
+        if(!now)Foretell(Ground(("beam",hand,way),Omen.Line(hand,way,520,half),p=>MemoryRoom.InBeam(p,hand,way),whole:true,roof:MemoryRoom.WallFoot),Matter.Paper,progress);
+        else for(float t=8;t<700;t+=.55f){
             var c=hand+way*t;
             if(c.X<View.Left-20||c.X>View.Right+20||c.Y<View.Top-20||c.Y>View.Bottom+20)break;
-            if(!now){
-                if((int)(t/6)%3!=2||Late(progress))foreach(int d in new[]{-1,1}){var p=c+side*(d*half);Box((int)p.X,(int)p.Y,Late(progress)?2:1,Late(progress)?2:1,Warning(progress));}
-                if(((int)t&3)==0)Box((int)c.X,(int)c.Y,1,1,"fff0b0");
-                continue;
-            }
             float w=half*(1-age*age)*(1+.10f*MathF.Sin(t*.13f-clock*30));
             for(float k=-w;k<=w;k+=.55f){
                 var p=c+side*k;float e=MathF.Abs(k)/w;
@@ -291,8 +287,8 @@ public partial class Room
     /// <param name="to">-1 for the left wall, 1 for the right wall.</param>
     void TurnWarning(int to,float progress)
     {
-        for(int y=MemoryRoom.WallFoot;y<=Arena.Bottom;y++)for(int k=0;k<34;k++){int x=to<0?Arena.Left+k:Arena.Right-k;if(((x&1)*2+(y&1)*3&3)*.25f<(1-k/34f)*progress)frame.Tint(x,y,Canvas.Ink("ffb754"),.34f);}
-        for(int y=MemoryRoom.WallFoot;y<=Arena.Bottom;y++)if((y/7)%3!=2||Late(progress))Box(to<0?Arena.Left+33:Arena.Right-34,y,Late(progress)?2:1,1,Warning(progress));
+        float edge=to<0?Arena.Left+34:Arena.Right-34;
+        Foretell(Ground(("crash",to),Omen.Line(new(edge,170),new(to<0?-1:1,0),34,120),p=>to<0?p.X<edge:p.X>edge,whole:true,roof:MemoryRoom.WallFoot),Matter.Paper,progress);
         for(int i=0;i<70;i++){
             float t=(clock*(.4f+Speck(i,31)*.5f)+Speck(i,32))%1,x=to<0?460-t*470:20+t*470,y=58+Speck(i,33)*212+t*t*8;
             Box((int)x,(int)y,2+(int)(t*8*progress),1,i%4==0?"fff0c8":i%2==0?"b09098":"7a5a70");
@@ -305,7 +301,7 @@ public partial class Room
         const float r=MemoryRoom.Chair;
         if(progress<1){
             frame.Contact((int)at.X,(int)at.Y,(int)(6+18*progress),(int)(4+12*progress),.30f+.35f*progress);
-            for(int i=0;i<100;i++){float a=i*MathF.Tau/100;if(i%10<7||Late(progress))Box((int)(at.X+r*MathF.Cos(a)),(int)(at.Y+r*.74f*MathF.Sin(a)),Late(progress)?2:1,1,Warning(progress));}
+            Foretell(Omen.Spot(at,r,.74f),Matter.Paper,progress);
             if(progress<.45f)return;
             float t=(progress-.45f)/.55f,lift=(1-t*t)*250;
             Spun("Butler Chair",at-new V(0,24+lift),progress*7+at.X);

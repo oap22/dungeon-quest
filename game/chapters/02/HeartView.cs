@@ -151,14 +151,7 @@ public partial class Room
     /// <summary>The exact edge of an oval of ground that is about to hurt.</summary>
     void StarMark(V at,float wide,float deep,float progress)
     {
-        string edge=Warning(progress);
-        int size=Late(progress)?2:1;
-        for(int i=0;i<120;i++){
-            if(i%5==4 && !Late(progress))continue;
-            float a=i*MathF.Tau/120;
-            int x=(int)(at.X+MathF.Cos(a)*wide),y=(int)(at.Y+MathF.Sin(a)*deep);
-            Box(x,y+1,size,1,"0c0a18");Box(x,y,size,1,edge);
-        }
+        Foretell(Omen.Spot(at,wide,deep/wide),Matter.Night,progress);
         for(int i=0;i<60;i++){
             // Loose frost on the floor is drawn toward the middle.
             float a=i*2.4f,far=1-(progress*1.3f+Speck(i,9))%1;
