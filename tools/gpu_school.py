@@ -55,7 +55,7 @@ def remember(w, ends):
 recorded = {}
 def replay(w, ends):
     """The same as remember, but the GPU repeats a recording of all its small steps. Without it Python starts each one, which takes 15 times as long."""
-    T = -(-ends.shape[2] // 32) * 32
+    T = -(-ends.shape[2] // 64) * 64
     ends = torch.nn.functional.pad(ends, (0, 0, 0, T - ends.shape[2]))
     key = (*w.shape, *ends.shape)
     if key not in recorded:
@@ -144,37 +144,40 @@ def guess(kind, v): return sum(v) / len(v) if kind == "ensemble" else v[0]
 
 # ---- The practice fights, as C# wrote them.
 class Shelf:
-    """Books of one seed on the GPU: per opponent the scored choices and the ends of attacks."""
+    """Books of one seed, not yet on the GPU: per opponent the scored choices and the ends of attacks."""
     def __init__(self, file, inputs, outputs):
         raw = open(file, "rb").read()
-        at, books = 4, []
-        for _ in range(struct.unpack_from("<i", raw, 0)[0]):
+        width, count = {0: inputs, 1: outputs + FACTS}, struct.unpack_from("<i", raw, 0)[0]
+        step, at, starts, lengths = [13 + 4 * inputs, 13 + 4 * (outputs + FACTS)], 4, [], []
+        # Only the place of every record is found one by one. numpy copies the records.
+        for _ in range(count):
             n, = struct.unpack_from("<i", raw, at); at += 4
-            seen, out, harm, past, ends = [], [], [], [], []
-            for _ in range(n):
-                facts, o, h, size_ = struct.unpack_from("<?ifi", raw, at); at += 13
-                row = np.frombuffer(raw, "<f4", size_, at); at += 4 * size_
-                if facts: ends.append(row)
-                elif h == h: seen.append(row); out.append(o); harm.append(h); past.append(len(ends))
-            books.append((seen, out, harm, past, ends))
-        N, C, T = len(books), max(len(b[0]) for b in books), max(max(len(b[4]) for b in books), 1)
+            lengths.append(n)
+            for _ in range(n): starts.append(at); at += step[raw[at]]
+        if at != len(raw): raise ValueError(f"{file} does not fit this boss")
+        data, starts, book = np.frombuffer(raw, "u1"), np.array(starts, "i8"), np.repeat(np.arange(count), lengths)
+        def field(where, skip, kind, n=1): return np.lib.stride_tricks.sliding_window_view(data, 4 * n)[where + skip].reshape(-1).view(kind).reshape(-1, n)
+        facts = data[starts] == 1
+        for kind, size_ in width.items():
+            if (field(starts[facts == kind], 9, "<i4") != size_).any(): raise ValueError(f"{file} does not fit this boss")
+        harm = field(starts, 5, "<f4")[:, 0]
+        scored = ~facts & (harm == harm)
+        def places(mask):
+            """For every record, how many chosen ones came before it in its own book."""
+            before = np.cumsum(mask) - mask
+            first = np.concatenate([[0], np.cumsum(lengths)[:-1]]).astype("i8")
+            # A book without records has no start of its own, and none of its records ask for one.
+            return before - np.repeat(before[np.minimum(first, len(before) - 1)], lengths)
+        c, e = places(scored), places(facts)
+        N, C, T = count, int(np.bincount(book[scored], minlength=1).max()), max(int(np.bincount(book[facts], minlength=1).max()), 1)
         a = dict(seen=np.zeros((N, C, inputs), "f4"), out=np.zeros((N, C), "i8"), harm=np.zeros((N, C), "f4"), real=np.zeros((N, C), "f4"),
                  past=np.zeros((N, C), "i8"), ends=np.zeros((N, T, outputs + FACTS), "f4"))
-        for i, (seen, out, harm, past, ends) in enumerate(books):
-            c = len(seen)
-            if c: a["seen"][i, :c], a["out"][i, :c], a["harm"][i, :c], a["past"][i, :c], a["real"][i, :c] = seen, out, harm, past, 1
-            if ends: a["ends"][i, :len(ends)] = ends
-        self.a = {k: torch.from_numpy(v).to(GPU) for k, v in a.items()}
+        to = book[scored], c[scored]
+        a["seen"][to], a["out"][to], a["harm"][to] = field(starts[scored], 13, "<f4", inputs), field(starts[scored], 1, "<i4")[:, 0], harm[scored]
+        a["past"][to], a["real"][to] = e[scored], 1
+        a["ends"][book[facts], e[facts]] = field(starts[facts], 13, "<f4", outputs + FACTS)
+        self.a = {k: torch.from_numpy(v) for k, v in a.items()}
         self.n = N
-
-    @staticmethod
-    def join(parts):
-        one = object.__new__(Shelf)
-        C, T = max(p.a["seen"].shape[1] for p in parts), max(p.a["ends"].shape[1] for p in parts)
-        def pad(x, width): return torch.nn.functional.pad(x, (0, 0) * (x.dim() - 2) + (0, width - x.shape[1]))
-        one.a = {k: torch.cat([pad(p.a[k], T if k == "ends" else C) for p in parts]) for k in parts[0].a}
-        one.n = sum(p.n for p in parts)
-        return one
 
     def take(self, rows):
         one = object.__new__(Shelf); one.a = {k: v[rows] for k, v in self.a.items()}; one.n = len(rows)
@@ -191,12 +194,19 @@ def deal(shelves, rows, outputs):
     return d
 
 
-def stack(shelves):
-    """[seeds, books, ...] with zeros after the shorter ones."""
-    B = max(s.n for s in shelves)
-    C, T = max(s.a["seen"].shape[1] for s in shelves), max(s.a["ends"].shape[1] for s in shelves)
-    def pad(x, w): return torch.nn.functional.pad(x, (0, 0) * (x.dim() - 2) + (0, w - x.shape[1], 0, B - x.shape[0]))
-    return {k: torch.stack([pad(s.a[k], T if k == "ends" else C) for s in shelves]) for k in shelves[0].a}
+def pile(runs):
+    """[runs, books, ...] on the GPU, from a list of shelves for each run, with zeros after the shorter ones.
+    Only the fights that learn now are on the GPU. Under WSL, a GPU that rests for half a second drops the memory of this process, and the next step waits
+    until all of it is back: measured, 8 to 24 seconds with 22 GB. So read files first, and then copy everything at once."""
+    B = max(sum(x.n for x in parts) for parts in runs)
+    wide = {k: max(x.a[k].shape[1] for parts in runs for x in parts) for k in runs[0][0].a}
+    all_ = {k: torch.zeros((len(runs), B, wide[k], *v.shape[2:]), dtype=v.dtype, device=GPU) for k, v in runs[0][0].a.items()}
+    for i, parts in enumerate(runs):
+        at = 0
+        for x in parts:
+            for k, v in x.a.items(): all_[k][i, at:at + x.n, :v.shape[1]].copy_(v)
+            at += x.n
+    return all_
 
 
 def halves(rows, members):
@@ -299,7 +309,7 @@ def net(plan, run, level): return dict(Kind=plan["Kind"], Shape=plan["Shape"], N
 def test(args, info, pool):
     """Gives random nets of every design to both sides, and compares every answer."""
     ok = True
-    shelf = pool.take(torch.arange(min(300, pool.n), device=GPU))
+    shelf = pool.take(torch.arange(min(300, pool.n)))
     # The first 300 books for C#, cut from the same file.
     raw = open(f"{args.work}/pools/{args.seeds[0]}", "rb").read()
     at = 4
@@ -313,7 +323,7 @@ def test(args, info, pool):
         fight(args, [dict(Do="answers", Out=f"{args.work}/t.out", Kind=plan["Kind"], Shape=plan["Shape"], Net=f"{args.work}/t.json", Pool=f"{args.work}/few")], "t")
         theirs = np.fromfile(f"{args.work}/t.out", "<f4")
         with torch.no_grad():
-            d = deal((stack([shelf]), torch.zeros(1, dtype=torch.long, device=GPU)), torch.arange(shelf.n, device=GPU).unsqueeze(0), info["Outputs"])
+            d = deal((pile([[shelf]]), torch.zeros(1, dtype=torch.long, device=GPU)), torch.arange(shelf.n, device=GPU).unsqueeze(0), info["Outputs"])
             ours = pick(guess(plan["Kind"], voices(plan["Kind"], w.to(GPU), d, plan["Shape"])), d["out"])[d["real"] > 0].cpu().numpy()
         gap = float(np.abs(ours - theirs).max())
         ok &= len(ours) == len(theirs) and gap < 1e-4
@@ -369,7 +379,7 @@ def main():
     size_ = min(x.n for x in pools)
     ends = [min(40, size_), min(400, size_), size_]
     for _ in range(args.rounds): ends.append(ends[-1] + args.people)
-    k = torch.arange(size_, device=GPU)
+    k = torch.arange(size_)
     groups = []
     for name in args.designs.split(","):
         runs = [dict(seed=s, rate=r, home=f"{args.work}/runs/{name}{'' if usual else f'@rate{r}-passes{args.passes}-batch{args.batch}'}/seed{s}") for r in args.rates for s in args.seeds]
@@ -377,16 +387,19 @@ def main():
         groups.append(Group(plans[name], info, runs, args))
     place = lambda g: torch.tensor([args.seeds.index(r["seed"]) for r in g.runs], device=GPU)
     # The first three levels learn from random choices, which all designs of a seed share.
-    tests = stack([x.take(k[k % 20 <= 1]) for x in pools])
+    tests = pile([[x.take(k[k % 20 <= 1])] for x in pools])
     for level in range(3):
         books = k[(k < ends[level]) & (k % 20 > 1)]
-        shelf = stack([x.take(books) for x in pools])
+        shelf = None                                                                   # so that two are never there at once
+        shelf = pile([[x.take(books)] for x in pools])
         for g in groups:
             e = timed("learning", lambda: g.learn(level, (shelf, place(g), len(books)), (tests, place(g))))
             g.save(level, ends[level] * 3, e)
             print(f"{g.plan['File']} level {level + 1}: exam error {', '.join(f'{x:.4f}' for x in e.tolist())}", flush=True)
     # Then every net fights for itself.
-    old = [[x.take(k[k % 20 > 1])] for x in pools]
+    del shelf, tests
+    old = [x.take(k[k % 20 > 1]) for x in pools]
+    del pools
     own = {}
     for level in range(3, len(ends)):
         jobs = []
@@ -397,13 +410,15 @@ def main():
         timed("fights", lambda: fight(args, jobs, f"gather{level + 1}"))
         for g in groups:
             shelves, exams = [], []
-            for i, r in enumerate(g.runs):
+            for r in g.runs:
                 fresh = timed("reading", lambda: load(r["fresh"])); os.remove(r["fresh"])
-                j = torch.arange(fresh.n, device=GPU); q = (ends[level - 1] + j) % 20
+                j = torch.arange(fresh.n); q = (ends[level - 1] + j) % 20
                 own.setdefault(r["home"], []).append(fresh.take(j[q > 1]))
-                shelves.append(Shelf.join(old[args.seeds.index(r["seed"])] + own[r["home"]])); exams.append(fresh.take(j[q <= 1]))
-            each = torch.arange(len(g.runs), device=GPU)
-            e = timed("learning", lambda: g.learn(level, (stack(shelves), each, shelves[0].n), (stack(exams), each)))
+                shelves.append([old[args.seeds.index(r["seed"])]] + own[r["home"]]); exams.append([fresh.take(j[q <= 1])])
+            each, books = torch.arange(len(g.runs), device=GPU), sum(x.n for x in shelves[0])
+            shelves, exams = timed("reading", lambda: (pile(shelves), pile(exams)))
+            e = timed("learning", lambda: g.learn(level, (shelves, each, books), (exams, each)))
+            del shelves, exams
             g.save(level, ends[level] * 3, e)
             print(f"{g.plan['File']} level {level + 1}: exam error {', '.join(f'{x:.4f}' for x in e.tolist())}", flush=True)
     jobs = [dict(net(g.plan, r, len(ends)), Do="grade", Out=r["home"] + "/grade.json", First=880_000_000, People=args.judges) for g in groups for r in g.runs]
