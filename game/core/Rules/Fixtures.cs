@@ -127,7 +127,13 @@ public sealed partial class Visit
         foreach(var solid in standingNow)if(!solid.Holds(feet))p=FloorPoint(solid.Push(p));
         return p;
     }
-    internal bool ClearWay(Vector2 a,Vector2 b)=>Solids().TrueForAll(solid=>solid.Misses(a,b));
+    internal bool ClearWay(Vector2 a,Vector2 b)
+    {
+        standingNow.Clear();
+        Stand(standingNow,false);
+        foreach(var solid in standingNow)if(!solid.Misses(a,b))return false;
+        return true;
+    }
     /// <summary>The direction to walk from one point to another, around anything solid.</summary>
     internal Vector2 Steer(Vector2 from,Vector2 goal)
     {

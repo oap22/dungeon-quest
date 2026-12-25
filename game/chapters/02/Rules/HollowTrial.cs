@@ -302,7 +302,7 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
             one.State=Stitch.Dust;one.Time=one.Length=Warning;
             if(one.Move!=null)one.At=LoopAt(one.Move,Eye);
         }
-        working.Clear();working.AddRange(seam);working.AddRange(stray);
+        working.Clear();foreach(var one in seam)working.Add(one);working.AddRange(stray);
         foreach(var one in working){
             if(one.State is Stitch.Sewn or Stitch.Cut)continue;
             one.Time-=dt;

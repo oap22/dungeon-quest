@@ -10,16 +10,22 @@ static class HollowChecks
 {
     static readonly bool talk=Environment.GetEnvironmentVariable("QUEST_WHY")!=null;
     static void Require(bool ok,string message){if(!ok)throw new Exception("Old Hollow check: "+message);}
-    internal static Visit Crown(string weapon,bool late)
+    // Hundreds of fights start from these two saves.
+    static readonly Lazy<string> rustyCrown=new(()=>CrownSave(true)),swordCrown=new(()=>CrownSave(false));
+    static string CrownSave(bool rusty)
     {
         var save=BlessingChecks.Crown();
-        bool rusty=weapon=="rusty-sword";
-        save["Items"][20]=rusty?weapon:"sword";
+        save["Items"][20]=rusty?"rusty-sword":"sword";
         if(!rusty){
             save["Items"][21]="shield";
             save["Progress"]["Traded"]=true;
         }
-        var v=Visit.Resume(save.ToJsonString());
+        return save.ToJsonString();
+    }
+    internal static Visit Crown(string weapon,bool late)
+    {
+        bool rusty=weapon=="rusty-sword";
+        var v=Visit.Resume(rusty?rustyCrown.Value:swordCrown.Value);
         if(late){v.Progress.Victories=new[]{"Aldren","Varkun"};v.EnterHall();}
         // Other weapons are found in other places, so they go straight into the hand.
         if(!rusty && weapon!="sword"){v.Gear.Slots[20]=weapon;if(Inventory.TwoHanded(weapon))v.Gear.Slots[21]=null;}

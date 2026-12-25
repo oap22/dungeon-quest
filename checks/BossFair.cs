@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -29,7 +30,20 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
             save["Items"][20]="sword";save["Items"][21]="shield";
             save["Progress"]["Traded"]=true;
         }
-        var v=Visit.Resume(save.ToJsonString());
+        return Open(save.ToJsonString(),weapon,victories);
+    }
+    static readonly ConcurrentDictionary<(Func<JsonNode> Save,bool Rusty),string> doors=new();
+    /// <summary>The same for a save that never changes. Hundreds of fights start from it, so its text is written once.</summary>
+    internal static Visit Open(Func<JsonNode> save,string weapon,params string[] victories)=>
+        Open(doors.GetOrAdd((save,weapon=="rusty-sword"),key=>{
+            var made=key.Save();
+            if(!key.Rusty){made["Items"][20]="sword";made["Items"][21]="shield";made["Progress"]["Traded"]=true;}
+            return made.ToJsonString();
+        }),weapon,victories);
+    static Visit Open(string save,string weapon,string[] victories)
+    {
+        bool rusty=weapon=="rusty-sword";
+        var v=Visit.Resume(save);
         if(victories.Length>0){v.Progress.Victories=victories;v.EnterHall();}
         // Other weapons are found in other places, so they go straight into the hand.
         if(!rusty && weapon!="sword"){v.Gear.Slots[20]=weapon;if(Inventory.TwoHanded(weapon))v.Gear.Slots[21]=null;}
@@ -55,12 +69,19 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
         // When was each piece of ground first marked?
         var marked=new Dictionary<object,float>();
         var threats=new List<Threat>();
+        // The keys of the last frame. Most ground stays marked for many frames, and then nobody has to look it up.
+        var known=new List<object>();
         for(int i=0;i<60*limit;i++){
             // Somebody says something in the middle of the fight.
             if(v.Line!="" && t.Alive){v.Step(1f/60,default,true);continue;}
             float now=i/60f,before=v.Hero.Hearts;
             threats.Clear();t.Threats(threats);
-            foreach(ref readonly var one in CollectionsMarshal.AsSpan(threats))marked.TryAdd(one.Key,now);
+            var ground=CollectionsMarshal.AsSpan(threats);
+            for(int k=0;k<ground.Length;k++){
+                object key=ground[k].Key;
+                if(k==known.Count)known.Add(null);else if(ReferenceEquals(known[k],key))continue;
+                marked.TryAdd(known[k]=key,now);
+            }
             // Two blows at once are fine when one step leaves both. They are not when the ground of both is everywhere.
             var pad=player(v,t);
             var feet=v.Feet;

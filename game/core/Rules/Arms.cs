@@ -148,8 +148,9 @@ public sealed partial class Encounter
     void WieldArms(StreetRun hero,Inventory gear,float dt)
     {
         string weapon=gear.Item(Inventory.WeaponSlot);
-        float angle=hero.SwingFacing*MathF.PI/4;
-        var way=new Vector2(MathF.Cos(angle),MathF.Sin(angle));
+        // Only these two weapons ask which way it goes.
+        float angle=weapon is "hammer" or "trident"?hero.SwingFacing*MathF.PI/4:0;
+        var way=angle==0?Vector2.UnitX:new Vector2(MathF.Cos(angle),MathF.Sin(angle));
         Finish(hero,weapon,dt);
         bool lands=hero.Lands(weapon);
         if(weapon=="hammer" && hero.OnBeat && hero.SwingTime>0 && !hero.HasLanded)Gather(hero,way,dt);
