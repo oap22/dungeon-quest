@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Threading.Tasks;
 using V=System.Numerics.Vector2;
 using System.Runtime.CompilerServices;
 
@@ -343,13 +344,13 @@ public partial class Room
         var random=new Random(33);
         // There is no wall around the ship, only the night.
         bool Out(int x,int y)=>y<T || (x<L || x>=R || y>Arena.Bottom+6) && !(y>Arena.Bottom && x is >202 and <278);
-        for(int y=-45;y<View.Bottom;y++)for(int x=View.Left;x<View.Right;x++){
+        var fog=Brush.Inks("0a0f22","111c34","1a2f48","28485c","3d6672","5a8a8c");
+        Parallel.For(-45,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=View.Left;x<View.Right;x++){
             if(!Out(x,y))continue;
             float bank=MathF.Sin(x*.018f+MathF.Sin(y*.08f)*1.4f)+MathF.Sin(x*.041f-y*.1f+2)*.6f;
             float light=(y<T?(y+45)/52f*2.6f:2.6f-MathF.Min(2.3f,(x<L?L-x:x>=R?x-R:20)/26f))+bank*.7f+(((x&1)*2+(y&1)*3)&3)*.24f;
-            string[] fog={"0a0f22","111c34","1a2f48","28485c","3d6672","5a8a8c"};
-            b.Box(x,y,1,1,fog[Math.Clamp((int)light,0,5)]);
-        }
+            b.Dot(x,y,fog[Math.Clamp((int)light,0,5)]);
+        }});
         for(int i=0;i<520;i++){int x=random.Next(View.Left,View.Right),y=random.Next(-45,View.Bottom);if(!Out(x,y)||y>T-14&&y<T)continue;b.Box(x,y,1,1,i%5==0?"ffffff":i%3==0?"ffd9a0":"8fa8d8");if(i%17==0){b.Box(x-1,y,3,1,"b9c4ff");b.Box(x,y-1,1,3,"b9c4ff");b.Box(x,y,1,1,"ffffff");}}
         // Another ship, far away. Nobody has ever reached it.
         for(int i=0;i<3;i++){int x=404+i*11,h=20-Math.Abs(i-1)*5;b.Box(x,-16-h,1,h,"16263c");for(int k=0;k<h-4;k++)b.Box(x+1,-14-h+k,(int)(2+MathF.Sin(k*.3f)*4+3),1,k%4==0?"1a2f48":"20384f");}

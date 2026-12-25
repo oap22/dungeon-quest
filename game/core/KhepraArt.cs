@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Threading.Tasks;
 using V=System.Numerics.Vector2;
 using System.Runtime.CompilerServices;
 
@@ -316,13 +317,13 @@ public partial class Room
         const int L=Arena.Left,R=Arena.Right,Foot=80;
         var random=new Random(5);
         string[] stone={"150f1e","271b2c","40303a","5f4644","86644e","b48c60"};
-        for(int y=-45;y<Foot;y++)for(int x=L;x<R;x++){
+        Parallel.For(-45,Foot,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=L;x<R;x++){
             int row=(y+60)/21,off=row%2*23,col=(x+60+off)/46,u=(x+60+off)%46,v=(y+60)%21;
             float heat=0;foreach(int f in new[]{64,416}){float dx=(x-f)/80f,dy=(y-40)/70f;heat+=Math.Max(0,1-dx*dx-dy*dy)*1.4f;}
             float light=1.1f+(row*5+col*3)%4*.16f+heat+MathF.Sin(x*.3f+y*.2f+col)*.14f+(((x&1)*2+(y&1)*3)&3)*.25f-.3f;
             if(u==0||v==0)light-=1.1f;else if(u==1||v==1)light+=.6f;
             b.Box(x,y,1,1,stone[Math.Clamp((int)light,0,5)]);
-        }
+        }});
         // The roof has fallen in, and the night looks through. The stars there make its own shape.
         bool Hole(int x,int y)=>(x-240)*(x-240)/(132f*132f)+(y+34)*(y+34)/(66f*66f)+MathF.Sin(x*.13f)*.05f+MathF.Sin(x*.31f+y*.2f)*.04f<1;
         b.Sky(Hole,96,-45,384,40,12,"070716","2c2560");

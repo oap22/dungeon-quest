@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 
@@ -15,18 +16,32 @@ internal sealed partial class RiverPaint
     void Noise(Span<float> to,int x0,float y,float size)
     {
         y/=size;
-        int b=(int)MathF.Floor(y),last=int.MinValue;
-        float v=y-b,p=0,q=0,r=0,s=0;
+        int b=(int)MathF.Floor(y);
+        float v=y-b;
         v*=v*(3-2*v);
-        for(int i=0;i<to.Length;i++){
-            float x=(x0+i)/size;
-            int a=(int)MathF.Floor(x);
-            if(a!=last){last=a;p=Lattice(a,b);q=Lattice(a+1,b);r=Lattice(a,b+1);s=Lattice(a+1,b+1);}
-            float u=x-a;
-            u*=u*(3-2*u);
-            float high=p*(1-u)+q*u,low=r*(1-u)+s*u;
-            to[i]=high*(1-v)+low*v;
+        int i=0,lanes=Vector<float>.Count;
+        Vector<int> high=new(unchecked(b*668265263+Salt)),low=new(unchecked((b+1)*668265263+Salt));
+        Vector<float> one=Vector<float>.One,two=new(2f),three=new(3f),up=new(1-v),down=new(v);
+        for(;i+lanes<=to.Length;i+=lanes){
+            var x=Vector.ConvertToSingle(Counted+new Vector<int>(x0+i))/new Vector<float>(size);
+            var floor=Vector.Floor(x);
+            var a=Vector.ConvertToInt32(floor);
+            var u=x-floor;
+            u*=u*(three-two*u);
+            Vector<int> left=a*374761393,right=(a+Vector<int>.One)*374761393;
+            var back=one-u;
+            ((Weave.Dots(left+high)*back+Weave.Dots(right+high)*u)*up+(Weave.Dots(left+low)*back+Weave.Dots(right+low)*u)*down).CopyTo(to[i..]);
         }
+        for(;i<to.Length;i++)to[i]=Spot(x0+i,b,v,size);
+    }
+    // One pixel of such a row.
+    float Spot(int at,int b,float v,float size)
+    {
+        float x=at/size;
+        int a=(int)MathF.Floor(x);
+        float u=x-a;
+        u*=u*(3-2*u);
+        return (Lattice(a,b)*(1-u)+Lattice(a+1,b)*u)*(1-v)+(Lattice(a,b+1)*(1-u)+Lattice(a+1,b+1)*u)*v;
     }
     // Rect for one pixel.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
