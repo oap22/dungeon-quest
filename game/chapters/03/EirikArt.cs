@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using V=System.Numerics.Vector2;
 
@@ -123,7 +124,7 @@ public partial class Room
         var random=new Random(312);
         bool Gap(int x,int y){float jag=MathF.Sin(y*.27f+2)*5+MathF.Sin(y*.7f)*3+(y+45)/8*5%8;return x>36+jag && x<446-jag && y<T;}
         string[] sky={"0c1230","141e44","1e2f5c","2e4a78","466c94","6c98b4","a0c8d4"};
-        Parallel.For(View.Top,T,y=>{for(int x=28;x<456;x++){
+        Parallel.For(View.Top,T,[MethodImpl(MethodImplOptions.AggressiveOptimization)] (y)=>{for(int x=28;x<456;x++){
             if(!Gap(x,y))continue;
             float h=(y+45)/56f,veil=MathF.Sin(x*.017f+MathF.Sin(y*.09f)*1.2f+1),light=h*h*4.4f+.3f+(((x&1)*2+(y&1)*3)&3)*.25f-.37f;
             b.Box(x,y,1,1,sky[Math.Clamp((int)light,0,6)]);
@@ -145,7 +146,7 @@ public partial class Room
         }
         // Snow with the wind's marks in it. The paving shows where he has walked for a hundred years.
         string[] snow={"3c5480","5474a0","7494ba","94b4d0","b4d0e2","d2e8f0","f0fafc"};string[] pave={"16203a","243452","344a6a","466284","5c7c9c"};
-        Parallel.For(T,Arena.Bottom,y=>{for(int x=L;x<R;x++){
+        Parallel.For(T,Arena.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)] (y)=>{for(int x=L;x<R;x++){
             float n=MathF.Sin(x*.029f+MathF.Sin(y*.043f)*2.2f)+MathF.Sin(y*.051f+MathF.Sin(x*.021f+1)*1.9f)*.8f,sweep=MathF.Sin((x*.5f+y*1.4f)*.11f+MathF.Sin(x*.03f)*1.6f);
             int dither=((x&1)*2+(y&1)*3)&3;
             float ring=MathF.Sqrt((x-240)*(x-240)/9200f+(y-142)*(y-142)/3300f),bare=1-MathF.Abs(ring-.98f)*3.4f+n*.4f+MathF.Sin(x*.17f+y*.21f)*.1f-.6f;

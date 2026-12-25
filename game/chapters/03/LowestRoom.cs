@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 
 // Nerath's room, under the cathedral. The floor is broken, and something grey has pushed up through it.
@@ -9,17 +10,47 @@ internal sealed partial class RiverPaint
         // Paint half of the pixels where the tone is between two steps.
         if(((x&1)*2+(y&1)*3&3)*.25f<amount)Rect(x,y,1,1,c);
     }
+    /// <summary>Noise for a whole row of whole places. The corners are asked for once in each cell.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    void Noise(Span<float> to,int x0,float y,float size)
+    {
+        y/=size;
+        int b=(int)MathF.Floor(y),last=int.MinValue;
+        float v=y-b,p=0,q=0,r=0,s=0;
+        v*=v*(3-2*v);
+        for(int i=0;i<to.Length;i++){
+            float x=(x0+i)/size;
+            int a=(int)MathF.Floor(x);
+            if(a!=last){last=a;p=Lattice(a,b);q=Lattice(a+1,b);r=Lattice(a,b+1);s=Lattice(a+1,b+1);}
+            float u=x-a;
+            u*=u*(3-2*u);
+            float high=p*(1-u)+q*u,low=r*(1-u)+s*u;
+            to[i]=high*(1-v)+low*v;
+        }
+    }
+    // Rect for one pixel.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    void Dot(int x,int y,int c)
+    {
+        x+=left;y+=top;
+        if((uint)x>=(uint)width || (uint)y>=(uint)height)return;
+        pixels[y*width+x]=c;
+        if(raised)solid[y*width+x]=true;
+    }
     internal void LowestRoom()
     {
         const int slab=0x2f4a50;
         // Wide paving in rings around the middle, as if the room had been built for this.
-        Parallel.For(T,B+4+1,y=>{for(int x=L-1;x<=R;x++){
+        Parallel.For(T,B+4+1,[MethodImpl(MethodImplOptions.AggressiveOptimization)] (y)=>{
+            Span<float> wide=stackalloc float[R-L+2],small=stackalloc float[R-L+2];
+            Noise(wide,L-1,y,15);Noise(small,L+69,y*2,6);
+            for(int x=L-1;x<=R;x++){
             float u=(x-240)/1.62f,v=y-140,far=MathF.Sqrt(u*u+v*v),turn=MathF.Atan2(v,u)/MathF.Tau+.5f;
             int ring=(int)(far/27);
             float along=turn*(8+ring*6)+ring*.37f,joint=MathF.Min(along%1,1-along%1)*far*MathF.Tau/(8+ring*6),edge=MathF.Min(far%27,27-far%27);
             int stone=(int)along*7349+ring*9151;
             int c=(stone&0x7fffffff)%17-8;
-            float n=Noise(x,y,15)*.6f+Noise(x+70,y*2,6)*.4f;
+            float n=wide[x-L+1]*.6f+small[x-L+1]*.4f;
             if(n>.36f)c+=6;else if(n<-.4f)c-=8;
             if(joint<.9f||edge<.8f)c=-34;
             else if(far%27<2.4f)c+=v<0?-9:13;
@@ -27,7 +58,7 @@ internal sealed partial class RiverPaint
             // Wet stone is darker near the walls.
             int near=Math.Min(Math.Min(x-L,R-x),y-T);
             if(near<30)c-=(30-near)/2;
-            Rect(x,y,1,1,Shade(slab,c));
+            Dot(x,y,Shade(slab,c));
         }});
         // Long cracks run out from the chest to the walls.
         for(int i=0;i<17;i++){
@@ -48,11 +79,14 @@ internal sealed partial class RiverPaint
         }
         // The back wall is an apse of tall windows. There is only deep water-dark behind them.
         const int wall=0x24383f;
-        Parallel.For(View.Top,T,y=>{for(int x=View.Left;x<View.Right;x++){
+        Parallel.For(View.Top,T,[MethodImpl(MethodImplOptions.AggressiveOptimization)] (y)=>{
+            Span<float> stain=stackalloc float[View.Width];
+            Noise(stain,View.Left,y,13);
+            for(int x=View.Left;x<View.Right;x++){
             int row=(y-View.Top)/9,shift=row%2*13,k=(x-View.Left+shift)%26;
             int c=((x-View.Left+shift)/26*31+row*17)%9-4;
             if((y-View.Top)%9==0||k==0)c-=16;else if((y-View.Top)%9==1)c+=8;
-            float n=Noise(x,y,13);
+            float n=stain[x-View.Left];
             Rect(x,y,1,1,Shade(wall,c+(n>.35f?5:n<-.35f?-7:0)-Math.Max(0,(y-T+13)*2)));
         }});
         for(int i=0;i<11;i++){

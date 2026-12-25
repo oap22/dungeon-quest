@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using V=System.Numerics.Vector2;
 
@@ -121,7 +122,7 @@ public partial class Room
         const int L=Arena.Left,T=Arena.Top,R=Arena.Right;
         var random=new Random(507);
         string[] stone={"24141c","3c2226","5c3630","80503c","a8704a","cc9860","ecc684"};
-        Parallel.For(View.Top,T,y=>{for(int x=L;x<R;x++){
+        Parallel.For(View.Top,T,[MethodImpl(MethodImplOptions.AggressiveOptimization)] (y)=>{for(int x=L;x<R;x++){
             int v=y+45,d=((x&1)*2+(y&1)*3)&3;float lamp=Math.Max(0,1-MathF.Abs(x-120)/90f)+Math.Max(0,1-MathF.Abs(x-360)/90f);
             float light=1.2f+lamp*1.1f+MathF.Sin(x*.05f+y*.2f)*.15f+d*.25f-.37f;
             if(v<4)light=v==3?.4f:light+1.4f;else if(v>50)light=v==51?4.4f:v==52?.4f:2.4f+lamp;
@@ -142,7 +143,7 @@ public partial class Room
             }
         }
         // The floor: large slabs, sand in the joints, and old cuts that are full of gold.
-        Parallel.For(T,Arena.Bottom,y=>{for(int x=L;x<R;x++){
+        Parallel.For(T,Arena.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)] (y)=>{for(int x=L;x<R;x++){
             int row=(y-T)/24,v=(y-T)%24,off=row*59%71,u=(x+90+off)%71,tile=(x+90+off)/71,d=((x&1)*2+(y&1)*3)&3;
             float n=MathF.Sin(x*.03f+MathF.Sin(y*.05f)*2)+MathF.Sin(y*.06f+MathF.Sin(x*.025f)*1.6f)*.8f,far=(x-240)*(x-240)/70000f+(y-140)*(y-140)/17000f;
             float light=2.2f+((row*7+tile*5)%5-2)*.13f+Math.Max(0,1-far)*.95f-(far>1?(far-1)*.7f:0)+d*.25f-.37f;
