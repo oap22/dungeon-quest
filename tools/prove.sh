@@ -22,6 +22,7 @@ for i in 1 2 3 4 5; do
 done
 wait
 # Some pictures have the same name on both roads. The east road is the second one, so its pictures stay.
-mv -f "$out/east"/*(N) "$out"; rmdir "$out/east"; rm -f "$out/peers.done"
+later=("$out/east"/*(N)); if (( $#later )); then mv -f $later "$out"; fi
+rmdir "$out/east"; rm -f "$out/peers.done"
 echo "$(cat "$out"/part?.log | grep -c '^PASS') checks passed"
 if grep -h -A6 -E "Exception|FAIL" "$out"/part?.log | head -20 | grep .; then echo "STORY FAILED"; exit 1; fi
