@@ -92,29 +92,25 @@ public partial class Room
         });
     }
 
-    static string Edge(Danger blow)=>blow.Progress>.76f && (int)(blow.Left*24)%2==0?"fff6d0":"ffb754";
-    /// <summary>Colour the exact ground of a blow. The fill grows until it lands.</summary>
-    void MarkGround(Danger blow,string ink="ffa53c",int roof=Arena.Top-2)
+    /// <summary>The exact ground of a blow, in the material of the boss.</summary>
+    void MarkGround(Danger blow,Matter matter,int roof=Arena.Top-2)
     {
-        if(blow.Landed)return;
-        var hue=Canvas.Ink(ink);
-        var edge=Canvas.Ink(Edge(blow));
-        float p=blow.Progress;
-        float left=Math.Min(blow.At.X,blow.Shape==Danger.Form.Lane?blow.To.X:blow.At.X)-blow.Size-2,right=Math.Max(blow.At.X,blow.Shape==Danger.Form.Lane?blow.To.X:blow.At.X)+blow.Size+2;
-        float top=Math.Min(blow.At.Y,blow.Shape==Danger.Form.Lane?blow.To.Y:blow.At.Y)-blow.Size-2,foot=Math.Max(blow.At.Y,blow.Shape==Danger.Form.Lane?blow.To.Y:blow.At.Y)+blow.Size+2;
-        var way=blow.To-blow.At;
-        float length=Math.Max(1,way.Length());
-        for(int y=(int)Math.Max(top,roof);y<=foot && y<=Arena.Bottom+3;y++)for(int x=(int)Math.Max(left,Arena.Left-4);x<=right && x<=Arena.Right+4;x++){
-            var at=new V(x,y);
-            if(!blow.Holds(at))continue;
-            bool rim=!blow.Holds(new(x-1,y))||!blow.Holds(new(x+1,y))||!blow.Holds(new(x,y-1))||!blow.Holds(new(x,y+1));
-            float far=blow.Shape==Danger.Form.Lane?V.Dot(at-blow.At,way)/(length*length):V.Distance(at,blow.At)/blow.Size;
-            if(rim){if((x+y+(int)(clock*14))%6<4 || p>.76f)frame.SetPixel(x,y,edge);continue;}
-            bool full=far<p;
-            // A woven fill keeps the floor in view.
-            frame.Tint(x,y,hue,full?(x+y)%2==0?.36f:.24f:(x+y)%4==0?.16f:.07f);
-        }
+        if(!blow.Landed)Foretell(Ground(blow,roof),matter,blow.Progress);
     }
+    OmenGround Ground(Danger blow,int roof)=>Study((blow.Shape,blow.At,blow.To,blow.Size,blow.Hollow,(blow.Angle,blow.Half,roof)),()=>{
+        var way=blow.To-blow.At;
+        float length=way.Length();
+        way=length<.01f?V.UnitX:way/length;
+        var like=blow.Shape switch{
+            Danger.Form.Lane=>Omen.Line(blow.At-way*blow.Size,way,length+2*blow.Size,blow.Size),
+            Danger.Form.Fan=>Omen.Arc(blow.At,new(MathF.Cos(blow.Angle),MathF.Sin(blow.Angle)),blow.Size,blow.Half,blow.Hollow),
+            _ when blow.Hollow>0=>Omen.Arc(blow.At,V.UnitX,blow.Size,MathF.PI,blow.Hollow),
+            _=>Omen.Spot(blow.At,blow.Size)};
+        var (left,top,right,bottom)=like.Box;
+        // The hero can stand a little outside the hall, so the mark goes there too.
+        return new((blow.Shape,blow.At,blow.To,blow.Size,blow.Hollow,(blow.Angle,blow.Half,roof)),like,
+            (Math.Max(left,Arena.Left-4),Math.Max(top,roof),Math.Min(right,Arena.Right+4),Math.Min(bottom,Arena.Bottom+3)),p=>blow.Holds(p));
+    });
     /// <summary>Lay one link after another along a hanging curve, from a to b.</summary>
     void Chain((Image Body,int Crown) link,int foot,V a,V b,float sag,int count,Func<float,V> bend=null)
     {

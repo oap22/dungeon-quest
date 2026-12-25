@@ -235,12 +235,12 @@ public partial class Room
 
         void Cutting(Danger blow)
         {
-            if(blow.Kind=="cut" && !blow.Landed || blow.Kind=="stab" && !blow.Landed){MarkGround(blow);return;}
+            if(blow.Kind=="cut" && !blow.Landed || blow.Kind=="stab" && !blow.Landed){MarkGround(blow,Matter.Gold);return;}
             if(blow.Kind=="stab"){if(blow.Age<.16f){var way=V.Normalize(blow.To-blow.At);Streak(blow.At.X+way.X*24,blow.At.Y-18+way.Y*24,blow.To.X,blow.To.Y-14,2,"fff8c4");}return;}
             if(blow.Kind=="cut"){if(blow.Age<.12f)Line(blow,1,"ffffff",3,0,1);return;}
             // The gold hangs over the ground that it will cross again.
             if(!blow.Landed){
-                MarkGround(blow,"ffd24a");
+                MarkGround(blow,Matter.Gold);
                 float s=blow.Progress;Line(blow,1,"c08a30",3,3,1);Line(blow,1,(int)(clock*20)%2==0?"fff8c4":"f0c858",1,0,1);
                 if(s>.35f)Line(blow,-1,"ffffff",2,0,(s-.35f)*.35f);
             }else if(blow.Age<.26f)Line(blow,-1,blow.Age<.1f?"ffffff":"ffe88a",blow.Age<.1f?4:2,0,1);

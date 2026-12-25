@@ -25,7 +25,7 @@ public partial class Room
         bool sings=state==PerfectKnight.Do.Sing && !glass.Beaten;
         V at=glass.Body.Flash>0?Shaken(glass.Body):glass.Place;
         foreach(var blow in glass.Blows){
-            if(!blow.Landed)MarkGround(blow);
+            if(!blow.Landed)MarkGround(blow,Matter.Glass);
             else if(blow.Age<.24f)nearer.Add(()=>GlassBlow(glass,blow));
         }
         if(state==PerfectKnight.Do.Fade && !glass.Beaten){

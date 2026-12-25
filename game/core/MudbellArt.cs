@@ -143,7 +143,7 @@ public partial class Room
             if(t<.7f){int r=1+(int)(t*4);Oval(bx,by,r+1,r,"0e0c10");Oval(bx,by-1,r,Math.Max(1,r-1),"564636");Box(bx-1,by-2,1,1,"e0d0a8");}
             else for(int k=0;k<10;k++){float a=k*MathF.Tau/10,r=4+(t-.7f)*24;frame.Tint(bx+(int)(MathF.Cos(a)*r),by+(int)(MathF.Sin(a)*r*.45f),Canvas.Ink("94805c"),1.2f-(t-.7f)*4);}
         }
-        foreach(var blow in toad.Blows){MarkGround(blow,"ffa53c",84);Rung(blow);}
+        foreach(var blow in toad.Blows){MarkGround(blow,Matter.Mud,84);Rung(blow);}
         var foes=visit.Hero.Fight.Foes;
         bool over=toad.Body.Life<=0;
         float after=toad.Past?99:toad.After;

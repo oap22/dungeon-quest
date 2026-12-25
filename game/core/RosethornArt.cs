@@ -233,7 +233,7 @@ public partial class Room
     }
     void Briar(Danger blow)
     {
-        MarkGround(blow);
+        MarkGround(blow,Matter.Thorns);
         float t=blow.Age;
         switch(blow.Kind){
             case "petals" when blow.Landed && t<.5f:
@@ -247,17 +247,7 @@ public partial class Room
                 });
                 break;
             case "flower":
-                if(!blow.Landed){
-                    // The shadows of eight petals close around the mark.
-                    float r=blow.Size*(1.05f-blow.Progress*.7f);
-                    for(int i=0;i<8;i++){
-                        float a=i*MathF.Tau/8+blow.Progress*.6f;var c=blow.At+new V(MathF.Cos(a),MathF.Sin(a))*r;
-                        for(int j=-9;j<=9;j++)for(int k=-9;k<=9;k++){
-                            float u=j*MathF.Cos(a)+k*MathF.Sin(a),v=k*MathF.Cos(a)-j*MathF.Sin(a);
-                            if(u*u/81+v*v/42<1 && blow.Holds(c+new V(j,k)))frame.Tint((int)c.X+j,(int)c.Y+k,Canvas.Ink("3a0a26"),.45f);
-                        }
-                    }
-                }else if(t<.45f){
+                if(blow.Landed && t<.45f){
                     int q=t<.07f?0:t<.3f?1:2;
                     Sorted(blow.At.Y+12,()=>Lay(Sculpt("snap"+q,110,110,84,1,c=>{
                         c.Scale=q==1?2.3f:q==0?1.9f:2;

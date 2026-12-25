@@ -277,18 +277,11 @@ public partial class Room
     }
     void Scripture(Danger blow)
     {
-        MarkGround(blow);
+        MarkGround(blow,blow.Kind=="word"?Matter.Glyphs:Matter.Sand);
         float t=blow.Age;
         if(blow.Kind=="word"){
             float top=82,foot=Arena.Bottom;
-            if(!blow.Landed){
-                // Old signs shine through the sand, row after row.
-                for(int k=0;k<14;k++){
-                    float x=blow.At.X+((k*53+17)%100/50f-1)*(blow.Size-14),y=top+18+(k*37%100)/100f*(foot-top-34);
-                    if(x<Arena.Left+8 || x>Arena.Right-8 || k/14f>blow.Progress*1.2f)continue;
-                    Glyph(new(x,y),k,1,10,false,(px,py,i,_)=>frame.Tint(px,py,Canvas.Ink("e8fbff"),.35f+blow.Progress*.6f));
-                }
-            }else if(t<.5f)nearer.Add(()=>{
+            if(blow.Landed && t<.5f)nearer.Add(()=>{
                 float fade=1-t*2;
                 for(int x=(int)Math.Max(Arena.Left,blow.At.X-blow.Size);x<Math.Min(Arena.Right,blow.At.X+blow.Size);x++){
                     float n=MathF.Sin(x*.37f)+MathF.Sin(x*.11f+3);if(n<-.7f+t*3)continue;

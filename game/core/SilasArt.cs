@@ -277,7 +277,7 @@ public partial class Room
         if(blow.Kind=="guns"){
             int x=(int)blow.At.X;
             if(!blow.Landed){
-                MarkGround(blow);
+                MarkGround(blow,Matter.Sea);
                 // The ports light up in the order in which they fire.
                 float hot=blow.Progress;
                 frame.Glow(x,17,(int)(12+hot*26),(int)(10+hot*20),Canvas.Ink("ffa04a"),.3f+hot*.7f);
@@ -292,14 +292,11 @@ public partial class Room
             return;
         }
         if(blow.Kind=="deck"){
-            MarkGround(blow,"8fe0ff");
-            if(!blow.Landed){
-                // Light from under the planks.
-                for(int i=0;i<9;i++){float a=i*2.4f,r=blow.Size*blow.Progress*(.4f+i%4*.18f);Streak(blow.At.X,blow.At.Y,blow.At.X+MathF.Cos(a)*r,blow.At.Y+MathF.Sin(a)*r*.6f,1,i%2==0?"dcf8ff":"0a0714");}
-            }else if(t<.5f)nearer.Add(()=>{for(int i=0;i<26;i++){float a=i*2.399f,r=t*(70+i%5*30);Box((int)(blow.At.X+MathF.Cos(a)*r),(int)(blow.At.Y+MathF.Sin(a)*r*.6f-MathF.Sin(Math.Min(1,t*2)*MathF.PI)*26),i%3+2,2,i%3==0?"cc9a68":"74402c");}});
+            MarkGround(blow,Matter.Sea);
+            if(blow.Landed && t<.5f)nearer.Add(()=>{for(int i=0;i<26;i++){float a=i*2.399f,r=t*(70+i%5*30);Box((int)(blow.At.X+MathF.Cos(a)*r),(int)(blow.At.Y+MathF.Sin(a)*r*.6f-MathF.Sin(Math.Min(1,t*2)*MathF.PI)*26),i%3+2,2,i%3==0?"cc9a68":"74402c");}});
             return;
         }
-        MarkGround(blow);
+        MarkGround(blow,Matter.Sea);
         var way=blow.To-blow.At;float length=way.Length();if(length<1)return;way/=length;var side=new V(-way.Y,way.X);
         if(blow.Kind=="cut" && blow.Landed && t<.34f)nearer.Add(()=>{
             // One long pale line. Then the wood opens.

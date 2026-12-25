@@ -307,7 +307,7 @@ public partial class Room
     }
     void Forged(Danger blow)
     {
-        MarkGround(blow);
+        MarkGround(blow,blow.Kind=="hammer"?Matter.Stone:Matter.Iron);
         float t=blow.Age;int x=(int)blow.At.X,y=(int)blow.At.Y;
         switch(blow.Kind){
             case "burn":
