@@ -156,10 +156,28 @@ internal sealed partial class ThirdHall
     void Pews()
     {
         if(room.Name is not ("Pilgrim's Hall" or "Beneath the Altar" or "Tide Gate"))return;
+        int n=0;
         foreach(int x in new[]{36,86,136,300,350,400}){
-            Dark(x-2,Top+15,46,4,.4f);
-            Box(x,Top+2,42,14,"1c1420");Box(x+1,Top+3,40,5,"6d4a42");Box(x+1,Top+3,40,1,"a87860");Box(x+1,Top+9,40,6,"573a38");Box(x+1,Top+9,40,1,"85594a");
-            foreach(int a in new[]{x+3,x+35}){Box(a,Top-5,4,9,"1c1420");Box(a+1,Top-4,2,8,"85594a");Box(a,Top+11,4,3,"9fa7a0");}
+            uint seed=ThirdLandscape.Mixed(x,(int)mark,51);
+            int y=Top+2;
+            Dark(x+1,y+13,45,4,.46f);Dark(x+43,y+1,5,13,.34f);
+            // The back lies flat behind it. Then the underside of the seat, in two boards, with its thickness in front.
+            Box(x,y-1,43,5,"1c1420");Box(x+1,y,41,3,"4d3336");Box(x+1,y,41,1,"7a5044");
+            Box(x,y+3,43,12,"1c1420");
+            bool gap=n==(int)(mark%6);
+            Box(x+1,y+4,41,4,"7f5648");Box(x+1,y+4,41,1,"b9896a");
+            if(gap){Box(x+1,y+8,41,3,"2a1c28");Box(x+1,y+8,9,3,"6d4840");Box(x+36,y+8,6,3,"6d4840");}
+            else{Box(x+1,y+8,41,3,"6d4840");Box(x+1,y+8,41,1,"94674f");}
+            Box(x+1,y+11,41,3,"4a3034");Box(x+1,y+11,41,1,"5d3d3a");
+            for(int k=0;k<4;k++)Box(x+4+(int)(seed>>k*3&31),y+5+k%2*4,4+k,1,"5d3d3a");
+            foreach(int a in new[]{x+4,x+33}){
+                // Legs in the air, a batten across the boards and an iron bolt.
+                Box(a-1,y+3,7,9,"1c1420");Box(a,y+4,5,7,"94674f");Box(a,y+4,1,7,"cd9f78");Box(a+4,y+4,1,7,"5d3d3a");
+                Box(a,y-9,5,13,"1c1420");Box(a+1,y-8,3,12,"85594a");Box(a+1,y-8,1,12,"c08e6c");Box(a+1,y-8,3,1,"dcb08a");
+                Box(a+1,y+12,3,3,"9fa7a0");Box(a+1,y+12,1,1,"e4ece0");
+            }
+            if(seed%3!=1)for(int k=0;k<6;k++){int a=x+12+k*2+(int)(seed%9);Box(a,y+4+k%3,2,3+(k+(int)seed&3),k%2==0?"3f7a68":"2e645a");Box(a,y+4+k%3,1,1,"6fa386");}
+            n++;
         }
     }
 }

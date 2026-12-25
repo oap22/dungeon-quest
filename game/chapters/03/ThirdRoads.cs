@@ -5,9 +5,10 @@ internal sealed partial class ThirdLandscape
 {
     /// <summary>Every pixel of open ice, or null on dry land.</summary>
     internal bool[] Ice;
+    bool[] worldPath;
     void Road()
     {
-        var path=new bool[W*H];
+        var path=worldPath=new bool[W*H];
         if(quay)Deck(path);
         else if(paved)Slabs(path);
         else Track(path);
@@ -58,12 +59,15 @@ internal sealed partial class ThirdLandscape
             }
             for(int n=0;n<19;n++){
                 int x=rng.Next(W),y=rng.Next(H);
+                var vein=new System.Collections.Generic.List<Vector2I>();
                 for(int j=0;j<7;j++){
                     int u=x+rng.Next(4,15),v=y+rng.Next(-7,8);
                     if(Edge(x,y)>2 || Edge(u,v)>2)break;
                     L(x,y,u,v,"3f6d8e");L(x,y+1,u,v+1,"a9dbe4");
+                    for(int k=0;k<u-x;k++)vein.Add(new(x+k,y+(v-y)*k/(u-x)));
                     x=u;y=v;
                 }
+                if(vein.Count>16)Moves.Veins.Add(vein.ToArray());
             }
             return;
         }
@@ -104,22 +108,8 @@ internal sealed partial class ThirdLandscape
             for(int x=Math.Max(0,s.Position.X);x<Math.Min(W,s.End.X);x++)path[y*W+x]=true;
         if(sea)Lift(path,17,false);
         var bare=canvas.Duplicate();
-        foreach(var s in stones){
-            int x=s.Position.X,y=s.Position.Y,w=s.Size.X;
-            int i=Math.Clamp(y+row/2,0,H-1)*W+Math.Clamp(x+w/2,0,W-1);
-            string body=hues[Math.Clamp(1+(int)(broad[i]*2.4f+rng.NextSingle()*1.5f),1,4)];
-            B(x,y,w,row,hues[0]);
-            B(x+1,y+1,w-2,row-2,body);
-            B(x+1,y+1,w-3,1,hues[4]);B(x+1,y+1,1,row-3,hues[4]);
-            if(rng.Next(3)==0)B(x+2,y+1,rng.Next(3,w-2),1,hues[5]);
-            B(x+3,y+row-2,w-4,1,hues[1]);
-            for(int n=rng.Next(3);n>0;n--)B(x+rng.Next(3,w-5),y+rng.Next(4,row-3),rng.Next(2,6),1,n==1?hues[1]:hues[4]);
-            if(rng.Next(37)==0){
-                int a=x+rng.Next(6,w-6);
-                L(a,y+1,a-3,y+row/2,hues[0]);L(a-3,y+row/2,a+2,y+row-2,hues[0]);
-            }
-        }
-        if(sea){Weather(path);return;}
+        Lay(stones,row,hues);
+        if(sea){Weather(path);Turned(path);return;}
         // The open ground creeps over the outer stones.
         string low=sand?"a35c40":cross?"3b5a48":"a9c4d3";
         for(int y=0,i=0;y<H;y++)for(int x=0;x<W;x++,i++){
@@ -135,11 +125,13 @@ internal sealed partial class ThirdLandscape
             if(!path[i] && path[i-W]){B(x,y,1,2,hues[0]);canvas.Tint(x,y+2,night,.3f);canvas.Tint(x,y+3,night,.2f);}
             else if(!path[i] && path[i-1])for(int j=0;j<3;j++)canvas.Tint(x+j,y,night,.3f-j*.07f);
         }
+        Turned(path);
         if(cross)for(int n=0;n<900;n++){
             int x=rng.Next(W),y=rng.Next(H);
             float d=Edge(x,y);
             if(d<2 || d>17)continue;
             string blade=n%3==0?"8aa463":n%3==1?"4c6f4e":"2b4a42";
+            if(n%3==0){Moves.Tufts.Add(new(x,y));continue;}
             B(x,y-3,1,4,blade);B(x+2,y-4,1,5,blade);B(x-2,y-2,1,3,blade);
         }
     }
@@ -161,15 +153,16 @@ internal sealed partial class ThirdLandscape
                 B(x,y+j,1,1,hue);
             }
             int foot=y+tall+(int)(fine[y*W+x]*3);
-            B(x,foot,1,1,open?"3f8a8d":"8fcabf");
-            if(x%9<5)B(x,foot+3,1,1,"3f8a8d");
+            B(x,foot,1,2,open?"0f2a38":"1b2b3c");
+            Lap(x,foot+1,0,1);
         }
-        // Low swell breaks on the other sides too.
-        for(int y=1;y<H;y++)for(int x=1;x<W-1;x++){
+        // Wet stone goes under on the other sides. The foam comes and goes there, in runs.
+        for(int y=2;y<H;y++)for(int x=2;x<W-2;x++){
             int i=y*W+x;
             if(path[i])continue;
-            if(path[i+1] || path[i-1])B(x+(path[i+1]?-1:0),y,2,1,(y+x)%5<3?"6fb3ae":"2f7079");
-            else if(y<H-1 && path[i+W])B(x,y-1,1,2,x%11<7?"4d9698":"2f7079");
+            if(path[i+1]){B(x-1,y,2,1,"1b2b3c");Lap(x-1,y,-1,0);}
+            else if(path[i-1]){B(x,y,2,1,"1b2b3c");Lap(x+1,y,1,0);}
+            else if(y<H-1 && path[i+W]){B(x,y-1,1,2,"1b2b3c");Lap(x,y-1,0,-1);}
         }
     }
     void Weather(bool[] path)
@@ -217,7 +210,7 @@ internal sealed partial class ThirdLandscape
             if(x%31>5)continue;
             int k=x%31;
             B(x,y+3,1,17,k==0||k==5?"241d2a":k==1?"9a6a50":k<4?"6d463f":"4b323a");
-            B(x,y+20,1,1,"79bfb6");B(x,y+16,1,3,k==0||k==5?"1c2c33":"3a5c54");
+            Lap(x,y+20,0,1,.62f);B(x,y+16,1,3,k==0||k==5?"1c2c33":"3a5c54");
         }
     }
 }

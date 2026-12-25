@@ -1,10 +1,14 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 
 internal sealed partial class ThirdLandscape
 {
     // Paint a prop around (0,0), then lay its shadow on the ground before the prop itself.
-    void Put(int x,int y,int half,int tall,Action paint,int foot=0,bool afloat=false)=>props.Add((y,()=>{
+    void Put(int x,int y,int half,int tall,Action paint,int foot=0,bool afloat=false)
+    {
+        if(afloat && !dry)Ring(x,y,foot);
+        props.Add((y,()=>{
         var world=canvas;
         var part=canvas=new Canvas(2*half+1,tall+9,half,tall);
         paint();
@@ -15,7 +19,8 @@ internal sealed partial class ThirdLandscape
         if(foot>0)canvas.Contact(x+1,y,foot,Math.Max(2,foot/3),afloat?.3f:.46f);
         if(!afloat)canvas.Cast(image,all,at,tall+1,.36f,.46f);
         canvas.BlendRect(image,all,at);
-    }));
+        }));
+    }
     // Keep tall shapes off the road, the terrace fronts and the house plots.
     bool Free(int x,int y,int half,int tall)
     {
@@ -48,9 +53,9 @@ internal sealed partial class ThirdLandscape
                 bool leafy=cross && kind%3==0;
                 if(leafy)Put(x,y,32,76,Oakling,9);else Put(x,y,34,104,()=>Fir(cross),9);
             }else if(area=="caverns" && kind<62){
-                if(Free(x,y,24,50))Put(x,y,34,70,()=>Shard(),20);
+                if(Free(x,y,24,50))Put(x,y,34,70,()=>Shard(0,0,x,y),20);
             }else if(area=="glassdunes" && kind<36){
-                if(Free(x,y,24,50))Put(x,y,34,70,()=>Shard(),20);
+                if(Free(x,y,24,50))Put(x,y,34,70,()=>Shard(0,0,x,y),20);
             }else if(sand && kind<52){
                 if(area is "sunhaven" or "glassdunes" && kind<24){if(Free(x,y,17,62))Put(x,y,38,78,Palm,7);}
                 else if(area=="tomb" && kind<22){if(Free(x,y,12,40))Put(x,y,18,54,Ruin,11);}
@@ -90,7 +95,7 @@ internal sealed partial class ThirdLandscape
             if(!Free(x,y,w+5,h))return;
             Put(x,y,w+9,h+8,()=>{
                 Boulder(w,h);
-                B(-w-3,2,2*w+7,1,"8fcabf");B(-w+4,4,w,1,"4a9694");B(w/3,3,w,1,"4a9694");
+                if(dry){B(-w-3,2,2*w+7,1,"8fcabf");B(-w+4,4,w,1,"4a9694");B(w/3,3,w,1,"4a9694");}
             },w+5,true);
         }else if(kind<(area=="graveyard"?38:quay?24:29)){
             if(!Free(x,y,16,14))return;
@@ -98,18 +103,18 @@ internal sealed partial class ThirdLandscape
             Put(x,y,24,14,()=>{
                 int t=rng.Next(-5,6);
                 L(-15,t,14,-t,Ink,5);L(-15,t-1,14,-t-1,"6e453d",3);L(-15,t-1,14,-t-1,"b0795a");
-                B(-17,t+4,26,1,"5aa5a0");
+                if(dry)B(-17,t+4,26,1,"5aa5a0");
             },15,true);
         }else if(kind<(quay?31:0) && Free(x,y,22,18))Put(x,y,28,22,Rowboat,22,true);
     }
     void Roadside()
     {
-        void Lamp(int x,int y)=>Put(x,y,11,44,()=>{
+        void Lamp(int x,int y){Moves.Lamps.Add(new(x,y-33));Put(x,y,11,44,()=>{
             B(-2,-37,5,38,Ink);B(-1,-36,2,36,sea?"8a5a49":"77503f");B(-4,-1,9,3,Ink);
             B(-6,-39,13,3,Ink);B(-5,-39,10,1,Honey);
             B(-4,-36,9,11,Ink);B(-3,-35,7,8,"f0923f");B(-2,-34,4,6,"ffd77c");B(-1,-33,2,3,"fff8cd");
             lights.Add((x,y-24,34));lights.Add((x+3,y+2,38));
-        },5);
+        },5);}
         if(land.Settlement){Lamp(358,181);Lamp(462,181);Lamp(272,314);Lamp(549,314);}
         else if(cross || quay || area is "frostroad" or "caravan"){Lamp(350,176);Lamp(470,352);}
         if(land.Settlement || sea)return;
@@ -198,7 +203,7 @@ internal sealed partial class ThirdLandscape
         B(-17,-9,34,1,"d79a65");
         foreach(int x in new[]{-9,4}){B(x,-8,5,5,"a9714e");B(x,-8,5,1,"e4b47d");}
         L(-14,-10,15,-3,Ink,3);L(-14,-11,15,-4,"c98f62");
-        B(-22,1,46,1,"8fcabf");B(-12,3,27,1,"4a9694");
+        if(dry){B(-22,1,46,1,"8fcabf");B(-12,3,27,1,"4a9694");}
     }
     void Boulder(int w,int h)
     {
@@ -321,9 +326,10 @@ internal sealed partial class ThirdLandscape
         }
         for(int j=12;j<h-6;j+=11)B(-6,-j,12,1,"7a3f39");
     }
-    void Shard(int x=0,int y=0)
+    void Shard(int x=0,int y=0,int worldX=-1,int worldY=0)
     {
         int tilt=rng.Next(-2,3);
+        var lit=new List<Vector2I>();
         foreach(int i in new[]{-2,2,-1,1,0}){
             int h=rng.Next(36,62)-Math.Abs(i)*11;
             for(int j=0;j<h;j++){
@@ -331,10 +337,12 @@ internal sealed partial class ThirdLandscape
                 B(a-w-1,b,w*2+2,1,"1c4366");
                 B(a-w,b,w,1,"63b8c6");B(a,b,w,1,"33749a");
                 if(w>2)B(a-w,b,2,1,sand?"fdf0c4":"dcfbf4");
+                if(i==0 && w>1)lit.Add(new(worldX+a-w,worldY+b));
                 if((j+i*4+80)%15<2)B(a-w+2,b,w-1,1,"a5e6e2");
                 if(j>h-9)B(a-w,b,w*2,1,"2a6288");
             }
         }
+        if(worldX>=0 && lit.Count>0)Moves.Veins.Add(lit.ToArray());
         for(int i=-17;i<18;i+=3)B(x+i,y-1-rng.Next(3),4,3,sand?"d6945a":"9dbacd");
     }
 }

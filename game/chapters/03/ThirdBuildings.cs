@@ -121,7 +121,7 @@ internal sealed partial class ThirdLandscape
         Dim(x-4,y+2,w+9,14,.42f);
         for(int i=0;i<w;i+=23){
             Beam(x+i,y,8,17);B(x+i,y+10,8,4,"33535a");
-            B(x+i-3,y+16,15,1,"77bcb2");
+            for(int u=-5;u<14;u++)Lap(x+i+u,y+16,0,1,.6f);
         }
         Beam(x-4,y-5,w+8,8);
     }
@@ -236,6 +236,18 @@ internal sealed partial class ThirdLandscape
     }
     void Stone(int x,int y,int w,int h)
     {
+        if(cross){
+            // Old field stone under a worn cap. Moss holds on where the rain stays.
+            Blocks(x,y,w,h,10,"232c36","606a68","515b5c","8a9286");
+            B(x-2,y-4,w+4,5,"2a343a");B(x-2,y-4,w+4,3,"a2a98f");B(x-2,y-1,w+4,1,"74817a");
+            for(int i=0;i<w;){
+                int length=4+(int)(Mixed(x+i,y,41)%9);
+                B(x+i,y-4,length,2,"7f965e");B(x+i+1,y-2,length-2,1+(int)(Mixed(x+i,y,43)%3),"587c4d");B(x+i+1,y-4,length/2,1,"a4b46a");
+                i+=length+9+(int)(Mixed(x+i,y,42)%14);
+            }
+            B(x,y+2,w,2,"2f3a40");Dim(x+w*4/5,y+3,w/5,h-3,.28f);B(x,y+3,1,h-4,"9aa391");
+            return;
+        }
         Blocks(x,y,w,h,10,Ink,"515971","424964","768296");
         B(x-2,y-4,w+4,5,Snow);B(x,y+2,w,3,"303247");
         Dim(x+w*4/5,y+3,w/5,h-3,.26f);B(x,y+4,1,h-5,"93a3b9");

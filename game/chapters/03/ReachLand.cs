@@ -120,12 +120,39 @@ internal sealed partial class ThirdLandscape
     }
     void Fox()
     {
-        for(int j=0;j<40;j++){int w=j<5?20+j:25;B(-w,-40+j,2*w+1,1,Ink);B(1-w,-40+j,2*w-1,1,j<3?"effdff":j%13==5?"8fd0e2":"6fb4cd");}
-        L(-14,-10,8,-24,"7a3b2c",9);L(-13,-10,8,-24,"c8683c",7);E(13,-25,6,5,"c8683c");L(16,-24,21,-22,"f3dcc0",3);
-        B(10,-33,3,5,"c8683c");B(15,-33,3,5,"c8683c");L(-15,-8,-22,-20,"c8683c",5);B(-23,-24,5,5,"f3e6d6");
-        foreach(int x in new[]{-10,-5,4,8})L(x,-9,x+7,-3,"5a2f2a",2);
-        B(14,-27,2,2,Ink);
-        for(int j=0;j<34;j+=2)B(-22,-36+j,2,1,"effdff");L(6,-38,18,-28,"cdeef6",2);
+        // The block: a lit top, a front to look through and a dark side to the right. Two corners have chipped off.
+        for(int j=0;j<40;j++){
+            int left=j<5?-20-j:-25,right=j<5?25-(5-j)/2:25;
+            if(j>33)left+=(j-33)/2+1;
+            if(j<8)right-=Math.Max(0,6-j);
+            B(left,-40+j,right-left+1,1,Ink);
+            if(j is 0 or 39)continue;
+            if(j<6){B(left+1,-40+j,right-left-1,1,j<2?"effdff":"b9e3ee");continue;}
+            B(left+1,-40+j,right-left-1,1,j<16?"6fb4cd":j<29?"62a6c2":"5597b5");
+            B(left+1,-40+j,1,1,"cdeef6");
+            B(20,-40+j,right-20,1,j<22?"3f7ea0":"356f91");B(19,-40+j,1,1,"8fd0e2");
+        }
+        L(-20,-34,18,-34,"dff6fb");
+        const string dark="6f3f42",body="a8604a",lit="cc7f5a",pale="d9cfc6";
+        // The tail goes up behind it, to a pale tip.
+        L(-14,-10,-19,-15,dark,6);L(-19,-14,-22,-22,dark,6);L(-14,-11,-18,-15,body,4);L(-19,-15,-22,-22,body,5);L(-19,-15,-22,-21,lit);
+        B(-23,-26,6,5,pale);B(-22,-28,4,2,pale);B(-21,-29,2,1,pale);B(-18,-26,1,4,"a9b3b8");B(-22,-21,1,1,pale);B(-20,-21,1,1,pale);
+        // Far legs, then haunch, belly and chest, then the near legs.
+        foreach(int x in new[]{-5,9}){L(x,-13,x+3,-8,"54353f",2);L(x+3,-8,x+7,-3,"54353f",2);}
+        L(-11,-15,6,-23,dark,8);E(-9,-13,6,6,dark);E(-9,-14,5,5,body);E(-11,-17,2,1,lit);
+        L(-8,-17,6,-24,body,6);L(-6,-18,6,-25,lit,2);E(6,-20,4,5,body);E(9,-18,1,4,pale);
+        foreach(int x in new[]{-11,3}){L(x,-12,x+3,-8,dark,3);L(x,-12,x+3,-8,body,2);L(x+3,-8,x+7,-4,dark,2);B(x+7,-4,4,2,dark);}
+        // Neck and head, with the muzzle to the right.
+        L(7,-24,11,-27,body,6);B(12,-22,5,1,dark);E(13,-26,5,4,body);E(11,-28,3,2,lit);
+        L(16,-24,20,-23,pale,3);L(15,-26,19,-25,body,2);B(20,-24,1,2,Ink);
+        foreach(int x in new[]{10,15}){B(x+1,-33,1,1,dark);B(x,-32,3,2,body);B(x-1,-30,4,3,body);B(x+1,-31,1,3,dark);B(x,-32,1,3,lit);}
+        B(14,-27,2,1,Ink);
+        // One pale band lies over all of it.
+        for(int j=8;j<37;j++)for(int i=0;i<6;i++){
+            int x=-1-j/2+i+(j<12?1:0);
+            if(i!=4)canvas.Tint(x,-40+j,Canvas.Ink("cdeef6"),i==5?.16f:.26f);
+        }
+        foreach(var (x,y) in new[]{(-15,-31),(2,-31),(16,-13)}){B(x,y,2,1,"cdeef6");B(x,y+1,1,1,"cdeef6");}
         E(0,1,28,4,Snow);
     }
 }

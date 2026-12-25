@@ -9,12 +9,15 @@ public partial class FracturedLands : BeyondTheRiver
     /// <summary>The Flooded Quarter with the sea in its street.</summary>
     internal Image Risen;
     internal bool[] Ice;
+    /// <summary>What moves on this land. It is found once and drawn from elapsed time.</summary>
+    internal ThirdLandscape.Stir Moves=new();
     internal override Image Terrain(Visit visit,Image tree,Image meadow)
     {
         var land=new ThirdLandscape(visit.Progress.Area,visit.Current,!visit.SeaStill,visit.DoorOpen);
         var image=land.Paint();
         Glints=land.Glints.ToArray();
         Ice=land.Ice;
+        Moves=land.Moves;
         Risen?.Dispose();Risen=land.Risen;
         return image;
     }
@@ -23,7 +26,7 @@ public partial class FracturedLands : BeyondTheRiver
 // Static pixels are baked on district entry. The district owns the entire walk mask.
 internal sealed partial class ThirdLandscape
 {
-    const int W=820,H=520;
+    internal const int W=820,H=520;
     Canvas canvas=new(W,H);
     readonly Random rng;
     readonly string area;
@@ -153,6 +156,8 @@ internal sealed partial class ThirdLandscape
         Ground();
         Raise(1);Raise(2);
         Road();
+        Moves.Road=(bool[])worldPath.Clone();
+        var shore=sea && !dry?canvas.Duplicate():null;
         var bare=dry && area=="quarter"?(Image)canvas.Image.Duplicate():null;
         if(dry)Seabed();
         Scatter();
@@ -165,6 +170,11 @@ internal sealed partial class ThirdLandscape
         if(dry && area=="undertow")Arms();
         props.Sort((a,b)=>a.Y.CompareTo(b.Y));
         foreach(var prop in props)prop.Draw();
+        if(shore!=null){
+            Moves.Foam.RemoveAll(p=>!Clear(shore,p.X,p.Y) || !Clear(shore,p.X+p.U,p.Y+p.V));
+            Glints.RemoveAll(p=>!Clear(shore,p.X,p.Y) || !Clear(shore,p.X+7,p.Y));
+        }
+        Moves.Lamps.RemoveAll(p=>canvas.GetPixel(p.X,p.Y) is not {R:>.97f,G:>.8f});
         if(bare!=null)Built=(Image)canvas.Image.Duplicate();
         foreach(var (x,y,r) in lights)canvas.Glow(x,y,r,r*3/4,Canvas.Ink(pale?"ff8b3c":"ffb060"),pale?.27f:.42f);
         if(bare!=null){Flood(bare);bare.Dispose();}
@@ -206,6 +216,50 @@ internal sealed partial class ThirdLandscape
             }
             for(int i=0;i<level.Length;i++)if(next[i]>0)level[i]=Math.Max(level[i],(byte)step);else if(level[i]>=step)level[i]=(byte)(step-1);
         }
+        rough=(byte[])level.Clone();
+        for(int step=2;step>0;step--){Widen(step);Sweep(step,true);Sweep(step,false);}
+    }
+    // The outline before the last cleaning. It keeps the shared random row, and so every tree, in its place.
+    byte[] rough=new byte[W*H];
+    // Cut off arms of high ground that are thinner than the brush. A quarter of the pixels is enough for that.
+    void Widen(int step)
+    {
+        const int w=W/4,h=H/4,r=3;
+        var high=new bool[w*h];
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++)high[y*w+x]=level[(y*4+2)*W+x*4+2]>=step;
+        bool[] Spread(bool[] from,int reach,bool grow)
+        {
+            var to=new bool[w*h];
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                bool hit=false;
+                for(int b=-reach;b<=reach && !hit;b++)for(int a=-reach;a<=reach && !hit;a++)
+                    hit=a*a+b*b<=reach*reach+1 && (uint)(x+a)<w && (uint)(y+b)<h && from[(y+b)*w+x+a]==grow;
+                to[y*w+x]=hit==grow;
+            }
+            return to;
+        }
+        var back=Spread(Spread(high,r,false),r+1,true);
+        for(int i=0;i<level.Length;i++)if(level[i]>=step && !back[Math.Min(i/W/4,h-1)*w+i%W/4])level[i]=(byte)(step-1);
+    }
+    // Take away small islands of high ground and fill small holes in it.
+    void Sweep(int step,bool raised)
+    {
+        var seen=new bool[W*H];
+        var pile=new int[W*H];
+        for(int n=0;n<level.Length;n++){
+            if(seen[n] || level[n]>=step!=raised)continue;
+            int count=1;
+            pile[0]=n;seen[n]=true;
+            for(int k=0;k<count;k++){
+                int i=pile[k],x=i%W;
+                void Go(int j){if(!seen[j] && level[j]>=step==raised){seen[j]=true;pile[count++]=j;}}
+                if(x>0)Go(i-1);
+                if(x<W-1)Go(i+1);
+                if(i>=W)Go(i-W);
+                if(i<W*(H-1))Go(i+W);
+            }
+            if(count<1900)for(int k=0;k<count;k++)level[pile[k]]=(byte)(raised?step-1:step);
+        }
     }
     void Ground()
     {
@@ -239,7 +293,30 @@ internal sealed partial class ThirdLandscape
     }
     void Raise(int step)
     {
+        var drop=new byte[W*H];
         bool Stands(int x,int y){for(int k=-28;k<=28;k+=4)if(Level(x,y+k)>=step)return true;return false;}
+        // A front that runs almost straight up the picture shows its side, not its face.
+        float Faces(int x,int y)
+        {
+            int Off(int u){for(int k=0;k<17;k++){if(Level(u,y-k)>=step && Level(u,y-k+1)<step)return -k;if(Level(u,y+k)>=step && Level(u,y+k+1)<step)return k;}return 99;}
+            int a=Off(x-6),b=Off(x+6);
+            float steep=a==99 || b==99?Math.Min(Math.Abs(a),Math.Abs(b))/6f+.5f:Math.Max(Math.Abs(a-b)/12f,Math.Max(Math.Abs(a),Math.Abs(b))/9f);
+            return Math.Clamp(2.1f-steep*1.15f,0,1);
+        }
+        // How far a front goes on to one side, up to 24 columns.
+        int Reach(int x,int y,int way)
+        {
+            for(int n=1;n<24;n++){
+                int found=-99;
+                for(int k=0;k<4 && found<-9;k++){
+                    if(x+way*n is <0 or >=W)return 24;
+                    if(y+k<H && drop[(y+k)*W+x+way*n]>7)found=k;else if(y>=k && drop[(y-k)*W+x+way*n]>7)found=-k;
+                }
+                if(found<-9)return n;
+                y+=found;
+            }
+            return 24;
+        }
         // A step throws its shadow down and to the right, then shows its front.
         var night=Canvas.Ink(Night);
         for(int y=0,i=0;y<H;y++)for(int x=0;x<W;x++,i++){
@@ -257,7 +334,15 @@ internal sealed partial class ThirdLandscape
             int side=0;
             while(side<26 && Stands(x-side,y) && Stands(x+side,y))side++;
             float bend=side/26f;
-            int tall=(int)(Drop*(.72f+mid[i]*.5f)*Mathf.Sqrt(bend*(2-bend)));
+            int tall=(int)(Drop*(.72f+mid[i]*.5f)*Mathf.Sqrt(bend*(2-bend))*Faces(x,y));
+            drop[i]=(byte)tall;
+        }
+        for(int x=0;x<W;x++)for(int y=0;y<H-1;y++){
+            int i=y*W+x,tall=drop[i];
+            // A step lower than a boot, or narrower than a cart, is only a drift.
+            if(tall<8)continue;
+            if(Reach(x,y,-1)+Reach(x,y,1)<22){drop[i]=1;continue;}
+            if(sand && tall>13 && Mixed(x,y,23)%90==0)Moves.Crests.Add(new(x,y));
             for(int j=1;j<=tall && y+j<H;j++){
                 int k=(y+j)*W+x;
                 float face=(crease[Math.Min(x+3,W-1)+(y+j)*W]-crease[k])*4.6f+(fine[k]-.5f)*.9f;
@@ -270,25 +355,56 @@ internal sealed partial class ThirdLandscape
                 canvas.SetPixel(x,y+j,ink[tone]);
             }
             for(int j=1;j<5;j++)canvas.Tint(x,y+tall+j,night,sea?.2f:.5f-j*.08f);
-            if(sea){
-                int foam=y+tall+(int)(fine[Math.Min(y+tall,H-1)*W+x]*4);
-                B(x,foam,1,1,"8fcabf");if(x%7<4)B(x,foam+2,1,1,"4a908f");
-            }
+            if(sea)Lap(x,y+tall+(int)(fine[Math.Min(y+tall,H-1)*W+x]*3),0,1,dry?0:.5f);
         }
         string cap=sea?"87a077":sand?"e9ac68":cross?"8fa765":Snow;
         for(int y=1,i=W;y<H-1;y++)for(int x=0;x<W;x++,i++){
+            if(!sand && rough[i]>=step && rough[i+W]<step)rng.Next(2);
             if(level[i]<step)continue;
             bool front=level[i+W]<step,back=level[i-W]<step || x>0 && level[i-1]<step;
             if(front){
-                int lip=1+(int)(fine[i]*(sand?2:4));
-                B(x,y-lip+1,1,lip+(sand?0:rng.Next(2)),cap);
-            }else if(back)B(x,y,1,1,sea?"7d9868":(x+y/2)%9<6?soil[5]:soil[4]);
+                int lip=1+(int)(fine[i]*(sand?2:4)),tall=drop[i];
+                if(tall<8){
+                    // Blown snow, sand or turf runs out over the ground.
+                    int run=2+(int)(fine[i]*5);
+                    for(int j=-run/2;j<run;j++)if(j<run-2 || (x+y+j)%2==0)B(x,y+j,1,1,j<0?soil[4]:soil[3]);
+                }else B(x,y-lip+1,1,lip+(sand?0:(int)(Mixed(x,y,3)&1)),cap);
+            }else if(back && Drift(x,y,19,71)>.5f){
+                // The far rim shows only where it stands against darker ground.
+                var here=canvas.GetPixel(x,y+2);var there=canvas.GetPixel(x-2,y-2);
+                if(here.G>there.G+.02f)B(x,y,1,1,sea?"7d9868":Drift(x,y,19,71)>.62f?soil[5]:soil[4]);
+            }
         }
+        Ends(step,drop);
         if(sea && area=="saltroad")for(int n=0;n<900;n++){
             int x=rng.Next(W),y=rng.Next(H);
             if(Level(x,y)>=step && Level(x+4,y+3)>=step){
                 string blade=n%3==0?"98ad70":n%3==1?"405f4c":"2f4b45";
                 B(x,y-1,1,3,blade);B(x+2,y-2,1,4,blade);B(x+4,y,1,2,blade);
+            }
+        }
+    }
+    // Each end of a front dies into a drift, some rubble or a tuft.
+    void Ends(int step,byte[] drop)
+    {
+        var last=new Vector2I(-99,-99);
+        for(int x=2;x<W-3;x++)for(int y=2;y<H-4;y++){
+            int tall=drop[y*W+x];
+            if(tall is <8 or >13)continue;
+            // Follow the outline one step to each side.
+            bool stops=false;
+            foreach(int d in new[]{-1,1}){
+                int next=0;
+                for(int k=-3;k<=3;k++)if((uint)(y+k)<H)next=Math.Max(next,drop[(y+k)*W+x+d*2]);
+                stops|=next<8;
+            }
+            if(!stops || Math.Abs(last.X-x)+Math.Abs(last.Y-y)<16)continue;
+            last=new(x,y);
+            if(tall>0 && (sea || Edge(x,y+tall)<8))continue;
+            int b=y+tall,kind=(int)(Mixed(x,y,11)%3);
+            for(int k=0;k<3;k++){
+                int u=x-6+k*6,v=b-1+(k*3+kind)%4,r=2+(k+kind)%2;
+                E(u+1,v+1,r+1,Math.Max(1,r/2),rock[0]);E(u,v,r,Math.Max(1,r/2),rock[2]);B(u-r/2,v-r/2,r,1,rock[4]);
             }
         }
     }

@@ -169,20 +169,36 @@ internal sealed partial class ThirdHall
             Box(x-15,View.Top,31,Top-View.Top-8,wall[2]);
             Narrow(x,Top-1,View.Top+4,open,x);
         }
-        for(int n=0;n<(street?26:90);n++){
-            int x=Left+random.Next(8,Right-Left-34),y=Top+random.Next(14,Bottom-Top-22),seed=random.Next(900);
-            bool calm=x is >90 and <360 && y is >66 and <226;
-            if(calm && n%3!=0)continue;
+        // One name to a stone, and never over a joint or the border.
+        int shown=0;
+        for(int n=0;n<900 && shown<(street?20:52);n++){
+            var slab=slabs[random.Next(slabs.Count)];
+            int seed=random.Next(900),width=NameCut.Width(seed),x=slab.Position.X,y=slab.Position.Y,w=slab.Size.X,h=slab.Size.Y;
+            if(w<width+7 || h<13 || used.Contains((x,y)) || x<Left+21 || x+w>Right-21 || y<Top+24 || y+h>Bottom-18)continue;
+            bool calm=x+w>70 && x<410 && y+h>50 && y<235;
+            if(calm && n%4!=0 || Inlaid(x+w/2,y+h/2))continue;
+            used.Add((x,y));shown++;
             // Nothing is left of some of them but a clean place in the stone.
-            if(seed%4==0 || open && seed%4==1){Box(x-2,y-1,20,8,stone[calm?3:4]);Box(x-1,y,18,6,stone[3]);continue;}
-            Cut(x,y,seed,stone[0],calm?null:stone[4]);
+            if(seed%4==0 || open && seed%4==1){
+                int part=Math.Min(w-8,28),a=x+4+random.Next(w-7-part);
+                Box(a,y+4,part,h-8,stone[2]);Box(a+1,y+5,part-1,h-9,stone[calm?3:4]);Box(a+1,y+5,part-1,h-10,stone[3]);
+                continue;
+            }
+            Cut(x+3+random.Next(w-width-6),y+4+random.Next(h-12),seed,stone[0],calm?null:stone[4]);
         }
+        // Two signs fit between the column and the wall. The bands of the column stay clear.
         for(int k=0;k<14;k++)for(int side=0;side<2;side++){
-            int y=Top+4+k*20;
-            if(y is >100 and <184)continue;
-            Cut(side==0?Left-37:Right+22,y,random.Next(900),wall[0],wall[4]);
+            int y=Top+4+k*20,band=(y-Top-13+66)%66;
+            if(y is >100 and <184 || band is <24 or >58)continue;
+            NameCut.Draw((a,b,w,h,hue)=>{if(side==0?a+w<=Left-30:a+w<=Right+38)Box(a,b,w,h,hue);},side==0?Left-37:Right+31,y,random.Next(900),wall[0],wall[4]);
         }
     }
+    readonly System.Collections.Generic.HashSet<(int,int)> used=new();
+    // The ground of an inlay keeps its own marks.
+    bool Inlaid(int x,int y)=>room.Name switch{
+        "Tomb Gate"=>(x-240)*(x-240)/12000f+(y-145)*(y-145)/6800f<1,
+        "Caravan Ledger"=>x is >75 and <410 && y is >50 and <240,
+        "Royal Passage"=>(x-240)*(x-240)/14400f+(y-145)*(y-145)/8100f<1,_=>false};
     void Table()
     {
         // Six chairs, and a table that a person could walk under.
