@@ -77,7 +77,7 @@ These always count, and change no number that is learned:
 - `hero_env.py` also lets it do so at once (`DOTNET_TC_CallCountingDelayMs=0`). Without it the first 130,000 decisions or so run in slow code.
 - `HeroEnv(..., once=True)` lets a fight that ended rest. Every measurement uses it.
 - The judge looks at a whole stretch at once, and rewards travel to the card in one piece. Only the view and the presses travel at each decision.
-- Without a card, the trainer keeps its memory from one batch to the next (`keep_memory`, only on Linux). With the usual batch of 8,192, learning on two threads went from about 357 to 298 us of CPU time for each decision. With batches of 2,048 nothing changed.
+- Without a card, the trainer keeps its memory from one batch to the next (`keep_memory`, only on Linux). With the usual batch of 8,192, learning on two threads went from about 357 to 298 us of CPU time for each decision. With batches of 2,048 the gain was 4 to 12% in three pairs of runs. It takes up to 110 MB more memory.
 - The thread sleeps while it waits for the card, and so do the helpers of PyTorch. The script thinks while the card answers.
 
 CPU time on a busy cloud machine with 4 x64 cores, old and new in turn, all bosses but Mudbell:
