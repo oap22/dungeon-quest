@@ -157,6 +157,7 @@ public partial class Room
     (short From,short To)[] speechSolid;
     (string Speaker,string Text,int Selected,bool Horizontal,int Page,int Choice,bool Murmur,string Key,int Top) speechKey;
     readonly List<string> speechOptions=new();
+    int[] speechShade;
     int speechHeight;
     bool speechArrow;
     bool SameOptions(Visit.Reply[] options)
@@ -180,11 +181,12 @@ public partial class Room
             finally{(frame,speechSheet)=(speechSheet,frame);}
             speechSolid=speechSheet.Solid();
             speechKey=key;
+            speechShade=frame.ShadowMarks(70,top+speechBounds.Size.Y,342,speechBounds.Size.Y-6,7);
             speechOptions.Clear();
             foreach(var option in options)speechOptions.Add(option.Text);
         }
         int h=speechBounds.Size.Y;
-        frame.CastBehind(70,top+h,342,speechHeight==0?46:h-6,7,.55f);
+        frame.CastMarks(speechShade,.55f);
         frame.Lay(speechSheet,speechSolid,speechBounds.Grow(6));
         if(!speechArrow)return;
         int arrow=top+h-20+(int)MathF.Round(2*MathF.Sin(clock*MathF.Tau));

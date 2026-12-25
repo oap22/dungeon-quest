@@ -67,7 +67,7 @@ public partial class Room
     bool titleKept, titleSame;
     readonly List<Rect2I> stains = new();
     readonly List<int> drops = new();
-    (int Time, int Victories, int Selection, int Rows, string Error, string Date) titleShown;
+    (int Time, int Victories, int Selection, int Rows, string Error, string Date, int BargeX, int BargeY) titleShown;
     void Stain(int x, int y, int width, int height) => stains.Add(new(x, y, width, height));
     void PaintTitle()
     {
@@ -83,9 +83,10 @@ public partial class Room
         int t = (int)(titleTime * 24);
         var chosen = rows[selection];
         // The rows are only replaced by TitleRows, which starts the picture again.
-        var show = (t, titleVictories, selection, rows.Count, titleError, chosen.Index >= 0 ? dates[chosen.Index] : null);
-        // Without the barges everything moves 24 times a second, so most pictures are the same as the one before.
-        titleSame = titleKept && titleVictories == 0 && show == titleShown;
+        int bargeX = 430 + (int)(12 * Math.Sin(titleTime * .3)), bargeY = 214 + (int)Math.Sin(titleTime * 3);
+        var show = (t, titleVictories, selection, rows.Count, titleError, chosen.Index >= 0 ? dates[chosen.Index] : null, titleVictories > 0 ? bargeX : 0, titleVictories > 0 ? bargeY : 0);
+        // Everything but the fireflies moves in steps, 24 or fewer a second, so many pictures are the same as the one before.
+        titleSame = titleKept && titleVictories != 8 && show == titleShown;
         if (titleSame) return;
         titleShown = show;
         var pixels = frame.Pixels;
@@ -124,7 +125,7 @@ public partial class Room
         Stain(347 - 34, 107 - 32, 69, 65);
         if(titleVictories>0){
             // Grain barges have resumed trading beneath the stone bridge.
-            int x=430+(int)(12*Math.Sin(titleTime*.3)),y=214+(int)Math.Sin(titleTime*3);
+            int x=bargeX,y=bargeY;
             Stain(x-24,y-10,49,30);
             for(int j=0;j<5;j++)frame.Contact(x+3,y+7+j,21-3*j,1,.3f);
             for(int i=0;i<6;i++)Box(x-19+i,y+i,39-2*i,1,i==0?"c78f4a":i==1?"7d4c33":"422f31");

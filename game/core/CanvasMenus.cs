@@ -55,18 +55,23 @@ public sealed partial class Canvas
     /// <summary>One row of this picture from a stage point.</summary>
     public Span<uint> Row(int x,int y,int width)=>pixels.AsSpan((y+top)*Width+x+left,width);
 
-    /// <summary>The same shadow as CastBlock, but the block that hides most of it is skipped at once.</summary>
-    public void CastBehind(int x,int y,int width,int depth,int reach,float amount=.36f)
+    /// <summary>The pixels that CastBlock darkens on a picture of this size, without the ones under the block. An odd number marks the soft rim.</summary>
+    public int[] ShadowMarks(int x,int y,int width,int depth,int reach)
     {
-        Dusk dark=new(amount),rim=new(amount*.6f);
+        var marks=new System.Collections.Generic.List<int>();
         int right=Math.Min(x+width+reach,Width-left),foot=Math.Min(y+reach/2,Height-top);
         for(int j=Math.Max(y-depth,-top);j<foot;j++)for(int i=Math.Max(j<y?x+width:x,-left);i<right;i++){
             float first=Math.Max(Math.Max(0,i-x-width+1),(j-y+1)*2),last=Math.Min(Math.Min(reach,i-x),(j-y+depth)*2);
             if(first>last)continue;
             float end=(reach-first)/Math.Max(1,reach*.2f)+(i*7+j*13)%5*.12f;
-            int at=(j+top)*Width+i+left;
-            if(end>.3f)pixels[at]=Dim(pixels[at],end<1?rim:dark);
+            if(end>.3f)marks.Add(((j+top)*Width+i+left)*2+(end<1?1:0));
         }
+        return marks.ToArray();
+    }
+    public void CastMarks(int[] marks,float amount=.36f)
+    {
+        Dusk dark=new(amount),rim=new(amount*.6f);
+        foreach(int mark in marks)pixels[mark>>1]=Dim(pixels[mark>>1],(mark&1)!=0?rim:dark);
     }
 
     /// <summary>For each row, the longest run of pixels that hide what lies under them.</summary>
