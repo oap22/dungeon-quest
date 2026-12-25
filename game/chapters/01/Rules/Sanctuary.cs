@@ -162,17 +162,31 @@ internal sealed class Sanctuary:IBossFight
     // ---- What a simulated player reads
     public bool Alive=>!Ending && Phase!=Move.Quiet;
     public Vector2 Post=>new(240,178);
-    public Vector2? Target=>arms.Where(a=>!a.Below).Select(a=>(Vector2?)a.Enemy).MinBy(p=>Vector2.Distance(p.Value,traveller?.Feet ?? Post));
-    public IEnumerable<Threat> Threats()
+    public Vector2? Target
+    {
+        get{
+            Vector2? best=null;float least=0;
+            foreach(var one in arms)if(!one.Below){
+                float far=Vector2.Distance(one.Enemy,traveller?.Feet ?? Post);
+                if(best==null || far<least)(best,least)=(one.Enemy,far);
+            }
+            return best;
+        }
+    }
+    public void Threats(List<Threat> into)
     {
         if(Phase==Move.Reach && reach is {Open:false,Struck:false} r)
-            yield return new(warning,p=>LongReach.Gap(p,r.Palm,r.To)<LongReach.HalfWidth+2,(1-r.Progress)*Warning+Vector2.Distance(traveller.Feet,r.Palm)/LongReach.Speed);
+            into.Add(new(this,warning,0,(1-r.Progress)*Warning+Vector2.Distance(traveller.Feet,r.Palm)/LongReach.Speed){Of=r});
         if(Dust is {} d && !swung){
             float from=Time>0?d.X0:palm.X-way*Wide;
-            yield return new(warning,p=>(p.X-from)*way>-2 && (d.X1-p.X)*way>-2,Time+Math.Max(0,(traveller.Feet.X-palm.X)*way-Wide)/SweepSpeed);
+            into.Add(new(this,warning,1,Time+Math.Max(0,(traveller.Feet.X-palm.X)*way-Wide)/SweepSpeed,false,new(from,d.X1)));
         }
-        if(Shadow is {} s)yield return new(warning,p=>new Vector2(p.X-s.Center.X,(p.Y-s.Center.Y)/Shade.Flat).Length()<s.Radius+2,Time);
+        if(Shadow is {} s)into.Add(new(this,warning,2,Time,false,s.Center,default,s.Radius));
     }
+    public bool Covers(in Threat one,Vector2 p)=>one.Kind switch{
+        0=>one.Of is LongReach r && LongReach.Gap(p,r.Palm,r.To)<LongReach.HalfWidth+2,
+        1=>(p.X-one.A.X)*way>-2 && (one.A.Y-p.X)*way>-2,
+        _=>new Vector2(p.X-one.A.X,(p.Y-one.A.Y)/Shade.Flat).Length()<one.C+2};
 
     internal Sanctuary(Encounter encounter,bool defeated,float[] habits=null,int seed=0,Visit visit=null)
     {

@@ -126,16 +126,28 @@ internal sealed class TombTrial(Visit visit):Trial(visit),IBossFight
     }
 
     // ---- What a simulated player reads
-    public Vector2? Target=>Open?flesh.Enemy:Court.Where(d=>d.Walks).Select(d=>(Vector2?)d.Body.Enemy).MinBy(p=>Vector2.DistanceSquared(p.Value,World.Hero.Feet));
-    public Vector2 Post=>new(240,Part==1?128:220);
-    public IEnumerable<Threat> Threats()
+    public Vector2? Target
     {
-        if(Swing is {Down:false} swing)yield return new(swing,p=>Swung(swing,p),swing.Time);
-        if(Cut is {Down:false} cut)yield return new(cut,p=>Split(cut,p),cut.Time);
-        if(Stride is {Down:false} stride)yield return new(stride,p=>Trodden(stride,p),stride.Time);
-        if(Dark is {Down:false} dark)yield return new(dark,p=>Lit(dark,p),dark.Time);
-        foreach(var one in Court)if(one.Wind>0)yield return new(one.Body,p=>Clawed(one,p),one.Wind);
+        get{
+            if(Open)return flesh.Enemy;
+            Vector2? best=null;float least=0;
+            foreach(var one in Court)if(one.Walks){
+                float far=Vector2.DistanceSquared(one.Body.Enemy,World.Hero.Feet);
+                if(best==null || far<least)(best,least)=(one.Body.Enemy,far);
+            }
+            return best;
+        }
     }
+    public Vector2 Post=>new(240,Part==1?128:220);
+    public void Threats(List<Threat> into)
+    {
+        if(Swing is {Down:false} swing)into.Add(new(this,swing,0,swing.Time));
+        if(Cut is {Down:false} cut)into.Add(new(this,cut,1,cut.Time));
+        if(Stride is {Down:false} stride)into.Add(new(this,stride,2,stride.Time));
+        if(Dark is {Down:false} dark)into.Add(new(this,dark,3,dark.Time));
+        for(int i=0;i<Court.Length;i++)if(Court[i].Wind>0)into.Add(new(this,Court[i].Body,4+i,Court[i].Wind));
+    }
+    public bool Covers(in Threat one,Vector2 p)=>one.Kind switch{0=>Swung((Mark)one.Key,p),1=>Split((Mark)one.Key,p),2=>Trodden((Mark)one.Key,p),3=>Lit((Mark)one.Key,p),_=>Clawed(Court[one.Kind-4],p)};
     internal static bool Swung(Mark one,Vector2 p)=>MathF.Abs(Vector2.Distance(p,one.From)-one.Size)<Band;
     /// <summary>Half the width of the cut that comes out of a door, so far from the sill.</summary>
     internal static float Wide(float along)=>15+along*.09f;
@@ -316,7 +328,7 @@ internal sealed class TombTrial(Visit visit):Trial(visit),IBossFight
         }
         flesh.Life=Math.Max(flesh.Life,floors[Part]);
         // The next part begins when nothing is on its way.
-        if(flesh.Life<=floors[Part] && Now is Turn.Rest or Turn.Read or Turn.Stuck && !Threats().Any()){
+        if(flesh.Life<=floors[Part] && Now is Turn.Rest or Turn.Read or Turn.Stuck && !this.Threatens()){
             Shut();Cut=null;turn=null;
             foreach(var one in Court)if(!one.Free)Lie(one,1);
             Enter(Part+1);
@@ -449,7 +461,7 @@ internal sealed class TombTrial(Visit visit):Trial(visit),IBossFight
             }
         }
         // No other blow may fall at about the same time, and nobody claws while the whole floor is lit.
-        bool Quiet()=>Dark==null && !(Now==Turn.Swing && left>0) && !Threats().Any(t=>MathF.Abs(t.In-DeadWarning)<.35f);
+        bool Quiet()=>Dark==null && !(Now==Turn.Swing && left>0) && !this.Lands(DeadWarning,.35f);
     }
 
     // ---- The long swing

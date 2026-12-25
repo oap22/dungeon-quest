@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 
 /// <summary>Old Hollow must be hard for a careless traveller and fair to a careful one.</summary>
@@ -43,26 +44,33 @@ static class HollowChecks
         float lost=0;int deepest=0;
         // When was each piece of ground first marked, and has it been marked ever since?
         var marked=new Dictionary<object,float>();
+        var threats=new List<Threat>();
         for(int i=0;i<60*limit;i++){
             float now=i/60f,before=v.Hero.Hearts;
-            var threats=t.Threats().ToArray();
-            foreach(var one in threats)marked.TryAdd(one.Key,now);
+            threats.Clear();t.Threats(threats);
+            foreach(ref readonly var one in CollectionsMarshal.AsSpan(threats))marked.TryAdd(one.Key,now);
             var pad=player(v,t);
             v.Step(1f/60,pad.Move,false,attack:pad.Attack,guard:pad.Guard,aim:pad.Aim);
             if(v.Hero.Hearts<before-.01f){
                 lost+=before-v.Hero.Hearts;
                 if(talk)Console.WriteLine($"  {now:F1}s -{before-v.Hero.Hearts:F1} at {v.Feet}, {t.Now} part {t.Part}, copy {t.Copy?.Body.Feet}");
-                // Whatever hurt was drawn on the floor, for the full warning, under the feet.
-                float least=t.Now==HollowTrial.Turn.Duel?.8f:1.2f;
-                Require(threats.Any(one=>one.In<.1f && one.Covers(v.Feet) || one.In<.1f && one.Covers(v.Feet-v.Hero.Fight.Push*.05f)),"a blow from ground that was not marked at "+v.Feet+" during "+t.Now);
-                Require(threats.Any(one=>one.In<.1f && now-marked[one.Key]>=least),"a blow without a full warning during "+t.Now);
+                Warned(v,t,threats,marked,now);
             }
-            Require(threats.Count(one=>one.In<.12f && one.Covers(v.Feet))<2,"two blows at the same moment");
+            int falling=0;
+            foreach(ref readonly var one in CollectionsMarshal.AsSpan(threats))if(one.In<.12f && one.Covers(v.Feet))falling++;
+            Require(falling<2,"two blows at the same moment");
             v.Hero.ChangeHealth(9);
             deepest=Math.Max(deepest,t.Part);
             if(!t.Alive)return (now,lost,deepest);
         }
         return (limit,lost,deepest);
+    }
+    /// <summary>Whatever hurt was drawn on the floor, for the full warning, under the feet.</summary>
+    static void Warned(Visit v,HollowTrial t,List<Threat> threats,Dictionary<object,float> marked,float now)
+    {
+        float least=t.Now==HollowTrial.Turn.Duel?.8f:1.2f;
+        Require(threats.Any(one=>one.In<.1f && one.Covers(v.Feet) || one.In<.1f && one.Covers(v.Feet-v.Hero.Fight.Push*.05f)),"a blow from ground that was not marked at "+v.Feet+" during "+t.Now);
+        Require(threats.Any(one=>one.In<.1f && now-marked[one.Key]>=least),"a blow without a full warning during "+t.Now);
     }
     /// <summary>However clever the net is, a careful traveller must be able to answer it, on marked ground only.</summary>
     internal static void Fair(string name,Brain brain)

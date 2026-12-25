@@ -28,8 +28,8 @@ internal sealed class BlowBook
     {
         var deed=new OwnBlow(gear.Item(Inventory.WeaponSlot),special,since);
         since=0;
+        if(deeds.Count==3)deeds.RemoveAt(0);
         deeds.Add(deed);
-        if(deeds.Count>3)deeds.RemoveAt(0);
         Landed?.Invoke(deed);
     }
     /// <summary>Always three. Plain swings stand in for blows that never came.</summary>

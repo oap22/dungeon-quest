@@ -122,7 +122,17 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
     }
 
     // ---- What a simulated player reads
-    public Vector2? Target=>Lights.Where(l=>l.Warm).Select(l=>(Vector2?)l.Body.Enemy).MinBy(p=>Vector2.DistanceSquared(p.Value,World.Hero.Feet));
+    public Vector2? Target
+    {
+        get{
+            Vector2? best=null;float least=0;
+            foreach(var one in Lights)if(one.Warm){
+                float far=Vector2.DistanceSquared(one.Body.Enemy,World.Hero.Feet);
+                if(best==null || far<least)(best,least)=(one.Body.Enemy,far);
+            }
+            return best;
+        }
+    }
     public Vector2 Post
     {
         get{
@@ -166,14 +176,15 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
         }
         return to;
     }
-    public IEnumerable<Threat> Threats()
+    public void Threats(List<Threat> into)
     {
-        foreach(var fall in Falls)if(!fall.Down)yield return new(fall,fall.Covers,fall.Time);
-        if(Now==Turn.Dive && Time>0)yield return new(lane,p=>HeartRing.Lane(p,From,To),Time);
-        if(Now==Turn.Squeeze && Time>0)yield return new(side,p=>HeartRing.Takes(Side,p),Time);
-        if(Sparks)yield return new(turn,Gulps,Time);
-        if(Now==Turn.Freeze && !struck){var mouth=Mouth;var aim=Aim;yield return new(lead,p=>HeartRing.Cold(p,mouth,aim),Math.Max(0,Time));}
+        foreach(var fall in Falls)if(!fall.Down)into.Add(new(this,fall,0,fall.Time));
+        if(Now==Turn.Dive && Time>0)into.Add(new(this,lane,1,Time));
+        if(Now==Turn.Squeeze && Time>0)into.Add(new(this,side,2,Time));
+        if(Sparks)into.Add(new(this,turn,3,Time));
+        if(Now==Turn.Freeze && !struck)into.Add(new(this,lead,4,Math.Max(0,Time),false,Mouth,Aim));
     }
+    public bool Covers(in Threat one,Vector2 p)=>one.Kind switch{0=>((Fall)one.Key).Covers(p),1=>HeartRing.Lane(p,From,To),2=>HeartRing.Takes(Side,p),3=>Gulps(p),_=>HeartRing.Cold(p,one.A,one.B)};
 
     // ---- The floor
     static readonly Vector2 AnvilSize=new(21,15);
@@ -244,7 +255,9 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
     }
     void Tally()
     {
-        Life=(3-Part)*LightsPerPart+Lights.Sum(l=>l.Gone?0:Math.Max(0,l.Body.Life)/(Part==3?IcedLife:LightLife));
+        double lights=0;
+        foreach(var l in Lights)lights+=l.Gone?0:Math.Max(0,l.Body.Life)/(Part==3?IcedLife:LightLife);
+        Life=(3-Part)*LightsPerPart+(float)lights;
         wyrm.Life=Life;
     }
     internal override string[] Parts=>parts;
@@ -326,7 +339,7 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
             if(one.Body.Life<=0)Free(one);
         }
         Tally();
-        if(Lights.All(l=>l.Gone)){
+        if(Next==null){
             if(Part==3)Finish();
             else if(Now==Turn.Rest){int part=Part+1;Hide(()=>{Enter(part);Begin(Turn.Rest,.6f);});}
         }

@@ -54,6 +54,7 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
     }
     internal readonly Arm[] All=Enumerable.Range(0,Arms).Select(i=>new Arm(i)).ToArray();
     IEnumerable<Arm> Whole6=>All.Where(a=>a.Pose!=Pose.Gone);
+    int WholeCount {get{int n=0;foreach(var a in All)if(a.Pose!=Pose.Gone)n++;return n;}}
 
     /// <summary>One piece of ground that is about to be hit.</summary>
     internal sealed class Mark
@@ -114,16 +115,28 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
     }
 
     // ---- What a simulated player reads
-    public Vector2? Target=>FaceOpen?face.Enemy:Whole6.Where(a=>a.Open).Select(a=>(Vector2?)a.Body.Enemy).MinBy(p=>Vector2.DistanceSquared(p.Value,World.Hero.Feet));
-    public Vector2 Post=>new(240,Part==1?206:214);
-    public IEnumerable<Threat> Threats()
+    public Vector2? Target
     {
-        foreach(var one in Presses)if(!one.Down)yield return new(one,p=>Pressed(one,p),one.Time);
-        foreach(var one in Sweeps)if(!one.Down)yield return new(one,p=>Swept(one,p),one.Time);
-        foreach(var one in Pools)if(one.Time>-InkSeconds)yield return new(one,p=>Inked(one,p),Math.Max(0,one.Time));
-        if(Bite is {Down:false} bite)yield return new(bite,p=>Bitten(bite,p),bite.Time);
-        if(Now==Turn.Held){var at=Counting?Anchor:World.Hero.Feet;yield return new(turn,p=>Vector2.Distance(p,at)>Slip,Math.Max(0,Time));}
+        get{
+            if(FaceOpen)return face.Enemy;
+            Vector2? best=null;float least=0;
+            foreach(var one in All)if(one.Pose!=Pose.Gone && one.Open){
+                float far=Vector2.DistanceSquared(one.Body.Enemy,World.Hero.Feet);
+                if(best==null || far<least)(best,least)=(one.Body.Enemy,far);
+            }
+            return best;
+        }
     }
+    public Vector2 Post=>new(240,Part==1?206:214);
+    public void Threats(List<Threat> into)
+    {
+        foreach(var one in Presses)if(!one.Down)into.Add(new(this,one,0,one.Time));
+        foreach(var one in Sweeps)if(!one.Down)into.Add(new(this,one,1,one.Time));
+        foreach(var one in Pools)if(one.Time>-InkSeconds)into.Add(new(this,one,2,Math.Max(0,one.Time)));
+        if(Bite is {Down:false} bite)into.Add(new(this,bite,3,bite.Time));
+        if(Now==Turn.Held)into.Add(new(this,turn,4,Math.Max(0,Time),false,Counting?Anchor:World.Hero.Feet));
+    }
+    public bool Covers(in Threat one,Vector2 p)=>one.Kind switch{0=>Pressed((Mark)one.Key,p),1=>Swept((Mark)one.Key,p),2=>Inked((Mark)one.Key,p),3=>Bitten((Mark)one.Key,p),_=>Vector2.Distance(p,one.A)>Slip};
     static bool Pressed(Mark one,Vector2 p)=>Vector2.Distance(p,one.At)<DeepArms.Press;
     static bool Swept(Mark one,Vector2 p)=>MathF.Abs(p.Y-one.At.Y)<DeepArms.Sweep;
     static bool Oval(Vector2 p,Vector2 at,float wide,float deep)=>new Vector2((p.X-at.X)/wide,(p.Y-at.Y)/deep).LengthSquared()<1;
@@ -131,7 +144,7 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
     static bool Bitten(Mark one,Vector2 p)=>Oval(p,one.At,DeepArms.Beak,DeepArms.Beak*.8f);
 
     // ---- The hook
-    internal override string Prompt=>World.Tidehook && !hooked && Now!=Turn.Held && Target is {} at && Vector2.Distance(at,World.Hero.Feet)>62 && !Threats().Any()?"Grapple":"";
+    internal override string Prompt=>World.Tidehook && !hooked && Now!=Turn.Held && Target is {} at && Vector2.Distance(at,World.Hero.Feet)>62 && !this.Threatens()?"Grapple":"";
     /// <summary>The rope of the Tidehook, while it pulls.</summary>
     internal Vector2? Rope=>hooked?Target:null;
     internal override bool Use()
@@ -161,7 +174,15 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
     void Tally()
     {
         // Only the arms that must still go in this part count, the weakest first.
-        float arms=Part==3?0:All.Select(a=>Math.Max(0,a.Body.Life)).OrderBy(l=>l).Take(CutPerPart*Part).Sum();
+        float arms=0;
+        if(Part<3){
+            Span<float> lives=stackalloc float[Arms];
+            for(int i=0;i<Arms;i++)lives[i]=Math.Max(0,All[i].Body.Life);
+            lives.Sort();
+            double sum=0;
+            foreach(float l in lives[..(CutPerPart*Part)])sum+=l;
+            arms=(float)sum;
+        }
         Life=arms+(Part==1?2*HeldLife:0)+Math.Max(0,face.Life);
         head.Life=Life;
     }
@@ -301,7 +322,7 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
         Tally();
         if(face.Life<=0){Finish();return;}
         // The next part begins when nothing is on its way.
-        if(Part<3 && Whole6.Count()<=Arms-CutPerPart*Part && Now is Turn.Rest or Turn.Out && !Threats().Any()){
+        if(Part<3 && WholeCount<=Arms-CutPerPart*Part && Now is Turn.Rest or Turn.Out && !this.Threatens()){
             Close();
             Presses.Clear();Sweeps.Clear();Pools.Clear();left=0;
             turn=null;
@@ -313,7 +334,7 @@ internal sealed class DeepTrial(Visit visit):Trial(visit),IBossFight
     void Cut(Arm arm)
     {
         // The last two arms do not leave before their part comes.
-        if(Whole6.Count()<=Arms-CutPerPart*Part){arm.Body.Life=.1f;Shut(arm);return;}
+        if(WholeCount<=Arms-CutPerPart*Part){arm.Body.Life=.1f;Shut(arm);return;}
         arm.Pose=Pose.Gone;arm.Open=false;arm.Body.Life=0;arm.Body.Below=true;
         Presses.RemoveAll(p=>p.Arm==arm && p.Down);
     }

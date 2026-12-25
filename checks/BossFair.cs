@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 
 /// <summary>The same questions for every boss that can be read through IBossFight: hard for a careless traveller, fair to a careful one.</summary>
@@ -53,12 +54,13 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
         float lost=0;int deepest=0;var ends=new float[5];
         // When was each piece of ground first marked?
         var marked=new Dictionary<object,float>();
+        var threats=new List<Threat>();
         for(int i=0;i<60*limit;i++){
             // Somebody says something in the middle of the fight.
             if(v.Line!="" && t.Alive){v.Step(1f/60,default,true);continue;}
             float now=i/60f,before=v.Hero.Hearts;
-            var threats=t.Threats().ToArray();
-            foreach(var one in threats)marked.TryAdd(one.Key,now);
+            threats.Clear();t.Threats(threats);
+            foreach(ref readonly var one in CollectionsMarshal.AsSpan(threats))marked.TryAdd(one.Key,now);
             // Two blows at once are fine when one step leaves both. They are not when the ground of both is everywhere.
             var pad=player(v,t);
             var feet=v.Feet;
@@ -66,18 +68,24 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
             if(v.Hero.Hearts<before-.01f){
                 lost+=before-v.Hero.Hearts;
                 if(talk)Console.WriteLine($"  {now:F1}s -{before-v.Hero.Hearts:F1} at {v.Feet}, {Tell(t)} part {t.Part}");
-                // Whatever hurt was drawn on the floor, for the full warning, under the feet.
-                var blow=threats.Where(one=>one.In<.1f && (one.Covers(feet) || one.Covers(v.Feet))).ToArray();
-                Require(blow.Length>0,"a blow from ground that was not marked at "+feet+" during "+Tell(t));
-                Require(blow.Any(one=>now-marked[one.Key]>=Least),"a blow without a full warning during "+Tell(t));
+                Warned(v,t,threats,marked,feet,now);
             }
-            Require(threats.Count(one=>one.In is >0 and <.12f && one.Covers(v.Feet))<2,"two blows at the same moment during "+Tell(t));
+            int falling=0;
+            foreach(ref readonly var one in CollectionsMarshal.AsSpan(threats))if(one.In is >0 and <.12f && one.Covers(v.Feet))falling++;
+            if(falling>=2)Require(false,"two blows at the same moment during "+Tell(t));
             v.Hero.ChangeHealth(9);
             if(t.Part>deepest)ends[t.Part]=now;
             deepest=Math.Max(deepest,t.Part);
             if(!t.Alive){if(talk && limit>200)Console.WriteLine($"    parts take {ends[2]:F0}, {ends[3]-ends[2]:F0} and {now-ends[3]:F0} s");return (now,lost,deepest);}
         }
         return (limit,lost,deepest);
+    }
+    /// <summary>Whatever hurt was drawn on the floor, for the full warning, under the feet.</summary>
+    void Warned(Visit v,IBossFight t,List<Threat> threats,Dictionary<object,float> marked,Vector2 feet,float now)
+    {
+        var blow=threats.Where(one=>one.In<.1f && (one.Covers(feet) || one.Covers(v.Feet))).ToArray();
+        Require(blow.Length>0,"a blow from ground that was not marked at "+feet+" during "+Tell(t));
+        Require(blow.Any(one=>now-marked[one.Key]>=Least),"a blow without a full warning during "+Tell(t));
     }
     /// <summary>A forbidden attack never begins, and the fight goes on without it.</summary>
     void Forbidden()

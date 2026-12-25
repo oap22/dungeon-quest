@@ -85,7 +85,8 @@ public sealed partial class Visit
     {
         var foes=Hero.Fight.Foes;
         bool regular=Chamber.Guardian=="" && !Memory;
-        var standing=foes.Select(foe=>foe.Life>0).ToArray();
+        Span<bool> standing=foes.Length<=64?stackalloc bool[foes.Length]:new bool[foes.Length];
+        for(int i=0;i<foes.Length;i++)standing[i]=foes[i].Life>0;
         Hero.Step(input,false,dt,Gear);
         // A beaten miniboss takes its minions along.
         if(Led && foes.Length>1 && standing[0] && foes[0].Life<=0)foreach(var minion in foes)minion.Life=0;
@@ -96,7 +97,7 @@ public sealed partial class Visit
     }
     void GatherSpoils()
     {
-        if(Hero.Hearts<=0)return;
+        if(Hero.Hearts<=0 || Progress.Spoils.Count==0)return;
         foreach(var (foe,drop) in Progress.Spoils.ToArray()){
             if(drop.Hall!=Progress.Area || Vector2.Distance(Feet,new(drop.X,drop.Y))>27)continue;
             if(drop.Gold){Progress.Purse.Add(foe);GainGold(1);}

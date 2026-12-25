@@ -35,7 +35,16 @@ internal sealed class NetBrain:Brain
         return x;
     }
     internal override Brain Fresh()=>new NetBrain(design,weights);
-    internal override float[] Remember()=>memory==null?Array.Empty<float>():memory.SelectMany(v=>v.V).ToArray();
+    internal override float[] Remember()
+    {
+        if(memory==null)return Array.Empty<float>();
+        int all=0;
+        foreach(var v in memory)all+=v.V.Length;
+        var kept=new float[all];
+        int at=0;
+        foreach(var v in memory){v.V.CopyTo(kept,at);at+=v.V.Length;}
+        return kept;
+    }
     internal override void Recall(float[] kept)
     {
         memory=design.Recall(graph,kept) ?? design.Fresh(graph);

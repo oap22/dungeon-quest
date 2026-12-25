@@ -106,10 +106,11 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
     // ---- What a simulated player reads
     public Vector2? Target=>Open?flesh.Enemy:null;
     public Vector2 Post=>new(240,170);
-    public IEnumerable<Threat> Threats()
+    public void Threats(List<Threat> into)
     {
-        if(Stroke is {Down:false} one)yield return new(one,one.Covers,one.Time);
+        if(Stroke is {Down:false} one)into.Add(new(this,one,0,one.Time));
     }
+    public bool Covers(in Threat one,Vector2 p)=>((Mark)one.Key).Covers(p);
     public Vector2 Path(Vector2 from,Vector2 to)=>SetTables.Path(from,to);
 
     // ---- Before the fight
@@ -279,7 +280,7 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
         }
         flesh.Life=Math.Max(flesh.Life,floors[Part]);
         // The next part begins when nothing is on its way.
-        if(flesh.Life<=floors[Part] && Now is Turn.Rest or Turn.Tired or Turn.Reach or Turn.Listen && !Threats().Any()){
+        if(flesh.Life<=floors[Part] && Now is Turn.Rest or Turn.Tired or Turn.Reach or Turn.Listen && !this.Threatens()){
             Shut();turn=light=null;Candle=-1;Hushing=false;
             Enter(Part+1);
             Begin(Turn.Change,Part==3?2.6f:1.4f);

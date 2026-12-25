@@ -10,7 +10,16 @@ public sealed partial class Visit
     static bool Miniboss(Site site,Hall hall)=>Array.IndexOf(minibosses,hall.Enemy)>=0 ||
         SecretBosses.ContainsValue(hall.Enemy) || site.Door=="grove" && hall.Enemy=="Knight";
     /// <summary>The first foe leads the room, and the rest fall with it. Pairs and swarms have no leader.</summary>
-    bool Led=>Miniboss(Temple,Chamber) && Chamber.Enemy!="Twins" && !SecretBosses.ContainsValue(Chamber.Enemy);
+    bool Led
+    {
+        get {
+            var hall=Chamber;
+            if(!ReferenceEquals(ledHall,hall))(led,ledHall)=(Miniboss(Temple,hall) && hall.Enemy!="Twins" && !SecretBosses.ContainsValue(hall.Enemy),hall);
+            return led;
+        }
+    }
+    Hall ledHall;
+    bool led;
 
     /// <summary>No door opens while a foe in the room can still fight.</summary>
     internal bool LockedIn=>Chamber!=null && Hero.Fight?.Cleared==false && !Challenge.Peaceful && !Challenge.Yields;
