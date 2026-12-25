@@ -26,46 +26,60 @@ public partial class Room
         if(line.Count<2)return;
         body.Trace(line,left=>thick*MathF.Min(1,.2f+.8f*MathF.Pow(left/330,.62f)),side,true);
         body.Light(-.52f,-.66f,.54f);
-        // Blotches lie along the back.
-        for(int k=0;k<body.Count;k+=Vector<float>.Count){
-            Vector<float> s=new(body.S,k),off=new(body.Off,k);
-            (Wave.Near(s*.11f+Wave.Near(off*.3f)*1.7f)+Wave.Near(s*.047f+off*.35f)+.6f*Wave.Near(s*.31f-off*.22f)).CopyTo(body.B,k);
-        }
-        static float Spot(float s,float off)=>MathF.Sin(s*.11f+MathF.Sin(off*.3f)*1.7f)+MathF.Sin(s*.047f+off*.35f)+.6f*MathF.Sin(s*.31f-off*.22f);
         uint[] ink=armInks[(int)look],shine=armShine[(int)look],to=frame.Pixels;
-        int count=body.Count;
-        var at=body.At.AsSpan(0,count);var S=body.S.AsSpan(0,count);var Q=body.Q.AsSpan(0,count);var R=body.R.AsSpan(0,count);
-        var Edge=body.Edge.AsSpan(0,count);var A=body.A.AsSpan(0,count);var B=body.B.AsSpan(0,count);
-        for(int n=0;n<at.Length;n++){
-            float r=R[n],edge=Edge[n];
-            if(edge<1.1f && r>2.4f){to[at[n]]=suckers[0];continue;}
-            float s=S[n],q=Q[n],l=A[n],spot=B[n];
-            int tone=l>.80f?4:l>.52f?3:l>.16f?2:l>-.2f?1:0;
-            // The quick sum is not good enough next to a limit.
-            if(MathF.Abs(MathF.Abs(spot)-1.475f)<.026f)spot=Spot(s,body.Off[n]);
+        Vector<float> F(float v)=>new(v);
+        Vector<int> I(int v)=>new(v);
+        bool hurt=look==ArmLook.Hurt,pale=look==ArmLook.Pale;
+        for(int n=0;n<body.Count;n+=Vector<float>.Count){
+            Vector<float> s=new(body.S,n),off=new(body.Off,n),q=new(body.Q,n),r=new(body.R,n),edge=new(body.Edge,n),l=new(body.A,n);
+            var tone=Vector<int>.Zero-Vector.GreaterThan(l,F(.80f))-Vector.GreaterThan(l,F(.52f))-Vector.GreaterThan(l,F(.16f))-Vector.GreaterThan(l,F(-.2f));
+            // Blotches lie along the back. The quick sum will do, except next to a limit.
+            var spot=Wave.Near(s*.11f+Wave.Near(off*.3f)*1.7f)+Wave.Near(s*.047f+off*.35f)+Wave.Near(s*.31f-off*.22f)*.6f;
+            if(Vector.LessThanAny(Vector.Abs(spot-F(1.45f)),F(2e-5f))||Vector.LessThanAny(Vector.Abs(spot+F(1.5f)),F(2e-5f)))
+                spot=Wave.Exact(s*.11f+Wave.Exact(off*.3f)*1.7f)+Wave.Exact(s*.047f+off*.35f)+Wave.Exact(s*.31f-off*.22f)*.6f;
+            var bright=Vector.LessThan(q,F(.25f))&Vector.GreaterThan(spot,F(1.45f))&Vector.LessThan(tone,I(4));
+            var dull=Vector.LessThan(q,F(.3f))&Vector.LessThan(spot,F(-1.5f))&Vector.GreaterThan(tone,I(0));
+            tone=tone-bright+Vector.AndNot(dull,bright);
             // Fine rings run round the inner side.
-            if(q<.25f && spot>1.45f && tone<4)tone++;else if(q<.3f && spot<-1.5f && tone>0)tone--;
-            if(q>-.1f && q<.42f && r>5 && s%6<1)tone=Math.Max(0,tone-1);
-            uint[] from=ink,light=shine;int pick=tone;
+            var rest=s-Vector.ConvertToSingle(Vector.ConvertToInt32(s/6f))*6f;
+            var ring=Vector.LessThan(s,Vector<float>.Zero)|Vector.GreaterThanOrEqual(rest,Vector<float>.Zero)&Vector.LessThan(rest,Vector<float>.One);
+            ring&=Vector.GreaterThan(q,F(-.1f))&Vector.LessThan(q,F(.42f))&Vector.GreaterThan(r,F(5));
+            tone=Vector.Max(Vector<int>.Zero,tone+ring);
             // Two rows of suckers, large on the shoulder and small at the tip. The outer side of a thick arm has none.
-            if(q>.15f || r<6.2f){
-                float gap=MathF.Max(4.2f,r*.68f);
+            // Places 5 to 8 in the paints are the suckers.
+            var open=Vector.GreaterThan(q,F(.15f))|Vector.LessThan(r,F(6.2f));
+            if(open!=Vector<int>.Zero){
+                var gap=Vector.Max(F(4.2f),r*.68f);
+                var lit=tone;
                 for(int k=0;k<2;k++){
-                    float cell=MathF.Floor(s/gap+k*.5f)+.5f-k*.5f,ds=s-cell*gap,dq=(q-(k==0?.76f:.44f))*r;
-                    float cup=MathF.Max(1.1f,gap*(k==0?.40f:.34f)),d=(ds*ds+dq*dq*(k==0?1.9f:1.35f))/(cup*cup);
-                    if(r<4 && k==1)continue;
-                    if(d<.16f && r>7){from=suckers;light=suckerShine;pick=4;}
-                    else if(d<.62f){from=suckers;light=suckerShine;pick=ds-dq*side*.3f>0?1:2;}
-                    else if(d<1.05f){from=suckers;light=suckerShine;pick=3;}
-                    else if(d<1.5f && tone>1)pick=1;
-                    else continue;
-                    if(look==ArmLook.Hurt){from=ink;light=shine;pick=4;}
-                    break;
+                    var cell=Vector.Floor(s/gap+F(k*.5f))+F(.5f)-F(k*.5f);
+                    Vector<float> ds=s-cell*gap,dq=(q-F(k==0?.76f:.44f))*r,cup=Vector.Max(F(1.1f),gap*(k==0?.40f:.34f));
+                    var d=(ds*ds+dq*dq*(k==0?1.9f:1.35f))/(cup*cup);
+                    var hit=open&(Vector.LessThan(d,F(1.05f))|Vector.LessThan(d,F(1.5f))&Vector.GreaterThan(tone,I(1)));
+                    if(k==1)hit&=Vector.GreaterThanOrEqual(r,F(4));
+                    if(hit==Vector<int>.Zero)continue;
+                    Vector<int> pick;
+                    if(hurt)pick=I(4);
+                    else{
+                        pick=Vector.ConditionalSelect(Vector.LessThan(d,F(1.05f)),I(7),I(1));
+                        pick=Vector.ConditionalSelect(Vector.LessThan(d,F(.62f)),Vector.ConditionalSelect(Vector.GreaterThan(ds-dq*side*.3f,Vector<float>.Zero),I(5),I(6)),pick);
+                        pick=Vector.ConditionalSelect(Vector.LessThan(d,F(.16f))&Vector.GreaterThan(r,F(7)),I(8),pick);
+                    }
+                    lit=Vector.ConditionalSelect(hit,pick,lit);
+                    // The first row lies over the second.
+                    open&=~hit;
                 }
+                tone=lit;
             }
-            if(edge<2.4f && l<-.25f && body.Grain[n]>.4f && look!=ArmLook.Pale)from=light;
-            to[at[n]]=from[pick];
+            // The lower edge takes a little light from the water.
+            if(!pale)tone-=Vector.LessThan(edge,F(2.4f))&Vector.LessThan(l,F(-.25f))&Vector.GreaterThan(new Vector<float>(body.Grain,n),F(.4f))&I(-9);
+            tone=Vector.ConditionalSelect(Vector.LessThan(edge,F(1.1f))&Vector.GreaterThan(r,F(2.4f)),I(18),tone);
+            tone.CopyTo(body.Pick,n);
         }
+        Span<uint> all=stackalloc uint[19];
+        ink.CopyTo(all);suckers.AsSpan(1).CopyTo(all[5..]);shine.CopyTo(all[9..]);suckerShine.AsSpan(1).CopyTo(all[14..]);all[18]=suckers[0];
+        var at=body.At.AsSpan(0,body.Count);var picked=body.Pick.AsSpan(0,body.Count);
+        for(int n=0;n<at.Length;n++)to[at[n]]=all[picked[n]];
     }
     /// <summary>One of the six arms at a place on the ground, with its shadow and its warning.</summary>
     /// <param name="lift">1 is raised. 0 is pressed down.</param>
@@ -207,7 +221,7 @@ public partial class Room
                 l+=new Vector<float>(chestGrain,grain+i);
                 // Thin branching vessels under the skin. The quick sines will do, except close to the limit.
                 Vector<float> under=v*3.1f+u*5f,line=Line(Wave.Near(u*9f+Wave.Near(under)*1.3f));
-                if(Vector.LessThanAny(Vector.Abs(line-F(vein)),F(.0001f)))line=Line(Wave.Sin(u*9f+Wave.Sin(under)*1.3f));
+                if(Vector.LessThanAny(Vector.Abs(line-F(vein)),F(.0001f)))line=Line(Wave.Exact(u*9f+Wave.Exact(under)*1.3f));
                 Vector<float> Line(Vector<float> wave)
                 {
                     var path=wave*.5f-v*.9f+new Vector<float>(chestLine,i);

@@ -13,8 +13,8 @@ sealed class BodyTrace
     public float[] Run=new float[256],Size=new float[256];
     public V[] Line=new V[256],Way=new V[256];
     public int Joints,Count;
-    /// <summary>For each pixel: its place in the picture, and its joint on the line.</summary>
-    public int[] At=[],Joint=[];
+    /// <summary>For each pixel: its place in the picture, its joint on the line, and room for the paint that a look picks.</summary>
+    public int[] At=[],Joint=[],Pick=[];
     /// <summary>Way along the body, way from the middle line, that way as a part of the thickness, depth inside the edge, and the slope of the skin.</summary>
     public float[] S=[],Off=[],Q=[],R=[],Edge=[],Nx=[],Ny=[],Z=[],Grain=[];
     /// <summary>Room for what a look works out itself.</summary>
@@ -107,7 +107,7 @@ sealed class BodyTrace
     }
     void Grow(int size)
     {
-        At=new int[size];Joint=new int[size];
+        At=new int[size];Joint=new int[size];Pick=new int[size];
         S=new float[size];Off=new float[size];Q=new float[size];R=new float[size];Edge=new float[size];
         Nx=new float[size];Ny=new float[size];Z=new float[size];Grain=new float[size];
         A=new float[size];B=new float[size];C=new float[size];
