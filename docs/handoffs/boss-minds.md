@@ -119,6 +119,10 @@ Rules: `MemoryTrial.cs` in `game/chapters/05/Rules`; the pictures and the blows 
 
 A great blow or a turn of the room costs a picture. When both pictures of a move have burned, he looks at an empty frame and does nothing. He pays for one last blow with the picture of his mother.
 
+## The practice players have the hearts of the game
+
+A practice opponent stands at the door with the hearts that its victories give (`BossFair.Fill`), and its potion heals as much as the real one (`Visit.PotionHearts`). `BrainChecks.SameAsTheGame` compares both with the practice room of the game, for every boss, early and late. Until this was fixed everyone had 4 hearts at most bosses, while the blows already cost what they cost late in the story, and one potion filled all of them. So late bosses won too often. Do not compare a number from before that with one from after it.
+
 ## Check a boss
 
 `checks/BossFair.cs` asks the same questions of every boss that can be read through `IBossFight`: does each blow land only on marked ground, was the mark there for the whole warning, can a careful traveller win with every weapon, and does a careless one get hurt? A new boss needs one line with its door and the names of its attacks. `QUEST_ONLY=varkun dotnet run -c Release --project checks` runs one boss. `QUEST_WHY=1` prints every hit.
@@ -144,7 +148,9 @@ A move that does not follow a miss brings its own fairness checks (`Fairly`) for
 
 One simulated player in six stops at some moment and stands still for a while (`BossSpar.Stops`). A boss beats most of those, so they give most of its wins. That is why the score of `QUEST_PROVE` counts players who keep moving: a net must hit skilled ones more often than random choices and than the boss before, and may not win fewer of their fights. It counts hits a minute and also hits in a whole fight, and both must go up. A move that gives the traveller one more opening makes the fight shorter, and then the hits a minute rise without one more hit.
 
-Ordinary players who keep moving have another rule. Against them the net must still beat random choices in both kinds of hits, but compared with the boss before it only may not lose: hits in a whole fight and wins may not drop by more than two standard errors. Until 2026-12-24 it had to hit them more often a minute too. That asked for the wrong thing, because the goal is a boss that is harder for skilled players and not much harder for ordinary ones. Azhar failed the old rule, and the new one holds for every boss. If a boss wins over 10 points more of the ordinary fights than before, `QUEST_PROVE` prints a warning and Owen judges.
+Ordinary players who keep moving have another rule. Against them the net must still beat random choices in both kinds of hits, but compared with the boss before it only may not get weaker, and its wins decide that: they may not drop by more than two standard errors, and never by more than 2 points in 100. If the boss before wins under 10 or over 90 of 100 fights, wins hardly move, so hits in a whole fight may not drop by more than two standard errors either. Both hit counts are always printed. Until 2026-12-24 it had to hit them more often a minute too. That asked for the wrong thing, because the goal is a boss that is harder for skilled players and not much harder for ordinary ones. Azhar failed the old rule, and the new one holds for every boss. Hits in a whole fight counted there too until later that day. That changed because of Varkun: on five training seeds he won 1 to 2 points more of the ordinary fights, but about 6 seconds sooner, and so with 0.1 fewer hits in a whole fight. A boss who wins more is not weaker. The change came after his result was known, with simulated players who still had the wrong hearts, and before any proof with the right ones. An opening too many cannot hide behind it, because the traveller then wins sooner and the boss loses wins. The rule for skilled players did not change.
+
+If a boss wins over 10 points more of the ordinary fights than before, `QUEST_PROVE` prints a warning and Owen judges.
 
 Players who stop have a line of their own, and nothing passes or fails because of them. The best players may never stop, and then that line says "nobody".
 

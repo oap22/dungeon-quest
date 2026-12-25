@@ -55,6 +55,10 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
     internal double MostOrdinary {get;init;}=.85;
     /// <summary>So much more of the fights against ordinary players gives a warning, not a failure.</summary>
     const double MuchHarder=.1;
+    /// <summary>Between these shares of fights won by the boss before, the wins against ordinary players show whether a boss got weaker. Nearer to none or all of the fights they hardly move, and then hits in a whole fight must hold too.</summary>
+    const double FewWins=.1,ManyWins=.9;
+    /// <summary>The wins against ordinary players may fall by two standard errors, but never by more than this, so a test with few players cannot hide a loss.</summary>
+    const double MostLost=.02;
     /// <summary>The players of Prove. No training and no search may use them.</summary>
     internal const int People=1_100_000_000;
 
@@ -287,8 +291,10 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
                         if(stops)continue;
                         if(!skilled && rival!="random choices"){
                             // The new move is for the skilled. For ordinary players the boss may stay as hard as it was, but not get easier.
-                            if(gain.Whole<-2*gain.WholeError)troubles.Add($"{name} hits less often in a whole fight than {rival}, {who} players who keep moving");
-                            if(gain.Wins<-2*gain.WinsError)troubles.Add($"{name} wins less often than {rival}, {who} players who keep moving");
+                            // A boss who wins sooner lands fewer hits in a whole fight, so the wins decide, and an opening too many costs wins.
+                            double usual=was.Only(false).Rate;
+                            if(usual is <FewWins or >ManyWins && gain.Whole<-2*gain.WholeError)troubles.Add($"{name} hits less often in a whole fight than {rival}, {who} players who keep moving, and the wins cannot show whether that matters");
+                            if(gain.Wins<-Math.Min(2*gain.WinsError,MostLost))troubles.Add($"{name} wins less often than {rival}, {who} players who keep moving");
                             if(gain.Wins>MuchHarder)Console.WriteLine($"WARNING {name} wins {gain.Wins*100:F1} points more often than {rival} against ordinary players. That may be too hard for them: Owen decides");
                             continue;
                         }

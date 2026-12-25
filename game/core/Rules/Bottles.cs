@@ -6,6 +6,8 @@ public sealed partial class Visit
         +(Progress.Taken.Contains("burrow:Bottle")?1:0);
     internal int Filled=>(Potion?1:0)+Progress.ExtraFills;
 
+    /// <summary>The hearts that one potion gives back. The practice opponents read it too.</summary>
+    internal const int PotionHearts=2;
     internal void Drink()
     {
         if(Locked || Hero.Hearts<=0 || Hero.Hearts>=Hero.MaxHearts)return;
@@ -23,7 +25,7 @@ public sealed partial class Visit
     bool Swallow()
     {
         float before=Hero.Hearts;
-        Hero.Heal(Gear,2);
+        Hero.Heal(Gear,PotionHearts);
         if(Hero.Hearts==before)return false;
         if(Folk!=null)Learn(Habit.Heals,before/Hero.MaxHearts*2-1);
         Progress.Health=Hero.Hearts;
