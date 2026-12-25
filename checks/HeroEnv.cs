@@ -193,11 +193,11 @@ internal sealed class HeroFight
     (Visit.Place Map,string Area) door;
     HeroGuide guide;
 
-    internal HeroFight(HeroPlan plan,int seed){this.plan=plan;dice=new(seed);Begin();}
+    /// <param name="task">Its boss, for good. So every boss gets the same number of decisions, however long its fights are.</param>
+    internal HeroFight(HeroPlan plan,int seed,int task){this.plan=plan;dice=new(seed);Task=task;Begin();}
 
     internal void Begin()
     {
-        Task=dice.Next(plan.Foes.Length);
         Foe=plan.Foes[Task];
         var setup=PracticeRoom.Against(new(),Foe) with {Part=plan.LateStarts?dice.Next(Foe.Parts.Length):0,Potions=plan.Potions};
         int pick=dice.Next(Math.Max(1,plan.Weapons.Length));
@@ -349,7 +349,7 @@ public sealed class HeroBatch
     public static int Moves=>HeroPad.Moves;
     public static int Deeds=>HeroPad.Deeds;
 
-    /// <param name="bosses">Names from BossNames. None means all.</param>
+    /// <param name="bosses">Names from BossNames. None means all. The fights take them in turn, and a fight keeps its boss.</param>
     /// <param name="weapons">Each fight takes one of these. None means the sword.</param>
     public HeroBatch(int count,int seed,string[] bosses,string[] weapons,int repeat,float seconds,int potions,bool lateStarts,float discount,int cores)
     {
@@ -375,7 +375,7 @@ public sealed class HeroBatch
     public void Reset(int seed)
     {
         Parallel.For(0,fights.Length,threads,i=>{
-            fights[i]=new(plan,unchecked((int)(((uint)seed*2654435761u)^((uint)i*2246822519u))));
+            fights[i]=new(plan,unchecked((int)(((uint)seed*2654435761u)^((uint)i*2246822519u))),i%plan.Foes.Length);
             before[i]=Worth(fights[i]);tasks[i]=fights[i].Task;ends[i]=frames[i]=0;reward[i]=0;progress[i]=0;
             Show(i);
         });
@@ -391,7 +391,7 @@ public sealed class HeroBatch
         for(int d=0;d<HeroPad.Deeds;d++)row[HeroPad.Moves+d]=(byte)(fights[i].Allows((HeroPad.Deed)d)?1:0);
     }
     /// <summary>One decision in every fight. A fight that ends starts again at once: "seen" shows the new one and "last" the end of the old one.
-    /// "tasks", "frames" and "progress" are those of the fight that the action went to.</summary>
+    /// "frames" and "progress" are those of the fight that the action went to.</summary>
     public void Step()=>Parallel.For(0,fights.Length,threads,i=>{
         var f=fights[i];
         int move=actions[i*2],deed=actions[i*2+1];

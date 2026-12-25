@@ -77,7 +77,7 @@ static class HeroChecks
         var dice=new Random(4);
         for(int n=0;n<1600;n++){
             batch.Script();
-            for(int i=0;i<sums.Length;i++)if(i%2==0){batch.Actions[i*2]=batch.Scripted[i*2];batch.Actions[i*2+1]=batch.Scripted[i*2+1];}else{batch.Actions[i*2]=dice.Next(9);batch.Actions[i*2+1]=dice.Next(6);}
+            for(int i=0;i<sums.Length;i++)if(i<names.Length){batch.Actions[i*2]=batch.Scripted[i*2];batch.Actions[i*2+1]=batch.Scripted[i*2+1];}else{batch.Actions[i*2]=dice.Next(9);batch.Actions[i*2+1]=dice.Next(6);}
             batch.Step();
             for(int i=0;i<sums.Length;i++){
                 sums[i]+=batch.Rewards[i];

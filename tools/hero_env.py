@@ -57,8 +57,9 @@ class HeroEnv:
         self.last = self._view("last", ctypes.c_float, self.size)
         self.reward = self._view("reward", ctypes.c_float)
         self.ends = self._view("ends", ctypes.c_int32)
-        # What the last action went to: which boss, how many frames so far, and how much of the boss is gone.
+        # The boss of each fight, a place in `bosses`. The fights take them in turn and keep them, so use at least one fight for each.
         self.tasks = self._view("tasks", ctypes.c_int32)
+        # Of the fight that the last action went to: the frames so far, and how much of the boss is gone.
         self.frames = self._view("frames", ctypes.c_int32)
         self.progress = self._view("progress", ctypes.c_float)
         # 1 for each press that does something now: first the moves, then the deeds.
