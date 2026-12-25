@@ -122,7 +122,7 @@ sealed class Fencer
 /// <param name="Step">One step to the side or back.</param>
 /// <param name="Second">Each second, so that it does not only wait.</param>
 /// <param name="Half">Seconds after which something counts half for a decision.</param>
-internal sealed record Reward(float Hit=1,float Wound=-3,float Win=5,float Step=-.1f,float Second=-.02f,float Half=3)
+internal sealed record Reward(float Hit=1,float Wound=-3,float Win=5,float Step=-.05f,float Second=-.01f,float Half=10)
 {
     /// <summary>QUEST_REWARD holds the six numbers with commas between them.</summary>
     internal static readonly Reward Now=Environment.GetEnvironmentVariable("QUEST_REWARD") is {Length:>0} text &&

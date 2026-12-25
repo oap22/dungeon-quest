@@ -4,7 +4,7 @@
 # usage: tools/train_timing.sh WORKDIR [KINDS]
 #   WORKDIR       a folder outside the repo for the runs. Finished runs are skipped, so the command can be started again
 #   KINDS         names from TimingSchool.Kinds with commas between them. Default: all
-#   QUEST_REWARD  hit, whole life lost, win, step, second, and the seconds after which a thing counts half. Default: 1,-3,5,-.1,-.02,3
+#   QUEST_REWARD  hit, whole life lost, win, step, second, and the seconds after which a thing counts half. Default: 1,-3,5,-.05,-.01,10
 #   QUEST_SEEDS   default: 0 1 2 3 4. For one run: QUEST_SEEDS=2
 #   QUEST_SKILL   how good the practice players are, in percent, such as 0-100. Default: ordinary players only.
 #                 With it, the exam against ordinary players stays the same, and a second one is against the best
