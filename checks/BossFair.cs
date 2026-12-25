@@ -90,7 +90,7 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
     /// <summary>A forbidden attack never begins, and the fight goes on without it.</summary>
     void Forbidden()
     {
-        Together(Attacks.Length*3,n=>{
+        Split(Attacks.Length*3,n=>{
             string name=Attacks[n/3];int part=n%3+1;
             var v=Door("sword",true);
             var t=(IBossFight)v.Challenge;
@@ -112,7 +112,7 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
     /// <summary>However clever a net is, a careful traveller must be able to answer it, and standing still must not be safe from it.</summary>
     internal void Level(string name,Brain brain)
     {
-        foreach(float lost in Together(2,n=>{
+        foreach(float lost in Split(2,n=>{
             float total=0;
             const int fights=4;
             // The same traveller comes back, so the net and the lessons know it better each time.
@@ -134,7 +134,7 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
         Visit.CarryLimit=0;
         try{
             // Six travellers move for four fights and then stop. Three stand still in all five.
-            Together(9,n=>{
+            Split(9,n=>{
                 bool moves=n<6;
                 int part=n%3+1;
                 Visit before=null;
@@ -196,10 +196,11 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
         }
     }
     /// <summary>Plays several fights at the same time, one on each core. Each fight has a visit of its own.</summary>
-    static T[] Together<T>(int count,Func<int,T> fight)
+    static T[] Split<T>(int count,Func<int,T> fight)
     {
-        try{return Enumerable.Range(0,count).AsParallel().AsOrdered().WithMergeOptions(ParallelMergeOptions.FullyBuffered).Select(fight).ToArray();}
-        catch(AggregateException e){throw e.InnerExceptions[0];}
+        var ends=new T[count];
+        Together.Run(Enumerable.Range(0,count).Select(n=>(Action)(()=>ends[n]=fight(n))).ToArray());
+        return ends;
     }
     internal void Run()
     {
@@ -207,7 +208,7 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
         foreach(bool late in new[]{false,true})foreach(string weapon in Weapons){
             float total=0,longest=0,shortest=999,worst=0;
             const int fights=8;
-            foreach(var (seconds,lost,part) in Together(fights,n=>{
+            foreach(var (seconds,lost,part) in Split(fights,n=>{
                 var v=Door(weapon,late);
                 v.Progress.Deaths=n;v.EnterHall();v.Hero.ChangeHealth(9);
                 return Fight(v,Footwork.Careful);
@@ -220,7 +221,7 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
             Require(shortest>Shortest,$"{weapon} wins after only {shortest:F0} s");
         }
         // Someone who walks and swings at random is hurt often, but only on marked ground.
-        float wounds=Together(24,n=>{
+        float wounds=Split(24,n=>{
             bool late=n>=12;int seed=n%12;
             var random=new Random(seed);
             var way=Vector2.Zero;int wait=0;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
@@ -50,14 +51,16 @@ static class BrainChecks
         while(folder!=null && !Directory.Exists(Path.Combine(folder.FullName,"game","chapters")))folder=folder.Parent;
         string models=Path.Combine(folder.FullName,"game","models");
         int count=0;
+        var fights=new List<Action>();
         if(Directory.Exists(models))foreach(string path in Directory.GetFiles(models,"*.json",SearchOption.AllDirectories)){
             BrainFile model;
             try{model=BrainFile.Read(File.ReadAllText(path));count++;}
-            catch(InvalidDataException ex){throw new Exception($"Brain check: {Path.GetFileName(path)}: {ex.Message}");}
-            if(!PracticeRoom.Foes.Any(foe=>foe.Net?.Name==model.Enemy))throw new Exception($"Brain check: {model.Enemy} has a model, but it cannot be picked in the practice room");
-            if(model.Enemy==HollowTrial.Plan.Name)foreach(var level in model.Levels)HollowChecks.Fair($"{model.Name}, {level.Name}",level.Brain);
-            if(Array.Find(new[]{VarkunChecks.Fair,NerathChecks.Fair,AzharChecks.Fair,YlvaraChecks.Fair,CaelanChecks.Fair,AurenChecks.Fair},boss=>boss.Name==model.Enemy) is {} fair)foreach(var level in model.Levels)fair.Level($"{model.Name}, {level.Name}",level.Brain);
+            catch(InvalidDataException ex){fights.Add(()=>throw new Exception($"Brain check: {Path.GetFileName(path)}: {ex.Message}"));break;}
+            if(!PracticeRoom.Foes.Any(foe=>foe.Net?.Name==model.Enemy)){fights.Add(()=>throw new Exception($"Brain check: {model.Enemy} has a model, but it cannot be picked in the practice room"));break;}
+            if(model.Enemy==HollowTrial.Plan.Name)foreach(var level in model.Levels)fights.Add(()=>HollowChecks.Fair($"{model.Name}, {level.Name}",level.Brain));
+            if(Array.Find(new[]{VarkunChecks.Fair,NerathChecks.Fair,AzharChecks.Fair,YlvaraChecks.Fair,CaelanChecks.Fair,AurenChecks.Fair},boss=>boss.Name==model.Enemy) is {} fair)foreach(var level in model.Levels)fights.Add(()=>fair.Level($"{model.Name}, {level.Name}",level.Brain));
         }
+        Together.Run(fights);
         Console.WriteLine($"PASS model files load, sort and refuse damage. {count} in the game");
     }
 }

@@ -27,11 +27,13 @@ internal sealed record MindPlan(string Name,string Folder,int States,params (str
     internal int Cells=>Outputs*2;
     internal int First(int head){int sum=0;for(int i=0;i<head;i++)sum+=Heads[i].Answers;return sum;}
     Brain standard;
+    // Another net for the fights of one check or one training run. Other checks can run beside it.
+    readonly System.Threading.AsyncLocal<Brain> other=new();
     /// <summary>The model that the story uses: the most trained level of standard.json. Without a file every answer looks equally good.</summary>
     internal Brain Standard
     {
-        get => standard ??= Load("standard") is {} file?file.Levels[^1].Brain:new Dense(new Mind(Inputs,8,Outputs));
-        set => standard=value;
+        get => other.Value ?? (standard ??= Load("standard") is {} file?file.Levels[^1].Brain:new Dense(new Mind(Inputs,8,Outputs)));
+        set => other.Value=value;
     }
     internal BrainFile Load(string model)
     {
