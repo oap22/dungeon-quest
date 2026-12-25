@@ -74,6 +74,7 @@ The first command trains one net on all bosses. The second goes on after a stop.
 These always count, and change no number that is learned:
 
 - `hero_env.py` lets .NET compile busy code a second time, with what it saw at the first try (`DOTNET_TieredCompilation=1`). This gives nearly all of the gain in a stretch. Set the variable to 0 to turn it off.
+- `hero_env.py` also lets it do so at once (`DOTNET_TC_CallCountingDelayMs=0`). Without it the first 130,000 decisions or so run in slow code.
 - `HeroEnv(..., once=True)` lets a fight that ended rest. Every measurement uses it.
 - The judge looks at a whole stretch at once, and rewards travel to the card in one piece. Only the view and the presses travel at each decision.
 - The thread sleeps while it waits for the card, and so do the helpers of PyTorch. The script thinks while the card answers.

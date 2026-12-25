@@ -33,6 +33,8 @@ def _rules():
         raise FileNotFoundError("Build the rules first: dotnet build checks -c Release")
     # .NET then compiles busy code once more with what it saw at the first try. That is slower for seconds and faster for hours. The numbers stay the same.
     os.environ.setdefault("DOTNET_TieredCompilation", "1")
+    # It may do so at once. By default it waits until no new code has run for a while, and in a fight there is new code for minutes.
+    os.environ.setdefault("DOTNET_TC_CallCountingDelayMs", "0")
     from pythonnet import load
     try:
         load("coreclr", runtime_config=str(BUILT / "Checks.runtimeconfig.json"))

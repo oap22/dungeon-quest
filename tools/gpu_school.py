@@ -311,7 +311,8 @@ class Ring:
         if not jobs: return
         if self.child is None:
             # Two kinds of compiled code: quick at first, and later fitted to what the fights do most. The fights stay the same.
-            env = dict({"DOTNET_TieredCompilation": "1", "DOTNET_TieredPGO": "1"}, **os.environ)
+            # It may fit the code at once. By default it waits until no new code has run for a while.
+            env = dict({"DOTNET_TieredCompilation": "1", "DOTNET_TieredPGO": "1", "DOTNET_TC_CallCountingDelayMs": "0"}, **os.environ)
             # The fights give way to this process, so that the card never waits for a core.
             self.child = subprocess.Popen(["nice", "-n", "5", "dotnet", self.args.checks], env=dict(env, QUEST_BOSS=self.args.boss, QUEST_JOBS="-"),
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
