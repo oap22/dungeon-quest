@@ -43,10 +43,12 @@ public partial class Room
     static void Tone(float[] samples,float at,float pitch,float gain,float fade)
     {
         const int rate=22050;
-        for(int i=(int)(at*rate);i<samples.Length;i++){
+        int from=(int)(at*rate);
+        // Every sample stands alone, so all cores can share them.
+        System.Threading.Tasks.Parallel.For(0,(samples.Length-from+2047)/2048,part=>{for(int i=from+part*2048;i<Math.Min(samples.Length,from+part*2048+2048);i++){
             float t=i/(float)rate-at,end=Math.Min(1,(samples.Length-i)/400f);
             samples[i]+=gain*end*Math.Min(1,t*500)*MathF.Exp(-t*fade)*(MathF.Sin(t*pitch*MathF.Tau)+.25f*MathF.Sin(t*pitch*2*MathF.Tau)+.1f*MathF.Sin(t*pitch*3.01f*MathF.Tau));
-        }
+        }});
     }
     // Air along a blade that goes straight: it starts low and closes high.
     static void Rush(float[] samples)

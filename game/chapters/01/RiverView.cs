@@ -54,7 +54,8 @@ public partial class Room
             deep={"28546a","2d5c70","336779"},shallow={"3b7480","46838a","5a9896"},murk={"2f5557","37605f","426d68"};
         var streams=new (int Top,int Bottom)[RiverWidth];
         for(int i=0;i<RiverWidth;i++)streams[i]=Stream(i-520);
-        for(int y=-RiverMargin;y<end;y++){
+        // Cells are two rows high, so two rows go together.
+        Spread(-RiverMargin/2,end/2,[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] (pair)=>{for(int y=pair*2;y<pair*2+2;y++){
             int bend=Bend(y),shore=Shore(y),far=FarShore(y);
             // Flat four by two pixel cells keep the ground calm. Rows shift so no grid shows.
             int row=y>>1,slip=Hash(row,2)&3;
@@ -84,7 +85,7 @@ public partial class Room
                 int tone=side<4?0:Math.Clamp((int)(n*4.6f)-(a is >-21 and <-11 or >10 and <20?1:0),0,3);
                 Dab(g,x,y,Math.Min(3,east-x),1,side<2?"7a6440":earth[tone]);
             }
-        }
+        }});
         // Calm bands on the water: short strokes in loose groups, never single dots.
         for(int i=0;i<5200;i++){
             int y=left+Hash(i,61)%(h-20),x=Shore(y)+12+Hash(i,62)%430;
@@ -181,7 +182,8 @@ public partial class Room
         // The bank's own edge carries on down the rock as one line, then spreads at the foot.
         int corner=FarShore(1106);
         int Face(int y)=>corner-(int)(7*MathF.Pow(Math.Clamp((y-1106)/96f,0,1),2)+Noise(y,25,11)*3*Math.Clamp((y-1112)/20f,0,1));
-        for(int x=corner-14;x<RiverWidth-RiverMargin;x++){
+        // Each column of rock is its own.
+        Spread(corner-14,RiverWidth-RiverMargin,[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] (x)=>{
             int top=1104+(int)(Noise(x,21,29)*9),foot=1200+(int)(Noise(x,22,13)*7);
             for(int y=top;y<foot;y++){
                 int skin=x-Face(y);
@@ -200,13 +202,13 @@ public partial class Room
             }
             // Turf hangs over the rim. Foam marks the foot.
             int hang=3+(int)(Noise(x,23,5)*7);
-            if(x<corner)continue;
+            if(x<corner)return;
             hang=Math.Min(hang,2+(x-corner)/2);
             Dab(g,x,top-2,1,hang,"5f8a3b");Dab(g,x,top-2,1,2,"9db04f");
             Dab(g,x,top+hang-2,1,1,"2f4a35");
             for(int j=0;j<5;j++)g.Tint(x,top+hang-1+j,Canvas.Bits("111c2f"),Canvas.Part(.4f-j*.07f));
             for(int j=0;j<14;j++)g.Tint(x,foot+j,Canvas.Bits("12203a"),Canvas.Part(.5f-j*.034f));
-        }
+        });
         // A creek narrows into a notch in the rim and quickens before the drop.
         for(int y=930;y<1109;y++){
             int x=bend+199+Creek(1108-y);
@@ -502,14 +504,8 @@ public partial class Room
     // One place in the falling water. Lit is how much of each period is a bright streak.
     readonly record struct Wisp(short Across,short Down,short Tone,short Flow,short Period,short Lit,short Bright,short Lane,short Strand);
     static Wisp[] falls;
-    static readonly (float Cos,float Sin)[] round=Round();
-    static (float,float)[] Round()
-    {
-        var all=new (float,float)[90];
-        for(int a=0;a<90;a++){float angle=a*MathF.Tau/90;all[a]=(MathF.Cos(angle),MathF.Sin(angle));}
-        return all;
-    }
     static readonly uint[] fallInks=Array.ConvertAll(new[]{"2b5466","3b7480","4f8a97","6ba5ae","93c4c5","c4e2dc","eef9f3"},Canvas.Bits);
+    static readonly (float Cos,float Sin)[] round=Turns(90);
     static Wisp[] Strands()
     {
         var all=new System.Collections.Generic.List<Wisp>();

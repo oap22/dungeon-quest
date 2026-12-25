@@ -49,6 +49,8 @@ public partial class Room
         }
         if(folk.Joined)Hands(folk);
     }
+    static readonly uint warmBits=Canvas.Bits(warm),brightBits=Canvas.Bits(bright);
+    void Mark(V p,uint ink,float strength)=>frame.Tint((int)MathF.Round(p.X)-cx,(int)MathF.Round(p.Y)-cy,ink,Canvas.Part(strength));
     void Mark(V p,Color ink,float strength)=>frame.Tint((int)MathF.Round(p.X)-cx,(int)MathF.Round(p.Y)-cy,ink,strength);
 
     // The wheat colour fills the ground that the scythe will cross. The gap at the feet stays clear.
@@ -57,24 +59,34 @@ public partial class Room
         if(!one.Warning && !one.Striking)return;
         float head=MathF.Atan2(one.Aim.Y,one.Aim.X),blade=MillFolk.Blade(one);
         bool set=one.Ready>=.5f || one.Striking;
-        for(int j=-(int)MillFolk.ScytheFar;j<=MillFolk.ScytheFar;j++)for(int i=-(int)MillFolk.ScytheFar;i<=MillFolk.ScytheFar;i++){
-            float far=MathF.Sqrt(i*i+j*j);
-            if(far<MillFolk.ScytheNear || far>MillFolk.ScytheFar)continue;
-            float turn=MathF.IEEERemainder(MathF.Atan2(j,i)-head,MathF.Tau)*one.Side;
+        scythe??=Sweep();
+        foreach(var (i,j,angle,edge) in scythe){
+            float turn=MathF.IEEERemainder(angle-head,MathF.Tau)*one.Side;
             if(Math.Abs(turn)>MillFolk.ScytheHalf)continue;
             var p=one.Body.Enemy+new V(i,j);
-            bool edge=far<MillFolk.ScytheNear+1.5f || far>MillFolk.ScytheFar-1.5f;
             if(one.Striking){
                 float behind=blade-turn;
-                if(behind is >=0 and <.9f)Mark(p,bright,.75f*(1-behind/.9f));
-                else if(edge)Mark(p,warm,.5f);
+                if(behind is >=0 and <.9f)Mark(p,brightBits,.75f*(1-behind/.9f));
+                else if(edge)Mark(p,warmBits,.5f);
                 continue;
             }
             // It fills from the side where the blade starts.
             bool filled=(turn+MillFolk.ScytheHalf)/(2*MillFolk.ScytheHalf)<one.Ready;
-            if(edge)Mark(p,set?bright:warm,set?.95f:.7f);
-            else if(filled)Mark(p,warm,(i+j&1)==0?.5f:.2f);
+            if(edge)Mark(p,set?brightBits:warmBits,set?.95f:.7f);
+            else if(filled)Mark(p,warmBits,(i+j&1)==0?.5f:.2f);
         }
+    }
+    // Every place the scythe can reach, with its angle from the feet.
+    static (int X,int Y,float Angle,bool Edge)[] scythe;
+    static (int,int,float,bool)[] Sweep()
+    {
+        var all=new System.Collections.Generic.List<(int,int,float,bool)>();
+        for(int j=-(int)MillFolk.ScytheFar;j<=MillFolk.ScytheFar;j++)for(int i=-(int)MillFolk.ScytheFar;i<=MillFolk.ScytheFar;i++){
+            float far=MathF.Sqrt(i*i+j*j);
+            if(far<MillFolk.ScytheNear || far>MillFolk.ScytheFar)continue;
+            all.Add((i,j,MathF.Atan2(j,i),far<MillFolk.ScytheNear+1.5f || far>MillFolk.ScytheFar-1.5f));
+        }
+        return all.ToArray();
     }
 
     // The furrow opens along the line of the charge. Behind the horse, the earth stays turned.
@@ -125,7 +137,7 @@ public partial class Room
             var p=from+(hand-from)*t+side*(3*MathF.Sin(t*6));
             int thick=t>.88f?5:4;
             for(int k=-thick;k<=thick;k++)
-                Mark(p+side*k,Canvas.Ink(Math.Abs(k)==thick?"2a1a24":(int)i%28<3?"947c78":k<-1?"ead9c0":k<2?"c9b3a0":"947c78"),1);
+                Mark(p+side*k,Canvas.Bits(Math.Abs(k)==thick?"2a1a24":(int)i%28<3?"947c78":k<-1?"ead9c0":k<2?"c9b3a0":"947c78"),1);
         }
         if(back<1)return;
         for(int f=-2;f<=2;f++)for(float i=0;i<13-Math.Abs(f)*2;i+=.5f){

@@ -272,11 +272,11 @@ public partial class Room
         var random=new Random(23);
         var samples=new float[SoundRate*3];
         float low=0,slow=0;
+        var brush=Shape(samples.Length,i=>.45f+.55f*MathF.Pow(MathF.Abs(MathF.Sin(i/(float)SoundRate*MathF.PI*2.6f)),3));
         for(int i=0;i<samples.Length;i++){
-            float white=(float)random.NextDouble()*2-1,t=i/(float)SoundRate;
+            float white=(float)random.NextDouble()*2-1;
             low+=(white-low)*.32f;slow+=(low-slow)*.1f;
-            float brush=.45f+.55f*MathF.Pow(MathF.Abs(MathF.Sin(t*MathF.PI*2.6f)),3);
-            samples[i]=(low-slow)*brush*.3f;
+            samples[i]=(low-slow)*brush[i]*.3f;
         }
         return Loop(samples);
     }

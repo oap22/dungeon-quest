@@ -10,14 +10,25 @@ public partial class Room
         return (int)((h^h>>16)&0x7fffffff);
     }
     /// <summary>Slow patches from 0 to 1.</summary>
+    // The first pictures ask for it a million times before the runtime would tune it.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     internal static float Noise(int x,int y,int cell)
     {
         int a=(int)MathF.Floor(x/(float)cell),b=(int)MathF.Floor(y/(float)cell);
         float u=x/(float)cell-a,v=y/(float)cell-b;
         u=u*u*(3-2*u);v=v*v*(3-2*v);
-        float N(int i,int j)=>(Hash(a+i,b+j)&1023)/1023f;
-        return (N(0,0)*(1-u)+N(1,0)*u)*(1-v)+(N(0,1)*(1-u)+N(1,1)*u)*v;
+        // The four corners as Hash makes them.
+        uint k=(uint)(a*374761393+b*668265263);
+        float n00=Corner(k),n10=Corner(k+374761393),n01=Corner(k+668265263),n11=Corner(k+374761393+668265263);
+        return (n00*(1-u)+n10*u)*(1-v)+(n01*(1-u)+n11*u)*v;
     }
+    static float Corner(uint h)
+    {
+        h=(h^h>>13)*1274126177;
+        return (int)((h^h>>16)&1023)/1023f;
+    }
+    // Paint rows or columns that do not touch each other on every core.
+    static void Spread(int from,int to,Action<int> paint)=>System.Threading.Tasks.Parallel.For(from,to,paint);
     internal static void Dab(Canvas g,int x,int y,int w,int h,string hex)=>g.FillRect(x,y,w,h,Canvas.Bits(hex));
     internal static void Disc(Canvas g,int x,int y,int rx,int ry,string hex)
     {

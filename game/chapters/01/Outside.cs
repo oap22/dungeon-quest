@@ -41,18 +41,45 @@ public partial class Room
     // Cache opacity steps at load. Only foliage fades, never bark or ground shadows.
     void PrepareLeaves(string id,Rect2I crop)
     {
-        var source=art[id].GetRegion(crop);
-        for(int level=0;level<=10;level++){
-            var layer=(Image)source.Duplicate();
-            for(int y=0;y<crop.Size.Y;y++)for(int x=0;x<crop.Size.X;x++){
-                var c=source.GetPixel(x,y);
-                if(c.A==0 || (id=="tree"? y>=60 : c.G<=c.R || c.G<=c.B))continue;
-                c.A*=1-level*.052f;
-                layer.SetPixel(x,y,c);
-            }
-            art[id+level]=layer;
+        var plate=Canvas.Read(art[id]);
+        int w=crop.Size.X,h=crop.Size.Y;
+        var source=new uint[w*h];
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int u=x+crop.Position.X,v=y+crop.Position.Y;
+            if((uint)u<(uint)plate.Width && (uint)v<(uint)plate.Height)source[y*w+x]=plate.Pixels[v*plate.Width+u];
         }
-        source.Dispose();
+        var all=crowns[id]=new Canvas.Sheet[11];
+        for(int level=0;level<=10;level++){
+            var (trip,thin)=(leafTrip,leafThin[level]);
+            var layer=(uint[])source.Clone();
+            for(int i=0;i<layer.Length;i++){
+                uint p=layer[i],r=p&255,g=p>>8&255,b=p>>16&255;
+                if(p>>24==0 || (id=="tree"? i>=60*w : g<=r || g<=b))continue;
+                layer[i]=trip[r]|(uint)trip[g]<<8|(uint)trip[b]<<16|(uint)thin[p>>24]<<24;
+            }
+            all[level]=new(layer,w,h);
+            art[id+level]=Image.CreateFromData(w,h,false,Image.Format.Rgba8,System.Runtime.InteropServices.MemoryMarshal.AsBytes<uint>(layer).ToArray());
+        }
+    }
+    // What the engine makes of a byte that it reads and writes back, plain and at each step of fading.
+    static readonly byte[] leafTrip;
+    static readonly byte[][] leafThin=LeafSteps(out leafTrip);
+    static byte[][] LeafSteps(out byte[] trip)
+    {
+        var bytes=new byte[1024];
+        for(int i=0;i<1024;i++)bytes[i]=(byte)(i/4);
+        using var ramp=Image.CreateFromData(256,1,false,Image.Format.Rgba8,bytes);
+        var inks=new Color[256];
+        for(int i=0;i<256;i++)inks[i]=ramp.GetPixel(i,0);
+        var steps=new byte[11][];
+        trip=new byte[256];
+        for(int level=0;level<=10;level++){
+            steps[level]=new byte[256];
+            for(int i=0;i<256;i++){var c=inks[i];c.A*=1-level*.052f;ramp.SetPixel(i,0,c);}
+            var made=ramp.GetData();
+            for(int i=0;i<256;i++){steps[level][i]=made[4*i+3];trip[i]=made[4*i];}
+        }
+        return steps;
     }
     // The faded crowns by name and step, so a frame builds no names.
     readonly System.Collections.Generic.Dictionary<string,Canvas.Sheet[]> crowns=new();
@@ -109,9 +136,11 @@ public partial class Room
         }
         g.BlendRect(art["bridge"],new(0,0,720,318),Vector2I.Zero);
         // Water darkens below the arch. The parapet shades the road surface.
-        for(int x=140;x<330;x++)for(int y=262;y<330;y++){
+        var arch=Canvas.Read(art["bridge"]);
+        for(int x=140;x<330;x++)for(int y=262;y<300;y++){
             float d=(y-262)/68f;
-            if(art["bridge"].GetPixel(x,y).A<.1f && y<300)g.Tint(x,y,Canvas.Bits("0c1a30"),Canvas.Part(.55f*(1-d)));
+            // 25 of 255 is less than a tenth.
+            if(arch.Pixels[y*arch.Width+x]>>24<26)g.Tint(x,y,Canvas.Bits("0c1a30"),Canvas.Part(.55f*(1-d)));
         }
         for(int x=98;x<372;x++)for(int j=0;j<5;j++)
             g.Tint(x,205-(int)(9*MathF.Sin((x-98)/274f*MathF.PI))+j,Canvas.Bits("14152c"),Canvas.Part(.34f-j*.06f));

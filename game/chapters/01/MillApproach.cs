@@ -26,8 +26,8 @@ partial class Mill
         var plate=Art("mill/approach");
         var g=new Canvas(plate.GetWidth(),plate.GetHeight(),-View.Left,-View.Top);
         g.BlitRect(plate,new(Vector2I.Zero,plate.GetSize()),Canvas.Window.Position);
-        for(int y=View.Top;y<View.Bottom;y++)for(int x=View.Left;x<View.Right;x++){
-            int out_=x-Bank(y);
+        System.Threading.Tasks.Parallel.For(View.Top,View.Bottom,[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] (y)=>{int bank=Bank(y);for(int x=View.Left;x<View.Right;x++){
+            int out_=x-bank;
             if(out_<-74 || y<138){g.SetPixel(x,y,Ground(g.GetPixel(x,y),x,y,free));continue;}
             if(out_<-10){
                 // Open bank between the clearing and the water.
@@ -40,7 +40,7 @@ partial class Mill
                 int tone=Math.Clamp((int)(Room.Noise(x,y*2,34)*3.4f),0,3);
                 g.FillRect(x,y,1,1,Canvas.Bits(foam?"7fb0ac":out_<8?"234a5a":rapids[tone]));
             }
-        }
+        }});
         for(int i=0;i<90;i++){
             int y=140+Room.Hash(i,21)%172,x=Bank(y)+12+Room.Hash(i,22)%150;
             if(x<View.Right-14)Room.Dab(g,x,y,5+i%9,1,i%4==0?"7fb0ac":"437a8a");
@@ -57,12 +57,12 @@ partial class Mill
             Room.Tuft(g,x,y,Room.Hash(i,33),free?"c3c069":"b7a75e",free?"8a9c4a":"8f854a",free?"4b6533":"59582f");
         }
         // The race below the wheel takes the light of the moving water above it.
-        var spin=Art("mill/wheel");
+        var spin=Canvas.Read(Art("mill/wheel"));
         for(int x=70;x<166;x++){
             Color above=default,below=default;
             for(int k=-5;k<=5;k++)for(int j=0;j<4;j++){
                 int a=Math.Clamp(x+k,72,163);
-                above+=spin.GetPixel(a-52,146+j)/44f;below+=g.GetPixel(a,190+j)/44f;
+                above+=Canvas.Unpack(spin.Pixels[(146+j)*spin.Width+a-52])/44f;below+=g.GetPixel(a,190+j)/44f;
             }
             for(int y=190;y<222;y++){
                 var c=g.GetPixel(x,y);
