@@ -22,6 +22,9 @@ public partial class Room
         var her=PoseHer(t);
         float there=t.Now==LakeTrial.Turn.Look?Math.Clamp(t.Time/1.1f,0,1):1;
         WinterBelow(her,there);
+        // Without snow nothing stands above the edge, so the warnings can lie over it.
+        bool bare=t.Snow*(1-.97f*t.Still)<.05f;
+        if(bare)WaterEdge(her,there);
         DrawWindows();
         foreach(var hole in t.Holes)BrokenIce(hole.At,LakeTrial.HoleWide,hole.Mend);
         if(t.Gale is >0)WhiteWind(t.Source,p=>!t.Blown(p),t.GaleProgress);
@@ -44,6 +47,7 @@ public partial class Room
         }
         Stones(t);
         WinterAbove(her,t.Snow*(1-.97f*t.Still));
+        if(!bare)WaterEdge(her,there);
         if(t.Still>.02f)StillSnow(t.Still);
         if(t.Gale is <=0){float blows=t.GaleProgress;nearer.Add(()=>WhiteWind(t.Source,p=>!t.Blown(p),blows));}
         float storm=t.Part switch{1=>.75f,2=>.45f,_=>0}*(1-t.Still)*Math.Min(1,t.Snow*1.3f);

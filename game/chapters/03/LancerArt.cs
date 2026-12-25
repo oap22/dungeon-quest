@@ -213,13 +213,13 @@ public partial class Room
         bool gone=man.Beaten;float after=man.Past?99:man.After;
         var state=man.State;float p=man.Part;
         DeepFog(gone?after<5?1:.15f:man.Taut?1:state==AbyssalLancer.Do.Slack?.3f:.55f);
-        foreach(var blow in man.Blows)MarkGround(blow);
         // Kitchen chairs. They face the deep, and all of them are empty.
         foreach(var chair in AbyssalLancer.Chairs){
             int way=chair.Y>220 && chair.X>240?1:0;
             Sorted(chair.Y,()=>{frame.Contact((int)chair.X,(int)chair.Y,11,4,.5f);Lay(Sculpt("chair"+way,50,50,42,1,c=>Bestiary.SeaChair(c,way)),42,(int)chair.X,(int)chair.Y);});
         }
-        if(gone && after>3.4f)return;
+        void Marks(){foreach(var blow in man.Blows)MarkGround(blow);}
+        if(gone && after>3.4f){Marks();return;}
         int beat=(int)(clock*2.6f)&7;
         var at=Shaken(man.Body);
         bool hurt=man.Body.Flash>.09f && !gone;
@@ -245,7 +245,7 @@ public partial class Room
                 float warn=man.Blows.Find(b=>b.Kind=="drop")?.Progress ?? 1;
                 pull=1;sag=-1;spear=MathF.PI/2;near=new(6,-34);far=new(-8,-46);light=2;at=man.Goal;lift=warn<.86f?400:(1-(warn-.86f)/.14f)*190;
                 frame.Contact((int)at.X,(int)at.Y,(int)(8+warn*22),(int)(3+warn*8),.25f+warn*.4f);
-                if(lift>220){LineUp(at+new V(0,-300),1);return;}
+                if(lift>220){Marks();LineUp(at+new V(0,-300),1);return;}
                 break;}
             case AbyssalLancer.Do.Slack:
                 sag=p<.12f?p/.12f:p>.88f?(1-p)/.12f:1;lift=2;light=p>.85f?1:0;near=new(25,-26);far=new(-22,-22);spear=.32f;behind=false;break;
@@ -261,8 +261,15 @@ public partial class Room
         if(spear is float turn)spear=q(turn,32/MathF.Tau);
         var model=Sculpt($"diver{beat}{near}{far}{sag}{tilt}{spear}{behind}{light}",240,220,160,man.Side,c=>Bestiary.Diver(c,beat,sag,tilt,near,far,spear,behind,light));
         int x=(int)MathF.Round(at.X),y=(int)MathF.Round(at.Y);
+        // His shadow lies on the slabs, below every mark. The higher he hangs, the further away, smaller and paler it is.
+        if(state!=AbyssalLancer.Do.Gone && lift<150){
+            int away=(int)(lift*.34f),down=(int)(lift*.16f);
+            frame.Cast(model.Body,new(0,0,240,220),new(x-120+away,y-160+down),160,.36f*(1-lift/150),.46f*(1-lift/320));
+        }
+        Marks();
         Sorted(at.Y,()=>{
-            if(state!=AbyssalLancer.Do.Gone)frame.Contact(x,y,(int)Math.Max(6,24-lift*.1f),(int)Math.Max(2,8-lift*.04f),Math.Clamp(.55f-lift*.002f,.15f,.55f));
+            // Only feet that are close to the floor darken it.
+            if(state!=AbyssalLancer.Do.Gone && lift<24)frame.Contact(x+2,y,(int)(21-lift*.5f),(int)(6-lift*.12f),.5f-lift*.012f);
             float low=sag>0?sag*13:0;
             LineUp(new(x+man.Side*(MathF.Sin(beat*MathF.PI/4)*.8f+(sag>0?sag*5:0)+tilt*8),y-lift-112+low*1.2f),pull);
             Lay(model,160,x,(int)(y-lift),hurt);
