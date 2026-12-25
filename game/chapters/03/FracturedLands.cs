@@ -177,17 +177,32 @@ internal sealed partial class ThirdLandscape
     {
         int len=Math.Max(1,Math.Max(Math.Abs(u-x),Math.Abs(v-y)));
         uint hue=Hue(color);
-        if(n==1){for(int i=0;i<=len;i++)canvas.FillRect(x+(u-x)*i/len,y+(v-y)*i/len,1,1,hue);return;}
         // Go down the picture. The squares that touch a row lie next to each other.
         bool turned=v<y;
-        int X(int i)=>x+(u-x)*(turned?len-i:i)/len;
-        int Y(int i)=>y+(v-y)*(turned?len-i:i)/len;
-        int first=0,last=0,end=Math.Max(y,v)+n;
+        Span<int> across=len<256?stackalloc int[len+1]:new int[len+1],down=len<256?stackalloc int[len+1]:new int[len+1];
+        Walk(across,x,u-x,len,turned);Walk(down,y,v-y,len,turned);
+        int first=0,last=0,wide=canvas.Width,left=canvas.OffsetX,top=canvas.OffsetY;
+        var pixels=canvas.Pixels;
+        int end=Math.Min(Math.Max(y,v)+n,canvas.Height-top);
         for(int row=Math.Min(y,v);row<end;row++){
-            while(last<len && Y(last+1)<=row)last++;
-            while(Y(first)<=row-n)first++;
-            int a=X(first),b=X(last);
-            canvas.FillRect(Math.Min(a,b),row,Math.Abs(b-a)+n,1,hue);
+            while(last<len && down[last+1]<=row)last++;
+            while(down[first]<=row-n)first++;
+            int a=across[first],b=across[last];
+            if(a>b)(a,b)=(b,a);
+            if(row+top<0)continue;
+            a=Math.Max(0,a+left);b=Math.Min(wide,b+n+left);
+            for(int at=(row+top)*wide+a,to=at+b-a;at<to;at++)pixels[at]=hue;
+        }
+    }
+    // All the places on the way from one number to another in equal steps, rounded towards the start.
+    static void Walk(Span<int> to,int from,int way,int len,bool turned)
+    {
+        int step=way<0?-1:1,part=0;
+        way=Math.Abs(way);
+        for(int i=0;i<=len;i++){
+            to[turned?len-i:i]=from;
+            part+=way;
+            if(part>=len){part-=len;from+=step;}
         }
     }
     void Dim(int x,int y,int w,int h,float amount)=>canvas.TintRect(x,y,w,h,Canvas.Bits(Night),Canvas.Weight(amount));
