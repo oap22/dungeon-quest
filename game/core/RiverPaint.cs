@@ -50,11 +50,30 @@ internal sealed partial class RiverPaint(int width,int height,int seed,int left=
     void Disc(int x,int y,int w,int h,int c)
     {
         // The lower half mirrors the upper one, and later rows never hide earlier ones.
-        for(int i=h;i>=0;i--){
-            int r=(int)(w*Math.Sqrt(1-i*i/(double)(h*h)));
-            Rect(x-r,y-i,2*r+1,1,c);
-            if(i>0)Rect(x-r,y+i,2*r+1,1,c);
+        var half=(uint)w<64 && (uint)h<64?rounds[w*64+h]??=Round(w,h):Round(w,h);
+        if(x-w+left<0 || x+w+left>=width || y-h+top<0 || y+h+top>=height || w<0 || h<=0){
+            for(int i=half.Length-1;i>=0;i--){
+                int r=half[i];
+                Rect(x-r,y-i,2*r+1,1,c);
+                if(i>0)Rect(x-r,y+i,2*r+1,1,c);
+            }
+            return;
         }
+        // All of it lies on the picture, so no row has to be cut.
+        int middle=(y+top)*width+x+left;
+        for(int i=half.Length-1;i>=0;i--){
+            int r=half[i],up=middle-i*width-r,down=middle+i*width-r;
+            pixels.AsSpan(up,2*r+1).Fill(c);pixels.AsSpan(down,2*r+1).Fill(c);
+            if(raised){solid.AsSpan(up,2*r+1).Fill(true);solid.AsSpan(down,2*r+1).Fill(true);}
+        }
+    }
+    // Half the width of every row of a disc, from the middle row out. Trees ask for the same few sizes.
+    static readonly int[][] rounds=new int[64*64][];
+    static int[] Round(int w,int h)
+    {
+        var half=new int[Math.Max(0,h+1)];
+        for(int i=0;i<half.Length;i++)half[i]=(int)(w*Math.Sqrt(1-i*i/(double)(h*h)));
+        return half;
     }
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Wash(int x,int y,int w,int h,int color,double opacity)
