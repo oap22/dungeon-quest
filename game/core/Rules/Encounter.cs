@@ -91,9 +91,16 @@ public sealed partial class Encounter
     internal static Vector2 Unit(Vector2 v) => v.LengthSquared() > .001f ? Vector2.Normalize(v) : Vector2.UnitX;
     internal static bool InArc(Vector2 delta, int facing, float cosine)
     {
-        float angle = facing * MathF.PI / 4;
-        return Vector2.Dot(delta, new(MathF.Cos(angle), MathF.Sin(angle))) >= delta.Length() * (cosine - .000001f);
+        return Vector2.Dot(delta, Toward(facing)) >= delta.Length() * (cosine - .000001f);
     }
+    static readonly Vector2[] eight = Array.ConvertAll(new[] { 0, 1, 2, 3, 4, 5, 6, 7 }, Turned);
+    static Vector2 Turned(int facing)
+    {
+        float angle = facing * MathF.PI / 4;
+        return new(MathF.Cos(angle), MathF.Sin(angle));
+    }
+    /// <summary>The direction of a facing, clockwise from east.</summary>
+    internal static Vector2 Toward(int facing) => (uint)facing < 8 ? eight[facing] : Turned(facing);
 
     internal void Step(StreetRun hero, Inventory gear, float dt)
     {
@@ -120,8 +127,7 @@ public sealed partial class Encounter
     const float ThornSpeed = 230, ThornDamage = .75f;
     internal void Throw(StreetRun hero)
     {
-        float angle = hero.Facing * MathF.PI / 4;
-        var way = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+        var way = Toward(hero.Facing);
         Thorns.Add(new() { At = hero.Feet + way * 16, Way = way, Damage = ThornDamage * (1 + .15f * hero.Upgrade) });
     }
     void FlyThorns(float dt)
@@ -165,8 +171,7 @@ public sealed partial class Encounter
     void ResolveSignature(StreetRun hero, Inventory gear)
     {
         if (!hero.ConsumeSpecial(out string weapon, out int facing)) return;
-        float angle = facing * MathF.PI / 4;
-        var direction = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+        var direction = Toward(facing);
         float radius = weapon switch { "crescent" => 62, "thornlash" => 90, "winter" => 57, "maul"=>56, _ => 45 };
         float cosine = weapon switch { "rapier" => .92f, "trident" => .98f, "sting" => .65f, "winter"=>.24f, _ => .12f };
         float charge=hero.SpecialCharge;

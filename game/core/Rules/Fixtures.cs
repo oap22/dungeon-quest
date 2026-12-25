@@ -52,25 +52,25 @@ public sealed partial class Visit
     static readonly Fitting[] bare=Array.Empty<Fitting>();
     readonly HashSet<Fitting> burnt=new();
     /// <summary>What never changes about a hall. Every step on its floor asks for it.</summary>
-    internal readonly record struct HallFacts(Hall Hall,float Built,bool Thorns,Vector2? Hoard,Fitting[] Fittings);
-    HallFacts facts;
-    HallFacts Facts(Hall hall)
+    internal sealed record HallFacts(Hall Hall,float Built,bool Thorns,Vector2? Hoard,Fitting[] Fittings)
     {
-        if(!ReferenceEquals(facts.Hall,hall))
-            facts=new(hall,Built(hall.Object),hall.Object=="Thorns",hoards.TryGetValue(Progress.Area,out var at)?at:null,Layouts.GetValueOrDefault(Progress.Area));
-        return facts;
+        /// <summary>Nothing ever stands here except the plinth of a find.</summary>
+        internal bool Plain {get;}=Built<=0 && !Thorns && Hoard==null && Fittings==null;
     }
+    HallFacts facts;
+    HallFacts Facts(Hall hall)=>ReferenceEquals(facts?.Hall,hall)?facts:
+        facts=new(hall,Built(hall.Object),hall.Object=="Thorns",hoards.TryGetValue(Progress.Area,out var at)?at:null,Layouts.GetValueOrDefault(Progress.Area));
     /// <summary>What stands in this hall now.</summary>
     internal IEnumerable<Fitting> Fittings
     {
         get {
-            if(Chamber==null || !Layouts.TryGetValue(Progress.Area,out var all))return bare;
+            if(Chamber is null || !Layouts.TryGetValue(Progress.Area,out var all))return bare;
             return all.Where(f=>f.Kind!="bramble" || !burnt.Contains(f) && !Has("Thorns"));
         }
     }
     internal int Burnt=>burnt.Count;
     /// <summary>Brambles across a passage that the lantern can reach from here.</summary>
-    internal Fitting BrambleNear=>Chamber==null || !Has("Ember Lantern")?null:
+    internal Fitting BrambleNear=>Chamber is null || !Has("Ember Lantern")?null:
         Fittings.FirstOrDefault(f=>f.Kind=="bramble" && f.Body.Holds(Feet,38));
     internal bool Burn(Fitting bramble)=>burnt.Add(bramble);
 
@@ -121,6 +121,7 @@ public sealed partial class Visit
         // A plinth can rise where the hero stands after a fight. Let them walk out.
         // This is asked for many points in every frame, so it uses one list again and again.
         if(!floorHeld){
+            if(Chamber is not {} hall || Facts(hall).Plain && (hall.Object=="" || !Calm || !Available))return p;
             standingNow.Clear();
             Stand(standingNow,false);
         }

@@ -209,7 +209,9 @@ public sealed partial class Visit
     // Each thread keeps the number of the check that it works for, because every frame reads it.
     static readonly System.Threading.AsyncLocal<int?> carryOther=new(change=>carryHere=change.CurrentValue ?? carryLimit);
     [ThreadStatic] static int? carryHere;
-    internal static int CarryLimit {get=>carryHere ?? carryLimit;set=>carryOther.Value=value;}
+    internal static int CarryLimit {get=>carryAsked?carryHere ?? carryLimit:carryLimit;set{carryAsked=true;carryOther.Value=value;}}
+    // Nobody asks for another number outside the checks, and then no frame has to look.
+    static volatile bool carryAsked;
 
     /// <summary>Every blessing won so far. A memory knows only those of its own time.</summary>
     internal Blessing[] Earned=>Blessings.Where(b=>Won(b)>=0).ToArray();

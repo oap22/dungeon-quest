@@ -186,11 +186,12 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     /// <summary>Behind this line stands scenery. Nobody walks there.</summary>
     internal virtual float Shore=>Arena.Top;
     /// <summary>More places where nobody walks: a mast, a hole.</summary>
-    internal virtual IReadOnlyList<(Vector2 At,Vector2 Half)> Blocks=>Array.Empty<(Vector2,Vector2)>();
+    internal virtual IReadOnlyList<(Vector2 At,Vector2 Half)> Blocks=>nothing;
+    static readonly (Vector2,Vector2)[] nothing=Array.Empty<(Vector2,Vector2)>();
     Vector2 Around(Vector2 p)
     {
         var blocks=Blocks;
-        for(int i=0;i<blocks.Count;i++)p=Outside(p,blocks[i]);
+        if(!ReferenceEquals(blocks,nothing))for(int i=0;i<blocks.Count;i++)p=Outside(p,blocks[i]);
         p.Y=Math.Max(p.Y,Shore);
         return World.Ground(Bulk is {} body?Outside(p,body):p);
     }

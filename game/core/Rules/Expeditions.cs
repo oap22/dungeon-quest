@@ -16,7 +16,7 @@ public sealed partial class Visit
         get {
             if(Map!=Place.Country)return null;
             // Asked many times in every frame, nearly always about the same place.
-            if(!ReferenceEquals(lastArea,Progress.Area) || lastHall==null){
+            if(!ReferenceEquals(lastArea,Progress.Area) || lastHall is null){
                 lastHall=chambers.TryGetValue(Progress.Area,out var pair)?pair.Hall:null;
                 lastArea=Progress.Area;
             }
@@ -28,7 +28,7 @@ public sealed partial class Visit
     internal Site Temple
     {
         get {
-            if(!ReferenceEquals(templeArea,Progress.Area) || temple==null){temple=chambers[Progress.Area].Site;templeArea=Progress.Area;}
+            if(!ReferenceEquals(templeArea,Progress.Area) || temple is null){temple=chambers[Progress.Area].Site;templeArea=Progress.Area;}
             return temple;
         }
     }
@@ -74,7 +74,7 @@ public sealed partial class Visit
     }
     readonly (string Door,string Item,string Key)[] asked=new (string,string,string)[6];
     uint askedNext;
-    internal bool Available=>!Challenge.Sealed && Chamber.Object!="" && (Calm || Brambles) && !Has(Chamber.Object);
+    internal bool Available=>Chamber.Object!="" && (Calm || Brambles) && !Challenge.Sealed && !Has(Chamber.Object);
     /// <summary>Nobody in this hall wants to fight.</summary>
     internal bool Calm=>Hero.Fight.Cleared || Challenge.Yields;
     internal sealed partial class Journey
@@ -88,7 +88,7 @@ public sealed partial class Visit
     internal (string Id,Vector2 At,int Side)? HiddenDoor
     {
         get {
-            if(Chamber==null)return null;
+            if(Chamber is null)return null;
             var here=Current;
             string[] ways={here.North,here.South,here.West,here.East};
             for(int i=0;i<4;i++)if(Hidden(ways[i]))
@@ -112,14 +112,14 @@ public sealed partial class Visit
     internal static Vector2 FloorPoint(Vector2 p)=>Vector2.Clamp(p,new(Arena.Left,Arena.Top),new(Arena.Right,Arena.Bottom));
     internal Trial Challenge {get;private set;}
     /// <summary>Fire reaches farther than a hand.</summary>
-    internal bool AtObject=>Chamber!=null && Vector2.Distance(Feet,Spot)<(Brambles?82:34);
+    internal bool AtObject=>Chamber is not null && Vector2.Distance(Feet,Spot)<(Brambles?82:34);
     // The stone can be read again, and the spring still runs for a hurt traveller.
     bool Reusable=>Hero.Fight.Cleared && Has(Chamber.Object) &&
         (Leaves || Chamber.Object=="Inscription" || Chamber.Object=="Fountain" && Hero.Hearts<Hero.MaxHearts);
     /// <summary>A beaten guardian leaves a way straight back to the road.</summary>
     internal bool Leaves=>Chamber is {Guardian.Length:>0} && Has(Chamber.Object) && Current.Chapter<=3 && !Memory && Hero.Fight.Cleared;
     /// <summary>What lies past the door of the first room.</summary>
-    internal string Beyond=>Chamber==null || Current.South!=Temple.Door?"":SecretHomes.TryGetValue(Temple.Door,out string home)?
+    internal string Beyond=>Chamber is null || Current.South!=Temple.Door?"":SecretHomes.TryGetValue(Temple.Door,out string home)?
         home=="green"?"Willowbrook":country[home].Name:country[Temple.Door].Name;
     void LeaveSite()
     {
@@ -229,7 +229,11 @@ public sealed partial class Visit
         battle.KindOf=Challenge.Kind;
         if(Challenge is IBossFight boss)battle.Poised=_=>!boss.Threatens();
         // A trial can bring its own floor. The furniture stands on it all the same.
-        if(battle.Boundary is {} floor && floor!=Ground)battle.Boundary=p=>floor(Ground(floor(p)));
+        if(battle.Boundary is {} floor && floor!=Ground)battle.Boundary=p=>{
+            // Open floor moves nobody, and then a second look says the same.
+            var once=floor(p);var stands=Ground(once);
+            return once==p && stands==p?once:floor(stands);
+        };
         // An older save may stand where something solid is now.
         var free=Clear(Hero.Feet);
         if(free!=Hero.Feet){
