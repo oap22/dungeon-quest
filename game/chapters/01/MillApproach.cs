@@ -4,8 +4,7 @@ using System;
 // The mill seen from the road: dry banks, the river, and a wheel that Aldren's magic holds still.
 partial class Mill
 {
-    Canvas approach;
-    bool approachFree;
+    static readonly Early<bool,Canvas> approach=new(Approach);
     static readonly string[] dry={"59582f","66643a","757040","857d44","9a8f4e","b1a35c"},
         fresh={"4b6533","5a7439","698440","7f9548","9aa754","b9bb64"};
     static readonly string[] rapids={"28546a","2d5c70","336779","3b7480"};
@@ -21,7 +20,7 @@ partial class Mill
     }
     static int Bank(int y)=>418+(int)((315-y)*.86f+Room.Noise(4,y,29)*20+Room.Noise(9,y,7)*5);
 
-    Canvas Approach(bool free)
+    static Canvas Approach(bool free)
     {
         // The wheel is a very large picture, so another core unpacks it while this one paints.
         var wheel=System.Threading.Tasks.Task.Run(()=>Canvas.Read(Art("mill/wheel")));

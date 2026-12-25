@@ -91,25 +91,26 @@ public partial class Room
     }
     static bool Watery(Color c)=>c.B>c.R+.1f;
 
-    Canvas village;
-    (bool Harvest,bool Lowered,bool Shut) villageState;
+    readonly record struct Town(bool Harvest,bool Lowered,bool Shut);
+    Town TownNow=>new(visit.AldrenFallen,visit.Progress.BridgeDown,visit.DoorsShut);
+    Early<Town,Canvas> village;
     Canvas Willowbrook()
     {
-        var state=(visit.AldrenFallen,visit.Progress.BridgeDown,visit.DoorsShut);
-        if(village!=null && villageState==(state.AldrenFallen,false,state.DoorsShut) && state.BridgeDown){
+        var state=TownNow;
+        village??=new(Village);
+        if(state.Lowered && village.Shows(state with {Lowered=false})){
             // Lay the leaf on the finished picture. A new picture would stall the landing.
-            villageState=state;
-            PaintLeaf(village,0,0,0);
+            PaintLeaf(village.For(state with {Lowered=false}),0,0,0);
+            village.Mend(state);
         }
-        if(village==null || villageState!=state){villageState=state;village=Village();}
-        return village;
+        return village.For(state);
     }
     // Depth, borders and planting for the painted town. Baked once over a copy of the plate.
-    Canvas Village()
+    Canvas Village(Town state)
     {
         var g=Meadow();
-        if(villageState.Harvest)Regrow(g);
-        Crossing(g,villageState.Lowered);
+        if(state.Harvest)Regrow(g);
+        Crossing(g,state.Lowered);
         Fields(g);
         // Eaves hang over the walls, so a house is no longer one flat rectangle.
         void House(int x,int top,int eave,int width,int foot,int reach,string sun="c08a72",string dim="94645c")
@@ -138,7 +139,7 @@ public partial class Room
         // Bread stand, market stalls and handcart.
         Shadow(g,113,298,22,.4f,new Rect2I(0,2,47,20));
         g.Contact(136,299,25,2,.4f);
-        bool sold=villageState.Harvest;
+        bool sold=state.Harvest;
         // The bread stand always looks full. While the village starves, that bread is painted wood.
         g.BlitRect(art["meadow"],new(113,275,46,22),new(113,275));
         string[] empty={"","","",""};
@@ -169,11 +170,11 @@ public partial class Room
         }
         foreach(var tree in Visit.Trees)
             g.Cast(art[Kind(tree)],new(0,0,64,63),new((int)tree.X-32,(int)tree.Y-63),63,.4f,.5f);
-        if(villageState.Harvest){
+        if(state.Harvest){
             // Full heads on straight stalks.
             GreenWheat(-6,902,(x,y,s)=>Stalk(g,x,y+s%4,Math.Min(50+s%11,y+30),s%5-2,s));
             Harvest(g);
-            if(villageState.Shut)ShutShops(g);
+            if(state.Shut)ShutShops(g);
         }else HungryFields(g);
         return g;
     }

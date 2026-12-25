@@ -68,6 +68,8 @@ public partial class Room : SatchelScreen
         if(OS.GetEnvironment("QUEST_WEAPON") is {Length:>0} weapon){OpenTrial(weapon);return;}
         OpenTitle();
     }
+    // What the tools set when nobody plays.
+    static readonly string[] tests={"QUEST_LOOK","QUEST_CHAPTER_TEST","QUEST_RESTART_TEST","QUEST_TITLE_TEST","QUEST_TRIAL_TEST"};
     /// <summary>One part of the story without a save.</summary>
     bool rehearsal;
     partial void Rehearse(int depth);
@@ -78,9 +80,8 @@ public partial class Room : SatchelScreen
         void Read(string key,string file)=>art.Later(()=>Load(key,file),key);
         void Leaves(string id,Rect2I crop)
         {
-            var keys=new string[11];
-            for(int i=0;i<keys.Length;i++)keys[i]=id+i;
-            art.Later(()=>PrepareLeaves(id,crop),keys);
+            var steps=crowns[id]=new(()=>PrepareLeaves(id,crop));
+            art.Later(()=>_=steps.Value);
         }
         foreach(var key in "willowbrook keeper hall counter tables hood seats beer fire wave floor snug meadow panel cameo exit back trim light feast casks west east shade yard".Split())
             Read(key,root+key+".png");
@@ -88,17 +89,25 @@ public partial class Room : SatchelScreen
         art.Later(()=>{
             var im=Picture(root+"mantle.png");
             im.Resize(58*24,65*5,Image.Interpolation.Nearest);
+            Canvas.Read(im);
             art["mantle"]=im;
         },"mantle");
-        foreach(var id in "01 02 03 04 05 06 07 08 09 12 13 14 15 16 tree".Split())Read(id,town+"town/"+id+".png");
+        foreach(var id in "01 02 03 04 05 06 07 08 09 12 13 14 15 16 tree elm bush".Split())Read(id,town+"town/"+id+".png");
         foreach(var d in Visit.Directions){Read("run-"+d,town+"run-"+d+".png");Read("idle-"+d,town+"idle-"+d+".png");}
         Leaves("tree",new(0,0,64,80));
+        Leaves("elm",new(0,0,64,80));
         Leaves("west",new(0,0,200,190));
         Leaves("east",new(260,0,220,190));
         art.Later(PreparePortraits,"10 11 17 facekeeper face03 facehood face02 face04 face09 face14 face08 face05 face06 face07 face11 face12 face13 face15 face16 face17 faceidle-s".Split());
-        art.Start();
+        art.Start(Array.TrueForAll(tests,name=>OS.GetEnvironment(name)==""));
     }
-    void Load(string key,string file)=>art[key]=Picture(file);
+    // Drawing works on plain numbers, so the thread that loads a picture also unpacks it.
+    void Load(string key,string file)
+    {
+        var im=Picture(file);
+        Canvas.Read(im);
+        art[key]=im;
+    }
     static Image Picture(string file)
     {
         var im=Image.LoadFromFile(file);
@@ -336,16 +345,19 @@ public partial class Room : SatchelScreen
         }
         DrawDayCard();
         FarewellShade();
+        Neighbours();
+    }
+    void StockInn(string dawn)
+    {
+        Stock("shops/tavern"+dawn);Stock("shops/tavern-front"+dawn);
     }
     void Interior()
     {
         string dawn=visit.Progress.Blessed?"-dawn":"";
-        foreach(var name in new[]{"tavern","tavern-front"})
-            if(!art.ContainsKey(name+dawn))
-                Load(name+dawn,ProjectSettings.GlobalizePath($"res://chapters/01/art/shops/{name}{dawn}.png"));
-        frame.Show(art["tavern"+dawn],cx+216,cy);
+        StockInn(dawn);
+        frame.Show(art["shops/tavern"+dawn],cx+216,cy);
         // Furniture that hides people is painted again over them.
-        void Over(int x,int y,int width,int height)=>Stamp("tavern-front"+dawn,x,y,new(x+216,y-50,width,height));
+        void Over(int x,int y,int width,int height)=>Stamp("shops/tavern-front"+dawn,x,y,new(x+216,y-50,width,height));
         DrawStairwell();
         for(int i=0;i<2;i++){
             int x=i==0?46:-170;

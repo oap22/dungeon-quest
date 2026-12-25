@@ -6,20 +6,20 @@ public partial class Room
 {
     const int Plate=800;
     // The river runs from north to south. Both banks are straight where the road meets them.
-    static float[] near,far;
-    static void Survey()
+    static readonly float[] near=new float[640],far=Survey();
+    static float[] Survey()
     {
-        near=new float[640];far=new float[640];
+        var far=new float[640];
         for(int y=0;y<640;y++){
             float free=Math.Clamp((Math.Abs(y-345)-50)/70f,0,1);
             float Shore(int seed)=>free*(44*(Noise(seed,y,74)-.5f)+14*(Noise(seed+4,y,23)-.5f))+5*(Noise(seed+8,y,7)-.5f);
             near[y]=Visit.BridgeWest+4+Shore(3);far[y]=Visit.BridgeEast-4+Shore(17);
         }
+        return far;
     }
     // Depth of the river at a point. Negative values are dry land.
     static float RiverDepth(int x,int y)
     {
-        if(near==null)Survey();
         y=Math.Clamp(y,0,639);
         return Math.Min(x-near[y],far[y]-x);
     }
@@ -42,7 +42,6 @@ public partial class Room
         var g=new Canvas(Visit.GreenWidth,640);
         g.BlitRect(plate,new(0,0,Plate,640),Vector2I.Zero);
         var source=new Canvas(plate);
-        if(near==null)Survey();
         Spread(0,640,[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] (y)=>{for(int x=Plate;x<g.Width;x++){
             float depth=RiverDepth(x,y);
             int mirror=2*Plate-1-x,seam=x-Plate-(int)(Noise(x,y,8)*16);
@@ -118,8 +117,8 @@ public partial class Room
     // The walking surface, seen from above. Planks lie across the way over.
     static Canvas Leaf()
     {
-        if(leaf!=null)return leaf;
-        leaf=new Canvas(LeafLong,LeafWide);
+        if(Room.leaf is {} done)return done;
+        var leaf=new Canvas(LeafLong,LeafWide);
         for(int x=0;x<LeafLong;x+=8){
             int tone=Hash(x,71)%3;
             Dab(leaf,x,0,8,LeafWide,"3f2c2b");
@@ -134,7 +133,7 @@ public partial class Room
             for(int x=14;x<LeafLong;x+=30){Dab(leaf,x,y,5,6,"3a3542");Dab(leaf,x,y,5,1,"a19ca4");}
         }
         Dab(leaf,LeafLong-4,0,4,LeafWide,"3a3542");Dab(leaf,LeafLong-4,0,1,LeafWide,"a8a3a5");
-        return leaf;
+        return Room.leaf=leaf;
     }
     const float Lean=.82f;
     // A point of the leaf on the ground picture: along the deck, then across it.

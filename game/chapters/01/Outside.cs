@@ -39,7 +39,7 @@ public partial class Room
             visit.Moving?(int)(visit.Distance/1.5f)%24:(int)(clock*12)%48);
     }
     // Cache opacity steps at load. Only foliage fades, never bark or ground shadows.
-    void PrepareLeaves(string id,Rect2I crop)
+    Canvas.Sheet[] PrepareLeaves(string id,Rect2I crop)
     {
         var plate=Canvas.Read(art[id]);
         int w=crop.Size.X,h=crop.Size.Y;
@@ -48,7 +48,7 @@ public partial class Room
             int u=x+crop.Position.X,v=y+crop.Position.Y;
             if((uint)u<(uint)plate.Width && (uint)v<(uint)plate.Height)source[y*w+x]=plate.Pixels[v*plate.Width+u];
         }
-        var all=crowns[id]=new Canvas.Sheet[11];
+        var all=new Canvas.Sheet[11];
         for(int level=0;level<=10;level++){
             var (trip,thin)=(leafTrip,leafThin[level]);
             var layer=(uint[])source.Clone();
@@ -58,8 +58,8 @@ public partial class Room
                 layer[i]=trip[r]|(uint)trip[g]<<8|(uint)trip[b]<<16|(uint)thin[p>>24]<<24;
             }
             all[level]=new(layer,w,h);
-            art[id+level]=Image.CreateFromData(w,h,false,Image.Format.Rgba8,System.Runtime.InteropServices.MemoryMarshal.AsBytes<uint>(layer).ToArray());
         }
+        return all;
     }
     // What the engine makes of a byte that it reads and writes back, plain and at each step of fading.
     static readonly byte[] leafTrip;
@@ -81,13 +81,8 @@ public partial class Room
         }
         return steps;
     }
-    // The faded crowns by name and step, so a frame builds no names.
-    readonly System.Collections.Generic.Dictionary<string,Canvas.Sheet[]> crowns=new();
-    Canvas.Sheet Crown(string key,int step)
-    {
-        if(!crowns.TryGetValue(key,out var all))crowns[key]=all=new Canvas.Sheet[11];
-        return all[step]??=Canvas.Read(art[key+step]);
-    }
+    // The faded crowns by name and step. StockArt names them all, so the list never changes while other threads read it.
+    readonly System.Collections.Generic.Dictionary<string,Lazy<Canvas.Sheet[]>> crowns=new();
     void Trees(bool foreground,bool bridge)
     {
         var feet=visit.Feet;
@@ -99,7 +94,7 @@ public partial class Room
             float fade=Math.Clamp(edge/20,0,1);
             fade*=Math.Clamp((y-feet.Y)/12,0,1);
 
-            var crown=Crown(key,(int)Math.Round(10*fade));
+            var crown=crowns[key].Value[(int)Math.Round(10*fade)];
             frame.BlendRect(crown,new(0,0,crown.Width,crown.Height),new(left-cx,top-cy));
         }
         if(bridge){
@@ -112,22 +107,16 @@ public partial class Room
     }
     // A second crown shape keeps neighbours from looking like copies.
     static string Kind(System.Numerics.Vector2 tree)=>(int)tree.X%4==1?"elm":"tree";
-    void PlantArt()
-    {
-        if(art.ContainsKey("elm"))return;
-        foreach(var key in new[]{"elm","bush"})
-            Load(key,ProjectSettings.GlobalizePath("res://art/town/"+key+".png"));
-        PrepareLeaves("elm",new(0,0,64,80));
-    }
-    Canvas roadside;
-    (bool Flooded,bool Spilled,bool Hungry,bool Boarded) roadsideState;
+    readonly record struct Lane(bool Flooded,bool Spilled,bool Hungry,bool Boarded);
+    Lane LaneNow=>new(visit.Flooded,visit.Progress.Blessed && visit.Progress.Farewell>=4,visit.Starving,!visit.Progress.Blessed);
+    Early<Lane,Canvas> roadside;
     // The still parts of the bridge scene in one picture.
-    Canvas Roadside()
+    Canvas Roadside(Lane state)
     {
         var g=new Canvas(720,360);
         void Lay(string key)=>g.BlendRect(art[key],new(Vector2I.Zero,art[key].GetSize()),Vector2I.Zero);
         Lay("river");Lay("shallows");Lay("banks");
-        if(roadsideState.Flooded)Flood(g);
+        if(state.Flooded)Flood(g);
         // The piers stand in their own shade instead of a square fade.
         for(int x=96;x<374;x++){
             if(x is >150 and <318)continue;
@@ -153,20 +142,20 @@ public partial class Room
             g.Tint(x,200,Canvas.Bits("14152c"),Canvas.Weight(.3f));g.Tint(x,201,Canvas.Bits("14152c"),Canvas.Weight(.2f));
         }
         Lay("inn");
-        if(roadsideState.Boarded)BoardedWindow(g,587,150);
+        if(state.Boarded)BoardedWindow(g,587,150);
         for(int i=0;i<26;i++){
             int x=390+Hash(i,41)%326,y=i%2==0?204+Hash(i,42)%6:266+Hash(i,43)%8;
             if(x is >500 and <592 && y<220)continue;
             if(i%3==0)Rock(g,x,y,2+i%2,2);
             Tuft(g,x+4,y+1,Hash(i,44));
         }
-        if(roadsideState.Spilled)Puddle(g,474,254,40,8);else Puddle(g,480,253,29,6);Puddle(g,636,243,17,4);
+        if(state.Spilled)Puddle(g,474,254,40,8);else Puddle(g,480,253,29,6);Puddle(g,636,243,17,4);
         foreach(var (from,to) in new[]{(0,81),(389,527),(577,716)}){
             var parts=new System.Collections.Generic.List<Rect2I>{new(0,5,to-from,3),new(0,13,to-from,3)};
             for(int x=from==0?0:2;x<to-from;x+=24)parts.Add(new(x,0,4,22));
             Shadow(g,from,326,22,.36f,parts.ToArray());
         }
-        if(roadsideState.Hungry)Bowl(g,565,207);
+        if(state.Hungry)Bowl(g,565,207);
         Lay("shade");Lay("yard");
         return g;
     }
@@ -187,12 +176,7 @@ public partial class Room
     void Outdoors(bool bridge)
     {
         if(bridge){
-            var state=(visit.Flooded,visit.Progress.Blessed && visit.Progress.Farewell>=4,visit.Starving,!visit.Progress.Blessed);
-            if(roadside==null || roadsideState!=state){
-                roadsideState=state;
-                roadside=Roadside();
-            }
-            frame.BlitRect(roadside,new(cx+View.Left,cy+View.Top,View.Width,View.Height),Canvas.Window.Position);
+            frame.BlitRect((roadside??=new(Roadside)).For(LaneNow),new(cx+View.Left,cy+View.Top,View.Width,View.Height),Canvas.Window.Position);
             Trees(false,bridge);
             // Lamps stand in front of the willows.
             Stamp("yard",100,128,new(100,128,16,58));Stamp("yard",354,128,new(354,128,16,58));
@@ -269,7 +253,6 @@ public partial class Room
             if(played){Overhead(bridge);return;}
             if(visit.Feet.Y>=254-lift)Hero();
         }else{
-            PlantArt();
             frame.BlitRect(Willowbrook(),new(cx+View.Left,cy+View.Top,View.Width,View.Height),Canvas.Window.Position);
             LeaningWheat();
             Trees(false,bridge);
