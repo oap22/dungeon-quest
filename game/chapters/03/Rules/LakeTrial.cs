@@ -161,7 +161,10 @@ internal sealed class LakeTrial(Visit visit):Trial(visit),IBossFight
     {
         // The lake ends at the far shore.
         Battle.Boundary=p=>new(p.X,Math.Max(p.Y,LakeIce.Shore+4));
-        Battle.Solid=p=>Array.Exists(LakeIce.Stones,s=>new Vector2((p.X-s.X)/12,(p.Y-s.Y)/6).LengthSquared()<1);
+        Battle.Solid=p=>{
+            foreach(var s in LakeIce.Stones)if(new Vector2((p.X-s.X)/12,(p.Y-s.Y)/6).LengthSquared()<1)return true;
+            return false;
+        };
         if(cleared){Now=Turn.Quiet;Part=3;Snow=0;return;}
         Mind=new(World,Plan,Look);
         blows.Landed=blow=>{

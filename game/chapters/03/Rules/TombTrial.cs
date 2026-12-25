@@ -456,7 +456,9 @@ internal sealed class TombTrial(Visit visit):Trial(visit),IBossFight
             if(gap.Length()>DeadFar && !Battle.Unseen && one.Rest<.8f){
                 var step=body.Enemy+Unit(gap)*DeadSpeed*(body.SlowTime>0?.5f:1)*dt;
                 // The two do not walk into each other or through him.
-                if(!Array.Exists(Court,d=>d!=one && d.Walks && Vector2.Distance(d.Body.Enemy,step)<30 && Vector2.Distance(d.Body.Enemy,step)<Vector2.Distance(d.Body.Enemy,body.Enemy)))
+                bool met=false;
+                foreach(var d in Court)met|=d!=one && d.Walks && Vector2.Distance(d.Body.Enemy,step)<30 && Vector2.Distance(d.Body.Enemy,step)<Vector2.Distance(d.Body.Enemy,body.Enemy);
+                if(!met)
                     body.Enemy=Battle.Constrain(step);
             }
         }
