@@ -218,6 +218,8 @@ public partial class Room
         if(glass)for(int i=0;i<16;i++){float t=i*MathF.Tau/16;Box(x+(int)MathF.Round(9*MathF.Cos(t)),y+(int)MathF.Round(7*MathF.Sin(t)),1,1,"ffc36a");}
         frame.Glow(x,y,15,12,Canvas.Ink("c9b4ff"),.2f+.2f*beat);
     }
+    /// <summary>A light that follows the beat. Between two beats it is too weak to change a pixel.</summary>
+    void Swell(int x,int y,int rx,int ry,Color color,float amount){if(amount*256>=1)frame.Glow(x,y,rx,ry,color,amount);}
     void BodyMotion()
     {
         int depth=Visit.Depth(visit.Progress.Area);
@@ -225,7 +227,7 @@ public partial class Room
         HearBeat(visit.Progress.Area);
         float beat=Beat();
         // Every lamp swells with the beat.
-        foreach(int x in new[]{Arena.Left+12,86,394,Arena.Right-12})frame.Glow(x,18,34,30,Canvas.Ink("ffb060"),.3f*beat);
+        foreach(int x in new[]{Arena.Left+12,86,394,Arena.Right-12})Swell(x,18,34,30,Canvas.Ink("ffb060"),.3f*beat);
         if(depth>=2){
             if(starDepth!=depth){starDepth=depth;wallStars=RiverPaint.WallStars(depth);}
             // After the win every star is lit, and now and then they all blink at once.
@@ -239,8 +241,8 @@ public partial class Room
                 Box(x,y,1,1,glint+beat>.8f?"ffffff":"a99ec8");
                 if(size==2 && glint+beat>1.1f){Box(x-1,y,3,1,"d8d0f0");Box(x,y-1,1,3,"d8d0f0");}
             }
-            foreach(int x in new[]{43,125,355,437})frame.Glow(x,20,44,30,Canvas.Ink(depth==3?"8d6cff":"ff4a4a"),(depth==3?.26f:.34f)*beat);
-            foreach(int y in new[]{40,240}){frame.Glow(-28,y,30,60,Canvas.Ink(depth==3?"8d6cff":"ff4a4a"),.3f*Beat(.08f));frame.Glow(508,y,30,60,Canvas.Ink(depth==3?"8d6cff":"ff4a4a"),.3f*Beat(.08f));}
+            foreach(int x in new[]{43,125,355,437})Swell(x,20,44,30,Canvas.Ink(depth==3?"8d6cff":"ff4a4a"),(depth==3?.26f:.34f)*beat);
+            foreach(int y in new[]{40,240}){Swell(-28,y,30,60,Canvas.Ink(depth==3?"8d6cff":"ff4a4a"),.3f*Beat(.08f));Swell(508,y,30,60,Canvas.Ink(depth==3?"8d6cff":"ff4a4a"),.3f*Beat(.08f));}
         }
         if(visit.Progress.Area=="mines/5")SkyBelow(beat);
         if(visit.Hidden("mines/7") && visit.Progress.Area=="mines/5")BrokenArch();
@@ -260,10 +262,19 @@ public partial class Room
         }
         if(won)return;
         // The dark back of it, a little darker than the sky.
+        uint dark=Canvas.Bits("020106");
+        const int weight=(int)(.6f*256);
+        var pixels=frame.Pixels;
         for(int x=Arena.Left;x<=Arena.Right;x+=2){
             if(x is >204 and <276)continue;
             int y=(int)(145+70*MathF.Sin(x*.011f+clock*.21f)),half=13+(int)(4*MathF.Sin(x*.05f+clock*.6f));
-            for(int j=-half;j<=half;j+=2)if(y+j>Arena.Top+3 && y+j<Arena.Bottom){frame.Tint(x,y+j,Canvas.Ink("020106"),.6f);frame.Tint(x+1,y+j,Canvas.Ink("020106"),.6f);frame.Tint(x,y+j+1,Canvas.Ink("020106"),.6f);frame.Tint(x+1,y+j+1,Canvas.Ink("020106"),.6f);}
+            // Each step darkens two rows of this pair of columns.
+            for(int j=-half;j<=half;j+=2)if(y+j>Arena.Top+3 && y+j<Arena.Bottom){
+                int at=(y+j+frame.OffsetY)*frame.Width+x+frame.OffsetX;
+                pixels[at]=Canvas.Mix(pixels[at],dark,weight);pixels[at+1]=Canvas.Mix(pixels[at+1],dark,weight);
+                at+=frame.Width;
+                pixels[at]=Canvas.Mix(pixels[at],dark,weight);pixels[at+1]=Canvas.Mix(pixels[at+1],dark,weight);
+            }
         }
     }
     /// <summary>The gap in the east wall, with the stump of a bridge.</summary>
