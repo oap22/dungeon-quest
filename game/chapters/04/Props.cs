@@ -126,17 +126,27 @@ internal partial class Stonework
         var cell=new Rect2I(0,0,64,80);
         c.Cast(art,cell,new(x-32,y-76),76,.36f);c.Contact(x+2,y-1,12,4);
         c.BlendRect(art,cell,new(x-32,y-76));
+        Stirs(Stir.Leaves,x,y);
     }
+    /// <summary>A flame of dark leaves: pointed, widest low down, and round at the foot.</summary>
     void Cypress(int x,int y,int h=52)
     {
-        c.CastBlock(x-8,y,16,6,h/2,.34f);
-        Rect(x-2,y-6,4,6,Tone(Wood,-30));
-        for(int j=0;j<h;j++){
-            int r=(int)(9*Math.Sin(Math.PI*Math.Pow((j+3)/(double)(h+4),.62)))+1;
-            Rect(x-r-1,y-h-3+j,2*r+3,1,Tone(Leaf,-50));
-            Rect(x-r,y-h-3+j,2*r+1,1,Tone(Leaf,-26));Rect(x-r,y-h-3+j,r,1,Tone(Leaf,-4));
-            for(int k=0;k<2;k++){int i=R(2*r+1)-r;Rect(x+i,y-h-3+j,1,3,Tone(Leaf,i<-r/3?(dawn?50:34):i<r/3?8:-14));}
+        c.CastBlock(x-7,y,14,5,h/2,.34f);c.Contact(x+2,y,11,4,.42f);
+        Rect(x-3,y-7,6,8,Tone(Wood,-60));Rect(x-2,y-7,2,7,Tone(Wood,10));Rect(x,y-7,2,7,Tone(Wood,-26));
+        int full=h-4;
+        int Half(int j)=>(int)Math.Round(j<full*.7?1+9*Math.Pow(j/(full*.7),.85):10*Math.Sqrt(Math.Max(0,1-Math.Pow((j-full*.7)/(full*.34),2))));
+        int top=y-h-1;
+        for(int j=0;j<full;j++){int w=Half(j)+(j%5==2?1:0);Rect(x-w-1,top+j,2*w+3,1,Tone(Leaf,-52));}
+        for(int j=1;j<full-1;j++){int w=Half(j);Rect(x-w,top+j,2*w+1,1,Tone(Leaf,-22));if(w>2)Rect(x+w/3+1,top+j,w-w/3,1,Tone(Leaf,-38));}
+        // Upright tongues of leaves, lit from the upper left
+        for(int j=full-6;j>2;j-=3)for(int k=0;k<3;k++){
+            int w=Half(j);if(w<2)break;
+            int i=(int)((k-1)*w*.62)+R(3)-1,n=4+R(5),third=i<-w/4?0:i<w/3?1:2;
+            if(Math.Abs(i)>=w)continue;
+            int body=third==0?(dawn?36:22):third==1?-2:-24;
+            Rect(x+i,top+j-n,2,n,Tone(Leaf,body));Rect(x+i,top+j-n-1,1,2,Tone(Leaf,body+(third==0?22:12)));Rect(x+i+2,top+j-n+2,1,n-1,Tone(Leaf,body-22));
         }
+        Rect(x,top-2,1,4,Tone(Leaf,dawn?30:14));
     }
     void Fountain(int x,int y,int rx,int ry)
     {
@@ -160,10 +170,29 @@ internal partial class Stonework
             Disc(x,y-9,15,5,Ink);Disc(x,y-10,14,4,Tone(Stone,30));Disc(x,y-10,11,3,0x347389);Rect(x-5,y-11,8,1,0xa8d9d6);
             Rect(x-1,y-20,2,10,0x9fd6da);Rect(x-1,y-20,1,8,0xe9fbf6);
         }else Statue(x,y+4,true);
-        foreach(int d in new[]{-1,1})for(int i=0;i<26;i++){
-            int u=x+d*(18+i*(rx-30)/26),v=y-22+(i*i)/20-i/3;
-            Rect(u,v,1,3,0x9fd6da);if(i%4==0)Rect(u,v,1,2,0xe9fbf6);
+        Stirs(Stir.Fountain,x,y,rx,ry);
+        // Only the still part of each jet is painted here. The falling drops are drawn live on top of it.
+        bool large=ry>30;
+        foreach(int d in new[]{-1,1}){
+            if(large){Disc(x+d*17,y-11,3,3,Ink);Disc(x+d*17,y-11,2,2,Brass);}
+            for(int i=0;i<=90;i++){
+                float t=i/90f;
+                var (u,v)=Jet(rx,ry,d,t);
+                if(!large){Rect(x+u,y+v,1,2,0x3f8296);continue;}
+                if(t>.38f){if(JetGaps[i*JetGaps.Length/91]>1)Rect(x+u,y+v,1,2,0x3f8296);continue;}
+                Rect(x+u,y+v,2,2,0x5fa6b0);Rect(x+u,y+v,2,1,0xc4eeea);Rect(x+u,y+v+2,1,1,0x3f8296);
+            }
         }
+    }
+    /// <summary>Uneven gaps between the drops of one jet.</summary>
+    internal static readonly int[] JetGaps={0,2,0,3,1,2,0,0,2,1,3,0,2};
+    /// <summary>A point of a fountain's jet, seen from its middle. It rises a little and then falls on the water.</summary>
+    internal static (int X,int Y) Jet(int rx,int ry,int side,float t)
+    {
+        bool large=ry>30;
+        int from=large?19:0,to=18+25*(rx-30)/26,start=large?-12:-20;
+        float rise=large?7:4,drop=(large?10:7)-start,b=(MathF.Sqrt(rise*(rise+drop))+rise)*2;
+        return (side*(from+(int)((to-from)*t)),start+(int)MathF.Round(-b*t+(b+drop)*t*t));
     }
     void Bench(int x,int y,int w)
     {
@@ -283,7 +312,8 @@ internal partial class Stonework
     void Candle(int x,int y)
     {
         Rect(x-3,y-1,7,2,Brass);Rect(x-1,y-8,3,7,0xe8d9b4);Rect(x,y-11,1,3,0xffd873);Rect(x,y-12,1,1,0xfff6c8);
-        Glow(x,y-8,34,24,0xffa850,.9);
+        if(!dark)Stirs(Stir.Candle,x,y-8);
+        Glow(x,y-8,34,24,0xffa850,.8);
     }
     void Rack(int x,int y,int w)
     {
