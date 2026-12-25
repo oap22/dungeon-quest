@@ -36,7 +36,7 @@ public partial class Room
         }
         return lines;
     }
-    void Box(int x,int y,int w,int h,string hex)=>frame.FillRect(new(x,y,w,h),Canvas.Ink(hex));
+    void Box(int x,int y,int w,int h,string hex)=>frame.FillRect(x,y,w,h,Canvas.Bits(hex));
     void Panel(int top,int height,int inset=0)
     {
         // Crop the middle, keeping both ornate ends at native pixel scale.
@@ -69,7 +69,7 @@ public partial class Room
     Image Emblem(string name)
     {
         var c=new Canvas(24,24);
-        void Fill(int x,int y,int w,int h,string hex)=>c.FillRect(new(x,y,w,h),Canvas.Ink(hex));
+        void Fill(int x,int y,int w,int h,string hex)=>c.FillRect(x,y,w,h,Canvas.Bits(hex));
         switch(name){
             case "Letter":
                 Fill(4,6,16,12,"4a2d32");Fill(5,7,14,10,"dcb676");Fill(5,7,14,1,"f7dfae");Fill(5,16,14,1,"b88850");

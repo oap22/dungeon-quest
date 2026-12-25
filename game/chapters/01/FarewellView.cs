@@ -128,7 +128,7 @@ public partial class Room
             second=Sheet(new(112,Head(20),256,170));
             int o=Head(20)-10;
             void Line(int x,int y,int u,int v,int size,string hex)=>Limb(second,x,y,u,v,size,hex);
-            void Dot(int x,int y,int w,int h,string hex)=>second.FillRect(new(x,y,w,h),Canvas.Ink(hex));
+            void Dot(int x,int y,int w,int h,string hex)=>second.FillRect(x,y,w,h,Canvas.Bits(hex));
             void Head2(int x,int y,int r,string hex){for(int k=-r;k<=r;k++){int w=(int)Math.Sqrt(r*r+2-k*k);Dot(x-w,y+k,2*w+1,1,hex);}Dot(x-3,y-1,2,2,"4a2d32");Dot(x+2,y-1,2,2,"4a2d32");}
             // Sun, grass and the lane.
             for(int j=0;j<10;j++){float a=j*.63f;Line(340,50+o,340+(int)(17*Math.Cos(a)),50+o+(int)(17*Math.Sin(a)),1,"e0a03a");}

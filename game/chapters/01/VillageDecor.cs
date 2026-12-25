@@ -1,20 +1,6 @@
 using Godot;
 using System;
 
-// Sky colour for a whole scene. Multiplying keeps the contrast that a flat wash removes.
-public sealed partial class Canvas
-{
-    public void Grade(float red,float green,float blue)
-    {
-        uint r=(uint)(red*256),g=(uint)(green*256),b=(uint)(blue*256);
-        for(int i=0;i<pixels.Length;i++){
-            uint p=pixels[i];
-            uint R=Math.Min(255,(p&255)*r>>8),G=Math.Min(255,(p>>8&255)*g>>8),B=Math.Min(255,(p>>16&255)*b>>8);
-            pixels[i]=R|G<<8|B<<16|p&0xff000000;
-        }
-    }
-}
-
 public partial class Room
 {
     internal static int Hash(int x,int y)
@@ -32,7 +18,7 @@ public partial class Room
         float N(int i,int j)=>(Hash(a+i,b+j)&1023)/1023f;
         return (N(0,0)*(1-u)+N(1,0)*u)*(1-v)+(N(0,1)*(1-u)+N(1,1)*u)*v;
     }
-    internal static void Dab(Canvas g,int x,int y,int w,int h,string hex)=>g.FillRect(new(x,y,w,h),Canvas.Ink(hex));
+    internal static void Dab(Canvas g,int x,int y,int w,int h,string hex)=>g.FillRect(x,y,w,h,Canvas.Bits(hex));
     internal static void Disc(Canvas g,int x,int y,int rx,int ry,string hex)
     {
         for(int j=-ry;j<=ry;j++){

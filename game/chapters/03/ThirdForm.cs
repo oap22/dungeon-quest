@@ -28,7 +28,7 @@ internal class ThirdForm
         return shine>.9f?4:shine>.55f?3:shine>.06f?2:1;
     }
     internal void Clear()=>sheet.Fill(Colors.Transparent);
-    internal void Box(int x,int y,int w,int h,string color)=>sheet.FillRect(new(x,y,w,h),Canvas.Ink(color));
+    internal void Box(int x,int y,int w,int h,string color)=>sheet.FillRect(x,y,w,h,Canvas.Bits(color));
     internal void Oval(int x,int y,int w,int h,string color)
     {
         for(int i=-h;i<=h;i++){

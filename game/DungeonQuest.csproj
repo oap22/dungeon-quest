@@ -1,5 +1,5 @@
 <Project Sdk="Godot.NET.Sdk/4.5.1">
-  <PropertyGroup><TargetFramework>net8.0</TargetFramework><EnableDynamicLoading>true</EnableDynamicLoading></PropertyGroup>
+  <PropertyGroup><TargetFramework>net8.0</TargetFramework><EnableDynamicLoading>true</EnableDynamicLoading><Optimize>true</Optimize></PropertyGroup>
   <!-- The nets that foes think with. -->
   <ItemGroup><EmbeddedResource Include="models/**/*.json" LogicalName="models/%(RecursiveDir)%(Filename).json" /></ItemGroup>
 </Project>

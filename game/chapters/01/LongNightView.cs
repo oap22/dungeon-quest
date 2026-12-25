@@ -247,7 +247,7 @@ public partial class Room
         if(pinned!=null){frame.Blend(pinned);return;}
         pinned=Sheet(new(112,Head(20),256,170));
         void Stroke(int x,int y,int u,int v,int size,string hex)=>Limb(pinned,x,y,u,v,size,hex);
-        void Box(int x,int y,int w,int h,string hex)=>pinned.FillRect(new(x,y,w,h),Canvas.Ink(hex));
+        void Box(int x,int y,int w,int h,string hex)=>pinned.FillRect(x,y,w,h,Canvas.Bits(hex));
         int o=Head(20)-10;
         for(int j=0;j<7;j++)Stroke(132,146+o+j*2,348,143+o+j*2,1,j%2==0?"5f9fae":"4f82a0");
         Stroke(150,131+o,149,73+o,2,"9c5330");Stroke(149,73+o,179,44+o,2,"8f4328");

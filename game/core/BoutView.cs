@@ -142,7 +142,7 @@ public partial class Room
 internal sealed class Brush(Canvas sheet)
 {
     internal readonly Canvas Sheet=sheet;
-    internal void Box(int x,int y,int w,int h,string hex)=>Sheet.FillRect(new(x,y,w,h),Canvas.Ink(hex));
+    internal void Box(int x,int y,int w,int h,string hex)=>Sheet.FillRect(x,y,w,h,Canvas.Bits(hex));
     internal void Oval(float x,float y,float w,float h,string hex)
     {
         for(int j=(int)-h;j<=h;j++){

@@ -48,6 +48,10 @@ public partial class Room : SatchelScreen
             try{Look(look);}catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
             return;
         }
+        if(OS.GetEnvironment("QUEST_BENCH") is {Length:>0} bench){
+            try{Bench(bench);}catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
+            return;
+        }
         if(OS.GetEnvironment("QUEST_TRIAL_TEST") is {Length:>0} tried){
             try{foreach(string one in tried.Split(' '))CheckTrial(one);GetTree().Quit();}catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
             return;
