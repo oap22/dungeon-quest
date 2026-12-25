@@ -9,7 +9,7 @@ All fights run in C# (checks/FightJobs.cs), and so does every measurement. Only 
 checks that it gives the same answers as Graph.cs. The runs have the same form as those of tools/train_designs.sh:
 WORKDIR/runs/DESIGN/seedN/roundM.json, so QUEST_PUBLISH reads them too. A run with another setting has it in its name (DESIGN@rate60).
 """
-import argparse, base64, csv, json, math, os, struct, subprocess, sys, time
+import argparse, base64, csv, gc, json, math, os, struct, subprocess, sys, time
 import numpy as np
 import torch
 
@@ -52,15 +52,22 @@ def remember(w, ends):
     return torch.stack(all_h, 2)
 
 
-recorded = {}
+recorded, FULL = {}, [16]
 def replay(w, ends):
-    """The same as remember, but the GPU repeats a recording of all its small steps. Without it Python starts each one, which takes 15 times as long."""
-    T = -(-ends.shape[2] // 64) * 64
-    ends = torch.nn.functional.pad(ends, (0, 0, 0, T - ends.shape[2]))
+    """The same as remember, but the GPU repeats a recording of all its small steps. Without it Python starts each one, which takes 15 times as long.
+    Every recording takes hundreds of GB of the address space, though not of the memory, and the driver has room for a few dozen. So there are few sizes, and
+    another design throws away the recordings of the last one."""
+    books, T = ends.shape[1], -(-ends.shape[2] // 128) * 128
+    ends = torch.nn.functional.pad(ends, (0, 0, 0, T - ends.shape[2], 0, max(FULL[0], books) - books))
     key = (*w.shape, *ends.shape)
     if key not in recorded:
+        if any(k[:4] != key[:4] for k in recorded): forget()
         recorded[key] = torch.cuda.make_graphed_callables(remember, (torch.zeros_like(w).requires_grad_(), torch.zeros_like(ends)))
-    return recorded[key](w, ends)
+    return recorded[key](w, ends)[:, :books]
+
+
+def forget():
+    recorded.clear(); gc.collect(); torch.cuda.synchronize(); torch.cuda.empty_cache()
 
 
 def recurrent(t, d, s, at):
@@ -360,6 +367,7 @@ def main():
     global COUNCIL_OWN
     COUNCIL_OWN = args.council_own
     args.work, args.checks = os.path.abspath(args.work), os.path.abspath(args.checks)
+    FULL[0] = args.batch
     os.makedirs(args.work + "/pools", exist_ok=True)
     same_settings(args)
     clock = {"learning": 0., "fights": 0., "reading": 0.}
