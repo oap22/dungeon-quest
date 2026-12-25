@@ -43,8 +43,47 @@ public partial class Room
         OpenTitle();
         _Input(new InputEventKey{Pressed=true,Keycode=Key.Enter});
         Expect(visit.Feet.X>x && !visit.Locked && visit.Map==Visit.Place.Road,"continue without replaying arrival");
-        GD.Print("PASS title, blackout, arrival, slot selection, unreadable save, continue");
+        AdvanceTitle(1.2f);
+        CheckPaused(Expect);
+        GD.Print("PASS title, blackout, arrival, slot selection, unreadable save, continue, still pictures behind the menu");
         GetTree().Quit();
+    }
+
+    /// <summary>A paused frame that draws less must show the same as one that draws everything.</summary>
+    void CheckPaused(Action<bool,string> expect)
+    {
+        var shown=new Canvas();
+        // The last frames in a row draw nothing new, so a change that they missed would stay on the screen.
+        void Same(string name)
+        {
+            for(int i=0;i<4;i++)_Process(1f/60);
+            shown.Blit(frame);
+            // This one draws everything. It leaves the counts alone, so the next frame still trusts what it kept.
+            Render();
+            expect(frame.Pixels.AsSpan().SequenceEqual(shown.Pixels),name);
+        }
+        void Tap(Key key){_Input(new InputEventKey{Pressed=true,Keycode=key});}
+        string[] gear={"axe","sword","shield","tunic","cloak"};
+        foreach(string item in gear)Items.Add(item);
+        // A traveller without a trade carries no arms.
+        visit.Progress.Traded=true;
+        Tap(Key.I);
+        for(int i=0;i<30;i++)Same("the menu comes down");
+        uint[] before=behind.Pixels.AsSpan().ToArray();
+        foreach(string item in gear){
+            // Choose the item, then put it on.
+            cursor=Array.IndexOf(GearPlaces,item);
+            Tap(Key.Enter);Same("put on "+item);
+            expect(Inventory.Worn(Items.Find(item)),item+" is on");
+            expect(!behind.Pixels.AsSpan().SequenceEqual(before),"the world shows "+item);
+            before=behind.Pixels.AsSpan().ToArray();
+        }
+        _Input(new InputEventMouseMotion{Position=(Vector2)Cell(0).GetCenter()-Canvas.Window.Position});
+        Same("pointer");
+        foreach(var tab in Tabs){Same("page "+page);Tap(Key.F);}
+        Tap(Key.Escape);
+        for(int i=0;i<30 && paused;i++)_Process(1f/60);
+        expect(!paused,"the menu goes up");
     }
 
     void CheckRestart(string directory)

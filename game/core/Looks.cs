@@ -96,7 +96,7 @@ public partial class Room
                 clock+=1f/60;
             }
             if(posed!=Gift.None && visit.Hero.Fight is {} fight){fight.Step(visit.Hero,visit.Gear,0);visit.Hero.Gifts.Pose(posed,fight);}
-            Picture(Render);
+            Picture(()=>Render());
 
             void Picture(Action paint){
                 var watch=System.Diagnostics.Stopwatch.StartNew();
