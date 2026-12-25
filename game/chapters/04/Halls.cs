@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Runtime.CompilerServices;
 
 public partial class Room
 {
@@ -103,6 +104,7 @@ internal partial class Stonework
         Doors(d,face);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Masonry(int face)
     {
         c.Fill(Hue(Tone(face,-74)));
@@ -117,6 +119,7 @@ internal partial class Stonework
         Rect(L,4,Rt-L,7,Tone(face,-24));Rect(L,4,Rt-L,1,Tone(face,26));Rect(L,10,Rt-L,1,Ink);
     }
     // Loose stone over open night. The floor breaks off beyond the last step.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Abyss()
     {
         int Lit(int color)=>dawn?(int)(Hue(color).Lerp(Hue(0xe0b49c),.45f).ToRgba32()>>8):color;
@@ -353,6 +356,7 @@ internal partial class Stonework
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Backwall(Visit.Hall h,Visit visit,int face,int pane,bool keep,bool crypt,bool arms)
     {
         bool shafts=true;

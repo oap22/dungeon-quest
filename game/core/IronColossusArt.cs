@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using V=System.Numerics.Vector2;
+using System.Runtime.CompilerServices;
 
 // The Iron Colossus: a machine that nobody ordered, built around a small sun that looks back.
 static partial class Bestiary
@@ -359,6 +360,7 @@ public partial class Room
     }
 
     // The deepest room of the works. The furnaces burn, and there is nobody who feeds them.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void SunForge(Brush b)
     {
         const int L=Arena.Left,R=Arena.Right,Foot=76;

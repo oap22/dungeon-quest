@@ -118,6 +118,7 @@ static partial class Bestiary
 public partial class Room
 {
     /// <summary>The broken end of the causeway. The wall is down, and beyond it is the lake.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void LastPost(Brush b)
     {
         const int L=Arena.Left,T=Arena.Top,R=Arena.Right;

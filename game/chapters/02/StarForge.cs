@@ -86,10 +86,12 @@ internal sealed partial class RiverPaint
     void Night(bool still)
     {
         var clouds=new[]{0x05050f,0x080818,0x0d0c24,0x141033,0x1e1744,0x2b2158};
+        const int wide=View.Width;
+        Weave Cloud(int x,int y,float size)=>new(this,wide,View.Left+x,1,size,View.Top+y,View.Bottom+y);
+        Weave w70=Cloud(300,300,70),w31=Cloud(90,500,31),w13=Cloud(0,40,13),w46=Cloud(700,100,46),w17=Cloud(20,900,17);
         Parallel.For(View.Top,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
-            const int wide=View.Width;
             Span<float> n70=stackalloc float[wide],n31=stackalloc float[wide],n13=stackalloc float[wide],n46=stackalloc float[wide],n17=stackalloc float[wide];
-            NoiseRow(n70,View.Left+300,1,y+300,70);NoiseRow(n31,View.Left+90,1,y+500,31);NoiseRow(n13,View.Left,1,y+40,13);NoiseRow(n46,View.Left+700,1,y+100,46);NoiseRow(n17,View.Left+20,1,y+900,17);
+            w70.Row(n70,y+300);w31.Row(n31,y+500);w13.Row(n13,y+40);w46.Row(n46,y+100);w17.Row(n17,y+900);
             for(int x=View.Left;x<View.Right;x++){
             int k=x-View.Left;
             float a=n70[k]*.55f+n31[k]*.3f+n13[k]*.15f;

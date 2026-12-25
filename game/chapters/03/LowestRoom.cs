@@ -37,6 +37,7 @@ internal sealed partial class RiverPaint
         pixels[y*width+x]=c;
         if(raised)solid[y*width+x]=true;
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal void LowestRoom()
     {
         const int slab=0x2f4a50;

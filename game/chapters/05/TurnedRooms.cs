@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using System.Runtime.CompilerServices;
 
 // Auren's room, painted three times. Each time another side of it is the floor.
 internal sealed partial class RiverPaint
@@ -30,7 +31,7 @@ internal sealed partial class RiverPaint
             Disc(240,172,9,6,0x120a16);Disc(240,171,7,4,0xb08a44);Disc(240,170,4,2,0xf0d080);
             Table(94,118);Table(392,214);
         }
-        foreach(int d in new[]{-1,1})Parallel.For(foot-4,View.Bottom,y=>{for(int k=0;k<66;k++){
+        foreach(int d in new[]{-1,1})Parallel.For(foot-4,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int k=0;k<66;k++){
             int x=d<0?L-2-k:R+1+k;
             bool stripe=((k+4)/9&1)==0;
             int c=turn==1?((y+k/7)%16<2?-22:0)+((k/14*37+y/60*11)%9-4):(stripe?0:-12);
@@ -57,7 +58,7 @@ internal sealed partial class RiverPaint
     void Boards(int from,int to)
     {
         // Dark boards, worn in a ring where one person has walked for years.
-        Parallel.For(from,to,y=>{for(int x=View.Left;x<View.Right;x++){
+        Parallel.For(from,to,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=View.Left;x<View.Right;x++){
             int row=(y-from)/15,j=(y-from)%15,shift=row*47%90,k=(x-View.Left+shift)%90,id=(x-View.Left+shift)/90*31+row*17;
             float grain=Noise(x,y*7+id*50,17)*.7f+Noise(x*2,y*9+id*20,7)*.3f,ring=MathF.Abs(MathF.Sqrt((x-240)*(x-240)/2.6f+(y-176)*(y-176))-66);
             int c=id%11-5+(int)(grain*13);
@@ -70,7 +71,7 @@ internal sealed partial class RiverPaint
     void Paper(int from,int to,bool down)
     {
         // Striped paper with a small gold eye in every second stripe. It has come loose in places.
-        Parallel.For(from,to,y=>{for(int x=View.Left;x<View.Right;x++){
+        Parallel.For(from,to,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=View.Left;x<View.Right;x++){
             int k=(x-View.Left)%36,s=(x-View.Left)/18,row=(y-from+(s%4==0?0:17))%34;
             bool wide=(s&1)==0;
             int c=wide?0x522858:0x3e1c46,t=k is 0 or 18?-20:k is 1 or 19?10:0;
@@ -106,7 +107,7 @@ internal sealed partial class RiverPaint
     }
     void Plaster(int foot)
     {
-        Parallel.For(foot,View.Bottom,y=>{for(int x=View.Left;x<View.Right;x++){
+        Parallel.For(foot,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=View.Left;x<View.Right;x++){
             int i=((x-240)%60+120)%60,j=((y-172)%40+80)%40;
             float n=Noise(x,y,21)*.6f+Noise(x+30,y,7)*.4f;
             int c=n>.35f?6:n<-.38f?-9:0,b=0x8e8088;
@@ -117,7 +118,7 @@ internal sealed partial class RiverPaint
             Rect(x,y,1,1,Shade(b,c-12));
         }});
         // A brown stain spreads from one corner. Rain once came in from above, or below.
-        Parallel.For(foot,View.Bottom,y=>{for(int x=300;x<View.Right;x++){float d=MathF.Sqrt((x-470)*(x-470)/2.4f+(y-250)*(y-250))+Noise(x,y,17)*17;if(d<74)Dim(x,y,d>70?.4:.13);}});
+        Parallel.For(foot,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=300;x<View.Right;x++){float d=MathF.Sqrt((x-470)*(x-470)/2.4f+(y-250)*(y-250))+Noise(x,y,17)*17;if(d<74)Dim(x,y,d>70?.4:.13);}});
     }
     void FlatDoor(int x,int y)
     {

@@ -7,6 +7,7 @@ internal sealed partial class ThirdLandscape
 {
     /// <summary>Every pixel of open ice, or null on dry land.</summary>
     internal bool[] Ice;
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Road()
     {
         var path=new bool[W*H];

@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using V=System.Numerics.Vector2;
+using System.Runtime.CompilerServices;
 
 // Rosethorn, the Briar Queen: a porcelain mask that needs a flower to be somebody.
 static partial class Bestiary
@@ -288,6 +289,7 @@ public partial class Room
     }
 
     // A garden that somebody planted on old graves.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void BriarCourt(Brush b)
     {
         const int T=Arena.Top;

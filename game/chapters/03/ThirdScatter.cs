@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Runtime.CompilerServices;
 
 internal sealed partial class ThirdLandscape
 {
@@ -197,6 +198,7 @@ internal sealed partial class ThirdLandscape
         L(-14,-10,15,-3,Ink,3);L(-14,-11,15,-4,"c98f62");
         B(-22,1,46,1,"8fcabf");B(-12,3,27,1,"4a9694");
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Boulder(int w,int h)
     {
         // Three slanted facets under a worn cap.
@@ -228,6 +230,7 @@ internal sealed partial class ThirdLandscape
             L(n/3,0,u,v,c[0],2);L(n/3,0,u,v,c[n<-2?3:n<3?2:1]);
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Fir(bool green)
     {
         B(-4,-27,8,28,Ink);B(-3,-22,3,21,Oak);B(-3,-22,1,20,"8a5a49");B(-6,-1,12,2,Ink);

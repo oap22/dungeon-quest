@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using System.Runtime.CompilerServices;
 
 internal partial class Stonework
 {
@@ -115,6 +116,7 @@ internal partial class Stonework
             Rect(i-6+Math.Abs(k),(y+bottom)/2+k,13-2*Math.Abs(k),1,Math.Abs(k)>4?Brass:Tone(hue,Math.Abs(k)<3?-26:20));
         for(int j=y;j<bottom;j+=2){Rect(x-4,j,4,1,Tone(Brass,-20));Rect(right,j,4,1,Tone(Brass,-34));}
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Carpet(int x,int y,int right,int bottom,int hue)
     {
         Rect(x-1,y,right-x+4,bottom-y,Tone(hue,-60));

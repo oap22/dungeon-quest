@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using V=System.Numerics.Vector2;
+using System.Runtime.CompilerServices;
 
 // Sir Veyron, the Unbroken. He taught a king, and he still sweeps the floor of the hall himself.
 static partial class Bestiary
@@ -293,6 +294,7 @@ public partial class Room
     }
 
     // An old practice hall. The boards are worn pale where people have stood for a hundred years.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void MasteryHall(Brush b)
     {
         const int T=Arena.Top;

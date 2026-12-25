@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 /// <summary>Paints rounded, lit bodies in five flat tones around a foot point at (0,0).</summary>
 internal class ThirdForm
@@ -21,6 +22,7 @@ internal class ThirdForm
         if(!palettes.TryGetValue(hues,out var tones))palettes[hues]=tones=Array.ConvertAll(hues.Split(' '),h=>new Color(h));
         return tones;
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static int Lit(float u,float v)
     {
         // The light stands to the upper left and a little in front.
@@ -41,6 +43,7 @@ internal class ThirdForm
         int steps=Math.Max(1,Math.Max(Math.Abs(u-x),Math.Abs(v-y)));
         for(int i=0;i<=steps;i++)Box(x+(u-x)*i/steps-size/2,y+(v-y)*i/steps-size/2,size,size,color);
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal void Orb(int x,int y,int rx,int ry,string hues)
     {
         var tones=Tones(hues);

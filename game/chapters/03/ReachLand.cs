@@ -4,6 +4,7 @@ using Godot;
 using System.Numerics;
 using System.Threading.Tasks;
 using V=System.Numerics.Vector2;
+using System.Runtime.CompilerServices;
 
 /// <summary>What lies under the ice. Each picture shows another part of the same body, because it is never all there.</summary>
 static class BelowIce
@@ -79,7 +80,7 @@ static class BelowIce
         for(int i=shore.Length-1;i>=0;i--)if(shore[i]>0)shore[i]=Math.Min(shore[i],1+Math.Min(i%W==W-1?20:shore[i+1],i>=W*(H-1)?20:shore[i+W]));
         Color lying=new("2b5a72"),empty=new("173e58"),mark=new("4b86a0"),deep=new("071c33");
         // Each row stands alone.
-        Parallel.For(0,H,y=>{for(int x=0;x<W;x++){
+        Parallel.For(0,H,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=0;x<W;x++){
             int off=shore[y*W+x];
             if(off<4)continue;
             float thick=off<7?.35f:off<11?.6f:off<16?.82f:1;

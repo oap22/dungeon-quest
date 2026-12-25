@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using Godot;
 
 // Native pixel canvas for the static layers. Work in packed RGB until upload.
@@ -12,31 +13,39 @@ internal sealed partial class RiverPaint(int width,int height,int seed,int left=
     readonly Random rng=new(seed);
     const int Ink=0x171725, Gold=0xfdb05a, Cream=0xffedac;
     int Next(int n)=>rng.Next(n);
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static int Shade(int c,int d)
     {
         // Darker tones scale, so the hue survives. Lighter tones add.
-        int Channel(int shift){
-            int v=(c>>shift)&255;
-            return Math.Clamp(d<0?v*Math.Max(0,118+d)/118:v+d,0,255);
+        int r=c>>16&255,g=c>>8&255,b=c&255;
+        if(d<0){
+            uint part=(uint)Math.Max(0,118+d);
+            return (int)((uint)r*part/118<<16 | (uint)g*part/118<<8 | (uint)b*part/118);
         }
-        return Channel(16)<<16 | Channel(8)<<8 | Channel(0);
+        return Math.Min(255,r+d)<<16 | Math.Min(255,g+d)<<8 | Math.Min(255,b+d);
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Rect(int x,int y,int w,int h,int c)
     {
         x+=left;y+=top;
         int from=Math.Max(0,x),count=Math.Min(width,x+w)-from;
         if(count<=0)return;
-        for(int b=Math.Max(y,0);b<Math.Min(height,y+h);b++)
+        int end=Math.Min(height,y+h);
+        for(int b=Math.Max(y,0);b<end;b++)
         {
-            Array.Fill(pixels,c,b*width+from,count);
-            if(raised)Array.Fill(solid,true,b*width+from,count);
+            var row=pixels.AsSpan(b*width+from,count);
+            // Most strokes are a few pixels wide.
+            if(count<8)for(int i=0;i<row.Length;i++)row[i]=c;else row.Fill(c);
+            if(raised)solid.AsSpan(b*width+from,count).Fill(true);
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Line(int x,int y,int a,int b,int c,int size=1)
     {
         int n=Math.Max(1,Math.Max(Math.Abs(a-x),Math.Abs(b-y)));
         for(int i=0;i<=n;i++)Rect(x+(a-x)*i/n,y+(b-y)*i/n,size,size,c);
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Disc(int x,int y,int w,int h,int c)
     {
         for(int i=-h;i<=h;i++){
@@ -44,12 +53,13 @@ internal sealed partial class RiverPaint(int width,int height,int seed,int left=
             Rect(x-r,y+i,2*r+1,1,c);
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Wash(int x,int y,int w,int h,int color,double opacity)
     {
         x+=left;y+=top;
         for(int b=Math.Max(0,y-h);b<=Math.Min(height-1,y+h);b++)
         for(int a=Math.Max(0,x-w);a<=Math.Min(width-1,x+w);a++){
-            double fall=1-Math.Pow((a-x)/(double)w,2)-Math.Pow((b-y)/(double)h,2);
+            double across=(a-x)/(double)w,down=(b-y)/(double)h,fall=1-across*across-down*down;
             if(fall<=0)continue;
             int k=b*width+a,c=pixels[k],alpha=(int)(256*opacity*Step(fall*fall,a,b));
             int Mix(int s)=>(((c>>s)&255)*(256-alpha)+((color>>s)&255)*alpha)>>8;
@@ -59,6 +69,7 @@ internal sealed partial class RiverPaint(int width,int height,int seed,int left=
     // Flat bands with an ordered edge between them, in place of a smooth fade.
     static double Step(double v,int x,int y)=>Math.Min(1,Math.Floor(v*6+((x&1)*2+(y&1)*3&3)*.25)/6);
     /// <summary>Turn one ground pixel towards night blue.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Dim(int x,int y,double amount)
     {
         x+=left;y+=top;
@@ -72,6 +83,7 @@ internal sealed partial class RiverPaint(int width,int height,int seed,int left=
         for(int b=y;b<y+h;b++)for(int a=x;a<x+w;a++)Dim(a,b,amount);
     }
     /// <summary>Contact shadow under a prop, darker in the middle.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Ground(int x,int y,int w,int h,double amount=.5)
     {
         for(int b=-h;b<=h;b++)for(int a=-w;a<=w;a++){
@@ -80,6 +92,7 @@ internal sealed partial class RiverPaint(int width,int height,int seed,int left=
         }
     }
     /// <summary>Shadow of an upright block, laid down and to the right.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Slant(int x,int y,int w,int depth,int reach,double amount=.42)
     {
         for(int b=y-depth;b<y+reach/2;b++)for(int a=x;a<x+w+reach;a++){
@@ -99,6 +112,7 @@ internal sealed partial class RiverPaint(int width,int height,int seed,int left=
         }
         return Image.CreateFromData(width,height,false,Image.Format.Rgba8,bytes);
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Beam(int x,int y,int w,int h,int c)
     {
         Rect(x,y,w,h,Ink);
@@ -110,6 +124,7 @@ internal sealed partial class RiverPaint(int width,int height,int seed,int left=
             Rect(a,b,w>h?Math.Min(x+w-a-1,1+Next(8)):1,w>h?1:Math.Min(y+h-b-1,1+Next(8)),Shade(c,Next(36)-19));
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Masonry(int x,int y,int w,int h,int color,int size=10)
     {
         Rect(x,y,w,h,Ink);

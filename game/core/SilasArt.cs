@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using V=System.Numerics.Vector2;
+using System.Runtime.CompilerServices;
 
 // Captain Silas Blackwake: drowned, polite and very patient. His ship sails, but not on water.
 static partial class Bestiary
@@ -314,6 +315,7 @@ public partial class Room
             nearer.Add(()=>{Links(blow.At-new V(0,50),tip,1);Lay(Sculpt("hook"+k,48,48,24,1,c=>Bestiary.Grapnel(c,k*MathF.Tau/24)),24,(int)tip.X,(int)tip.Y);});
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void StarHole(Brush b,V at,V half,int seed)
     {
         // Planks break along their length, so the edge is a row of teeth.
@@ -334,6 +336,7 @@ public partial class Room
     }
 
     // The deck of the Blackwake at night. Behind the rail there is fog, and the fog has stars in it.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void DrownedDeck(Brush b)
     {
         const int L=Arena.Left,T=Arena.Top,R=Arena.Right;

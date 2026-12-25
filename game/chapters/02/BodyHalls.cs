@@ -23,10 +23,12 @@ internal sealed partial class RiverPaint
         return list.ToArray();
     }
     // Wet red flesh, or the night with a red rim.
-    void MeatRow(Span<float> broad,Span<float> fine,int x,int y,bool night)
+    (Weave Broad,Weave Fine) MeatRows(int wide,int x,int top,int bottom,bool night)=>night?
+        (new(this,wide,x+700,1,38,top*1.3f,bottom*1.3f),new(this,wide,x+50,1,11,top,bottom)):
+        (new(this,wide,x,.8f,23,top*1.4f,bottom*1.4f),new(this,wide,x,1,7,top*1.7f,bottom*1.7f));
+    static void MeatRow((Weave Broad,Weave Fine) meat,Span<float> broad,Span<float> fine,int y,bool night)
     {
-        if(night){NoiseRow(broad,x+700,1,y*1.3f,38);NoiseRow(fine,x+50,1,y,11);}
-        else{NoiseRow(broad,x,.8f,y*1.4f,23);NoiseRow(fine,x,1,y*1.7f,7);}
+        meat.Broad.Row(broad,y*(night?1.3f:1.4f));meat.Fine.Row(fine,night?y:y*1.7f);
     }
     static int Meat(float broad,float fine,int c,bool night)
     {
@@ -69,9 +71,11 @@ internal sealed partial class RiverPaint
         bool night=depth==3,last=visit.Chamber.Guardian!="",beds=visit.Chamber.Secret;
         int wall=s.Wall,bone=night?0x8d7f92:0xc3ab95;
         // Walls and wall tops are one skin. Only a ridge shows where the wall turns up.
+        var skin=MeatRows(View.Width,View.Left,View.Top,View.Bottom,night);
+        var ragged=new Weave(this,View.Width,View.Left,1,9,View.Top,View.Bottom);
         Parallel.For(View.Top,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
             Span<float> broad=stackalloc float[View.Width],fine=stackalloc float[View.Width],rough=stackalloc float[View.Width];
-            MeatRow(broad,fine,View.Left,y,night);NoiseRow(rough,View.Left,1,y,9);
+            MeatRow(skin,broad,fine,y,night);ragged.Row(rough,y);
             for(int x=View.Left;x<View.Right;x++){
                 bool floor=x>=L && x<=R && y>=T && y<=B;
                 if(floor)continue;
@@ -122,9 +126,10 @@ internal sealed partial class RiverPaint
         if(last)return;
         if(night && !beds){
             // Black glass over a sky. The seams of the plates are the only sign that there is a floor.
+            var sky=MeatRows(R-L+1,L+311,T+97,B+97,true);
             Parallel.For(T,B+1,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
                 Span<float> broad=stackalloc float[R-L+1],fine=stackalloc float[R-L+1];
-                MeatRow(broad,fine,L+311,y+97,true);
+                MeatRow(sky,broad,fine,y+97,true);
                 for(int x=L;x<=R;x++){
                 int c=Meat(broad[x-L],fine[x-L],0,true);
                 float lean=((x-y*.8f)%67+67)%67;
@@ -159,9 +164,11 @@ internal sealed partial class RiverPaint
             return;
         }
         // Soft dark ground, ridged like a palate. The miners laid boards over it.
+        var ground=MeatRows(R-L+1,L+90,T+400,B+400,false);
+        var bends=new Weave(this,R-L+1,L,1,37,T,B);
         Parallel.For(T,B+1,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
             Span<float> broad=stackalloc float[R-L+1],fine=stackalloc float[R-L+1],bend=stackalloc float[R-L+1];
-            MeatRow(broad,fine,L+90,y+400,false);NoiseRow(bend,L,1,y,37);
+            MeatRow(ground,broad,fine,y+400,false);bends.Row(bend,y);
             for(int x=L;x<=R;x++){
                 float ridge=MathF.Sin((y+5*bend[x-L])*.42f);
                 Pix(x,y,Shade(Meat(broad[x-L],fine[x-L],s.Floor,false),ridge>.75f?8:ridge<-.8f?-9:0));
