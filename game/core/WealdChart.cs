@@ -60,6 +60,14 @@ public partial class Room
             return id==visit.ChartPlace || view.Encloses(new(p.X-half,p.Y-9,half*2,17+lines.Count*9));
         }
         bool Leaves(string id)=>!Shown(id) && roads.Count(road=>road.From==id || road.To==id)==1;
+        // A road stops above a name and goes on below it, so no line runs through the letters.
+        var words=new List<Rect2I>();
+        foreach(string id in known){
+            if(!Shown(id))continue;
+            var p=At(id);
+            var lines=Wrap(Visit.Spots[id].Name,NameWidth);
+            for(int i=0;i<lines.Count;i++)words.Add(new(p.X-Width(lines[i])/2-2,p.Y+8+i*9-(i==0?1:0),Width(lines[i])+3,i==0?11:10));
+        }
         var fords=new List<Vector2I>();
         void Trail(Vector2I a,Vector2I b,bool seen,bool tunnel,bool openA=false,bool openB=false)
         {
@@ -74,6 +82,7 @@ public partial class Room
                 int rest=Math.Min(openA?i:99,openB?n-i:99);
                 if(rest<3 || rest<17 && rest%7 is 3 or 4 or 5)continue;
                 if(tunnel?i%7>3:!seen && i%5>2)continue;
+                if(words.Exists(w=>w.Intersects(new(x-1,y-1,4,4))))continue;
                 if(pass==0){if(seen)Dot(x-1,y-1,4,4,"8a5a35");}
                 else Dot(x,y,2,2,seen?"f6dda2":"a57c4e");
             }

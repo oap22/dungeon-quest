@@ -10,11 +10,13 @@ static class Stance
     const int Hip = 30, Sole = 48;
 
     /// <param name="weight">0 at rest, 1 with the whole weight on the leading foot.</param>
-    public static void Step(Image body, int d, float weight)
+    /// <param name="open">Straight ahead or away: -1 gathers the boots and lifts the rear heel under a heavy raise, 1 plants them wide as it lands.</param>
+    public static void Step(Image body, int d, float weight, int open = 0)
     {
+        if (d is not (2 or 6)) open = 0;
         var (far, down, half) = Steps[d];
         int dx = Mathf.RoundToInt(far * weight), dy = Mathf.RoundToInt(down * weight);
-        if (dx == 0 && dy == 0) return;
+        if (dx == 0 && dy == 0 && open == 0) return;
         using var old = (Image)body.Duplicate();
         bool Leads(int x) => half > 0 ? x >= 24 : x < 24;
         // Leave the shaded lining of the cape where it hangs beside the legs.
@@ -27,13 +29,16 @@ static class Stance
             float give = 1.6f * Mathf.Clamp(1 - Math.Abs(y - 35) / 5f, 0, 1);
             // Straight ahead or away the knee has only the outer side to go to.
             int knee = Mathf.RoundToInt((dx == 0 ? -half * .7f : Math.Sign(dx)) * give * weight);
-            for (int x = 12; x < 38; x++) if (x >= low && x < high && !Leads(x)) Copy(x, y, x + knee, y);
+            knee -= Mathf.RoundToInt(half * open * Mathf.SmoothStep(Hip, 41, y));
+            // The heel comes off the ground and the shin above it shortens by the same pixel.
+            int lift = open < 0 && y > 37 ? 1 : 0;
+            for (int x = 12; x < 38; x++) if (x >= low && x < high && !Leads(x)) Copy(x, y + lift, x + knee, y);
         }
         for (int y = Hip; y < Sole + dy; y++)
         {
             float along = Mathf.SmoothStep(Hip, 41, y);
             int from = dy == 0 ? y : Mathf.RoundToInt(Hip + (y - Hip) * (Sole - Hip) / (float)(Sole + dy - Hip));
-            int slide = Mathf.RoundToInt(dx * along);
+            int slide = Mathf.RoundToInt((dx + half * open) * along);
             for (int x = low; x < high; x++) if (Leads(x)) Copy(x, from, x + slide, y);
         }
         void Copy(int x, int y, int u, int v)

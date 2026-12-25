@@ -354,24 +354,46 @@ static partial class LargeArt
     static string Whip(float s, float q)
     {
         if (s < 18) return Knob(s - 3, q, 3, Gold) ?? (s is > 5 and < 17 ? Grip(s, q, 2.6f) : s is >= 17 && Math.Abs(q) < 3.4f ? Across(Gold, q, 3.4f) : null);
-        // Round each length of the vine at its true distance, so that it keeps one thickness through the bends.
-        float best = 99, off = 0, at = 0;
-        for (float t = 18; t < 58; t += .2f)
+        // The vine leaves the handle in a soft bend, turns one open loop and runs out thin. Later lengths lie on top.
+        var vine = Vine;
+        float Away(int i) => Far(s - vine[i].X, q - vine[i].Y);
+        int top = vine.Length - 1;
+        while (top >= 0 && Away(top) >= Half(top)) top--;
+        // Go on to the middle of the stem, so that the light falls on its round side.
+        while (top > 0 && Away(top - 1) <= Away(top)) top--;
+        if (top >= 0)
         {
-            float d = Far(s - t, q - Vine(t));
-            if (d < best) (best, off, at) = (d, q - Vine(t), t);
+            // Lit where the round stem faces the upper left.
+            float off = (q - vine[top].Y) * .9f - (s - vine[top].X) * .55f, half = Half(top);
+            string tone = off < -half * .4f ? "d3f58f" : off < half * .2f ? "7fc961" : off < half * .62f ? "3f8a4c" : "245540";
+            // The upper length throws a shadow on the lower one, down and to the right.
+            for (int i = vine.Length - 1; i > top + 90; i--)
+                if (Far(s - vine[i].X, q - 1.6f - vine[i].Y) < Half(i) + .5f) return "1a3d38";
+            return tone;
         }
-        float half = 2.7f - Math.Max(0, at - 38) * .085f;
-        if (best < half) return off < -half * .5f ? "d3f58f" : off < half * .2f ? "7fc961" : off < half * .62f ? "3f8a4c" : "245540";
-        // Curved thorns stand out at each bend and between the bends.
-        foreach (var (root, way) in new[] { (24.6f, 1), (29.4f, -1), (34, -1), (38.6f, 1), (43.6f, 1), (48, -1), (53, -1) })
+        for (int k = 0; k < Thorns.Length; k++)
         {
-            float slope = Vine(root + .5f) - Vine(root - .5f), size = MathF.Sqrt(1 + slope * slope);
-            float ds = s - root, dq = q - Vine(root), up = (dq - ds * slope) / size * way, along = (ds + dq * slope) / size - up * .3f;
-            if (up is > 0 and < 7.4f && Math.Abs(along) < 2 - up * .25f) return up > 5.2f ? "f6ffd0" : way < 0 ? "c4e884" : "7fc961";
+            int root = Thorns[k], way = root is > 180 and < 400 ? -1 : k % 2 == 0 ? 1 : -1;
+            var along = (vine[root + 1] - vine[root - 1]).Normalized();
+            var from = new Vector2(s, q) - vine[root];
+            float up = (from.X * -along.Y + from.Y * along.X) * way, lean = from.Dot(along) - (up - Half(root)) * .35f;
+            if (up > 0 && up < Half(root) + 3.6f && Math.Abs(lean) < 1.9f - (up - Half(root)) * .4f) return up > Half(root) + 1.9f ? "f6ffd0" : from.Y < 0 ? "7fc961" : "3f8a4c";
         }
         return null;
-        static float Vine(float t) => 6.4f * MathF.Sin((t - 20) * .33f) * Math.Min(1, (t - 18) * .14f);
+        static float Half(int i) => 2.3f - 1.9f * MathF.Pow(i / (float)Length, 1.7f);
+    }
+    const int Length = 600;
+    static readonly int[] Thorns = { 40, 88, 132, 222, 292, 372, 462, 508 };
+    static readonly Vector2[] Vine = Winding();
+    static Vector2[] Winding()
+    {
+        var line = new Vector2[Length];
+        for (int i = 0; i < Length; i++)
+        {
+            float u = i / (float)(Length - 1), turn = MathF.Tau * Math.Clamp((u - .24f) / .46f, 0, 1);
+            line[i] = new(18 + 39 * u + 10.5f * MathF.Sin(turn), 9.6f * (1 - MathF.Cos(turn)) - 5 * MathF.Sin(u * MathF.Tau * .5f) - 3.5f * MathF.Sin(MathF.Min(u / .24f, 1) * MathF.PI) + 5 * u * u);
+        }
+        return line;
     }
     static string Bow(float s, float q)
     {

@@ -59,8 +59,10 @@ public partial class Room
             float glow=strength??Math.Clamp((1-p)*1.8f,0,.95f);
             for(float a=-half;a<=half;a+=.7f/radius)for(int j=0;j<width;j++){
                 if(((int)(a*14+40)&3)==0)continue;
-                frame.Tint(x+(int)(MathF.Cos(angle+a)*(radius-j)),y+(int)(MathF.Sin(angle+a)*(radius-j)*WeaponRig.Flat),
-                    Canvas.Ink(color),glow);
+                int u=(int)(MathF.Cos(angle+a)*(radius-j)),v=(int)(MathF.Sin(angle+a)*(radius-j)*WeaponRig.Flat);
+                // The far half of the ring runs behind the traveller.
+                if(v<0 && outfit.Covers(u,v))continue;
+                frame.Tint(x+u,y+v,Canvas.Ink(color),glow);
             }
         }
         switch(hero.SpecialKind)
