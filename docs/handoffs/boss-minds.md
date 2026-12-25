@@ -27,6 +27,20 @@ tools/train_boss.sh auren
 
 The story uses `standard.json`. Without it the boss has a blank net: all its choices look equal, and only its lessons about the player change them.
 
+### The nets of the story
+
+`tools/train_story.sh WORKDIR` trains a small net (`dense`, 24 hidden) for each of the eight bosses, three seeds each, against opponents from ordinary to skilled. It then measures them with learning on, as in the game. The best seed goes to `game/models/<boss>/standard.json` only when all of this is true:
+
+- a careful player can still answer it, and standing still is not safe (`BossFair.Level`)
+- on opponents that did not pick it, it lands more hits a minute than the blank net, by more than three standard errors
+- that gain is also more than the gap between the best and the worst seed
+
+`QUEST_MODELS=FOLDER` writes the winners somewhere else, to look first. Add names to train only some bosses.
+
+These nets do not see the habit profile. Their weights for the habits are 0 (`BossSchool.Blind`), and `BrainChecks` refuses a `standard.json` that breaks this. The lessons still learn the player. The profile was tested with nets that had learned to use it: it helped in the first fight against a boss, and over five fights with learning on it gave nothing.
+
+Before `standard.json` goes into `main`, Owen plays it.
+
 `QUEST_ROUNDS`, `QUEST_PEOPLE`, `QUEST_PASSES`, `QUEST_HIDDEN`, `QUEST_KEEP` and `QUEST_SEED` change the size of a run. `QUEST_BOSS=old-hollow QUEST_CENSUS=1 QUEST_ARENA=300 dotnet run -c Release --project checks` shows how often each choice is made and how much it hurts.
 
 ## Compare designs

@@ -37,6 +37,7 @@ if(Environment.GetEnvironmentVariable("QUEST_PUBLISH") is {Length:>0} runs){NetS
 if(Environment.GetEnvironmentVariable("QUEST_DESIGN") is {Length:>0} design){NetSchool.Train(design);return;}
 if(Environment.GetEnvironmentVariable("QUEST_ONLY")=="designs"){DesignChecks.Run();return;}
 if(Environment.GetEnvironmentVariable("QUEST_TRAIN") is {Length:>0} weights){BossSchool.Train(weights);return;}
+if(Environment.GetEnvironmentVariable("QUEST_STORY") is {Length:>0} story){StorySchool.Publish(story);return;}
 if(Environment.GetEnvironmentVariable("QUEST_ARENA") is {Length:>0} arena){BossSchool.Arena(BossSchool.Pick(),int.Parse(arena));return;}
 if(Environment.GetEnvironmentVariable("QUEST_BOUTS") is {Length:>0} only){if(only=="Mudbell"){Visit.Trialled("burrow/6","sword");ToadChecks.Run();return;}BoutChecks.Run(only=="1"?"":only);return;}
 if(Environment.GetEnvironmentVariable("QUEST_START") is {Length:>0} save){
