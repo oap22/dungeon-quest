@@ -14,28 +14,16 @@ public sealed partial class Visit
     internal static readonly Vector2 Oak=new(520,320),HollowTree=new(56,290),Stair=new(322,216);
     static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Area,bool Shut),Block[]> solids=new();
     static readonly Block[] nothing=Array.Empty<Block>();
-    District standing,current;
-    string currentArea;
-    bool currentShut;
+    District standing;
     internal District Current {
         get {
             if(Map!=Place.Country)return null;
-            // Asked many times in every frame, nearly always about the same road.
-            bool shut=ClosedPass;
-            if(current==null || shut!=currentShut || !ReferenceEquals(currentArea,Progress.Area)){
-                current=Look(Progress.Area,shut);
-                (currentArea,currentShut)=(Progress.Area,shut);
-            }
-            return current;
+            var place=country[Progress.Area];
+            var solid=Solids(Progress.Area,ClosedPass);
+            if(solid.Length==0)return place;
+            if(standing?.Name!=place.Name || standing.Solid!=solid)standing=place with {Solid=solid};
+            return standing;
         }
-    }
-    District Look(string area,bool shut)
-    {
-        var place=country[area];
-        var solid=Solids(area,shut);
-        if(solid.Length==0)return place;
-        if(standing?.Name!=place.Name || standing.Solid!=solid)standing=place with {Solid=solid};
-        return standing;
     }
     static Block[] Solids(string area,bool shut)
     {
