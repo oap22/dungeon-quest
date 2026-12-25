@@ -9,7 +9,7 @@ internal enum Matter {Thread,Suckers,Ink,Beak,Wheat,Frost}
 /// <summary>The exact ground of a blow that is on its way. The rules own the numbers. This only draws them.</summary>
 internal readonly record struct Omen
 {
-    internal enum Form {Spot,Band,Line,Arc}
+    internal enum Form {Spot,Band,Line,Arc,Cross}
     internal Form Shape {get;private init;}
     internal V At {get;private init;}
     /// <summary>The way of the blow. A material grows and leans along it.</summary>
@@ -31,6 +31,18 @@ internal readonly record struct Omen
     /// <param name="half">Half the angle.</param>
     internal static Omen Arc(V at,V way,float far,float half,float near=0)=>new(){Shape=Form.Arc,At=at,Way=way,Far=far,Wide=half,Near=near,Flat=1};
 
+    /// <summary>Where the second line of a cross starts, and where it goes.</summary>
+    V Other {get;init;}
+    V Over {get;init;}
+    float Beyond {get;init;}
+    /// <summary>Two lines with round ends that cross. Their edge is one: neither line has an edge inside the other, and none on the walls.</summary>
+    internal static Omen Cross(V from,V to,V otherFrom,V otherTo,float half)
+    {
+        V way=to-from,over=otherTo-otherFrom;
+        float far=way.Length(),beyond=over.Length();
+        return new(){Shape=Form.Cross,At=from,Way=far>0?way/far:V.UnitX,Far=far,Other=otherFrom,Over=beyond>0?over/beyond:V.UnitY,Beyond=beyond,Wide=half,Flat=1};
+    }
+
     V Side=>new(-Way.Y,Way.X);
     bool Straight=>Shape is Form.Band or Form.Line;
     bool Open=>Shape==Form.Arc && Wide<MathF.PI;
@@ -40,6 +52,7 @@ internal readonly record struct Omen
     /// <summary>Pixels to the edge. Above 0 the blow lands here.</summary>
     internal float Depth(V p)
     {
+        if(Shape==Form.Cross)return OnFloor(p)?Math.Max(Inside(p,At,Way,Far),Inside(p,Other,Over,Beyond)):-9;
         var gap=p-At;
         if(Straight){
             float off=Wide-MathF.Abs(V.Dot(gap,Side)),along=V.Dot(gap,Way);
@@ -52,9 +65,14 @@ internal readonly record struct Omen
         if(Open){float left=Wide-MathF.Abs(Turn(p));edge=Math.Min(edge,left>1.5f?r:r*MathF.Sin(left));}
         return edge;
     }
+    static bool OnFloor(V p)=>p.X>=Arena.Left-2 && p.X<=Arena.Right && p.Y>=84 && p.Y<=Arena.Bottom+2;
+    /// <summary>Pixels to the edge of one line with round ends.</summary>
+    float Inside(V p,V from,V way,float far)=>Wide-V.Distance(p,from+way*Math.Clamp(V.Dot(p-from,way),0,far));
     /// <summary>How far along the blow a place lies, from 0 where it starts to 1.</summary>
     internal float Along(V p)
     {
+        if(Shape==Form.Cross)return Inside(p,At,Way,Far)>=Inside(p,Other,Over,Beyond)?Reach(p,At,Way,Far):Reach(p,Other,Over,Beyond);
+        static float Reach(V p,V from,V way,float far)=>far<=0?0:Math.Clamp(V.Dot(p-from,way)/far,0,1);
         var gap=p-At;
         return Straight?V.Dot(gap,Way)/Far:(new V(gap.X,gap.Y/Flat).Length()-Near)/(Far-Near);
     }
@@ -68,6 +86,11 @@ internal readonly record struct Omen
     /// <summary>Steps along the whole edge, with the way that points into the marked ground.</summary>
     internal IEnumerable<(V At,V In)> Edge(float step)
     {
+        if(Shape==Form.Cross){
+            foreach(var one in Round(At,Way,Far,step))if(OnFloor(one.At) && Inside(one.At,Other,Over,Beyond)<=0)yield return one;
+            foreach(var one in Round(Other,Over,Beyond,step))if(OnFloor(one.At) && Inside(one.At,At,Way,Far)<=0)yield return one;
+            yield break;
+        }
         if(Straight){
             for(float i=0;i<=Far;i+=step)foreach(int d in new[]{-1,1})yield return (At+Way*i+Side*(d*Wide),Side*-d);
             if(Shape==Form.Line)for(float k=-Wide;k<=Wide;k+=step){yield return (At+Side*k,Way);yield return (At+Way*Far+Side*k,-Way);}
@@ -89,10 +112,36 @@ internal readonly record struct Omen
             for(float r=Math.Max(Near,8);r<Far;r+=step)yield return (At+way*r,new V(way.Y,-way.X)*d);
         }
     }
+    /// <summary>For one row of pixels: from where to where the two lines of a cross can lie. Their box is wide and mostly empty, so only this part is worked out.</summary>
+    internal IEnumerable<(float From,float To)> Row(float y)
+    {
+        foreach(var (from,way,far) in new[]{(At,Way,Far),(Other,Over,Beyond)}){
+            float left=Math.Min(from.X,from.X+way.X*far)-Wide,right=Math.Max(from.X,from.X+way.X*far)+Wide;
+            if(MathF.Abs(way.Y)>.01f){
+                float middle=from.X+(y-from.Y)*way.X/way.Y,reach=Wide/MathF.Abs(way.Y);
+                (left,right)=(Math.Max(left,middle-reach),Math.Min(right,middle+reach));
+            }
+            if(left<=right)yield return (left,right);
+        }
+    }
+    /// <summary>Once around a line with round ends.</summary>
+    IEnumerable<(V At,V In)> Round(V from,V way,float far,float step)
+    {
+        float wide=Wide;
+        var side=new V(-way.Y,way.X);
+        for(float i=0;i<far;i+=step)yield return (from+way*i-side*wide,side);
+        for(float a=0;a<MathF.PI;a+=step/wide){var to=way*MathF.Sin(a)-side*MathF.Cos(a);yield return (from+way*far+to*wide,-to);}
+        for(float i=far;i>0;i-=step)yield return (from+way*i+side*wide,-side);
+        for(float a=0;a<MathF.PI;a+=step/wide){var to=side*MathF.Cos(a)-way*MathF.Sin(a);yield return (from+to*wide,-to);}
+    }
     /// <summary>A box around the ground, in whole pixels.</summary>
     internal (int Left,int Top,int Right,int Bottom) Box
     {
         get{
+            if(Shape==Form.Cross){
+                V low=V.Min(V.Min(At,At+Way*Far),V.Min(Other,Other+Over*Beyond)),high=V.Max(V.Max(At,At+Way*Far),V.Max(Other,Other+Over*Beyond));
+                return ((int)(low.X-Wide)-2,(int)(low.Y-Wide)-2,(int)(high.X+Wide)+3,(int)(high.Y+Wide)+3);
+            }
             if(!Straight)return ((int)(At.X-Far)-2,(int)(At.Y-Far*Flat)-2,(int)(At.X+Far)+3,(int)(At.Y+Far*Flat)+3);
             var to=At+Way*Far;
             return ((int)(Math.Min(At.X,to.X)-Wide)-2,(int)(Math.Min(At.Y,to.Y)-Wide)-2,(int)(Math.Max(At.X,to.X)+Wide)+3,(int)(Math.Max(At.Y,to.Y)+Wide)+3);
@@ -125,6 +174,17 @@ internal sealed class OmenGround
                 float along=mark.Along(Pixel(x));
                 for(int y=0;y<High;y++){Along[y*Wide+x]=along;Depth[y*Wide+x]=along is <0 or >1?-9:mark.Wide-MathF.Abs(top+y-mark.At.Y);}
             }
+        else if(mark.Shape==Omen.Form.Cross){
+            Array.Fill(Depth,-9);
+            for(int y=0;y<High;y++)foreach(var (from,to) in mark.Row(top+y))
+                for(int x=Math.Max(0,(int)from-left);x<=Math.Min(Wide-1,(int)to+1-left);x++){
+                    int i=y*Wide+x;
+                    // The other line may have been here already.
+                    if(Depth[i]>-9)continue;
+                    var p=new V(left+x,top+y);
+                    if((Depth[i]=mark.Depth(p))>0)Along[i]=mark.Along(p);
+                }
+        }
         else for(int i=0;i<Depth.Length;i++){
             var p=Pixel(i);
             Depth[i]=mark.Depth(p);

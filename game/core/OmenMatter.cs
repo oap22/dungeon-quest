@@ -27,7 +27,7 @@ public partial class Room
                 bool tip=i>mark.Far*ready-26;
                 OmenIn(on,p,"0a0506",.85f);OmenIn(on,p+new V(0,1),tip?"ffcf7a":"8a6644",tip?.9f:.55f);
             }
-        }else{
+        }else if(mark.Shape!=Omen.Form.Cross){
             // A drawstring: the threads run to the middle and tighten.
             int threads=mark.Far<20?8:12;
             for(int i=0;i<threads;i++){
