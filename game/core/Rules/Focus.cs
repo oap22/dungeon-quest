@@ -82,7 +82,7 @@ public sealed partial class StreetRun
     {
         if (way.LengthSquared() < 1) return;
         float octant = Angle(way) / Octant;
-        if (Math.Abs(Math.IEEERemainder(octant - Facing, 8)) <= .58) return;
+        if (Math.Abs(WrapEight(octant - Facing)) <= .58) return;
         Facing = ((int)MathF.Round(octant) + 8) % 8;
         poseAngle = MathF.IEEERemainder(Facing * Octant, MathF.Tau);
     }

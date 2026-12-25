@@ -270,11 +270,18 @@ public sealed partial class StreetRun
     public float Rate = 1;
     float held, messageTime, heading, poseAngle;
     const float Octant = MathF.PI / 4;
-    static float Turn(float current, float target, float limit)
+    /// <summary>The eight directions, clockwise from east.</summary>
+    internal static readonly Vector2[] Eight = Array.ConvertAll(new[] { 0, 1, 2, 3, 4, 5, 6, 7 }, Ray);
+    static Vector2 Ray(int facing)
     {
-        float arc = MathF.IEEERemainder(target - current, MathF.Tau);
-        return MathF.IEEERemainder(current + Math.Clamp(arc, -limit, limit), MathF.Tau);
+        float angle = facing * MathF.PI / 4;
+        return new(MathF.Cos(angle), MathF.Sin(angle));
     }
+    internal static Vector2 Way(int facing) => (uint)facing < 8 ? Eight[facing] : Ray(facing);
+    /// <summary>The same angle within half a turn. One that lies there already is its own answer, bit for bit.</summary>
+    internal static float Wrap(float angle) => MathF.Abs(angle) <= 3 ? angle : MathF.IEEERemainder(angle, MathF.Tau);
+    static double WrapEight(double octant) => Math.Abs(octant) <= 3.9 ? octant : Math.IEEERemainder(octant, 8);
+    static float Turn(float current, float target, float limit) => Wrap(current + Math.Clamp(Wrap(target - current), -limit, limit));
     string message = "";
     bool Near(Vector2 point) => Vector2.Distance(Feet, point) <= 26;
     bool AtGate => Math.Abs(Feet.X - 482) < 25 && Math.Abs(Feet.Y - 222) < 28;
@@ -478,17 +485,23 @@ public sealed partial class StreetRun
         // Retain the last shield angle at rest and resist jitter between octants.
         if (!Braced(gear) || stick.LengthSquared() < .35f * .35f) return;
         float octant = MathF.Atan2(stick.Y, stick.X) / Octant;
-        if (Math.Abs(Math.IEEERemainder(octant - Facing, 8)) <= .58) return;
+        if (Math.Abs(WrapEight(octant - Facing)) <= .58) return;
         Facing = ((int)MathF.Round(octant) + 8) % 8;
         poseAngle = MathF.IEEERemainder(Facing * Octant, MathF.Tau);
     }
 
     public int TravelDirection => ((int)MathF.Round(heading / Octant) + 8) % 8;
 
+    Vector2 stick = Vector2.UnitX, headingWay = Vector2.UnitX;
+    float stickAngle, headingOf, headingTwice;
+    /// <summary>Bit for bit, because west has two angles: one for 0 and one for -0.</summary>
+    static bool Same(Vector2 a, Vector2 b) => System.Runtime.CompilerServices.Unsafe.BitCast<Vector2, long>(a) == System.Runtime.CompilerServices.Unsafe.BitCast<Vector2, long>(b);
     void UpdateHeading(Vector2 input, float dt, bool braced)
     {
-        float target = MathF.Atan2(input.Y, input.X);
-        float arc = MathF.Abs(MathF.IEEERemainder(target - heading, MathF.Tau));
+        // Most players hold the stick still from one frame to the next.
+        if (!Same(input, stick)) (stick, stickAngle) = (input, MathF.Atan2(input.Y, input.X));
+        float target = stickAngle;
+        float arc = MathF.Abs(Wrap(target - heading));
         // Follow stick angles continuously. Reverse immediately to avoid a sideways hop.
         heading = held == 0 || arc > 3.5f * Octant
             ? target : Turn(heading, target, TurnRadiansPerSecond * dt);
@@ -496,16 +509,22 @@ public sealed partial class StreetRun
         if (braced || Mark != null) return;
         poseAngle = held == 0 ? target : Turn(poseAngle, target, TurnRadiansPerSecond * dt);
         float octant = poseAngle / Octant;
-        if (held == 0 || Math.Abs(Math.IEEERemainder(octant - Facing, 8)) > 0.58)
+        if (held == 0 || Math.Abs(WrapEight(octant - Facing)) > 0.58)
             Facing = ((int)MathF.Round(octant) + 8) % 8;
     }
 
     void Move(float dt)
     {
         // Ease the pace down between the cardinal axes without snapping stick input.
-        float diagonal = MathF.Sin(2 * heading);
+        if (!heading.Equals(headingOf) || heading == 0)
+        {
+            headingTwice = MathF.Sin(2 * heading);
+            headingWay = new(MathF.Cos(heading), MathF.Sin(heading));
+            headingOf = heading;
+        }
+        float diagonal = headingTwice;
         float pace = Speed * Rate * (1 - DiagonalReduction * diagonal * diagonal);
-        var delta = new Vector2(MathF.Cos(heading), MathF.Sin(heading)) * pace * dt;
+        var delta = headingWay * pace * dt;
         var old = Feet;
         var x = Feet + new Vector2(delta.X, 0);
         bool Clear(Vector2 p) => CanStand(p) &&

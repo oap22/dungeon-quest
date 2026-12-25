@@ -31,7 +31,7 @@ internal sealed class Danger
         if(Hollow>0 && d.Length()<Hollow-margin)return false;
         switch(Shape){
             case Form.Disc:return d.Length()<Size+margin;
-            case Form.Fan:return d.Length()<Size+margin && (d.Length()<margin+1 || Math.Abs(MathF.IEEERemainder(MathF.Atan2(d.Y,d.X)-Angle,MathF.Tau))<Half+margin/Math.Max(12,d.Length()));
+            case Form.Fan:return d.Length()<Size+margin && (d.Length()<margin+1 || Math.Abs(StreetRun.Wrap(MathF.Atan2(d.Y,d.X)-Angle))<Half+margin/Math.Max(12,d.Length()));
             default:
                 var way=To-At;
                 float t=Math.Clamp(Vector2.Dot(d,way)/Math.Max(.01f,way.LengthSquared()),0,1);

@@ -91,8 +91,7 @@ public sealed partial class Encounter
     internal static Vector2 Unit(Vector2 v) => v.LengthSquared() > .001f ? Vector2.Normalize(v) : Vector2.UnitX;
     internal static bool InArc(Vector2 delta, int facing, float cosine)
     {
-        float angle = facing * MathF.PI / 4;
-        return Vector2.Dot(delta, new(MathF.Cos(angle), MathF.Sin(angle))) >= delta.Length() * (cosine - .000001f);
+        return Vector2.Dot(delta, StreetRun.Way(facing)) >= delta.Length() * (cosine - .000001f);
     }
 
     internal void Step(StreetRun hero, Inventory gear, float dt)
