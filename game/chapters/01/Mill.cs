@@ -8,7 +8,7 @@ partial class Mill
     readonly MillRoute route;
     readonly Visit owner;
     readonly Action<int,int> drawHero;
-    Image Art(string file)
+    internal Image Art(string file)
     {
         if (art.TryGetValue(file,out var cached)) return cached;
         var root=file.StartsWith("mill/",StringComparison.Ordinal)?"res://chapters/01/art/":"res://art/";
@@ -47,18 +47,30 @@ partial class Mill
         for(int y=150;y<190;y++)for(int x=164;x<196;x++)img.SetPixel(x,y,Ground(img.GetPixel(x,y),x,y,free));
         if(!free){StillRace(img,f);Bound(img,f);return;}
         Freed(img,f);
-        // Spray breaks into irregular arcs around the wheel and catches light
-        // as it turns. The old channel stays dark behind the bright droplets.
-        for(int i=0;i<68;i++)
+        // Each paddle that leaves the river throws drops off its lower edge. They rise in short arcs and fall back.
+        for(int i=0;i<44;i++)
         {
-            int phase=(f*3+i*17)%116;
-            int side=i%2==0?-1:1;
-            int x=117+side*(24+phase/3)+((i*11+f)%7)-3;
-            int y=126-phase/2+(int)(3*Math.Sin((i+f*.12)*.7));
-            if(x<82 || x>174 || y<32 || y>170)continue;
-            int size=phase<24?2:1;
-            img.FillRect(new Rect2I(x,y,size,size),new Color(phase<24?"d9f0d7":"91c1bd"));
-            if(i%5==0 && y+4<177)img.SetPixel(x+side,y+4,new Color("e6edc9"));
+            float age=f*.034f+i*.618f;
+            int turn=(int)age,seed=Room.Hash(i,turn);
+            age-=turn;
+            int x=88+seed%64+(int)(age*(8+seed/64%15)),y=174-(x-115)/6-(int)(age*(1-age)*(30+seed/16%34))+(int)(age*5);
+            int size=age<.45f && i%3!=0?2:1;
+            img.FillRect(new Rect2I(x,y,size,size),new Color(age<.35f?"e6f5e4":age<.7f?"b7dcd2":"86b3b5"));
+        }
+        // Runnels hang from the paddles on the rising side and drip.
+        for(int i=0;i<9;i++)
+        {
+            int own=f+i*13,part=own%34,seed=Room.Hash(i,own/34);
+            int x=146+seed%22,y=112+seed/32%42+part*part/40;
+            if(y<172)img.FillRect(new Rect2I(x,y,1,part<9?1+part/3:3),new Color(part<9?"86b3b5":"c5e6df"));
+        }
+        // Foam breaks where the lower paddles go under.
+        for(int x=82;x<166;x++)
+        {
+            float broken=Room.Noise(x-f/3+400,f/7,7);
+            if(broken<.36f)continue;
+            int y=173-(x-115)/6+(int)(Room.Noise(x+f/5,9,9)*5);
+            img.FillRect(new Rect2I(x,y,1,broken>.62f?2:1),new Color(broken>.7f?"f1f8ea":broken>.5f?"c2e2da":"7fb0b0"));
         }
         // Small reed clumps grow from the wet edge, with moving tips and
         // reflected green light. Keep the machinery silhouette unobstructed.

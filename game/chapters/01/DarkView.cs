@@ -79,40 +79,60 @@ public partial class Room
             Label(skip,View.Right-14-Width(skip),Foot(253),"faint");
         }
     }
-    // Large still slabs. They shine only where the lantern reaches.
+    // Flat steps of lantern light on wet stone, from the dark to the feet of the traveller.
+    static readonly Color[] wetLight={new("05060b"),new("0d0c13"),new("1a161a"),new("2b2322"),new("40332c"),new("584437")},
+        wetSeam={new("040509"),new("07070c"),new("0b0a10"),new("120f14"),new("1a1518"),new("241c1c")},
+        wetEdge={new("05060b"),new("131118"),new("261f1f"),new("3d3029"),new("594537"),new("7a5e45")};
+    // Large still flagstones that belong to the world, so the traveller sees the floor pass. Rows and lengths differ.
+    static (int Left,int Right,int Up,int Down,int Seed) WetSlab(int a,int b)
+    {
+        int row=(int)MathF.Floor(b/50f),up=b-row*50;
+        int edge=Hash(row,41)%19,under=Hash(row+1,41)%19;
+        if(up<edge){row--;up+=50;under=edge;edge=Hash(row,41)%19;}
+        int shift=a+Hash(row,42)%97,pair=(int)MathF.Floor(shift/166f),along=shift-pair*166,cut=62+Hash(pair,row)%43;
+        bool second=along>=cut;
+        return (second?along-cut:along,second?165-along:cut-1-along,up-edge,49+under-up,Hash(pair*2+(second?1:0),row+7));
+    }
     void WetStone(int px,int py)
     {
         const int rx=132,ry=92;
         float breath=1+.03f*MathF.Sin(clock*7)+.02f*MathF.Sin(clock*17);
-        var far=Canvas.Ink("05060b");
-        frame.FillRect(Canvas.Window,far);
-        for(int y=py-ry;y<=py+ry;y++)for(int x=px-rx;x<=px+rx;x+=2){
+        frame.FillRect(Canvas.Window,wetLight[0]);
+        // Light falls in flat steps with an uneven edge. It is read once for each block of 2 x 2 pixels.
+        int Step(int x,int y)
+        {
             float u=(x-px)/(float)rx,w=(y-py)/(float)ry,d=(u*u+w*w)/breath;
-            if(d>=1 || y<View.Top || y>=View.Bottom)continue;
+            if(d>=1)return 0;
+            d+=(Noise(x+cx,(y+cy)*2,13)-.5f)*.13f+(Hash(x+cx>>1,y+cy>>1)&3)*.012f;
             float light=(1-d)*(1-d)*lanternGlow;
-            int a=x+cx,b=y+cy;
-            float grain=Noise(a,b*2,37)*.6f+Noise(a,b*3,11)*.4f;
-            // A long soft shine lies across the stone below the lantern.
-            float shine=Math.Max(0,grain-.62f)*1.5f;
-            float r=.02f+light*(.25f+shine),g=.024f+light*(.19f+shine*.72f),blue=.043f+light*(.15f+shine*.42f);
-            var ink=new Color(r,g,blue);
-            frame.FillRect(new(x,y,2,1),ink);
+            return light>.62f?5:light>.4f?4:light>.22f?3:light>.09f?2:light>.012f?1:0;
         }
-        // A few seams tell the traveller that the floor moves under them.
-        for(int k=-4;k<=4;k++){
-            int row=(int)Math.Floor(cy/74f)+k,y=row*74-cy+py/74;
-            for(int x=px-rx;x<px+rx;x++){
-                int yy=y+(int)(Noise(x+cx,row*91,60)*16);
-                float u=(x-px)/(float)rx,w=(yy-py)/(float)ry,d=u*u+w*w;
-                if(d<1){frame.Tint(x,yy,Colors.Black,.4f*(1-d)*lanternGlow);frame.Tint(x,yy+1,Canvas.Ink("b98a5c"),.16f*(1-d)*lanternGlow);}
+        for(int y=Math.Max(View.Top,py-ry)-(Math.Max(View.Top,py-ry)+cy&1);y<=py+ry && y<View.Bottom;y+=2)
+        for(int x=px-rx-(px-rx+cx&1);x<=px+rx;x+=2){
+            int step=Step(x,y);
+            if(step==0)continue;
+            for(int k=0;k<4;k++){
+                int u=x+(k&1),v=y+(k>>1);
+                var (left,right,up,down,seed)=WetSlab(u+cx,v+cy);
+                if(left==0 || up==0){frame.SetPixel(u,v,wetSeam[step]);continue;}
+                // The edge that looks at the lantern catches it.
+                bool lit=u<px?right==0:left==1;
+                lit|=v<py?down==0:up==1;
+                int tone=seed%4==0 && step>1?step-1:step;
+                frame.SetPixel(u,v,lit?wetEdge[step]:wetLight[tone]);
             }
         }
-        for(int k=-3;k<=3;k++){
-            int column=(int)Math.Floor(cx/118f)+k+2,x=column*118-cx;
-            for(int y=py-ry;y<py+ry;y++){
-                int xx=x+(int)(Noise(column*77,y+cy,48)*18);
-                float u=(xx-px)/(float)rx,w=(y-py)/(float)ry,d=u*u+w*w;
-                if(d<1)frame.Tint(xx,y,Colors.Black,.5f*(1-d)*lanternGlow);
+        // The wet film answers with short hard strokes, longest just below the lantern.
+        int first=(int)MathF.Floor((py-ry+cy)/5f),from=(int)MathF.Floor((px-rx+cx)/19f);
+        for(int j=0;j<=ry*2/5;j++)for(int i=0;i<=rx*2/19+1;i++){
+            int s=Hash(from+i,first+j);
+            if(s%7>1)continue;
+            int a=(from+i)*19+s/8%11,b=(first+j)*5+s/128%4,x=a-cx,y=b-cy,step=Step(x,y);
+            if(step<2 || s%7==1 && (y<py || Math.Abs(x-px)>46))continue;
+            int w=2+step+s/1024%5;
+            for(int k=0;k<w;k++){
+                var (left,_,up,_,_)=WetSlab(a+k,b);
+                if(left>1 && up>1)frame.SetPixel(x+k,y,wetEdge[Math.Min(5,step+(k>0 && k<w-1 && step<5 && y>py?1:0))]);
             }
         }
     }

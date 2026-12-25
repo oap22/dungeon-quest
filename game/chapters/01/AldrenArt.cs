@@ -325,10 +325,23 @@ public partial class Room
             AldrenArm(body,hand,Kind(hand));
         }
         if(behind==null)return;
-        // He comes apart like dust, from the hem up to the hands.
-        for(int j=View.Top;j<(int)body.Y+30;j++)for(int i=(int)body.X-110;i<=body.X+110;i++){
-            float fleck=(i*71+j*13+i*j)%29/29f;
-            if(gone*200>body.Y+30-j+fleck*40)frame.SetPixel(i,j,behind.GetPixel(i,j));
+        // He comes apart like dust, from the hem up to the hands. Whole tatters go first, and each leaves a pale breath that drifts off.
+        float front=gone*200;
+        int foot=(int)body.Y+30;
+        var breath=new System.Collections.Generic.List<(int X,int Y,Color Ink,float Fade)>();
+        for(int j=View.Top&~1;j<foot;j+=2)for(int i=(int)body.X-110&~1;i<=body.X+110;i+=2){
+            int grain=Hash(i>>1,j>>1);
+            float age=front-(foot-j)-(Noise(i,j,11)*.68f+(grain&15)/15f*.32f)*44;
+            if(age<=0)continue;
+            var skin=frame.GetPixel(i,j);
+            bool his=age<20 && grain/16%5<2 && skin!=behind.GetPixel(i,j);
+            for(int n=0;n<2;n++)for(int m=0;m<2;m++)frame.SetPixel(i+m,j+n,behind.GetPixel(i+m,j+n));
+            if(his)breath.Add((i+2+(int)(age*.2f),j-1-(int)(age*(.15f+grain/80%4*.06f)),skin,age/20));
+        }
+        foreach(var (x,y,skin,fade) in breath){
+            var pale=skin.Lerp(Canvas.Ink("dfe4f2"),.55f);
+            int size=fade<.5f?2:1;
+            for(int n=0;n<size;n++)for(int m=0;m<size;m++)frame.Tint(x+m,y+n,pale,fade<.6f?.95f:.6f);
         }
     }
 }
