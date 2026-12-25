@@ -205,7 +205,8 @@ class Trainer:
                 room["seen"][-1, span] = self.take(env.seen)
             # The judge has not learned since the first row, so it can say all at once what each view was worth.
             views, boss = room["seen"].flatten(0, 1), self.boss.repeat(o.stretch + 1)
-            part = max(1, 8192 // self.count) * self.count
+            # A core likes parts that stay near it, and the card likes big ones.
+            part = max(1, (8192 if self.card else 1024) // self.count) * self.count
             worth = torch.cat([net.worth(*rows) for rows in zip(views.split(part), boss.split(part))]).view(o.stretch + 1, self.count)
             data = dict(room, seen=room["seen"][:-1], worth=worth[:-1], reward=self.take(reward), ended=self.take(ends != 0))
             after = torch.zeros_like(data["worth"])
