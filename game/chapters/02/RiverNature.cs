@@ -7,11 +7,11 @@ internal sealed partial class RiverPaint
     int Leaf(bool fir)=>dawn?fir?0x3f6b45:0x5b8a45:relieved?fir?0x34604a:0x4b7a48:blight?fir?0x2f4f4a:0x41604a:fir?0x30584a:0x44704c;
 
     // One crown is built from many leaf masses that share an outline and a light side.
-    void Oak(int x,int y,int h,int far,bool bough=false)
+    void Oak(int x,int y,int h,int far,bool bough=false,int step=-1)
     {
-        // Three greens, so neighbours differ: yellow, middle and blue.
-        int hue=bough?1:((x*5+y*11)/7%3+3)%3,leaf=Leaf(false);
-        leaf=hue==0?leaf+0x0c0600-0x000008:hue==2?leaf-0x090400+0x000005:leaf;
+        // Four greens, so neighbours differ: yellow, middle, blue and a deep one.
+        int hue=bough?1:step>=0?step:((x*5+y*11)/7%3+3)%3,leaf=Leaf(false);
+        leaf=hue switch{0=>leaf+0x0f0800-0x000008,2=>leaf-0x0c0300+0x000009,3=>leaf-0x0b0f04,_=>leaf};
         int c=Shade(leaf,far+Next(9)-5),rx=h/2+2,ry=h*3/8,top=y-h*3/5;
         if(!bough)Trunk(x,y,h/2,Math.Max(5,h/10),far);
         var mass=new System.Collections.Generic.List<(int X,int Y,int R,int Kind)>();
@@ -92,10 +92,10 @@ internal sealed partial class RiverPaint
             if(j%5<2)Rect(x-half/2,y-j,1,1,Shade(c,-30));
         }
     }
-    void Fir(int x,int y,int h,int far)
+    void Fir(int x,int y,int h,int far,int green=-1)
     {
-        int hue=((x*3+y*7)/5%3+3)%3,leaf=Leaf(true);
-        leaf=hue==0?leaf+0x080600:hue==2?leaf-0x040300+0x000004:leaf;
+        int hue=green>=0?green:((x*3+y*7)/5%3+3)%3,leaf=Leaf(true);
+        leaf=hue switch{0=>leaf+0x080600,2=>leaf-0x040300+0x000004,3=>leaf-0x080b05,_=>leaf};
         int c=Shade(leaf,far+Next(9)-5),tiers=Math.Max(3,3+h/24),skirt=h/7;
         shade++;
         for(int j=0;j<h*4/5;j++){int half=h*(h*4/5-j)/(h*5/2);for(int i=-half;i<=half;i++)Dusk1(x+i+6,y-skirt-j+4);}
@@ -164,41 +164,6 @@ internal sealed partial class RiverPaint
         Disc(x,y-7,4,6,Ink);Disc(x,y-7,3,5,0xb18858);Disc(x,y-7,1,3,0x86603f);
     }
 
-    // South of the pass the mountain falls away into mist.
-    void Chasm()
-    {
-        int far=dawn?0x9db4c4:0x3d4662;
-        var face=Crags(4)[2];
-        for(int i=0;i<face.Length;i++)face[i]=face[i] with{Lip=i*37%23-9};
-        Parallel.For(0,width,x=>{
-            int up=0,fall=52+(int)(18*Noise(x,3,39)+3*Lattice(x/5,8)),c;
-            var crests=new int[3];
-            int at=Array.FindIndex(face,b=>x<b.X+b.Wide),u=x-face[at].X;
-            var block=face[at];
-            bool shut=at>0 && face[at-1].Out>block.Out;
-            for(int r=0;r<3;r++)crests[r]=386+r*42-(int)(26*Noise(x+r*300,r*50,64)+9*Noise(x,r*70,17));
-            for(int y=300;y<height;y++){
-                if(Edge(x,y)>-6+5*Noise(x,y,13)){up=0;continue;}
-                up++;
-                if(up<fall+block.Lip){
-                    // Broken blocks, with the same light as the cliffs above the road.
-                    int jag=(int)(Lattice(block.X,up/9)*2.4f),side=u<block.Left+jag+up*block.Lean/11?12:u<block.Wide-block.Right+jag?-8:-32;
-                    if(u>=block.Wide-2)side=-60;else if(shut && u<6+up/12)side=-44;
-                    if(!block.Plain && u>=block.Left && Lattice((u-block.Left)/11+block.X,up/13)>.62f)side+=8;
-                    c=Shade(0x695e6c,(up<2?48:up<5?20:up<7?-34:side)-up/9*5);
-                }else{
-                    // Three ridges stand in flat bands of mist.
-                    c=Shade(far,-34+(y-340)/22*3);
-                    for(int r=0;r<3;r++){
-                        if(y<crests[r])continue;
-                        int deep=y-crests[r];
-                        c=Shade(far,-26-r*15+(deep<2?24:deep<16?6:deep<30?14:26));
-                    }
-                }
-                pixels[y*width+x]=c;
-            }
-        });
-    }
     void River()
     {
         int deep=dawn?0x3d7590:0x2b4a62;
@@ -217,7 +182,7 @@ internal sealed partial class RiverPaint
         for(int i=0;i<34;i++){
             int x=Next(width),y=437+Next(9);
             if(x>330 && x<492)continue;
-            if(i%3==0){RiverStones.Add((x,y+6));Stand(y,()=>Boulder(x,y+6,5+Next(6)));}
+            if(i%3==0){RiverStones.Add((x,x,y+6));Stand(y,()=>Boulder(x,y+6,5+Next(6)));}
             else for(int j=0;j<6;j++){int a=x+Next(11)-5,h=9+Next(9);Rect(a,y+4-h,1,h,Shade(0x5f7a4a,Next(20)-12));if(j%3==0)Rect(a,y+3-h,2,5,0x7a5238);if(j==5)Note(x-7,y-15,17,13,a,y,0);}
         }
     }

@@ -14,22 +14,63 @@ internal sealed partial class RiverPaint
         if(near<=.08)return c;
         return near>.52?0x7a3540:near>.38?0x70404a:near>.22?0x6e4a55:0x6d5561;
     }
-    /// <summary>Snow on the ledges and on the ground beside the road. The rock faces stay bare and steam a little.</summary>
+    /// <summary>Snow on the ground beside the road. It lies flat, has a thickness, and keeps off the warm rock and the fires.</summary>
     void Snow(string area)
     {
-        float much=area=="pass"?.05f:.42f;
-        Parallel.For(0,height,y=>{for(int x=0;x<width;x++){
+        bool pass=area=="pass";
+        float much=pass?.02f:.24f;
+        var lies=new bool[pixels.Length];
+        // Paving stones part the edge of a patch at their joints.
+        int joint=Shade(0x6e626a,-42);
+        Parallel.For(1,height-1,y=>{for(int x=1;x<width-1;x++){
             int k=y*width+x;
             float d=edge[k];
-            if(solid[k] || area=="pass" && y>=300 && d<-4+5*Noise(x,y,13))continue;
-            float drift=Noise(x*.8f,y*1.3f,34)+.45f*Noise(x,y,11)-(d>14?(d-14)*.1f:0);
-            // The warm stone and the bare rock have melted a ring around them.
-            if(area=="pass"){float ring=V.Distance(new(x,y),new(612,214));if(ring<34+4*Noise(x,y,9))continue;}
-            if(drift<much-.18f)continue;
-            int c=drift<much?0xa9b6c8:drift<much+.3f?0xc6d2e0:0xdde7f0;
-            if(drift>=much && y>0 && Noise(x*.8f,(y-2)*1.3f,34)+.45f*Noise(x,y-2,11)-(d>14?(d-14)*.1f:0)<much-.1f)c=0x8d9bb2;
-            pixels[k]=Shade(c,blight?-34:-18);
+            if(solid[k] || pass && y>=300 && d<-4+5*Noise(x,y,13) || Melted(pass,x,y))continue;
+            // Wider than high, because the view looks down on it at a slant.
+            float drift=Noise(x*.62f,y*1.55f,34)+.4f*Noise(x*.7f,y*1.6f,12)-(d>14?(d-14)*.1f:0);
+            lies[k]=drift>much && !(drift<much+.1f && pixels[k]==joint);
         }});
+        // Small spots melt and small holes close.
+        var seen=new bool[pixels.Length];var queue=new System.Collections.Generic.List<int>();
+        for(int i=width+1;i<lies.Length-width-1;i++){
+            if(!lies[i] && lies[i-width] && !solid[i]){
+                // Count the hole row by row. A real gap in a patch is larger than this.
+                int wide=0;while(wide<16 && !lies[i+wide])wide++;
+                int deep=0;while(deep<9 && !lies[i+wide/2+deep*width] && i+(deep+1)*width<lies.Length-width)deep++;
+                if(wide<16 && deep<9 && lies[i-1])for(int j=0;j<wide;j++)if(!solid[i+j])lies[i+j]=true;
+            }
+        }
+        for(int i=0;i<lies.Length;i++){
+            if(!lies[i] || seen[i])continue;
+            queue.Clear();queue.Add(i);seen[i]=true;
+            for(int q=0;q<queue.Count;q++)foreach(int n in new[]{queue[q]-1,queue[q]+1,queue[q]-width,queue[q]+width})if(lies[n] && !seen[n]){seen[n]=true;queue.Add(n);}
+            if(queue.Count<70)foreach(int n in queue)lies[n]=false;
+        }
+        int dim=blight?-34:-18;
+        for(int y=height-4;y>3;y--)for(int x=width-4;x>3;x--){
+            int k=y*width+x;
+            if(!lies[k]){
+                // The patch stands a little above the ground: a thin line of night blue on the lower right.
+                if(!solid[k] && (lies[k-width] || lies[k-1] || lies[k-width-1]))Dim(x,y,.62);
+                else if(!solid[k] && lies[k-2*width-2])Dim(x,y,.3);
+                continue;
+            }
+            bool low=!lies[k+width] || !lies[k+2*width] || !lies[k+1] || !lies[k+width+1],rim=!lies[k-width] || !lies[k-1];
+            // A few flat hollows show that the snow has a surface.
+            bool dip=Noise(x*.5f+90,y*1.7f,13)>.5f && lies[k-3*width] && lies[k+4*width] && lies[k+4] && lies[k-4];
+            pixels[k]=Shade(low?0x8d9fb8:rim?0xeef4f8:dip?0xb9c7d7:0xcdd8e4,dim);
+        }
+    }
+    // Rings of bare ground around the warm stone, the forge with its anvil and the pit of the smithy.
+    bool Melted(bool pass,int x,int y)
+    {
+        float wave=4*Noise(x,y,9);
+        if(pass)return V.Distance(new(x,y),new(612,214))<34+wave;
+        // Along the inn, under the smithy wall and in the roofed bay it stays dry.
+        if(x is >84 and <382 && y is >112 and <232 || x is >520 and <700 && y is >190 and <236 || x is >548 and <722 && y is >336 and <418)return true;
+        float gx=Math.Max(0,Math.Abs(x-500)-22),gy=Math.Max(0,Math.Max(160-y,y-216));
+        float px=Math.Max(0,Math.Max(222-x,x-364)),py=Math.Max(0,Math.Max(336-y,y-432));
+        return MathF.Sqrt(gx*gx+gy*gy)<45+wave || MathF.Sqrt(px*px+py*py)<20+wave;
     }
     void PeaksMarks(string area)
     {
@@ -189,6 +230,7 @@ public partial class Room
         if(area is not ("pass" or "ironhaven" or "mines"))return;
         HearBeat(area);
         float beat=Beat();
+        if(area=="pass"){ChasmMist();SnowDust();RopeLoad();}
         if(area=="pass")foreach(var (x,y) in new[]{(226,206),(612,212)}){
             // Warm air stands over the bare rock.
             for(int i=0;i<7;i++){float t=(clock*.22f+i/7f)%1;int a=x-14+i*5-cx+(int)(3*MathF.Sin(clock+i)),b=y-10-(int)(t*30)-cy;frame.Tint(a,b,Canvas.Ink("e8eef6"),.35f*(1-t));frame.Tint(a+1,b,Canvas.Ink("e8eef6"),.35f*(1-t));frame.Tint(a,b-1,Canvas.Ink("e8eef6"),.25f*(1-t));}

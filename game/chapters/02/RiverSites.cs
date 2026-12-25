@@ -162,7 +162,6 @@ internal sealed partial class RiverPaint
                 Wash(410,74,44,28,0xffc060,.28);
                 Line(0,30,236,64,Ink,2);Line(0,29,236,63,0x8a7a78);Line(236,63,360,30,Ink,2);Line(236,62,360,29,0x8a7a78);
                 Slant(222,176,22,8,26);Beam(228,58,10,118,0x6a4a40);Beam(213,60,40,8,0x8a644c);Line(230,92,216,70,Ink,5);Line(230,92,216,70,0x8a644c,3);Line(236,92,250,70,Ink,5);Line(236,92,250,70,0x8a644c,3);Lamp(246,86);
-                Rect(118,49,2,14,Ink);Beam(104,62,30,18,0x7d543e);Disc(119,62,12,4,0xa0603e);
                 Fence(366,436,86);Milestone(300,190);Barrel(560,206,0x7d5638);Crate(572,206,22,12,0x8a6040);
                 break;
             case "ironhaven":

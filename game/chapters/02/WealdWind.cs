@@ -11,7 +11,10 @@ internal sealed partial class RiverPaint
     /// <summary>Small lights of the last painted hall. Kind 0 is a lantern, 1 a candle.</summary>
     internal static readonly List<(int X,int Y,int Kind)> Lights=new();
     internal static readonly int[] Shore=new int[Visit.District.Width];
-    internal static readonly List<(int X,int Y)> RiverStones=new();
+    internal static readonly List<(int West,int East,int Y)> RiverStones=new();
+    static bool[] firm=new bool[1];
+    /// <summary>True where water, not stone, shows at this place of the last painted land.</summary>
+    internal static bool Open(int x,int y)=>!firm[y*Visit.District.Width+x];
     void Note(int x,int y,int w,int h,int a,int b,int kind)
     {
         // Halls have no wind. Only the land has an edge map.
@@ -22,6 +25,15 @@ internal sealed partial class RiverPaint
     // Whatever was painted over later does not move. The rest is thinned out.
     void Settle()
     {
+        SettleMist();
+        firm=solid;
+        // The width of each stone at its water line.
+        for(int i=0;i<RiverStones.Count;i++){
+            var (x,_,y)=RiverStones[i];int west=x,east=x;
+            while(west>2 && x-west<16 && (solid[(y-2)*width+west-1] || solid[(y-2)*width+west-2]))west--;
+            while(east<width-3 && east-x<16 && (solid[(y-2)*width+east+1] || solid[(y-2)*width+east+2]))east++;
+            RiverStones[i]=(west,east,y);
+        }
         var kept=new List<Sprig>();
         foreach(var one in Sprigs){
             if(pixels[one.At]!=one.Seen)continue;
@@ -97,16 +109,27 @@ public partial class Room
             if(part<11)Box(x-cx,y+(step+x/31)%3-1,1,1,foam);
             else if(part is >16 and <24)Box(x-cx,y+4,1,1,pale);
         }
-        void Wake(int x,int y,int long_){
-            if(x-cx>View.Right || x-cx<View.Left-long_)return;
-            for(int k=0;k<3;k++){
-                float t=(clock*.8f+k/3f)%1;int far=(int)(t*long_);string ink=t<.45f?foam:pale;
-                Box(x+far-cx,y-cy-1-far/3,4,1,ink);Box(x+far-cx,y-cy+1+far/3,4,1,ink);
-            }
+        // Three slow pictures a second. Foam near the thing, the pale water tone further out.
+        int beat=(int)(clock*3)%3;
+        void Wet(int x,int y,string ink){
+            if((uint)x<(uint)Visit.District.Width && (uint)y<(uint)Visit.District.Height && RiverPaint.Open(x,y))Box(x-cx,y-cy,1,1,ink);
         }
-        Wake(478,470,24);Wake(478,500,24);
-        for(int k=0;k<2;k++)foreach(int y in new[]{469,499}){int beat=(int)(clock*5+k*2)%3;Box(338-beat-cx,y-3+k*6-cy,4,1,foam);}
-        foreach(var (x,y) in RiverPaint.RiverStones)if(x is <316 or >480 && y>RiverPaint.Shore[Math.Clamp(x,0,RiverPaint.Shore.Length-1)]-3)Wake(x+8,y+1,13);
+        void Line(int x,int y,int long_,int lean){for(int k=0;k<long_;k++)Wet(x+k,y+k/5*lean,k<long_/3?foam:pale);}
+        foreach(var (west,east,y) in RiverPaint.RiverStones){
+            if(east-cx<View.Left-20 || west-cx>View.Right+20 || west<346 && east>338)continue;
+            // The water parts on the left side of the stone and closes behind it.
+            for(int k=0;k<4;k++)Wet(west-1-(k is 1 or 2?1:0),y-2+k,foam);
+            Line(west+2+beat,y+1,east-west-4,0);
+            Line(east+1,y-1,7+beat,-1);Line(east-1+beat,y+1,9,1);
+        }
+        foreach(int y in new[]{469,505}){
+            // A curved cap on the upstream side of the post. Two lines run off along the beam.
+            for(int k=-2;k<=2;k++)Wet(k is -2 or 2?342:341-(beat==1 && k==0?1:0),y+k,foam);
+            Wet(342,y-1,pale);Wet(342,y,pale);Wet(342,y+1,pale);
+            for(int k=0;k<6;k++){Wet(342,y-4-k-beat,k<2?foam:pale);Wet(342,y+4+k+beat,k<2?foam:pale);}
+            // Behind the bridge the water closes again.
+            Line(479,y-3,8+beat*2,-1);Line(481+beat,y+1,10,1);
+        }
     }
     /// <summary>Lanterns and candles of the grove halls, and the water of the cloister.</summary>
     partial void SanctumLife()

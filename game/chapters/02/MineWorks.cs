@@ -85,25 +85,40 @@ internal sealed partial class RiverPaint
                 break;
         }
     }
-    /// <summary>Ground like the roof of a mouth: long low folds that bend around the middle.</summary>
+    /// <summary>Ground like the roof of a mouth: soft wet folds that bend around a calm middle.</summary>
     void Palate(int c)
     {
-        Rect(L,T,R-L+1,B-T+1,c);
-        for(int row=-2;row<25;row++){
-            int high=9+Math.Abs((int)(Lattice(row,5)*3));
-            for(int x=L-Next(60);x<R;){
-                int len=40+Next(71),shift=Next(5)-2,tone=Next(3)*3-3;
-                for(int i=0;i<len-4;i++){
-                    int a=x+i;
-                    if(a<L || a>R)continue;
-                    float u=(a-240)/240f;
-                    int y=T+row*12+shift+(int)((145-T-row*12)*u*u*.3f);
-                    // Both ends run out to a point.
-                    int near=Math.Min(i,len-5-i),h=near<3?3:near<8?high-4:high;
-                    int top=y+(high-h)/2;
-                    for(int j=0;j<h;j++){int b=top+j;if(b>=T && b<=B)Pix(a,b,Shade(c,j==0?18+tone:j<h/2?6+tone:j<h-3?tone:-20));}
+        // The colour of the wall, sunk into shade. Broad flat stains keep the skin from looking like boards.
+        int skin=Shade(Blend(c,0x5e2a35,.62),-22),mid=Shade(Blend(c,0x74323d,.6),-19),under=Blend(skin,0x24121f,.42);
+        for(int y=T;y<=B;y++)for(int x=L;x<=R;x++){
+            float n=Noise(x*.7f,y*1.1f,41);
+            Pix(x,y,Shade(skin,n>.34f?5:n<-.36f?-7:0));
+        }
+        for(int row=-3;row<18;row++)for(int x=L-Next(80);x<R;){
+            int len=46+Next(76),shift=Next(5)-2,rank=Next(3),gap=12+Next(42),from=x;
+            x+=len+gap;
+            float middle=(from+len/2f-240)/240f;
+            int at=T+row*16+shift+(int)((145-T-row*16)*middle*middle*.36f);
+            // The fight has the middle to itself. Only a few faint folds cross it.
+            bool calm=Math.Abs(from+len/2-240)<116 && Math.Abs(at-T-(B-T)/2)<64;
+            if(calm && (row+from/40)%3!=0)continue;
+            int high=rank==0?4:5;
+            for(int i=0;i<len;i++){
+                int a=from+i;
+                if(a<L || a>R)continue;
+                float u=(a-240)/240f;
+                int y=T+row*16+shift+(int)((145-T-row*16)*u*u*.36f+1.2f*MathF.Sin(i*.08f+from));
+                // Round ends, a lit back, and a dark plum edge below.
+                int near=Math.Min(i,len-1-i),cut=near<1?2:near<3?1:0;
+                for(int j=cut;j<high+2-cut;j++){
+                    int b=y+j;
+                    if(b<T || b>B)continue;
+                    bool low=j>=high-cut;
+                    int tone=low?under:j==cut && near>3?Shade(mid,calm?4:12):Shade(mid,j>=high-1-cut?-12:0);
+                    Pix(a,b,calm?Blend(skin,tone,.5):tone);
                 }
-                x+=len;
+                // A wet spot sits on the back of some folds.
+                if(!calm && rank==2 && i>len/4 && i<len/4+7)Pix(a,y+1,Shade(mid,24));
             }
         }
     }
