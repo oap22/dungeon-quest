@@ -2,6 +2,7 @@ using Godot;
 using System;
 using System.Runtime.CompilerServices;
 using System.Collections.Generic;
+using System.IO;
 using System.Numerics;
 using System.Runtime.InteropServices;
 
@@ -14,11 +15,52 @@ public partial class FracturedLands : BeyondTheRiver
     internal bool[] Ice;
     internal override Image Terrain(Visit visit,Image tree,Image meadow)
     {
-        var land=new ThirdLandscape(visit.Progress.Area,visit.Current,!visit.SeaStill,visit.DoorOpen);
+        // Everything that a land is made of. Its district never changes in anything that shows.
+        var (area,away,open)=(visit.Progress.Area,!visit.SeaStill,visit.DoorOpen);
+        string kept=Room.SharedFile($"land-{area}-{away}-{open}");
+        if(kept!=null && File.Exists(kept))return Take(kept);
+        var land=new ThirdLandscape(area,visit.Current,away,open);
         var image=land.Paint();
         Glints=land.Glints.ToArray();
         Ice=land.Ice;
         Risen?.Dispose();Risen=land.Risen;
+        if(kept!=null)Keep(kept,image);
+        return image;
+    }
+    // The six orders of a shared story proof visit the same lands again and again, so the first one paints a land for all of them.
+    void Keep(string path,Image image)
+    {
+        // Another process may look for the file now, so it gets its name when it is whole.
+        string part=path+"-"+System.Environment.ProcessId;
+        using(var file=File.Create(part)){
+            void Add<T>(T[] all) where T:unmanaged
+            {
+                int count=all?.Length??-1;
+                file.Write(MemoryMarshal.AsBytes(new ReadOnlySpan<int>(in count)));
+                file.Write(MemoryMarshal.AsBytes<T>(all));
+            }
+            Add(Canvas.Read(image).Pixels);
+            Add(Risen==null?null:Canvas.Read(Risen).Pixels);
+            Add(Glints);Add(Ice);
+        }
+        File.Move(part,path,true);
+    }
+    Image Take(string path)
+    {
+        using var file=File.OpenRead(path);
+        T[] Next<T>() where T:unmanaged
+        {
+            int count=0;
+            file.ReadExactly(MemoryMarshal.AsBytes(new Span<int>(ref count)));
+            if(count<0)return null;
+            var all=GC.AllocateUninitializedArray<T>(count);
+            file.ReadExactly(MemoryMarshal.AsBytes<T>(all));
+            return all;
+        }
+        static Image Picture(uint[] pixels)=>pixels==null?null:Canvas.Made(new(pixels,Visit.District.Width,Visit.District.Height));
+        var image=Picture(Next<uint>());
+        Risen?.Dispose();Risen=Picture(Next<uint>());
+        Glints=Next<Vector2I>();Ice=Next<bool>();
         return image;
     }
 }

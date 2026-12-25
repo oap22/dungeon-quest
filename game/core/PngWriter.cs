@@ -110,6 +110,7 @@ internal sealed class PngWriter
         return count;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void Under(ReadOnlySpan<uint> row,ReadOnlySpan<uint> above,Span<uint> to)
     {
         var a=MemoryMarshal.AsBytes(row);var b=MemoryMarshal.AsBytes(above);var c=MemoryMarshal.AsBytes(to);
@@ -120,6 +121,7 @@ internal sealed class PngWriter
     }
 
     /// <summary>Repeat what came before, in pieces of at most 258 bytes and at least 3.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     int Match(int count,int length,int back)
     {
         int way=Way(back);

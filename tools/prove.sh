@@ -6,8 +6,8 @@ mkdir -p "$1"; out="${1:A}"; cd "${0:A:h:h}"; source env.sh
 tools/build.sh
 rm -f "$out"/{chapter-two,weald-first,peaks-first,postgame}.json "$out"/part?.log(N)
 rm -rf "$out/parts"; mkdir "$out/parts"
-# These runs are short, so do not measure code for a second round of tuning, and clean up memory less often.
-export DOTNET_TieredPGO=0 DOTNET_GCgen0size=0x4000000 QUEST_CHAPTER_TEST="$out"
+# These runs are short, so do not measure code for a second round of tuning, start that round at once, and clean up memory less often.
+export DOTNET_TieredPGO=0 DOTNET_TC_CallCountingDelayMs=0 DOTNET_GCgen0size=0x4000000 QUEST_CHAPTER_TEST="$out"
 play(){ ./Play.command --headless --quit-after 99 > "$out/part$1.log" 2>&1 || echo "FAIL part $1 stopped early" >> "$out/part$1.log"; }
 # The first process plays Chapter I and saves. The others start from its saves. There is work for seven of them.
 { QUEST_PROOF_SHARE=first play 0; touch "$out/parts/over"; } &

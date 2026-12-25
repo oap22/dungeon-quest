@@ -10,6 +10,8 @@ public partial class Room
 {
     /// <summary>Several processes share this story proof.</summary>
     static readonly bool Shared=System.Environment.GetEnvironmentVariable("QUEST_PROOF_SHARE") is {Length:>0};
+    /// <summary>A file that the processes of a shared proof keep for each other until its end, or null outside of one.</summary>
+    internal static string SharedFile(string name)=>Shared?Path.Combine(System.Environment.GetEnvironmentVariable("QUEST_CHAPTER_TEST"),"parts",name):null;
     partial void HelpRoad(bool west,string directory);
     partial void HelpOrder(int order,string directory);
     /// <summary>Play one free part. The rooms remember what they have seen, so the next part needs a new room.</summary>

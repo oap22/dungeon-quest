@@ -12,7 +12,7 @@ public partial class Room
             // The six orders wait for the end of both roads, so play the roads without pictures first. Another process makes the pictures.
             foreach(bool west in new[]{true,false}){
                 var proof=new PeerProof(Visit.Resume(start.Save()),(game,_)=>{
-                    // The last floor mirrors the bridge as the traveller last saw it.
+                    // A later area copies the last picture of this place, so draw it here too.
                     if(game.Map!=Visit.Place.Bridge)return;
                     (visit,clock)=(game,game.Time);
                     Render();
