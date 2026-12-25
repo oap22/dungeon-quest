@@ -136,7 +136,9 @@ internal sealed class Attention(int inputs,int states,int outputs,int length,int
     int Ask=>Graph.Size(States,width);
     // The one weight after the question says how fast old attacks fade.
     internal override int Weights=>2*Label+Ask+1+Graph.Size(States+width,hidden)+Graph.Size(hidden,Outputs);
-    internal override List<Graph.Vec> Fresh(Graph g)=>new();
+    internal override List<Graph.Vec> Fresh(Graph g)=>g.Learning?new(Most+2):new();
+    /// <summary>How many vectors the memory holds in training before the old ones go.</summary>
+    internal int Most=>8*length;
     internal override List<Graph.Vec> Recall(Graph g,float[] kept)=>
         kept.Length%(2*width)==0 && kept.Length<=2*length*width && Array.TrueForAll(kept,v=>Math.Abs(v)<=1)?Cut(g,kept,width):null;
     internal override void Observe(Graph g,List<Graph.Vec> kept,float[] what)=>Observe(g,kept,what,0);
@@ -146,11 +148,13 @@ internal sealed class Attention(int inputs,int states,int outputs,int length,int
         var x=g.Given(what);
         kept.Add(g.Tanh(g.Layer(x,width,0)));
         kept.Add(g.Tanh(g.Layer(x,width,Label)));
-        if(kept.Count-first>2*length)kept.RemoveRange(first,2);
+        // Learning moves the list seldom, because that takes longer than the sums. Nobody else reads it there.
+        if(kept.Count-first>(g.Learning?Most:2*length))kept.RemoveRange(first,kept.Count-first-2*length);
     }
     internal override Graph.Vec Values(Graph g,float[] seen,List<Graph.Vec> kept)=>Values(g,seen,kept,0);
     internal Graph.Vec Values(Graph g,float[] seen,List<Graph.Vec> kept,int first)
     {
+        first=Math.Max(first,kept.Count-2*length);
         var now=g.Given(seen.AsSpan(0,States));
         Graph.Vec found;
         if(kept.Count==first)found=g.Of(new float[width]);
@@ -219,7 +223,12 @@ internal sealed class Council:Design
     internal override int Weights=>Gate+dense.Weights+recurrent.Weights+attention.Weights;
     internal override bool Remembers=>true;
     // The first part of the memory belongs to the recurrent net and the rest to attention.
-    internal override List<Graph.Vec> Fresh(Graph g)=>recurrent.Fresh(g);
+    internal override List<Graph.Vec> Fresh(Graph g)
+    {
+        var own=recurrent.Fresh(g);
+        if(g.Learning)own.EnsureCapacity(attention.Most+3);
+        return own;
+    }
     internal override List<Graph.Vec> Recall(Graph g,float[] kept)
     {
         if(kept.Length<recurrent.Kept || recurrent.Recall(g,kept[..recurrent.Kept]) is not {} own || attention.Recall(g,kept[recurrent.Kept..]) is not {} past)return null;

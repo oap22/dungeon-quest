@@ -11,12 +11,17 @@ internal sealed class Graph
         internal readonly float[] V,G;
         /// <summary>Numbers from outside. Nothing before them learns, so nobody needs their slope.</summary>
         internal bool Given;
+        /// <summary>Its number in the room of a graph that learns.</summary>
+        internal int Id;
+        /// <summary>Somebody remembers it, so it left its shelf.</summary>
+        internal bool Held;
         internal Vec(float[] v,bool learning){V=v;G=learning?new float[v.Length]:null;}
         internal int Length=>V.Length;
     }
     internal enum Kind { Layer, Tanh, Sigmoid, Softmax, Join, Blend, Times, Rest, Mix, Match, Fade }
-    /// <summary>One step that Back walks through again. Its rows are the ones from First on, Count of them.</summary>
-    internal record struct Deed(Kind Kind,Vec To,Vec A,Vec B,Vec C,Vec D,int First,int Count,int At,float Scale);
+    /// <summary>One step that Back walks through again. It names its vectors by number, because a number is written much faster than a reference.
+    /// Its rows are the ones from First on, Count of them.</summary>
+    internal struct Deed { internal Kind Kind;internal int To,A,B,C,D,First,Count,At;internal float Scale; }
     /// <summary>Room for the vectors and the steps of a calculation. The next graph of the same thread can use it again, when this one is done.</summary>
     internal sealed class Store
     {
@@ -25,12 +30,15 @@ internal sealed class Graph
         internal int[] Sizes=new int[8],Used=new int[8];
         internal int Kinds;
         internal Deed[] Tape=Array.Empty<Deed>();
-        internal Vec[] Rows=Array.Empty<Vec>();
+        internal int[] Rows=Array.Empty<int>();
+        /// <summary>Every vector that learns, by its number.</summary>
+        internal readonly List<Vec> All=new();
         internal readonly Vec[][] Room=new Vec[2][];
         /// <summary>The shelf of this size.</summary>
         internal int Shelf(int size)
         {
-            for(int i=0;i<Kinds;i++)if(Sizes[i]==size)return i;
+            var sizes=Sizes;
+            for(int i=0;i<sizes.Length;i++)if(sizes[i]==size && i<Kinds)return i;
             if(Kinds==Sizes.Length){Array.Resize(ref Shelves,2*Kinds);Array.Resize(ref Sizes,2*Kinds);Array.Resize(ref Used,2*Kinds);}
             Sizes[Kinds]=size;Used[Kinds]=0;Shelves[Kinds]=new Vec[4];
             return Kinds++;
@@ -46,7 +54,7 @@ internal sealed class Graph
     internal int Start;
     /// <summary>Slopes has one number for each weight. Leave it out in the game.</summary>
     /// <param name="columns">The same weights turned round, if somebody has them already.</param>
-    /// <param name="store">The room of an earlier graph that is done.</param>
+    /// <param name="store">The room of an earlier graph that is done. Graphs that learn and graphs that do not each need their own.</param>
     internal Graph(float[] weights,float[] slopes=null,Columns columns=null,Store store=null)
     {
         (this.weights,this.slopes)=(weights,slopes);
@@ -60,12 +68,19 @@ internal sealed class Graph
     internal void Keep(List<Vec> memory)
     {
         if(memory==null)return;
+        foreach(var one in memory)one.Held=true;
         for(int k=0;k<store.Kinds;k++){
             var shelf=store.Shelves[k];
-            for(int i=0;i<store.Used[k];i++)if(memory.Contains(shelf[i]))shelf[i]=null;
+            for(int i=0;i<store.Used[k];i++)if(shelf[i]?.Held==true)shelf[i]=null;
         }
     }
-    internal Vec Of(params float[] v)=>new(v,Learning);
+    internal Vec Of(params float[] v)
+    {
+        if(!Learning)return new(v,false);
+        var x=New(v.Length);
+        v.CopyTo(x.V,0);
+        return x;
+    }
     /// <summary>What a net sees.</summary>
     internal Vec Given(ReadOnlySpan<float> v)
     {
@@ -82,9 +97,10 @@ internal sealed class Graph
         if(used==shelf.Length){Array.Resize(ref shelf,2*used);store.Shelves[k]=shelf;}
         ref var place=ref shelf[used];
         var one=place;
-        // The same room can serve a graph that learns after one that does not.
-        if(one==null || one.G==null && Learning)place=one=new(new float[size],Learning);
-        else if(Learning)one.G.AsSpan().Clear();
+        if(one==null){
+            place=one=new(new float[size],Learning);
+            if(Learning){one.Id=store.All.Count;store.All.Add(one);}
+        }else if(Learning)one.G.AsSpan().Clear();
         one.Given=false;
         return one;
     }
@@ -100,9 +116,15 @@ internal sealed class Graph
     {
         if(!Learning)return;
         if(deeds==store.Tape.Length)Array.Resize(ref store.Tape,Math.Max(256,2*deeds));
+        ref var deed=ref store.Tape[deeds++];
+        deed.Kind=kind;deed.To=to.Id;deed.A=a.Id;deed.At=at;deed.Scale=scale;
+        if(b!=null)deed.B=b.Id;
+        if(c!=null)(deed.C,deed.D)=(c.Id,d.Id);
+        if(list.IsEmpty)return;
         if(rows+list.Length>store.Rows.Length)Array.Resize(ref store.Rows,Math.Max(256,2*(rows+list.Length)));
-        store.Tape[deeds++]=new(kind,to,a,b,c,d,rows,list.Length,at,scale);
-        list.CopyTo(store.Rows.AsSpan(rows));
+        (deed.First,deed.Count)=(rows,list.Length);
+        var ids=store.Rows.AsSpan(rows,list.Length);
+        for(int i=0;i<ids.Length;i++)ids[i]=list[i].Id;
         rows+=list.Length;
     }
 
@@ -216,12 +238,13 @@ internal sealed class Graph
     /// <summary>Sends the slopes back from the results to the weights. Set G on the results first.</summary>
     internal void Back()
     {
-        for(int i=deeds-1;i>=0;i--)Back(store.Tape[i]);
+        var all=System.Runtime.InteropServices.CollectionsMarshal.AsSpan(store.All);
+        for(int i=deeds-1;i>=0;i--)Back(store.Tape[i],all);
         deeds=rows=0;
     }
-    void Back(in Deed deed)
+    void Back(in Deed deed,ReadOnlySpan<Vec> all)
     {
-        var (y,x,b)=(deed.To,deed.A,deed.B);
+        Vec y=all[deed.To],x=all[deed.A],b;
         switch(deed.Kind){
             case Kind.Layer:
                 Lanes.Back(weights.AsSpan(deed.At),slopes.AsSpan(deed.At),x.V,x.Given?default:x.G,y.G);
@@ -234,34 +257,48 @@ internal sealed class Graph
                 for(int i=0;i<x.Length;i++)x.G[i]+=y.V[i]*(y.G[i]-mean);
                 break;
             case Kind.Join:
+                b=all[deed.B];
                 if(!x.Given)for(int i=0;i<x.Length;i++)x.G[i]+=y.G[i];
                 if(!b.Given)for(int i=0;i<b.Length;i++)b.G[i]+=y.G[x.Length+i];
                 break;
             case Kind.Blend:
-                var (c,e)=(deed.C,deed.D);
+                b=all[deed.B];
+                Vec c=all[deed.C],e=all[deed.D];
                 for(int i=0;i<y.Length;i++){
                     float d=y.G[i];
                     x.G[i]+=d*b.V[i];b.G[i]+=d*x.V[i];c.G[i]+=d*e.V[i];e.G[i]+=d*c.V[i];
                 }
                 break;
-            case Kind.Times:for(int i=0;i<y.Length;i++){x.G[i]+=y.G[i]*b.V[i];b.G[i]+=y.G[i]*x.V[i];}break;
+            case Kind.Times:b=all[deed.B];for(int i=0;i<y.Length;i++){x.G[i]+=y.G[i]*b.V[i];b.G[i]+=y.G[i]*x.V[i];}break;
             case Kind.Rest:for(int i=0;i<y.Length;i++)x.G[i]-=y.G[i];break;
             case Kind.Mix:
                 var mixed=store.Rows.AsSpan(deed.First,deed.Count);
-                for(int k=0;k<mixed.Length;k++){
-                    var row=mixed[k];
-                    float sum=x.G[k];
+                int m=0;
+                // Four rows side by side, as in Match.
+                for(;m+4<=mixed.Length;m+=4){
+                    Vec o=all[mixed[m]],p=all[mixed[m+1]],q=all[mixed[m+2]],r=all[mixed[m+3]];
+                    var slope=y.G.AsSpan();
+                    ReadOnlySpan<float> v0=o.V.AsSpan(0,slope.Length),v1=p.V.AsSpan(0,slope.Length),v2=q.V.AsSpan(0,slope.Length),v3=r.V.AsSpan(0,slope.Length);
+                    float s0=x.G[m],s1=x.G[m+1],s2=x.G[m+2],s3=x.G[m+3];
+                    for(int i=0;i<slope.Length;i++){float g=slope[i];s0+=g*v0[i];s1+=g*v1[i];s2+=g*v2[i];s3+=g*v3[i];}
+                    (x.G[m],x.G[m+1],x.G[m+2],x.G[m+3])=(s0,s1,s2,s3);
+                    Lanes.Add(o.G,y.G,x.V[m]);Lanes.Add(p.G,y.G,x.V[m+1]);Lanes.Add(q.G,y.G,x.V[m+2]);Lanes.Add(r.G,y.G,x.V[m+3]);
+                }
+                for(;m<mixed.Length;m++){
+                    var row=all[mixed[m]];
+                    float sum=x.G[m];
                     for(int i=0;i<y.Length;i++)sum+=y.G[i]*row.V[i];
-                    x.G[k]=sum;
-                    Lanes.Add(row.G,y.G,x.V[k]);
+                    x.G[m]=sum;
+                    Lanes.Add(row.G,y.G,x.V[m]);
                 }
                 break;
             case Kind.Match:
                 var matched=store.Rows.AsSpan(deed.First,deed.Count);
                 for(int k=0;k<matched.Length;k++){
                     float d=deed.Scale*y.G[k];
-                    Lanes.Add(x.G,matched[k].V,d);
-                    Lanes.Add(matched[k].G,x.V,d);
+                    var row=all[matched[k]];
+                    Lanes.Add(x.G,row.V,d);
+                    Lanes.Add(row.G,x.V,d);
                 }
                 break;
             case Kind.Fade:for(int k=0;k<x.Length;k++){x.G[k]+=y.G[k];slopes[deed.At]-=y.G[k]*Age(k,x.Length,deed.Scale);}break;
