@@ -6,7 +6,6 @@
 set -eu
 cd "${0:A:h}"; source env.sh
 folder="$PWD/.local/lockon"; mkdir -p "$folder"
-# Stop on a failed build: the old game would start and hide the mistake.
-log=$(dotnet build game 2>&1) || { print -r -- "$log" | grep " error " | sort -u | cut -c1-220; echo "BUILD FAILED"; exit 1; }
+tools/build.sh quiet
 QUEST_BOSS=road QUEST_START="$folder" dotnet run -c Release --project checks
 QUEST_SAVES="$folder" ./Play.command

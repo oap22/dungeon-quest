@@ -3,9 +3,7 @@
 # usage: tools/prove.sh OUTDIR     prints failures and the number of passed checks
 set -e
 mkdir -p "$1"; out="${1:A}"; cd "${0:A:h:h}"; source env.sh
-# Stop on a failed build: the old game would pass and hide the mistake.
-log=$(dotnet build game 2>&1) || { print -r -- "$log" | grep " error " | sort -u | cut -c1-220; echo "BUILD FAILED"; exit 1; }
-print -r -- "$log" | grep -E "rror\(s\)" | sort -u
+tools/build.sh
 rm -f "$out/weald-first.json" "$out/peaks-first.json" "$out/part0.log"
 QUEST_PROOF_ORDER=0 QUEST_CHAPTER_TEST="$out" ./Play.command --headless --quit-after 3 > "$out/part0.log" 2>&1 &
 first=$!
