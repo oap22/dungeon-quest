@@ -31,7 +31,7 @@ public partial class Room
         }
         for(int i=x-4;i<x+HouseWide+4;i++){
             Dab(g,i,foot-HouseFoot+HouseTop-1,1,1,"2a2438");
-            if(i>=x && i<x+HouseWide)for(int j=0;j<5;j++)g.Tint(i,foot-HouseFoot+421+j,Canvas.Ink("14152c"),.5f-j*.09f);
+            if(i>=x && i<x+HouseWide)for(int j=0;j<5;j++)g.Tint(i,foot-HouseFoot+421+j,Canvas.Bits("14152c"),Canvas.Part(.5f-j*.09f));
         }
         Footing(g,x,foot,HouseWide,x+79);
         if(!lit)Bowl(g,x+79+16,foot+3);
@@ -46,12 +46,12 @@ public partial class Room
         var g=road=new Canvas(w,360);
         roadFront=new Canvas(w,360);
         string[] green={"4d7638","597f3b","66903e","7d9f45"},floor={"22382c","2a4431","335238","3d5f3c"},earth={"8f7250","a28259","b19264","c1a275"};
-        for(int y=0;y<360;y+=2)for(int x=-(Hash(y,2)&3);x<w;x+=4){
+        Spread(0,180,[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] (pair)=>{int y=pair*2;for(int x=-(Hash(y,2)&3);x<w;x+=4){
             float n=Noise(x,y*2,41)*.75f+Noise(x,y*3,10)*.25f+(Hash(x>>2,y)&7)*.016f-.05f;
             int tone=Math.Clamp((int)(n*5.4f)-1,0,3);
             Dab(g,x,y,4,2,(x+(n-.5f)*160<Woods?floor:green)[tone]);
-        }
-        for(int x=0;x<w;x++){
+        }});
+        Spread(0,w,[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] (x)=>{
             int top=199+(int)(Noise(x,1,17)*8-Noise(x,2,5)*3),bottom=269+(int)(Noise(x,3,19)*8);
             for(int y=top;y<bottom;y++){
                 int side=Math.Min(y-top,bottom-y);
@@ -59,7 +59,7 @@ public partial class Room
                 int tone=side<4?0:Math.Clamp((int)(n*4.6f)-(y is >219 and <227 or >245 and <253?1:0),0,3);
                 Dab(g,x,y,1,1,side<2?"7a6440":earth[tone]);
             }
-        }
+        });
         for(int i=0;i<520;i++){
             int x=Hash(i,71)%w,y=i%2==0?188+Hash(i,72)%14:268+Hash(i,72)%60;
             if(x<Woods)Tuft(g,x,y,Hash(i,73),"6d8f49","466f3a","20372c");else Tuft(g,x,y,Hash(i,73));
@@ -75,7 +75,7 @@ public partial class Room
             int s=Hash(x*3,y);
             Stalk(g,x,y+s%4,54+s%13,Lean(s),s,Math.Clamp((150-y)/420f,0,.25f));
         }
-        for(int x=Woods+30;x<Village1-20;x+=2)if(x is <720 or >758)for(int j=0;j<5;j++)g.Tint(x+j%2,197+j,Canvas.Ink("2a1c20"),.45f-j*.08f);
+        for(int x=Woods+30;x<Village1-20;x+=2)if(x is <720 or >758)for(int j=0;j<5;j++)g.Tint(x+j%2,197+j,Canvas.Bits("2a1c20"),Canvas.Part(.45f-j*.08f));
         for(int y=334;y<424;y+=7)for(int x=Woods+40+Hash(y,6)%7;x<Village1-34;x+=3+Hash(x,y)%2){
             int s=Hash(x*3,y);
             Stalk(roadFront,x,y+s%4,50+s%13,Lean(s),s,.1f);
@@ -85,8 +85,7 @@ public partial class Room
         {
             string key=Hash(x,y)%3==0?"elm":"tree";
             if(target==g)g.Cast(art[key],new(0,0,64,63),new(x-32,y-63),63,.38f,.5f);
-            using var crown=(Image)art[key].Duplicate();
-            var dark=new Canvas(crown);
+            var dark=new Canvas(art[key]);
             dark.Grade(1-shade,1-shade*.86f,1-shade*.7f);
             target.BlendRect(dark,new(0,0,64,80),new(x-32,y-75));
         }
@@ -146,14 +145,15 @@ public partial class Room
         if(!behind)Hero();
         frame.BlendRect(roadFront,new(cx+View.Left,cy+View.Top,View.Width,View.Height),Canvas.Window.Position);
         LeaningWheat(front:true);
-        Evening();Corners();
-        if(visit.Feet.X<Woods+90)frame.Vignette(.5f*Math.Clamp((Woods+90-visit.Feet.X)/220f,0,1));
+        EveningCorners();
+        if(visit.Feet.X<Woods+90)frame.Corners(.5f*Math.Clamp((Woods+90-visit.Feet.X)/220f,0,1));
         Sprinkle(false);
         if(visit.Gloom>0){
             // Louder rain, and then nothing to see but rain.
+            uint gray=Canvas.Bits("9fb6c8");
             for(int i=0;i<(int)(420*visit.Gloom);i++){
                 int x=View.Left+Hash(i,57)%View.Width,y=View.Top-7+Mathf.PosMod(Hash(i,58)+(int)(clock*(230+i%5*31)),View.Height+8);
-                for(int j=0;j<7;j++)frame.Tint(x,y+j,Canvas.Ink("9fb6c8"),.1f+j*.03f);
+                for(int j=0;j<7;j++)frame.Tint(x,y+j,gray,Canvas.Part(.1f+j*.03f));
             }
             frame.Wash(Canvas.Ink("04060c"),.9f*visit.Gloom);
         }
@@ -253,7 +253,7 @@ public partial class Room
         const int w=58,h=65;
         if(!art.ContainsKey("mantle-back")){
             foreach(string side in new[]{"front","west","east","back"}){
-                var plate=art["mantle"];
+                var plate=new Canvas(art["mantle"]);
                 var c=new Canvas(24*w,h);
                 for(int n=0;n<24;n++)for(int j=0;j<h;j++)for(int i=0;i<w;i++){
                     var p=plate.GetPixel(n*w+(side=="east"?w-1-i:i),j+(side is "west" or "east"?h:0));

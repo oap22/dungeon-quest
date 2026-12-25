@@ -24,9 +24,9 @@ public partial class Room
         return Math.Min(x-near[y],far[y]-x);
     }
     static int Fold(int value,int size){value=Mathf.PosMod(value,size*2);return value<size?value:size*2-1-value;}
+    static readonly (float X,float Y)[] bend={(770,345),(850,345),(1040,345),(1090,344),(1180,341)};
     static float RoadGap(float x,float y)
     {
-        (float X,float Y)[] bend={(770,345),(850,345),(1040,345),(1090,344),(1180,341)};
         float best=1e9f;
         for(int i=1;i<bend.Length;i++){
             var (px,py)=bend[i-1];float u=bend[i].X-px,v=bend[i].Y-py;
@@ -42,7 +42,8 @@ public partial class Room
         var g=new Canvas(Visit.GreenWidth,640);
         g.BlitRect(plate,new(0,0,Plate,640),Vector2I.Zero);
         var source=new Canvas(plate);
-        for(int y=0;y<640;y++)for(int x=Plate;x<g.Width;x++){
+        if(near==null)Survey();
+        Spread(0,640,[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] (y)=>{for(int x=Plate;x<g.Width;x++){
             float depth=RiverDepth(x,y);
             int mirror=2*Plate-1-x,seam=x-Plate-(int)(Noise(x,y,8)*16);
             Color c;
@@ -60,7 +61,8 @@ public partial class Room
             if(depth is <=0 and >-7 && y is <150 or >163){
                 c=Canvas.Ink(depth>-3?"4c3a35":depth>-5?"6e5238":Hash(x,y/2)%3==0?"87a243":"5f8a3b");
             }
-            float road=RoadGap(x,y)-24-7*(Noise(x,y,15)-.5f)-(Hash(x/3,y/2)&1);
+            // The road lies between rows 341 and 345 and is less than 30 wide on each side.
+            float road=y is <310 or >376?1:RoadGap(x,y)-24-7*(Noise(x,y,15)-.5f)-(Hash(x/3,y/2)&1);
             if(road<0 && depth<=0){
                 c=source.GetPixel(668+Fold(x-868,130),328+Fold(y-328,24));
                 if(road>-3)c=c.Darkened(.16f);
@@ -69,7 +71,7 @@ public partial class Room
                 if(x<Plate+56 && old.R>old.G*1.1f)c=old.Lerp(c,(x-Plate)/56f);
             }
             g.SetPixel(x,y,c);
-        }
+        }});
         // Banks, stones and flowers. The road and both bridgeheads stay clear.
         for(int i=0;i<430;i++){
             int x=Plate+Hash(i,61)%356,y=176+Hash(i,62)%456;
@@ -147,9 +149,10 @@ public partial class Room
         const int thick=8;
         // Shade on the water below.
         int reach=(int)(LeafLong*cos);
+        uint shade=Canvas.Bits("0c1628");int near=Canvas.Part(.3f+.28f*cos),last=Canvas.Part((.3f+.28f*cos)*.6f);
         for(int x=6;x<reach-2;x++)for(int y=0;y<LeafWide+16;y++){
             int a=Visit.BridgeWest+x,b=Visit.BridgeTop+y;
-            if(RiverDepth(a,Math.Clamp(b,0,639))>0)g.Tint(a-ox,b-oy,Canvas.Ink("0c1628"),(.3f+.28f*cos)*(y>LeafWide+11?.6f:1));
+            if(RiverDepth(a,Math.Clamp(b,0,639))>0)g.Tint(a-ox,b-oy,shade,y>LeafWide+11?last:near);
         }
         // The near side beam shows how thick the leaf is.
         float step=angle==0?1:.5f;
@@ -157,13 +160,22 @@ public partial class Room
             var p=LeafPoint(u,LeafWide,angle);
             int i=(int)u;
             string tone=t==thick?"1c1620":i%30 is >13 and <19?"3a3542":t<2?"8a5e45":t<5?"60412f":"46302a";
-            g.SetPixel(p.X+(int)(t*sin)-ox,p.Y+(int)(t*Math.Max(cos,.25f))-oy,Canvas.Ink(tone));
+            g.FillRect(p.X+(int)(t*sin)-ox,p.Y+(int)(t*Math.Max(cos,.25f))-oy,1,1,Canvas.Bits(tone));
         }
         float light=1-.2f*sin;
-        for(float u=0;u<LeafLong;u+=step)for(int v=0;v<LeafWide;v++){
-            var p=LeafPoint(u,v,angle);
-            var c=deck.GetPixel((int)u,v);
-            g.SetPixel(p.X-ox,p.Y-oy,angle==0?c:new Color(c.R*light,c.G*light,c.B*light));
+        // The turned colour of every byte, with the rounding of a colour in fractions.
+        Span<uint> lit=stackalloc uint[256];
+        for(int i=0;i<256;i++)lit[i]=Canvas.Bits(new Color(angle==0?i/255f:i/255f*light,0,0))&255;
+        int wide=g.Width,high=g.Height;
+        for(float u=0;u<LeafLong;u+=step){
+            int px=(int)MathF.Round(Visit.BridgeWest+u*cos)-ox+g.OffsetX;
+            if((uint)px>=(uint)wide)continue;
+            for(int v=0;v<LeafWide;v++){
+                int py=(int)MathF.Round(Visit.BridgeTop+v-u*sin*Lean)-oy+g.OffsetY;
+                if((uint)py>=(uint)high)continue;
+                uint c=deck.Pixels[v*LeafLong+(int)u];
+                g.Pixels[py*wide+px]=lit[(int)(c&255)]|lit[(int)(c>>8&255)]<<8|lit[(int)(c>>16&255)]<<16|0xff000000;
+            }
         }
         if(angle==0)return;
         // A pale rim keeps the standing leaf apart from the water.
@@ -185,7 +197,7 @@ public partial class Room
             bool joint=(y-top+8)%7==6 || (x+row%2*5)%10==0,face=y>=bottom+6;
             Dab(g,x,y,1,1,joint?"3d3a44":face?"5d5860":(y-top+8)%7==0?"b9ae98":block%3==0?"7d777a":"8d877f");
         }
-        for(int y=top-8;y<bottom+14;y++)for(int i=0;i<7;i++)g.Tint(west+4+i,y,Canvas.Ink("0c1628"),.5f-i*.06f);
+        for(int y=top-8;y<bottom+14;y++)for(int i=0;i<7;i++)g.Tint(west+4+i,y,Canvas.Bits("0c1628"),Canvas.Part(.5f-i*.06f));
         if(lowered)PaintLeaf(g,0,0,0);
         // Winch drum beside the north post.
         g.CastBlock(866,304,20,8,14,.4f);
@@ -226,7 +238,7 @@ public partial class Room
             Dab(frame,a-1,b,7,1,"2b2028");Dab(frame,a,b,5,1,red?"b5483c":"e6d6b0");Dab(frame,a,b,1,1,red?"e0705a":"fff3d0");
         }
         Dab(frame,a-1,upper-1,7,1,"2b2028");
-        for(int b=upper+2;b<lower+16;b++)frame.Tint(a+7+(b&1),b+6,Canvas.Ink("12142b"),.35f);
+        for(int b=upper+2;b<lower+16;b++)frame.Tint(a+7+(b&1),b+6,Canvas.Bits("12142b"),Canvas.Part(.35f));
     }
     // The far road leads on: a lantern and wheel ruts out of the frame.
     void FarBank()
@@ -244,7 +256,7 @@ public partial class Room
             if(y-cy<View.Top || y-cy>=View.Bottom || RiverDepth(x,y)<6)continue;
             if(y is >=Visit.BridgeTop-2 and <Visit.BridgeBottom+12 && (visit.BridgeAngle<1 || x<940))continue;
             x+=(int)(3*MathF.Sin(clock*1.6f+i))-cx;
-            for(int j=0;j<4+i%4;j++)frame.Tint(x+j,y-cy,Colors.White,.15f);
+            for(int j=0;j<4+i%4;j++)frame.Tint(x+j,y-cy,0xffffffff,Canvas.Part(.15f));
         }
         // The far edge of the leaf throws up spray when it lands.
         float since=visit.Time-2.6f;

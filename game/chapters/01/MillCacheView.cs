@@ -122,7 +122,7 @@ public partial class Room
     {
         const int left=210,right=270,top=212,bottom=256;
         string glow=moth?"9fc8ff":"ffb45a",deep=moth?"4a6fb8":"a8562c";
-        for(int x=left;x<right;x++)for(int j=0;j<10;j++)frame.Tint(x+4,bottom-2+j,Canvas.Ink("0d0a14"),.55f-j*.05f);
+        for(int x=left;x<right;x++)for(int j=0;j<10;j++)frame.Tint(x+4,bottom-2+j,Canvas.Bits("0d0a14"),Canvas.Part(.55f-j*.05f));
         for(int x=left+4;x<right-3;x+=8){
             Box(x-1,top+2,6,bottom-top+1,"100c16");
             Box(x,top+3,4,bottom-top-1,"4c4a58");Box(x,top+3,1,bottom-top-1,"a5a3b0");Box(x+3,top+3,1,bottom-top-1,"2d2a38");

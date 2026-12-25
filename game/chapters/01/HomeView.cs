@@ -3,29 +3,48 @@ using System;
 
 public partial class Room
 {
+    Canvas cart;
     void HarvestCart(int x,int y)
     {
         if(x<View.Left-40 || x>=View.Right+40 || y<View.Top || y>=View.Bottom+45)return;
         frame.CastBlock(x-22,y,44,9,16);frame.Contact(x+2,y,30,6);
-        Box(x-24,y-25,48,21,"3d2522");
+        cart??=Cart();
+        frame.BlendRect(cart,new(-40,-60,80,70),new(x-40,y-60));
+    }
+    // A cart full of sheaves, painted once. (0,0) is the ground below its middle.
+    static Canvas Cart()
+    {
+        var g=new Canvas(80,70,40,60);
+        const int x=0,y=0;
+        Dab(g,x-24,y-25,48,21,"3d2522");
         for(int i=0;i<5;i++){
             int a=x-20+i*10,b=y-28-(i*7)%9;
             for(int j=-4;j<=4;j++){
-                Stroke(a,y-14,a+j,b+j*j/3,2,j%2==0?"d79029":"f9c554");
-                Box(a+j,b+j*j/3,1,4,"ffde70");
+                Reed(a,y-14,a+j,b+j*j/3,2,j%2==0?"d79029":"f9c554");
+                Dab(g,a+j,b+j*j/3,1,4,"ffde70");
             }
-            Box(a-3,b+11,7,3,"92602d");
+            Dab(g,a-3,b+11,7,3,"92602d");
         }
         for(int i=0;i<3;i++){
-            Box(x-23,y-20+5*i,46,4,"93542e");
-            Box(x-23,y-20+5*i,46,1,"c88342");
+            Dab(g,x-23,y-20+5*i,46,4,"93542e");
+            Dab(g,x-23,y-20+5*i,46,1,"c88342");
         }
         for(int d=-1;d<=1;d+=2){
             int a=x+d*16;
-            Oval(a,y-6,7,8,"30222a");
-            Oval(a,y-6,5,6,"6f4229");
-            Box(a-1,y-11,3,11,"c18547");Box(a-5,y-7,11,3,"ad6634");
-            Box(a-1,y-7,3,3,"493036");
+            Wheel(a,y-6,7,8,"30222a");
+            Wheel(a,y-6,5,6,"6f4229");
+            Dab(g,a-1,y-11,3,11,"c18547");Dab(g,a-5,y-7,11,3,"ad6634");
+            Dab(g,a-1,y-7,3,3,"493036");
+        }
+        return g;
+        void Reed(int a,int b,int u,int v,int size,string ink)
+        {
+            int steps=Math.Max(1,Math.Max(Math.Abs(u-a),Math.Abs(v-b)));
+            for(int i=0;i<=steps;i++)Dab(g,a+(u-a)*i/steps-size/2,b+(v-b)*i/steps-size/2,size,size,ink);
+        }
+        void Wheel(int a,int b,int w,int h,string ink)
+        {
+            for(int i=-h;i<=h;i++){int r=(int)(w*Math.Sqrt(1-i*i/(float)(h*h)));Dab(g,a-r,b+i,2*r+1,1,ink);}
         }
     }
 
