@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using Godot;
 
@@ -48,9 +49,11 @@ internal sealed partial class RiverPaint(int width,int height,int seed,int left=
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Disc(int x,int y,int w,int h,int c)
     {
-        for(int i=-h;i<=h;i++){
+        // The lower half mirrors the upper one, and later rows never hide earlier ones.
+        for(int i=h;i>=0;i--){
             int r=(int)(w*Math.Sqrt(1-i*i/(double)(h*h)));
-            Rect(x-r,y+i,2*r+1,1,c);
+            Rect(x-r,y-i,2*r+1,1,c);
+            if(i>0)Rect(x-r,y+i,2*r+1,1,c);
         }
     }
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
@@ -69,38 +72,60 @@ internal sealed partial class RiverPaint(int width,int height,int seed,int left=
     // Flat bands with an ordered edge between them, in place of a smooth fade.
     static double Step(double v,int x,int y)=>Math.Min(1,Math.Floor(v*6+((x&1)*2+(y&1)*3&3)*.25)/6);
     /// <summary>Turn one ground pixel towards night blue.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Dim(int x,int y,double amount)
+    {
+        // Pixels next to each other mostly ask for the same amount.
+        var night=last;
+        if(night.Amount!=amount)last=night=new(amount,Night(amount));
+        Dim(x,y,night.Parts);
+    }
+    sealed record Nightfall(double Amount,int[] Parts);
+    Nightfall last=new(0,Night(0));
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    void Dim(int x,int y,int[] night)
     {
         x+=left;y+=top;
         if((uint)x>=(uint)width || (uint)y>=(uint)height)return;
-        int c=pixels[y*width+x];
-        int Mix(int s,int night)=>(int)(((c>>s)&255)*(1-amount)+night*amount*.55);
-        pixels[y*width+x]=Mix(16,0x16)<<16 | Mix(8,0x18)<<8 | Mix(0,0x34);
+        ref int c=ref pixels[y*width+x];
+        c=night[c>>16&255]|night[256+(c>>8&255)]|night[512+(c&255)];
     }
+    /// <summary>What each of the three parts of a colour turns into. There are only a few amounts.</summary>
+    static readonly ConcurrentDictionary<double,int[]> nights=new();
+    static int[] Night(double amount)=>nights.TryGetValue(amount,out var known)?known:nights.GetOrAdd(amount,static amount=>{
+        var all=new int[768];
+        for(int i=0;i<256;i++){
+            int Mix(int night)=>(int)(i*(1-amount)+night*amount*.55);
+            all[i]=Mix(0x16)<<16;all[256+i]=Mix(0x18)<<8;all[512+i]=Mix(0x34);
+        }
+        return all;
+    });
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Dusk(int x,int y,int w,int h,double amount)
     {
-        for(int b=y;b<y+h;b++)for(int a=x;a<x+w;a++)Dim(a,b,amount);
+        var night=Night(amount);
+        for(int b=y;b<y+h;b++)for(int a=x;a<x+w;a++)Dim(a,b,night);
     }
     /// <summary>Contact shadow under a prop, darker in the middle.</summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Ground(int x,int y,int w,int h,double amount=.5)
     {
+        int[] middle=Night(amount),rim=Night(amount*.6);
         for(int b=-h;b<=h;b++)for(int a=-w;a<=w;a++){
             double d=a*a/(w*w+.6)+b*b/(h*h+.6);
-            if(d<=1)Dim(x+a,y+b,d<.5?amount:amount*.6);
+            if(d<=1)Dim(x+a,y+b,d<.5?middle:rim);
         }
     }
     /// <summary>Shadow of an upright block, laid down and to the right.</summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Slant(int x,int y,int w,int depth,int reach,double amount=.42)
     {
+        int[] whole=Night(amount),rim=Night(amount*.6);
         for(int b=y-depth;b<y+reach/2;b++)for(int a=x;a<x+w+reach;a++){
             if(a<x+w && b<y)continue;
             int first=Math.Max(Math.Max(0,a-x-w+1),(b-y+1)*2),last=Math.Min(Math.Min(reach,a-x),(b-y+depth)*2);
             if(first>last)continue;
             double end=(reach-first)/Math.Max(1,reach*.2)+(a/3*7+b/2*13)%5*.12;
-            if(end>.3)Dim(a,b,end<1?amount*.6:amount);
+            if(end>.3)Dim(a,b,end<1?rim:whole);
         }
     }
     internal Image Bake()
