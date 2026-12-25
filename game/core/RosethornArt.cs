@@ -355,10 +355,30 @@ public partial class Room
         }
         b.Line(gx+12,gy-12,gx+7,gy-3,1,"3f4f5a");b.Line(gx+7,gy-3,gx+11,gy+5,1,"3f4f5a");
         for(int i=0;i<170;i++){int x=random.Next(Arena.Left+4,Arena.Right-6),y=random.Next(T+10,Arena.Bottom-2);b.Box(x,y+1,3,1,"14151d");b.Box(x,y,i%3==0?3:2,1,i%4==0?"d85a68":i%2==0?"a12748":"6f1b42");if(i%4==0)b.Box(x,y,1,1,"ffb09e");}
-        // A hedge closes the sides.
-        for(int d=-1;d<=1;d+=2)for(int y=T+6;y<Arena.Bottom;y+=7)for(int i=0;i<3;i++){
-            int x=d<0?Arena.Left+random.Next(-2,5):Arena.Right-random.Next(-1,6);
-            b.Oval(x,y,random.Next(3,7),random.Next(2,5),i==0?"10231f":i==1?"1d4030":"28543c");if(random.Next(5)==0){b.Oval(x,y-1,2,2,"a12748");b.Box(x-1,y-2,1,1,"ffb09e");}
+        // The wood does not end at a line. Trunks stand with their feet in the soil, and roots come out of it.
+        for(int x=Arena.Left;x<Arena.Right;x++){
+            int u=((x+22+(int)(MathF.Sin(T*.09f+2+x/47)*1.5f))%47+47)%47,low=u<13?5-Math.Abs(u-6)/2:(int)(1.6f+1.4f*MathF.Sin(x*.31f)+MathF.Sin(x*.83f));
+            for(int y=0;y<low;y++)b.Box(x,T+y,1,1,u<13?u<2?"2f4a50":u>9?"070b16":"0f1a24":"0f1a24");
+            if(low>0)b.Box(x,T+low,1,1,"14151d");
+        }
+        for(int i=0;i<34;i++){
+            int x=random.Next(Arena.Left+18,Arena.Right-22),h=random.Next(4,8);
+            if(i%3==0){int w=random.Next(9,20),d=i%2==0?1:-1;for(int q=0;q<w;q++){int y=T+1+(int)(3.2f*MathF.Sin(q*.24f)+q*.16f);b.Box(x+d*q,y+1,1,2,"0d1018");b.Box(x+d*q,y,1,q<w/2?2:1,"24383a");b.Box(x+d*q,y,1,1,q<w/2?"3c565a":"2f4a50");}}
+            else for(int q=-2;q<=2;q++){int g=h-Math.Abs(q);b.Line(x+q,T+4,x+q*1.8f,T+4-g,1,q<0?"5f7a48":q==0?"3d5236":"22301f");}
+        }
+        // A hedge closes the sides: big masses of leaves, one over the other. Some of them hang over the wall.
+        for(int d=-1;d<=1;d+=2)for(int y=T+10;y<Arena.Bottom-7;y+=11){
+            int mid=d<0?Arena.Left-1+random.Next(-2,3):Arena.Right+random.Next(-2,3),w=random.Next(6,10),h=random.Next(7,11);
+            b.Oval(mid+2,y+4,w+1,h,"0a1418");
+            b.Oval(mid,y,w,h,"10231f");
+            b.Oval(mid-1,y-1,w-1,h-2,"1d4030");
+            // Lobes along the lit side. The lower side stays dark.
+            for(int i=0;i<5;i++){
+                float a=2.5f+i*.62f;float lx=mid+MathF.Cos(a)*w*.55f,ly=y-1+MathF.Sin(a)*h*.55f;
+                b.Oval(lx,ly,3,2.6f,"28543c");b.Oval(lx-1,ly-1,1.8f,1.2f,i<4?"3f7048":"28543c");if(i==2)b.Box((int)lx-1,(int)ly-2,2,1,"64995a");
+            }
+            for(int i=0;i<4;i++){int lx=mid+random.Next(-w+2,w-2),ly=y+random.Next(1,h-2);b.Box(lx,ly,2,1,"28543c");b.Box(lx+1,ly+1,2,1,"0a1418");}
+            if(random.Next(5)<2){int rx=mid+random.Next(-3,3),ry=y+random.Next(-3,3);b.Oval(rx,ry,2,2,"a12748");b.Box(rx-1,ry-1,2,1,"d85a68");b.Box(rx-1,ry-2,1,1,"ffb09e");b.Box(rx,ry+2,2,1,"5e1433");}
         }
     }
 }

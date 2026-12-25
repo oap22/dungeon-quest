@@ -152,6 +152,7 @@ public partial class Room
         if(reach==null || reach.Length!=5 || sculpts.Count==0 || Math.Abs(clock-reachClock)>.5f)reach=null;
         float step=Math.Clamp(clock-reachClock,0,.1f);reachClock=clock;
         int beat=stone?0:(int)(clock*3)&7,look=Math.Clamp((int)MathF.Round((visit.Feet.X-240)/70),-1,1);
+        SepulchreLife();
         foreach(var blow in old.Blows)Scripture(blow);
         // The wet signs.
         foreach(var sign in old.Signs){
@@ -307,6 +308,27 @@ public partial class Room
         nearer.Add(()=>{for(int k=0;k<30;k++){float a=k*2.399f,r=6+t*(90+k%6*22);Box((int)(at.X+MathF.Cos(a)*r),(int)(at.Y+MathF.Sin(a)*r*.6f-MathF.Sin(Math.Min(1,t*2.5f)*MathF.PI)*(10+k%5*6)),k%3+1,2,k%3==0?"fff0c0":k%3==1?"d8ac6c":"8a6038");}});
     }
 
+    /// <summary>The blue lamps burn, and a little gold slides from one of the heaps.</summary>
+    void SepulchreLife()
+    {
+        for(int side=0;side<2;side++){
+            int x=side==0?64:416,step=((int)(clock*6)+side)%3,lean=step-1,high=new[]{13,17,15}[step];
+            frame.Glow(x,40,26,24,Canvas.Ink("7ab8ff"),.16f+.07f*MathF.Sin(clock*2.6f+side*2));
+            for(int j=0;j<high;j++){
+                int w=j<3?3:j<high/2?4:j<high-4?2:1,bend=j>high/2?lean:0;
+                Box(x-w+bend,50-j,2*w+1,1,"8cc8f6");
+                if(j>0 && j<high-3)Box(x-w/2+bend,50-j,w/2*2+1,1,j<high/2?"ffffff":"d8f4ff");
+            }
+        }
+        // Every second and a half three coins lose their hold.
+        float t=clock%1.5f/.9f;
+        if(t<1)for(int i=0;i<3;i++){
+            float at=t*1.25f-i*.12f;
+            if(at is <0 or >1)continue;
+            int gx=(int)(466-25*at),gy=(int)(110+14*at*at+i);
+            Box(gx,gy+1,2,1,"7e4522");Box(gx,gy,2,1,"fffbd0");
+        }
+    }
     // A den under a dead city. The wall tells the story of the kings. In each picture the last figure has been scratched out.
     static void KingsDen(Brush b)
     {
@@ -360,6 +382,18 @@ public partial class Room
             float d=(x-240)*(x-240)/46000f+(y-165)*(y-165)/15000f;
             float light=1.9f+dune*.32f+(ripple>.75f?.55f:ripple<-.8f?-.5f:0)+Math.Max(0,1.05f-d)*1.05f-(y<Foot+12?(Foot+12-y)*.09f:0)+(((x&1)*2+(y&1)*3)&3)*.25f-.37f;
             b.Box(x,y,1,1,sand[Math.Clamp((int)light,0,5)]);
+        }
+        // It has run over the foot of the wall on both sides, and nobody has swept it back.
+        for(int y=Foot-3;y<=Arena.Bottom+2;y++)for(int d=-1;d<=1;d+=2){
+            float over=5.6f+2*MathF.Sin(y*.083f+d)+1.7f*MathF.Sin(y*.21f+d*2)+MathF.Sin(y*.47f);
+            int w=Math.Clamp((int)over-(y<Foot?Foot-y:0),0,9);
+            for(int k=0;k<w;k++){
+                int x=d<0?L-1-k:R+k;
+                // The crest catches the light on the left. Under it the sand is in shade.
+                string ink=k==w-1?d<0?MathF.Sin(y*.37f)>.1f?"d8b074":"a47848":"86644e":k==w-2?d<0?"c89a5c":"7e573f":k<2?"5a3c38":MathF.Sin(y*.62f+x*.3f)>.5f?"a47848":"7e573f";
+                b.Box(x,y,1,1,ink);
+            }
+            if(w>0){int x=d<0?L-1-w:R+w;if(d>0 || y%5<3)b.Box(x,y,1,1,"2a1a24");}
         }
         // Moonlight falls in a soft square.
         for(int y=Foot;y<=Arena.Bottom;y++)for(int x=130;x<350;x++)if(MathF.Abs(x-240-(y-170)*.12f)<86 && ((x&1)*2+(y&1)*3&3)<2)b.Sheet.Tint(x,y,Canvas.Ink("b8c8ff"),.1f);

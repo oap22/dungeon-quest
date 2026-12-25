@@ -10,6 +10,19 @@ public partial class Room
     string sculptRoom="";
     Canvas bossHall;
     /// <summary>A body modelled from clay. The key names the pose, and each pose is baked once.</summary>
+    /// <summary>What each fighter did when it was drawn last: 0 and 1 are the Wardens, 2 is the Perfect Knight and 3 is Sir Veyron.</summary>
+    readonly (V At,float Moved,int Frame,float Since)[] bearings={(default,-9,-1,0),(default,-9,-1,0),(default,-9,-1,0),(default,-9,-1,0)};
+    /// <summary>Whether a fighter stands on one spot, and how long it has held this frame.</summary>
+    (bool Still,float Held) Bearing(int who,V at,int frame)
+    {
+        ref var last=ref bearings[who];
+        // The clock starts again in another hall.
+        if(clock<last.Since || clock<last.Moved)last=(at,-9,-1,clock);
+        if(V.DistanceSquared(last.At,at)>.0001f && last.Frame>=0)last.Moved=clock;
+        if(last.Frame!=frame)last.Since=clock;
+        last.At=at;last.Frame=frame;
+        return (clock-last.Moved>.08f,clock-last.Since);
+    }
     (Image Body,int Crown) Sculpt(string key,int width,int height,int foot,int side,Action<Clay> build)
     {
         key+=side;
