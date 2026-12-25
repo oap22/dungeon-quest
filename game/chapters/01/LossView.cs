@@ -19,7 +19,8 @@ public partial class Room
     static Stem StalkParts(int lean,int tall,int seed)
     {
         int key=(lean+512)*65536+(tall+512)*16+seed;
-        if(stalks.TryGetValue(key,out var stem))return stem;
+        // Two threads may paint fields at once.
+        lock(stalks)if(stalks.TryGetValue(key,out var stem))return stem;
         var made=new List<(int X,int Y,int Ink)>(128);
         void Dot(int a,int b,int ink)=>made.Add((a,b,ink));
         int At(int k)=>(int)MathF.Round(lean*MathF.Pow(k/(float)tall,1.8f));
@@ -46,8 +47,10 @@ public partial class Room
             if(!taken){taken=true;kept.Add(((short)a,(short)b,(uint)ink));}
         }
         // A slow drift through every shape must not fill the memory.
-        if(stalks.Count>=20000)stalks.Clear();
-        return stalks[key]=new(left,right,top,bottom,kept.ToArray(),kept.ConvertAll(p=>(p.Y*View.Width+p.X,litInks[p.Ink])).ToArray());
+        lock(stalks){
+            if(stalks.Count>=20000)stalks.Clear();
+            return stalks[key]=new(left,right,top,bottom,kept.ToArray(),kept.ConvertAll(p=>(p.Y*View.Width+p.X,litInks[p.Ink])).ToArray());
+        }
     }
     /// <summary>One stalk taller than the traveller. No wind moves it.</summary>
     internal static void Stalk(Canvas g,int x,int y,int tall,float lean,int seed,float shade=0)

@@ -23,6 +23,8 @@ partial class Mill
 
     Canvas Approach(bool free)
     {
+        // The wheel is a very large picture, so another core unpacks it while this one paints.
+        var wheel=System.Threading.Tasks.Task.Run(()=>Canvas.Read(Art("mill/wheel")));
         var plate=Art("mill/approach");
         var g=new Canvas(plate.GetWidth(),plate.GetHeight(),-View.Left,-View.Top);
         g.BlitRect(plate,new(Vector2I.Zero,plate.GetSize()),Canvas.Window.Position);
@@ -57,7 +59,7 @@ partial class Mill
             Room.Tuft(g,x,y,Room.Hash(i,33),free?"c3c069":"b7a75e",free?"8a9c4a":"8f854a",free?"4b6533":"59582f");
         }
         // The race below the wheel takes the light of the moving water above it.
-        var spin=Canvas.Read(Art("mill/wheel"));
+        var spin=wheel.Result;
         for(int x=70;x<166;x++){
             Color above=default,below=default;
             for(int k=-5;k<=5;k++)for(int j=0;j<4;j++){

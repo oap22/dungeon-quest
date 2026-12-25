@@ -3,8 +3,10 @@ using System;
 
 public partial class Room
 {
-    Canvas riverbed;
-    bool riverHungry;
+    // The river is ten screens long, so it is painted in bands. Only the ones near the traveller are needed.
+    const int RiverBand=180,RiverRows=Visit.RiverLength+RiverMargin*2;
+    readonly System.Threading.Tasks.Task<Canvas>[] riverBands=new System.Threading.Tasks.Task<Canvas>[(RiverRows+RiverBand-1)/RiverBand];
+    bool? riverHungry;
     readonly System.Collections.Generic.List<(int X,int Y,string Key)> bankTrees=new();
     const int RiverMargin=290,RiverWidth=1120,Falls=1190;
     static int Bend(int y)=>(int)Visit.RiverCenter(y);
@@ -43,19 +45,41 @@ public partial class Room
     }
 
     // The waterline, bridge boards and traveller all sample the same path in world space.
-    Canvas Riverbed()
+    void ShowRiver()
     {
-        PlantArt();
-        bankTrees.Clear();
-        int h=Visit.RiverLength+RiverMargin*2,left=-RiverMargin,right=RiverWidth-RiverMargin,end=h-RiverMargin;
-        var g=new Canvas(RiverWidth,h,RiverMargin,RiverMargin);
+        if(riverHungry!=visit.Starving){
+            PlantArt();
+            riverHungry=visit.Starving;
+            Array.Clear(riverBands);
+            PlantBanks();
+        }
+        int first=Math.Clamp((cy+View.Top+RiverMargin)/RiverBand,0,riverBands.Length-1),last=Math.Clamp((cy+View.Bottom-1+RiverMargin)/RiverBand,first,riverBands.Length-1);
+        // The bands ahead and behind are painted before they come into view.
+        for(int k=Math.Max(0,first-2);k<=Math.Min(riverBands.Length-1,last+2);k++)Begin(k);
+        for(int k=first;k<=last;k++){
+            int top=k*RiverBand-RiverMargin,from=Math.Max(top,cy+View.Top),to=Math.Min(top+RiverBand,cy+View.Bottom);
+            if(to>from)frame.BlitRect(riverBands[k].Result,new(cx+View.Left,from,View.Width,to-from),new(View.Left,from-cy));
+        }
+    }
+    // Another thread may paint it, so it gets the finished art and never looks at the room.
+    void Begin(int k)
+    {
+        if(riverBands[k]!=null)return;
+        var (bush,elm,tree,hungry,trees)=(art["bush"],art["elm"],art["tree"],riverHungry==true,bankRows);
+        riverBands[k]=System.Threading.Tasks.Task.Run(()=>Riverbed(k*RiverBand-RiverMargin,bush,elm,tree,hungry,trees));
+    }
+    (int X,int Y,string Key)[] bankRows;
+    static Canvas Riverbed(int top,Image bush,Image elm,Image tree,bool hungry,(int X,int Y,string Key)[] trees)
+    {
+        int left=-RiverMargin,right=RiverWidth-RiverMargin,end=RiverRows-RiverMargin,low=Math.Min(top+RiverBand,end);
+        // The canvas drops every stroke outside this band.
+        var g=new Canvas(RiverWidth,low-top,RiverMargin,-top);
         string[] green={"4d7638","597f3b","66903e","7d9f45"},dry={"66643a","757040","857d44","9a8f4e"},
             floor={"33553a","3d623b","476e3b","557c3e"},earth={"8f7250","a28259","b19264","c1a275"},
             deep={"28546a","2d5c70","336779"},shallow={"3b7480","46838a","5a9896"},murk={"2f5557","37605f","426d68"};
         var streams=new (int Top,int Bottom)[RiverWidth];
         for(int i=0;i<RiverWidth;i++)streams[i]=Stream(i-520);
-        // Cells are two rows high, so two rows go together.
-        Spread(-RiverMargin/2,end/2,[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] (pair)=>{for(int y=pair*2;y<pair*2+2;y++){
+        for(int y=top;y<low;y++){
             int bend=Bend(y),shore=Shore(y),far=FarShore(y);
             // Flat four by two pixel cells keep the ground calm. Rows shift so no grid shows.
             int row=y>>1,slip=Hash(row,2)&3;
@@ -85,31 +109,57 @@ public partial class Room
                 int tone=side<4?0:Math.Clamp((int)(n*4.6f)-(a is >-21 and <-11 or >10 and <20?1:0),0,3);
                 Dab(g,x,y,Math.Min(3,east-x),1,side<2?"7a6440":earth[tone]);
             }
-        }});
+        }
         // Calm bands on the water: short strokes in loose groups, never single dots.
         for(int i=0;i<5200;i++){
-            int y=left+Hash(i,61)%(h-20),x=Shore(y)+12+Hash(i,62)%430;
+            int y=left+Hash(i,61)%(RiverRows-20);
+            if(y<top-4 || y>=low)continue;
+            int x=Shore(y)+12+Hash(i,62)%430;
             int far=FarShore(y),w=5+Hash(i,63)%15;
             if(x+w>far-6 || Noise(x,y*2,52)<.46f)continue;
             Dab(g,x,y,w,1,i%5==0?"7fb0ac":y<Falls?"4d7a74":"437a8a");
             if(i%3==0)Dab(g,x+3,y+2,w/2,1,y<Falls?"28494f":"234a62");
         }
-        Scatter(g,left,right,end);
-        Shores(g,end);
-        Waterfall(g);
-        Crossing(g);
-        Landing(g);
-        Roadside(g,left,end);
-        bankTrees.Sort((p,q)=>p.Y.CompareTo(q.Y));
-        foreach(var (x,y,key) in bankTrees)
-            g.Cast(art[key],new(0,0,64,63),new(x-32,y-63),63,.38f,.5f);
+        // No plant, stone or post reaches further than this from its foot.
+        int above=top-100,below=low+100;
+        Scatter(g,left,right,end,above,below);
+        Shores(g,end,above,below);
+        if(below>900 && above<1260)Waterfall(g);
+        if(below>560 && above<860)Crossing(g);
+        if(below>1140 && above<1250)Landing(g);
+        Roadside(g,left,end,above,below,hungry,bush);
+        foreach(var (x,y,key) in trees)
+            if(y>=above && y<below)g.Cast(key=="elm"?elm:tree,new(0,0,64,63),new(x-32,y-63),63,.38f,.5f);
         return g;
     }
+    // Where the trees of both banks stand, from back to front.
+    void PlantBanks()
+    {
+        bankTrees.Clear();
+        int left=-RiverMargin,end=RiverRows-RiverMargin;
+        for(int y=left+20;y<end+60;y+=19)for(int i=0;i<4;i++)
+            if(BankPlace(y,i,out int x,out int s) && s%7!=0)bankTrees.Add((x,y+s%11,s%5<2?"elm":"tree"));
+        bankTrees.Sort((p,q)=>p.Y.CompareTo(q.Y));
+        bankRows=bankTrees.ToArray();
+    }
+    static bool BankPlace(int y,int i,out int x,out int s)
+    {
+        int bend=Bend(y);
+        var (top,bottom)=Stream(-170);
+        s=Hash(y*5+i,81);
+        int a=i<3?-140-s%120-i*85:FarShore(y)-bend+26+s%60;
+        x=bend+a;
+        if(i<3 && y is <520 or >2300)return false;
+        if(i<3 && y>top-12 && y<bottom+70)return false;
+        return !(i==3 && (s%3==0 || y is >1085 and <1230 || y is >900 and <1086 && a<350));
+    }
     // Grass, flowers and stones in the painted strokes of the town meadow.
-    static void Scatter(Canvas g,int left,int right,int end)
+    static void Scatter(Canvas g,int left,int right,int end,int above,int below)
     {
         for(int i=0;i<15500;i++){
-            int y=left+Hash(i,71)%(end-left),a=-500+Hash(i,72)%1010,s=Hash(i,73),x=Bend(y)+a;
+            int y=left+Hash(i,71)%(end-left);
+            if(y<above || y>=below)continue;
+            int a=-500+Hash(i,72)%1010,s=Hash(i,73),x=Bend(y)+a;
             if(x<left || x>right)continue;
             bool water=x>Shore(y)-6 && x<FarShore(y)+8;
             var (top,bottom)=Stream(a);
@@ -136,9 +186,9 @@ public partial class Room
         }
     }
     // An undercut bank, wet stones and reeds along both waterlines.
-    static void Shores(Canvas g,int end)
+    static void Shores(Canvas g,int end,int above,int below)
     {
-        for(int y=-RiverMargin;y<end;y++){
+        for(int y=Math.Max(-RiverMargin,above);y<Math.Min(end,below);y++){
             if(Visit.Footbridge(y))continue;
             int x=Shore(y),far=FarShore(y);
             bool dry=y<600+(Noise(y,12,29)-.5f)*220;
@@ -153,6 +203,7 @@ public partial class Room
             Dab(g,far,y,3,1,"5a4438");Dab(g,far+3,y,3,1,Hash(y>>1,8)%3==0?"9db04f":"55793a");
         }
         for(int y=-RiverMargin;y<end;y+=5){
+            if(y<above || y>=below)continue;
             int s=Hash(y,14),x=Shore(y);
             if(Visit.Footbridge(y) || y is >1150 and <1216)continue;
             if(Noise(y,15,40)>.44f){
@@ -182,8 +233,7 @@ public partial class Room
         // The bank's own edge carries on down the rock as one line, then spreads at the foot.
         int corner=FarShore(1106);
         int Face(int y)=>corner-(int)(7*MathF.Pow(Math.Clamp((y-1106)/96f,0,1),2)+Noise(y,25,11)*3*Math.Clamp((y-1112)/20f,0,1));
-        // Each column of rock is its own.
-        Spread(corner-14,RiverWidth-RiverMargin,[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] (x)=>{
+        for(int x=corner-14;x<RiverWidth-RiverMargin;x++){
             int top=1104+(int)(Noise(x,21,29)*9),foot=1200+(int)(Noise(x,22,13)*7);
             for(int y=top;y<foot;y++){
                 int skin=x-Face(y);
@@ -202,13 +252,13 @@ public partial class Room
             }
             // Turf hangs over the rim. Foam marks the foot.
             int hang=3+(int)(Noise(x,23,5)*7);
-            if(x<corner)return;
+            if(x<corner)continue;
             hang=Math.Min(hang,2+(x-corner)/2);
             Dab(g,x,top-2,1,hang,"5f8a3b");Dab(g,x,top-2,1,2,"9db04f");
             Dab(g,x,top+hang-2,1,1,"2f4a35");
             for(int j=0;j<5;j++)g.Tint(x,top+hang-1+j,Canvas.Bits("111c2f"),Canvas.Part(.4f-j*.07f));
             for(int j=0;j<14;j++)g.Tint(x,foot+j,Canvas.Bits("12203a"),Canvas.Part(.5f-j*.034f));
-        });
+        }
         // A creek narrows into a notch in the rim and quickens before the drop.
         for(int y=930;y<1109;y++){
             int x=bend+199+Creek(1108-y);
@@ -233,7 +283,7 @@ public partial class Room
         foreach(var (x,y,w,h) in new[]{(-1,1104,6,4),(39,1105,6,4),(-23,1201,8,6),(-10,1204,9,6),(-18,1211,6,4),(52,1202,10,7),(63,1208,7,5)})
             Rock(g,bend+199+x,y,w,h);
     }
-    void Crossing(Canvas g)
+    static void Crossing(Canvas g)
     {
         // Lips of turf and earth where the lane meets the stream.
         for(int a=-520;a<88;a++){
@@ -304,41 +354,38 @@ public partial class Room
         }
     }
     // Trees, fences, crops and scarecrows on the land side.
-    void Roadside(Canvas g,int left,int end)
+    static void Roadside(Canvas g,int left,int end,int above,int below,bool hungry,Image bush)
     {
         for(int y=left+20;y<end+60;y+=19){
+            if(y<above || y>=below)continue;
             int bend=Bend(y);
             var (top,bottom)=Stream(-170);
             for(int i=0;i<4;i++){
-                int s=Hash(y*5+i,81),a=i<3?-140-s%120-i*85:FarShore(y)-bend+26+s%60,x=bend+a;
-                if(i<3 && y is <520 or >2300)continue;
-                if(i<3 && y>top-12 && y<bottom+70)continue;
-                if(i==3 && (s%3==0 || y is >1085 and <1230 || y is >900 and <1086 && a<350))continue;
+                if(!BankPlace(y,i,out int x,out int s))continue;
                 if(s%7==0){
                     // A gap for a mossy stump, stones or low brush.
-                    if(s%2==0){g.Contact(x+3,y,17,4,.4f);g.BlendRect(art["bush"],new(0,0,40,24),new(x-20,y-22));}
+                    if(s%2==0){g.Contact(x+3,y,17,4,.4f);g.BlendRect(bush,new(0,0,40,24),new(x-20,y-22));}
                     else{
                         g.Contact(x+3,y+1,11,4,.4f);
                         Dab(g,x-8,y-9,16,10,"3a2a2c");Dab(g,x-7,y-8,14,9,"6d4a35");Dab(g,x-7,y-8,4,9,"8f6444");
                         Disc(g,x,y-9,8,3,"3a2a2c");Disc(g,x,y-9,7,2,"c29a68");Disc(g,x,y-9,3,1,"94704a");Dab(g,x-8,y-4,4,3,"7f9a45");
                     }
-                    continue;
                 }
-                bankTrees.Add((x,y+s%11,s%5<2?"elm":"tree"));
             }
             if(y is >520 and <2300 && !(y>top-14 && y<bottom+20)){
                 int s=Hash(y,82),x=bend-126-s%9;
-                if(s%3==0){g.Contact(x+3,y,17,4,.4f);g.BlendRect(art["bush"],new(0,0,40,24),new(x-20,y-22));}
+                if(s%3==0){g.Contact(x+3,y,17,4,.4f);g.BlendRect(bush,new(0,0,40,24),new(x-20,y-22));}
             }
         }
         // Split rails keep the crops off the lane.
-        for(int y=left;y<end;y++){
+        for(int y=Math.Max(left,above);y<Math.Min(end,below);y++){
             if(y is >500 and <2310)continue;
             int x=Bend(y)-119;
             for(int i=0;i<5;i++)g.Tint(x+8+i,y,Canvas.Bits("1d2440"),Canvas.Part(.3f));
             foreach(int k in new[]{0,6}){Dab(g,x+k,y,3,1,"4a2f2b");Dab(g,x+k,y,2,1,k==0?"b57d4c":"936039");}
         }
         for(int y=left+13;y<end;y+=26){
+            if(y<above || y>=below)continue;
             if(y is >500 and <2310)continue;
             int x=Bend(y)-120;
             g.Contact(x+7,y+2,8,3,.42f);
@@ -347,13 +394,14 @@ public partial class Room
         }
         // Tilled rows run beside the fence. Each plant shades the next furrow.
         // In the famine the tall wheat beside the river leans over the fence, up the river.
-        if(riverHungry)for(int y=2330;y<end;y+=6)for(int x=Bend(y)-126-Hash(y,84)%5;x>left-20;x-=3+Hash(x&1023,y)%2){
+        if(hungry)for(int y=2330;y<end;y+=6)if(y>=above && y<below)for(int x=Bend(y)-126-Hash(y,84)%5;x>left-20;x-=3+Hash(x&1023,y)%2){
             int s=Hash((x+500)*3,y);
             Stalk(g,x,y+s%4,46+s%13,13+s%8,s,.06f);
         }
         for(int y=left+8;y<end;y+=y<500?9:11){
+            if(y<above || y>=below)continue;
             bool grain=y<500;
-            if(!grain && riverHungry)continue;
+            if(!grain && hungry)continue;
             if(!grain && y<2320)continue;
             int bend=Bend(y),pitch=grain?7:17;
             for(int x=bend-136-(grain?0:Hash(y,84)%17);x>left-8;x-=pitch){
@@ -386,7 +434,7 @@ public partial class Room
                 Disc(g,a+turn,face-1,2,2,"5e3526");Dab(g,a+turn-1,face-2,2,1,"8b5636");
             }
         }
-        foreach(int y in new[]{3180,2750,360})Scarecrow(g,Bend(y)-151,y,riverHungry);
+        foreach(int y in new[]{3180,2750,360})if(y>=above && y<below)Scarecrow(g,Bend(y)-151,y,hungry);
     }
     // The one beside the road stands in front of the wheat that moves.
     void RoadScarecrow()
@@ -433,8 +481,7 @@ public partial class Room
 
     void DrawRiver()
     {
-        if(riverbed==null || riverHungry!=visit.Starving){riverHungry=visit.Starving;riverbed=Riverbed();}
-        frame.BlitRect(riverbed,new(cx+View.Left,cy+View.Top,View.Width,View.Height),Canvas.Window.Position);
+        ShowRiver();
         WaterLight();
         foreach(var tree in bankTrees)
             if(tree.Y<=visit.Feet.Y && tree.Y>=cy+View.Top && tree.Y<cy+View.Bottom+80)Stamp(tree.Key,tree.X-32,tree.Y-75);

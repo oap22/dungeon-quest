@@ -4,7 +4,8 @@ using System.Collections.Generic;
 
 partial class Mill
 {
-    readonly Dictionary<string,Image> art = new();
+    // The pictures never change, so every visit to the mill shares them.
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string,Image> art = new();
     readonly MillRoute route;
     readonly Visit owner;
     readonly Action<int,int> drawHero;
