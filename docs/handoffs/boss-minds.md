@@ -31,7 +31,7 @@ The story uses `standard.json`. Without it the boss has a blank net: all its cho
 
 `tools/train_story.sh WORKDIR` trains a small net (`dense`, 24 hidden) for each of the eight bosses, three seeds each, against opponents from ordinary to skilled. It then measures them with learning on, as in the game. The best seed goes to `game/models/<boss>/standard.json` only when all of this is true:
 
-- a careful player can still answer it, and standing still is not safe (`BossFair.Level`)
+- the boss passes all of his rule checks with it: among others, a careful player beats him with every weapon in four minutes, and standing still is not safe
 - on opponents that did not pick it, it lands more hits a minute than the blank net, by more than three standard errors
 - that gain is also more than the gap between the best and the worst seed
 

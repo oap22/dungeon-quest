@@ -11,6 +11,20 @@ static class StorySchool
     static int Number(string name,int fallback)=>int.TryParse(Environment.GetEnvironmentVariable(name),out int n)?n:fallback;
     const int Fights=4,Picking=980_000_000,Exam=985_000_000;
     static readonly BossFair[] Fair={VarkunChecks.Fair,NerathChecks.Fair,AzharChecks.Fair,YlvaraChecks.Fair,CaelanChecks.Fair,AurenChecks.Fair};
+    static readonly Dictionary<string,Action> Rules=new(){
+        ["aldren"]=AldrenChecks.Run,["old-hollow"]=HollowChecks.Run,["varkun"]=VarkunChecks.Run,["nerath"]=NerathChecks.Run,
+        ["azhar"]=AzharChecks.Run,["ylvara"]=YlvaraChecks.Run,["caelan"]=CaelanChecks.Run,["auren"]=AurenChecks.Run};
+    /// <summary>The same questions that the rule checks ask: of every model file, and of the boss with this net in the story. Throws when the net is not fair.</summary>
+    static void Ask(MindPlan plan,string run,Brain brain)
+    {
+        var usual=plan.Standard;
+        plan.Standard=brain;
+        try{
+            Rules[plan.Folder]();
+            if(plan.Name==HollowTrial.Plan.Name)HollowChecks.Fair(run,brain);
+            Array.Find(Fair,f=>f.Name==plan.Name)?.Level(run,brain);
+        }finally{plan.Standard=usual;}
+    }
 
     /// <summary>Every opponent fights the boss some times, and the boss learns from it as in the game. Opponents run from ordinary to skilled.</summary>
     static BossSchool.Bout[][] Play(BossSchool.Pupil pupil,Brain brain,int first,int people,bool real=false,float? skill=null)
@@ -60,11 +74,7 @@ static class StorySchool
         Console.WriteLine($"{plan.Name}\n  each seed against the blank net, hits a minute on the picking opponents: {string.Join(", ",gains.Select(g=>g.ToString("+0.0;-0.0")))} %");
         foreach(int i in Enumerable.Range(0,files.Length).OrderByDescending(i=>gains[i])){
             string run=Path.GetFileName(files[i]);
-            try{
-                // The same questions that the rule checks ask of every model file.
-                if(plan.Name==HollowTrial.Plan.Name)HollowChecks.Fair(run,brains[i]);
-                Array.Find(Fair,f=>f.Name==plan.Name)?.Level(run,brains[i]);
-            }
+            try{Ask(plan,run,brains[i]);}
             catch(Exception ex) when(ex is not OutOfMemoryException){
                 Console.WriteLine($"  {run} is out: {(ex is AggregateException all?all.InnerException:ex).Message}");
                 continue;
