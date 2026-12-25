@@ -5,32 +5,17 @@ using System.Collections.Generic;
 // The hidden dungeons breathe: fire, water, sand and the head of each puzzle.
 public partial class Room
 {
-    Image secretShell;
     List<(RiverPaint.Alive Kind,int X,int Y,int Wide,int High)> lively=new();
     /// <summary>The castle stone of the armory gets its own floor for each trial.</summary>
     partial void TrialStone(ref bool painted);
 
-    /// <summary>Give each hidden room its own things. This runs once for each bake of the hall.</summary>
+    /// <summary>The armory paints its trial floor over the castle stone, once for each bake of the hall.</summary>
     void DressSecret()
     {
-        if(visit.Temple.Door=="armory"){
-            bool painted=false;
-            TrialStone(ref painted);
-            if(painted)DrawWindows();
-            return;
-        }
-        if(hallShell==secretShell)return;
-        var hall=visit.Chamber;
-        var paint=new RiverPaint(View.Width,View.Height,107+hall.X*37+hall.Y*179,-View.Left,-View.Top).Shell(visit).Dressed(visit);
-        hallShell.Dispose();
-        hallShell=secretShell=paint.Bake();
-        lively=paint.Lively;
-        // The old picture is on the screen already, for this one frame.
-        frame.BlitRect(hallShell,new(0,0,View.Width,View.Height),Canvas.Window.Position);
-        LightMasonry();
-        DrawWindows();
-        // What stands nearer than the hero waits in the list already.
-        if(!visit.Challenge.SortsFurniture)foreach(var (y,draw) in Furniture())if(y<=visit.Feet.Y)draw();
+        if(visit.Temple.Door!="armory")return;
+        bool painted=false;
+        TrialStone(ref painted);
+        if(painted)DrawWindows();
     }
 
     static readonly Image[] blazes=new Image[4];

@@ -128,7 +128,12 @@ public partial class Room
         for(int i=0;i<120;i++){int x=random.Next(50,450),y=random.Next(98,220);float dx=(x-250)/200f,dy=(y-158)/58f;if(dx*dx+dy*dy>1)continue;b.Box(x,y+1,random.Next(2,6),1,"0e0c10");b.Box(x,y,random.Next(1,5),1,i%4==0?"94805c":"564636");}
         // Duckweed, reeds, and things that people dropped when the bell rang.
         for(int i=0;i<90;i++){float a=random.NextSingle()*MathF.Tau,r=.8f+random.NextSingle()*.16f;int x=(int)(250+MathF.Cos(a)*r*212),y=(int)(158+MathF.Sin(a)*r*64);b.Box(x,y,3,2,"2a4a28");b.Box(x,y,2,1,i%3==0?"b0d878":"5c9048");}
-        foreach(var (x,y,h) in new[]{(58,120,26),(64,124,34),(71,119,22),(438,196,30),(445,200,36),(431,201,20),(66,204,24),(73,208,30),(430,112,20)})b.Set(x,y,20,48,c=>{c.Tube("1a2a18 2e4a28 5c8040 a0b868 e0e8a8",0,0,1.6f,(x%3-1)*2,-h*.6f,1.4f,(x%3-1)*4,-h,1);c.Tube("2a1812 4a2c1c 7e4e2c b07c48 e0b078",(x%3-1)*4,-h-4,2.4f,(x%3-1)*3,-h+4,2.6f);},44);
+        foreach(var (x,y,h) in new[]{(58,120,26),(64,124,34),(71,119,22),(438,196,30),(445,200,36),(431,201,20),(66,204,24),(73,208,30),(430,112,20)}){
+            // Each stem stands in a little mud and throws a thin shadow, so the floor beside it reads as floor.
+            for(int k=0;k<10;k++)b.Sheet.SetPixel(x+1+k,y+1+k/2,new Color(.05f,.05f,.13f,.5f));
+            b.Oval(x,y,5+h%3,2,"1a1618");b.Box(x-4+h%3,y-1,5,1,"3e322a");
+            b.Set(x,y,20,48,c=>{c.Tube("1a2a18 2e4a28 5c8040 a0b868 e0e8a8",0,0,1.6f,(x%3-1)*2,-h*.6f,1.4f,(x%3-1)*4,-h,1);c.Tube("2a1812 4a2c1c 7e4e2c b07c48 e0b078",(x%3-1)*4,-h-4,2.4f,(x%3-1)*3,-h+4,2.6f);});
+        }
         b.Set(150,212,40,24,c=>{c.Ball(0,-4,9,5,"2a1812 5e3820 94602c dca04a ffd880",.4f);c.Ball(-5,-2,3,4,"0e0c10 0e0c10 15161a 1e1a1a 2a2220");},20);
         b.Set(368,102,30,20,c=>{c.Tube("2a1812 4a2c1c 7e4e2c b07c48 e0b078",-9,0,2.4f,10,-5,2);c.Tube("2e3448 5a6480 98a4c0 d2dcec ffffff",9,-8,1.6f,13,-1,1.6f);},16);
     }

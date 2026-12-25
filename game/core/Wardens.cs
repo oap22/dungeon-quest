@@ -142,12 +142,12 @@ static partial class Bestiary
             string glow=p.Wind>0?"fffbd2":"7ff0c8";
             c.Dot(x+1,y,2,1,glow);c.Dot(x+5,y,2,1,glow);
             // A beard of tentacles.
-            for(int i=0;i<4;i++){float a=x-3+i*3;c.Tube(flesh,null,a,y+6,1.9f,a+p.Step*.6f,y+11,1.6f,a-1.5f+p.Step*1.2f,y+15+i%2*2,.9f);}
+            for(int i=0;i<4;i++){float a=x-3+i*3;c.Tube(flesh,null,a,y+6,1.9f,a+p.Sway*.6f,y+11,1.6f,a-1.5f+p.Sway*1.2f,y+15+i%2*2,.9f);}
             c.Plate(felt,2,x-13,y-3,x-8,y-10,x+1,y-13,x+10,y-10,x+14,y-3,x+6,y-5,x-4,y-5);
             c.Ball(x+1,y-10,6,4.6f,felt,0,null,.5f);
             c.Tube(Brass,x-11,y-4,1,x-3,y-6,1,x+6,y-6,1,x+13,y-4,1);
             c.Ball(x+3,y-9,1.8f,2,Bone);
-            c.Plate(Blood,2,x-6,y-10,x-14,y-17-p.Step,x-19,y-11-p.Step,x-12,y-7);
+            c.Plate(Blood,2,x-6,y-10,x-14,y-17-p.Sway,x-19,y-11-p.Sway,x-12,y-7);
         },(x,y)=>{
             c.Tube(Steel,null,x,y,1.8f,x+5,y+1,1.5f,x+6,y+5,1.2f,x+3,y+7,.8f);
             c.Line(x+4,y+7,x+4,y+11,"d8ad79");
@@ -176,7 +176,7 @@ static partial class Bestiary
         {
             float a=1-t,k0=a*a*a,k1=3*a*a*t,k2=3*a*t*t,k3=t*t*t;
             return (-15*k0-(32-10*p.Hit)*k1+(-14+30*p.Hit-8*p.Wind)*k2+(6+23*p.Hit-8*p.Wind)*k3,
-                y+(-2*k0-24*k1-(48-8*p.Hit+4*p.Wind)*k2-(29-25*p.Hit+4*p.Wind)*k3)+p.Step*t);
+                y+(-2*k0-24*k1-(48-8*p.Hit+4*p.Wind)*k2-(29-25*p.Hit+4*p.Wind)*k3)+p.Sway*t);
         }
         for(int i=0;i<12;i++){
             var (tx,ty)=Tail(i/11f);
@@ -203,7 +203,7 @@ static partial class Bestiary
         Slit(c,x+1,y+1,p.Hit>0?"fffbd2":"ffd97a");
         for(int i=0;i<3;i++)c.Line(x+i*3,y+5,x+i*3,y+7,"150d1c");
         if(crown)for(int i=-2;i<=2;i++)c.Spike(Brass,x+1+i*3.6f,y-6+Math.Abs(i)*.6f,-1.57f+i*.16f,i==0?12:9,4.5f);
-        else c.Plate(Blood,2,x-2,y-8,x-12,y-15-p.Step,x-15,y-7-p.Step,x-7,y-4);
+        else c.Plate(Blood,2,x-2,y-8,x-12,y-15-p.Sway,x-15,y-7-p.Sway,x-7,y-4);
     },(x,y)=>{
         c.Plate(ramp,2,x-8,y-11,x+7,y-11,x+7,y+4,x,y+13,x-8,y+4);
         c.Plate(Brass,2,x-2,y-7,x+1,y-7,x+1,y+7,x-2,y+7);c.Plate(Brass,2,x-5,y-3,x+4,y-3,x+4,y,x-5,y);

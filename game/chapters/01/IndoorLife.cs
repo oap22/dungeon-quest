@@ -69,8 +69,14 @@ public partial class Room
     // Both tones of each sleeve come from the guest's own coat.
     static readonly (string Cloth,string Fold)[] sleeves={
         ("4f6590","2f3c55"),("7d5f90","483652"),("2f6570","1d3a46"),("785475","463144"),("4f6896","3a4a69"),("6b4634","3f2a26")};
-    // Room.Interior moves the mugs by the same rule.
-    int MugLift(int i)=>(int)(Math.Max(0,Math.Sin(clock*1.6+i*2)-.45)*33);
+    /// <summary>How high a guest holds the mug. It goes up, stays at the mouth for .4 s and comes down faster.</summary>
+    int MugLift(int i)
+    {
+        // The hand is on the mug from .47 to 2.67 of each turn. See the reach in TavernLife.
+        float turn=(clock*1.6f+i*2)%MathF.Tau,part=turn<1.35f?(turn-.47f)/.88f:Math.Min(1,(2.55f-turn)/.55f);
+        part=Math.Clamp(part,0,1);
+        return (int)(18*part*part*(3-2*part));
+    }
     // The posts of the tavern carry its crossbeams. Each entry holds the left edge and the width.
     static readonly (int X,int Wide)[] tavernPosts={(-12,24),(120,16),(301,16),(351,16),(468,14),(551,14)};
     /// <summary>The ceiling over the back wall: long boards, darker towards the top, and the ends of the crossbeams.</summary>
@@ -149,7 +155,7 @@ public partial class Room
         // The waitress holds her mug by the handle.
         float t=visit.ServiceTime;
         if(t<2.5f || t>5.7f){
-            int reach=t>5?0:(int)(Math.Clamp((t-2)*2,0,1)*13),x=329+reach-cx,y=visit.ServerY-31-cy;
+            int reach=t>5?0:(int)(Math.Clamp((t-2)*2,0,1)*16),x=326+reach-cx,y=visit.ServerY-31-cy;
             Box(x-2,y+6,4,4,"3a2220");Box(x-1,y+7,3,2,"b57a54");Box(x-1,y+7,3,1,"dba278");
         }
     }

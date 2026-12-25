@@ -46,7 +46,9 @@ public partial class Room
         if(hallState!=state){
             hallShell?.Dispose();
             var paint=new RiverPaint(View.Width,View.Height,107+hall.X*37+hall.Y*179,-View.Left,-View.Top).Shell(visit);
-            if(visit.Challenge is SecretTrial)paint.Secret(visit);
+            // A room of a hidden dungeon has its own things. The boss halls and the armory keep the shared ones.
+            if(visit.Challenge is SecretTrial and not Bout && visit.Temple.Door!="armory")lively=paint.Dressed(visit).Lively;
+            else if(visit.Challenge is SecretTrial)paint.Secret(visit);
             PaintHall(paint);
             hallShell=paint.Bake();
             hallState=state;

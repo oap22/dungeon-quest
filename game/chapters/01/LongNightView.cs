@@ -5,13 +5,16 @@ using V=System.Numerics.Vector2;
 
 public partial class Room
 {
+    partial void PassageMouth(int x,int y,ref bool drawn);
     void DrawNight()
     {
         var p=visit.Progress;
         bool away=visit.Map==Visit.Place.Country;
         if(away && p.Area=="junction"){
             int x=(int)Visit.PassageGate.X-cx,y=(int)Visit.PassageGate.Y-cy;
-            for(int i=0;i<8;i++){
+            bool drawn=false;
+            PassageMouth(x,y,ref drawn);
+            if(!drawn)for(int i=0;i<8;i++){
                 int span=32-i*i/3;
                 Box(x-span,y-i*7-7,span*2,7,"241d2d");
                 for(int d=-1;d<=1;d+=2){

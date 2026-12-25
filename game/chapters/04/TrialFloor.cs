@@ -28,40 +28,8 @@ internal partial class Stonework
         c.SetPixel(x,y,new Color(Math.Clamp(p.R+k,0,1),Math.Clamp(p.G+k,0,1),Math.Clamp(p.B+k*.92f,0,1),1));
     }
     void Worn(int x,int y,int w,int h,float d){for(int j=0;j<h;j++)for(int i=0;i<w;i++)Wear(x+i,y+j,d);}
-    /// <summary>Turn brass that was laid into the floor to pale stone, two tones above what lies round it.</summary>
-    bool Dull(int x0,int y0,int x1,int y1,Func<int,int,bool> inside,int dx,int dy)
-    {
-        // Where there is no brass left, there is nothing to mend.
-        bool Brass(int x,int y){var p=c.GetPixel(x,y);return p.R-p.B>.09f && p.R-p.G>.03f;}
-        bool gold=false;
-        // Read first, so that a mended pixel is never the pattern for the next.
-        var made=new System.Collections.Generic.List<(int X,int Y,Color Ink)>();
-        for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++)if(inside(x,y)){gold|=Brass(x,y);made.Add((x,y,c.GetPixel(x+dx,y+dy)));}
-        if(!gold)return false;
-        foreach(var (x,y,ink) in made)c.SetPixel(x,y,ink);
-        foreach(var (x,y,_) in made)Wear(x,y,17);
-        return true;
-    }
     void Trial(string room)
     {
-        // The long lines, their corner studs and the ring were gold on a fight floor.
-        foreach(int y in new[]{28,262})foreach(int x in new[]{6,292})Dull(x,y,x+181,y+1,(a,b)=>true,0,4);
-        foreach(int x in new[]{6,472})foreach(int y in new[]{28,186})Dull(x,y,x+1,y+75,(a,b)=>true,4,0);
-        foreach(int x in new[]{7,473})foreach(int y in new[]{29,263}){
-            if(!Dull(x-6,y-6,x+6,y+6,(a,b)=>(a-x)*(a-x)+(b-y)*(b-y)<=42,x<240?14:-14,0))continue;
-            Disc(x,y,4,4,Tone(Stone,-30));Disc(x-1,y-1,3,3,Tone(Stone,8));Rect(x-2,y-3,3,1,Tone(Stone,34));Rect(x,y,1,1,Joint);
-        }
-        // The ring keeps its shape in worn stone. Each pixel borrows from the first plain floor farther out.
-        bool Brassy(int x,int y){var p=c.GetPixel(x,y);return p.R-p.B>.11f && p.R-p.G>.045f;}
-        var ring=new System.Collections.Generic.List<(int X,int Y,Color Ink)>();
-        for(int y=166;y<=246;y++)for(int x=116;x<=364;x++){
-            double a=(x-240)/120.0,b=(y-206)/38.0,far=Math.Sqrt(a*a+b*b);
-            if(far is <.85 or >1.05 || !Brassy(x,y))continue;
-            int k=3,u=x,v=y;
-            for(;k<16;k++){u=x+(int)Math.Round(k*a/far);v=y+(int)Math.Round(k*b/far);if(!Brassy(u,v))break;}
-            ring.Add((x,y,c.GetPixel(u,v)));
-        }
-        foreach(var (x,y,ink) in ring){c.SetPixel(x,y,ink);Wear(x,y,17);}
         int own=Array.IndexOf(Seals,room);
         if(room!="Memorial Hall")for(int i=0;i<6;i++){
             int x=82+58*i;

@@ -37,12 +37,6 @@ static partial class Bestiary
             for(int i=0;i<t.Length;i+=3){var v=at(t[i],t[i+1]);made[i]=X(v.X,v.Y);made[i+1]=Y(v.X,v.Y);made[i+2]=t[i+2];}
             return made;
         }
-        float[] Flat(Func<float,float,(float X,float Y)> at,params float[] t)
-        {
-            var made=new float[t.Length];
-            for(int i=0;i<t.Length;i+=2){var v=at(t[i],t[i+1]);made[i]=X(v.X,v.Y);made[i+1]=Y(v.X,v.Y);}
-            return made;
-        }
         void Thorn(string ramp,Func<float,float,(float X,float Y)> at,float x,float y,float way,float length,float thick,int level,float turn)
         {
             var v=at(x,y);c.Spike(ramp,X(v.X,v.Y),Y(v.X,v.Y),way+turn+tilt,length,thick,level);

@@ -204,8 +204,11 @@ public partial class Room : SatchelScreen
         DrawRewards(x,y,false);
         DawnLight(x,y);
         ArmsGround();
+        // A blow that lands behind the traveller raises its dust behind them too.
+        bool away=visit.Hero.SwingFacing is 5 or 6 or 7;
+        if(away)Landing(x,y);
         Traveller(figure,x,y);
-        Landing(x,y);
+        if(!away)Landing(x,y);
         ThornFlight(x,y);
         DrawRewards(x,y,true);
         DrawNearer();
@@ -275,12 +278,6 @@ public partial class Room : SatchelScreen
             ArmsLight();
             cx=ox;cy=oy;
         }
-        if(visit.Map==Visit.Place.Country && visit.Progress.Area=="keep/14"){
-            int x=134,y=137;
-            Oval(x,y,21,7,"251d28");Box(x-13,y-19,26,19,"764234");
-            Box(x-9,y-22,18,12,"4f5262");Box(x-19,y-27,38,8,"313142");
-            Box(x-20,y-29,40,3,"ded8c8");Box(x-11,y-31,19,3,"f27837");
-        }
         DrawMark();
         DrawNight();
         if(visit.Memory){
@@ -335,7 +332,7 @@ public partial class Room : SatchelScreen
         for(int i=0;i<6;i++){
             int dir=(i%3) switch {0=>3,1=>0,_=>9};
             int talkBeat=(int)(clock*2+i)%9;
-            if(i%3==1)dir=talkBeat<4?9:3;
+            if(i%3==1)dir=talkBeat<4 && Math.Sin(clock*1.6+i*2)<.1?9:3;
             Actor(ids[i],xs[i],(i<3?193:200)-(talkBeat==0?1:0),dir,-1,true);
         }
         if(visit.GuestInBooth)Mage();
@@ -343,7 +340,7 @@ public partial class Room : SatchelScreen
         Over(560,57,90,73);
         Over(10,160,470,90);
         for(int i=0;i<6;i++){
-            int lift=(int)(Math.Max(0,Math.Sin(clock*1.6+i*2)-.45)*33);
+            int lift=MugLift(i);
             int side=i%3==2?-1:1;
             Stamp("beer",xs[i]+side*(12-lift/3)-5,(i<3?173:180)-lift);
         }
@@ -362,7 +359,7 @@ public partial class Room : SatchelScreen
         if(t<2.5f || t>5.7f){
             float reach=Math.Clamp((t-2)*2,0,1);
             if(t>5)reach=0;
-            Stamp("beer",329+(int)(reach*13),sy-31);
+            Stamp("beer",326+(int)(reach*16),sy-31);
         }
         if(t>=2.5f && t<5.7f)Stamp("beer",342,200);
         Hero();
