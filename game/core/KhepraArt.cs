@@ -195,7 +195,8 @@ public partial class Room
         Sorted(98,()=>{
             for(int i=2;i<5;i++)if(old.Limbs[i].Alive && reach[i].Y<84)Tail(i);
             frame.Contact(240,104,128,18,.55f);
-            var model=Sculpt($"khepra{beat}{eyes}{look}{old.Limbs[0].Alive}{old.Limbs[1].Alive}{stone}",330,200,160,1,c=>{c.Scale=.92f;Bestiary.Khepra(c,beat,eyes,look,old.Limbs[0].Alive,old.Limbs[1].Alive,stone);});
+            bool left=old.Limbs[0].Alive,right=old.Limbs[1].Alive;
+            var model=Sculpt($"khepra{eyes}{look}{left}{right}{stone}",beat,330,200,160,1,(c,k)=>{c.Scale=.92f;Bestiary.Khepra(c,k,eyes,look,left,right,stone);});
             Lay(model,160,bx,108,hurt && old.State!=Khepra.Do.Held);
             for(int i=2;i<5;i++)if(!old.Limbs[i].Alive){
                 // A stump, and light where blood should be.

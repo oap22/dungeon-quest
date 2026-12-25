@@ -262,7 +262,7 @@ public partial class Room
         float q(float v,float by)=>MathF.Round(v*by)/by;
         near=new(q(near.X,.5f),q(near.Y,.5f));far=new(q(far.X,.5f),q(far.Y,.5f));sag=q(sag,4);tilt=q(tilt,4);
         if(spear is float turn)spear=q(turn,32/MathF.Tau);
-        var model=Sculpt($"diver{beat}{near}{far}{sag}{tilt}{spear}{behind}{light}",240,220,160,man.Side,c=>Bestiary.Diver(c,beat,sag,tilt,near,far,spear,behind,light));
+        var model=Sculpt($"diver{near}{far}{sag}{tilt}{spear}{behind}{light}",beat,240,220,160,man.Side,(c,k)=>Bestiary.Diver(c,k,sag,tilt,near,far,spear,behind,light));
         int x=(int)MathF.Round(at.X),y=(int)MathF.Round(at.Y);
         Sorted(at.Y,()=>{
             if(state!=AbyssalLancer.Do.Gone)frame.Contact(x,y,(int)Math.Max(6,24-lift*.1f),(int)Math.Max(2,8-lift*.04f),Math.Clamp(.55f-lift*.002f,.15f,.55f));
@@ -310,6 +310,7 @@ public partial class Room
         }
     }
     /// <summary>The fog moves in front of the deep. Now and then it is open for a moment, and something looks in.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void DeepFog(float open)
     {
         // A picture starts with the eye where it should be. In play it opens slowly.

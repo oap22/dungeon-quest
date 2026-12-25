@@ -1,6 +1,8 @@
 using Godot;
 using System;
-using static Godot.Mathf;
+using static Mathf;
+using Vector2=Point2;
+using Vector3=Point3;
 
 /// <summary>What the traveller does with the weapon. T runs from 0 to 1.</summary>
 /// <param name="Third">The third swing of the warrior sword, which is a thrust.</param>

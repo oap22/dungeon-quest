@@ -92,6 +92,7 @@ public partial class Room
         foreach(var one in wilds.Pack)SpringLine(one);
         foreach(var one in wilds.Pack.OrderBy(w=>w.Body.Enemy.Y))if(one.Body.Life>0)Sorted(one.Body.Enemy.Y,()=>WildCreature(one));
     }
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void DustCloud(Dust cloud)
     {
         int x=(int)cloud.At.X-cx,y=(int)cloud.At.Y-cy;

@@ -41,6 +41,7 @@ public sealed partial class Canvas
     /// <param name="feet">Row of the cell that touches the ground.</param>
     /// <param name="amount">Darkness at the feet. The far end is lighter.</param>
     /// <param name="length">Shadow length as a part of the sprite height.</param>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public void Cast(Image source,Rect2I crop,Vector2I at,int feet,float amount=.38f,float length=.58f,int solid=128)
     {
         var sheet=Read(source);
@@ -70,6 +71,7 @@ public sealed partial class Canvas
     /// <param name="depth">Ground depth behind the front line.</param>
     /// <param name="reach">Shadow length on the ground.</param>
     /// <param name="amount">Darkness.</param>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public void CastBlock(int x,int y,int width,int depth,int reach,float amount=.36f)
     {
         // Union of the footprint moved along the light. The block itself stays lit.
@@ -87,6 +89,7 @@ public sealed partial class Canvas
     }
 
     /// <summary>Add a pool of light in flat steps, brighter towards the middle.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public void Glow(int x,int y,int rx,int ry,Color color,float amount)
     {
         int r=(int)(color.R*255),g=(int)(color.G*255),b=(int)(color.B*255);

@@ -7,6 +7,7 @@ using V=System.Numerics.Vector2;
 public partial class Room
 {
     /// <summary>Frost climbs up the body with each hit. The third one closes the ice over its head.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void Rime(Foe foe,Image body,int left,int top)
     {
         if(foe.Frost<=0 && foe.Pierced==false)return;

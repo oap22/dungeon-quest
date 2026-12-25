@@ -1,6 +1,8 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using Vector2=Point2;
+using Vector3=Point3;
 
 /// <summary>Dress the original strips at their native scale. Rebuild only on gear changes.</summary>
 sealed class Outfit
@@ -483,6 +485,7 @@ sealed class Outfit
     }
     readonly Layer front = new(), back = new();
     void Put(int x, int y, bool behind, uint ink) => (behind ? back : front).Put(x, y, ink);
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void Glow(int x, int y, bool behind, uint raw, float alpha)
     {
         if (alpha < 1) (behind ? back : front).Glow(x, y, raw, alpha);
@@ -490,6 +493,7 @@ sealed class Outfit
     }
 
     // Lay what is behind the body, the body, and what is in front of it over the picture.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void Lay(Layer layer)
     {
         for (int y = 0; y < Height; y++) for (int i = y * Width + layer.First[y], end = y * Width + layer.Last[y]; i <= end; i++)
@@ -504,6 +508,7 @@ sealed class Outfit
             }
         static Color Tinted(uint p, float alpha) => new(unit[p & 255], unit[p >> 8 & 255], unit[p >> 16 & 255], alpha);
     }
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void Lay()
     {
         for (int y = 0; y < 54; y++)
@@ -745,6 +750,7 @@ sealed class Outfit
     const int R = 34, N = R * 2 + 1;
     // The weapon around the fist: raw colours, with one in the top byte for a colour that is bright enough to need an outline.
     readonly uint[] metal = new uint[N * N];
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void DrawBlade(Hold hold, int d, Act act)
     {
         string id = worn.Weapon;

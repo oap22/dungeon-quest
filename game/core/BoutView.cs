@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Collections.Generic;
 using V=System.Numerics.Vector2;
@@ -18,6 +19,32 @@ public partial class Room
         var clay=new Clay(width,height,foot,side);
         build(clay);
         return sculpts[key]=(clay.Bake(),clay.Crown);
+    }
+    readonly Molds<string> sculptMolds=new();
+    readonly HashSet<string> held=new();
+    /// <summary>A body that goes round in eight beats. While one beat shows, a second thread models the next one.</summary>
+    /// <param name="build">Works away from this thread, so it may only use values that never change.</param>
+    (Image Body,int Crown) Sculpt(string key,int beat,int width,int height,int foot,int side,Action<Clay,int> build)
+    {
+        string Name(int turn)=>$"{key}/{turn}/{side}";
+        string name=Name(beat);
+        if(sculpts.TryGetValue(name,out var made)){
+            // A pose that holds for two frames will go on to its next beat.
+            int next=beat+1&7;
+            if(held.Add(name) && Name(next) is var then && !sculpts.ContainsKey(then))sculptMolds.Soon(then,()=>Model(next));
+            return made;
+        }
+        if(!sculptMolds.Take(name,out made)){
+            var clay=Model(beat);
+            made=(clay.Bake(),clay.Crown);
+        }
+        return sculpts[name]=made;
+        Clay Model(int turn)
+        {
+            var clay=new Clay(width,height,foot,side);
+            build(clay,turn);
+            return clay;
+        }
     }
     /// <summary>Stand a baked body on the ground with its shadow.</summary>
     void Plant((Image Body,int Crown) model,int foot,float x,float y,int girth,bool hurt=false,float lift=0,float shadow=.5f)
@@ -46,7 +73,7 @@ public partial class Room
     void DrawBout(Bout bout)
     {
         string room=visit.Progress.Area;
-        if(sculptRoom!=room){sculpts.Clear();bossHall=null;sculptRoom=room;}
+        if(sculptRoom!=room){sculpts.Clear();sculptMolds.Clear();held.Clear();bossHall=null;sculptRoom=room;}
         if(bossHall==null){
             bossHall=new Canvas();
             if(bout is RatKing)ThroneRoom(new(bossHall));
@@ -97,6 +124,7 @@ public partial class Room
 
     static string Edge(Danger blow)=>blow.Progress>.76f && (int)(blow.Left*24)%2==0?"fff6d0":"ffb754";
     /// <summary>Colour the exact ground of a blow. The fill grows until it lands.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void MarkGround(Danger blow,string ink="ffa53c",int roof=Arena.Top-2)
     {
         if(blow.Landed)return;
@@ -144,16 +172,69 @@ public partial class Room
         int wide=x1-x0+3,high=y1-y0+3;
         if(groundHeld.Length<wide*high)groundHeld=new bool[wide*high];
         var held=groundHeld;
-        for(int j=0;j<high;j++)for(int i=0;i<wide;i++)held[j*wide+i]=blow.Holds(new(x0-1+i,y0-1+j));
-        for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){
-            int k=(y-y0+1)*wide+x-x0+1;
-            if(!held[k]||!frame.Has(x,y))continue;
-            bool rim=!held[k-1]||!held[k+1]||!held[k-wide]||!held[k+wide];
-            var at=new V(x,y);
-            float far=rim?float.NaN:lane?V.Dot(at-blow.At,way)/(length*length):V.Distance(at,blow.At)/blow.Size;
-            old.Dots.Add(((y+frame.OffsetY)*frame.Width+x+frame.OffsetX,(short)x,(short)y,far));
+        for(int j=0;j<high;j++)HeldRow(blow,x0-1,y0-1+j,held.AsSpan(j*wide,wide));
+        // The canvas can be smaller than the hall.
+        x0=Math.Max(x0,-frame.OffsetX);x1=Math.Min(x1,frame.Width-1-frame.OffsetX);
+        int left0=(int)Math.Max(left,Arena.Left-4)-1,top0=y0-1,count=0;
+        if(x1<x0)return old;
+        old.Dots.EnsureCapacity(System.MemoryExtensions.Count(held.AsSpan(0,wide*high),true));
+        System.Runtime.InteropServices.CollectionsMarshal.SetCount(old.Dots,old.Dots.Capacity);
+        var dots=System.Runtime.InteropServices.CollectionsMarshal.AsSpan(old.Dots);
+        V middle=blow.At;float size=blow.Size,square=length*length;
+        for(int y=y0;y<=y1;y++){
+            if((uint)(y+frame.OffsetY)>=(uint)frame.Height)continue;
+            int row=(y-top0)*wide-left0,start=(y+frame.OffsetY)*frame.Width+frame.OffsetX;
+            for(int x=x0;x<=x1;x++){
+                int k=row+x;
+                if(!held[k])continue;
+                bool rim=!held[k-1]||!held[k+1]||!held[k-wide]||!held[k+wide];
+                var at=new V(x,y);
+                float far=rim?float.NaN:lane?V.Dot(at-middle,way)/square:V.Distance(at,middle)/size;
+                dots[count++]=(start+x,(short)x,(short)y,far);
+            }
         }
+        System.Runtime.InteropServices.CollectionsMarshal.SetCount(old.Dots,count);
         return old;
+    }
+    /// <summary>Which pixels of a row a blow covers. Strips settle all that is clear, and the rule itself settles the pixels near an edge.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    static void HeldRow(Danger blow,int from,int y,Span<bool> held)
+    {
+        // Far more than the sums below can be wrong.
+        const float near=.02f,slant=.001f;
+        bool lane=blow.Shape==Danger.Form.Lane,fan=blow.Shape==Danger.Form.Fan;
+        // The cosine only falls between nothing and half a turn.
+        if(fan && blow.Half is not (>=0 and <=3.14f) || blow.Hollow>0 && lane){
+            for(int i=0;i<held.Length;i++)held[i]=blow.Holds(new(from+i,y));
+            return;
+        }
+        var way=blow.To-blow.At;
+        int strip=Vector<float>.Count;
+        Vector<float> size=new(blow.Size),hollow=new(blow.Hollow),edge=new(near),none=Vector<float>.Zero,one=Vector<float>.One;
+        Vector<float> dy=new(y-blow.At.Y),downs=dy*dy,cos=new(MathF.Cos(blow.Angle)),sin=new(MathF.Sin(blow.Angle)*(y-blow.At.Y)),open=new(MathF.Cos(blow.Half)),tilt=new(slant);
+        Vector<float> wayX=new(way.X),wayY=new(way.Y),part=new(1/Math.Max(.01f,way.LengthSquared())),middle=new(blow.At.X);
+        Span<float> steps=stackalloc float[strip];
+        for(int i=0;i<strip;i++)steps[i]=i;
+        var step=new Vector<float>(steps);
+        for(int i=0;i<held.Length;i+=strip){
+            var dx=new Vector<float>(from+i)+step-middle;
+            Vector<int> yes,maybe;
+            if(lane){
+                var t=Vector.Min(one,Vector.Max(none,(dx*wayX+dy*wayY)*part));
+                Vector<float> u=dx-wayX*t,v=dy-wayY*t,gap=Vector.SquareRoot(u*u+v*v)-size;
+                yes=Vector.LessThan(gap,none);maybe=Vector.LessThan(Vector.Abs(gap),edge);
+            }else{
+                var far=Vector.SquareRoot(dx*dx+downs);
+                yes=Vector.LessThan(far,size);maybe=Vector.LessThan(Vector.Abs(far-size),edge);
+                if(blow.Hollow>0){yes&=Vector.GreaterThanOrEqual(far,hollow);maybe|=Vector.LessThan(Vector.Abs(far-hollow),edge);}
+                if(fan){
+                    var over=dx*cos+sin-open*far;
+                    yes&=Vector.GreaterThan(over,none);
+                    maybe|=Vector.LessThan(Vector.Abs(over),tilt*far)|Vector.LessThan(far,new Vector<float>(2));
+                }
+            }
+            for(int k=Math.Min(strip,held.Length-i)-1;k>=0;k--)held[i+k]=maybe[k]!=0?blow.Holds(new(from+i+k,y)):yes[k]!=0;
+        }
     }
     /// <summary>Lay one link after another along a hanging curve, from a to b.</summary>
     void Chain((Image Body,int Crown) link,int foot,V a,V b,float sag,int count,Func<float,V> bend=null)
@@ -164,6 +245,7 @@ public partial class Room
             Lay(link,foot,(int)MathF.Round(p.X),(int)MathF.Round(p.Y));
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Lay((Image Body,int Crown) model,int foot,int x,int y,bool hurt=false)
     {
         var body=Canvas.Read(hurt?Flash(model.Body):model.Body);

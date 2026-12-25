@@ -197,6 +197,7 @@ public sealed partial class Canvas
         return rb|g|a&0xff000000;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Copy(uint[] source,int width,int height,Rect2I crop,Vector2I at,bool blend)
     {
         int sx=crop.Position.X,sy=crop.Position.Y,x=at.X+left,y=at.Y+top;

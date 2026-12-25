@@ -121,7 +121,8 @@ public partial class Room
         if(!gone && she.State==Astraea.Do.Dust && she.Part<.8f)return;
         var shake=Shaken(she.Body)-she.Body.Enemy;
         int x=(int)(foot.X+shake.X),y=(int)(foot.Y-lift);
-        var model=Sculpt($"weaver{mode}{beat}{harm}{gone&&after<1.6f}",220,190,164,1,c=>Bestiary.Weaver(c,mode,beat,harm,gone&&after<1.6f));
+        bool rests=gone && after<1.6f;
+        var model=Sculpt($"weaver{mode}/{harm}{rests}",beat,220,190,164,1,(c,k)=>Bestiary.Weaver(c,mode,k,harm,rests));
         bool high=lift>8 || she.Aloft || gone&&home>.3f;
         void Body()
         {

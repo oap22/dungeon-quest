@@ -117,6 +117,7 @@ static partial class Bestiary
 public partial class Room
 {
     /// <summary>Fog: pale, woven, and never the same twice.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void Mist(float cx,float cy,float rx,float ry,float amount,string hex="9fc4cc")
     {
         var ink=Canvas.Ink(hex);

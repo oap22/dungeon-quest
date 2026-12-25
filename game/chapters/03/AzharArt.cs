@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using Vector3=Godot.Vector3;
+using Vector3=Point3;
 using V=System.Numerics.Vector2;
 
 /// <summary>What has happened to one name on the wall.</summary>
@@ -110,6 +110,7 @@ public partial class Room
         [..Inks("6a3c34 d08a68 ffd8a8 fff4d8 ffffff ffffff 100812")[0],Canvas.Lerp("7a3626","d08a68",.25f),Canvas.Lerp("7a3626","d08a68",.25f),..Inks("ece0c4 a49884")[0]]];
     /// <summary>His body or one of his arms, along any line. The thin end is last.</summary>
     /// <param name="linen">An arm in wound cloth. Without it, the body in purple with the bones of the back showing.</param>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void RoyalLimb(IReadOnlyList<V> points,bool linen,float thick,float thin,bool struck=false)
     {
         var line=Thin(points);
@@ -196,6 +197,7 @@ public partial class Room
     }
     static readonly uint[] bladeInks=Inks("1c0f0c ffffff fff3c4 ecc878 b98a46 7e5630 5a3424")[0];
     /// <summary>The great curved blade. The grip is held at the first point.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void KingBlade(V grip,float angle,float size,float light=0)
     {
         V way=new(MathF.Cos(angle),MathF.Sin(angle)),side=new(-way.Y,way.X);
@@ -422,6 +424,7 @@ public partial class Room
         }
     }
     /// <summary>Long wet prints lead from the open door to the way out. No body made them that anybody saw.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void LongFootprints()
     {
         for(int i=0;i<9;i++){

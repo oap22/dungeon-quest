@@ -220,7 +220,7 @@ public partial class Room
         if(gone){hand=new(18,-16);turn=.3f;lean=.9f;crouch=Math.Min(1.7f,1+after*1.3f);stride=.4f;behind=false;mask=after>1.1f?0:1;}
         float q(float v,float by)=>MathF.Round(v*by)/by;
         hand=new(q(hand.X,.5f),q(hand.Y,.5f));turn=q(turn,32/MathF.Tau);lean=q(lean,5);crouch=q(crouch,5);stride=q(stride%MathF.Tau,8/MathF.Tau);
-        var model=Sculpt($"golden{pace}{hand}{turn}{lean}{crouch}{stride}{edge}{behind}{hot}{mask}",300,260,180,man.Side,c=>Bestiary.Headsman(c,pace,stride,lean,crouch,hand,turn,edge,behind,hot,mask));
+        var model=Sculpt($"golden{hand}{turn}{lean}{crouch}{stride}{edge}{behind}{hot}{mask}",pace,300,260,180,man.Side,(c,k)=>Bestiary.Headsman(c,k,stride,lean,crouch,hand,turn,edge,behind,hot,mask));
         int x=(int)MathF.Round(spot.X),y=(int)MathF.Round(spot.Y);
         Sorted(spot.Y,()=>{
             frame.Contact(x,y+1,36,12,.55f);

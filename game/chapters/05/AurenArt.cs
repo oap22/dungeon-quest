@@ -2,6 +2,7 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Vector3=Point3;
 using V=System.Numerics.Vector2;
 
 // Auren: he pays for every great attack with a memory, and the room no longer knows which way is down.

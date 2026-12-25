@@ -106,6 +106,7 @@ public partial class Room
     // The height of the foam in each column.
     static float[] seaRows;
     /// <summary>The sea comes in and goes out with something's breath. The foam shows which way it goes.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void SeaBreath(float time)
     {
         float turn=time%ThirdFolk.Breath/ThirdFolk.Breath;
@@ -128,6 +129,7 @@ public partial class Room
             }
         }
     }
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void Net(V at,float r,float strength)
     {
         for(int j=-(int)r;j<=r;j++)for(int i=-(int)r;i<=r;i++)

@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using Vector2=Point2;
 
 /// <summary>Weapons at the size of the traveller. The relics share their shapes with the bag icons.</summary>
 /// <remarks>a is measured up the shaft from the right fist, c across it. Negative c faces the light.</remarks>

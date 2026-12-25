@@ -188,7 +188,7 @@ public partial class Room
         int open=wilt?k==0?3:0:flower.Shut<=0?3:flower.Shut<.5f?2:flower.Shut<1?1:0;
         int foot=k==0?8:0;
         if(k==0){
-            var back=Sculpt($"rose-b{beat}{wilt}",250,150,120,1,c=>Bestiary.GreatRose(c,false,beat,wilt));
+            var back=Sculpt("rose-b"+wilt,beat,250,150,120,1,(c,k)=>Bestiary.GreatRose(c,false,k,wilt));
             frame.Contact(x,y-24,84,24,.55f);
             Lay(back,120,x,y-foot);
         }else{
@@ -196,7 +196,7 @@ public partial class Room
             Lay(Sculpt($"bloom-b{k}{open}{look}{wilt}",90,60,44,1,c=>Bestiary.SmallFlower(c,false,open,look,k,wilt)),44,x,y);
         }
         if(here)QueenHere(queen,k,x,y,crack);
-        if(k==0)Lay(Sculpt($"rose-f{beat}{wilt}",250,150,120,1,c=>Bestiary.GreatRose(c,true,beat,wilt)),120,x,y-foot);
+        if(k==0)Lay(Sculpt("rose-f"+wilt,beat,250,150,120,1,(c,k)=>Bestiary.GreatRose(c,true,k,wilt)),120,x,y-foot);
         else if(open>0)Lay(Sculpt($"bloom-f{k}{open}{look}{wilt}",90,60,44,1,c=>Bestiary.SmallFlower(c,true,open,look,k,wilt)),44,x,y);
         if(!gone && !flower.Open && flower.Shut>1)for(int i=0;i<4;i++){float t=(clock*.8f+i*.25f)%1;Box(x-6+i*4,(int)(y-24-t*14),1,2,"ffd98a");}
     }

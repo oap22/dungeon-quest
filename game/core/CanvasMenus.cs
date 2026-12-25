@@ -66,6 +66,7 @@ public sealed partial class Canvas
         }
         return marks.ToArray();
     }
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public void CastMarks(int[] marks,float amount=.36f)
     {
         Dusk dark=new(amount),rim=new(amount*.6f);
@@ -89,6 +90,7 @@ public sealed partial class Canvas
         return all;
     }
     /// <summary>The same as BlendRect of a part of a picture of the same size onto its own place. Solid runs are copied.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public void Lay(Canvas board,(short From,short To)[] solid,Godot.Rect2I part)
     {
         part=part.Intersection(Area);
@@ -109,6 +111,7 @@ public sealed partial class Canvas
     }
     /// <summary>Wash this picture and hang a board over it. Same as Wash, a shadow at the right and the foot of the board, and BlendRect at (0,down).</summary>
     /// <remarks>Pixels that the board hides are not washed first.</remarks>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public void Hang(Canvas board,(short From,short To)[] solid,int down,uint wash,int weight)
     {
         const uint black=0xff000000;

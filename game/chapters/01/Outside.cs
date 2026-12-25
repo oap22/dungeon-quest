@@ -5,6 +5,7 @@ public partial class Room
 {
     // Some districts of the old capital keep the rain out.
     partial void Roofed(ref bool roofed);
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void Outline(string key,int x,int y,Rect2I source)
     {
         var sheet=Canvas.Read(art[key]);

@@ -226,6 +226,7 @@ public partial class Room
     /// <summary>The great mirror on the back wall.</summary>
     /// <param name="foot">The middle of its lower edge.</param>
     /// <param name="cracked">0 is whole. 1 is a star of cracks from the middle.</param>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void GreatMirror(V foot,float cracked)
     {
         const int w=MirrorHalf,h=MirrorHigh;
@@ -277,6 +278,7 @@ public partial class Room
     }
     /// <summary>The reflection inside the mirror. First you see your own back, then it comes to the glass.</summary>
     /// <param name="near">0 is far away in the glass, and 1 stands at the frame.</param>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void InTheMirror(string weapon,V foot,float near,bool turned)
     {
         string name=Bestiary.All.ContainsKey("Glass "+weapon)?"Glass "+weapon:"Glass sword";

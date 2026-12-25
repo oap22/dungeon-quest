@@ -59,6 +59,7 @@ public partial class Room
     }
 
     /// <summary>The exact ground of a blow. It fills while the warning runs, and turns bright when the aim is fixed.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void HordeGround(Fiend one)
     {
         if(!one.Warning && !one.Striking || one.Cover.Shape==Cover.None)return;
@@ -91,6 +92,7 @@ public partial class Room
             frame.Tint((int)MathF.Round(middle.X+i)-cx,(int)MathF.Round(middle.Y+j)-cy,edge?rim:body,edge?strong:soft);
         }
     }
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void HordeTrace(Trace trace)
     {
         var side=new V(-trace.Way.Y,trace.Way.X);

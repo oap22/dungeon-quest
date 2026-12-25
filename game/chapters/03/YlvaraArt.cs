@@ -24,6 +24,7 @@ sealed class WinterShape
 public partial class Room
 {
     /// <summary>One limb of the reflection: deep blue glass with a bright, sharp edge.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void BelowLimb(IReadOnlyList<V> points,float thick,float thin,float power,bool ribs=false)
     {
         var line=Fine(points);
@@ -99,6 +100,7 @@ public partial class Room
     }
     /// <summary>One limb above the ice. There is no body, only snow that lies on it, and a bend in what is behind.</summary>
     /// <param name="snow">1 is well covered. 0 is bare.</param>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void AboveLimb(IReadOnlyList<V> points,float thick,float thin,float snow,int seed)
     {
         var line=Fine(points);
@@ -196,6 +198,7 @@ public partial class Room
     }
     /// <summary>All of her, under the ice. This is the warning for every blow, so it is always bright.</summary>
     /// <param name="power">1 is there. It goes to 0 when she has gone.</param>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void WinterBelow(WinterShape her,float power=1)
     {
         var o=her.Stand;
@@ -387,6 +390,7 @@ public partial class Room
     // Speed, column and row of each flake.
     static (float,float,float)[] stormFlakes;
     /// <summary>The storm. It lies over everything.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void Snowstorm(float strength)
     {
         if(stormFlakes==null){

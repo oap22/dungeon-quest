@@ -32,6 +32,7 @@ sealed class BodyTrace
     /// <param name="thick">Half of the thickness, from the distance to the end of the line.</param>
     /// <param name="side">1, or -1 to swap the two sides.</param>
     /// <param name="back">S counts from the end of the line instead of from its start.</param>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public void Trace(IReadOnlyList<V> line,Func<float,float> thick,int side=1,bool back=false)
     {
         int n=Joints=line.Count;Count=0;

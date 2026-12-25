@@ -156,7 +156,8 @@ public partial class Room
         var claw=machine.Blows.Find(b=>b.Kind=="claw");
         Sorted(84,()=>{
             frame.Contact(240,y,78,15,.6f);
-            var model=Sculpt($"colossus{(cold?0:beat)}{harm}{lamps}{arm}{cold}",220,164,148,1,c=>Bestiary.Colossus(c,beat,harm,lamps,arm,cold));
+            var model=cold?Sculpt($"colossus{harm}{lamps}{arm}",220,164,148,1,c=>Bestiary.Colossus(c,beat,harm,lamps,arm,true))
+                :Sculpt($"colossus{harm}{lamps}{arm}",beat,220,164,148,1,(c,k)=>Bestiary.Colossus(c,k,harm,lamps,arm,false));
             bool hurt=machine.Body.Flash>.09f;
             Lay(model,148,x,y,hurt);
             float b=cold?3:MathF.Sin(beat*MathF.Tau/8)*.8f;
@@ -255,6 +256,7 @@ public partial class Room
         });
     }
     /// <summary>The small sun: a boiling surface, an iris, and shutters for lids.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void Sun(IronColossus machine,int cx,int cy,float after)
     {
         const int R=26;

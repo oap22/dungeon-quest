@@ -95,10 +95,35 @@ public partial class Room
     {
         if(beasts.TryGetValue((name,pose,side),out var frame))return frame;
         var kind=Bestiary.All[name];
-        var clay=new Clay(kind.Width,kind.Height,kind.Foot,side);
-        kind.Build(clay,pose);
-        return beasts[(name,pose,side)]=(clay.Bake(),kind.Crown>0?kind.Crown:clay.Crown);
+        if(pose.Frame>0)lively.Add(name);
+        if(lively.Contains(name)){
+            // An idle creature goes on to the next pose, or it raises its arm.
+            if(pose.Frame<8){Foresee(pose.Frame+1&7);Foresee(8);}
+            else if(pose.Frame<12)Foresee(pose.Frame+1);
+        }
+        if(!beastMolds.Take((name,pose,side),out frame)){
+            var clay=new Clay(kind.Width,kind.Height,kind.Foot,side);
+            kind.Build(clay,pose);
+            frame=(clay.Bake(),clay.Crown);
+        }
+        if(kind.Crown>0)frame.Crown=kind.Crown;
+        return beasts[(name,pose,side)]=frame;
+        // It can turn round at any time, so both sides wait.
+        void Foresee(int next)
+        {
+            for(int way=-1;way<=1;way+=2){
+                int side=way;var then=pose with{Frame=next};
+                if(!beasts.ContainsKey((name,then,side)))beastMolds.Soon((name,then,side),()=>{
+                    var clay=new Clay(kind.Width,kind.Height,kind.Foot,side);
+                    kind.Build(clay,then);
+                    return clay;
+                });
+            }
+        }
     }
+    readonly Molds<(string,Pose,int)> beastMolds=new();
+    // The names that move. Some bodies use the rank for a turn or a crack, and they never leave frame 0.
+    readonly HashSet<string> lively=new();
     Image Flash(Image body)=>hurts.TryGetValue(body,out var white)?white:hurts[body]=Struck(body);
     /// <summary>Stand a sculpted frame on the ground.</summary>
     /// <param name="lift">Height above the ground. The shadow stays below and shrinks.</param>

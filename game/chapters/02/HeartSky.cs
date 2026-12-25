@@ -56,6 +56,7 @@ public partial class Room
     /// <summary>The heart. It is a star that beats, and it hangs from its own vessels.</summary>
     /// <param name="beat">0 at rest, 1 at the top of a beat.</param>
     /// <param name="power">How much heat is left in it.</param>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void StarHeart(float beat,float power=1)
     {
         int cx=(int)HeartRing.Heart.X,cy=(int)HeartRing.Heart.Y;

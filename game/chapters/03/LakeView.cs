@@ -125,6 +125,7 @@ public partial class Room
     static int[][] stonePlaces;
     uint[][] stonePaints;
     /// <summary>Takes the stones from the picture of the hall, so that she lies under them and people can walk behind them.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void LiftStones()
     {
         stonePlaces??=Array.ConvertAll(LakeIce.Stones,p=>{

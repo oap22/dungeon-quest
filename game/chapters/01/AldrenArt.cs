@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using Vector3=Point3;
 using V=System.Numerics.Vector2;
 
 static partial class Bestiary
@@ -17,6 +18,7 @@ public partial class Room
     readonly Color[][] boneInks=new Color[boneRamps.Length][];
     Color[] Bones(int kind)=>boneInks[kind]??=Array.ConvertAll(boneRamps[kind].Split(' '),Canvas.Ink);
     /// <summary>A round limb along a curve through the joints. X, Y and Z are the place on the screen and the radius.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void Bone(int kind,bool ribs,params Vector3[] p)
     {
         var ink=Bones(kind);

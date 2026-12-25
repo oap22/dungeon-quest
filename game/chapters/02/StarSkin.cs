@@ -70,6 +70,7 @@ public partial class Room
         old.Line=((List<V>)Thin(old.Whole)).ToArray();
         return old;
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Trace(StarSkin c)
     {
         float taper=c.Taper;
