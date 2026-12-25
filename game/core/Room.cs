@@ -32,7 +32,7 @@ public partial class Room : SatchelScreen
         var proof=OS.GetEnvironment("QUEST_CHAPTER_TEST");
         saveRoot=OS.GetEnvironment("QUEST_SAVES") is {Length:>0} apart?apart:ProjectSettings.GlobalizePath("user://");
         if(OS.GetEnvironment("QUEST_LOOK") is {Length:>0} look){
-            try{Look(look);Canvas.Files.Finish();}catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
+            try{Look(look);Canvas.Files.Finish();}catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);Canvas.Files.Finish();}
             return;
         }
         if(OS.GetEnvironment("QUEST_BENCH") is {Length:>0} bench){
@@ -48,15 +48,14 @@ public partial class Room : SatchelScreen
             saveRoot=System.IO.Directory.CreateTempSubdirectory("chapter-test-").FullName;
             try{
                 OpenTitle();
-                if(restart!="")CheckRestart(restart);else if(OS.GetEnvironment("QUEST_THIRD_PEERS")!=""){CheckThirdPeers(proof);GetTree().Quit();}
-                else if(OS.GetEnvironment("QUEST_PEERS_FROM") is {Length:>0} second){
-                    // Chapter I ends on the controller, so its buttons show.
-                    keys=false;
-                    visit=Visit.Resume(System.IO.File.ReadAllText(second));CheckPeers(proof);GetTree().Quit();
+                if(restart!="")CheckRestart(restart);
+                else if(OS.GetEnvironment("QUEST_PROOF_SHARE")=="help"){
+                    if(HelpStory(proof))GetTree().Quit();
+                    else GetTree().CallDeferred(SceneTree.MethodName.ReloadCurrentScene);
                 }
                 else if(proof!="")CheckChapter(proof);else CheckTitle();
                 Canvas.Files.Finish();
-            }catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);}
+            }catch(Exception ex){GD.PrintErr(ex);GetTree().Quit(1);Canvas.Files.Finish();}
             return;
         }
         if(OS.GetEnvironment("QUEST_PLAYTEST") is {Length:>0} folder){OpenPlaytest(folder);return;}
