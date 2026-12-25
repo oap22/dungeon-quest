@@ -78,17 +78,8 @@ public partial class Room
     /// <param name="others">Places of the same attack. All of them share one outline.</param>
     void PressWarning(V at,float progress,V[] others=null)
     {
-        const float r=DeepArms.Press;
-        for(int y=-(int)r;y<=r;y++)for(int x=-(int)r;x<=r;x++){
-            float d=MathF.Sqrt(x*x+y*y);
-            if(d<r*progress && ((x&1)*2+(y&1)*3&3)*.25f<.55f)frame.Tint((int)at.X+x,(int)at.Y+y,Canvas.Ink("06121a"),.34f);
-        }
-        for(int i=0;i<150;i++){
-            float a=i*MathF.Tau/150;
-            if(i%10>6 && !Late(progress))continue;
-            if(others!=null && Array.Exists(others,o=>o!=at && V.Distance(o,at+r*new V(MathF.Cos(a),MathF.Sin(a)))<r-1))continue;
-            Box((int)MathF.Round(at.X+r*MathF.Cos(a)),(int)MathF.Round(at.Y+r*MathF.Sin(a)),2,2,Warning(progress));
-        }
+        Foretell(Omen.Spot(at,DeepArms.Press),Matter.Suckers,progress,
+            hidden:others==null?null:p=>Array.Exists(others,o=>o!=at && V.Distance(o,p)<DeepArms.Press-1));
     }
     /// <summary>Stone and water thrown up where an arm lands.</summary>
     void PressBurst(V at,float age)
@@ -230,13 +221,11 @@ public partial class Room
             }
         });
     }
-    /// <summary>The fog pulls back from the band that an arm will sweep, and two amber lines show its edges.</summary>
-    void SweepWarning(float line,float progress)
+    /// <summary>The fog pulls back from the band that an arm will sweep, and the print of the arm runs along it.</summary>
+    /// <param name="way">1 if the arm comes from the left.</param>
+    void SweepWarning(float line,float progress,int way=1)
     {
-        for(int x=Arena.Left;x<=Arena.Right;x++){
-            if((x/7)%3==2 && !Late(progress))continue;
-            Box(x,(int)(line-DeepArms.Sweep),1,Late(progress)?2:1,Warning(progress));Box(x,(int)(line+DeepArms.Sweep),1,Late(progress)?2:1,Warning(progress));
-        }
+        Foretell(Omen.Band(line,DeepArms.Sweep,way),Matter.Suckers,progress);
         for(int i=0;i<40;i++){
             // Curls of fog slide away from the band.
             float t=(clock*.9f+Speck(i,33))%1,x=Arena.Left+Speck(i,34)*(Arena.Right-Arena.Left),side=i%2==0?-1:1;
@@ -281,7 +270,7 @@ public partial class Room
     void DeepInk(V at,float reach,float progress)
     {
         if(progress<1){
-            for(int i=0;i<110;i++){float a=i*MathF.Tau/110;if(i%9<6||Late(progress))Box((int)(at.X+reach*MathF.Cos(a)),(int)(at.Y+reach*.7f*MathF.Sin(a)),2,Late(progress)?2:1,Warning(progress));}
+            Foretell(Omen.Spot(at,reach,.7f),Matter.Ink,progress);
             return;
         }
         float age=progress-1;
@@ -303,11 +292,6 @@ public partial class Room
     /// <summary>The ground that the beak will bite.</summary>
     void BeakWarning(V at,float progress)
     {
-        for(int i=0;i<150;i++){
-            float a=i*MathF.Tau/150;
-            if(i%10>6 && !Late(progress))continue;
-            Box((int)(at.X+DeepArms.Beak*MathF.Cos(a)),(int)(at.Y+DeepArms.Beak*.8f*MathF.Sin(a)),2,2,Warning(progress));
-        }
-        frame.Contact((int)at.X,(int)at.Y,(int)(DeepArms.Beak*progress),(int)(DeepArms.Beak*.8f*progress),.5f);
+        Foretell(Omen.Spot(at,DeepArms.Beak,.8f),Matter.Beak,progress);
     }
 }

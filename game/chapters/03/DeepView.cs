@@ -21,7 +21,7 @@ public partial class Room
         }
         foreach(var one in t.Pools)if(!one.Down)DeepInk(one.At,one.Size,one.Progress);else DeepInk(one.At,one.Size,1+Math.Clamp(-one.Time/DeepTrial.InkSeconds,0,1));
         foreach(var one in t.Presses)if(!one.Down)PressWarning(one.At,one.Progress);
-        foreach(var one in t.Sweeps)if(!one.Down)SweepWarning(one.At.Y,one.Progress);
+        foreach(var one in t.Sweeps)if(!one.Down)SweepWarning(one.At.Y,one.Progress,one.Arm.Left?1:-1);
         if(t.Grip is {Down:false} grip)foreach(var spot in grip.Spots)PressWarning(spot,grip.Progress,grip.Spots);
         if(t.Bite is {Down:false} bite)BeakWarning(bite.At,bite.Progress);
         if(t.Part>1)NerathFace(t.Face,t.Reeling?Bestiary.Lost:t.Holding?visit.Feet.X<170?Bestiary.OnLeft:visit.Feet.X>310?Bestiary.OnRight:Bestiary.OnYou:

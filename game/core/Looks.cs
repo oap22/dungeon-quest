@@ -17,6 +17,7 @@ using V=System.Numerics.Vector2;
 // "bout HALL Move:part ..." lets a practice player fight there and draws the first moment of each move, such as Roll:0.5.
 // "bout HALL film:from:to:rate" draws every frame of that time.
 // "toad Move:part ..." does the same for Mudbell in the mill.
+// "omens FOE PART FROM TO RATE" films any fight of the practice room. See OmenLook.
 // QUEST_LOOK_SAVE names the save that supplies story progress.
 public partial class Room
 {
@@ -43,6 +44,7 @@ public partial class Room
         if(words[1]=="azhar"){AzharLook(words[0],words[2..]);GetTree().Quit();return;}
         if(words[1]=="hollow"){HollowLook(words[0],words[2..]);GetTree().Quit();return;}
         if(words[1] is "aldren" or "aldrenfilm"){AldrenLook(words[0],save,words[2..]);GetTree().Quit();return;}
+        if(words[1]=="omens"){OmenLook(words[0],words[2..]);GetTree().Quit();return;}
         if(words[1]=="briar"){BriarLook(words[0],save);GetTree().Quit();return;}
         if(words[1] is "below" or "belowfilm"){LookBelow(words[0],words[1]=="belowfilm");GetTree().Quit();return;}
         if(words[1]=="wardrobe"){Wardrobe(words[0]);GetTree().Quit();return;}
