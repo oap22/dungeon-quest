@@ -16,7 +16,7 @@ public partial class Room
                 long stamp=System.Diagnostics.Stopwatch.GetTimestamp();
                 Render();
                 if(name.Contains("-cycle-"))times.Add(System.Diagnostics.Stopwatch.GetElapsedTime(stamp).TotalMilliseconds);
-                if(frame.SavePng(Path.Combine(directory,name+".png"))!=Error.Ok)throw new Exception(name);
+                frame.Keep(Path.Combine(directory,name+".png"));
             });
             proof.Play(west);
             visit=proof.Game;

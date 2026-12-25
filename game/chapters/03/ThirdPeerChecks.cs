@@ -37,7 +37,7 @@ public partial class Room
                     watch.Stop();
                     totalMs+=watch.Elapsed.TotalMilliseconds;
                     frames++;
-                    if(frame.SavePng(Path.Combine(directory,id+".png"))!=Error.Ok)throw new Exception(id);
+                    frame.Keep(Path.Combine(directory,id+".png"));
                     visit=previous;
                     clock=previousClock;
                 },allowChant:file=="peaks-first.json");

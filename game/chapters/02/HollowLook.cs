@@ -24,7 +24,7 @@ public partial class Room
             visit.Step(dt,act.Move,false,attack:act.Attack,guard:act.Guard,aim:act.Aim);
             clock+=dt;
         }
-        void Save(string name){Render();frame.SavePng(Path.Combine(folder,name+".png"));}
+        void Save(string name){Render();frame.Keep(Path.Combine(folder,name+".png"));}
         if(words.Length>0){
             Meet(int.Parse(words[0]));
             float from=float.Parse(words[1]),to=float.Parse(words[2]);

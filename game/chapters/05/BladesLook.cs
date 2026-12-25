@@ -13,7 +13,7 @@ public partial class Room
             visit=from;mill=null;titleActive=paused=false;clock=7;
             Run(before);act?.Invoke(from);Run(after);
             Render();
-            frame.SavePng(Path.Combine(folder,name+".png"));
+            frame.Keep(Path.Combine(folder,name+".png"));
         }
         void Run(float seconds){for(float t=0;t<seconds;t+=1f/60){visit.Hero.ChangeHealth(9);StepPlayer(1f/60,V.Zero,V.Zero);clock+=1f/60;}}
         Visit Still(string area,string weapon,V at)

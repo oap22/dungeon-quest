@@ -17,8 +17,8 @@ public partial class Room
     partial void LookBelow(string directory,bool film)
     {
         Directory.CreateDirectory(directory);
-        void Snap(string id){Render();if(frame.SavePng(Path.Combine(directory,id+".png"))!=Error.Ok)throw new Exception(id);}
-        void Snap2(string id)=>frame.SavePng(Path.Combine(directory,id+".png"));
+        void Snap(string id){Render();frame.Keep(Path.Combine(directory,id+".png"));}
+        void Snap2(string id)=>frame.Keep(Path.Combine(directory,id+".png"));
         void Tick(int n,bool use=false)
         {
             for(int i=0;i<n;i++){
@@ -67,7 +67,7 @@ public partial class Room
                 deep.Kneeling && deep.Kneel<2?(deep.Now==Below.Part.You?"c-knees":"d-knees-"+deep.Returned):
                 deep.Held>1.2f?"d-hold-"+deep.Returned:
                 deep.Blow is {Landed:false} b && b.Time>b.Warn*.7f?(deep.Now==Below.Part.You?"c-":"d-"+deep.Returned+"-")+b.Kind+(b.Grab?"-grab":deep.ByShape?"-shape":""):"";
-            if(id!="" && id!=last && !File.Exists(Path.Combine(directory,id+".png"))){last=id;Snap(id);}
+            if(id!="" && id!=last && !Canvas.Files.Has(Path.Combine(directory,id+".png"))){last=id;Snap(id);}
         }
         Tick(80);Snap("f-home");
         // Every menu page opens under the puddle, and the picture stays fast.
