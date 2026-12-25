@@ -10,28 +10,39 @@ public partial class Room
     AudioStreamPlayer step;
     bool stepped;
 
+    // A pixel of the traveller counts when it covers more than two fifths of the ground.
+    const uint Faint=102;
+    static uint Wet(uint p,float red,float green,float blue,float r=0,float g=0,float b=0)
+    {
+        var c=Canvas.Unpack(p);
+        return Canvas.Bits(new Color(c.R*red+r,c.G*green+g,c.B*blue+b));
+    }
     /// <summary>The traveller in the puddle. On the first day it does not do what the traveller does.</summary>
     void PuddleGhost(bool alone,float eyes,float rings)
     {
         int px=(int)Visit.Puddle.X-cx+2,py=(int)Visit.Puddle.Y-cy+1;
-        var sheet=outfit.Strip(idle[2],visit.Gear,2,false);
+        var sheet=Canvas.Read(outfit.Strip(idle[2],visit.Gear,2,false));
+        uint deep=Canvas.Bits("0a0d18");
+        int thick=Canvas.Weight(alone?.92f:.6f),thin=Canvas.Weight(.55f);
         for(int j=-7;j<=7;j++){
             int half=(int)(37*MathF.Sqrt(1-j*j/64f));
+            // The puddle is flat, so the whole traveller fits in it, upside down.
+            int row=Outfit.Foot-(int)((j+7)*3.4f);
             for(int i=-half;i<=half;i++){
-                // The puddle is flat, so the whole traveller fits in it, upside down.
-                int row=Outfit.Foot-(int)((j+7)*3.4f);
-                var c=Math.Abs(i)<Outfit.Width/2 && row>=0?sheet.GetPixel(i+Outfit.Width/2,row):Colors.Transparent;
-                if(c.A>.4f)frame.Tint(px+i,py+j,new Color(c.R*.5f,c.G*.55f,c.B*.75f),alone?.92f:.6f);
-                else if(alone)frame.Tint(px+i,py+j,Canvas.Ink("0a0d18"),.55f);
+                uint p=Math.Abs(i)<Outfit.Width/2 && row>=0?sheet.Pixels[row*sheet.Width+i+Outfit.Width/2]:0;
+                if(p>>24>Faint)frame.Tint(px+i,py+j,Wet(p,.5f,.55f,.75f),thick);
+                else if(alone)frame.Tint(px+i,py+j,deep,thin);
             }
         }
         if(eyes>0)foreach(int d in new[]{-1,1}){frame.Tint(px+d*2,py+4,Canvas.Ink("ffb648"),eyes);frame.Glow(px+d*2,py+4,5,3,Canvas.Ink("ff9a3c"),.5f*eyes);}
         if(rings>0 && rings<1)for(int r=0;r<2;r++){
             float far=rings-r*.18f;
             if(far<=0)continue;
+            uint foam=Canvas.Bits("e6f6ff");
+            int bright=Canvas.Weight(.9f*(1-rings));
             for(int k=0;k<72;k++){
                 float a=k*MathF.Tau/72;
-                frame.Tint(px+(int)(MathF.Cos(a)*36*far),py+(int)(MathF.Sin(a)*7*far),Canvas.Ink("e6f6ff"),.9f*(1-rings));
+                frame.Tint(px+(int)(MathF.Cos(a)*36*far),py+(int)(MathF.Sin(a)*7*far),foam,bright);
             }
         }
     }
@@ -50,11 +61,11 @@ public partial class Room
         if(visit.Scene==Visit.Beat.Sink){
             float t=visit.Time/Visit.SinkSeconds;
             PuddleGhost(true,1-t,t);
-            var sheet=outfit.Strip(idle[2],visit.Gear,2,false);
+            var sheet=Canvas.Read(outfit.Strip(idle[2],visit.Gear,2,false));
             int drop=(int)(t*t*62);
             for(int j=0;j+drop<=Outfit.Foot;j++)for(int i=0;i<Outfit.Width;i++){
-                var c=sheet.GetPixel(i,j);
-                if(c.A>.4f)frame.Tint(x-Outfit.Width/2+i,y-Outfit.Foot+j+drop,c,1);
+                uint p=sheet.Pixels[j*sheet.Width+i];
+                if(p>>24>Faint)frame.Tint(x-Outfit.Width/2+i,y-Outfit.Foot+j+drop,Canvas.Bits(Canvas.Unpack(p)),256);
             }
             return true;
         }
@@ -62,50 +73,96 @@ public partial class Room
         else if(visit.Credits)PuddleGhost(false,0,visit.CreditTime%1);
         return false;
     }
+    const int RippleEdge=26,RippleSize=5;
+    // The water and the wet earth, the same with the still figure in it, and how far each pixel lies from the boots.
+    Canvas pool,poolFigure;
+    Canvas.Sheet poolSheet;
+    uint[] poolInk;
+    float[] poolFar,poolTurn;
+    void PaintPool()
+    {
+        pool=new Canvas();
+        poolFar=new float[View.Width*View.Height];poolTurn=new float[poolFar.Length];
+        var target=pool.Pixels;
+        System.Threading.Tasks.Parallel.For(View.Top,View.Bottom,y=>{
+            int at=(y-View.Top)*View.Width;
+            for(int x=View.Left;x<View.Right;x++,at++){
+                float d=poolFar[at]=MathF.Sqrt((x-240)*(x-240)+(y-RippleEdge)*(y-RippleEdge)*2.2f);
+                poolTurn[at]=MathF.Sin(d*.3f);
+                if(y<RippleEdge+(int)(Noise(x,3,37)*7)){
+                    // Wet earth on this side.
+                    float mud=Noise(x,y*2,19)*.6f+Noise(x,y*3,5)*.4f,near=Math.Clamp((RippleEdge-y)/40f,0,1);
+                    target[at]=Canvas.Bits(new Color(.2f+.2f*mud+.1f*near,.14f+.14f*mud+.07f*near,.09f+.08f*mud));
+                    continue;
+                }
+                float deep=Math.Clamp((y-RippleEdge)/250f,0,1),far=Math.Abs(x-240)/320f,cloud=Noise(x+60,y*3,83);
+                float light=.1f+.22f*deep*(1-far*.6f)+.05f*cloud;
+                target[at]=Canvas.Bits(new Color(light*.52f,light*.72f,light));
+            }
+        });
+    }
+    void PaintPoolFigure(Canvas.Sheet sheet)
+    {
+        poolSheet=sheet;
+        // The one in the water, head down. Zero stands for clear water.
+        poolInk=new uint[Outfit.Width*Outfit.Foot];
+        for(int j=0;j<Outfit.Foot;j++)for(int i=0;i<Outfit.Width;i++){
+            uint p=sheet.Pixels[j*sheet.Width+i];
+            if(p>>24>Faint)poolInk[j*Outfit.Width+i]=Wet(p,.42f,.46f,.6f,.02f,.04f,.09f);
+        }
+        poolFigure??=new Canvas();
+        poolFigure.Blit(pool);
+        int thick=Canvas.Weight(.94f);
+        for(int j=0;j<Outfit.Foot;j++)for(int i=0;i<Outfit.Width;i++)if(poolInk[j*Outfit.Width+i] is not 0 and var ink)
+            poolFigure.Shade(240+(i-Outfit.Width/2)*RippleSize,RippleEdge+4+(Outfit.Foot-1-j)*RippleSize,RippleSize,RippleSize,ink,thick);
+    }
     // The puddle from close by. The boots walk out of the picture. The one below them does not.
     void WrongRipple(float t)
     {
-        const int edge=26,size=5;
-        for(int y=View.Top;y<View.Bottom;y++)for(int x=View.Left;x<View.Right;x++){
-            if(y<edge+(int)(Noise(x,3,37)*7)){
-                // Wet earth on this side.
-                float mud=Noise(x,y*2,19)*.6f+Noise(x,y*3,5)*.4f,near=Math.Clamp((edge-y)/40f,0,1);
-                frame.SetPixel(x,y,new Color(.2f+.2f*mud+.1f*near,.14f+.14f*mud+.07f*near,.09f+.08f*mud));
-                continue;
-            }
-            float deep=Math.Clamp((y-edge)/250f,0,1),far=Math.Abs(x-240)/320f,cloud=Noise(x+60,y*3,83);
-            float light=.1f+.22f*deep*(1-far*.6f)+.05f*cloud;
-            frame.SetPixel(x,y,new Color(light*.52f,light*.72f,light));
-        }
-        var sheet=outfit.Strip(idle[2],visit.Gear,2,false);
+        const int edge=RippleEdge,size=RippleSize;
+        if(pool==null)PaintPool();
+        var still=outfit.Strip(idle[2],visit.Gear,2,false);
+        var sheet=Canvas.Read(still);
+        if(poolSheet!=sheet)PaintPoolFigure(sheet);
+        frame.Blit(poolFigure);
         float ring=(t-1.1f)*150;
-        // The one in the water, head down.
-        for(int y=edge+4;y<View.Bottom;y++){
+        // One wave runs out from the boots and bends the figure as it passes.
+        if(t<4)System.Threading.Tasks.Parallel.For(edge+4,View.Bottom,y=>{
+            const int half=Outfit.Width/2*size+8;
+            const float bends=90,shines=23;
+            uint foam=Canvas.Bits("dcefff");
+            int thick=Canvas.Weight(.94f),j=Outfit.Foot-1-(y-edge-4)/size,line=(y-View.Top)*View.Width;
+            uint[] pixels=frame.Pixels,clean=pool.Pixels;
             for(int x=View.Left;x<View.Right;x++){
-                float d=MathF.Sqrt((x-240)*(x-240)+(y-edge)*(y-edge)*2.2f),wave=MathF.Exp(-(d-ring)*(d-ring)/420f)*(t<4?1:0);
-                int i=(int)MathF.Floor((x-240+7*wave*MathF.Sin(d*.3f))/size)+Outfit.Width/2,j=Outfit.Foot-1-(y-edge-4)/size;
-                var c=i<0 || i>=Outfit.Width || j<0?Colors.Transparent:sheet.GetPixel(i,j);
-                if(c.A>.4f)frame.Tint(x,y,new Color(c.R*.42f+.02f,c.G*.46f+.04f,c.B*.6f+.09f),.94f);
-                if(wave>.3f)frame.Tint(x,y,Canvas.Ink("dcefff"),.3f*wave);
+                int at=line+x-View.Left;
+                float away=poolFar[at]-ring;
+                // Further off the wave is too weak to move a pixel, except on the line through the middle.
+                if(Math.Abs(away)>(x>240-half && x<240+half?bends:shines) && x!=240)continue;
+                float wave=MathF.Exp(-away*away/420f);
+                int i=(int)MathF.Floor((x-240+7*wave*poolTurn[at])/size)+Outfit.Width/2;
+                uint ink=i<0 || i>=Outfit.Width || j<0?0:poolInk[j*Outfit.Width+i],p=clean[at];
+                if(ink!=0)p=Canvas.Mix(p,ink,thick);
+                if(wave>.3f)p=Canvas.Mix(p,foam,Canvas.Weight(.3f*wave));
+                pixels[at]=p;
             }
-        }
+        });
         float eyes=Math.Clamp((t-4.7f)/.9f,0,1);
         if(eyes>0){
             // Something looks out of it. EyeRow holds the eyes.
             for(int d=-1;d<=1;d+=2){
                 int x=240+(d<0?-10:5),y=edge+4+(Outfit.Foot-1-EyeRow)*size;
-                for(int v=0;v<size;v++)for(int u=0;u<size;u++)frame.Tint(x+u,y+v,Canvas.Ink("ffb648"),eyes);
+                frame.Shade(x,y,size,size,Canvas.Bits("ffb648"),Canvas.Weight(eyes));
                 frame.Glow(x+2,y+2,26,20,Canvas.Ink("ff9a3c"),.75f*eyes);
             }
         }
         // The boots of the traveller, who steps back at last.
-        int away=(int)(Math.Clamp((t-2.7f)/1.3f,0,1)*470),step=t is >2.7f and <4?(int)(4*Math.Abs(MathF.Sin(t*9))):0;
-        var walk=away>0 && t<4?outfit.Strip(jog[4],visit.Gear,4,true):sheet;
-        int pose=away>0 && t<4?(int)(t*24)%24:0;
-        for(int y=View.Top;y<edge+6;y++)for(int x=0;x<Outfit.Width*size;x++){
-            int j=Outfit.Foot-1-(edge+5-y)/size;
-            var c=walk.GetPixel(pose*Outfit.Width+x/size,j);
-            if(c.A>.4f)frame.Tint(240-Outfit.Width*size/2+x-away,y-step,c,1);
+        int gone=(int)(Math.Clamp((t-2.7f)/1.3f,0,1)*470),step=t is >2.7f and <4?(int)(4*Math.Abs(MathF.Sin(t*9))):0;
+        bool walks=gone>0 && t<4;
+        var walk=walks?Canvas.Read(outfit.Strip(jog[4],visit.Gear,4,true)):sheet;
+        int pose=walks?(int)(t*24)%24:0;
+        for(int k=0;k<=(edge+5-View.Top)/size;k++)for(int i=0;i<Outfit.Width;i++){
+            uint p=walk.Pixels[(Outfit.Foot-1-k)*walk.Width+pose*Outfit.Width+i];
+            if(p>>24>Faint)frame.Shade(240-Outfit.Width*size/2+i*size-gone,edge+6-(k+1)*size-step,size,size,Canvas.Bits(Canvas.Unpack(p)),256);
         }
         frame.Vignette(.5f);
         // A cut, not a fade. Dark at both ends.
@@ -156,7 +213,7 @@ public partial class Room
         }
         float t=visit.Time-Visit.DrawingFrom;
         if(t<.35f || visit.Time>Visit.DrawingTo-.25f)return;
-        frame.Blend(second);
+        frame.BlendRect(second,SheetPart,SheetPart.Position);
         if(t>3)Prompt("Look up",Foot(249));
     }
     // One boot on old stone, close by.

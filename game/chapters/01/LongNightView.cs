@@ -122,28 +122,33 @@ public partial class Room
     }
 
     Canvas dreamHall;
-    string dreamKey="";
+    int dreamFallen,dreamMiddle;
+    string[] dreamWon;
     // One dark round chamber serves the four dreams. Ratio flattens its paving.
     void DreamHall(int fallen,int middle,float ratio,Func<int,V> place)
     {
-        var names=visit.Progress.Victories.Concat(Wardens.Except(visit.Progress.Victories)).ToArray();
-        string key=$"{fallen} {middle} "+string.Join(",",names);
-        if(dreamKey==key){frame.Blit(dreamHall);return;}
-        dreamKey=key;
+        // The ratio and the places follow from the middle.
+        var won=visit.Progress.Victories;
+        if(dreamHall!=null && dreamFallen==fallen && dreamMiddle==middle && won.AsSpan().SequenceEqual(dreamWon)){frame.Blit(dreamHall);return;}
+        (dreamFallen,dreamMiddle,dreamWon)=(fallen,middle,won.ToArray());
+        var names=won.Concat(Wardens.Except(won)).ToArray();
         dreamHall=new Canvas();
-        string[][] slabs={
+        Array.Clear(dreamPulses);
+        uint[][] slabs=new[]{
             new[]{"100e20","2b2943","36334f","403c5a"},new[]{"0e0c1c","232139","2b2944","34304d"},
-            new[]{"0b0a18","1a182c","201e35","27243e"},new[]{"090815","121123","161529","1b192f"}};
-        for(int y=View.Top;y<View.Bottom;y++)for(int x=View.Left;x<View.Right;x++){
-            float dx=x-240,dy=(y-middle)/ratio,r=MathF.Sqrt(dx*dx+dy*dy);
-            int ring=(int)(r/21),count=5+ring*4;
-            float turn=(MathF.Atan2(dy,dx)/MathF.Tau+1+ring*.137f)%1*count;
-            int slab=(int)turn,seed=slab*37+ring*61;
-            var tone=slabs[Math.Clamp((ring*2+seed%3)/5,0,3)];
-            float inner=r-ring*21,side=(turn-slab)*MathF.Tau*(r+1)/count;
-            string hex=inner<1.4f/Math.Max(ratio,.6f) || side<1.3f?tone[0]:inner<3 && dy>0 || inner>19 && dy<0?tone[3]:tone[1+seed%2];
-            dreamHall.SetPixel(x,y,Canvas.Ink(hex));
-        }
+            new[]{"0b0a18","1a182c","201e35","27243e"},new[]{"090815","121123","161529","1b192f"}}.Select(row=>row.Select(Canvas.Bits).ToArray()).ToArray();
+        var paving=dreamHall.Pixels;
+        System.Threading.Tasks.Parallel.For(View.Top,View.Bottom,y=>{
+            for(int x=View.Left;x<View.Right;x++){
+                float dx=x-240,dy=(y-middle)/ratio,r=MathF.Sqrt(dx*dx+dy*dy);
+                int ring=(int)(r/21),count=5+ring*4;
+                float turn=(MathF.Atan2(dy,dx)/MathF.Tau+1+ring*.137f)%1*count;
+                int slab=(int)turn,seed=slab*37+ring*61;
+                var tone=slabs[Math.Clamp((ring*2+seed%3)/5,0,3)];
+                float inner=r-ring*21,side=(turn-slab)*MathF.Tau*(r+1)/count;
+                paving[(y-View.Top)*View.Width+x-View.Left]=inner<1.4f/Math.Max(ratio,.6f) || side<1.3f?tone[0]:inner<3 && dy>0 || inner>19 && dy<0?tone[3]:tone[1+seed%2];
+            }
+        });
         // Chips and worn corners, in small horizontal clusters.
         for(int i=0;i<150;i++){
             int x=View.Left+i*211%View.Width,y=View.Top+i*97%View.Height;
@@ -240,11 +245,13 @@ public partial class Room
         }
     }
 
+    // A pinned sheet of paper and the shade around it.
+    static readonly Rect2I SheetPart=new(112-46,Head(20)-46,256+92,170+92);
     Canvas pinned;
     void Drawing()
     {
         // Pip's crayon drawing, pinned over the room.
-        if(pinned!=null){frame.Blend(pinned);return;}
+        if(pinned!=null){frame.BlendRect(pinned,SheetPart,SheetPart.Position);return;}
         pinned=Sheet(new(112,Head(20),256,170));
         void Stroke(int x,int y,int u,int v,int size,string hex)=>Limb(pinned,x,y,u,v,size,hex);
         void Box(int x,int y,int w,int h,string hex)=>pinned.FillRect(x,y,w,h,Canvas.Bits(hex));
@@ -277,20 +284,29 @@ public partial class Room
         frame.Blend(pinned);
     }
 
+    readonly Canvas[] dreamPulses=new Canvas[7];
     void DrawWalk()
     {
         bool whole=visit.Scene!=Visit.Beat.Seven;
         DreamHall(whole?6:7,137,.82f,i=>new(Visit.Effigy(i).X,Visit.Effigy(i).Y));
+        // The light in the middle has seven sizes. Each one is kept with the floor under it.
         int pulse=(int)(MathF.Sin(visit.Time*2)*3);
-        frame.Glow(240,137,96+pulse*3,78+pulse*2,Canvas.Ink("8f8cd6"),.5f);
+        ref var lit=ref dreamPulses[pulse+3];
+        if(lit==null){
+            lit=new Canvas(211,169,105-240,84-137);
+            lit.BlitRect(dreamHall,lit.Bounds,lit.Bounds.Position);
+            lit.Glow(240,137,96+pulse*3,78+pulse*2,Canvas.Ink("8f8cd6"),.5f);
+        }
+        frame.Blit(lit);
         int hx=(int)visit.DreamFeet.X,hy=(int)visit.DreamFeet.Y;
         frame.Glow(hx,hy,44,30,Canvas.Ink("ffd9a0"),.55f);
         // Pale motes rise around the dreamer.
+        uint mote=Canvas.Bits("c9d2ff");
         for(int i=0;i<22;i++){
             float rise=(visit.Time*9+i*47)%200;
             int x=70+i*83%340+(int)(4*MathF.Sin(visit.Time+i)),y=250-(int)rise;
-            frame.Tint(x,y,Canvas.Ink("c9d2ff"),.75f*(1-rise/200));
-            if(i%3==0)frame.Tint(x,y-1,Canvas.Ink("c9d2ff"),.4f*(1-rise/200));
+            frame.Tint(x,y,mote,Canvas.Weight(.75f*(1-rise/200)));
+            if(i%3==0)frame.Tint(x,y-1,mote,Canvas.Weight(.4f*(1-rise/200)));
         }
         DrawEquipped(hx,hy);
         for(int i=0;i<7;i++){
