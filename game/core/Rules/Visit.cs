@@ -287,7 +287,7 @@ public sealed partial class Visit
             SecretUse(ref handled);
             if(handled)return;
         }
-        if(Target=="Inn" && (talk || input.Y<-.5f && Math.Abs(input.X)<.5f && Feet.Y<=InnGate(Progress.Area).Y && Math.Abs(Feet.X-InnGate(Progress.Area).X)<13)){
+        if((talk || input.Y<-.5f && Math.Abs(input.X)<.5f) && Target=="Inn" && (talk || Feet.Y<=InnGate(Progress.Area).Y && Math.Abs(Feet.X-InnGate(Progress.Area).X)<13)){
             AskRest();
             return;
         }

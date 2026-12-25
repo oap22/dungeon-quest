@@ -54,8 +54,12 @@ public partial class Room
     }
     // The engine makes a new list for each question, so one frame asks once and keeps the numbers of the pads.
     readonly System.Collections.Generic.List<int> pads=new();
+    // Nothing goes up or down in the middle of a frame. In most frames one question answers for every button.
+    bool? anything;
+    bool Anything=>anything??=Input.IsAnythingPressed();
     void ReadPads()
     {
+        anything=null;
         using var list=(Godot.Collections.Array)Input.GetConnectedJoypads();
         pads.Clear();
         for(int i=0,count=list.Count;i<count;i++)pads.Add(list[i].AsInt32());
@@ -67,9 +71,9 @@ public partial class Room
     }
     bool Down(Bind bind)=>bind.Kind switch{
         't'=>pulled.Contains(bind.Code),
-        'k'=>Input.IsKeyPressed((Key)bind.Code),
-        'm'=>Input.IsMouseButtonPressed((MouseButton)bind.Code),
-        'b'=>PadDown((JoyButton)bind.Code),
+        'k'=>Anything && Input.IsKeyPressed((Key)bind.Code),
+        'm'=>Anything && Input.IsMouseButtonPressed((MouseButton)bind.Code),
+        'b'=>Anything && PadDown((JoyButton)bind.Code),
         _=>false
     };
 
