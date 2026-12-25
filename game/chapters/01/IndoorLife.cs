@@ -121,29 +121,29 @@ public partial class Room
         for(int i=0;i<6;i++){
             int lift=MugLift(i),side=i%3==2?-1:1,foot=i<3?193:200;
             int mx=seats[i]+side*(12-lift/3)-5-cx,my=foot-20-lift-cy;
-            if(lift<1){
-                for(int k=1;k<12;k++)frame.Tint(mx+k+1,my+14,Canvas.Ink("14102a"),k<11?.45f:.25f);
-                continue;
-            }
-            // The hand closes on the near side of the mug. A low mug shows only the cuff, a high one the forearm.
+            if(lift<1)for(int k=1;k<12;k++)frame.Tint(mx+k+1,my+14,Canvas.Ink("14102a"),k<11?.45f:.25f);
+            // The arm goes out from the chest before the mug leaves the table and comes back after it.
+            float reach=Math.Clamp((MathF.Sin(clock*1.6f+i*2)-.12f)/.33f,0,1);
+            if(reach<.1f)continue;
+            // The hand closes on the near side of the mug.
             int hx=mx+(side>0?0:11),hy=my+8;
-            var (cloth,fold)=sleeves[i];
-            if(lift<4){
-                Box(hx-side*3-1,hy-1,3,4,fold);Box(hx-side*3-1,hy-1,2,3,cloth);
-            }else{
-                // The elbow climbs with the mug and draws back, so the sleeve stays short and close to the chest.
-                int sx=seats[i]-side-cx,sy=foot-28-cy,ex=seats[i]+side*(lift<7?3:lift<11?2:lift<15?1:0)-cx,ey=Math.Min(foot-21-lift/2,foot-22-lift/4)-cy;
-                ey=Math.Max(ey,sy+2);
-                // Two pixels of cloth and one dark pixel on the lower side.
-                void Limb(int a,int b,int u,int v,string ink,int back,int drop)
-                {
-                    int n=Math.Max(1,Math.Max(Math.Abs(u-a),Math.Abs(v-b)));
-                    for(int k=0;k<=n;k++)Box(a+(int)MathF.Round((u-a)*k/(float)n)-back,b+(int)MathF.Round((v-b)*k/(float)n)+drop,2,2,ink);
-                }
-                int cuff=hx-side;
-                Limb(sx,sy,ex,ey,fold,side,0);Limb(ex,ey,cuff,hy,fold,side,1);
-                Limb(sx,sy,ex,ey,cloth,0,0);Limb(ex,ey,cuff,hy,cloth,0,0);
+            if(reach<1){
+                int rest=seats[i]+side*3-cx;
+                hx=rest+(int)MathF.Round((hx-rest)*reach);hy+=(int)MathF.Round(-6*(1-reach)*(1-reach));
             }
+            var (cloth,fold)=sleeves[i];
+            // The elbow climbs with the mug and draws back, so the sleeve stays short and close to the chest.
+            int sx=seats[i]-side-cx,sy=foot-28-cy,ex=seats[i]+side*(lift<7?3:lift<11?2:lift<15?1:0)-cx,ey=Math.Min(foot-21-lift/2,foot-22-lift/4)-cy;
+            ey=Math.Max(ey,sy+2);
+            // Two pixels of cloth and one dark pixel on the lower side.
+            void Limb(int a,int b,int u,int v,string ink,int back,int drop)
+            {
+                int n=Math.Max(1,Math.Max(Math.Abs(u-a),Math.Abs(v-b)));
+                for(int k=0;k<=n;k++)Box(a+(int)MathF.Round((u-a)*k/(float)n)-back,b+(int)MathF.Round((v-b)*k/(float)n)+drop,2,2,ink);
+            }
+            int cuff=hx-side;
+            Limb(sx,sy,ex,ey,fold,side,0);Limb(ex,ey,cuff,hy,fold,side,1);
+            Limb(sx,sy,ex,ey,cloth,0,0);Limb(ex,ey,cuff,hy,cloth,0,0);
             Box(hx-1,hy-2,4,4,"3a2220");Box(hx-1,hy-1,3,3,"b57a54");Box(hx-1,hy-1,3,1,"dba278");
         }
         // The waitress holds her mug by the handle.

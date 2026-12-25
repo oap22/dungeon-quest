@@ -107,7 +107,7 @@ public partial class Room
             // Lay the leaf on the finished picture. A new picture would stall the landing.
             villageState=state;
             PaintLeaf(village,0,0,0);
-            MapWater(village,(x,y)=>y>535 && RiverDepth(x,y)<0 || RiverDepth(x,y)>6);
+            MapWater(village);
         }
         if(village==null || villageState!=state){villageState=state;village=Village();}
         return village;
@@ -185,7 +185,7 @@ public partial class Room
             if(villageState.Shut)ShutShops(g);
             RoofOverWheat(g,roofs,0,0);
         }else{HungryFields(g);RoofOverWheat(g,roofs,0,0);}
-        MapWater(g,(x,y)=>y>535 && RiverDepth(x,y)<0 || RiverDepth(x,y)>6);
+        MapWater(g);
         return g;
     }
     // A market stall: awning, dark shelter and crates tilted towards the customer.

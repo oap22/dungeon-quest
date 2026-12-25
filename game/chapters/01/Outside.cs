@@ -96,10 +96,10 @@ public partial class Room
         }
         g.BlendRect(art["bridge"],new(0,0,720,318),Vector2I.Zero);
         // Water darkens below the arch. The parapet shades the road surface.
-        for(int x=140;x<330;x++)for(int y=262;y<330;y++){
-            float d=(y-262)/68f;
-            if(art["bridge"].GetPixel(x,y).A<.1f && y<300)g.Tint(x,y,Canvas.Ink("0c1a30"),.55f*(1-d));
-        }
+        var piers=Canvas.Covered(art["bridge"]);
+        var arch=Canvas.Ink("0c1a30");
+        for(int y=262;y<300;y++)for(int x=140;x<330;x++)
+            if(!piers[y*720+x])g.Tint(x,y,arch,.55f*(1-(y-262)/68f));
         for(int x=98;x<372;x++)for(int j=0;j<5;j++)
             g.Tint(x,205-(int)(9*MathF.Sin((x-98)/274f*MathF.PI))+j,Canvas.Ink("14152c"),.34f-j*.06f);
         g.Cast(art["west"],new(0,0,182,176),new(0,0),176,.34f,.24f);
@@ -128,13 +128,16 @@ public partial class Room
         }
         if(roadsideState.Hungry)Bowl(g,565,207);
         Lay("shade");Lay("yard");
-        MapWater(g,(x,y)=>x is >90 and <390 && art["banks"].GetPixel(x,y).A<.1f && art["bridge"].GetPixel(x,y).A<.1f);
+        waterWidth=g.Width;
+        openWater=new bool[g.Width*g.Height];
+        var banks=Canvas.Covered(art["banks"]);
+        for(int y=0;y<g.Height;y++)g.MarkWater(openWater,y,91,390,banks,piers);
         return g;
     }
     // Feet have worn the corners between the lane and the steps round.
     void WornStep(Canvas g)
     {
-        var earth=art["banks"];
+        var earth=new Canvas(art["banks"]);
         for(int x=476;x<606;x++)for(int y=188;y<222;y++){
             if(x is >=520 and <563)continue;
             int away=x<520?520-x:x-562;

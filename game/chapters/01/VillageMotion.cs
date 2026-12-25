@@ -19,6 +19,31 @@ public sealed partial class Canvas
             to.pixels[i]=a>=0 && a<w && leaf[y*w+a]?from[y*w+a]:near[i]?from[i]:0;
         }
     }
+    /// <summary>True where a picture has colour. One pass over the memory, without a call for each pixel.</summary>
+    /// <param name="only">A last test on red, green and blue, from 0 to 255.</param>
+    public static bool[] Covered(Image source,Func<int,int,int,int,bool> only=null)
+    {
+        var from=Read(source);
+        int w=source.GetWidth();
+        var solid=new bool[from.Length];
+        for(int i=0;i<from.Length;i++){
+            uint p=from[i];
+            solid[i]=p>>24>25 && (only==null || only(i/w,(int)(p&255),(int)(p>>8&255),(int)(p>>16&255)));
+        }
+        return solid;
+    }
+    /// <summary>Mark the blue pixels of a finished picture between two columns of one row.</summary>
+    /// <param name="dry">Pixels of these covers are never water.</param>
+    public void MarkWater(bool[] open,int y,int from,int to,params bool[][] dry)
+    {
+        for(int i=y*Width+Math.Max(0,from);i<y*Width+Math.Min(Width,to);i++){
+            bool covered=false;
+            foreach(var cover in dry)covered|=cover[i];
+            if(covered)continue;
+            int r=(int)(pixels[i]&255),g=(int)(pixels[i]>>8&255),b=(int)(pixels[i]>>16&255);
+            open[i]=b-r>20 && g-b<16;
+        }
+    }
 }
 
 public partial class Room
@@ -32,18 +57,17 @@ public partial class Room
     (bool[] Leaf,bool[] Near) Foliage(string id)
     {
         if(foliage.TryGetValue(id,out var found))return found;
-        var still=new Canvas(art[id+"0"]);
-        int w=still.Width,h=still.Height;
-        var leaf=new bool[w*h];var near=new bool[w*h];
-        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
-            var c=still.GetPixel(x,y);
-            leaf[y*w+x]=c.A>0 && (id=="tree"?y<60:c.G>c.R && c.G>c.B);
-        }
+        var still=art[id+"0"];
+        int w=still.GetWidth(),h=still.GetHeight();
+        bool round=id=="tree";
+        var solid=Canvas.Covered(still);
+        var leaf=Canvas.Covered(still,(y,r,g,b)=>round?y<60:g>r && g>b);
+        var near=new bool[w*h];
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){
             if(!leaf[y*w+x])continue;
             for(int k=-4;k<=4 && !near[y*w+x];k++){
                 int a=x+k;
-                near[y*w+x]=a>=0 && a<w && !leaf[y*w+a] && still.GetPixel(a,y).A>0;
+                near[y*w+x]=a>=0 && a<w && !leaf[y*w+a] && solid[y*w+a];
             }
         }
         return foliage[id]=(leaf,near);
@@ -76,13 +100,19 @@ public partial class Room
     bool[] openWater;
     int waterWidth;
     bool Open(int x,int y)=>openWater!=null && x>=0 && y>=0 && x<waterWidth && y*waterWidth+x<openWater.Length && openWater[y*waterWidth+x];
-    static bool Wet(Color c)=>c.B>c.R+.08f && c.G<c.B+.06f;
-    void MapWater(Canvas g,Func<int,int,bool> bed)
+    // The town has its river between two banks and a pond along the lower edge.
+    void MapWater(Canvas g)
     {
+        if(near==null)Survey();
         waterWidth=g.Width;
         openWater=new bool[g.Width*g.Height];
-        for(int y=0;y<g.Height;y++)for(int x=0;x<g.Width;x++)
-            if(bed(x,y))openWater[y*waterWidth+x]=Wet(g.GetPixel(x,y));
+        for(int y=0;y<g.Height;y++){
+            int row=Math.Min(y,639);
+            g.MarkWater(openWater,y,(int)MathF.Floor(near[row]+6)+1,(int)MathF.Ceiling(far[row]-6));
+            if(y<=535)continue;
+            g.MarkWater(openWater,y,0,(int)MathF.Ceiling(near[row]));
+            g.MarkWater(openWater,y,(int)MathF.Floor(far[row])+1,g.Width);
+        }
     }
     /// <summary>A short streak of sky on the water. It grows, drifts and fades.</summary>
     void Glint(int x,int y,int length,float age,float strength)

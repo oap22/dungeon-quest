@@ -45,7 +45,7 @@ public partial class Room
         var edge=PlateEdge(source);
         for(int y=0;y<640;y++)for(int x=Plate;x<g.Width;x++){
             float depth=RiverDepth(x,y);
-            int mirror=2*Plate-1-x,seam=x-Plate-(int)(Noise(x,y,8)*16);
+            int mirror=2*Plate-1-x,seam=y<174 && x<Plate+40?x-Plate-(int)(Noise(x,y,8)*16):99;
             // The stream runs in from the west. Only its own mouth has no shore line.
             bool mouth=y is >=149 and <=165 && x<near[y]+12;
             Color c;
@@ -58,12 +58,12 @@ public partial class Room
             }else if(y is >140 and <174 && seam<24 && depth<-6 || y<140 && seam<12)c=source.GetPixel(mirror,y);
             else c=Turf(x,y,edge[y]);
             // The pond ends in a point under the last of the painted bank.
-            float shore=y-632-(x-Plate)*.2f-3*(Noise(x,3,9)-.5f);
+            float shore=y<620?-9:y-632-(x-Plate)*.2f-3*(Noise(x,3,9)-.5f);
             if(shore>-3 && depth<=0)c=shore>0?source.GetPixel(312+Fold(x-Plate,240),592+Fold(y,40)):Canvas.Ink(shore>-1?"4c3a35":"5f8a3b");
             if(depth is <=0 and >-7 && (y is <150 or >163 || !mouth)){
                 c=Canvas.Ink(depth>-3?"4c3a35":depth>-5?"6e5238":Hash(x,y/2)%3==0?"87a243":"5f8a3b");
             }
-            float road=RoadGap(x,y)-24-7*(Noise(x,y,15)-.5f)-(Hash(x/3,y/2)&1);
+            float road=y is <300 or >390?9:RoadGap(x,y)-24-7*(Noise(x,y,15)-.5f)-(Hash(x/3,y/2)&1);
             if(road<0 && depth<=0){
                 c=source.GetPixel(668+Fold(x-868,130),328+Fold(y-328,24));
                 if(road>-3)c=c.Darkened(.16f);
@@ -108,6 +108,7 @@ public partial class Room
         }
         // One group of its own faces the mouth of the stream.
         Reeds(g,(int)far[158]+4,159,Hash(5,3));Rock(g,(int)far[151]+1,152,4,3);
+        FarMeadow(g);
         // A wood closes the far bank. Only the trade road goes through it.
         for(int y=30;y<636;y+=22)for(int k=0;k<4;k++){
             int x=1062+k*30+Hash(y,k)%17,b=y+Hash(k,y)%9;
@@ -116,6 +117,36 @@ public partial class Room
             g.BlendRect(art["bush"],new(0,0,40,24),new(x-20,b-22));
         }
         return g;
+    }
+    // Grass between the far bank and the wood. It thickens towards the trees and leaves the road clear.
+    static void FarMeadow(Canvas g)
+    {
+        const int wood=1052;
+        // Some bushes at the edge of the wood stand in a flat pool of shade.
+        for(int y=52;y<636;y+=66){
+            int x=1045+Hash(y,0)%17,b=y+1+Hash(0,y)%9;
+            if(b is >270 and <412)continue;
+            for(int j=-3;j<=4;j++){
+                int reach=14-Math.Abs(j)*2+Hash(j+9,y)%3;
+                for(int i=-reach;i<=reach;i++)if(RiverDepth(x+i,b+j)<-8)g.SetPixel(x+i,b+j,turf[j is -3 or 4 || i<3-reach?1:0]);
+            }
+        }
+        for(int i=0;i<22;i++){
+            int s=Hash(i,131),y=8+i*28+s%9,width=wood-(int)far[y]-31;
+            if(RoadGap(wood,y)<46)continue;
+            // Two groups of three lean on the wood. The third one stands freer.
+            int left=wood-22-(width<1?0:i%3==2?width*2/3+s%Math.Max(1,width/3):s%Math.Max(1,width/3));
+            for(int k=0;k<2+(s>>4)%3;k++){
+                int t=Hash(k+3,i+61),a=left+(k%2==0?t%4:11+t%5),b=y+k/2*7+(t>>5)%5;
+                if(RiverDepth(a,b)<-9 && RoadGap(a+5,b)>38 && b<632)Clump(g,a,b,t>>8);
+            }
+        }
+        foreach(var (x,y,petal) in new[]{(1032,86,"f0e6c4"),(1027,186,"b98bc0"),(1036,498,"f0e6c4")})
+            for(int k=0;k<4;k++){
+                int a=x+k*4-Hash(k,x)%3,b=y+(k*5+Hash(x,k)%3)%8;
+                if(RiverDepth(a,b)>-9)continue;
+                Dab(g,a,b+1,1,2,"3f6a38");Dab(g,a-1,b,3,1,petal);Dab(g,a,b-1,1,1,"fff2c0");
+            }
     }
     // The growth on the pond's shore runs on past the plate and thins out in three groups.
     static void Fringe(Canvas g,Canvas source)
@@ -157,8 +188,7 @@ public partial class Room
     {
         float tone=.12f+.76f*(Noise(x+300,y*2+90,64)*.65f+Noise(x+40,y*2+11,27)*.35f);
         // Dark patches of the plate run on by up to 80 columns and end in ragged clumps.
-        float join=Math.Clamp((x-Plate-46*Noise(x+9,y*2,22)-10*Noise(x,y*2,6))/38f,0,1);
-        if(edge>=0)tone=edge+(tone-edge)*join;
+        if(edge>=0 && x<Plate+94)tone=edge+(tone-edge)*Math.Clamp((x-Plate-46*Noise(x+9,y*2,22)-10*Noise(x,y*2,6))/38f,0,1);
         int s=Hash((x+y*5)/3,y)&15;
         return turf[Math.Clamp((int)(tone*7+(s<2?-.9f:s>13?.9f:(s&3)*.2f-.3f)),0,6)];
     }
