@@ -36,6 +36,12 @@ static class HollowChecks
         Visit.Resume(save);
         System.IO.File.WriteAllText(file,save);
     }
+    static readonly string[] attacks={"Loops","Sweep","Splinters","Copy","Thread"};
+    /// <summary>The follow-up is the drawn thread. The first blow is the loop that came up last, or the one that hit. One blow cuts the stitch, and this ends the opening.
+    /// The copy strikes again after a second, so the shortest warning is short. Pulls asks for the longer one of the thread.</summary>
+    internal static readonly BossSuite Suite=new(new("Old Hollow",Crown,attacks,.8f){Tell=t=>((HollowTrial)t).Now.ToString()},"old-hollow",
+        t=>t is HollowTrial {Drawn:{} line}?new(line,true,line.Up):t is HollowTrial {Risen:{} loop}?new(loop,false,true):null){
+        Go=HollowTrial.Plan.First(HollowTrial.HeadDraw)+1,Stop=HollowTrial.Plan.First(HollowTrial.HeadDraw),Life=t=>-((HollowTrial)t).Cuts};
     static (float Seconds,float Lost,int Part) Fight(Visit v,Func<Visit,HollowTrial,Pad> player,int part=1,float limit=240)
     {
         var t=(HollowTrial)v.Challenge;
@@ -203,7 +209,7 @@ static class HollowChecks
     /// <summary>A forbidden attack never begins, and the fight goes on without it.</summary>
     static void Forbidden()
     {
-        foreach(string name in new[]{"Loops","Sweep","Splinters","Copy"})foreach(int part in new[]{1,2,3}){
+        foreach(string name in attacks)foreach(int part in new[]{1,2,3}){
             var v=Crown("sword",false);
             var t=(HollowTrial)v.Challenge;
             t.Skip(part);
@@ -220,9 +226,108 @@ static class HollowChecks
             Require(!used.Contains(name) && used.Count>0,$"{name} is forbidden in part {part}, but it does "+string.Join(", ",used));
         }
     }
+    /// <summary>Always gives one answer to one question, and finds all others equally good.</summary>
+    sealed class Bent(int output):Brain
+    {
+        internal override float[] Guess(float[] seen,bool[] allowed){var guess=new float[allowed.Length];guess[output]=9;return guess;}
+    }
+    /// <summary>After a run of loops that all missed, the thread may be drawn once: along the step, with a full warning, on ground that stands still in time. Then the last stitch can be cut.</summary>
+    static void Pulls()
+    {
+        int first=HollowTrial.Plan.First(HollowTrial.HeadDraw),all=0,missed=0;
+        foreach(bool careless in new[]{false,true})foreach(bool late in new[]{false,true})foreach(int part in new[]{1,3})for(int answer=0;answer<2;answer++){
+            var v=Crown("sword",late);
+            var t=(HollowTrial)v.Challenge;
+            t.Skip(part);t.Mind.Brain=new Bent(first+answer);
+            HollowTrial.Thread last=null;
+            int drawn=0,runs=0;float age=0,open=0;bool hurt=false,sewing=false,slack=false,up=false;
+            Vector2 still=default;
+            for(int i=0;i<60*90 && t.Alive;i++){
+                float before=v.Hero.Hearts;
+                bool sews=t.Now==HollowTrial.Turn.Sew;
+                if(sews && !sewing){hurt=false;runs=0;}
+                sewing=sews;
+                // A careless one walks up and down, and is often hit.
+                var pad=careless?new Pad(new(MathF.Sin(i/40f)>0?1:-1,0)):Footwork.Careful(v,t);
+                v.Step(1f/60,pad.Move,false,guard:pad.Guard,aim:pad.Aim);
+                var now=t.Drawn;
+                if(now!=null && last==null){
+                    drawn++;runs++;age=0;up=false;
+                    Require(!hurt,"nobody who was hit in this run gets the thread");
+                    Require(runs==1,"one thread for each run");
+                    Require(now.Length>=(late || t.Part>1?1.25f:1.4f),$"the thread has a full warning, not {now.Length:F2} s");
+                }
+                bool struck=v.Hero.Hearts<before-.01f;
+                hurt|=struck;
+                v.Hero.ChangeHealth(9);
+                if(now!=null){
+                    age+=1/60f;
+                    Require(t.Stuck==null && t.Copy?.Threat==null && t.Chips.Count==0 && t.Band==null,"nothing else happens while the thread is drawn");
+                    if(now.Time is >0 and <=HollowTrial.ThreadSet-1/60f){
+                        if(still!=default)Require(now.To+now.East==still,"the marked ground stands still before the root comes up");
+                        else Require(now.Covers(v.Feet),"the thread lies under the feet when it stops, however it is aimed");
+                        still=now.To+now.East;
+                    }
+                    if(now.Up && !up){up=true;Require(age>=now.Length-.05f,"the root waits for the whole warning");slack=!struck;if(slack)missed++;}
+                }else still=default;
+                if(last!=null && now==null && t.Alive){Require(up,"the thread always comes up");Require(t.Stuck!=null,"after the thread the stitch can be cut");open=1/60f;}
+                else if(open>0){
+                    if(t.Stuck!=null)open+=1/60f;
+                    else{Require(open>=2.15f+(slack?HollowTrial.ThreadSlack:0),$"the stitch is open for {open:F2} s after a thread that "+(slack?"missed":"hit"));open=0;}
+                }
+                last=now;
+            }
+            if(!careless)Require(answer==1?drawn>0:drawn==0,$"part {part}: {drawn} threads for the answer {answer}");
+            all+=drawn;
+        }
+        Require(missed>0,"some threads miss");
+        // A save from before it had these answers keeps its lessons.
+        var old=Grudge.Fresh(HollowTrial.Plan.Cells-10);
+        old.Learn(2,3,1);old.Grow(HollowTrial.Plan.Cells);
+        Require(old.Valid(HollowTrial.Plan.Cells) && old.Shift(3)>0,"an older memory grows and keeps its lessons");
+        Console.WriteLine($"PASS {all} drawn threads, each after a run that missed, with a full warning, and then the stitch is open");
+    }
+    /// <summary>Splinters that he aims fall beside someone who stays. Whoever stays while the first ones fall gets the second ones at the feet, and whoever walks does not.</summary>
+    static void Rains()
+    {
+        int first=HollowTrial.Plan.First(HollowTrial.HeadChip),rains=0,behind=0;
+        foreach(bool walks in new[]{false,true})foreach(bool near in new[]{false,true})for(int answer=0;answer<3;answer++){
+            var v=Crown("sword",false);
+            var t=(HollowTrial)v.Challenge;
+            t.Skip(2);t.Mind.Brain=new Bent(first+answer);
+            var met=new HashSet<object>();
+            int count=0;
+            for(int i=0;i<60*60 && t.Alive && t.Part==2;i++){
+                bool rain=t.Now==HollowTrial.Turn.Chips;
+                if(!rain)count=0;
+                var post=near?HollowTrial.Door+new Vector2(0,30):t.Post;
+                // Before the splinters it goes to its place. Then it stays, or walks up and down.
+                var pad=rain?new Pad(walks?new(MathF.Sin(i/15f)>0?1:-1,0):default):Vector2.Distance(v.Feet,post)>4 && t.Now==HollowTrial.Turn.Duel && t.Copy?.Threat==null?new Pad(Vector2.Normalize(post-v.Feet)):Footwork.Careful(v,t);
+                v.Step(1f/60,pad.Move,false,guard:pad.Guard,aim:pad.Aim);
+                v.Hero.ChangeHealth(9);
+                foreach(var chip in t.Chips)if(met.Add(chip)){
+                    count++;rains++;
+                    Require(chip.Length>=1.25f,$"splinters have a full warning, not {chip.Length:F2} s");
+                    if(count==2 && !walks)Require(chip.Move==null && chip.Covers(v.Feet),"whoever stays gets the second splinters at the feet");
+                    else{
+                        Require(chip.Move!=null,"splinters at the feet are only for someone who stays");
+                        if(answer==0 && count==1){
+                            bool there=Vector2.Distance(v.Feet,HollowTrial.Door)<44;
+                            Require(chip.At.Y>v.Feet.Y==there,"these splinters fall on the way to the trunk, or behind someone who is there");
+                            if(there)behind++;
+                        }
+                    }
+                }
+            }
+        }
+        Require(rains>=24 && behind>0,$"only {rains} splinters, {behind} of them behind the traveller");
+        Console.WriteLine($"PASS {rains} splinters: beside the feet when he aims them, at the feet of whoever stays");
+    }
     internal static void Run()
     {
         Copies();
+        Pulls();
+        Rains();
         Forbidden();
         foreach(bool late in new[]{false,true})foreach(string weapon in new[]{"rusty-sword","sword","axe","thornlash","sting"}){
             float total=0,longest=0,shortest=999,worst=0;

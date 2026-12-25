@@ -33,6 +33,7 @@ if(Environment.GetEnvironmentVariable("QUEST_FOES") is string foes){
 }
 if(Environment.GetEnvironmentVariable("QUEST_CLIMB") is {Length:>0} climb){YlvaraClimb.Run(climb);return;}
 if(Environment.GetEnvironmentVariable("QUEST_JOBS") is {Length:>0} jobs){FightJobs.Run(jobs);return;}
+if(Environment.GetEnvironmentVariable("QUEST_CLIMB") is {Length:>0} threads){HollowClimb.Run(threads);return;}
 if(Environment.GetEnvironmentVariable("QUEST_GATHER") is {Length:>0} pool){NetSchool.Pool(pool);return;}
 if(Environment.GetEnvironmentVariable("QUEST_PUBLISH") is {Length:>0} runs){NetSchool.Publish(runs);return;}
 if(Environment.GetEnvironmentVariable("QUEST_DESIGN") is {Length:>0} design){NetSchool.Train(design);return;}

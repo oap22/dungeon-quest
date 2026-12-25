@@ -91,7 +91,13 @@ A cut name works on all his hands at once. If the plain reach is cut in the firs
 
 ## Old Hollow
 
-Rules: `HollowTrial.cs` and `WoodenCopy.cs` in `game/chapters/02/Rules`. He chooses five things: his next turn, where each loop comes up, where the branch sweeps, where the splinters fall, and which side the copy aims at. A hit scores +1, a miss 0. Splinters turned with a shield score -2.
+Rules: `HollowTrial.cs` and `WoodenCopy.cs` in `game/chapters/02/Rules`. He chooses seven things: his next turn, where each loop comes up, where the branch sweeps, where the splinters fall, which side the copy aims at, whether he draws his thread, and how the thread lies. A hit scores +1, a miss 0. Splinters turned with a shield score -2.
+
+The splinters: each chosen one falls a step to the west, a step to the east, or on the way to the open trunk (behind the traveller, if they are already at the trunk). The first answer used to be the feet. A raised shield turned nearly all of those, so every trained net gave that answer up, and then nobody who stood at the trunk was ever in danger. Now that is a rule: whoever stands still while the first splinters fall gets the second ones at the feet, with the full warning. A shield still turns them. The rule teaches the net nothing.
+
+The thread: when every loop of a run has missed, he may pull it tight. The root then comes up along a line from the hole of the last loop, under the player who stepped away from it, to the wall, and along a second line that crosses the first one under the feet: a cross-stitch. The four corners between the lines are safe. The cross follows the player at first and stands still for the last .6 s. The warning is as long as for a loop. The cross always covers the feet, but its first line can lie more to one side, so one way out is shorter. Letting it go scores 0. A thread that misses keeps the last stitch open for .7 s longer. There is one thread for each run, and none after a hit. The Cut Name can take it away as "Thread".
+
+`QUEST_BOSS=old-hollow QUEST_CLIMB="random;FILE" QUEST_CENSUS=1 dotnet run -c Release --project checks` plays real fights with one potion. It shows hits a minute and wins against ordinary and against skilled players, apart for those who keep moving and those who stop at some moment, and how often each answer hurts. `FILE@16` always gives answer 16 where it is allowed. It works for every boss.
 
 ## Varkun
 

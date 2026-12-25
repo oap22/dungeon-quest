@@ -16,6 +16,8 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     const int Rounds=3;
     /// <summary>Marked ground follows the traveller at first. For this long before the blow it stands still.</summary>
     const float LoopSet=.55f,StripSet=.8f,ChipSet=.6f;
+    /// <summary>The splinters: how flat their ground is, how near the trunk they fall behind the traveller, and how far a step must go to count.</summary>
+    const float ChipFlat=.6f,ChipNear=44,ChipStay=6;
     /// <summary>How far a warning has come. From .75 on, where its edge starts to flash, the ground stands still.</summary>
     static float Ripe(float left,float length,float set)=>left>set?.75f*(length-left)/(length-set):.75f+.25f*(1-Math.Max(0,left)/set);
     const float LoopLead=22,StripLead=22,ChipLead=26,CopyLead=20;
@@ -44,8 +46,8 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     internal readonly record struct Strip(float Y,float Half,float Progress){ internal bool Covers(Vector2 p)=>MathF.Abs(p.Y-Y)<Half; }
     internal Strip? Band {get;private set;}
     internal bool Sweeping=>Now==Turn.Sweep && Time<=0;
-    internal sealed class Chip { internal Vector2 At;internal float Time,Length;internal FoeMind.Move Move;internal bool Down=>Time<=0;internal float Progress=>Ripe(Time,Length,ChipSet);
-        internal bool Covers(Vector2 p)=>new Vector2(p.X-At.X,(p.Y-At.Y)/.6f).Length()<ChipRadius; }
+    internal sealed class Chip { internal Vector2 At,Lead;internal float Time,Length;internal FoeMind.Move Move;internal bool Down=>Time<=0;internal float Progress=>Ripe(Time,Length,ChipSet);
+        internal bool Covers(Vector2 p)=>new Vector2(p.X-At.X,(p.Y-At.Y)/ChipFlat).Length()<ChipRadius; }
     internal readonly List<Chip> Chips=new();
     internal WoodenCopy Copy {get;private set;}
     /// <summary>0 to 1 while the copy steps out of the trunk.</summary>
@@ -74,10 +76,42 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     FoeMind.Move turn,strip,aim;
     readonly BlowBook deeds=new();
 
+    // ---- The drawn thread
+    /// <summary>After a run of loops that all missed, the tree may pull its thread tight. The root lies under the floor from the hole of the last loop, below the
+    /// traveller who stepped away from it, to the wall. A second line crosses the first one
+    /// under the feet, so the two make a cross-stitch. Both snap up at once, and the four corners between them are safe. The last stitch goes tight with them, and then it can be cut.</summary>
+    internal sealed class Thread
+    {
+        internal Vector2 From,To,West,East;internal float Time,Length;internal FoeMind.Move Draw,Cross;
+        internal bool Up=>Time<=0;
+        internal float Progress=>Ripe(Time,Length,ThreadSet);
+        internal bool Covers(Vector2 p)=>Near(p,From,To) || Near(p,West,East);
+        static bool Near(Vector2 p,Vector2 a,Vector2 b)
+        {
+            var way=b-a;
+            float along=Math.Clamp(Vector2.Dot(p-a,way)/Math.Max(1,way.LengthSquared()),0,1);
+            return Vector2.Distance(p,a+way*along)<ThreadHalf;
+        }
+    }
+    /// <summary>Half as wide as each line, and how far beside the feet the first one can lie. The feet are always covered, but one way out is shorter.</summary>
+    internal const float ThreadHalf=14,ThreadLead=9;
+    internal const float ThreadSet=.6f,ThreadUp=.4f;
+    /// <summary>A thread that catches nobody hangs slack for a moment, and the last stitch can be cut for this much longer.</summary>
+    internal const float ThreadSlack=.7f;
+    internal Thread Drawn {get;private set;}
+    /// <summary>The hole of the last loop that missed in this run.</summary>
+    Vector2? hole;
+    /// <summary>For the checks: the loop that came up last in this run, or the first one that hit, until the last stitch is stuck.</summary>
+    internal object Risen {get;private set;}
+    /// <summary>For the checks: how many stitches were cut in this fight.</summary>
+    internal int Cuts {get;private set;}
+
     // ---- The mind
-    internal const int HeadTurn=0,HeadLoop=1,HeadSweep=2,HeadChip=3,HeadCopy=4;
-    /// <summary>Turn: sew, sweep or drop splinters. The other four aim at the feet, a step one way, or a step the other way.</summary>
-    internal static readonly MindPlan Plan=new("Old Hollow","old-hollow",12,("Turn",3),("Loop",3),("Sweep",3),("Splinters",3),("Copy",3));
+    internal const int HeadTurn=0,HeadLoop=1,HeadSweep=2,HeadChip=3,HeadCopy=4,HeadDraw=5,HeadCross=6;
+    /// <summary>Turn: sew, sweep or drop splinters. Loop, Sweep and Copy aim at the feet, a step one way, or a step the other way.
+    /// Splinters: on the way to the open trunk, or a step to the west or the east. A shield turns nearly all that fall at the feet, so that is no choice.
+    /// Draw: after a run of loops that missed, let the stitch go or pull the thread tight. Cross: the first line lies under the middle of the feet, or more to the north or the south.</summary>
+    internal static readonly MindPlan Plan=new("Old Hollow","old-hollow",12,("Turn",3),("Loop",3),("Sweep",3),("Splinters",3),("Copy",3),("Draw",2),("Cross",3));
     public FoeMind Mind {get;private set;}
     float[] Look()
     {
@@ -96,6 +130,7 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     {
         foreach(var one in seam.Concat(stray))if(one.State==Stitch.Dust){var at=one.At;yield return new(one,p=>Caught(at,p),one.Time);}
         if(Band is {} band && !struck)yield return new(strip,band.Covers,Math.Max(0,Time));
+        if(Drawn is {Up:false} line)yield return new(line,line.Covers,line.Time);
         foreach(var chip in Chips)if(!chip.Down)yield return new(chip,chip.Covers,chip.Time,true);
         if(Copy?.Threat is {} arc)yield return new(aim,arc.Covers,Copy.Left);
     }
@@ -238,7 +273,7 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     {
         var one=seam[stuck];
         one.State=Stitch.Cut;one.Flash=.16f;
-        stuck=-1;
+        stuck=-1;Cuts++;
         if(final){Copy.Knock(1.7f);return;}
         bool first=Part==1;
         // Only blows inside the trunk lead to the last part.
@@ -268,7 +303,7 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
         Battle.Used(turns[turn.Pick]);
         row=turn.Pick==last?row+1:1;
         last=turn.Pick;
-        if(turn.Pick==0){sews++;left=Part==1?2:3;if(Late)left++;next=0;Begin(Turn.Sew,0);}
+        if(turn.Pick==0){sews++;left=Part==1?2:3;if(Late)left++;next=0;hole=null;Risen=null;Begin(Turn.Sew,0);}
         else if(turn.Pick==1){
             strip=Mind.Choose(HeadSweep);
             Band=new(StripAt(Eye.Y),BandHalf,0);
@@ -286,6 +321,7 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     // ---- Sewing
     void StepSeam(StreetRun hero,float dt)
     {
+        StepThread(hero,dt);
         next-=dt;
         if(Now==Turn.Sew && left>0 && next<=0 && !Battle.Unseen){
             left--;next=Follow;
@@ -307,7 +343,9 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
             switch(one.State){
                 case Stitch.Dust:
                     bool hit=Caught(one.At,hero.Feet);
+                    if(!harmed || Risen==null)Risen=new();
                     if(hit){Hit(one.At);harmed=true;}
+                    else if(stray.Contains(one))hole=one.At;
                     if(one.Move is {} move){
                         float side=hero.Feet.X-one.At.X+(move.Pick==0?0:move.Pick==1?-LoopLead:LoopLead);
                         if(MathF.Abs(side)>8)Mind.Note(Habit.StepSide,side/24);
@@ -320,7 +358,11 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
                 case Stitch.Rise:
                     // A loop away from the seam slips back under the floor.
                     if(stray.Remove(one))break;
-                    one.State=Stitch.Stuck;one.Time=one.Length=Part==1 && !Late?2.7f:2.2f;
+                    // While the thread is drawn, the last loop stands and waits.
+                    if(Drawn==null && !harmed && hole is {} from)Draw(from);
+                    if(Drawn is {Time:>-ThreadUp}){one.Time=0;break;}
+                    one.State=Stitch.Stuck;one.Time=one.Length=(Part==1 && !Late?2.7f:2.2f)+(Drawn!=null && !harmed?ThreadSlack:0);
+                    Drawn=null;hole=null;Risen=null;
                     stuck=Array.IndexOf(seam,one);
                     stitch.Life=1;stitch.Poison=0;stitch.Enemy=one.At;stitch.HitThisSwing=false;
                     break;
@@ -329,6 +371,52 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
                     break;
             }
         }
+    }
+    // ---- The drawn thread
+    void Draw(Vector2 from)
+    {
+        // Once for each run.
+        hole=null;
+        if(Battle.Unseen || Battle.Banned("Thread"))return;
+        var draw=Mind.Choose(HeadDraw);
+        if(draw.Pick==0){Mind.Result(draw,0);return;}
+        Battle.Used("Thread");
+        Drawn=new(){From=from,Time=Warning,Length=Warning,Draw=draw,Cross=Mind.Choose(HeadCross)};
+        Lay(Drawn,Eye);
+    }
+    /// <summary>One line from the hole through the feet, or close beside them, and one across it. Both go as far as the floor.</summary>
+    static void Lay(Thread one,Vector2 feet)
+    {
+        var way=feet-one.From;
+        // Whoever stands on the hole has no side. Then the line keeps the way it had.
+        if(way.Length()<6)way=one.To!=default?one.To-one.From:new(one.From.X<240?1:-1,0);
+        way=Vector2.Normalize(way);
+        var beside=new Vector2(-way.Y,way.X);
+        // Beside the line means north of it for the second answer and south of it for the third. For a line that runs north, that is west and east.
+        if(beside.Y<0 || beside.Y==0 && beside.X<0)beside=-beside;
+        var aim=feet+beside*(one.Cross.Pick==0?0:one.Cross.Pick==1?-ThreadLead:ThreadLead);
+        if(Vector2.Distance(aim,one.From)>12)way=Vector2.Normalize(aim-one.From);
+        beside=new(-way.Y,way.X);
+        // East is the end on the right hand of the picture.
+        if(beside.X<0 || beside.X==0 && beside.Y<0)beside=-beside;
+        (one.To,one.East,one.West)=(End(aim,way),End(aim,beside),End(aim,-beside));
+        static Vector2 End(Vector2 at,Vector2 way)
+        {
+            for(float far=0;far<460;far+=4){var p=at+way*far;if(Vector2.DistanceSquared(Floor(p),p)>1)return p;}
+            return at+way*460;
+        }
+    }
+    void StepThread(StreetRun hero,float dt)
+    {
+        if(Drawn is not {} one)return;
+        bool up=one.Up;
+        one.Time-=dt;
+        if(one.Time>ThreadSet)Lay(one,Eye);
+        if(up || !one.Up)return;
+        bool hit=one.Covers(hero.Feet);
+        if(hit){Hit(one.From);harmed=true;}
+        Mind.Result(one.Cross,hit?1:0);
+        Mind.Result(one.Draw,hit?1:0);
     }
     static Vector2 LoopAt(FoeMind.Move move,Vector2 feet)=>Floor(feet+new Vector2(move.Pick==0?0:move.Pick==1?-LoopLead:LoopLead,0));
 
@@ -415,19 +503,36 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     }
 
     // ---- Splinters
-    static Vector2 ChipAt(FoeMind.Move move,Vector2 feet)=>Floor(feet+new Vector2(move.Pick==0?0:move.Pick==1?-ChipLead:ChipLead,0));
+    /// <summary>How far from the feet it falls: a step to the west, a step to the east, or on the way to the open trunk. Whoever is already there gets it behind them.
+    /// None of these falls on someone who stays where they are. Without a move it falls at the feet.</summary>
+    static Vector2 ChipBeside(FoeMind.Move move,Vector2 feet)
+    {
+        if(move==null)return default;
+        if(move.Pick>0)return new(move.Pick==1?-ChipLead:ChipLead,0);
+        // The marked ground is flatter than it is wide.
+        var way=Door-feet;way.Y/=ChipFlat;
+        way=way.Length()<1?Vector2.UnitY:Vector2.Normalize(way);
+        if(Vector2.Distance(feet,Door)<ChipNear)way=-way;
+        return new Vector2(way.X,way.Y*ChipFlat)*ChipLead;
+    }
+    /// <summary>Where the traveller stood when the last splinters came loose, and how far they went from there since.</summary>
+    Vector2 rained;
+    float strayed;
     void Rain(){falling=2;next=0;Begin(Turn.Chips,0);}
     void StepChips(StreetRun hero,float dt)
     {
+        strayed=Math.Max(strayed,Vector2.Distance(hero.Feet,rained));
         if(Now==Turn.Chips && falling>0 && next<=0 && !Battle.Unseen){
-            var move=Mind.Choose(HeadChip);
-            Chips.Add(new(){At=ChipAt(move,Eye),Time=Warning,Length=Warning,Move=move});
-            falling--;next=.6f;
+            // Whoever stands still while the first splinters fall gets the next ones at the feet. That is a rule and not a choice, so it teaches him nothing.
+            var move=falling==1 && strayed<ChipStay?null:Mind.Choose(HeadChip);
+            var beside=ChipBeside(move,Eye);
+            Chips.Add(new(){At=Floor(Eye+beside),Lead=beside,Time=Warning,Length=Warning,Move=move});
+            rained=hero.Feet;strayed=0;falling--;next=.6f;
         }
         foreach(var chip in Chips){
             bool before=chip.Down;
             chip.Time-=dt;
-            if(chip.Time>ChipSet)chip.At=ChipAt(chip.Move,Eye);
+            if(chip.Time>ChipSet)chip.At=Floor(Eye+chip.Lead);
             if(before || !chip.Down)continue;
             bool hit=chip.Covers(hero.Feet),turned=hit && hero.Guarding(World.Gear);
             // A raised shield throws the splinters at the copy.
@@ -444,6 +549,7 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
     {
         Life=tree.Life=wood.Life=stitch.Life=0;
         foreach(var one in seam)one.State=Stitch.Cut;
+        Drawn=null;
         Now=Turn.Quiet;
     }
     void Finish()
@@ -452,7 +558,7 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
         Copy?.Stop();
         wood.Life=0;stitch.Life=0;stuck=-1;left=0;
         Chips.Clear();Band=null;aim=null;
-        stray.Clear();
+        stray.Clear();Drawn=null;Risen=null;
         foreach(var one in seam)if(one.State!=Stitch.Cut)one.State=Stitch.Sewn;
         // The tree stops its work to look at what is left of the copy.
         Begin(Turn.Look,LookSeconds);
@@ -463,6 +569,7 @@ internal sealed class HollowTrial(Visit visit):Trial(visit),IBossFight
         bool open=Now is Turn.Carve || !final && Now is Turn.Duel or Turn.Chips;
         Open=Math.Clamp(Open+(open?dt*2.2f:-dt*3),0,1);
         var due=stuck>=0?seam[stuck]:seam.Concat(stray).Where(k=>k.State is Stitch.Dust or Stitch.Rise).MinBy(k=>k.Time+(k.State==Stitch.Rise?-1:0));
+        // While it pulls, the needle leans on the last loop.
         var goal=due?.At ?? HollowSeam.At(.8f);
         float high=due==null?34:due.State==Stitch.Stuck?-6:due.State==Stitch.Rise?6:10+30*Math.Clamp(due.Time/.6f,0,1);
         var way=goal-Needle;
