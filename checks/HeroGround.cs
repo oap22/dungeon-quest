@@ -251,7 +251,7 @@ internal static class HeroGround
                 case Bout bout:
                     floor.Low.Y=Math.Max(floor.Low.Y,bout.Shore);
                     var blocks=bout.Blocks;
-                    for(int i=0;i<blocks.Count;i++)floor.Near(blocks[i].At,blocks[i].Half);
+                    for(int i=0;i<blocks.Length;i++)floor.Near(blocks[i].At,blocks[i].Half);
                     if(bout.Bulk is {} body)floor.Near(body.At,body.Half);
                     break;
                 case DinnerTrial:
