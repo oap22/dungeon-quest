@@ -148,6 +148,7 @@ public partial class Room
         float after=machine.Past?99:machine.After;
         int beat=(int)(clock*3)&7,harm=gone?3:Math.Min(3,(int)((1-machine.Life/machine.FullLife)*4)),lamps=(int)MathF.Ceiling(machine.Life/machine.FullLife*20);
         bool cold=gone && after>1.5f,arm=machine.Arm==null;
+        Slag();
         foreach(var blow in machine.Blows)Forged(blow);
         var shake=Shaken(machine.Body)-machine.Body.Enemy;
         if(gone && after<1.5f)shake+=new V((int)(clock*40)%2*2-1,0);
@@ -356,6 +357,25 @@ public partial class Room
         }
     }
 
+    static readonly int[] SlagRuns={26,454};
+    const int SlagBar=12;
+    /// <summary>Hot cores float down the two channels, one pixel at a time.</summary>
+    void Slag()
+    {
+        const int foot=76,run=204;
+        int moved=(int)(clock/.15f);
+        for(int side=0;side<2;side++)for(int i=0;i<6;i++){
+            int at=(moved+i*34+side*17+i*i*5)%run,x=SlagRuns[side]-3+(i*5+side*2)%5;
+            for(int j=0;j<3;j++){
+                int y=foot+at+j;
+                // The bars lie over the melt.
+                if((y-foot)%SlagBar<4 || y>Arena.Bottom+1)continue;
+                Box(x+(j==1?0:1),y,j==1?3:1,1,j==1?"e8701e":"b8431a");
+                if(j==1)Box(x+1,y,1,1,"ffa53c");
+            }
+        }
+    }
+
     // The deepest room of the works. The furnaces burn, and there is nobody who feeds them.
     static void SunForge(Brush b)
     {
@@ -422,20 +442,23 @@ public partial class Room
             float d=(x-240)*(x-240)/52000f+(y-130)*(y-130)/17000f;
             float light=1.75f+n*.2f+(col*3+row*5)%4*.16f+Math.Max(0,1-d)*.95f+(((x&1)*2+(y&1)*3)&3)*.24f-.36f;
             string ink=iron[Math.Clamp((int)light,0,4)];
-            if(u==0||v==0)ink="0d0b12";else if(u==1||v==1)ink=iron[Math.Clamp((int)light+1,0,4)];
+            if(u==0||v==0)ink=(u<3||u>37)&&(v<3||v>31)?"0d0b12":iron[Math.Clamp((int)light-1,0,3)];else if(u==1||v==1)ink=iron[Math.Clamp((int)light+1,0,4)];
             // A raised pattern against slipping.
             else if((col+row)%3!=1 && u>5 && u<36 && v>5 && v<30 && ((x+y)%12==0 && (x-y+400)%12<5 || (x-y+400)%12==0 && (x+y)%12>6))ink=iron[Math.Clamp((int)light+1,0,4)];
             if((u is 3 or 4 or 37 or 38)&&(v is 3 or 4 or 31 or 32))ink=u is 3 or 37&&v is 3 or 31?"827f88":"120f17";
             b.Box(x,y,1,1,ink);
         }
-        // Two channels of melt under a grate, left and right.
-        foreach(int cx in new[]{26,454}){
+        // Two channels are sunk into the floor. The melt lies deep down, under bars.
+        foreach(int cx in SlagRuns){
             for(int y=Foot;y<=Arena.Bottom+2;y++)for(int i=-9;i<=9;i++){
-                float flow=MathF.Sin(y*.13f+i*.3f)+MathF.Sin(y*.05f-i*.2f);bool rim=Math.Abs(i)>7;
-                string ink=rim?i<0?"827f88":"2a2736":y%7<4?i==0?"4d4a5a":"1a1620":flow>1.5f?"ffc25a":flow>.3f?"ee7a22":flow>-.9f?"b8431a":"7a2414";
+                float flow=MathF.Sin(y*.09f+i*.35f)+MathF.Sin(y*.041f-i*.2f);int bar=(y-Foot)%SlagBar;
+                string ink=i==-9?"9a969c":i==-8?"5a5662":i<-5?"17101a":i==-5?"2c1720":i<4?flow>1.35f?"a83a1c":flow>.1f?"862417":flow>-1.1f?"6c1c16":"4e1615":i==4?"54231e":i<7?"2e1a22":i==7?"3a3542":"1a1620";
+                // The left wall keeps the light off the melt beside it.
+                if(i==-4)ink="4e1615";
+                if(Math.Abs(i)<8){if(bar==0)ink="6a6674";else if(bar==1)ink="3c3946";else if(bar is 2 or 3)ink=i is >-5 and <4?"3a1214":"110c14";}
                 b.Box(cx+i,y,1,1,ink);
             }
-            for(int y=Foot+10;y<Arena.Bottom;y+=26)b.Sheet.Glow(cx,y,34,20,Canvas.Ink("ff7a2a"),.32f);
+            for(int y=Foot+10;y<Arena.Bottom;y+=26)b.Sheet.Glow(cx,y,24,18,Canvas.Ink("c8401c"),.16f);
         }
         // Slag, bolts and burnt lines where it has looked before.
         for(int i=0;i<5;i++){

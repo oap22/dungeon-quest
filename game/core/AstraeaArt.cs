@@ -279,17 +279,75 @@ public partial class Room
         }
         // Big crystals grow at the edge of the plate.
         void Grow(int x,int y,float w,float h,float lean,string ramp)=>b.Set(x,y,(int)(w*2+Math.Abs(lean)*h*2+30),(int)h+30,c=>{Bestiary.Shard(c,Bestiary.DeepIce,-w*.9f,0,w*.6f,h*.55f,lean-.2f);Bestiary.Shard(c,ramp,0,2,w,h,lean);Bestiary.Shard(c,Bestiary.Lilac,w*.8f,4,w*.5f,h*.4f,lean+.24f);});
-        // The plate: clear in the middle. There are stars under it as well.
-        string[] ice={"121c48","1e3470","2f5494","4a7ab8","74a6d6","a8d2ee"};
-        for(int y=Edge-4;y<=Arena.Bottom+8;y++)for(int x=L-8;x<R+8;x++){
-            if(!Floor(x,y))continue;
-            float n=MathF.Sin(x*.034f+MathF.Sin(y*.05f)*2.1f)+MathF.Sin(y*.061f+MathF.Sin(x*.027f)*2.4f)*.8f;
+        // The floor is made of great sheets of ice. Each one is flat and has its own blue. Night looks up through the thin places.
+        const int Left=L-8,Wide=R-L+16,Up=Edge-4,High=Arena.Bottom+9-Up;
+        string[] ice={"1e3470","2a4a8a","37609f","4675b2"};
+        var seeds=new (float X,float Y,int Tone)[30];
+        for(int i=0;i<seeds.Length;i++){
+            float x=Left+(i%6+.5f)*Wide/6+random.Next(-30,31),y=Up+(i/6+.5f)*High/5+random.Next(-15,16);
             float d=(x-240)*(x-240)/52000f+(y-160)*(y-160)/13000f;
-            float light=2.1f+n*.45f+Math.Max(0,1-d)*1.1f-(d>1?(d-1)*.7f:0)+(((x&1)*2+(y&1)*3)&3)*.25f-.37f;
-            // Long soft reflections of what hangs above.
-            foreach(int h in new[]{88,392,240}){float q=MathF.Abs(x-h)/16f;if(q<1)light+=(1-q)*.7f*(MathF.Sin(y*.5f)*.3f+.7f);}
-            b.Box(x,y,1,1,ice[Math.Clamp((int)light,0,5)]);
-            if(n<-1.15f){b.Box(x,y,1,1,(x*11+y*17)%37==0?"b9c4ff":(((x&1)*2+(y&1)*3)&3)<2?"0f1642":"17225a");}
+            seeds[i]=(x,y,Math.Clamp((int)(2.9f-d*1.6f+(random.Next(100)-50)*.013f),0,3));
+        }
+        var night=new bool[Wide*High];
+        for(int j=0;j<High;j++)for(int i=0;i<Wide;i++){
+            int x=Left+i,y=Up+j;
+            if(!Floor(x,y))continue;
+            night[j*Wide+i]=MathF.Sin(x*.034f+MathF.Sin(y*.05f)*2.1f)+MathF.Sin(y*.061f+MathF.Sin(x*.027f)*2.4f)*.8f<-1.15f;
+            float near=1e9f,next=1e9f;int a=0,c=0;
+            for(int k=0;k<seeds.Length;k++){float dx=x-seeds[k].X,dy=(y-seeds[k].Y)*1.5f,q=dx*dx+dy*dy;if(q<near){next=near;c=a;near=q;a=k;}else if(q<next){next=q;c=k;}}
+            float gap=MathF.Sqrt(next)-MathF.Sqrt(near);int tone=seeds[a].Tone,other=seeds[c].Tone;
+            // Two sheets meet in a thin line. If their blues differ, two pixels of each mix there.
+            if(tone!=other && gap<4 && (x+y&1)==0)tone=other;
+            else if(tone==other && gap<1.3f)tone=Math.Max(0,tone-1);
+            else if(gap is >3 and <4.6f && x+y<seeds[a].X+seeds[a].Y && (x+y*2)%5<3)tone=Math.Min(3,tone+1);
+            b.Box(x,y,1,1,ice[tone]);
+        }
+        // What hangs above is mirrored in a few short lines.
+        foreach(var (h,first) in new[]{(78,94),(98,176),(388,98),(401,168),(390,236),(246,104)}){
+            int x=h,y=first,count=3+(h+first)%3;
+            for(int q=0;q<count;q++){
+                int w=new[]{9,5,11,3,7}[(q+h)%5],at=x-w/2;x+=q%2==0?3:-2;
+                bool clear=true;
+                for(int i=-1;i<=w;i++){int from=(y-Up)*Wide+at+i-Left;if(night[from] || b.Sheet.GetPixel(at+i,y)!=b.Sheet.GetPixel(at,y))clear=false;}
+                if(clear)b.Box(at,y,w,1,"5a8cc4");
+                y+=4+(q*3+h)%5;
+            }
+        }
+        var far=new Random(41);
+        var seen=new bool[Wide*High];var open=new System.Collections.Generic.Stack<int>();
+        for(int from=0;from<night.Length;from++){
+            if(!night[from]||seen[from])continue;
+            var pool=new System.Collections.Generic.List<int>();seen[from]=true;open.Push(from);float mx=0,my=0;
+            while(open.Count>0){
+                int at=open.Pop(),i=at%Wide,j=at/Wide;pool.Add(at);mx+=i;my+=j;
+                void Go(int u,int v){if((uint)u>=Wide||(uint)v>=High)return;int n=v*Wide+u;if(night[n]&&!seen[n]){seen[n]=true;open.Push(n);}}
+                Go(i-1,j);Go(i+1,j);Go(i,j-1);Go(i,j+1);
+            }
+            bool In(int i,int j)=>(uint)i<Wide&&(uint)j<High&&night[j*Wide+i];
+            foreach(int at in pool){
+                int i=at%Wide,j=at/Wide,x=Left+i,y=Up+j;
+                // A skin of ice: a pale edge at the upper left, and a dark one across from it.
+                string ink=!In(i-1,j)||!In(i,j-1)?"8ab8dc":!In(i-2,j)||!In(i,j-2)?"24407c":!In(i+1,j)||!In(i,j+1)?"0a0f2c":"111946";
+                b.Box(x,y,1,1,ink);
+            }
+            // The stars below stand in small groups. Between them it is dark.
+            for(int g=0;g<Math.Clamp(pool.Count/420,1,4);g++){
+                int heart=pool[far.Next(pool.Count)],lights=far.Next(3,7);
+                for(int q=0;q<lights;q++){
+                    int i=heart%Wide+far.Next(-11,12),j=heart/Wide+far.Next(-7,8);
+                    if(!In(i,j)||!In(i-3,j)||!In(i+3,j)||!In(i,j-3)||!In(i,j+3))continue;
+                    if(q==0 && pool.Count>900 && g==0){b.Box(Left+i-1,Up+j,3,1,"6f80c8");b.Box(Left+i,Up+j-1,1,3,"6f80c8");b.Box(Left+i,Up+j,1,1,"ffffff");}
+                    else b.Box(Left+i,Up+j,1,1,q%3==1?"b9c4ff":"5a68b0");
+                }
+            }
+            if(pool.Count<420)continue;
+            int cx=(int)(mx/pool.Count),cy=(int)(my/pool.Count);
+            // Two glints lie across it.
+            for(int g=0;g<2;g++)for(int q=0;q<11-g*4;q++){int i=cx-9+g*5+q,j=cy+4-q+g;if(In(i-1,j)&&In(i+1,j)&&In(i,j-2)&&In(i,j+2))b.Box(Left+i,Up+j,g==0?2:1,1,g==0?"4a7ab8":"37609f");}
+            // One crack comes in from the sheet beside it.
+            int side=pool[^1]%2==0?1:-1,edge=cx;while(In(edge,cy))edge+=side;
+            float px=edge+side*9,py=cy-4;
+            for(int q=0;q<20;q++){px-=side;py+=q%7<4?.8f:-.5f;int i=(int)px,j=(int)py;if((uint)i<Wide&&(uint)j<High&&Floor(Left+i,Up+j)){b.Box(Left+i,Up+j,1,1,"c2e0f4");if(!In(i,j+1))b.Box(Left+i,Up+j+1,1,1,"1e3470");}}
         }
         // Old cracks run from the pegs to the middle, and white frost lies on the rim.
         for(int i=0;i<17;i++){

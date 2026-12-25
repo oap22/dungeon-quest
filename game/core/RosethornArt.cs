@@ -355,10 +355,55 @@ public partial class Room
         }
         b.Line(gx+12,gy-12,gx+7,gy-3,1,"3f4f5a");b.Line(gx+7,gy-3,gx+11,gy+5,1,"3f4f5a");
         for(int i=0;i<170;i++){int x=random.Next(Arena.Left+4,Arena.Right-6),y=random.Next(T+10,Arena.Bottom-2);b.Box(x,y+1,3,1,"14151d");b.Box(x,y,i%3==0?3:2,1,i%4==0?"d85a68":i%2==0?"a12748":"6f1b42");if(i%4==0)b.Box(x,y,1,1,"ffb09e");}
-        // A hedge closes the sides.
-        for(int d=-1;d<=1;d+=2)for(int y=T+6;y<Arena.Bottom;y+=7)for(int i=0;i<3;i++){
-            int x=d<0?Arena.Left+random.Next(-2,5):Arena.Right-random.Next(-1,6);
-            b.Oval(x,y,random.Next(3,7),random.Next(2,5),i==0?"10231f":i==1?"1d4030":"28543c");if(random.Next(5)==0){b.Oval(x,y-1,2,2,"a12748");b.Box(x-1,y-2,1,1,"ffb09e");}
+        // The wood does not end at a line. Trunks stand with their feet in the soil, and roots come out of it.
+        for(int x=Arena.Left;x<Arena.Right;x++){
+            int u=((x+22+(int)(MathF.Sin(T*.09f+2+x/47)*1.5f))%47+47)%47,low=u<13?5-Math.Abs(u-6)/2:(int)(1.6f+1.4f*MathF.Sin(x*.31f)+MathF.Sin(x*.83f));
+            for(int y=0;y<low;y++)b.Box(x,T+y,1,1,u<13?u<2?"2f4a50":u>9?"070b16":"0f1a24":"0f1a24");
+            if(low>0)b.Box(x,T+low,1,1,"14151d");
+        }
+        for(int i=0;i<34;i++){
+            int x=random.Next(Arena.Left+18,Arena.Right-22),h=random.Next(4,8);
+            if(i%3==0){int w=random.Next(9,20),d=i%2==0?1:-1;for(int q=0;q<w;q++){int y=T+1+(int)(3.2f*MathF.Sin(q*.24f)+q*.16f);b.Box(x+d*q,y+1,1,2,"0d1018");b.Box(x+d*q,y,1,q<w/2?2:1,"24383a");b.Box(x+d*q,y,1,1,q<w/2?"3c565a":"2f4a50");}}
+            else for(int q=-2;q<=2;q++){int g=h-Math.Abs(q);b.Line(x+q,T+4,x+q*1.8f,T+4-g,1,q<0?"5f7a48":q==0?"3d5236":"22301f");}
+        }
+        // A hedge closes the sides. Old bushes stand among small ones, and they lean out over the wall.
+        void Shrub(int x,int y,int w,int h,int rose)
+        {
+            var leaves=new Random(x*7+y);
+            int n=w>7?7:5;
+            var lumps=new (float X,float Y,float R)[n];
+            for(int i=0;i<n;i++){
+                float a=MathF.Tau*i/(n-1)+.5f+(float)leaves.NextDouble()*.5f;
+                lumps[i]=i==n-1?(x,y,Math.Min(w,h)*.62f):(x+MathF.Cos(a)*w*.52f,y+MathF.Sin(a)*h*.56f,Math.Min(w,h)*(.42f+.12f*(float)leaves.NextDouble()));
+            }
+            // The highest lumps are farthest away, so they come first.
+            Array.Sort(lumps,(p,q)=>p.Y.CompareTo(q.Y));
+            foreach(var (u,v,r) in lumps)b.Oval(u+3,v+4,r+1,r,"0a1418");
+            foreach(var (u,v,r) in lumps)b.Oval(u,v,r+1.6f,r+1.2f,"10231f");
+            foreach(var (u,v,r) in lumps){
+                float shade=(u-x)/w+(v-y)/h;
+                b.Oval(u+.6f,v+1,r+.6f,r,"10231f");
+                b.Oval(u,v,r,r-.6f,shade>.55f?"16302a":"1d4030");
+                if(shade<=.55f)b.Oval(u-1,v-1.4f,r*.72f,r*.58f,"28543c");
+                if(shade<=.1f)b.Oval(u-1.6f,v-2.2f,r*.5f,r*.34f,"3f7048");
+                if(shade<-.35f)b.Box((int)(u-r*.45f),(int)(v-r*.55f),2,1,"64995a");
+                for(int i=0;i<2;i++){int a=(int)(u+(leaves.NextDouble()-.5)*r*1.4),c=(int)(v+leaves.NextDouble()*r*.6);b.Box(a,c,2,1,shade>.4f?"1d4030":"28543c");b.Box(a+1,c+1,2,1,"10231f");}
+            }
+            for(int i=0;i<rose;i++){
+                int a=x-w/3+i*w/2+leaves.Next(3),c=y-h/3+i*h*2/5+leaves.Next(3);
+                b.Oval(a,c,2,2,"a12748");b.Box(a-1,c-1,2,1,"d85a68");b.Box(a-1,c-2,1,1,"ffb09e");b.Box(a,c+2,2,1,"5e1433");
+            }
+        }
+        foreach(var (d,list) in new[]{
+            (-1,new[]{(T-1,9,15,1),(T+17,6,7,0),(T+32,9,13,2),(T+49,7,7,0),(T+58,5,6,1),(T+76,10,15,1),(T+95,7,8,0),(T+107,8,10,1),(T+122,6,7,0),(T+137,10,14,2),(T+158,7,9,0),(T+169,5,6,0),(T+184,9,12,1),(T+201,6,7,1),(T+218,10,14,1),(T+238,7,9,0),(T+249,9,10,1)}),
+            (1,new[]{(T+1,10,16,2),(T+21,7,8,0),(T+30,5,6,0),(T+45,9,12,1),(T+61,6,7,1),(T+71,8,9,0),(T+90,10,15,2),(T+110,6,7,0),(T+126,9,12,0),(T+142,7,7,1),(T+151,5,6,0),(T+168,10,14,1),(T+188,8,9,0),(T+198,6,7,1),(T+216,9,13,1),(T+233,6,7,0),(T+247,10,12,1)})}){
+            int one=0;
+            // Dark twigs behind it all, so that no wall looks through.
+            for(int y=T+4;y<Arena.Bottom-2;y++){
+                int w=6+(int)(1.6f*MathF.Sin(y*.23f+d)+1.3f*MathF.Sin(y*.61f)),x=d<0?Arena.Left+1-w:Arena.Right-1;
+                b.Box(x,y,w,1,"0a1418");if(y%5<2)b.Box(x+1+y*3%4,y,2,1,"16302a");
+            }
+            foreach(var (y,w,h,rose) in list){one++;Shrub(d<0?Arena.Left+3-w+one%2:Arena.Right-3+w-one%3,y,w,h,rose);}
         }
     }
 }

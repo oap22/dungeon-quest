@@ -10,6 +10,19 @@ public partial class Room
     string sculptRoom="";
     Canvas bossHall;
     /// <summary>A body modelled from clay. The key names the pose, and each pose is baked once.</summary>
+    /// <summary>What each fighter did when it was drawn last: 0 and 1 are the Wardens, 2 is the Perfect Knight and 3 is Sir Veyron.</summary>
+    readonly (V At,float Moved,int Frame,float Since)[] bearings={(default,-9,-1,0),(default,-9,-1,0),(default,-9,-1,0),(default,-9,-1,0)};
+    /// <summary>Whether a fighter stands on one spot, and how long it has held this frame.</summary>
+    (bool Still,float Held) Bearing(int who,V at,int frame)
+    {
+        ref var last=ref bearings[who];
+        // The clock starts again in another hall.
+        if(clock<last.Since || clock<last.Moved)last=(at,-9,-1,clock);
+        if(V.DistanceSquared(last.At,at)>.0001f && last.Frame>=0)last.Moved=clock;
+        if(last.Frame!=frame)last.Since=clock;
+        last.At=at;last.Frame=frame;
+        return (clock-last.Moved>.08f,clock-last.Since);
+    }
     (Image Body,int Crown) Sculpt(string key,int width,int height,int foot,int side,Action<Clay> build)
     {
         key+=side;
@@ -71,8 +84,11 @@ public partial class Room
         if(!bout.Beaten && bout.Body.Flash>0)nearer.Add(()=>Burst((int)bout.At.X,(int)bout.At.Y-30,bout.Body.Flash/.16f,bout.Body.HeavyHit));
     }
 
+    /// <summary>The line that was drawn last, how old it was, and the side of the head that it stood on: 0 is above.</summary>
+    (string Cry,float Age,int Side) spoken=("",0,0);
     /// <summary>A short line over the head of the one who shouts it. The fight goes on.</summary>
-    void Shouted(Bout bout,float x,float y)
+    /// <param name="back">The side that has no weapon on it, if that matters.</param>
+    void Shouted(Bout bout,float x,float y,int back=0)
     {
         if(bout.Cry=="" || bout.CryAge>bout.CryFor)return;
         // The letters come fast, so that the words are read before the blow.
@@ -81,13 +97,27 @@ public partial class Room
         int left=Math.Clamp((int)x-wide/2,View.Left+4,View.Right-wide-4),top=Math.Max(View.Top+4,(int)y-20);
         // The hearts and the name of the room stay free.
         if(left<View.Left+80 || left+wide>View.Right-140)top=Math.Max(top,View.Top+24);
+        bool plate=left+wide>View.Right-140;
+        if(plate)top=Math.Max(top,View.Top+32);
         int rise=(int)(3*Math.Max(0,1-bout.CryAge*8)),tip=Math.Clamp((int)x,left+8,left+wide-9);
+        // There is no room over a head so near the wall. Then the words stand beside it, toward the middle of the hall.
+        // It keeps its side until it has been said, or until it would run into the hearts.
+        if(spoken.Cry!=bout.Cry || bout.CryAge<spoken.Age)spoken=(bout.Cry,0,0);
+        spoken.Age=bout.CryAge;
+        if(spoken.Side<0 && x-wide-44<View.Left+80 && top+20<=y+1)spoken.Side=0;
+        if(spoken.Side==0 && top+20>y+1){
+            bool room=back<0?x-wide-44>View.Left+80:x+wide+44<View.Right-10;
+            spoken.Side=back!=0 && room?back:x>240?-1:1;
+        }
+        int beside=spoken.Side;
+        if(beside!=0){left=(int)x+(beside<0?-wide-44:44);top=Math.Max(View.Top+32,(int)y+2);}
         top+=rise;
         nearer.Add(()=>{
             Box(left+1,top-1,wide-2,19,"1a1220");Box(left-1,top+1,wide+2,15,"1a1220");
             Box(left+1,top,wide-2,17,"f6e7c4");Box(left,top+1,wide,15,"f6e7c4");
             Box(left+2,top+15,wide-4,1,"cda878");Box(left+2,top+1,wide-4,1,"fffbe8");
-            for(int i=0;i<5;i++){Box(tip-4+i,top+17+i,9-2*i,1,"1a1220");if(i<4)Box(tip-3+i,top+16+i,7-2*i,1,"f6e7c4");}
+            if(beside!=0){for(int i=0;i<5;i++){int a=beside<0?left+wide+i:left-1-i;Box(a,top+4+i,1,9-2*i,"1a1220");if(i<4)Box(a+beside,top+5+i,1,7-2*i,"f6e7c4");}}
+            else for(int i=0;i<5;i++){Box(tip-4+i,top+17+i,9-2*i,1,"1a1220");if(i<4)Box(tip-3+i,top+16+i,7-2*i,1,"f6e7c4");}
             Label(text,left+7,top+4,"dark");
         });
     }
