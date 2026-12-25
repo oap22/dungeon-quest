@@ -15,7 +15,8 @@ internal static class HeroPad
     internal const int Moves=9;
     internal enum Deed { None,Attack,Guard,Special,Heal,Use }
     internal const int Deeds=6;
-    internal static Vector2 Way(int move)=>move==0?default:new(MathF.Cos((move-1)*MathF.PI/4),MathF.Sin((move-1)*MathF.PI/4));
+    internal static readonly Vector2[] Eight=Array.ConvertAll(new[]{0,1,2,3,4,5,6,7},i=>new Vector2(MathF.Cos(i*MathF.PI/4),MathF.Sin(i*MathF.PI/4)));
+    internal static Vector2 Way(int move)=>move==0?default:Eight[move-1];
     /// <summary>The nearest of the eight directions. The tiny steps with which a scripted player only turns count as none.</summary>
     internal static int Toward(Vector2 way)=>way.LengthSquared()<StreetRun.StickDeadZoneSquared?0:((int)MathF.Round(MathF.Atan2(way.Y,way.X)*4/MathF.PI)+8)%8+1;
 }
@@ -122,7 +123,7 @@ internal static class HeroSight
         float soonest=float.MaxValue;bool shield=false;
         foreach(var m in marks)if(m.In<soonest && m.Covers(feet)){soonest=m.In;shield=m.Shield;}
         void Put(Span<float> s,float value)=>s[at++]=value;
-        void Look(Span<float> s,int angle){float a=angle*MathF.PI/4;Put(s,MathF.Cos(a));Put(s,MathF.Sin(a));}
+        void Look(Span<float> s,int angle){var way=HeroPad.Eight[angle&7];Put(s,way.X);Put(s,way.Y);}
         void Point(Span<float> s,Vector2? place)
         {
             if(place is not {} p){at+=4;return;}
@@ -181,10 +182,11 @@ internal static class HeroSight
             marks[j]=m;
         }
         v.HoldFloor();
-        for(int i=0;i<Cells;i++){
-            var p=feet+new Vector2(i%Side-Side/2,i/Side-Side/2)*Cell;
+        var soon=CollectionsMarshal.AsSpan(marks);
+        for(int y=0,i=0;y<Side;y++)for(int x=0;x<Side;x++,i++){
+            var p=feet+new Vector2(x-Side/2,y-Side/2)*Cell;
             if(battle!=null && Vector2.DistanceSquared(battle.Constrain(p),p)>.25f){wall[i]=1;continue;}
-            foreach(ref readonly var m in CollectionsMarshal.AsSpan(marks))if(m.In<float.MaxValue && m.Covers(p)){blow[i]=Soon(m.In);break;}
+            foreach(ref readonly var m in soon)if(m.In<float.MaxValue && m.Covers(p)){blow[i]=Soon(m.In);break;}
         }
         v.LetFloor();
     }
