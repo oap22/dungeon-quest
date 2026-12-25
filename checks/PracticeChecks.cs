@@ -97,22 +97,14 @@ static class PracticeChecks
         Require(memory.Grudges["Old Hollow|Sample|Strong"].Counts.Sum()>taken,"lessons go on in the next fight");
         // A net with a memory of its own finds it again in the next fight, and only if it may learn.
         foreach(string design in new[]{"recurrent","attention","council"}){
-            // While his designs wait for new training, a net of the same shape with weights by chance shows the same thing.
-            Brain net;string model,grade;
-            if(BrainFile.Stored("Old Hollow",design) is {} stored)(net,model,grade)=(stored.Levels[^1].Brain,stored.Name,stored.Levels[^1].Name);
-            else{
-                var plan=NetSchool.Plans(HollowTrial.Plan).First(p=>p.File==design);
-                var shape=Design.Make(plan.Kind,HollowTrial.Plan.Inputs,HollowTrial.Plan.Outputs,plan.Shape);
-                var dice=new Random(7);
-                net=new NetBrain(shape,Enumerable.Range(0,shape.Weights).Select(_=>(float)dice.NextDouble()*.4f-.2f).ToArray());
-                (model,grade)=(plan.Name,"By chance");
-                Console.WriteLine($"NOTE Old Hollow has no trained model {design}. A net by chance takes its place in this check");
-            }
-            var setup=new PracticeSetup{Model=model,Level=grade};
-            string key="Old Hollow|"+model+"|"+grade;
+            var model=BrainFile.Stored("Old Hollow",design);
+            Require(model!=null,"the game has the model "+design);
+            var level=model.Levels[^1];
+            var setup=new PracticeSetup{Model=model.Name,Level=level.Name};
+            string key="Old Hollow|"+model.Name+"|"+level.Name;
             float[] Fight(bool learns)
             {
-                var v=PracticeRoom.Start(setup with {Learns=learns},net,memory);
+                var v=PracticeRoom.Start(setup with {Learns=learns},level.Brain,memory);
                 var start=((HollowTrial)v.Challenge).Mind.Brain.Remember();
                 Brawl(v,60);
                 PracticeRoom.Finish(v,setup with {Learns=learns},memory);
