@@ -21,6 +21,8 @@ public partial class Room
             int beat=(int)(clock*9+x+y*3)%4,h=7+beat%3;
             Box(x-2,y-h+2,5,h,cold?"6a5fd8":"e8742e");Box(x-1,y-h+(beat==1?0:1),3,h,cold?"a9b4ff":"ffb347");
             Box(x,y-h/2,1,h/2+1,"fff5c4");
+            // The light on the floor has two steps, not a slow wave.
+            if((beat/2+(int)(clock*3+y)&1)==0)frame.Glow(x+(x<240?18:-18),y+38,50,24,Canvas.Ink(cold?"8f86ff":"ffa044"),visit.Progress.Blessed?.04f:.09f);
         }
         // Dust turns over slowly in the window light.
         for(int i=0;i<16;i++){
@@ -53,7 +55,7 @@ internal partial class Stonework
         var d=visit.Current;
         bool keep=d.Chapter==5,crypt=keep && h.Y<=-4,abyss=keep && h.Y<=-7;
         bool arms=visit.Temple.Door=="armory";
-        int face=abyss?0x4d466f:crypt?0x465470:keep?0x7b5e6c:arms?0x5c6872:0x6a6480;
+        face=abyss?0x4d466f:crypt?0x465470:keep?0x7b5e6c:arms?0x5c6872:0x6a6480;
         int floor=abyss?0x3f3a5c:crypt?0x3d4a60:keep?0x675257:arms?0x4e5a5e:0x5a556a;
         if(dawn){
             // Morning stone is pale and warm, even in the crypts.
@@ -62,12 +64,13 @@ internal partial class Stonework
         }
         int pane=dawn?0xffcf7e:crypt?0x8a78c8:keep?Lamplight:0x7cb4d0;
         if(abyss)Abyss();else Masonry(face);
-        Slabs(L,T,Rt-L,B-T,floor,keep && !crypt?24:20,keep);
+        ground=floor;
+        if(!keep || !Paved(h.Name))Slabs(L,T,Rt-L,B-T,floor,keep && !crypt?24:20,keep);
         bool ledgers=!keep && !arms;
         if(keep && !crypt)Carpet(192,T,288,B,dawn?0x9c3a4a:0x7a2c44);
         else if(h.Name is "Cathedral Gates" or "Hall of Records" or "Grand Cathedral" or "Knight's Chapel" or "Hall of Heroes")
             Carpet(196,T,284,visit.Current.South==""?262:B,dawn?0x56709c:0x3f4c74);
-        Inlay(d);
+        Inlay(d,abyss?"abyss":crypt?"crypt":keep?"keep":arms?"arms":"",abyss || crypt);
         Figure(h,visit,pane,abyss,arms);
         if(!abyss)Backwall(h,visit,face,pane,keep,crypt,arms);
         else{
@@ -84,6 +87,11 @@ internal partial class Stonework
         Litter(h);
         Shade(L,T,Rt-L,4,.42);Shade(L,T+4,Rt-L,4,.22);
         if(!abyss){Shade(L,T+8,9,B-T-8,.36);Shade(L+9,T+8,5,B-T-8,.17);}
+        // The pools lie on the floor. The columns stand in front of them and keep their own shade.
+        if(!dark)foreach(var (x,y) in Sconces){
+            int side=x<240?1:-1,fire=Fire(crypt);
+            Glow(x+side*20,y+38,70,36,fire,dawn?.16:.44);Glow(x+side*12,y+38,116,60,fire,dawn?.1:.2);
+        }
         foreach(int side in new[]{0,1})foreach(int foot in new[]{60,114,226,276}){
             int x=side==0?-28:508;
             Column(x,foot,50,10,Tone(face,14),side==0);
@@ -91,8 +99,9 @@ internal partial class Stonework
         foreach(var (x,y) in Sconces){
             Rect(x-4,y+3,9,3,Ink);Rect(x-3,y+3,7,2,Brass);Rect(x-1,y+5,3,6,Ink);Rect(x,y+5,1,5,Gold);
             if(dark)continue;
-            int side=x<240?1:-1,fire=crypt && !dawn?0x8f86ff:0xffa044;
-            Glow(x,y,30,32,fire,.5);Glow(x+side*16,y+38,74,40,fire,.8);Glow(x+side*10,y+38,120,66,fire,.34);
+            // Only the side that looks into the hall is lit.
+            int side=x<240?1:-1;
+            Glow(x+side*3,y-2,13,20,Fire(crypt),dawn?.12:.34);Glow(x+side*9,y+4,16,30,Fire(crypt),dawn?.06:.2);
         }
         if(d.North!=""){
             foreach(int x in new[]{206,274})Column(x,T+3,54,7,Tone(face,20));
@@ -101,6 +110,10 @@ internal partial class Stonework
         Doors(d,face);
     }
 
+    /// <summary>In the morning a torch is only a pale spot.</summary>
+    int Fire(bool crypt)=>dawn?0xffdcae:crypt?0x8f86ff:0xffa044;
+    /// <summary>Colour of the hall's walls.</summary>
+    int face;
     void Masonry(int face)
     {
         c.Fill(Hue(Tone(face,-74)));
@@ -157,19 +170,6 @@ internal partial class Stonework
         }
     }
 
-    // Flat brass set flush with the stone. Every door approach stays clear.
-    void Inlay(Visit.District d)
-    {
-        void Bar(int x,int y,int w,int h){Rect(x,y,w,h,Tone(Brass,-28));Rect(x,y,w,1,Tone(Brass,16));if(h>w)Rect(x,y,1,h,Tone(Brass,16));}
-        foreach(int y in new[]{28,262}){Bar(6,y,182,2);Bar(292,y,182,2);}
-        foreach(int x in new[]{6,472}){Bar(x,28,2,76);Bar(x,186,2,76);}
-        foreach(int x in new[]{7,473})foreach(int y in new[]{29,263}){
-            Disc(x,y,6,6,Ink);Disc(x,y,5,5,Brass);Disc(x-1,y-1,3,3,Gold);Disc(x,y,1,1,Joint);
-        }
-        // Worn sills
-        if(d.West!="")for(int i=0;i<9;i++)Rect(L+4+R(40),124+R(42),8+R(9),1,Tone(Stone,34));
-        if(d.East!="")for(int i=0;i<9;i++)Rect(Rt-54+R(40),124+R(42),8+R(9),1,Tone(Stone,34));
-    }
     void Ellipse(int x,int y,int rx,int ry,int color,int w=1)
     {
         int n=(rx+ry)*4;
@@ -214,7 +214,7 @@ internal partial class Stonework
                 if(lit){Rect(x-1,78,2,2,0xfff6cc);Glow(x,82,34,26,0xffcf70,.9);}
             }
             // The sparring line below
-            Ellipse(240,206,120,38,Tone(Brass,-26),2);Ellipse(240,206,112,34,Tone(Brass,-40));
+            Ellipse(240,206,120,38,Tone(ground,-24),2);Ellipse(240,207,120,38,Tone(ground,14));Ellipse(240,206,112,34,Tone(ground,-14));
             return;
         }
         if(h.Name=="Final Descent"){
@@ -232,15 +232,14 @@ internal partial class Stonework
             foreach(int x in new[]{170,302})for(int y=T;y<B;y+=22){
                 int n=Math.Min(21,B-y);
                 Rect(x,y,8,n,Tone(stair,16));Rect(x,y,8,1,Tone(stair,48));Rect(x,y,1,n,Tone(stair,40));Rect(x+7,y,1,n,Tone(stair,-30));
-                if(n>15)Diamond(x+4,y+10,Tone(Brass,-12));
+                if(n>15)Diamond(x+4,y+10,Tone(stair,-22));
             }
             Shade(178,T,6,B-T,.3);Shade(310,T+4,5,B-T-4,.35);
-        }else if(h.Name=="Forbidden Archives")Rug(92,102,388,196,dawn?0x4f6f86:0x34506c);
-        else if(abyss)Seal(128,67,dawn?0xb08a58:0x7c62a4,h.Name is "Hall of the Seven" or "The Dream Chamber");
-        else if(h.Guardian=="Caelan" || h.Name is "Central Nave" or "Memory Vault")Seal(104,58,0x8a7466,false);
-        else if(h.Name=="Ballroom"){
-            foreach(int s in new[]{-1,1})for(int k=0;k<3;k++)Ellipse(240+s*140,146,76-k*16,62-k*14,k==1?Brass:Tone(Brass,-26),2);
-        }else if(h.Name=="Observatory"){
+        }else if(h.Name=="Forbidden Archives")Woven(92,102,388,196,dawn?0x4f6f86:0x34506c);
+        else if(h.Name=="Memory Vault")Lids();
+        else if(abyss)Seal(128,67,dawn?0xa68c94:0x7c62a4,h.Name is "Hall of the Seven" or "The Dream Chamber");
+        else if(h.Guardian=="Caelan" || h.Name=="Central Nave")Seal(104,58,0x8a7466,false);
+        else if(h.Name=="Observatory"){
             SkyBelow();
             for(int i=0;i<4;i++){
                 int r=46+34*i;
@@ -249,15 +248,9 @@ internal partial class Stonework
                 int x=240+(int)(r*Math.Sin(a)),y=146+(int)(r*.66*Math.Cos(a));
                 Disc(x,y,6,4,Ink);Disc(x,y,5,3,new[]{0xe0ac54,0x6aa6c8,0xc67a66,0xb9a6e0}[i]);
             }
-        }else if(h.Name=="Laboratory"){
-            Ellipse(240,146,92,56,0x7d9a9c,2);Ellipse(240,146,84,50,0x586f7c);
-            for(int i=0;i<3;i++){double a=i*Math.Tau/3,b=a+Math.Tau/3;Line(240+(int)(84*Math.Sin(a)),146-(int)(50*Math.Cos(a)),240+(int)(84*Math.Sin(b)),146-(int)(50*Math.Cos(b)),0x6d8890);}
-        }else if(h.Name=="Prison"){
-            foreach(int x in new[]{70,410}){
-                Rect(x-25,196,50,38,Ink);Rect(x-23,198,46,34,0x151a26);
-                for(int i=-19;i<22;i+=8){Rect(x+i,198,3,34,Slate);Rect(x+i,198,1,34,0x8b8f98);}
-                Rect(x-23,213,46,3,Slate);Rect(x-23,213,46,1,0x8b8f98);
-            }
+        }else if(h.Name=="Laboratory")Workshop();
+        else if(h.Name=="Prison"){
+            foreach(int x in new[]{70,410})Grate(x,196);
         }
         if(h.Name=="Primordial Bridge")for(int i=0;i<9;i++){
             // The span is splitting. Light from below shows in the breaks.
@@ -301,21 +294,6 @@ internal partial class Stonework
         foreach(int s in new[]{-15,11}){Rect(x+s-1,y-19,6,15,Ink);Rect(x+s,y-18,4,13,Tone(Brass,s<0?20:-20));Rect(x+s,y-18,4,2,Gold);}
         foreach(int s in new[]{-9,0,9}){Diamond(x+s,y-46-(s==0?3:0),s==0?0xd85a62:Gold);}
     }
-    // Old tomb slabs lie flush in the aisles.
-    void Ledgers(Visit.Hall h)
-    {
-        bool seal=h.Guardian!="" || h.Name=="Central Nave";
-        foreach(int x in new[]{52,116,364,428})for(int k=0;k<2;k++){
-            if(seal && x is 116 or 364)continue;
-            if((x/4+k+h.X+h.Y*3&3)==0)continue;
-            int y=k==0?96:178;
-            Rect(x-15,y-1,31,57,Tone(Stone,-58));Rect(x-14,y,29,55,Tone(0x5a556a,-10));Rect(x-14,y,29,1,Tone(Stone,-6));Rect(x-14,y,1,55,Tone(Stone,-14));
-            Rect(x-11,y+3,23,49,Tone(0x5a556a,-26));Rect(x-10,y+4,21,47,Tone(0x5a556a,-12));
-            if((x+k)%3==0)for(int i=-7;i<=7;i++){int n=15-i*i/5;Rect(x+i,y+9,1,n,i<0?0x7e7484:0x625a70);}
-            else{Rect(x-1,y+9,3,28,Tone(Brass,-30));Rect(x-1,y+9,1,28,Tone(Brass,6));Rect(x-6,y+16,13,3,Tone(Brass,-30));Rect(x-6,y+16,13,1,Tone(Brass,6));}
-            for(int i=0;i<3;i++)Rect(x-8+i,y+40+i*3,15-i*3,1,Tone(Stone,-4));
-        }
-    }
     // Small flat traces of what each room was for
     void Litter(Visit.Hall h)
     {
@@ -328,10 +306,11 @@ internal partial class Stonework
                     if(i%3==0){Shade(x+15,y+5,9,7,.4);Rect(x+13,y+3,9,6,0xb9a482);Rect(x+15,y+5,5,1,0x7c6a58);}
                     break;
                 case "Treasury":
-                    for(int j=0;j<5;j++){int u=x+R(20),v=y+R(9);Rect(u,v+1,3,1,Ink);Rect(u,v,3,1,Gold);}
+                    // Nobody dropped anything where people walk.
+                    if(y is <36 or >244)for(int j=0;j<5;j++){int u=x+R(20),v=y+R(7);Rect(u,v+1,3,1,Ink);Rect(u,v,3,1,Tone(Brass,j%2*20-10));}
                     break;
                 case "Fountain Garden":
-                    for(int j=0;j<6;j++){int u=x+R(22),v=y+R(10);Rect(u,v+1,3,1,Ink);Rect(u,v,2+R(2),1,R(3)==0?0xd87a84:Tone(Leaf,20));}
+                    if(y is <60 or >216)for(int j=0;j<4;j++){int u=x+R(22),v=y+R(10);Rect(u,v+1,3,1,Ink);Rect(u,v,2+R(2),1,R(3)==0?0xd87a84:Tone(Leaf,20));}
                     break;
                 case "Prison":
                     for(int j=0;j<9;j++){int u=x+R(22),v=y+R(9);Line(u,v,u+4+R(4),v+R(4)-2,R(2)==0?0x9d8354:0x74603f);}
@@ -382,11 +361,12 @@ internal partial class Stonework
                 case "Trial Register": case "Hall of Records": case "Forbidden Archives":
                     Shelf(a+8,-36,80,3);Shelf(a+108,-36,80,3);
                     shafts=false;break;
-                case "Armory": case "Knight's Chapel": case "Trial of Force":
-                    foreach(int x in four){
-                        Line(x-16,3,x+15,-34,Ink,6);Line(x+16,3,x-15,-34,Ink,6);
-                        Line(x-16,2,x+15,-35,Tone(Silver,30),3);Line(x+16,2,x-15,-35,Silver,3);Shield(x,-16,14,Wine);
-                    }
+                case "Armory": WallRack(a+8,184,side==0?2:4);shafts=false;break;
+                case "Trial of Force":
+                    for(int k=0;k<4;k++)if((k+side)%2==0)PracticeBlades(four[k]);else SplitShield(four[k],k<2?Wine:0x41578a);
+                    shafts=false;break;
+                case "Knight's Chapel":
+                    for(int k=0;k<4;k++)if(side==1 && k==1)Votives(four[k]);else Helm(four[k],k+side*2);
                     shafts=false;break;
                 case "Prison":
                     for(int k=0;k<2;k++){
@@ -407,16 +387,14 @@ internal partial class Stonework
                     break;
                 case "Fountain Garden":
                     Lancet(a+18,1,40,13,pane);Lancet(a+182,1,40,13,pane);three=new[]{a+18,a+182};
-                    Rect(mid-54,-6,108,17,Ink);Rect(mid-53,-5,106,6,Tone(Stone,34));Rect(mid-53,-5,106,1,Tone(Stone,62));Rect(mid-48,-2,96,4,0x3f8ca0);Rect(mid-53,2,106,8,Tone(Stone,-14));
-                    Disc(mid,-26,13,13,Ink);Disc(mid,-26,11,11,Tone(Stone,20));Disc(mid-3,-29,6,6,Tone(Stone,46));Rect(mid-5,-29,3,2,Ink);Rect(mid+3,-29,3,2,Ink);Rect(mid-3,-22,7,4,Ink);
-                    for(int i=-3;i<=3;i++){Rect(mid+i,-20,1,19,i%2==0?0xd9f5ee:0x6fb8c2);}
-                    Rect(mid-9,-3,19,2,0xc4ebe6);
+                    WallBasin(mid);
                     Ivy(mid-50,-24,6,true);Ivy(mid+48,-24,6,true);
                     break;
                 case "Hall of Heroes": case "Empty Throne": case "Grand Cathedral":
                     foreach(int x in four){
                         if(h.Name=="Empty Throne" && x==(side==0?four[3]:four[0])){Throne(x,7);continue;}
                         if(x==four[1] || x==four[2]){Lancet(x,1,40,14,pane);Reflect(x,pane);}
+                        else if(h.Name=="Hall of Heroes")Effigy(x,side*2+(x==four[0]?0:1));
                         else Banner(x,-36,43,keep?Wine:0x41578a,13);
                     }
                     three=new[]{four[1],four[2]};
@@ -425,10 +403,16 @@ internal partial class Stonework
                     if(side==1)Pictures(h.Name=="Gallery of Eyes");
                     shafts=false;break;
                 case "Ballroom":
-                    // Nothing on the wall. The guests are above it.
-                    foreach(int x in new[]{a+30,a+170})Rect(x-24,2,49,1,Brass);
+                    Panels(a);
                     shafts=false;break;
-                case "Observatory": case "Laboratory":
+                case "Laboratory":
+                    Glassware(a+30,side);Glassware(a+170,side+2);Wheel(mid,-17,18,7,pane);Reflect(mid,pane);if(!dawn)Glow(mid,-17,30,28,pane,.4);
+                    three=new[]{mid};
+                    break;
+                case "Memory Vault":
+                    Windows();Drawers(a+65,side==0?3:9);Drawers(a+135,side==0?9:1);
+                    break;
+                case "Observatory":
                     foreach(int x in three){Wheel(x,-17,18,h.Name=="Observatory"?12:7,pane);Reflect(x,pane);if(!dawn)Glow(x,-17,30,28,pane,.4);}
                     break;
                 case "Trial of Wisdom": case "Trial of Resolve": case "Cathedral Gates":
@@ -442,7 +426,7 @@ internal partial class Stonework
                 default: Windows();break;
             }
             // Slim half columns part the bays.
-            if(h.Name is not ("Prison" or "Trial Register" or "Hall of Records" or "Forbidden Archives" or "Mobility" or "Precision" or "Defense" or "Endurance"
+            if(h.Name is not ("Prison" or "Trial Register" or "Hall of Records" or "Forbidden Archives" or "Mobility" or "Precision" or "Defense" or "Endurance" or "Memory Vault"
                 or "Armory" or "Knight's Chapel" or "Trial of Force" or "Hall of Heroes" or "Empty Throne" or "Grand Cathedral" or "Memorial Hall"))
                 foreach(int x in new[]{a+65,a+135})
                     Column(x,T,50,5,Tone(face,20),false);

@@ -27,6 +27,9 @@ public partial class Room
     }
 
     // ---- The floor ----
+    static readonly int[] specks={0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5};
+    /// <summary>An even pattern from 0 to 1 that breaks an edge without blur.</summary>
+    static float Grid(int x,int y)=>(specks[(y&3)*4+(x&3)]+.5f)/16;
     Canvas Glass()
     {
         if(glass!=null)return glass;
@@ -40,7 +43,16 @@ public partial class Room
             float r=.018f+grain*.014f,g=.02f+grain*.016f,b=.038f+grain*.03f;
             // The inn and the bridge hang under the lights. The green hangs under the way in.
             Color under;float show;
-            if(y<368){under=lane.GetPixel(x+190,Math.Clamp(352-y,0,359));show=Math.Clamp((368-y)/50f,0,1);}
+            if(y<368){
+                int u=x+190,v=Math.Clamp(352-y,0,359);
+                // The bridge breaks off in single stones. Behind them lies the same meadow as beside it.
+                if(u is >338 and <374 && v is >158 and <326 && 373-u<4+Noise(v/9*37,u/11*53,19)*30+Grid(u,v)*7)u=746-u;
+                under=lane.GetPixel(Math.Clamp(u,0,719),v);
+                show=Math.Clamp((368-y)/50f,0,1);
+                // The picture is only so large. Its rim sinks into the dark in broken steps.
+                float rim=Math.Min(719-x-190,y+7)/40f;
+                if(rim<1)show*=Math.Clamp(MathF.Floor(Math.Max(0,rim)*4+Grid(x,y))/4,0,1);
+            }
             else{under=town.GetPixel(x+210,Math.Clamp(980-y,0,639));show=Math.Clamp((y-368)/50f,0,1)*Math.Clamp((1000-y)/90f,0,1);}
             float light=under.R*.3f+under.G*.5f+under.B*.2f;
             // Black water could not be this sharp. It is only dim and blue.

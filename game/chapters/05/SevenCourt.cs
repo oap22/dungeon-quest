@@ -4,7 +4,7 @@ internal partial class Stonework
 {
     internal static Image SevenCourt(Visit visit)
     {
-        var s=new Stonework(new(820,520),917,visit.Progress.Blessed);
+        var s=new Stonework(new(820,520),917,visit.Progress.Blessed){place="keep"};
         s.Roads(visit.Current,"keep");
         s.Palace();
         return s.Sunrise();
@@ -62,8 +62,9 @@ internal partial class Stonework
         for(int d=-1;d<=1;d++){
             int b=y-36-(d==0?5:0);
             Rect(x+d*10-2,b-9,5,10,Ink);Rect(x+d*10-1,b-8,3,8,0xeadcb8);Rect(x+d*10+1,b-8,1,8,0xb79c84);
+            Stirs(Stir.Candle,x+d*10,b-9);
             Rect(x+d*10-1,b-13,3,4,0xf9a549);Rect(x+d*10,b-15,1,5,0xfff0ab);
         }
-        Glow(x,y-40,46,34,0xffa548,.95);Glow(x+4,y+2,52,22,0xff9c40,.8);
+        Glow(x,y-40,46,34,0xffa548,.75);Glow(x+4,y+2,52,22,0xff9c40,.6);
     }
 }

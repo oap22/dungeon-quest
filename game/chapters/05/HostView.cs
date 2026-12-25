@@ -72,6 +72,7 @@ public partial class Room
 
     partial void KeepStands(Action<int,Action> stand)
     {
+        CityMotion();
         if(visit.HostGone)return;
         var one=Visit.Servants[0];
         if(visit.Progress.Area==one.Area)stand((int)one.At.Y,()=>Servant((int)one.At.X-cx,(int)one.At.Y-cy,one.Tall,true));
@@ -93,8 +94,9 @@ public partial class Room
         if(area=="keep/6")LooseWallpaper(gone);
         if(area=="keep/10" && !gone)SomethingBetweenStars();
         if(area=="keep/15")HangingThrone(dt);
-        if(area=="keep/3")Roses(384,196);
+        if(area=="keep/3"){WallJet(90);WallJet(390);Roses(384,196);}
         if(area=="keep/10")Telescope(96,200);
+        if(area=="keep/14")Sorted(137,()=>SealStand(134,137));
         if(area=="keep/11")PriceList(384,200);
         foreach(var one in Visit.Servants)
             if(one.Area==area && !gone && visit.Hero.Fight?.Cleared!=false)Servant((int)one.At.X,(int)one.At.Y-14,one.Tall,false);
@@ -140,10 +142,10 @@ public partial class Room
     }
 
     // One figure, right way up or hanging by its feet from the ceiling.
-    void Guest(int x,int foot,bool above,string gown,string shade,bool crowned,float turn)
+    void Guest(int x,int foot,bool above,string[] gown,bool crowned,float angle)
     {
         void P(int a,int up,int w,int h,string hue)=>Box(x+a,above?foot+up:foot-up-h,w,h,hue);
-        int sway=(int)MathF.Round(turn*1.4f);
+        int sway=(int)MathF.Round(MathF.Sin(angle-.3f)*2);
         if(visit.Hero.Dawn>0){
             // The light finds a coat and a mask, and nobody in between.
             for(int k=0;k<25;k++){
@@ -154,14 +156,54 @@ public partial class Room
             P(-2,28,5,7,"fffbe0");P(-1,32,1,1,"120b1c");P(1,32,1,1,"120b1c");P(-1,30,1,2,"e0a83a");
             return;
         }
-        for(int k=0;k<17;k++){int half=9-k*6/17;int s=k<6?sway:0;P(-half-1+s,k,half*2+3,1,"140f1e");P(-half+s,k,half*2+1,1,k%6==5?shade:gown);P(half/2+s,k,half/2+1,1,shade);}
-        P(-4,17,9,8,"140f1e");P(-3,17,7,7,gown);P(1,17,3,7,shade);P(-1,18,1,5,"e0b04a");
-        int arm=turn>0?1:-1;
-        for(int k=0;k<6;k++)P(arm*(4+k),20+k/3,2,2,"e8dcd0");
-        P(-4,25,9,10,"140f1e");P(-3,25,7,9,crowned?"4a3440":"6b5a78");
-        int look=Math.Clamp((int)(visit.Feet.X-x)/70,-1,1);
-        P(-2+look,26,5,7,"f6f0e0");P(-2+look,26,5,1,"b0a29c");P(-1+look,30,1,1,"120b1c");P(1+look,30,1,1,"120b1c");P(-1+look,28,1,2,"e0a83a");
-        if(crowned)for(int a=-3;a<=3;a+=3)P(a,34,1,3,"ffdc89");
+        // Six drawn turns make one circle. The hem follows two frames later.
+        int pose=(int)MathF.Floor(angle/MathF.Tau*6);
+        pose=(pose%6+6)%6;
+        int late=(int)MathF.Floor((angle-.3f)/MathF.Tau*12);
+        late=(late%3+3)%3;
+        bool side=pose is 1 or 4;
+        int face=new[]{0,2,1,0,-2,-1}[pose],way=pose<3?1:-1;
+        for(int k=0;k<18;k++){
+            // A wide bell of cloth that comes in to a narrow waist
+            int half=k<3?10:k<14?10-(k-2)*6/12:3,s=k<4?sway:k<9?sway/2:0;
+            P(-half-1+s,k,half*2+3,1,"140f1e");
+            if(k==0){for(int f=0;f<4;f++)P(-half+1+f*5+s+late%2,0,3,1,gown[2]);continue;}
+            for(int f=0;f<5;f++){
+                int from=-half+Math.Clamp((f*3-late)*(2*half+1)/12,0,2*half+1),to=-half+Math.Clamp(((f+1)*3-late)*(2*half+1)/12,0,2*half+1),wide=to-from;
+                if(wide<1)continue;
+                int light=from<-half/3?0:from<half/2?1:2;
+                P(from+s,k,wide,1,gown[Math.Min(3,light+1)]);
+                P(from+s,k,Math.Max(1,wide/2),1,gown[light]);
+                if(wide>2)P(to-1+s,k,1,1,gown[3]);
+            }
+            if(k==2)P(-half+s,k,half*2+1,1,gown[0]);
+        }
+        // Waist, bodice and shoulders
+        int chest=side?2:3;
+        P(-chest-1,17,chest*2+3,9,"140f1e");P(-chest,18,chest*2+1,7,gown[1]);P(-chest,18,1,7,gown[0]);P(chest-1,18,2,7,gown[2]);
+        P(-chest,17,chest*2+1,1,"e0b04a");if(!side)P(-1,19,1,5,"e0b04a");else P(way,20,1,4,gown[3]);
+        foreach(int d in new[]{-1,1}){P(d*(chest+1)-(d<0?1:0),23,2,3,"140f1e");P(d*(chest+1)-(d<0?0:0),23,1,2,gown[d<0?0:2]);}
+        // One arm rests on the partner, the other lifts the skirt.
+        for(int k=0;k<6;k++)P(way*(4+k)-(way<0?1:0),22+(k<3?-k/2:k-4),2,2,k<4?"e8dcd0":"fff6ea");
+        P(-way*(chest+3),17,2,6,"140f1e");P(-way*(chest+3),17,1,5,"c9b4ac");P(-way*(chest+4),14,2,3,"e8dcd0");
+        // Hair and mask. The face finds whoever walks below.
+        P(-4,25,9,10,"140f1e");P(-3,25,7,9,crowned?"4a3440":"6b5a78");P(-3,crowned?33:32,6,1,crowned?"6a4c58":"8f7c9a");P(-way*4-(way<0?-1:1),26,3,5,"140f1e");P(-way*4-(way<0?-1:0),27,2,3,crowned?"4a3440":"6b5a78");
+        int look=Math.Clamp(Math.Clamp((int)(visit.Feet.X-x)/70,-1,1)+face/2,-2,2);
+        P(-2+look,26,5,7,"f6f0e0");P(2+look,26,1,6,"cfc2ba");P(-2+look,26,5,1,"b0a29c");P(-1+look,30,1,1,"120b1c");P(1+look,30,1,1,"120b1c");P(-1+look,28,1,2,"e0a83a");
+        if(crowned)for(int a=-3;a<=3;a+=3){P(a,34,1,3,"ffdc89");P(a,34,1,1,"c98f42");}
+    }
+    static readonly string[][] gowns={new[]{"8a4a86","5a2a58","3c1a40","27102c"},new[]{"b04a60","7a2c44","541c32","380f22"},new[]{"5574a8","2f4a78","203456","142238"},new[]{"a07850","6a4a34","4a3224","30201a"}};
+    void WallJet(int x)
+    {
+        // Light runs down the jet, and the basin answers with two rings.
+        for(int k=0;k<5;k++){
+            int run=(int)(clock*34+k*5.3f+k%2*2)%14,u=x-2+k*3%5;
+            Box(u,-18+run,1,Math.Min(4,15-run),"f4fffa");
+        }
+        int beat=(int)(clock*7)%4,step=(int)(clock*5)%2;
+        Box(x-5+beat,-5-beat%2,2,1,"e9fbf6");Box(x+4-beat,-6+beat%3,1,2,"e9fbf6");Box(x-7,-4,3,1,step==0?"dff2ea":"7fc0c8");Box(x+5,-4,3,1,step==1?"dff2ea":"7fc0c8");
+        foreach(int d in new[]{-1,1})Box(x+d*(step==0?11:16)-2,-3,4,1,"a9d9d6");
+        if(step==1)foreach(int d in new[]{-1,1})Box(x+d*10-1,-2,3,1,"5fa3b0");
     }
     void Ball()
     {
@@ -169,10 +211,9 @@ public partial class Room
         void Pair(int x,int foot,bool above,int kind,float speed)
         {
             float a=danceClock*speed+kind*1.7f,gap=6+5*MathF.Abs(MathF.Cos(a));
-            string[] gowns={"5a2a58","7a2c44","2f4a78","6a4a34"},shades={"3c1a40","541c32","203456","4a3224"};
             int far=(int)(gap*MathF.Sign(MathF.Cos(a))),drift=(int)(7*MathF.Sin(danceClock*speed*.4f+kind));
-            Guest(x+drift-far,foot,above,gowns[kind%4],shades[kind%4],false,MathF.Sin(a));
-            Guest(x+drift+far,foot,above,gowns[(kind+1)%4],shades[(kind+1)%4],kind==2,-MathF.Sin(a));
+            Guest(x+drift-far,foot,above,gowns[kind%4],false,a);
+            Guest(x+drift+far,foot,above,gowns[(kind+1)%4],kind==2,a+MathF.PI);
         }
         foreach(var (x,kind) in new[]{(56,0),(124,1),(340,2),(410,3)}){
             Pair(x,-44,true,kind,.9f+kind*.07f);
@@ -272,6 +313,34 @@ public partial class Room
             Box(x-9,y-8,18,9,"140f1e");Box(x-8,y-7,16,7,"dcc8a0");Box(x-8,y-7,16,1,"fff0cc");Box(x-1,y-7,1,7,"a88a60");Box(x-8,y-4,16,1,"a88a60");
             for(int i=0;i<2;i++){Box(x-6,y-6+i*4,4,1,"6b5a78");Box(x+1,y-6+i*4,5,1,"6b5a78");}
         }
+    }
+    /// <summary>The place where the king's armour is mended: two steps and a bowl, cut from the stone of the abyss.</summary>
+    void SealStand(int x,int y)
+    {
+        bool dawn=visit.Progress.Blessed;
+        string ink="17132a",top=dawn?"cdb6be":"8d84b4",lit=dawn?"b79fa9":"726a9c",stone=dawn?"9c8590":"5b5480",shade=dawn?"7d6874":"423c62",deep=dawn?"5f4e5c":"2e2947";
+        frame.CastBlock(x-18,y,37,9,18,.4f);frame.Contact(x,y+1,21,5,.5f);
+        void Block(int half,int up,int high)
+        {
+            int left=x-half,v=y-up-high,w=half*2+1;
+            Box(left-1,v-1,w+2,high+2,ink);Box(left,v,w,high,stone);Box(left,v,w,2,top);Box(left,v+2,2,high-2,lit);Box(x+half/2,v+2,half-half/2+1,high-2,shade);Box(left,v+high-1,w,1,deep);
+        }
+        Block(18,0,7);Block(14,7,5);
+        Box(x-9,y-4,1,3,deep);Box(x+6,y-3,1,2,deep);Box(x+13,y-7,3,1,stone);
+        // The shaft narrows, and carries a shallow bowl.
+        for(int j=0;j<8;j++){int half=j<2?8:j<6?7:9;Box(x-half-1,y-19+j-1,half*2+3,2,ink);}
+        for(int j=0;j<8;j++){int half=j<1?9:j<6?7:8;Box(x-half,y-20+j,half*2+1,1,stone);Box(x-half,y-20+j,2,1,lit);Box(x+3,y-20+j,half-2,1,shade);}
+        for(int j=0;j<7;j++){int half=j<2?17:j<4?15:j<6?12:9;Box(x-half-1,y-27+j,half*2+3,2,ink);}
+        for(int j=0;j<7;j++){int half=j<2?17:j<4?15:j<6?12:9;Box(x-half,y-27+j,half*2+1,1,j<1?top:stone);Box(x-half,y-27+j,3,1,j<1?top:lit);Box(x+half/2,y-27+j,half-half/2+1,1,j<1?lit:shade);}
+        Oval(x,y-27,15,3,ink);Oval(x,y-27,14,2,deep);
+        // Embers: three colours, six times in a second
+        int beat=(int)(clock*6);
+        for(int i=0;i<9;i++){
+            int u=x-9+i*2+(i%3==0?1:0),v=y-27+(i%2==0?0:-1),glow=(beat+i*5)%4;
+            Box(u,v,2,2,glow==0?"7a2f34":glow==3?"ffd27a":"e8742e");
+        }
+        for(int i=0;i<4;i++){int h=2+(beat*3+i*5)%4;Box(x-6+i*4,y-28-h,2,h,"e8742e");Box(x-6+i*4,y-28-h/2,1,h/2+1,"ffd27a");}
+        frame.Glow(x,y-28,30,20,Canvas.Ink("ff8a3c"),beat%3==0?.34f:.26f);
     }
     void Roses(int x,int y)
     {

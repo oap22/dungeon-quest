@@ -150,6 +150,7 @@ internal partial class Stonework
             int n=4+R(10),a=x+R(Math.Max(1,w-n)),b=y+3+R(Math.Max(1,h-4));
             Rect(a,b,n,1,Tone(color,R(4)==0?52:22));
         }
+        if(w*h>900)Stirs(Stir.Pool,x,y,w,h);
     }
     void Ledge(int x,int y,int w,int body=Stone)
     {
@@ -257,6 +258,7 @@ internal partial class Stonework
             Rect(x+i,y+3,1,3,Tone(hue,-34));
         }
         int s=Math.Min(6,half-3);
+        Stirs(Stir.Cloth,x-half,y+3,2*half+1,h);
         for(int i=-s;i<=s;i++)Rect(x-s+Math.Abs(i),y+17+i,2*(s-Math.Abs(i))+1,1,i<0?Gold:Brass);
         Rect(x-1,y+15,3,5,hue);
     }
@@ -284,22 +286,5 @@ internal partial class Stonework
         Rect(x+inset-3,y-4,w-2*inset+6,6,Tone(tint,-48));Rect(x+inset-2,y-3,w-2*inset+4,3,Tone(tint,20));
         Rect(x+inset-2,y-3,w-2*inset+4,1,Tone(tint,58));
         Rect(x-3,y+h,w+6,5,Tone(Wood,-34));Rect(x-3,y+h,w+6,1,Tone(Wood,46));Rect(x-3,y+h+2,w+6,1,Wood);
-    }
-    void Lamp(int x,int y)
-    {
-        c.Contact(x,y,7,3);
-        for(int i=0;i<26;i++)Shade(x+2+i,y+i/2,i>20?7:2,1,.3);
-        Disc(x,y-1,5,2,Ink);Rect(x-2,y-39,5,38,Ink);Rect(x-1,y-37,1,35,Tone(Brass,26));Rect(x,y-37,2,35,Tone(Brass,-30));
-        Rect(x-7,y-52,15,17,Ink);
-        for(int j=-1;j<2;j++){
-            Rect(x+j*4-1,y-50,3,13,dark?0x3a3a4e:j==0?0xfff0ab:0xf9a549);Rect(x+j*4-1,y-50,3,3,dark?0x55566c:0xe07a35);
-        }
-        for(int j=0;j<8;j++){
-            Rect(x-j-1,y-60+j,j*2+3,1,Ink);Rect(x-j,y-60+j,j*2+1,1,j<3?Gold:Tone(Brass,-30));Rect(x-j,y-60+j,Math.Max(1,j),1,Brass);
-        }
-        Rect(x-8,y-36,17,2,Brass);Rect(x-8,y-36,7,1,Gold);
-        if(dark)return;
-        Glow(x,y-44,40,36,0xffa040,dawn?.35:1);
-        Glow(x+4,y+2,58,25,0xff9a3c,dawn?.2:.85);
     }
 }
