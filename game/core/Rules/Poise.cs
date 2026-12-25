@@ -58,6 +58,8 @@ internal sealed class Poise
     // The net was trained with these odds, so play uses the same ones.
     const float Heat=1;
     internal static readonly ConcurrentDictionary<string,Brain> Brains=new();
+    /// <summary>Whether this enemy has a trained net for its moments.</summary>
+    internal static bool Has(string kind)=>Trained(kind)!=null;
     static Brain Trained(string kind)=>Brains.GetOrAdd(kind,name=>BrainFile.Stored(name,"timing") is not {} file?null:
         file.Inputs==Inputs && file.Outputs==Outputs?file.Levels[^1].Brain:throw new System.IO.InvalidDataException("The timing net of "+name+" does not fit"));
 
@@ -101,7 +103,7 @@ internal sealed class Poise
     internal Poise(Visit world,string kind,bool steps,Func<Vector2,Vector2,Vector2> step,float[] habits=null)
     {
         (this.world,this.steps,this.step,this.habits)=(world,steps,step,habits);
-        brain=Trained(kind)?.Fresh();
+        brain=world.Practice?.Rushes==true?null:Trained(kind)?.Fresh();
     }
     internal void Shake(int seed)=>dice.Shake(seed);
     bool Idle=>brain==null && Curiosity<=0;

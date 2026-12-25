@@ -139,6 +139,15 @@ A practice opponent stands at the door with the hearts that its victories give (
 
 `Poise` (`game/core/Rules/Poise.cs`) is a second small net beside the one that chooses how to strike. It works for every regular enemy with a net except the Rootling, for Mudbell and for the 13 bosses that are a `Bout`. The main bosses choose their pauses with their own `Pause` choice. Without `game/models/<enemy>/timing.json` an enemy strikes as soon as it can and never steps, as before.
 
+- Three enemies have such a file: the Scarab, the King's Guard and Rosethorn, who only waits and strikes. All were trained with `QUEST_SKILL=0-100` and the score below for 80,000 fights. The best of five seeds went in: 1, 0 and 0. The other 41 kinds gained one win in 100 or less against skilled players, so they stay as before. On 2,000 new players each (`QUEST_FIRST=90000000`), wins in 100 without and with the net:
+
+| Enemy | Ordinary players | Skilled players |
+| --- | --- | --- |
+| Scarab (three at once) | 9.5, 11.6 | 4.6, 9.5 |
+| King's Guard | 7.5, 13.3 | 0.5, 4.5 |
+| Rosethorn | 59.6, 63.4 | 47.6, 54.3 |
+
+- In the practice room the line "When it strikes" switches the net off, to compare with the old way.
 - Choices: strike, wait, step west, step east, step back. It decides ten times a second while it walks freely, never in its own blow or in the rest after it. It holds back a strike for 1.6 seconds at most.
 - A step is 32 pixels in .15 seconds, then none for 3 seconds. Only the quick ones can step: Briarwolf, Archer, Mad Sailor, Scarab, Star Eye, Watchman, King's Guard, Rat King, Sir Veyron, Eirik, Lyra and the Perfect Knight. Caelan can't be hurt outside his openings, so he has nothing to step away from.
 - It sees the player's swing, charge and special .2 seconds late. The other inputs: the way to the player, whether they come closer, their weapon, guard and hearts, its own life, whether it could strike and how long it has waited, the room on each side, and the habit profile.

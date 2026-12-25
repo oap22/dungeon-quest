@@ -12,6 +12,7 @@ static class PoiseChecks
         int kinds=0;
         foreach(string kind in TimingSchool.Kinds){string n=Steps(kind);kinds++;if(Environment.GetEnvironmentVariable("QUEST_WHY")=="1")Console.WriteLine($"  {kind}: {n}");}
         Late();
+        Trained();
         Console.WriteLine($"PASS {kinds} kinds choose their moment: a step at most every {Poise.Rests:F0} s, none in a blow or an opening, on free ground, and a blade is seen {Poise.Reaction:F1} s late");
     }
     static readonly string[] quick={"Briarwolf","Archer","Mad Sailor","Scarab","Star Eye","Watchman","King's Guard","Rat King","Sir Veyron","Commander Eirik","Twins","Perfect Knight"};
@@ -57,6 +58,23 @@ static class PoiseChecks
         Need(plain.Pack.All(f=>f.Poise.Steps==0),kind+" steps without a net");
         if(net==null)Poise.Brains.TryRemove(kind,out _);else Poise.Brains[kind]=net;
         return $"{all} steps, {strikes} strikes";
+    }
+    /// <summary>The nets in the game fight in the practice room, and the menu can put each foe back to the way it was.</summary>
+    static void Trained()
+    {
+        foreach(string kind in TimingSchool.Kinds.Where(Poise.Has)){
+            var foe=PracticeRoom.Foes.FirstOrDefault(f=>f.Net?.Name==kind);
+            Need(foe!=null,kind+" has a trained net, but no practice fight offers it");
+            foreach(bool timing in new[]{true,false}){
+                var v=PracticeRoom.Start(PracticeRoom.Against(new(),foe) with {Timing=timing});
+                Need(v.Practice.Rushes!=timing,kind+" ignores the menu");
+            }
+            // The same fight with the old way: no step, however long it lasts.
+            var plain=TimingSchool.Enter(kind,"sword",1,true);
+            var still=new Fencer(1);
+            for(int i=0;i<1200 && !plain.Over();i++)plain.Play(still);
+            Need(plain.Pack.All(f=>f.Poise.Steps==0) && plain.Pack.Sum(f=>f.Poise.Strikes)>0,kind+" does not go back to its old way");
+        }
     }
     static void Late()
     {

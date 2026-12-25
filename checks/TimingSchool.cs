@@ -154,9 +154,9 @@ static class TimingSchool
     /// <summary>How many guardians are beaten where the story first brings this enemy. The practice room of the game starts there too.</summary>
     static readonly Dictionary<string,int> beaten=Kinds.ToDictionary(k=>k,k=>PracticeRoom.Foes.Where(f=>f.Net?.Name==k).Select(f=>f.Usual).DefaultIfEmpty(0).Min());
     static int Beaten(string kind)=>beaten[kind];
-    internal static Ring Enter(string kind,string weapon,int seed)
+    internal static Ring Enter(string kind,string weapon,int seed,bool rushes=false)
     {
-        var practice=new PracticeFight(null,false,true);
+        var practice=new PracticeFight(null,false,true){Rushes=rushes};
         if(Boss(kind)){
             var hall=Visit.Trialled(BoutChecks.Rooms.First(r=>r.Name==kind).Area,weapon);
             // The dice of a boss begin with the falls of the traveller.
