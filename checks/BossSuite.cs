@@ -315,8 +315,17 @@ sealed record BossSuite(BossFair Fair,string Key,Func<IBossFight,Combo?> Read)
             if(files.Length>1)Console.WriteLine($"  {files.Length} training seeds, players who keep moving: {rates.Min():F2} to {rates.Max():F2} hits/min, mean {rates.Average():F2}");
             if(Environment.GetEnvironmentVariable("QUEST_FORCED")=="no")continue;
             // One answer for ever, and the net decides the rest.
-            var forced=Enumerable.Range(0,Plan.Outputs).Select(o=>(Name:Label(o),Meet(new Bent(o,main),People,people/4,skilled).Rate)).OrderByDescending(x=>x.Rate).ToArray();
+            var pages=Enumerable.Range(0,Plan.Outputs).Select(o=>(Name:Label(o),Page:Meet(new Bent(o,main),People,people/4,skilled))).ToArray();
+            var forced=pages.Select(p=>(p.Name,p.Page.Rate)).OrderByDescending(x=>x.Rate).ToArray();
             Console.WriteLine($"  forced answers win {forced[^1].Rate:P1} to {forced[0].Rate:P1}. The strongest: "+string.Join(", ",forced.Take(3).Select(f=>$"{f.Name} {f.Rate:P1}")));
+            // Does the net know better than each fixed answer? Only told, not asked: the same players, only those who keep moving. With so many answers, one is two errors better by chance, so the line is at three.
+            var free=Meet(main,People,people/4,skilled);
+            if(free.Only(false).Wins.Length>1){
+                var better=pages.Select(p=>(p.Name,Gain:Gain(p.Page.Only(false),free.Only(false)))).OrderByDescending(p=>p.Gain.Whole).ToArray();
+                string Told((string Name,(double Wins,double WinsError,double Hits,double HitsError,double Whole,double WholeError) Gain) p)=>$"{p.Name} {p.Gain.Whole:+0.00;-0.00} +- {p.Gain.WholeError:F2} hits a fight, {p.Gain.Wins*100:+0.0;-0.0} +- {p.Gain.WinsError*100:F1} points of wins";
+                var sure=better.Where(p=>p.Gain.Whole>3*p.Gain.WholeError || p.Gain.Wins>3*p.Gain.WinsError).ToArray();
+                Console.WriteLine($"  on the same players who keep moving the net is {free.Only(false)}. "+(sure.Length==0?"No fixed answer is clearly better. The closest: "+Told(better[0]):"FIXED ANSWERS THAT BEAT THE NET: "+string.Join("; ",sure.Select(Told))));
+            }
             foreach(var (name,rate) in forced)if(rate>(skilled?MostSkilled:MostOrdinary))troubles.Add($"{name} for ever wins {rate:P0}, {who}");
         }
         Require(troubles.Count==0,string.Join("; ",troubles));

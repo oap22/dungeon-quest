@@ -154,4 +154,6 @@ If a boss wins over 10 points more of the ordinary fights than before, `QUEST_PR
 
 Players who stop have a line of their own, and nothing passes or fails because of them. The best players may never stop, and then that line says "nobody".
 
+The line about forced answers counts all players, also those who stop, on a quarter of `QUEST_PEOPLE`. Do not compare it with the lines above it. The line after it compares each fixed answer with the net on the same players who keep moving. It names those that beat the net by more than three standard errors: a question that the net answers badly. Nothing fails because of it. Do not fix the answer by hand, because a boss who always does the same is easy to read. Look for the cause.
+
 `QUEST_PEOPLE` changes the number of players. `QUEST_FORCED=no` leaves out the forced answers. `QUEST_MODELS=a.json:b.json` measures the nets of several training seeds, and each one must pass. The players of `QUEST_PROVE` start at 1,100 million. Never train, search or tune with them.
