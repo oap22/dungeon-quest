@@ -66,19 +66,19 @@ public partial class Room
     /// <summary>The thread under the floor. The edges are the exact ground, and a ridge of earth runs from the hole to the wall, and another one across it, before the root snaps up.</summary>
     void HollowThread(HollowTrial.Thread line)
     {
-        HollowPull(line,line.From,line.To,line.West,line.East);
-        HollowPull(line,line.West,line.East,line.From,line.To);
+        // The exact ground first, in one piece, then the two roots.
+        if(!line.Up)Foretell(Omen.Cross(line.From,line.To,line.West,line.East,HollowTrial.ThreadHalf),Matter.Thread,line.Progress);
+        HollowPull(line,line.From,line.To);
+        HollowPull(line,line.West,line.East);
     }
-    /// <summary>One of the two lines. No edge is drawn where the other one crosses it.</summary>
-    void HollowPull(HollowTrial.Thread line,V from,V to,V otherFrom,V otherTo)
+    /// <summary>One of the two roots, under the earth and then above it.</summary>
+    void HollowPull(HollowTrial.Thread line,V from,V to)
     {
         var way=to-from;
         float far=way.Length();
         if(far<8)return;
         way/=far;
-        float heading=MathF.Atan2(way.Y,way.X);
         var side=new V(-way.Y,way.X);
-        const float half=HollowTrial.ThreadHalf;
         // The root is up: a taut line of wood that shakes, and then goes slack.
         float age=-line.Time;
         void Dot(V p,int wide,int high,string ink){if(p.Y>84 && p.Y<Arena.Bottom+2 && p.X>Arena.Left-2 && p.X<Arena.Right)Box((int)p.X,(int)p.Y,wide,high,ink);}
@@ -95,7 +95,6 @@ public partial class Room
             }
             return;
         }
-        string edge=Warning(line.Progress);
         // Earth lifts over the root from one end, and it has come all the way when the root comes up.
         float run=far*Math.Min(1,.25f+line.Progress);
         V Ridge(float q)=>from+way*q+side*MathF.Sin(q*.11f)*1.5f;
@@ -107,10 +106,6 @@ public partial class Room
         }
         // Grains run along it, because it is being pulled.
         for(int i=0;i<14;i++){float q=far-(clock*(60+90*line.Progress)+i*far/14)%far;Dot(from+way*q+side*((i%3-1)*7),3,1,"d8c49a");}
-        var over=V.Normalize(otherTo-otherFrom);
-        bool Inside(V p){var d=p-otherFrom;float along=V.Dot(d,over);return along>0 && along<V.Distance(otherFrom,otherTo) && (d-over*along).Length()<half-1;}
-        for(float q=0;q<far;q+=2)if((int)(q/2)%4!=3)foreach(int d in new[]{-1,1}){var p=from+way*q+side*half*d;if(!Inside(p))Dot(p,2,1,edge);}
-        foreach(var (end,turn) in new[]{(from,MathF.PI/2),(to,-MathF.PI/2)})for(int i=0;i<=14;i++){float a=heading+turn+MathF.PI*i/14;Dot(end+half*new V(MathF.Cos(a),MathF.Sin(a)),2,1,edge);}
     }
     /// <summary>The floor that the branch is about to rake. The two lines are its exact edges.</summary>
     void HollowStrip(HollowTrial.Strip band,bool now)
