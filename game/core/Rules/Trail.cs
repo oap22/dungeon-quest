@@ -12,6 +12,7 @@ internal sealed class Trail(Vector2 low,Vector2 high,Func<Vector2,bool> blocked,
     // Steps from each square to the goal. 0 is not known yet, and a wall stays at the largest number.
     int[] far;
     int aim=-1;
+    readonly Queue<int> pending=new();
     // Whether a square is solid does not change while this trail lives.
     sbyte[] solid;
 
@@ -24,14 +25,20 @@ internal sealed class Trail(Vector2 low,Vector2 high,Func<Vector2,bool> blocked,
         return solid[k]>0;
     }
     bool Known(int k)=>far[k] is >=0 and <int.MaxValue;
+    // Two goals in one square can have other squares in sight. A trail that is asked again must answer like a new one.
+    Vector2 exact;
+    int call,flooded;
+    /// <summary>The next question comes from somebody else, who may only use the steps to the same point.</summary>
+    internal void Again()=>call++;
     void Flood(Vector2 goal)
     {
         int start=Square(goal);
-        if(aim==start)return;
-        aim=start;
+        if(aim==start && (flooded==call || goal==exact)){flooded=call;return;}
+        aim=start;exact=goal;flooded=call;
         far??=new int[columns*rows];
         Array.Fill(far,-1);
-        var next=new Queue<int>();
+        var next=pending;
+        next.Clear();
         far[start]=0;next.Enqueue(start);
         // Someone can stand in a gap that is narrower than a square. Start from every square that they can see close by.
         for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){

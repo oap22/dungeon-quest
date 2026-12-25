@@ -62,7 +62,10 @@ public sealed partial class Encounter
     }
     };
 
-    internal bool Cleared => Array.TrueForAll(Foes, crab => crab.Life == 0);
+    internal bool Cleared
+    {
+        get { foreach (var crab in Foes) if (crab.Life != 0) return false; return true; }
+    }
     internal bool IsBoss(Foe crab) => Boundary==null && Foes.Length == 3 && crab == Foes[0];
     internal bool Valid() => Foes != null && Foes.Length is 1 or 3 && (!Gallery || Foes.Length == 1) &&
         FlightTarget >= 0 && FlightTarget < FiringPoints.Length && Glide.LengthSquared() <= 1.001f &&

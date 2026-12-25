@@ -438,11 +438,13 @@ public sealed partial class StreetRun
 
     internal bool Hits(Vector2 delta, Inventory gear)
     {
+        // No weapon reaches anybody outside these frames, and most frames are outside.
+        float frame = 23 * SwingProgress;
+        if (!(frame >= 8 && frame <= 14)) return false;
         string weapon = gear.Item(Inventory.WeaponSlot);
         var profile = WeaponCombat.For(weapon);
         bool heavy = weapon is "axe" or "hammer";
-        float frame = 23 * SwingProgress;
-        return weapon != "" && weapon != "starfall" && frame >= (heavy ? 10 : 8) && frame <= 14 &&
+        return weapon != "" && weapon != "starfall" && frame >= (heavy ? 10 : 8) &&
             delta.Length() <= (Thrusts(weapon) ? ThrustReach : profile.Range) &&
             Encounter.InArc(delta, SwingFacing, Thrusts(weapon) ? ThrustArc : profile.ArcCosine);
     }

@@ -26,10 +26,10 @@ public static class WeaponCombat
         new("dawnbringer",1,1.1f,40,.58f,.32f,.75f,"Radiant edge"),
         new("needle",1,.8f,58,.96f,.5f,0,"")
     };
+    static readonly Dictionary<string, int> Places = new(Array.ConvertAll(Profiles, p => KeyValuePair.Create(p.Id, Array.IndexOf(Profiles, p))));
     public static Profile For(string id)
     {
-        foreach (var profile in Profiles) if (profile.Id == id) return profile;
-        return Profiles[0];
+        return Profiles[id != null && Places.TryGetValue(id, out int at) ? at : 0];
     }
     /// <summary>One to five bars for damage, speed and reach on the Gear page. A bow reaches across the room.</summary>
     public static (int Damage, int Speed, int Reach) Rating(string id)

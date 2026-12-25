@@ -20,23 +20,21 @@ static class SetTables
     /// <summary>Ground that nobody walks on: a table with its cloth, and the narrow places behind it.</summary>
     public static bool Blocks(Vector2 p)
     {
-        for(int i=0;i<Tables.Length;i++){
-            var (west,north,east,south)=Ground(i);
-            if(p.X>west && p.X<east && p.Y>north && p.Y<south)return true;
-        }
+        foreach(ref readonly var g in grounds.AsSpan())if(p.X>g.West && p.X<g.East && p.Y>g.North && p.Y<g.South)return true;
         return false;
     }
-    static (float West,float North,float East,float South) Ground(int table)
+    // Asked many times in every frame, so it is worked out once.
+    static readonly (float West,float North,float East,float South)[] grounds=Array.ConvertAll(Tables,Ground);
+    static (float West,float North,float East,float South) Ground((int X,int Y,int Wide,int High) t)
     {
-        var t=Tables[table];
         return (t.X<240?Arena.Left-9:t.X-5,t.Y-1,t.X<240?t.X+t.Wide+5:Arena.Right+9,t.Y>150?Arena.Bottom+9:t.Y+t.High+12);
     }
     /// <summary>The nearest ground beside a table, for someone who was pushed or who jumped onto it.</summary>
     public static Vector2 Beside(Vector2 p)
     {
-        for(int i=0;i<Tables.Length;i++){
-            var (west,north,east,south)=Ground(i);
-            if(p.X<=west || p.X>=east || p.Y<=north || p.Y>=south)continue;
+        foreach(ref readonly var g in grounds.AsSpan()){
+            if(p.X<=g.West || p.X>=g.East || p.Y<=g.North || p.Y>=g.South)continue;
+            var (west,north,east,south)=g;
             float inner=west<0?east:west,side=MathF.Abs(inner-p.X),up=p.Y-north,down=south>Arena.Bottom?999:south-p.Y;
             return side<up && side<down?new(inner,p.Y):new(p.X,up<down?north:south);
         }
@@ -45,9 +43,18 @@ static class SetTables
     /// <summary>A table stands between two places.</summary>
     public static bool Between(Vector2 a,Vector2 b)
     {
+        // Most tables lie well away from the line. One pixel more on each side leaves room for rounding.
+        Vector2 low=Vector2.Min(a,b)-Vector2.One,high=Vector2.Max(a,b)+Vector2.One;
         float far=Vector2.Distance(a,b);
-        for(float d=0;d<far;d+=4)if(Blocks(Vector2.Lerp(a,b,d/far)))return true;
-        return Blocks(b);
+        foreach(ref readonly var g in grounds.AsSpan()){
+            if(high.X<=g.West || low.X>=g.East || high.Y<=g.North || low.Y>=g.South)continue;
+            for(float d=0;d<far;d+=4){
+                var p=Vector2.Lerp(a,b,d/far);
+                if(p.X>g.West && p.X<g.East && p.Y>g.North && p.Y<g.South)return true;
+            }
+            if(b.X>g.West && b.X<g.East && b.Y>g.North && b.Y<g.South)return true;
+        }
+        return false;
     }
     /// <summary>The next place to walk to on the way round the tables. The middle of the room is always free.</summary>
     public static Vector2 Path(Vector2 from,Vector2 to)
