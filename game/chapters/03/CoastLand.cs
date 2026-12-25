@@ -19,13 +19,13 @@ internal sealed partial class ThirdLandscape
         // The last water stands in shallow pools and shows the sky.
         for(int n=0;n<44;n++){
             int x=rng.Next(W),y=rng.Next(H),w=rng.Next(9,34);
-            if(Edge(x-w,y)<8 || Edge(x+w,y)<8 || Level(x,y)>0 || Level(x-w,y-Drop)>0 || Level(x+w,y-Drop)>0)continue;
+            if(Edge(x-w,y)<8 || Edge(x+w,y)<8 || Firm(x,y)>0 || Firm(x-w,y-Drop)>0 || Firm(x+w,y-Drop)>0)continue;
             E(x,y,w,Math.Max(2,w/5),"33363e");E(x+1,y+1,w-2,Math.Max(1,w/5-1),"44586a");
             B(x-w/2,y-1,w*2/3,1,"8aa3b0");B(x+w/4,y+1,w/3,1,"6d8797");
         }
         for(int n=0;n<250;n++){
             int x=rng.Next(4,W-8),y=rng.Next(4,H-4);
-            if(Edge(x,y)<5 || Level(x,y)>0)continue;
+            if(Edge(x,y)<5 || Firm(x,y)>0)continue;
             if(n%5==0){B(x,y,3,2,"e2cfae");B(x+1,y-1,1,1,"fff0d2");B(x,y+2,4,1,"2f3037");}
             else if(n%5==1){
                 // Kelp lies the way the water left, to the deep.
@@ -37,7 +37,7 @@ internal sealed partial class ThirdLandscape
             int left=area=="saltroad"?2:6;
             for(int n=0;n<200 && left>0;n++){
                 int x=rng.Next(30,W-30),y=rng.Next(20,H-12);
-                if(Edge(x,y)<34 || Plot(x,y) || Level(x,y)>0 || Level(x,y-Drop)>0 || Level(x,y-Drop-14)>0)continue;
+                if(Edge(x,y)<34 || Plot(x,y) || Firm(x,y)>0 || Firm(x,y-Drop)>0 || Firm(x,y-Drop-14)>0)continue;
                 Skylight(x,y);left--;
             }
         }

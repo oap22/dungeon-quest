@@ -39,6 +39,26 @@ internal sealed partial class ThirdLandscape
         canvas=world;
         Moves.Flags.Add((poses,new(x-half-3,y+tall-Hanging-8,2*half+7,Hanging+8)));
     }
+    /// <summary>The lower edge of an awning. A wave runs over the scallops from left to right, and then the cloth hangs still.</summary>
+    /// <param name="scallop">Paints one scallop: its number, how far it swings to the side and how far it lifts.</param>
+    void Hems(int count,Rect2I area,Action<int,int,int> scallop)
+    {
+        const int wide=4;
+        var world=canvas;
+        var poses=new Canvas[(count+wide)/2+1];
+        var steps=new int[poses.Length-1];
+        for(int pose=0;pose<poses.Length;pose++){
+            canvas=poses[pose]=new Canvas(area.Size.X,area.Size.Y,-area.Position.X,-area.Position.Y);
+            for(int i=0;i<count;i++){
+                int behind=pose*2-1-i;
+                bool moves=pose>0 && behind is >=0 and <wide;
+                scallop(i,moves?1:0,moves && behind is 1 or 2?1:0);
+            }
+            if(pose>0)steps[pose-1]=pose;
+        }
+        canvas=world;
+        Moves.Sways.Add((poses,steps,area,area.Position));
+    }
     // The tide bell: bronze, cast in one piece, on a wooden yoke.
     void TideBell(int x,int y)
     {

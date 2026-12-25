@@ -14,6 +14,8 @@ internal sealed partial class ThirdLandscape
         internal readonly List<(Canvas[] Poses,Vector2I At)> Cloth=new();
         /// <summary>The hems of banners in three poses, each in its own place on the land. The rest of the cloth is baked.</summary>
         internal readonly List<(Canvas[] Poses,Rect2I Area)> Flags=new();
+        /// <summary>Awnings and palm leaves. The first pose is the rest, and the steps are played after it from time to time.</summary>
+        internal readonly List<(Canvas[] Poses,int[] Steps,Rect2I From,Vector2I At)> Sways=new();
         internal bool[] Road=new bool[W*H];
         internal bool On(int x,int y)=>(uint)x<W && (uint)y<H && Road[y*W+x];
     }
@@ -45,7 +47,15 @@ public partial class Room
             // Before the victory the wind of the breath fills it. Then there is no wind, and it hangs straight.
             int middle=cloth.Poses.Length/2,pose=Math.Clamp(middle+(int)MathF.Round(visit.Wind*middle),0,middle*2);
             var art=cloth.Poses[pose];
-            if(Near(cloth.At.X-cx,cloth.At.Y-cy,120))frame.BlendRect(art,new(0,0,art.Width,art.Height),cloth.At-new Vector2I(cx,cy));
+            var hung=cloth.At-new Vector2I(cx,cy);
+            if(!Near(hung.X,hung.Y,120))continue;
+            // Even then the torn ends lift by a pixel now and then, one strip after the other.
+            int beat=pose==middle?(int)(time*4)%19:99;
+            if(beat>4){frame.BlendRect(art,new(0,0,art.Width,art.Height),hung);continue;}
+            const int tied=36,strip=19;
+            frame.BlendRect(art,new(0,0,art.Width,tied),hung);
+            for(int k=0;k*strip<art.Width;k++)
+                frame.BlendRect(art,new(k*strip,tied,Math.Min(strip,art.Width-k*strip),art.Height-tied),hung+new Vector2I(k*strip,tied-(beat==k || beat==k+1?1:0)));
         }
         for(int n=0;n<stir.Flags.Count;n++){
             // A draught lifts the hem twice, and then it rests.
@@ -53,6 +63,15 @@ public partial class Room
             var (hems,spot)=stir.Flags[n];
             var at=spot.Position-new Vector2I(cx,cy);
             if(Near(at.X,at.Y,40))frame.BlendRect(hems[pose],spot,at);
+        }
+        for(int n=0;n<stir.Sways.Count;n++){
+            var (poses,steps,from,spot)=stir.Sways[n];
+            var at=spot-new Vector2I(cx,cy);
+            if(!Near(at.X,at.Y,170))continue;
+            // Five steps in a second, and then two to four seconds of rest.
+            float rest=2+2*Lot(n,21),whole=steps.Length*.2f+rest;
+            int step=(int)(Part(time/whole+Lot(n,22))*whole*5);
+            frame.BlendRect(poses[step<steps.Length?steps[step]:0],from,at);
         }
         foreach(var lamp in stir.Lamps){
             int x=lamp.X-cx,y=lamp.Y-cy,beat=(int)(time*7+lamp.X*.37f)%5;

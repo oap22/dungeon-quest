@@ -24,11 +24,11 @@ internal sealed partial class ThirdLandscape
     // Keep tall shapes off the road, the terrace fronts and the house plots.
     bool Free(int x,int y,int half,int tall)
     {
-        int here=Level(x,y);
+        int here=Firm(x,y);
         for(int j=y+3;j>y-tall;j-=8)for(int i=x-half;i<=x+half;i+=Math.Max(4,half/2))
             if(Edge(i,j)<(sea?17:12) || Plot(i,j))return false;
-        for(int j=1;j<Drop+6;j+=4)if(Level(x,y-j)>here || Level(x-9,y-j)>here || Level(x+9,y-j)>here)return false;
-        return Level(x,y+7)>=here && Level(x-8,y+3)>=here && Level(x+8,y+3)>=here;
+        for(int j=1;j<Drop+6;j+=4)if(Firm(x,y-j)>here || Firm(x-9,y-j)>here || Firm(x+9,y-j)>here)return false;
+        return Firm(x,y+7)>=here && Firm(x-8,y+3)>=here && Firm(x+8,y+3)>=here;
     }
     bool Plot(int x,int y)=>area switch{
         "salthaven" or "sunhaven" or "greyhold"=>y<224 && x is >172 and <656,
@@ -80,7 +80,7 @@ internal sealed partial class ThirdLandscape
             }else if(area=="glassdunes" && kind<36){
                 if(Free(x,y,24,50) && Clear('s',Trunk(x,y,18,44)))Put(x,y,34,70,()=>Shard(0,0,x,y),20);
             }else if(sand && kind<52){
-                if(area is "sunhaven" or "glassdunes" && kind<24){if(Free(x,y,17,62) && Clear('p',Tree(x,y,22,66,38)))Put(x,y,38,78,Palm,7);}
+                if(area is "sunhaven" or "glassdunes" && kind<24){if(Free(x,y,17,62) && Clear('p',Tree(x,y,22,66,38)))Put(x,y,38,78,()=>Palm(x,y),7);}
                 else if(area=="tomb" && kind<22){if(Free(x,y,12,40) && Clear('r',Trunk(x,y,9,32)))Put(x,y,18,54,Ruin,11);}
                 else if(kind<38){if(Free(x,y,9,34) && Clear('c',Trunk(x,y,12,33)))Put(x,y,20,44,Cactus,8);}
                 else if(kind<40 && Free(x,y,16,16) && Clear('b',Trunk(x,y,18,16)))Put(x,y,34,26,Bones,18);
@@ -91,6 +91,9 @@ internal sealed partial class ThirdLandscape
                 if(Free(x,y,w,h) && Clear('o',Trunk(x,y,w,h)))Put(x,y,w+5,h+7,()=>Boulder(w,h),w);
             }else if(Free(x,y,9,12) && Clear('g',Trunk(x,y,8,10)))Put(x,y,14,17,Bush,9);
         }
+        // Three rocks lie together on the eastern islet. They have their own dice, so nothing else moves.
+        if(area=="saltroad")foreach(var (x,y,w,h,seed) in new[]{(670,389,14,17,5),(690,394,7,8,9),(653,397,6,6,12)})
+            Put(x,y,w+5,h+7,()=>{var dice=rng;rng=new(seed);Boulder(w,h);rng=dice;},w);
         // Small stones and tufts soften the way from the road into the open.
         for(int n=0;n<(sea?0:260);n++){
             int x=rng.Next(W),y=rng.Next(H);
@@ -108,9 +111,10 @@ internal sealed partial class ThirdLandscape
     }
     void Afloat(int x,int y,int kind)
     {
-        if(level[Math.Clamp(y,0,H-1)*W+Math.Clamp(x,0,W-1)]>0){
+        if(Firm(x,y)>0){
             int s=rng.Next(5,12);
-            if(kind<34 && Free(x,y,s,9))Put(x,y,s+5,s+8,()=>Boulder(s,s),s);
+            // A stone that the sea has reached stands in the water.
+            if(kind<34 && Free(x,y,s,9))Put(x,y,s+5,s+8,()=>Boulder(s,s),s,Level(x,y)==0);
             return;
         }
         if(kind<(quay?15:27)){
@@ -310,13 +314,24 @@ internal sealed partial class ThirdLandscape
         Limb(-1,-20,-14,-36,2);Limb(-10,-31,-19,-33,1);Limb(3,-33,17,-43,2);Limb(12,-40,15,-50,1);Limb(-1,-27,-9,-46,2);
         // The wind has laid a small drift around the foot.
         int more=rng.Next(3);
-        B(-3,3,9+more,1,"dcecf0");B(-1,2,3,1,"dcecf0");
-        B(-6-more,4,11+more,1,"dcecf0");B(5,4,5+more,1,"a9c4d6");
-        B(-8,5,9,1,"c4dbe3");B(1,5,11+more,1,"9dbacd");
-        B(-7,6,16+more,1,"6f8dab");B(-3,4,3,1,"f4fbff");
+        // It climbs the bark on the left and runs out low on the right. One root still shows.
+        int[] top={6,4,3,2,2,1,1,0,-1,-1,0,2,3,3,3,4,4,4,5,5,5,6,7};
+        for(int k=0;k<top.Length+more;k++){
+            int x=k-10,from=k<top.Length?top[k]:7,low=k<3?6:k<13?8:k<18?7:7;
+            if(x is 6 or 7 or 8)from=x==7?6:5;
+            for(int y=from;y<=low;y++){
+                int deep=y-from;
+                B(x,y,1,1,y==low?"6f8dab":deep==0?x<2?"dcecf0":"c4dbe3":x<-1 && deep<3?"c4dbe3":"9dbacd");
+            }
+        }
+        B(-5,1,3,1,"f4fbff");B(-7,2,2,1,"f4fbff");B(-3,0,2,1,"f4fbff");B(-2,-1,1,1,"f4fbff");
+        B(6,2,3,3,Ink);B(6,2,2,2,"57536a");B(8,4,1,2,Ink);
     }
-    void Palm()
+    // The tips of four fronds are kept apart from the baked tree, so that the wind can move them.
+    void Palm(int px,int py)
     {
+        const int free=21;
+        var poses=new[]{new Canvas(77,54,38,78),new Canvas(77,54,38,78),new Canvas(77,54,38,78)};
         int lean=rng.Next(-9,10);
         for(int j=0;j<52;j++){
             int x=lean*j*j/2700;
@@ -329,10 +344,18 @@ internal sealed partial class ThirdLandscape
                 int x=lean+(int)(Math.Cos(a)*j),y=-52+(int)(Math.Sin(a)*j*.42-Math.Sin(j*.115)*11+j*j*.022);
                 int w=j<4?1:Math.Max(1,(28-j)/4);
                 bool lit=Math.Cos(a)<.2 || Math.Sin(a)<-.3;
-                B(x,y,2,w+1,"1f3f41");B(x,y,1,w,j%3==0?"2c5a4d":lit?"6d9a52":"3f704e");
-                if(lit)B(x,y,1,1,"b4c56c");
+                void Leaf(int u,int v){B(u,v,2,w+1,"1f3f41");B(u,v,1,w,j%3==0?"2c5a4d":lit?"6d9a52":"3f704e");if(lit)B(u,v,1,1,"b4c56c");}
+                if(j<free || k is not (0 or 3 or 4 or 8)){Leaf(x,y);continue;}
+                var world=canvas;
+                for(int pose=0;pose<3;pose++){
+                    // The two fronds on the side of the wind go first.
+                    int push=k is 3 or 4?Math.Min(pose,1):pose/2,lift=pose==2 && j>free+2?1:0;
+                    canvas=poses[pose];Leaf(x+push,y-lift);
+                }
+                canvas=world;
             }
         }
+        Moves.Sways.Add((poses,new[]{1,2,2,1},new(-38,-78,77,54),new(px-38,py-78)));
         for(int j=0;j<3;j++){E(lean-3+j*3,-48,2,2,"6d3f34");B(lean-4+j*3,-49,1,1,"e19a56");}
     }
     void Cactus()

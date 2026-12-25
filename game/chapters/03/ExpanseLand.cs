@@ -332,7 +332,7 @@ public partial class Room
         if(visit.Hidden(Visit.OlderCity) && area=="tomb/4"){
             // No name, no door. The stone is as smooth as an egg.
             int x=Arena.Right+1;
-            Box(x,92,38,96,"24161f");Box(x+1,93,36,94,"b98a68");Box(x+1,93,36,2,"e0b48c");Box(x+1,93,2,94,"d3a27c");Box(x+33,95,4,92,"96694f");
+            frame.BlendRect(smoothStone??=SmoothStone(),new(0,0,41,99),new(x,92));
             for(int i=0;i<5;i++)frame.Tint(x+10+i*4,128+i%3*5,Canvas.Ink("8a5f48"),.6f);
             if(visit.CordAgrees)frame.Glow(x+18,140,30,54,Canvas.Ink("ffe0a8"),.14f+.12f*MathF.Sin(clock*2.4f));
         }
@@ -347,6 +347,24 @@ public partial class Room
             for(int j=0;j<30;j++)for(int k=-16;k<=16;k++)if(MathF.Abs(k)<9+j*.4f)frame.Tint(240+k,Arena.Top+j,Canvas.Ink("040208"),.5f*(1-j/30f));
         }
         if(!visit.Progress.Blessed && area is "tomb/5" or "tomb/4" or "tomb/1" or "tomb/0")LongPrints(new V[]{new(240,Arena.Top),new(240,Arena.Bottom)},0,0);
+    }
+    static Canvas smoothStone;
+    // Three broad planes with borders that bend, and one slow sheen. Only the foot is worn.
+    static Canvas SmoothStone()
+    {
+        var c=new Canvas(41,99);
+        // Its shadow falls on the wall to the right. The lamp below keeps its light.
+        c.FillRect(new(38,3,3,96),new(Canvas.Ink("12142b"),.5f));c.FillRect(new(28,96,10,3),new(Canvas.Ink("12142b"),.5f));
+        c.FillRect(new(0,0,38,96),Canvas.Ink("24161f"));
+        for(int j=0;j<94;j++)for(int i=0;i<36;i++){
+            float left=6+1.6f*MathF.Sin(j*.055f+.6f),right=27+1.8f*MathF.Sin(j*.043f+2.2f),sheen=i*1.3f+j*.4f-41+1.5f*MathF.Sin(j*.09f);
+            string hue=i<left?"d3a27c":i>=right?"96694f":MathF.Abs(sheen)<5?"bf906c":"b98a68";
+            int worn=2+(int)(3*ThirdLandscape.Drift(i,3,7,83));
+            if(j>=94-worn)hue=i<left?"b98a68":i>=right?"6e4a3c":"96694f";
+            if(j<2)hue=i<right?"e0b48c":"b98a68";
+            c.SetPixel(i+1,j+1,Canvas.Ink(hue));
+        }
+        return c;
     }
     bool ExpanseOddity(string name,int x,int y)
     {

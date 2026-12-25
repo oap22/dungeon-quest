@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 // High ground. Every step is a block with a top, a front, a lit left side and a right side in shade.
 internal sealed partial class ThirdLandscape
@@ -47,6 +48,37 @@ internal sealed partial class ThirdLandscape
             for(int y=from;y<to && room;y+=4)room=edge[y*W+x]>=20;
             if(room)for(int y=from;y<to;y++)level[y*W+x]=(byte)Math.Max(level[y*W+x],(byte)step);
         }
+    }
+    // The sea wears the coast: it runs in slow bends, and every corner is round. This only takes land away.
+    void Coast()
+    {
+        const int reach=15,row=W+1;
+        var sum=new int[row*(H+1)];
+        for(int y=0;y<H;y++)for(int x=0,n=0;x<W;x++){
+            if(level[y*W+x]>0)n++;
+            sum[(y+1)*row+x+1]=sum[y*row+x+1]+n;
+        }
+        // The great cliffs in the north of the salt road keep their line.
+        int from=area=="saltroad"?325:0;
+        Parallel.For(from,H,y=>{
+            float worn=from==0?1:Math.Min(1,(y-from)/12f);
+            int top=Math.Max(0,y-reach),low=Math.Min(H,y+reach+1);
+            for(int x=0,i=y*W;x<W;x++,i++){
+                if(level[i]==0)continue;
+                int left=Math.Max(0,x-reach),right=Math.Min(W,x+reach+1),room=(right-left)*(low-top);
+                int land=sum[low*row+right]-sum[top*row+right]-sum[low*row+left]+sum[top*row+left];
+                if(land==room)continue;
+                float bay=Math.Clamp((Drift(x,y,31,67)-.22f)*1.5f,0,1)*.44f+(fine[i]-.5f)*.07f;
+                if(land<room*(.5f+bay*worn))level[i]=0;
+            }
+        });
+        // One bay goes deep into the eastern islet, and the rock stands bare over it.
+        if(area=="saltroad")for(int y=380;y<470;y++)for(int x=540;x<640;x++){
+            float u=(x-558)/57f,v=(y-424+4*MathF.Sin(x*.11f))/(y<424?29f:26f);
+            u*=u;
+            if(u*u+v*v<1)level[y*W+x]=0;
+        }
+        Sweep(1,true,500);
     }
     // How much of its full height the wall has below each pixel of the rim. A long front starts at nothing and grows.
     float[] Heights(int step)
@@ -112,7 +144,7 @@ internal sealed partial class ThirdLandscape
         // The rim is swept down the wall, and the foot of the wall stands further out than the rim.
         var fall=new byte[W*H];
         var high=new byte[W*H];
-        int right=sea?7:6,left=sea?3:3;
+        int right=sea?7:6,left=sea && step==1?6:3;
         for(int y=0,i=0;y<H;y++)for(int x=0;x<W;x++,i++){
             if(level[i]<step || Top(x,y+1) && Top(x-1,y) && Top(x+1,y))continue;
             int tall=(int)(Drop*(.74f+mid[i]*.44f)*rise[i]);
@@ -141,15 +173,30 @@ internal sealed partial class ThirdLandscape
                 last[y]=x;
             }
         }
+        var shade=new byte[W*H];
         for(int y=0;y<H;y++){
             int from=W,to=-1;
             for(int j=Math.Max(0,y-5);j<=y;j++){from=Math.Min(from,first[j]);to=Math.Max(to,last[j]);}
-            for(int x=from,i=y*W+from;x<=Math.Min(W-1,to+11);x++,i++){
+            for(int x=Math.Max(1,from),i=y*W+x;x<=Math.Min(W-1,to+12);x++,i++){
                 if(block[i] || level[i]>=step || fall[i]>0)continue;
-                for(int k=1;k<=11 && k<=x && k/2<=y;k+=2)if(block[i-k-k/2*W]){
-                    canvas.Tint(x,y,night,(k<4?.46f:k<8?.36f:(x+y)%2==0?.3f:.12f)*(sea?.8f:1));break;
-                }
+                // It has to begin at the block itself. Its outer edge runs in and out a little.
+                if(!block[i-1] && shade[i-1]==0 && (y==0 || !block[i-W-1] && shade[i-W-1]==0))continue;
+                int far=8+(int)(fine[i]*5);
+                for(int k=1;k<=far && k<=x && k/2<=y;k+=2)if(block[i-k-k/2*W]){shade[i]=(byte)k;break;}
             }
+        }
+        // A rim, a wall and a shadow belong together. What is left over from a front that has run out goes away.
+        var trim=new byte[W*H];
+        for(int y=1;y<H-1;y++)for(int x=Math.Max(3,first[y]),i=y*W+x;x<=Math.Min(W-4,last[y]);x++,i++){
+            if(level[i]<step || rise[i]*Drop<4)continue;
+            byte kind=(byte)(level[i+W]<step?1:level[i+1]<step?2:level[i-1]<step?3:0);
+            if(kind==0)continue;
+            for(int b=0;b<=3 && trim[i]==0;b++)for(int a=-3;a<=3;a++)if(y+b<H && fall[i+b*W+a]>0){trim[i]=kind;break;}
+        }
+        Scraps(fall,shade,trim);
+        for(int y=0;y<H;y++)for(int x=0,i=y*W;x<W;x++,i++)if(shade[i]>0){
+            int k=shade[i];
+            canvas.Tint(x,y,night,(k<4?.46f:k<8?.36f:(x+y)%2==0?.3f:.12f)*(sea?.8f:1));
         }
         var ink=Array.ConvertAll(rock,Canvas.Ink);
         var crease=Field(13,90);
@@ -183,19 +230,19 @@ internal sealed partial class ThirdLandscape
             canvas.SetPixel(x,y,ink[tone]);
             solid[i]=cliff[i]=true;
             // The sea leaves a dark line, and weed grows above it.
-            if(sea && j>=tall-3)B(x,y,1,1,j>=tall-1?"101d30":fine[i]>.45f?"2c4f55":"26394f");
+            if(sea && step==1 && j>=tall-3)B(x,y,1,1,j>=tall-1?"101d30":fine[i]>.45f?"2c4f55":"26394f");
         }
-        string cap=sea?"87a077":sand?"e9ac68":cross?"8fa765":Snow,shade=sea?"6d8a62":sand?"d28a50":cross?"6b8a58":"a9c4d6";
+        string cap=sea?"87a077":sand?"e9ac68":cross?"8fa765":Snow,dusk=sea?"6d8a62":sand?"d28a50":cross?"6b8a58":"a9c4d6";
         if(!sand)for(int i=W;i<W*(H-1);i++)if(rough[i]>=step && rough[i+W]<step)rng.Next(2);
         for(int y=1;y<H-1;y++)for(int x=first[y],i=y*W+x;x<=last[y];x++,i++){
-            if(level[i]<step || rise[i]*Drop<4)continue;
-            if(level[i+W]<step){
+            if(trim[i]==1){
                 int lip=1+(int)(fine[i]*(sand?2:4));
                 B(x,y-lip+1,1,lip+(sand?0:(int)(Mixed(x,y,3)&1)),cap);
                 if(sand && Mixed(x,y,23)%90==0)Moves.Crests.Add(new(x,y));
-            }else if(x<W-1 && level[i+1]<step)B(x-(int)(fine[i]*2),y,1+(int)(fine[i]*2),1,shade);
-            else if(x>0 && level[i-1]<step)B(x,y,1+(int)(fine[i]*2.4f),1,cap);
+            }else if(trim[i]==2)B(x-(int)(fine[i]*2),y,1+(int)(fine[i]*2),1,dusk);
+            else if(trim[i]==3)B(x,y,1+(int)(fine[i]*2.4f),1,cap);
         }
+        if(sea && step==1)Bank();
         Rubble(step,fall,high);
         if(sea)for(int n=0;n<(area=="saltroad"?900:2400);n++){
             int x=area=="saltroad"?rng.Next(W):(int)(Mixed(n,step,81)%W),y=area=="saltroad"?rng.Next(H):(int)(Mixed(n,step,83)%H);
@@ -204,6 +251,44 @@ internal sealed partial class ThirdLandscape
                 string blade=n%3==0?"98ad70":n%3==1?"405f4c":"2f4b45";
                 B(x,y-1,1,3,blade);B(x+2,y-2,1,4,blade);B(x+4,y,1,2,blade);
             }
+        }
+    }
+    // Drop connected pieces that are too small, or that have no wall.
+    void Scraps(byte[] fall,byte[] shade,byte[] trim)
+    {
+        const int small=24;
+        var seen=new bool[W*H];
+        var piece=new List<int>();
+        for(int n=0;n<seen.Length;n++){
+            if(seen[n] || fall[n]==0 && shade[n]==0 && trim[n]==0)continue;
+            piece.Clear();piece.Add(n);seen[n]=true;
+            int wall=0;
+            for(int k=0;k<piece.Count;k++){
+                int i=piece[k],x=i%W,y=i/W;
+                if(fall[i]>0)wall++;
+                for(int b=-1;b<=1;b++)for(int a=-1;a<=1;a++){
+                    if((uint)(x+a)>=W || (uint)(y+b)>=H)continue;
+                    int m=i+b*W+a;
+                    if(seen[m] || fall[m]==0 && shade[m]==0 && trim[m]==0)continue;
+                    seen[m]=true;piece.Add(m);
+                }
+            }
+            if(wall<small)foreach(int i in piece)fall[i]=shade[i]=trim[i]=0;
+        }
+    }
+    // The far coast of an island shows no wall. A line of dark earth ends the grass there, with a stone here and there.
+    void Bank()
+    {
+        for(int x=3;x<W-3;x++)for(int y=3,i=y*W+x;y<H-3;y++,i+=W){
+            if(level[i]==0 || level[i-W]>0)continue;
+            float worn=Drift(x,y,9,71);
+            B(x,y,1,worn>.35f?2:1,worn>.6f?rock[0]:"2a3a3a");
+            if(worn<.75f)B(x,y+(worn>.35f?2:1),1,1,"87a077");
+            uint n=Mixed(x,y/2,73);
+            if(n%19!=0)continue;
+            int w=2+(int)(n/19%3);
+            for(int j=0;j<=w;j++)B(x-w+(j==0?1:0),y-1+j,2*w-(j==0?2:0),1,rock[j==0?4:j==w?0:2]);
+            B(x-w,y,w,1,rock[3]);
         }
     }
     // A few stones have come down and lie at the foot of the wall, alone or two together.

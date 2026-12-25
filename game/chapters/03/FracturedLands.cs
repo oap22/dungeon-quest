@@ -29,7 +29,7 @@ internal sealed partial class ThirdLandscape
 {
     internal const int W=820,H=520;
     Canvas canvas=new(W,H);
-    readonly Random rng;
+    Random rng;
     readonly string area;
     readonly Visit.District land;
     readonly bool sea,dry,open,sand,cross,quay,ice,paved;
@@ -117,6 +117,9 @@ internal sealed partial class ThirdLandscape
     }
     float Edge(int x,int y)=>edge[Math.Clamp(y,0,H-1)*W+Math.Clamp(x,0,W-1)];
     int Level(int x,int y)=>level[Math.Clamp(y,0,H-1)*W+Math.Clamp(x,0,W-1)];
+    // The land before the sea has worn its coast. What stands on it or beside it was placed by this one.
+    byte[] firm;
+    int Firm(int x,int y)=>firm[Math.Clamp(y,0,H-1)*W+Math.Clamp(x,0,W-1)];
 
     void B(int x,int y,int w,int h,string color)=>canvas.FillRect(new(x,y,w,h),Canvas.Ink(dry?Dried(color):color));
     void E(int x,int y,int w,int h,string color)
@@ -186,6 +189,10 @@ internal sealed partial class ThirdLandscape
         foreach(var (x,y,r) in lights){
             canvas.Glow(x,y,r,r*3/4,Canvas.Ink(pale?"ff8b3c":"ffb060"),pale?.27f:.42f);
             foreach(var flag in Moves.Flags)foreach(var hem in flag.Poses)hem.Glow(x,y,r,r*3/4,Canvas.Ink(pale?"ff8b3c":"ffb060"),pale?.27f:.42f);
+            foreach(var sway in Moves.Sways){
+                var at=new Vector2I(x,y)-sway.At+sway.From.Position;
+                if(sway.From.Grow(r).HasPoint(at))foreach(var pose in sway.Poses)pose.Glow(at.X,at.Y,r,r*3/4,Canvas.Ink(pale?"ff8b3c":"ffb060"),pale?.27f:.42f);
+            }
         }
         if(bare!=null){Flood(bare);bare.Dispose();}
         return canvas.Image;
@@ -195,6 +202,7 @@ internal sealed partial class ThirdLandscape
     int Drop=>sea?area=="saltroad"?34:22:cross?13:area=="caverns"?36:29;
     void Terraces()
     {
+        firm=level;
         if(quay && area!="graveyard")return;
         float need=area switch{"saltroad"=>.50f,"shoals" or "undertow" or "graveyard"=>.80f,"junction"=>.66f,
             "whitewood" or "frostroad"=>.66f,"frostpass" or "tower" or "caverns"=>.49f,_=>.56f};
@@ -212,6 +220,8 @@ internal sealed partial class ThirdLandscape
         for(int step=2;step>0;step--)for(int pass=0;pass<2;pass++)Round(step,7);
         rough=(byte[])level.Clone();
         for(int step=2;step>0;step--){if(sea)Heal(step);Widen(step);Sweep(step,true);Sweep(step,false);Pockets(step);Round(step,7);Sweep(step,false);}
+        firm=level;
+        if(sea){firm=(byte[])level.Clone();Coast();}
     }
     // Each pixel follows most of its neighbours in the row, and then in the column.
     void Round(int step,int reach)
@@ -296,7 +306,7 @@ internal sealed partial class ThirdLandscape
         return to;
     }
     // Take away small islands of high ground and fill small holes in it.
-    void Sweep(int step,bool raised)
+    void Sweep(int step,bool raised,int crumb=0)
     {
         // Every row is cut into runs. Runs that touch belong to one piece.
         var runs=new List<(int From,int To)>();
@@ -327,7 +337,7 @@ internal sealed partial class ThirdLandscape
             }
             above=first;row=runs.Count;
         }
-        int least=sea && step==2?700:1900;
+        int least=crumb>0?crumb:sea && step==2?700:1900;
         for(int n=0;n<runs.Count;n++)if(size[Root(n)]<least)
             Array.Fill(level,(byte)(raised?step-1:step),runs[n].From,runs[n].To-runs[n].From);
     }
@@ -354,7 +364,7 @@ internal sealed partial class ThirdLandscape
                 string blade=lit?"6b8a58":"24403d";
                 B(x,y-2,1,3,blade);B(x+2,y-3,1,4,blade);B(x+4,y-1,1,2,blade);
             }else if(sea){
-                if(!lit || level[i]>0)continue;
+                if(!lit || level[i]>0 || Level(x+w-1,y)>0)continue;
                 B(x,y,w,1,soil[4]);B(x+w/3,y-1,w/3,1,n%4==0?"64a7a5":soil[4]);
                 if(!dry && edge[i]>30 && level[i]==0 && n%3==0)Glints.Add(new(x,y));
             }else if(lit){

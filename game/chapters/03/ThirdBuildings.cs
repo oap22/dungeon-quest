@@ -148,8 +148,16 @@ internal sealed partial class ThirdLandscape
         for(int i=0;i<14;i++){
             int x=468+i*11;
             B(x,101,11,12,i%2==0?"517f84":"d5bc92");
-            E(x+5,112,5,4,i%2==0?"325866":"ad805c");
         }
+        Hems(14,new(466,106,160,14),(i,push,lift)=>{
+            int x=473+i*11;
+            string hue=i%2==0?"325866":"ad805c";
+            E(x,112,5,4,hue);
+            if(push==0)return;
+            // The free edge swings out: it shows its lit side and leaves the wall.
+            canvas.FillRect(new(x-5,114,11,3),Godot.Colors.Transparent);
+            B(x-3+push,114,7,1,hue);B(x-2+push,115-lift,5,1,i%2==0?"517f84":"d5bc92");
+        });
         for(int i=0;i<3;i++){
             int x=484+24*i;
             E(x,152,10,5,Ink);B(x-9,136,18,17,Oak);
@@ -203,8 +211,17 @@ internal sealed partial class ThirdLandscape
             int x=184+i*11;
             string c=i%4==0?"f2c985":i%2==0?"346978":"285262";
             for(int j=0;j<21;j++)B(x-j/5,110+j,11,1,j%8==0?"b98050":c);
-            E(x+1,131,5,5,c);B(x,135,2,4,Brass);
         }
+        Hems(16,new(178,124,184,18),(i,push,lift)=>{
+            int x=184+i*11;
+            string c=i%4==0?"f2c985":i%2==0?"346978":"285262";
+            E(x+1,131,5,5,c);
+            if(push>0){
+                canvas.FillRect(new(x-4,134,11,3),Godot.Colors.Transparent);
+                B(x-1+push,134,7-2*lift,1,c);B(x+push,135-lift,4,1,i%4==0?"ffe3ab":"4b8792");
+            }
+            B(x+push,135-lift,2,4,Brass);
+        });
         E(557,90,49,42,"244759");
         for(int j=-46;j<47;j++){
             int h=(int)Math.Sqrt(47*47-j*j);
