@@ -58,7 +58,11 @@ Recurrent, attention and council remember how each attack ended. Recurrent and a
 
 `QUEST_HEAT=3` measures with a heat of .03 in place of those in `FoeMind`.
 
-Azhar, Varkun, Auren and Caelan choose more sharply (`Sharp` in their `MindPlan`). Their heat is .02, not .07, and a lesson counts only as far as it differs from the other lessons about the same question. Each allowed answer still comes at least 4 times in 100 (`Least`), or a boss would never use some of his moves: without it Caelan stopped after a miss in 1 of 100 cases. In the old way, a skilled player made every answer that the boss tried look bad, and the boss ran from its best answers to those it had never tried. On 2,000 new players of each kind, all with a trained net, this gave each of the four .07 to .16 more hits a fight. Ylvara hit skilled players a little less often with it (.06 a fight), Nerath and Aldren did not change clearly, and Old Hollow hit more without more wins, so those four choose as before. `QUEST_SHARP=all` or `QUEST_SHARP=none` measures the other way, and `QUEST_LEAST=0` takes the least share away. In `QUEST_PROVE` the boss before always chooses in the old way.
+Azhar, Varkun, Auren and Caelan choose more sharply (`Sharp` in their `MindPlan`). Their heat is .02, not .07, and a lesson counts only as far as it differs from the other lessons about the same question. In the old way, a skilled player made every answer that the boss tried look bad, and the boss ran from its best answers to those it had never tried. Each allowed answer still comes at least 4 times in 100 (`Least`). Without that, Caelan stopped after a miss in only 1 of 100 cases, and it costs about half of the gain.
+
+What it does, on the same 2,000 new skilled and 1,666 ordinary players who keep moving, as wins in 100 in the old way and now, all with trained nets: Azhar 3.4 to 4.4 and 59.6 to 60.0, Varkun 9.6 to 10.4 and 55.5 to 57.1, Auren 4.4 to 4.9 and 51.4 to 52.4, Caelan 5.0 to 5.5 and 58.8 to 60.1. Ylvara hit skilled players a little less often with it, Nerath and Aldren did not change clearly, and Old Hollow hit more without more wins, so those four choose as before.
+
+`QUEST_SHARP=all` or `QUEST_SHARP=none` measures the other way, and `QUEST_LEAST=0` takes the least share away. In `QUEST_PROVE` the boss before always chooses in the old way.
 
 ## Many runs at once
 
