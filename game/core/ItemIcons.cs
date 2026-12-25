@@ -291,7 +291,7 @@ public static class ItemIcons
     }
 
     // Lit face, body, shade and foot of each relic stone.
-    static readonly Dictionary<string, string[]> Relics = new()
+    internal static readonly Dictionary<string, string[]> Relics = new()
     {
         ["relic-spring"] = ["f4ffe0", "b8e07a", "e08aa0", "8a4668"],
         ["relic-growth"] = ["dcffe0", "5fdc9c", "2a946a", "1a5248"],
@@ -392,7 +392,7 @@ public static class ItemIcons
     }
 
     // How far a pixel lies from a line, and how far along it.
-    static float Near(float x, float y, params float[] p)
+    internal static float Near(float x, float y, params float[] p)
     {
         float best = 99;
         for (int i = 0; i + 3 < p.Length; i += 2)
@@ -405,7 +405,7 @@ public static class ItemIcons
         return best;
     }
     /// <summary>The Tidehook: an iron grapnel with three barbed claws on a rope.</summary>
-    static string Grapnel(int x, int y)
+    internal static string Grapnel(float x, float y)
     {
         string Iron(float lit) => lit < -1 ? "eefaf6" : lit < 1 ? "a8cace" : lit < 3 ? "6c929c" : "456370";
         // The claw that points at the viewer lies over the shaft.
@@ -420,10 +420,10 @@ public static class ItemIcons
         // The rope makes two loops below the ring and runs off the lower left.
         float rope = Near(x, y, 7, 18.6f, 10.6f, 18.8f, 12.4f, 20.4f, 10.6f, 22, 5, 22, 1, 21);
         rope = System.Math.Min(rope, Near(x, y, 5, 18, 2, 17.4f, 1, 19));
-        return rope < .95f ? (x + y) % 3 == 0 ? "80502f" : y < 20 ? "e6c48a" : "bd9058" : null;
+        return rope < .95f ? (int)(x + y) % 3 == 0 ? "80502f" : y < 20 ? "e6c48a" : "bd9058" : null;
     }
     /// <summary>One of the greaves, turned a little to the left. (0,0) is the middle of the knee.</summary>
-    static string Greave(float u, int v)
+    internal static string Greave(float u, float v)
     {
         string Steel(float lit) => lit < -2.2f ? "f0fbff" : lit < 0 ? "b8d8e8" : lit < 2 ? "84a8c4" : "4d6d90";
         float knee = new Vector2(u * .95f, v - 4).Length();
@@ -432,11 +432,11 @@ public static class ItemIcons
         float back = v < 9 ? 3.4f + (v - 6) * .3f : 4.3f - (v - 9) * .34f, front = -2.8f + (v > 13 ? .3f : 0);
         if (v is > 6 and < 17 && u > front && u < back)
         {
-            if (v is 10 or 11) return v == 10 ? u < 0 ? "ffda84" : "c98440" : "744029";
+            if (v is >= 10 and < 12) return v < 11 ? u < 0 ? "ffda84" : "c98440" : "744029";
             return System.Math.Abs(u + .6f) < .6f ? "f0fbff" : Steel(u * 1.1f + .2f);
         }
         // The foot steps out to the left.
-        if (v is >= 17 and < 21 && u < 2.8f && u > (v == 17 ? -3.4f : v == 18 ? -5 : -6)) return v == 20 ? "38506e" : v == 17 ? "ffda84" : u < -3 ? "d8eef8" : u < 0 ? "9cc4dc" : "5c7c9e";
+        if (v is >= 17 and < 21 && u < 2.8f && u > (v < 18 ? -3.4f : v < 19 ? -5 : -6)) return v >= 20 ? "38506e" : v < 18 ? "ffda84" : u < -3 ? "d8eef8" : u < 0 ? "9cc4dc" : "5c7c9e";
         return null;
     }
 

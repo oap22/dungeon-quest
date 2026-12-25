@@ -9,7 +9,7 @@ static class KiteShield
         new(36,23),new(35,24),new(33,26),new(27,26),
         new(17,25),new(14,24),new(14,22),new(19,21)
     };
-    static readonly float[] Faces = { -3, 4, 7, 7, 4, -3, -7, -7 };
+    static readonly float[] Faces = { 3, 4, 7, 7, 4, -3, -7, -7 };
     static readonly float[] Slants = { .23f, .18f, .06f, -.14f, -.22f, -.16f, -.04f, .16f };
     public static Vector2I Brace(int d, Vector2I hand) =>
         new(Centers[d].X, Centers[d].Y + Math.Clamp(hand.Y - Centers[d].Y, -1, 1));
@@ -50,7 +50,7 @@ static class KiteShield
                 else
                 {
                     int crest = Math.Abs(u) + Math.Abs(y + 1);
-                    color = crest <= 3 ? (y < -1 ? "ffe8a4" : y == -1 ? "ffc156" : "b46b30") :
+                    color = crest <= (half <= 3 ? 2 : 3) ? (y < -1 ? "ffe8a4" : y == -1 ? "ffc156" : "b46b30") :
                         edge == 2 ? "412735" : u < 0 ? "3c7394" : "204361";
                 }
                 if (rusty) color = RustyGear.Shield(u, y, edge, projection < 0);

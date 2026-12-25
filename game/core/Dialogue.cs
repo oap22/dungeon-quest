@@ -60,8 +60,8 @@ public partial class Room
             "Voice inside" or "Letter" or "Inscription" or "Memory" or "Forge" or "Willowbrook" or "Caelan" or "Nerath" or "Azhar" or "Sir Veyron"=>name,_=>Visit.Sights.Find(s=>s.Name==name && s.Art!="")?.Art??"idle-s"};
         if(!art.TryGetValue("face"+id,out var face))face=art["face"+id]=Emblem(name);
         target.BlendRect(art["cameo"],new(0,0,49,49),new(x-24,y-24));
-        for(int j=-18;j<=18;j++){
-            int w=(int)Math.Sqrt(360-j*j);
+        for(int j=-19;j<=19;j++){
+            int w=(int)Math.Sqrt(398-j*j);
             target.BlendRect(face,new(24-w,20+j,2*w+1,1),new(x-w,y+j));
         }
     }

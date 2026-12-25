@@ -20,12 +20,13 @@ static class Stance
         // Leave the shaded lining of the cape where it hangs beside the legs.
         int low = d is 0 or 1 or 7 ? 18 : 14, high = d is 3 or 4 or 5 ? 30 : 34;
         for (int y = Hip; y < 54; y++) for (int x = low; x < high; x++) if (!Mantle(old, x, y)) body.SetPixel(x, y, Colors.Transparent);
-        if (half == 0) { Lunge(body, Math.Sign(far), d is 0 or 4 ? weight : weight * .7f); return; }
+        if (half == 0) { Lunge(body, Math.Sign(far), d is 0 or 4 ? weight : weight * .7f, d is 5 or 7 ? weight * 2.4f : 0); return; }
         // The rear leg first. Its knee gives a little toward the blow.
         for (int y = Hip; y < Sole; y++)
         {
             float give = 1.6f * Mathf.Clamp(1 - Math.Abs(y - 35) / 5f, 0, 1);
-            int knee = Mathf.RoundToInt(Math.Sign(dx) * give * weight);
+            // Straight ahead or away the knee has only the outer side to go to.
+            int knee = Mathf.RoundToInt((dx == 0 ? -half * .7f : Math.Sign(dx)) * give * weight);
             for (int x = 12; x < 38; x++) if (x >= low && x < high && !Leads(x)) Copy(x, y, x + knee, y);
         }
         for (int y = Hip; y < Sole + dy; y++)
@@ -45,7 +46,8 @@ static class Stance
     static readonly Color[] Trousers = Array.ConvertAll("1a1523 2a2232 40354a".Split(' '), hex => Color.FromHtml(hex)),
         Boots = Array.ConvertAll("2a1620 6f3a22 a35a2a cf8440".Split(' '), hex => Color.FromHtml(hex));
     // In profile the legs hide each other at rest, so an open stance needs both of them drawn.
-    static void Lunge(Image body, int way, float weight)
+    // Walking away from the viewer, the leading boot also stands higher on the screen.
+    static void Lunge(Image body, int way, float weight, float rise)
     {
         Leg(23, 24 - 1 * weight, 23 - 5 * weight, true);
         Leg(24, 25 + 4 * weight, 25 + 4 * weight, false);
@@ -54,6 +56,7 @@ static class Stance
             void Dot(float x, int y, Color c)
             {
                 int u = Mathf.RoundToInt(way > 0 ? x : 47 - x);
+                if (!far && rise > 0) y -= Mathf.RoundToInt(rise * Mathf.SmoothStep(Hip, 41, y));
                 if (!Mantle(body, u, y)) body.SetPixel(u, y, far ? c.Lerp(Night, .32f) : c);
             }
             for (int y = Hip; y < 42; y++)
@@ -86,12 +89,10 @@ static class Stance
             if (d == 6)
             {
                 // Seen from behind the cloth lies over the back. The jacket shows where it leaves.
-                int low = 48, high = -1;
-                for (int x = 6; x < 42; x++) if (Mantle(old, x, y)) { low = Math.Min(low, x); high = x; }
-                if (high < 0) continue;
-                for (int x = low; x <= high; x++) if (Mantle(old, x, y))
-                        body.SetPixel(x, y, Math.Abs(x - 24) < 7 ? Jacket : Colors.Transparent);
-                for (int x = low; x <= high; x++) if (Mantle(old, x, y) && (uint)(x + a) < 48) body.SetPixel(x + a, y, old.GetPixel(x, y));
+                // Left of the body the whole edge belongs to it, with its warm fringe.
+                bool Cloth(int x) => Mantle(old, x, y) || x < 17 && old.GetPixel(x, y).A > 0 && (Mantle(old, x + 1, y) || Mantle(old, x + 2, y) || Mantle(old, x + 1, y - 1) || Mantle(old, x + 1, y + 1));
+                for (int x = 6; x < 42; x++) if (Cloth(x)) body.SetPixel(x, y, Math.Abs(x - 24) < 7 ? Jacket : Colors.Transparent);
+                for (int x = 6; x < 42; x++) if (Cloth(x)) body.SetPixel(x + a, y, old.GetPixel(x, y));
                 continue;
             }
             foreach (int side in new[] { -1, 1 })

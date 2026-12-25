@@ -248,11 +248,9 @@ public abstract partial class SatchelScreen
     {
         Rim(new(280, 64, 58, 58), id == null ? "5e4034" : "a36d46", "17101a");
         if (id == null) return;
-        var icon = new Canvas(24, 24);
-        ItemIcons.Draw(icon, id, 12, 12);
-        var big = (Image)icon.Image.Duplicate();
-        big.Resize(48, 48, Image.Interpolation.Nearest);
-        board.BlendRect(big, new Rect2I(0, 0, 48, 48), new(285, 69));
+        // A plum lining, light enough for the hard shadow under the thing to show.
+        Ink(new(284, 68, 53, 53), "231a2b");
+        board.BlendRect(LargeArt.Of(id), new Rect2I(0, 0, LargeArt.Size, LargeArt.Size), new(285, 69));
     }
     void DrawDetail(string id)
     {

@@ -27,6 +27,7 @@ public partial class Room
         // It thickens from a thin tail, closes in a point, and breaks into dashes on the way out.
         void Bolt(float turn,int length,int width)
         {
+            string deep=hero.SpecialKind=="trident"?"2c93b3":"7e68c8";
             float a=angle+turn,c=MathF.Cos(a),s=MathF.Sin(a),flight=Math.Clamp(p*2.6f,0,1);
             if(flight>=1)return;
             var held=WeaponRig.Sample(hero.SpecialKind,hero.SpecialFacing,new(Act.Kind.Release,p),false,0,Vector2.Zero);
@@ -44,10 +45,11 @@ public partial class Room
                 // Gaps open from the tail forward.
                 if((r+from*.4f)%10<broken*(13-7*part))continue;
                 w*=1-broken*.7f;
-                if(pass==1)w=w>1.2f?w*.42f:part>.4f?.4f:-1;
+                // A slim bolt keeps the colour of its weapon. Only one line in the front third burns white.
+                if(pass==1)w=width>2?w>1.2f?w*.42f:part>.4f?.4f:-1:part>.66f?.2f:-1;
                 for(float k=-w;k<=w;k+=.5f){
                     var at=start+way*(from+r)+across*k;
-                    Box((int)MathF.Round(at.X),(int)MathF.Round(at.Y),1,1,pass==1?"ffffff":part<.45f?light:edge);
+                    Box((int)MathF.Round(at.X),(int)MathF.Round(at.Y),1,1,pass==1?"ffffff":width<3?part<.5f?deep:Math.Abs(k)>w-.8f && part>.8f?edge:light:part<.45f?light:edge);
                 }
             }
         }

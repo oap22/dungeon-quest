@@ -61,9 +61,11 @@ static class Busts
 
     static void Neck(Clay c,string skin,float half=3.5f)=>
         // The chin throws a shadow on it.
-        c.Plate(skin,1,(x,y)=>x>1?-1:y>11?1:0,-half,5,half,5,half+1,15,-half-1,15);
+        c.Plate(skin,1,(x,y)=>y<11.5f?-2:x>1?-1:1,-half,5,half,5,half+1,15,-half-1,15);
     static void Shoulders(Clay c,string cloth,float half=17,float top=11)=>
-        c.Plate(cloth,2,Folds,-4,top,4,top,half-6,top+2,half-1,top+6,half,22,-half,22,1-half,top+6,6-half,top+2);
+        // The slope runs from the neck out to the frame, which cuts both arms. One fold falls from each side.
+        c.Plate(cloth,2,(x,y)=>x>7 || (int)x==-7 && y>top+1?-1:x<-9 && y<top+4?1:0,
+            -4,top-3,4,top-3,half-8,top-1,half-2,top+1,half,top+4,half,22,-half,22,-half,top+4,2-half,top+1,8-half,top-1);
     static void Ears(Clay c,string skin,float x=8.5f)
     {
         c.Ball(-x,0,2,2.8f,skin);c.Ball(x,0,2,2.8f,skin,0,(_,_)=>-1);
@@ -222,8 +224,8 @@ static class Busts
     }
     static void Child(Clay c,string skin,string cloth,string scarf)
     {
-        Neck(c,skin,2.6f);Shoulders(c,cloth,13,13);
-        c.Plate(scarf,3,Folds,-6,10,0,12,6,10,10,15,9,19,0,17,-9,19,-10,15);
+        Neck(c,skin,2.6f);Shoulders(c,cloth,14,12);
+        c.Plate(scarf,3,Folds,-6,10,0,12,6,10,10,15,9,23,0,21,-9,23,-10,15);
     }
     static void Pigtails(Clay c)
     {

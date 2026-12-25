@@ -181,23 +181,35 @@ sealed class Outfit
     void Dress(Image body, int d)
     {
         if (worn.Clothing == "armor") ChangeArmor(body, d);
-        else if (worn.Clothing == "adventurer") DyeCloak(body);
+        else if (worn.Clothing == "adventurer") DyeCloak(body, d);
         else if (worn.Clothing == "tunic") ChangeTunic(body, d);
         else if (worn.Clothing != "cloak") { ChangeCoat(body, d); DropScraps(body); }
     }
     static readonly Color[] Midnight = Array.ConvertAll("16203f 21386f 3560a8 6c9de0 ffe08a".Split(' '), hex => Color.FromHtml(hex));
     internal static bool Wool(Color c) => c.R > c.G * 2.35f && c.B > c.G * .65f || Array.Exists(Midnight, c.IsEqualApprox);
     // The cloak keeps its folds in dark blue. Seven stitched stars follow it.
-    static void DyeCloak(Image image)
+    static void DyeCloak(Image image, int d)
     {
         for (int y = 9; y < 46; y++) for (int x = 0; x < 48; x++)
             {
                 Color c = image.GetPixel(x, y);
                 if (c.A == 0 || !(c.R > c.G * 2.35f && c.B > c.G * .65f)) continue;
                 int tone = c.R > .68f ? 3 : c.R > .42f ? 2 : c.R > .27f ? 1 : 0;
-                bool star = tone > 0 && y > 17 && (x * 5 + y * 3) % 19 == 0;
+                bool star = tone > 0 && y > 17 && (x * 5 + y * 3) % 19 == 0 && x > 0 && x < 47 && image.GetPixel(x - 1, y).A > 0 && image.GetPixel(x + 1, y).A > 0 && image.GetPixel(x, y + 1).A > 0;
                 image.SetPixel(x, y, Midnight[star ? 4 : tone]);
             }
+        // The red cloak has warm light along its edge. Here that light is pale blue. Hands and pouch stay as they are.
+        int side = d is 2 or 3 or 4 or 5 ? 1 : -1;
+        for (int pass = 0; pass < 2; pass++) for (int y = 10; y < 45; y++) for (int x = 1; x < 47; x++)
+                {
+                    int away = (x - 24) * side;
+                    if (away < 4 || y > 24 && away < 8) continue;
+                    Color c = image.GetPixel(x, y);
+                    if (c.A == 0 || c.R < .4f || c.R < c.B * 1.5f || Wool(c)) continue;
+                    int near = 0;
+                    for (int j = -1; j < 2; j++) for (int i = -1; i < 2; i++) if (image.GetPixel(x + i, y + j) is { A: > 0 } by && Wool(by)) near++;
+                    if (near > 1) image.SetPixel(x, y, Midnight[c.R > .68f ? 3 : c.R > .5f ? 2 : 1]);
+                }
     }
     static void ChangeCoat(Image image, int d)
     {
@@ -250,11 +262,61 @@ sealed class Outfit
                 if (x > 28 && tone > 1) tone--;
                 image.SetPixel(x, y, Weave[tone]);
             }
+        if (d is 5 or 6 or 7) Back(image, d, Weave, false);
+        Hem(image, d == 2);
         for (int x = 17; x < 32; x++)
         {
-            if (image.GetPixel(x, 31) is { A: > 0 } hem && !Wool(hem)) image.SetPixel(x, 31, Color.FromHtml(x < 25 ? "ffda79" : "bf792d"));
             if (Math.Abs(x - 24) < 5 && image.GetPixel(x, 14) is { A: > 0 } neck && neck.R < .78f) image.SetPixel(x, 14, Color.FromHtml(x < 24 ? "ffda79" : "bf792d"));
         }
+    }
+    // From behind, the folds of the missing cape are still in the drawing. Lay clean cloth or plate over them:
+    // lit at the left shoulder, shaded at the right, with one line down the spine.
+    static void Back(Image image, int d, Color[] ramp, bool plate)
+    {
+        int spine = d switch { 5 => 26, 7 => 22, _ => 24 }, end = plate ? 33 : 31;
+        for (int y = 16; y < end; y++)
+        {
+            int left = 24, right = 24;
+            while (left > 15 && Body(left - 1, y)) left--;
+            while (right < 33 && Body(right + 1, y)) right++;
+            if (right - left < 6) continue;
+            for (int x = left; x <= right; x++)
+            {
+                float part = (x - left) / (float)(right - left);
+                int tone = part < .3f ? 3 : part < .72f ? 2 : 1;
+                if (y < 18 && tone < 3) tone++;
+                if (plate)
+                {
+                    // Two seams where the plates lap, each with light under it.
+                    if (x == spine) tone = 1;
+                    else if (x == spine - 1) tone = 4;
+                    if (y is 23 or 28) tone = x < spine ? 1 : 0;
+                    else if (y is 24 or 29 && part < .75f) tone++;
+                }
+                else if (x == spine && y > 18 || y > 25 && (x == spine - 4 || x == spine + 3)) tone--;
+                // The cloth turns away at both sides.
+                if (x == left && y > 20 || x == right) tone = 0;
+                image.SetPixel(x, y, ramp[Math.Clamp(tone, 0, 4)]);
+            }
+        }
+        // Skin and hair end the back.
+        bool Body(int x, int y) => image.GetPixel(x, y) is { A: > 0 } c && !(c.R > .6f && c.R > c.B * 1.4f);
+    }
+    // The gold hem follows the lowest row of the shirt.
+    static void Hem(Image image, bool front)
+    {
+        // From the front the shirt ends above the belt.
+        if (front) for (int y = 27; y < 33; y++) for (int x = 15; x < 34; x++) if (Teal(x, y)) image.SetPixel(x, y, Color.FromHtml(x < 20 || x > 28 ? "1a1523" : "2a2232"));
+        for (int x = 15; x < 34; x++)
+        {
+            int low = 0;
+            for (int y = 24; y < 33; y++) if (Teal(x, y) && Teal(x, y - 1)) low = y;
+            if (low == 0) continue;
+            // Only where the edge is free. Over the belt or an arm it stops.
+            bool level = Teal(x - 1, low - 1) || Teal(x + 1, low - 1);
+            if (level) image.SetPixel(x, low, Color.FromHtml(x < 21 ? "ffda79" : x < 27 ? "e0a24a" : "a8662f"));
+        }
+        bool Teal(int x, int y) => image.GetPixel(x, y) is { A: > 0 } c && (Array.Exists(Weave, c.IsEqualApprox));
     }
     // Fitted plate over the jacket, with round shoulders and a gold gorget.
     static readonly Color[] Plate = Array.ConvertAll("1f2536 3f5068 6d8799 a5bfc8 e8f4ef".Split(' '), hex => Color.FromHtml(hex));
@@ -275,6 +337,7 @@ sealed class Outfit
                 image.SetPixel(x, y, Plate[tone]);
             }
         DropScraps(image);
+        if (d is 5 or 6 or 7) Back(image, d, Plate, true);
         for (int x = 10; x < 39; x++) for (int y = 15; y < 17; y++)
                 if (image.GetPixel(x, y).A > 0 && Math.Abs(x - 24) < 6) image.SetPixel(x, y, Color.FromHtml(y == 15 ? "f0c974" : "9a6a36"));
         if (d is 0 or 4) Shoulder(24);
@@ -317,6 +380,8 @@ sealed class Outfit
         if (hold.Lean > 0) shift.Y += hold.Lean * .4f;
         // A heavy head drags the shoulders one pixel further down as it lands. The weapon keeps its own path.
         sunk = worn.Weapon is "axe" or "hammer" or "maul" && (act.Do == Act.Kind.Swing ? act.T is > .5f and < .63f : act.Do == Act.Kind.Release && act.T is > .12f and < .26f) ? 1 : 0;
+        // Seen from behind the hips drop as the weight comes over the leading foot.
+        if (hold.Lean > 1.3f && d is 5 or 6 or 7 && !running) sunk = 1;
         shift.Y += sunk;
         var source = running ? jog : idle;
         using var body = Image.CreateEmpty(48, 54, false, Image.Format.Rgba8);
@@ -338,8 +403,15 @@ sealed class Outfit
         }
         // The cape follows a moment later than the chest that pulls it, then swings past its rest.
         float past = act.T < .02f ? hold.Lean : WeaponRig.Sample(worn.Weapon, d, act with { T = Math.Max(0, act.T - .11f) }, running, 0, Vector2.Zero).Lean;
-        if (view == d) Stance.Trail(body, view, Mathf.Clamp((past - hold.Lean) * (view is 2 or 6 ? act.Do == Act.Kind.Charge ? 0 : .5f : .65f * Math.Sign(Mathf.Cos(heading))), -3, 3));
-        if (!running && view == d) Stance.Step(body, view, Mathf.Clamp(hold.Lean / 4, 0, 1));
+        if (view == d && d == 6 && act.Do == Act.Kind.Swing)
+        {
+            // Over the back the cloth lags behind the side that the blow comes from, then swings a little past its rest.
+            float Side(float ago) => WeaponRig.Sample(worn.Weapon, d, act with { T = Math.Max(0, act.T - ago) }, running, 0, Vector2.Zero).Axis.X;
+            float then = Side(.12f);
+            Stance.Trail(body, view, Mathf.Clamp((then - Side(0)) * 2.4f + (then - Side(.26f)) * .7f, -3, 3));
+        }
+        else if (view == d) Stance.Trail(body, view, Mathf.Clamp((past - hold.Lean) * (view is 2 or 6 ? act.Do == Act.Kind.Charge ? 0 : .5f : .65f * Math.Sign(Mathf.Cos(heading))), -3, 3));
+        if (!running && view == d) Stance.Step(body, view, Mathf.Clamp(hold.Lean / (d is 0 or 4 ? 4 : 2.8f), 0, 1));
         Dress(body, view);
         DrawPose(action, Vector2I.Zero, body, d, running, pose, act, 0);
         sunk = 0;
@@ -661,11 +733,28 @@ sealed class Outfit
                 way.Add((hold, far));
             }
             if (far < 9) return;
-            float fade = Mathf.Clamp((until - act.T) * 5, 0, 1);
+            // After the blow the far end runs in toward the head, so the arc grows shorter and thinner until nothing is left.
+            float kept = Mathf.Clamp(((swing ? .73f : .38f) - act.T) / (swing ? .19f : .16f), 0, 1);
+            float fade = .55f + .45f * kept;
+            if (d == 6)
+            {
+                // Away from the viewer the head hides its own way. A slim bow over its right shoulder shows the turn.
+                var middle = way[0].Hold.Along(tip - 5);
+                for (float s = 0; s < kept; s += .02f)
+                {
+                    float turn = Mathf.DegToRad(-12 - 92 * s), thick = 4.4f * Mathf.Pow(Mathf.Sin(Mathf.Pi * Mathf.Clamp(s / kept, 0, 1)), .7f) * kept;
+                    for (float k = 0; k <= thick; k += .6f)
+                        put(Mathf.RoundToInt(middle.X + Mathf.Cos(turn) * (14 - k)), Mathf.RoundToInt(middle.Y + Mathf.Sin(turn) * (10 - k)), true, k < 1 ? edge : wake, (k < 1 ? .85f : .55f) * (1 - s * .6f) * fade);
+                }
+                return;
+            }
+            far *= kept;
+            if (far < 12) return;
             foreach (var (hold, come) in way)
             {
+                if (come > far) break;
                 // It bows out to one side and closes in a point, so the blow reads as an arc from the front too.
-                float age = come / far, half = wide * Mathf.Sqrt(1 - age), bow = 7 * Mathf.Sin(age * Mathf.Pi * .8f) * Math.Abs(side.X);
+                float age = come / far, half = wide * Mathf.Sqrt(1 - age) * (.45f + .55f * kept), bow = 7 * Mathf.Sin(age * Mathf.Pi * .8f) * Math.Abs(side.X);
                 for (float r = 0; r <= 6 * (1 - age); r += .7f) for (int k = -wide; k <= wide; k++)
                     {
                         if (Math.Abs(k) > half) continue;

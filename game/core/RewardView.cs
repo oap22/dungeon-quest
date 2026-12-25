@@ -46,8 +46,11 @@ public partial class Room
                 }
                 // The first find is raised in both hands. As the light goes out it gathers under it.
                 if(lines==0 && gift.Raised){
-                    int hold=y-44-lift;
-                    frame.Glow(x,hold,24,20,Canvas.Ink("fff0b8"),.4f);
+                    // It starts between the hands at the chest and swings past the side of the face, so the head always shows.
+                    float way=Math.Clamp(gift.Age/.38f,0,1);
+                    way=way*way*(3-2*way);
+                    int hold=y-(int)MathF.Round(22+31*way),beside=x+(int)MathF.Round(17*MathF.Sin(MathF.PI*way));
+                    frame.Glow(beside,hold,24,20,Canvas.Ink("fff0b8"),.4f);
                     float last=Math.Clamp((t-.7f)/.12f,0,1)*Math.Clamp((1-t)/.14f,0,1);
                     int wide=(int)(26*last);
                     for(int u=-wide;u<=wide;u++){
@@ -55,7 +58,7 @@ public partial class Room
                         frame.Tint(x+u,hold+13,Canvas.Ink(near>.6f?ink[0]:ink[1]),near*last);
                         if(near>.45f)foreach(int v in new[]{12,14})frame.Tint(x+u,hold+v,Canvas.Ink(ink[1]),near*.7f*last);
                     }
-                    ItemIcons.Draw(frame,gift.Kind,x,hold);
+                    ItemIcons.Draw(frame,gift.Kind,beside,hold);
                 }
                 lines+=33;
             }

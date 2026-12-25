@@ -57,6 +57,8 @@ static class HeldShield
             if (y == -11) w--;
             if (side > w) return null;
             bool narrow = half <= 5;
+            // Seen from the side, only the near rim and the top catch the light.
+            if (narrow && !back && (side > w - 1 || y < -9 || y > 9)) return x < 0 && side > w - 1 ? "ffda84" : y < -9 ? "c98440" : "8a5232";
             if (side > w - (narrow ? 1 : 2) || y < -9 || y > 9) return y < -10 || x < 0 && side == w ? "fff0b4" : x < 0 || y < -9 ? "ffda84" : side == w ? "8a5232" : "b57135";
             if (back) return Wood(x, y, 7);
             if (!narrow && side == w - 2 && y is -9 or 2) return "f4fbff";
@@ -64,9 +66,12 @@ static class HeldShield
             if (boss < 2.7f) return x + y < -4 ? "fffbe0" : x + y < -1 ? "ffda84" : "c98440";
             if (boss < 3.7f && !narrow) return "3a3350";
             if (narrow ? x == 0 : x is 0 or -1) return x < 0 || narrow ? "ffe29a" : "cf8f48";
+            // A dark gap parts the cross from the rim.
+            if (narrow && side == w - 1 && (y is -3 or -4)) return "3a3350";
             if (y is -3 or -4) return y == -4 ? "ffe29a" : "cf8f48";
             // The light falls off from the upper left quarter to the lower right.
             int tone = (x < -half / 2 ? 0 : x < 0 ? 1 : x < half / 2 ? 2 : 3) + (y > 5 ? 1 : 0) - (y < -6 && x < 0 ? 1 : 0);
+            if (narrow) tone = x < 0 ? 1 + (y > 5 ? 1 : 0) : 3 + (y > 5 ? 1 : 0);
             return Steel[Math.Clamp(tone, 0, 4)];
         }
         string Wood(int x, int y, int strap)
