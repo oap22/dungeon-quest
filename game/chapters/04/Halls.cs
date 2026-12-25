@@ -5,6 +5,7 @@ public partial class Room
 {
     Canvas relief;
     string reliefKey;
+    int reliefFrom,reliefRows;
     void DrawRelief()
     {
         bool unlit=AllDark;
@@ -12,8 +13,25 @@ public partial class Room
         if(key!=reliefKey){
             relief=Stonework.Hall(visit,unlit);
             reliefKey=key;
+            // Rows without any opening are copied in one piece, which is much faster than blending them.
+            int run=0,length=0;
+            reliefFrom=reliefRows=0;
+            for(int y=View.Top;y<View.Bottom;y++){
+                bool solid=true;
+                for(int x=View.Left;x<View.Right && solid;x++)solid=relief.GetPixel(x,y).A>=1;
+                if(!solid){length=0;continue;}
+                if(length++==0)run=y;
+                if(length>reliefRows){reliefRows=length;reliefFrom=run;}
+            }
         }
-        frame.Blend(relief);
+        void Rows(int y,int n,bool solid)
+        {
+            var part=new Rect2I(View.Left,y,View.Width,n);
+            if(n>0){if(solid)frame.BlitRect(relief,part,part.Position);else frame.BlendRect(relief,part,part.Position);}
+        }
+        Rows(View.Top,reliefFrom-View.Top,false);
+        Rows(reliefFrom,reliefRows,true);
+        Rows(reliefFrom+reliefRows,View.Bottom-reliefFrom-reliefRows,false);
         int lit=Sconce();
         bool cold=visit.Current.Chapter==5 && visit.Chamber.Y<=-4 && !visit.Progress.Blessed;
         foreach(var (x,y) in Stonework.Sconces){
@@ -65,12 +83,13 @@ internal partial class Stonework
         int pane=dawn?0xffcf7e:crypt?0x8a78c8:keep?Lamplight:0x7cb4d0;
         if(abyss)Abyss();else Masonry(face);
         ground=floor;
-        if(!keep || !Paved(h.Name))Slabs(L,T,Rt-L,B-T,floor,keep && !crypt?24:20,keep);
+        if(!Ground(h.Name) && (!keep || !Paved(h.Name)))Slabs(L,T,Rt-L,B-T,floor,keep && !crypt?24:20,keep);
         bool ledgers=!keep && !arms;
         if(keep && !crypt)Carpet(192,T,288,B,dawn?0x9c3a4a:0x7a2c44);
         else if(h.Name is "Cathedral Gates" or "Hall of Records" or "Grand Cathedral" or "Knight's Chapel" or "Hall of Heroes")
             Carpet(196,T,284,visit.Current.South==""?262:B,dawn?0x56709c:0x3f4c74);
         Inlay(d,abyss?"abyss":crypt?"crypt":keep?"keep":arms?"arms":"",abyss || crypt);
+        Used(h);
         Figure(h,visit,pane,abyss,arms);
         if(!abyss)Backwall(h,visit,face,pane,keep,crypt,arms);
         else{
@@ -208,9 +227,11 @@ internal partial class Stonework
                 int x=82+58*i;
                 bool lit=h.Name=="Mastery" || i==Array.IndexOf(visit.Temple.Rooms,h)-2;
                 Rect(x-12,68,24,90,Ink);Rect(x-11,69,22,88,Tone(Stone,-26));Rect(x-11,69,22,1,Tone(Stone,20));Rect(x-11,69,1,88,Tone(Stone,6));
-                Ellipse(x,80,6,6,Brass,2);Rect(x-1,88,3,56,Tone(Brass,-6));Rect(x-1,88,1,56,Tone(Brass,38));
-                Rect(x-7,96,15,3,Brass);Rect(x-7,96,15,1,Tone(Brass,44));Rect(x-4,146,9,2,Brass);Rect(x-6,150,13,1,Brass);
-                Disc(x,80,3,3,lit?Gold:Joint);
+                // Dull bronze, let into the stone. Only the light makes it shine.
+                int brass=lit?Brass:Tone(0x6b5c5a,dawn?26:0),high=lit?Tone(Brass,40):Tone(brass,15);
+                Ellipse(x,80,6,6,brass,2);Rect(x-1,88,3,56,Tone(brass,-6));Rect(x-1,88,1,56,high);Rect(x+2,89,1,55,Tone(Stone,-44));
+                Rect(x-7,96,15,3,brass);Rect(x-7,96,15,1,high);Rect(x-7,99,15,1,Tone(Stone,-44));Rect(x-4,146,9,2,brass);Rect(x-6,150,13,1,brass);
+                Disc(x,80,3,3,lit?Gold:Tone(Stone,-38));
                 if(lit){Rect(x-1,78,2,2,0xfff6cc);Glow(x,82,34,26,0xffcf70,.9);}
             }
             // The sparring line below
@@ -275,29 +296,14 @@ internal partial class Stonework
             }
         }
     }
-    // A polished floor returns only a broken stripe of each light.
-    void Reflect(int x,int color)
-    {
-        for(int j=0;j<20;j++){
-            if(j%4==3)continue;
-            int w=8-j/5;
-            foreach(int u in new[]{x-1-w,x+2})Tint(u,T+7+j,w,1,color,j<7?.26:j<14?.17:.09);
-        }
-    }
+    /// <summary>A small window without sun behind it leaves one short, faint patch.</summary>
+    void Reflect(int x,int color)=>Shaft(x-8,T+5,17,26,color,.16,Rt);
 
-    void Throne(int x,int y)
-    {
-        Rect(x-22,y-5,44,8,Ink);Rect(x-21,y-4,42,3,Tone(Stone,40));Rect(x-21,y-1,42,4,Tone(Stone,-20));
-        Rect(x-13,y-44,26,40,Ink);Rect(x-12,y-43,24,38,Brass);Rect(x-12,y-43,2,38,Gold);Rect(x+9,y-43,3,38,Tone(Brass,-34));
-        Rect(x-8,y-39,16,26,Wine);Rect(x-8,y-39,4,26,Tone(Wine,22));Rect(x+5,y-39,3,26,Tone(Wine,-26));
-        Rect(x-10,y-14,20,5,Tone(Wine,34));Rect(x-10,y-9,20,5,Tone(Wine,-20));
-        foreach(int s in new[]{-15,11}){Rect(x+s-1,y-19,6,15,Ink);Rect(x+s,y-18,4,13,Tone(Brass,s<0?20:-20));Rect(x+s,y-18,4,2,Gold);}
-        foreach(int s in new[]{-9,0,9}){Diamond(x+s,y-46-(s==0?3:0),s==0?0xd85a62:Gold);}
-    }
     // Small flat traces of what each room was for
     void Litter(Visit.Hall h)
     {
         int[] at={24,46,58,214,83,247,150,226,330,238,398,226,446,206,462,60,30,150,452,120,318,40,136,48};
+        if(h.Name=="Memorial Hall")return;
         for(int i=0;i<at.Length;i+=2){
             int x=at[i]+R(12)-6,y=at[i+1]+R(8)-4;
             switch(h.Name){
@@ -313,7 +319,8 @@ internal partial class Stonework
                     if(y is <60 or >216)for(int j=0;j<4;j++){int u=x+R(22),v=y+R(10);Rect(u,v+1,3,1,Ink);Rect(u,v,2+R(2),1,R(3)==0?0xd87a84:Tone(Leaf,20));}
                     break;
                 case "Prison":
-                    for(int j=0;j<9;j++){int u=x+R(22),v=y+R(9);Line(u,v,u+4+R(4),v+R(4)-2,R(2)==0?0x9d8354:0x74603f);}
+                    // Straw, but none of it over the two pits
+                    for(int j=0;j<9;j++){int u=x+R(22),v=y+R(9);if(v>186 && v<240 && (u is >34 and <100 or >374 and <440))continue;Line(u,v,u+4+R(4),v+R(4)-2,R(2)==0?0x7f6c4c:0x625341);}
                     break;
                 case "Laboratory": case "Observatory": case "Memory Vault":
                     if(i%4==0)for(int j=0;j<4;j++)Rect(x+j*4,y+(j%2)*2,3,1,0x8fa0b4);
@@ -336,23 +343,30 @@ internal partial class Stonework
         for(int side=0;side<2;side++){
             int a=side==0?-10:290,mid=a+100;
             int[] three={a+30,mid,a+170},four={a+22,a+74,a+126,a+178};
-            void Windows(){foreach(int x in three){Lancet(x,1,40,15,pane);Reflect(x,pane);}}
+            void Windows(){foreach(int x in three)Lancet(x,1,40,15,pane);}
             switch(h.Name){
                 case "Precision":
-                    foreach(int x in four){int[] ring={Ink,0xcdb890,0xa8423f,0xdccba4,0xa8423f,Gold};
-                        Disc(x+3,-13,18,18,Tone(face,-40));for(int i=0;i<6;i++)Disc(x,-17,18-i*3,18-i*3,ring[i]);}
+                    // Large ones for the first week, small ones for the last.
+                    for(int k=0;k<4;k++){int n=side*4+k;if(n==6)Gap(four[k],16);else Butt(four[k],new[]{2,1,0,2,0,1,1,2}[n],new[]{3,1,4,0,2,0,0,5}[n]);}
                     shafts=false;break;
                 case "Defense":
-                    foreach(int x in four)Shield(x,-17,18,x%4==0?Wine:0x41578a);
+                    for(int k=0;k<4;k++){
+                        int n=side*4+k,hue=n%3==0?Wine:0x41578a;
+                        if(n is 1 or 6)DentedShield(four[k],hue);else if(n is 3 or 7)SplitShield(four[k],hue);else if(n==5)Gap(four[k],17);else Shield(four[k],-17,n==2?14:18,hue);
+                    }
                     shafts=false;break;
                 case "Mobility":
-                    for(int x=a+8;x<a+190;x+=26){
+                    for(int x=a+8,k=0;x<a+190;x+=26,k++){
+                        // Two pegs without a pair, and one pole that never came back
+                        if(k==(side==0?4:1)){foreach(int i in new[]{4,18}){Rect(x+i,-20,4,5,Ink);Rect(x+i,-20,3,3,Brass);Rect(x+i,-20,3,1,Gold);}continue;}
                         Line(x,2,x+22,-34,Ink,6);Line(x,1,x+22,-35,Tone(Wood,20),4);Line(x-1,0,x+21,-36,Tone(Wood,54));
+                        if(k==(side==0?1:5))continue;
                         Line(x+22,2,x,-34,Ink,5);Line(x+22,1,x,-35,Tone(Silver,24),2);
                     }
                     shafts=false;break;
                 case "Endurance":
-                    foreach(int x in four){Rect(x-15,-30,30,34,Ink);for(int j=0;j<3;j++){int w=26-j*5;Rect(x-w/2,-7-j*10,w,9,Tone(Stone,8+j*6));Rect(x-w/2,-7-j*10,w,1,Tone(Stone,50));Rect(x-w/2,-j*10,w,2,Tone(Stone,-30));}}
+                    // Lower to higher, from the wall to the middle
+                    for(int k=0;k<4;k++)StepBlock(four[k],side==0?k+1:4-k);
                     shafts=false;break;
                 case "Adaptation": case "Mastery":
                     Wheel(mid,-17,20,h.Name=="Mastery"?7:6,h.Name=="Mastery"?Wine:0x5f86a4);
@@ -392,12 +406,14 @@ internal partial class Stonework
                     break;
                 case "Hall of Heroes": case "Empty Throne": case "Grand Cathedral":
                     foreach(int x in four){
-                        if(h.Name=="Empty Throne" && x==(side==0?four[3]:four[0])){Throne(x,7);continue;}
-                        if(x==four[1] || x==four[2]){Lancet(x,1,40,14,pane);Reflect(x,pane);}
+                        // The throne and the curtains stand in front of this wall. One window shows between each pair.
+                        if(h.Name=="Empty Throne" && x!=(side==0?four[1]:four[2]))continue;
+                        if(h.Name=="Empty Throne"){Lancet(side==0?63:417,1,40,9,pane);continue;}
+                        if(x==four[1] || x==four[2])Lancet(x,1,40,14,pane);
                         else if(h.Name=="Hall of Heroes")Effigy(x,side*2+(x==four[0]?0:1));
                         else Banner(x,-36,43,keep?Wine:0x41578a,13);
                     }
-                    three=new[]{four[1],four[2]};
+                    three=h.Name=="Empty Throne"?new[]{side==0?63:417}:new[]{four[1],four[2]};
                     break;
                 case "Gilded Vestibule": case "Gallery of Eyes":
                     if(side==1)Pictures(h.Name=="Gallery of Eyes");
@@ -406,21 +422,21 @@ internal partial class Stonework
                     Panels(a);
                     shafts=false;break;
                 case "Laboratory":
-                    Glassware(a+30,side);Glassware(a+170,side+2);Wheel(mid,-17,18,7,pane);Reflect(mid,pane);if(!dawn)Glow(mid,-17,30,28,pane,.4);
+                    Glassware(a+30,side);Glassware(a+170,side+2);Wheel(mid,-17,18,7,pane);if(!dawn)Glow(mid,-17,30,28,pane,.4);
                     three=new[]{mid};
                     break;
                 case "Memory Vault":
                     Windows();Drawers(a+65,side==0?3:9);Drawers(a+135,side==0?9:1);
                     break;
                 case "Observatory":
-                    foreach(int x in three){Wheel(x,-17,18,h.Name=="Observatory"?12:7,pane);Reflect(x,pane);if(!dawn)Glow(x,-17,30,28,pane,.4);}
+                    foreach(int x in three){Wheel(x,-17,18,h.Name=="Observatory"?12:7,pane);if(!dawn)Glow(x,-17,30,28,pane,.4);}
                     break;
                 case "Trial of Wisdom": case "Trial of Resolve": case "Cathedral Gates":
                     three=new[]{a+22,mid,a+178};Lancet(a+22,1,40,14,pane);Lancet(a+178,1,40,14,pane);
-                    Wheel(mid,-17,20,h.Name=="Trial of Resolve"?4:8,h.Name=="Trial of Resolve"?0xc86a34:pane);Reflect(mid,pane);
+                    Wheel(mid,-17,20,h.Name=="Trial of Resolve"?4:8,h.Name=="Trial of Resolve"?0xc86a34:pane);
                     break;
                 case "Memorial Hall":
-                    foreach(int x in four)Banner(x,-36,43,0x4d6088,13);
+                    foreach(int x in four)if(side==1 && x==four[1])BareRail(x,13);else Banner(x,-36,43,0x4d6088,13);
                     shafts=false;
                     break;
                 default: Windows();break;
@@ -431,7 +447,7 @@ internal partial class Stonework
                 foreach(int x in new[]{a+65,a+135})
                     Column(x,T,50,5,Tone(face,20),false);
             if(!keep && !arms && h.Name.StartsWith("Tr"))Ivy(side==0?2:478,-28,4);
-            if(shafts)foreach(int x in three)Shaft(x-2,34,30,58,dawn?0xffd58a:pane,dawn?.3:.2);
+            if(shafts)foreach(int x in three)Shaft(x-14,T+5,30,58,dawn?0xffd58a:pane,dawn?.3:.2,Rt);
         }
         if(visit.Current.North!="")return;
         // A closed north wall still has a centre.

@@ -310,8 +310,8 @@ internal partial class Stonework
     {
         Rect(x-28,y-3,56,44,Tone(ground,-40));Rect(x-27,y-2,54,42,Tone(ground,3));Rect(x-27,y-2,54,1,Tone(ground,18));Rect(x-27,y-2,1,42,Tone(ground,14));
         for(int i=-27+18;i<27;i+=18){Rect(x+i,y-2,1,3,Tone(ground,-28));Rect(x+i,y+37,1,3,Tone(ground,-28));}
-        Rect(x-24,y+1,48,36,0x0e111c);
-        for(int i=0;i<48;i+=12){Rect(x-24+i,y+2,11,6,0x2c3444);Rect(x-24+i,y+2,11,1,0x455064);Rect(x-24+i+(i%24==0?5:0),y+9,10,5,0x1c2230);}
+        Rect(x-24,y+1,48,36,0x07080f);
+        for(int i=0;i<48;i+=12){Rect(x-24+i,y+2,11,6,0x262d3c);Rect(x-24+i,y+2,11,1,0x3f495c);Rect(x-24+i+(i%24==0?5:0),y+9,10,5,0x151a26);Rect(x-24+i,y+15,11,4,0x0d1019);}
         Rect(x-24,y+36,48,1,Tone(ground,26));
         foreach(int v in new[]{y+11,y+25}){Rect(x-24,v,48,4,0x171926);Rect(x-24,v,48,3,Slate);Rect(x-24,v,48,1,0x8b8f98);}
         for(int i=-20;i<22;i+=8){Rect(x+i,y+1,4,36,0x171926);Rect(x+i,y+1,3,36,Slate);Rect(x+i,y+1,1,36,0xa0a4ac);Rect(x+i+2,y+1,1,36,0x3c3c4e);}

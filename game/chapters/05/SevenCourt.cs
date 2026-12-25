@@ -52,7 +52,7 @@ internal partial class Stonework
             int x=410+(int)(101*System.Math.Sin(a)),y=262+(int)(58*System.Math.Cos(a));
             Disc(x,y+1,10,6,Ink);Disc(x,y,9,5,Brass);Disc(x-1,y-1,8,4,Tone(Brass,40));Disc(x,y,6,3,Tone(Relics[i],-56));Rect(x-2,y-1,3,1,Relics[i]);
         }
-        foreach(int x in new[]{36,126,216,588,678})Shaft(x+8,222,40,72,dawn?0xffc878:0xa78ce0,dawn?.22:.16);
+        foreach(int x in new[]{36,126,216,588,678})Shaft(x-14,218,40,72,dawn?0xffc878:0xa78ce0,dawn?.22:.16);
     }
     void Candles(int x,int y)
     {

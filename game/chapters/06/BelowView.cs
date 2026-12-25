@@ -45,8 +45,10 @@ public partial class Room
             Color under;float show;
             if(y<368){
                 int u=x+190,v=Math.Clamp(352-y,0,359);
-                // The bridge breaks off in single stones. Behind them lies the same meadow as beside it.
-                if(u is >338 and <374 && v is >158 and <326 && 373-u<4+Noise(v/9*37,u/11*53,19)*30+Grid(u,v)*7)u=746-u;
+                // The bridge breaks off stone by stone. Behind them lies the same meadow as beside it.
+                if(u is >300 and <390 && v is >150 and <330 && !Standing(u,v)){
+                    if(!Loose(ref u,ref v) && u<374)u=746-u;
+                }
                 under=lane.GetPixel(Math.Clamp(u,0,719),v);
                 show=Math.Clamp((368-y)/50f,0,1);
                 // The picture is only so large. Its rim sinks into the dark in broken steps.
@@ -70,6 +72,28 @@ public partial class Room
         }
         return glass;
     }
+    /// <summary>Whether this part of the reflected bridge still has its stone.</summary>
+    static bool Standing(int u,int v)
+    {
+        int course=v/9,j=v%9;
+        // Every course ends at a joint of its own. No two neighbours are equally long.
+        int end=315+(course%2==0?0:5)+(int)(Noise(course*37+5,11,3)*4.99f)*11;
+        if(u<end-11)return true;
+        if(u<end)return j<8 && Grid(u,v)>.38f*(u-end+11)/11f+.1f;
+        return false;
+    }
+    /// <summary>A few stones lie in the meadow. Each is the same whole stone, cut from the bridge.</summary>
+    static bool Loose(ref int u,ref int v)
+    {
+        foreach(var (a,b,w) in looseStones){
+            int i=u-a,j=v-b;
+            if(i<0 || i>=w || j<0 || j>=9 || (i==0 || i==w-1) && j is 0 or 8)continue;
+            u=315+(i<w-3?i:16-w+i);v=220+j;
+            return true;
+        }
+        return false;
+    }
+    static readonly (int,int,int)[] looseStones={(354,268,15),(372,281,11),(357,240,12),(361,222,16),(352,186,13),(372,197,10)};
     /// <summary>One window is lit in the village below. When it sleeps, the others follow.</summary>
     void Windows(Below deep)
     {

@@ -156,20 +156,27 @@ public partial class Room
             P(-2,28,5,7,"fffbe0");P(-1,32,1,1,"120b1c");P(1,32,1,1,"120b1c");P(-1,30,1,2,"e0a83a");
             return;
         }
-        // Six drawn turns make one circle. The hem follows two frames later.
-        int pose=(int)MathF.Floor(angle/MathF.Tau*6);
+        // Six drawn turns make one circle. Seen from the side, a gown is narrow and one arm is out of sight.
+        const string ink="140f1e",skin="e8dcd0",shade="c9b4ac";
+        int pose=(int)MathF.Floor(angle/MathF.Tau*6+.5f);
         pose=(pose%6+6)%6;
-        int late=(int)MathF.Floor((angle-.3f)/MathF.Tau*12);
+        float open=MathF.Abs(MathF.Cos(angle)),behind=angle-.45f;
+        bool side=open<.45f;
+        int way=MathF.Cos(angle)>=0?1:-1,turn=MathF.Sin(angle)>=0?1:-1;
+        int hem=6+(int)MathF.Round(4*MathF.Abs(MathF.Cos(behind))),waist=(int)MathF.Round(2*MathF.Sin(angle)),swing=(int)MathF.Round(3*MathF.Sin(behind));
+        int late=(int)MathF.Floor(behind/MathF.Tau*12);
         late=(late%3+3)%3;
-        bool side=pose is 1 or 4;
-        int face=new[]{0,2,1,0,-2,-1}[pose],way=pose<3?1:-1;
+        // The far arm lies behind the cloth.
+        if(!side){P(waist-way*7-(way>0?0:1),17,3,7,ink);P(waist-way*6-(way>0?1:0),17,2,6,shade);P(waist-way*7,15,2,3,skin);}
         for(int k=0;k<18;k++){
-            // A wide bell of cloth that comes in to a narrow waist
-            int half=k<3?10:k<14?10-(k-2)*6/12:3,s=k<4?sway:k<9?sway/2:0;
-            P(-half-1+s,k,half*2+3,1,"140f1e");
-            if(k==0){for(int f=0;f<4;f++)P(-half+1+f*5+s+late%2,0,3,1,gown[2]);continue;}
-            for(int f=0;f<5;f++){
-                int from=-half+Math.Clamp((f*3-late)*(2*half+1)/12,0,2*half+1),to=-half+Math.Clamp(((f+1)*3-late)*(2*half+1)/12,0,2*half+1),wide=to-from;
+            float t=k<3?0:k<14?(k-2)/12f:1;
+            // A bell of cloth: the hem trails, and the waist leads.
+            int half=(int)MathF.Round(hem+(3-hem)*MathF.Pow(t,.8f)),s=(int)MathF.Round(-swing*(1-t)*(1-t)+waist*t);
+            P(-half-1+s,k,half*2+3,1,ink);
+            if(k==0){for(int f=-half+1+late;f<half-1;f+=5)P(f+s,0,3,1,gown[2]);continue;}
+            int folds=hem>8?5:hem>6?4:3;
+            for(int f=0;f<=folds;f++){
+                int from=-half+Math.Clamp((f*3-late)*(2*half+1)/(folds*3-1),0,2*half+1),to=-half+Math.Clamp(((f+1)*3-late)*(2*half+1)/(folds*3-1),0,2*half+1),wide=to-from;
                 if(wide<1)continue;
                 int light=from<-half/3?0:from<half/2?1:2;
                 P(from+s,k,wide,1,gown[Math.Min(3,light+1)]);
@@ -180,17 +187,24 @@ public partial class Room
         }
         // Waist, bodice and shoulders
         int chest=side?2:3;
-        P(-chest-1,17,chest*2+3,9,"140f1e");P(-chest,18,chest*2+1,7,gown[1]);P(-chest,18,1,7,gown[0]);P(chest-1,18,2,7,gown[2]);
-        P(-chest,17,chest*2+1,1,"e0b04a");if(!side)P(-1,19,1,5,"e0b04a");else P(way,20,1,4,gown[3]);
-        foreach(int d in new[]{-1,1}){P(d*(chest+1)-(d<0?1:0),23,2,3,"140f1e");P(d*(chest+1)-(d<0?0:0),23,1,2,gown[d<0?0:2]);}
-        // One arm rests on the partner, the other lifts the skirt.
-        for(int k=0;k<6;k++)P(way*(4+k)-(way<0?1:0),22+(k<3?-k/2:k-4),2,2,k<4?"e8dcd0":"fff6ea");
-        P(-way*(chest+3),17,2,6,"140f1e");P(-way*(chest+3),17,1,5,"c9b4ac");P(-way*(chest+4),14,2,3,"e8dcd0");
+        P(waist-chest-1,17,chest*2+3,9,ink);P(waist-chest,18,chest*2+1,7,gown[1]);P(waist-chest,18,1,7,gown[0]);P(waist+chest-1,18,2,7,gown[2]);
+        P(waist-chest,17,chest*2+1,1,"e0b04a");
+        if(side)P(waist+turn,20,1,4,gown[3]);else P(waist-1,19,1,5,"e0b04a");
+        if(!side)foreach(int d in new[]{-1,1}){P(waist+d*(chest+1)-(d<0?1:0),23,2,3,ink);P(waist+d*(chest+1),23,1,2,gown[d<0?0:2]);}
+        // The near arm: on the partner, lifted over both of them, or hidden by the body.
+        void Arm(int a,int up,string hue){P(waist+way*a-(way<0?1:0),up,2,2,hue);}
+        if(pose is 0 or 3)for(int k=0;k<6;k++)Arm(4+k,22+(k<3?-k/2:k-4),k<4?skin:"fff6ea");
+        else if(pose is 1 or 4){for(int k=0;k<5;k++)Arm(3+k,23+k*2,k%2==0?skin:shade);Arm(8,33,"fff6ea");Arm(8,34,"fff6ea");}
         // Hair and mask. The face finds whoever walks below.
-        P(-4,25,9,10,"140f1e");P(-3,25,7,9,crowned?"4a3440":"6b5a78");P(-3,crowned?33:32,6,1,crowned?"6a4c58":"8f7c9a");P(-way*4-(way<0?-1:1),26,3,5,"140f1e");P(-way*4-(way<0?-1:0),27,2,3,crowned?"4a3440":"6b5a78");
-        int look=Math.Clamp(Math.Clamp((int)(visit.Feet.X-x)/70,-1,1)+face/2,-2,2);
-        P(-2+look,26,5,7,"f6f0e0");P(2+look,26,1,6,"cfc2ba");P(-2+look,26,5,1,"b0a29c");P(-1+look,30,1,1,"120b1c");P(1+look,30,1,1,"120b1c");P(-1+look,28,1,2,"e0a83a");
-        if(crowned)for(int a=-3;a<=3;a+=3){P(a,34,1,3,"ffdc89");P(a,34,1,1,"c98f42");}
+        int look=Math.Clamp((int)(visit.Feet.X-x)/70,-1,1),head=waist+(side?0:look);
+        string hair=crowned?"4a3440":"6b5a78",shine=crowned?"6a4c58":"8f7c9a";
+        P(head-3,24,7,1,ink);P(head-4,25,9,1,ink);P(head-5,26,11,7,ink);P(head-4,33,9,1,ink);P(head-3,34,7,1,ink);
+        P(head-4,26,9,7,hair);P(head-3,33,7,1,shine);
+        int m=side?head-turn:head,wide2=side?2:3;
+        if(side){P(head+turn*3,26,2,6,hair);P(head+turn*3,31,1,2,shine);P(head+turn*4,24,2,4,ink);P(head+turn*4+(turn>0?0:1),25,1,3,hair);}
+        P(m-2,25,5,1,"cfc2ba");P(m-wide2,26,wide2*2+1,6,"f6f0e0");P(m-2,32,5,1,"fffaf0");P(m+wide2,26,1,6,"cfc2ba");
+        P(m-2+look,29,1,2,"120b1c");P(m+1+look,29,1,2,"120b1c");P(m-2+look,27,1,2,"e0a83a");
+        if(crowned)for(int a=-3;a<=3;a+=3){P(head+a,34,1,3,"ffdc89");P(head+a,34,1,1,"c98f42");}
     }
     static readonly string[][] gowns={new[]{"8a4a86","5a2a58","3c1a40","27102c"},new[]{"b04a60","7a2c44","541c32","380f22"},new[]{"5574a8","2f4a78","203456","142238"},new[]{"a07850","6a4a34","4a3224","30201a"}};
     void WallJet(int x)
@@ -210,16 +224,18 @@ public partial class Room
         // The music stopped long ago, and nobody has told them.
         void Pair(int x,int foot,bool above,int kind,float speed)
         {
-            float a=danceClock*speed+kind*1.7f,gap=6+5*MathF.Abs(MathF.Cos(a));
-            int far=(int)(gap*MathF.Sign(MathF.Cos(a))),drift=(int)(7*MathF.Sin(danceClock*speed*.4f+kind));
-            Guest(x+drift-far,foot,above,gowns[kind%4],false,a);
-            Guest(x+drift+far,foot,above,gowns[(kind+1)%4],kind==2,a+MathF.PI);
+            // They walk round each other, and the pair follows a small arc.
+            float a=danceClock*speed+kind*1.7f,way=danceClock*speed*.4f+kind;
+            int far=(int)MathF.Round(11*MathF.Cos(a)),near=(int)MathF.Round(2*MathF.Sin(a)),drift=(int)MathF.Round(6*MathF.Sin(way)),dip=(int)MathF.Round(2*MathF.Cos(way*2));
+            void One(){Guest(x+drift-far,foot+dip+near,above,gowns[kind%4],false,a);}
+            void Other(){Guest(x+drift+far,foot+dip-near,above,gowns[(kind+1)%4],kind==2,a+MathF.PI);}
+            if(near>0){Other();One();}else{One();Other();}
         }
         foreach(var (x,kind) in new[]{(56,0),(124,1),(340,2),(410,3)}){
             Pair(x,-44,true,kind,.9f+kind*.07f);
             // Their shadows are down here, where nobody stands.
             float a=danceClock*(.9f+kind*.07f)+kind*1.7f;
-            for(int j=-3;j<=3;j++)for(int i=-15;i<=15;i++)if(i*i/225f+j*j/9f<1)frame.Tint(x+(int)(7*MathF.Sin(danceClock*(.9f+kind*.07f)*.4f+kind))+i,24+j,Canvas.Ink("0b0a18"),.3f+.05f*MathF.Cos(a));
+            for(int j=-3;j<=3;j++)for(int i=-15;i<=15;i++)if(i*i/225f+j*j/9f<1)frame.Tint(x+(int)MathF.Round(6*MathF.Sin(danceClock*(.9f+kind*.07f)*.4f+kind))+i,24+j,Canvas.Ink("0b0a18"),.3f+.05f*MathF.Cos(a));
         }
     }
     /// <summary>The king's own mask, with a needle through the forehead. The gold thread moves, and there is no wind.</summary>
@@ -319,7 +335,7 @@ public partial class Room
     {
         bool dawn=visit.Progress.Blessed;
         string ink="17132a",top=dawn?"cdb6be":"8d84b4",lit=dawn?"b79fa9":"726a9c",stone=dawn?"9c8590":"5b5480",shade=dawn?"7d6874":"423c62",deep=dawn?"5f4e5c":"2e2947";
-        frame.CastBlock(x-18,y,37,9,18,.4f);frame.Contact(x,y+1,21,5,.5f);
+        frame.CastBlock(x-18,y,37,9,18,.36f);frame.Contact(x,y+1,20,3,.36f);
         void Block(int half,int up,int high)
         {
             int left=x-half,v=y-up-high,w=half*2+1;

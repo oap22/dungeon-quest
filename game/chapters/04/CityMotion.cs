@@ -105,17 +105,40 @@ public partial class Room
     void Playing(int x,int y,Stirring one,bool rain)
     {
         int rx=one.W,ry=one.H;
-        // Drops run along the two arcs that are already painted.
+        // Drops slide along the two jets, and each jet ends in foam.
+        bool large=ry>30;
         foreach(int d in new[]{-1,1}){
-            for(int k=0;k<5;k++){
-                float t=(clock*24+k*5.2f+(d>0?2:0))%26;
-                int i=(int)t,u=x+d*(18+i*(rx-30)/26),v=y-22+i*i/20-i/3;
-                Box(u,v,1,4,"ffffff");Box(u,v-3,1,2,"5fa6b0");
-                if(k%2==0)Box(u+d,v+1,1,2,"c4eeea");
+            float way=large?66:46;
+            void Drop(float t,int wide,string hue)
+            {
+                var (u,v)=Stonework.Jet(rx,ry,d,t);
+                Box(x+u,y+v,wide,1,hue);
             }
-            int land=x+d*(18+25*(rx-30)/26),step=(int)(clock*5+(d>0?1:0))%4;
-            if(step<3)Ripple(land,y+9,step,"d4f2ee");
-            Box(land-1+(int)(clock*9)%3,y+4-(int)(clock*9)%2,1,2,"e9fbf6");
+            if(large){
+                // A brighter pulse runs through the solid part.
+                for(int k=0;k<2;k++)for(int i=0;i<7;i++)Drop(.38f*((clock*1.2f+k*.5f)%1)-i/way,2,i<4?"f4fffa":"dff2ea");
+                float at=0;
+                foreach(int gap in Stonework.JetGaps){
+                    int n=2+gap%3;
+                    float t=(clock*28/way+at/way+(d>0?.13f:0))%1;
+                    at+=n+gap+2;
+                    if(t<.34f)continue;
+                    for(int i=0;i<n*2;i++)Drop(t-i*.5f/way,t<.75f?2:1,i<n?"f4fffa":"8cc6cc");
+                }
+            }else for(int k=0;k<4;k++){
+                float t=(clock*24/way+k*.25f+(d>0?.11f:0))%1;
+                for(int i=0;i<8;i++)Drop(t-i*.5f/way,1,i<4?"ffffff":"9fd6da");
+            }
+            var (land,foot)=Stonework.Jet(rx,ry,d,1);
+            int beat=(int)(clock*9)+(d>0?2:0),step=(int)(clock*5+(d>0?1:0))%4;
+            if(step<3)Ripple(x+land,y+foot+2,step,"d4f2ee");
+            if(!large){Box(x+land-1+beat%3,y+foot-beat%2,1,2,"e9fbf6");Box(x+land+1-beat%2*3,y+foot-1,1,1,"c4eeea");continue;}
+            int l=x+land,f=y+foot;
+            switch(beat%3){
+                case 0: Box(l-5,f,11,2,"8fbfc0");Box(l-4,f-1,5,2,"e9fbf6");Box(l+2,f-2,3,2,"c4eeea");Box(l-2,f-4,1,2,"f4fffa");break;
+                case 1: Box(l-6,f,12,2,"8fbfc0");Box(l-3,f-2,6,3,"e9fbf6");Box(l+4,f-1,2,1,"c4eeea");Box(l+3,f-5,1,2,"f4fffa");Box(l-5,f-2,1,1,"f4fffa");break;
+                default: Box(l-4,f,10,2,"8fbfc0");Box(l-1,f-1,6,2,"e9fbf6");Box(l-5,f-1,3,1,"c4eeea");Box(l,f-3,2,2,"f4fffa");break;
+            }
         }
         var pale=Canvas.Ink("a8d9d6");
         for(int k=0;k<rx/8;k++){

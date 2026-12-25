@@ -171,10 +171,28 @@ internal partial class Stonework
             Rect(x-1,y-20,2,10,0x9fd6da);Rect(x-1,y-20,1,8,0xe9fbf6);
         }else Statue(x,y+4,true);
         Stirs(Stir.Fountain,x,y,rx,ry);
-        foreach(int d in new[]{-1,1})for(int i=0;i<26;i++){
-            int u=x+d*(18+i*(rx-30)/26),v=y-22+(i*i)/20-i/3;
-            Rect(u,v,1,3,0x9fd6da);if(i%4==0)Rect(u,v,1,2,0xe9fbf6);
+        // Only the still part of each jet is painted here. The falling drops are drawn live on top of it.
+        bool large=ry>30;
+        foreach(int d in new[]{-1,1}){
+            if(large){Disc(x+d*17,y-11,3,3,Ink);Disc(x+d*17,y-11,2,2,Brass);}
+            for(int i=0;i<=90;i++){
+                float t=i/90f;
+                var (u,v)=Jet(rx,ry,d,t);
+                if(!large){Rect(x+u,y+v,1,2,0x3f8296);continue;}
+                if(t>.38f){if(JetGaps[i*JetGaps.Length/91]>1)Rect(x+u,y+v,1,2,0x3f8296);continue;}
+                Rect(x+u,y+v,2,2,0x5fa6b0);Rect(x+u,y+v,2,1,0xc4eeea);Rect(x+u,y+v+2,1,1,0x3f8296);
+            }
         }
+    }
+    /// <summary>Uneven gaps between the drops of one jet.</summary>
+    internal static readonly int[] JetGaps={0,2,0,3,1,2,0,0,2,1,3,0,2};
+    /// <summary>A point of a fountain's jet, seen from its middle. It rises a little and then falls on the water.</summary>
+    internal static (int X,int Y) Jet(int rx,int ry,int side,float t)
+    {
+        bool large=ry>30;
+        int from=large?19:0,to=18+25*(rx-30)/26,start=large?-12:-20;
+        float rise=large?7:4,drop=(large?10:7)-start,b=(MathF.Sqrt(rise*(rise+drop))+rise)*2;
+        return (side*(from+(int)((to-from)*t)),start+(int)MathF.Round(-b*t+(b+drop)*t*t));
     }
     void Bench(int x,int y,int w)
     {

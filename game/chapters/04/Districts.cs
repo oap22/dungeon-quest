@@ -492,7 +492,7 @@ internal partial class Stonework
         Shelf(368,470,84,2,true);
         Rect(724,206,96,96,0x75616a);Wall(724,206,96,40,0x75616a,11);Shelf(740,226,64,4);Candle(734,292);Candle(812,292);
         // Window light crosses the walk.
-        foreach(int x in new[]{98,226,316,592,720})Shaft(x+8,218,34,64,dawn?0xffc878:0x86a9d0,dawn?.2:.15);
+        foreach(int x in new[]{98,226,316,592,720})Shaft(x-12,216,34,64,dawn?0xffc878:0x86a9d0,dawn?.2:.15);
     }
     void Globe(int x,int y)
     {
@@ -501,14 +501,17 @@ internal partial class Stonework
         Disc(x,y-24,13,13,Brass);Disc(x,y-24,11,11,Ink);Disc(x,y-24,10,10,0x356a80);Disc(x-3,y-27,5,5,0x5b97a4);
         Rect(x-6,y-26,6,5,0x9b9a5c);Rect(x+1,y-22,6,6,0x7c8450);Rect(x-1,y-31,5,3,0xb7b272);
     }
-    // One flat slanted patch of sun, crossed by the lead of its window.
-    void Shaft(int x,int y,int w,int h,int color,double amount)
+    /// <summary>One flat patch of sun, crossed by the lead of its window. It falls to the lower right, like every shadow.</summary>
+    /// <param name="x">Left edge at the end that is nearest to the window.</param>
+    /// <param name="right">The floor ends here.</param>
+    void Shaft(int x,int y,int w,int h,int color,double amount,int right=820)
     {
         for(int j=0;j<h;j++){
             int inset=j<w/2?(int)(w/2*Math.Pow(1-j*2.0/w,2)*.8):0;
             for(int i=inset;i<w-inset;i++){
-                if(Math.Abs(i-w/2)<1 || j%18==17)continue;
-                c.Tint(x+i+j*3/5,y+h-1-j,Hue(color),(float)(amount*(j<h/3?1:j<h*2/3?.8:.6)));
+                int u=x+i+(h-1-j)*3/5;
+                if(Math.Abs(i-w/2)<1 || j%18==17 || u>=right)continue;
+                c.Tint(u,y+h-1-j,Hue(color),(float)(amount*(j<h/3?1:j<h*2/3?.8:.6)));
             }
         }
     }
