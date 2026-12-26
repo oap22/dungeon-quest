@@ -76,6 +76,8 @@ internal sealed class Sanctuary:IBossFight
     Vector2 palm;
     float height;
     int way,post,last=-1,before=-1;
+    /// <summary>Where a sweep goes: 1 is east.</summary>
+    internal int Way=>way;
     // Each warning is a new thing to look at.
     object warning=new();
     bool swung;

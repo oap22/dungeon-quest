@@ -214,20 +214,30 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
         }
         return p;
     }
+    /// <summary>A side comes in and pushes.</summary>
+    internal bool Closing=>Part==2 && Shut>0;
+    /// <summary>Where the end of his body lies in a dive, counted from its start like Head.</summary>
+    internal float Tail=>Head-Length+80;
+    /// <summary>He lies on a part of the floor.</summary>
+    internal bool Lying=>Closing || Now==Turn.Dive && Time<=0 && Head>0;
+    /// <summary>True if he lies on this place of the floor while he dives.</summary>
+    internal bool Lies(Vector2 p)
+    {
+        var way=Vector2.Normalize(To-From);
+        float along=Vector2.Dot(p-From,way);
+        return !(along>Head || along<Tail) && !(MathF.Abs(Vector2.Dot(p-From,new(-way.Y,way.X)))>=HeartRing.Body);
+    }
     /// <summary>The floor while he lies on a part of it.</summary>
     Vector2 Free(Vector2 p)
     {
         p=Floor(p);
-        if(Part==2 && Shut>0){
+        if(Closing){
             var middle=new Vector2(240,172);
             for(int i=0;i<60 && HeartRing.Holds(Side,Shut,p);i++)p+=Vector2.Normalize(middle-p)*3;
-        }else if(Now==Turn.Dive && Time<=0 && Head>0){
+        }else if(Lying && Lies(p)){
             var way=Vector2.Normalize(To-From);
-            float along=Vector2.Dot(p-From,way);
-            if(along>Head || along<Head-Length+80)return p;
             var across=new Vector2(-way.Y,way.X);
             float off=Vector2.Dot(p-From,across);
-            if(MathF.Abs(off)>=HeartRing.Body)return p;
             float sign=off<0?-1:1;
             var out_=Floor(p+across*(sign*HeartRing.Body-off));
             if(MathF.Abs(Vector2.Dot(out_-From,across))<HeartRing.Body-1)out_=Floor(p+across*(-sign*HeartRing.Body-off));
