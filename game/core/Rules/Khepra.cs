@@ -55,7 +55,7 @@ internal sealed class Khepra(Visit visit):Bout(visit,"khepra")
             case Do.Wake:if(over)Enter(Do.Wait,.3f);break;
             case Do.Wait:
                 if(!Limbs.Any(l=>l.Alive)){Enter(Do.Bare,99);break;}
-                if(over && Quiet && Sees)Decide(hero);
+                if(Moment(over && Quiet && Sees,dt))Decide(hero);
                 break;
             case Do.Claw:
                 if(Blows.Any(b=>b.Kind=="claw" && !b.Landed))break;

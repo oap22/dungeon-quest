@@ -237,7 +237,7 @@ public partial class Room
         var model=Sculpt(key,250,190,160,side,c=>Bestiary.RatKingBody(c,pose));
         float shake=king.State==RatKing.Do.Crash && king.T<.25f?MathF.Sin(king.T*90)*2:0;
         Sorted(y0,()=>{
-            Plant(model,160,x0+shake,y0,34,hurt);
+            Plant(model,160,x0+shake,y0,34,hurt,Hop(king.Poise));
             if(king.State is RatKing.Do.Crash || king.Dizzy>0)Stars(x0+side*16,y0-118,20);
             if(king.State is RatKing.Do.Crash or RatKing.Do.Stuck && king.T<.4f)Dust((int)x0,(int)y0,king.T/.4f,0);
             if(king.State==RatKing.Do.Charge)for(int i=0;i<3;i++)Dust((int)(x0-side*(18+i*9)),(int)y0,(clock*3+i*.33f)%1,side);

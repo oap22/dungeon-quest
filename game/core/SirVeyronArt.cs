@@ -167,7 +167,7 @@ public partial class Room
         var (key,pose)=VeyronStance(man);
         float x=at0.X,y=at0.Y;
         Sorted(y,()=>{
-            Plant(Sculpt(key,240,200,130,man.Side,c=>Bestiary.Veyron(c,pose)),130,x,y,17,man.Body.Flash>.09f);
+            Plant(Sculpt(key,240,200,130,man.Side,c=>Bestiary.Veyron(c,pose)),130,x,y,17,man.Body.Flash>.09f,Hop(man.Poise));
             if(man.Rang>0){
                 int px=(int)x+man.Side*15,py=(int)y-36;float t=1-man.Rang/.25f;
                 for(int i=0;i<8;i++){float a=i*MathF.PI/4+.3f,r=5+t*14;Streak(px+MathF.Cos(a)*r,py+MathF.Sin(a)*r,px+MathF.Cos(a)*(r+5*(1-t)),py+MathF.Sin(a)*(r+5*(1-t)),1,i%2==0?"fffbe0":"f8d368");}

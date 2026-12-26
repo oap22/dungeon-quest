@@ -58,7 +58,7 @@ internal sealed class AbyssalLancer(Visit visit):Bout(visit,"undertow")
                 if(Sees && gap.Length()>84)Me.Enemy=Low(Beside(At+Route(Target)*dt*34));
                 if(!hero.BreathOut){spent=false;break;}
                 // He waits for a breath out that is long enough for a whole move.
-                if(over && !spent && Quiet && Sees && hero.BreathLeft>(Hungry?3.4f:2.4f))Decide();
+                if(Moment(over && !spent && Quiet && Sees && hero.BreathLeft>(Hungry?3.4f:2.4f),dt))Decide();
                 break;
             case Do.Aim:
                 if(!over)break;

@@ -50,11 +50,13 @@ public partial class Room
         float hit=one.Striking?1:one.Open && one.Body.Attack>one.Blow.After*.6f?.5f:0;
         return one.Still && one.Body.Attack<=0?new(0,one.Rank):Pose.At(clock+one.Body.Enemy.X*.01f,one.Ready,hit,one.Rank);
     }
+    /// <summary>How high a quick step lifts a foe, in pixels. With it, everyone can see that the foe steps away.</summary>
+    static int Hop(Poise poise)=>poise==null?0:(int)(7*poise.Hop);
     void HordeCreature(Fiend one,Horde horde)
     {
         bool drawn=false;
         PeakBody(one,horde,ref drawn);ThirdBody(one,horde,ref drawn);FourthBody(one,horde,ref drawn);FifthBody(one,horde,ref drawn);
-        if(!drawn)Beast(one.Art,one.Body,HordePose(one),one.Aim.X>=0?1:-1,one.Lift);
+        if(!drawn)Beast(one.Art,one.Body,HordePose(one),one.Aim.X>=0?1:-1,one.Lift+Hop(one.Poise));
         if(one.Body.Shown>0)ShownBody(one);
     }
 

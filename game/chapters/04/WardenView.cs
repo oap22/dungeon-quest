@@ -42,7 +42,7 @@ public partial class Room
                     var q=V.Lerp(at,two.Blows.Find(x=>x.Kind=="path")?.At??at,k*.07f);
                     if(who==0)frame.Glow((int)q.X,(int)q.Y-6,12+k,7,Canvas.Ink("c9bda4"),.34f-.03f*k);else Box((int)q.X-6,(int)q.Y-34,12,1,k<4?"ffffff":"9fb8e8");
                 }
-                DrawWarden(who==0?"Aldric":"Lyra",at,two.Sides[who],new(step,rank),sunk,hurt);
+                DrawWarden(who==0?"Aldric":"Lyra",who==0?at:at-new V(0,Hop(two.Poise)),two.Sides[who],new(step,rank),sunk,hurt);
             });
             if(state==TwinWardens.Do.Crash && !lies && !gone)Stars(at.X,at.Y-74,14);
         }

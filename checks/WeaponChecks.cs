@@ -334,7 +334,11 @@ static class WeaponChecks
     /// <summary>The needle takes a mask off, and a mask on the floor can be broken.</summary>
     static void Needle()
     {
+        // The needle is tested on a guard who does not step out of its way. His trained net can.
+        Poise.Brains.TryGetValue("King's Guard",out var net);
+        Poise.Brains["King's Guard"]=null;
         var v=Visit.Trialled("keep/2","needle");
+        if(net==null)Poise.Brains.TryRemove("King's Guard",out _);else Poise.Brains["King's Guard"]=net;
         var horde=((RoyalTrial)v.Challenge).Horde;
         var guard=(MaskedGuard)horde.Pack.Find(f=>f is MaskedGuard);var sewer=horde.Pack.Find(f=>f is MaskSewer);
         void Step(int count,bool attack=false){for(int i=0;i<count;i++){sewer.Body.Enemy=new(400,100);v.Step(1f/60,default,false,attack:attack && i==0);}}

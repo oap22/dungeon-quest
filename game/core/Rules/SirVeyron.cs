@@ -27,6 +27,7 @@ internal sealed class SirVeyron(Visit visit):Bout(visit,"armory")
     // The shield covers him until he has struck.
     internal bool Guarded=>Weapon==Arm.Sword && (State is Do.Close or Do.Wind) && Dizzy<=0;
     internal override bool Hurtable=>!Guarded;
+    private protected override bool Nimble=>true;
     internal float Rang {get;private set;}
     readonly bool[] used=new bool[5];
     int lead,series;
@@ -61,8 +62,8 @@ internal sealed class SirVeyron(Visit visit):Bout(visit,"armory")
             case Do.Close:
                 Face(Target);
                 float range=Range(Weapon),gap=Vector2.Distance(At,Target);
-                if(gap>range){Walk(Target,Weapon==Arm.Hands?104:78,dt,range);Travel+=dt*78;}
-                if((gap<=range+4 && T>.35f || over) && Sees)Strike(hero);
+                if(gap>range && !Stepping){Walk(Target,Weapon==Arm.Hands?104:78,dt,range);Travel+=dt*78;}
+                if(Moment((gap<=range+4 && T>.35f || over) && Sees,dt))Strike(hero);
                 break;
             case Do.Wind:if(over)Enter(Do.Swing,Weapon==Arm.Hands?.2f:.26f);break;
             case Do.Swing:

@@ -31,6 +31,8 @@ internal sealed class CommanderEirik(Visit visit):Bout(visit,"glacier")
     internal override bool Lantern=>false;
     internal override bool Allows(Visit.Hall next)=>true;
     internal override void Collected()=>World.ThirdFarewell(Species);
+    private protected override bool Nimble=>true;
+    private protected override Vector2 Foothold(Vector2 to)=>Low(to);
     bool Hard=>Me.Life<=FullLife/3;
     void Enter(Do state,float lasts){State=state;T=0;Lasts=lasts;}
     protected override void Arrive(){Me.Enemy=new(240,112);Enter(Do.Ice,0);}
@@ -84,8 +86,8 @@ internal sealed class CommanderEirik(Visit visit):Bout(visit,"glacier")
             case Do.Walk:
                 Face(Target);
                 var to=Target-At;
-                if(Sees && to.Length()>58){Me.Enemy=Low(At+World.Steer(At,Target)*dt*42);Travel+=dt*42;}
-                if(over && Quiet && Sees)Decide();
+                if(Sees && !Stepping && to.Length()>58){Me.Enemy=Low(At+World.Steer(At,Target)*dt*42);Travel+=dt*42;}
+                if(Moment(over && Quiet && Sees,dt))Decide();
                 break;
             case Do.Guard:
                 Face(Target);

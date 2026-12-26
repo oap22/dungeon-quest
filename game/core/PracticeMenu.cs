@@ -11,7 +11,7 @@ using V=System.Numerics.Vector2;
 // Use Practice.command to start it. The rules are in Rules/Practice.cs.
 public partial class Room
 {
-    enum Pick { Group, Foe, Model, Level, Learns, Part, Beaten, Crowd, Blessing, Second, Weapon, Shield, Potions, Fight, Resume, Forget, Quit }
+    enum Pick { Group, Foe, Model, Level, Timing, Learns, Part, Beaten, Crowd, Blessing, Second, Weapon, Shield, Potions, Fight, Resume, Forget, Quit }
     string practice;
     bool choosing;
     /// <summary>A fight that the menu has stopped. A change to the setup ends it.</summary>
@@ -62,6 +62,9 @@ public partial class Room
 
     // What the menu offers for this foe.
     PracticeFoe Rival=>PracticeRoom.Find(setup.Foe);
+    /// <summary>Someone in this fight has a net that chooses its moment.</summary>
+    bool Times=>Rival.Net!=null && Array.Exists(visit.Hero.Fight.Foes,f=>Poise.Has(visit.Hero.Fight.KindOf?.Invoke(f) ?? Rival.Net.Name));
+    string Moment=>!Times?"":setup.Timing?", picks its moment":", strikes at once";
     BrainFile[] Trained=>Rival.Net is {} net?models.Where(m=>m.Enemy==net.Name && m.Inputs==net.Inputs && m.Outputs==net.Outputs).ToArray():Array.Empty<BrainFile>();
     BrainFile Picked=>Trained.FirstOrDefault(m=>m.Name==setup.Model);
     BrainFile.Level Grade=>Picked?.Levels.FirstOrDefault(l=>l.Name==setup.Level);
@@ -78,6 +81,7 @@ public partial class Room
     {
         var rows=new List<Pick>{Pick.Group,Pick.Foe,Pick.Model};
         if(Rival.Net!=null)rows.Add(Pick.Level);
+        if(Times)rows.Add(Pick.Timing);
         if(Rival.Learns)rows.Add(Pick.Learns);
         if(Rival.Parts.Length>1)rows.Add(Pick.Part);
         if(Rival.Most>0)rows.Add(Pick.Beaten);
@@ -106,6 +110,7 @@ public partial class Room
             Pick.Foe=>Meet(Next(foes.Where(f=>f.Group==Rival.Group).ToArray(),Rival,step)),
             Pick.Model when Rival.Net!=null=>setup with {Model=Next(new[]{PracticeRoom.GameNet}.Concat(Trained.Select(m=>m.Name)).ToArray(),setup.Model,step)},
             Pick.Level=>setup with {Level=Next(Grades,setup.Level,step)},
+            Pick.Timing=>setup with {Timing=!setup.Timing},
             Pick.Learns=>setup with {Learns=!setup.Learns},
             Pick.Part=>setup with {Part=(setup.Part+step+Rival.Parts.Length)%Rival.Parts.Length},
             Pick.Beaten=>setup with {Beaten=(setup.Beaten+step+Rival.Most+1)%(Rival.Most+1)},
@@ -217,8 +222,8 @@ public partial class Room
         PracticeRoom.Finish(visit,setup,lore);
         Keep();
         string result=$"{(fell?"You fell":"You won")} after {fought:F0} s. {wounds} hits on you, {wounds/Math.Max(1,fought)*60:F1} a minute.";
-        string against=Rival.Net==null?Rival.Name:$"{Rival.Name}, {setup.Model}, {setup.Level}";
-        bouts.Insert(0,(setup.Foe,$"{(Rival.Net==null?"":$"{setup.Model}, {setup.Level}: ")}{(fell?"fell":"won")}, {fought:F0} s, {wounds/Math.Max(1,fought)*60:F1}"));
+        string against=Rival.Net==null?Rival.Name:$"{Rival.Name}, {setup.Model}, {setup.Level}{Moment}";
+        bouts.Insert(0,(setup.Foe,$"{(Rival.Net==null?"":Times?(setup.Timing?"Picks its moment: ":"Strikes at once: "):$"{setup.Model}, {setup.Level}: ")}{(fell?"fell":"won")}, {fought:F0} s, {wounds/Math.Max(1,fought)*60:F1}"));
         string line=$"{DateTime.Now:MMM d HH:mm}. {against}, learns {(setup.Learns?"yes":"no")}, {Rival.Parts[setup.Part]}, {setup.Beaten} beaten, blessings: {(setup.Blessing==""?"none":setup.Blessing)}{(setup.Second==""?"":" and "+setup.Second)}, {setup.Weapon}, {(setup.Shield==""?"no shield":setup.Shield)}, {setup.Potions} potions. {result}";
         try{File.AppendAllText(Path.Combine(practice,"fights.txt"),line+"\n");}
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){GD.PushWarning(ex.Message);}
@@ -234,6 +239,7 @@ public partial class Room
         Pick.Foe=>("Enemy",Rival.Name),
         Pick.Model=>("Model",Rival.Net==null?"No net yet: fixed rules":setup.Model),
         Pick.Level=>("Level",setup.Level==PracticeRoom.Untrained?"Untrained: picks at random":setup.Level),
+        Pick.Timing=>("When it strikes",setup.Timing?"Picks its moment":"As soon as it can"),
         Pick.Learns=>(Rival.Net==null?"Knows your habits":"Learns from you",setup.Learns?"Yes, and remembers":"No"),
         Pick.Part=>("Start at",Rival.Parts[setup.Part]),
         Pick.Beaten=>("Guardians beaten",$"{setup.Beaten} ({StreetRun.StartHearts+setup.Beaten} hearts)"),
@@ -282,6 +288,7 @@ public partial class Room
         if(Rival.Net!=null){
             if(setup.Level==PracticeRoom.Untrained)Say("It has learned nothing. Compare the others with this one.");
             else if(Picked!=null)Say(Picked.About+(Grade?.HitsPerMinute is {} pace?$" {pace:F1} hits a minute in training.":""));
+            else if(Times && BrainFile.Stored(Rival.Net.Name)==null)Say("Your habits decide how it strikes. "+(setup.Timing?"A trained net decides when.":"It strikes as soon as it can."));
             else Say(Rival.Net.About);
         }
         Label(keys?"Arrows: change   Enter: fight   Esc: back":$"D-pad: change   A: fight   {ButtonFor(Deed.Pack)}: back",PickLeft,View.Bottom-16,"faint");
@@ -313,7 +320,7 @@ public partial class Room
     /// <summary>During the fight, a small line under the place name says who stands there.</summary>
     void DrawRival()
     {
-        string text=Rival.Net==null?Rival.Name:$"{Rival.Name}: {setup.Model}, {setup.Level}";
+        string text=Rival.Net==null?Rival.Name:$"{Rival.Name}: {setup.Model}, {setup.Level}{Moment}";
         int x=View.Right-Width(text)-10;
         Box(x-4,View.Top+26,Width(text)+8,14,"1c1525");
         Label(text,x,View.Top+29,"gold");

@@ -80,7 +80,7 @@ internal sealed class Rosethorn(Visit visit):Bout(visit,"thorncourt")
         bool over=T>=Lasts;
         if(State!=Do.Travel && State!=Do.Sink && !Flowers[Now].Open)Enter(Do.Sink,.35f);
         switch(State){
-            case Do.Wait:if(over && Quiet && Sees)Decide(hero);break;
+            case Do.Wait:if(Moment(over && Quiet && Sees,dt))Decide(hero);break;
             case Do.Storm:case Do.Close:case Do.Wall:
                 if(Blows.Any(b=>!b.Landed))break;
                 Note(hero);

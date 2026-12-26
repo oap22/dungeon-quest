@@ -15,6 +15,8 @@ internal sealed record PracticeFight(Brain Brain,bool Guesses,bool Learns,Gift? 
 {
     /// <summary>The kind that the brain belongs to. Others in the same fight keep their own.</summary>
     internal string Kind {get;init;}
+    /// <summary>The foes strike as soon as they can and never step away, even with a trained net for that.</summary>
+    internal bool Rushes {get;init;}
     /// <summary>The traveller has fallen. The practice room takes over from the story here.</summary>
     internal bool Fell;
 }
@@ -49,6 +51,8 @@ internal sealed record PracticeSetup
     public string Model {get;init;}=PracticeRoom.GameNet;
     public string Level {get;init;}="Full";
     public bool Learns {get;init;}=true;
+    /// <summary>The foe chooses its moment with its trained net. False is the way it was before that net.</summary>
+    public bool Timing {get;init;}=true;
     public int Part {get;init;}
     public int Beaten {get;init;}=1;
     /// <summary>0 is everyone.</summary>
@@ -126,7 +130,7 @@ internal static class PracticeRoom
     {
         // Leave a weapon alone that the player chose, unless the last foe or this one asks for its own.
         string weapon=foe.Weapon!="sword" || s.Weapon==Find(s.Foe).Weapon?foe.Weapon:s.Weapon;
-        return Fit(s with {Foe=foe.Id,Beaten=foe.Usual,Part=0,Crowd=0,Weapon=weapon,Model=GameNet,Level="Full",
+        return Fit(s with {Foe=foe.Id,Beaten=foe.Usual,Part=0,Crowd=0,Weapon=weapon,Model=GameNet,Level="Full",Timing=true,
             Shield=s.Shield=="" && Inventory.TwoHanded(s.Weapon)?"shield":s.Shield});
     }
 
@@ -138,7 +142,7 @@ internal static class PracticeRoom
         // The net of the game can have a memory too.
         brain=(brain ?? (foe.Net!=null && MindPlan.All.TryGetValue(foe.Net.Name,out var plan)?plan.Standard:null))?.Fresh();
         var fight=new PracticeFight(brain,setup.Level==Untrained,setup.Learns,
-            setup.Blessing==StoryGifts?null:Named(setup.Blessing)|Named(setup.Second)){Kind=foe.Net?.Name};
+            setup.Blessing==StoryGifts?null:Named(setup.Blessing)|Named(setup.Second)){Kind=foe.Net?.Name,Rushes=!setup.Timing};
         return Visit.PracticeAt(setup,foe,fight,p=>{
             if(memory==null)return;
             p.Deaths=memory.Fights;
