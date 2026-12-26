@@ -17,7 +17,8 @@ internal sealed class BlowBook
     internal void Watch(StreetRun hero,Inventory gear,Foe[] foes,float dt)
     {
         since+=dt;
-        bool hit=hero.SwingTime>0 && Array.Exists(foes,f=>f.HitThisSwing);
+        bool hit=false;
+        if(hero.SwingTime>0)foreach(var f in foes)if(f.HitThisSwing){hit=true;break;}
         if(hit && !landed)Add(gear,false);
         landed=hit;
         bool now=hero.SpecialTime>0;
@@ -28,12 +29,18 @@ internal sealed class BlowBook
     {
         var deed=new OwnBlow(gear.Item(Inventory.WeaponSlot),special,since);
         since=0;
-        deeds.Add(deed);
-        if(deeds.Count>3)deeds.RemoveAt(0);
+        if(deeds.Count==3)(deeds[0],deeds[1],deeds[2])=(deeds[1],deeds[2],deed);
+        else deeds.Add(deed);
         Landed?.Invoke(deed);
     }
     /// <summary>Always three. Plain swings stand in for blows that never came.</summary>
-    internal OwnBlow[] Last(Inventory gear)=>Enumerable.Repeat(new OwnBlow(gear.Item(Inventory.WeaponSlot),false,1),3-deeds.Count).Concat(deeds).ToArray();
+    internal OwnBlow[] Last(Inventory gear)
+    {
+        var last=new OwnBlow[3];
+        int missing=3-deeds.Count;
+        for(int i=0;i<3;i++)last[i]=i<missing?new(gear.Item(Inventory.WeaponSlot),false,1):deeds[i-missing];
+        return last;
+    }
 }
 
 /// <summary>A wooden you. It walks up and does your last three blows, in your order and with your pauses.</summary>

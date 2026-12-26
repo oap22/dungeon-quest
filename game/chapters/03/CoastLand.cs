@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Collections.Generic;
 using Godot;
 using V=System.Numerics.Vector2;
@@ -95,29 +96,26 @@ internal sealed partial class ThirdLandscape
         }
     }
     // Everything that is not a roof, a house or a post can be under water.
-    void Flood(Image bare)
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    void Flood(uint[] low)
     {
-        var whole=canvas.Image;
-        byte[] low=bare.GetData(),built=Built.GetData(),all=whole.GetData();
-        int step=all.Length/(W*H);
-        var water=Array.ConvertAll("10303f 163f50 1d5163 2f7078 62aaa6 bfeee0".Split(' '),c=>Canvas.Ink(c));
+        var all=(uint[])canvas.Pixels.Clone();
+        var water=Array.ConvertAll("10303f 163f50 1d5163 2f7078 62aaa6 bfeee0".Split(' '),c=>{var ink=Canvas.Ink(c);return (uint)(ink.R8|ink.G8<<8|ink.B8<<16);});
         var swell=Field(37,9);
         for(int y=0,i=0;y<H;y++)for(int x=0;x<W;x++,i++){
             if(decking[i])continue;
-            bool same=true;
-            for(int k=0;k<step && same;k++)same=low[i*step+k]==built[i*step+k];
             // Stones and boats in the sand go under too. Houses stand on posts and stay dry.
-            if(!same && Plot(x,y))continue;
+            if(low[i]!=built[i] && Plot(x,y))continue;
             float slope=swell[Math.Min(y+2,H-1)*W+x]-swell[i],tone=1.5f+slope*6+(broad[i]-.5f)*1.4f;
             if(i>0 && decking[i-1] || i>=W && decking[i-W])tone+=1.6f;
-            var c=water[Math.Clamp((int)(tone+.5f),0,4)];
-            for(int k=0;k<3;k++)all[i*step+k]=(byte)((k==0?c.R8:k==1?c.G8:c.B8));
+            all[i]=all[i]&0xff000000|water[Math.Clamp((int)(tone+.5f),0,4)];
         }
-        Built.Dispose();
-        Risen=Image.CreateFromData(W,H,false,whole.GetFormat(),all);
+        var sea=new Canvas(W,H);
+        all.CopyTo(sea.Pixels,0);
+        Risen=sea.Finished();
     }
     bool[] decking;
-    Image Built;
+    uint[] built;
     // Arms as thick as houses. They come out of the sand and hold the cathedral down.
     void Arms()
     {
@@ -218,7 +216,7 @@ public partial class Room
     void SeaInStreet()
     {
         int front=(int)visit.WaveFront;
-        if(front<=0 || ((FracturedLands)section).Risen is not {} sea)return;
+        if(front<=0 || ground.Risen is not {} sea)return;
         int shown=Math.Min(front-cy,View.Bottom);
         if(shown>View.Top)frame.BlitRect(sea,new(cx+View.Left,cy+View.Top,View.Width,shown-View.Top),new(View.Left,View.Top));
         for(int i=0;i<60;i++){

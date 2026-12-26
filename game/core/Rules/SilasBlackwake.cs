@@ -29,8 +29,8 @@ internal sealed class SilasBlackwake(Visit visit):Bout(visit,"blackwake")
     /// <summary>Holes in the deck. They stay far from the masts and from the middle, so nobody gets stuck.</summary>
     internal static readonly (Vector2 At,Vector2 Half)[] Holes={(new(92,226),new(44,20)),(new(392,224),new(46,21))};
     internal int Broken {get;private set;}
-    readonly List<(Vector2,Vector2)> blocks=new(Masts.Select(m=>(m,new Vector2(12,8))));
-    internal override IReadOnlyList<(Vector2 At,Vector2 Half)> Blocks=>blocks;
+    (Vector2,Vector2)[] blocks=Array.ConvertAll(Masts,m=>(m,new Vector2(12,8)));
+    internal override (Vector2 At,Vector2 Half)[] Blocks=>blocks;
     float patience;
     int lead,last=-1;
     Vector2 before;
@@ -50,7 +50,7 @@ internal sealed class SilasBlackwake(Visit visit):Bout(visit,"blackwake")
         bool over=T>=Lasts;
         switch(State){
             case Do.Stand:Face(Target);if(over)Next();break;
-            case Do.Break:if(over){blocks.Add(Holes[Broken-1]);Next();}break;
+            case Do.Break:if(over){blocks=[..blocks,Holes[Broken-1]];Next();}break;
             case Do.Walk:
                 Face(Target);
                 var gap=Target-At;
@@ -165,5 +165,5 @@ internal sealed class SilasBlackwake(Visit visit):Bout(visit,"blackwake")
         Wit.Note(Habit.Stands,Vector2.Distance(hero.Feet,before)<6?1:-1);
         Wit.Note(Habit.Distance,Vector2.Distance(before,At)/90-1);
     }
-    protected override void Fell(){T=0;Caught=null;Pulls=false;Broken=Holes.Length;foreach(var hole in Holes)if(!blocks.Contains(hole))blocks.Add(hole);}
+    protected override void Fell(){T=0;Caught=null;Pulls=false;Broken=Holes.Length;foreach(var hole in Holes)if(!blocks.Contains(hole))blocks=[..blocks,hole];}
 }

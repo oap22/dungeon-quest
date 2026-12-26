@@ -1,5 +1,5 @@
 using System;
-using System.Linq;
+using System.Collections.Generic;
 using V=System.Numerics.Vector2;
 
 public partial class Room
@@ -30,15 +30,33 @@ public partial class Room
             foreach(var one in t.Pack.Pack)SpringLine(one);
             foreach(var one in t.Pack.Pack)if(one.Body.Life>0)standing.Add((one.Body.Enemy.Y,()=>WildCreature(one)));
         }else
-        foreach(var foe in foes.OrderBy(f=>f.Enemy.Y)){
-            int i=Array.IndexOf(foes,foe);
+        // From the back of the room to the front.
+        foreach(int i in ByDepth(foes)){
+            var foe=foes[i];
             if(foe.Life<=0 && briar){standing.Add((foe.Enemy.Y,()=>BriarHusk(foe)));continue;}
             if(foe.Life<=0)continue;
             if(briar){standing.Add((foe.Enemy.Y,()=>DrawBriarKnight(foe,t)));continue;}
             standing.Add((foe.Enemy.Y,()=>RiverCreature(foe,visit.Chamber.Enemy,t)));
         }
         if(wood)Coverings(standing);
-        foreach(var (y,draw) in standing.OrderBy(thing=>thing.Y))Sorted(y,draw);
+        // Things at the same depth keep their order.
+        for(int i=1;i<standing.Count;i++){
+            var one=standing[i];int k=i;
+            for(;k>0 && standing[k-1].Y>one.Y;k--)standing[k]=standing[k-1];
+            standing[k]=one;
+        }
+        foreach(var (y,draw) in standing)Sorted(y,draw);
+    }
+    readonly List<int> depths=new();
+    List<int> ByDepth(Foe[] foes)
+    {
+        depths.Clear();
+        for(int i=0;i<foes.Length;i++){
+            int k=depths.Count;
+            while(k>0 && foes[depths[k-1]].Enemy.Y>foes[i].Enemy.Y)k--;
+            depths.Insert(k,i);
+        }
+        return depths;
     }
 }
 

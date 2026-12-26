@@ -59,6 +59,7 @@ public partial class Room
     }
 
     /// <summary>The exact ground of a blow. It fills while the warning runs, and turns bright when the aim is fixed.</summary>
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void HordeGround(Fiend one)
     {
         if(!one.Warning && !one.Striking || one.Cover.Shape==Cover.None)return;
@@ -83,15 +84,20 @@ public partial class Room
         var middle=one.Cover.Shape==Cover.Spot?one.Target:at;
         float head=MathF.Atan2(one.Aim.Y,one.Aim.X),half=one.Cover.Shape==Cover.Arc?one.Cover.Wide:4,near=one.Cover.Near;
         int reach=(int)far+1;
+        uint rim=Canvas.Bits(ink),body=Canvas.Bits(one.Striking?hordeSet:hordeWarm);
+        int strong=Canvas.Weight(set?.9f:.6f),soft=Canvas.Weight(one.Striking?.5f:.36f);
+        bool part=half<MathF.PI;
         for(int j=-reach;j<=reach;j++)for(int i=-reach;i<=reach;i++){
             float r=MathF.Sqrt(i*i+j*j);
             if(r>far || r<near)continue;
-            if(half<MathF.PI && Math.Abs(MathF.IEEERemainder(MathF.Atan2(j,i)-head,MathF.Tau))>half)continue;
             bool edge=r>far-1.4f || near>0 && r<near+1.4f;
-            if(edge)Ink(middle+new V(i,j),ink,set?.9f:.6f);
-            else if(r-near<(far-near)*fill && (i+j&1)==0)Ink(middle+new V(i,j),one.Striking?hordeSet:hordeWarm,one.Striking?.5f:.36f);
+            if(!edge && (r-near>=(far-near)*fill || (i+j&1)!=0))continue;
+            // The angle costs the most, so it comes last.
+            if(part && Math.Abs(MathF.IEEERemainder(MathF.Atan2(j,i)-head,MathF.Tau))>half)continue;
+            frame.Tint((int)MathF.Round(middle.X+i)-cx,(int)MathF.Round(middle.Y+j)-cy,edge?rim:body,edge?strong:soft);
         }
     }
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void HordeTrace(Trace trace)
     {
         var side=new V(-trace.Way.Y,trace.Way.X);
@@ -104,7 +110,7 @@ public partial class Room
                 continue;
             }
             int high=(int)((15+4*MathF.Sin(i*.7f))*rise);
-            for(int k=0;k<high;k++)Ink(p-new V(0,k),Canvas.Ink(k>high-3?top:((int)i+k/4*3)%7==0?low:mid),1);
+            for(int k=0;k<high;k++)frame.Tint((int)MathF.Round(p.X)-cx,(int)MathF.Round(p.Y-k)-cy,Canvas.Bits(k>high-3?top:((int)i+k/4*3)%7==0?low:mid),256);
         }
     }
 }

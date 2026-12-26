@@ -98,18 +98,22 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
         var hero=World.Hero;
         var feet=hero.Feet;
         float angle=hero.Walks*MathF.PI/4;
-        return new[]{(feet.X-240)/200,(feet.Y-160)/90,hero.Hearts/hero.MaxHearts*2-1,Part-2,Lit.Count(l=>l)/3f-1,Math.Clamp(Vector2.Distance(feet,At)/100-1,-1,1),
+        int burning=0;float near=float.MaxValue;
+        for(int i=0;i<6;i++)if(Lit[i]){burning++;near=Math.Min(near,Vector2.Distance(feet,SetTables.Candles[i]));}
+        if(burning==0)near=200;
+        return new[]{(feet.X-240)/200,(feet.Y-160)/90,hero.Hearts/hero.MaxHearts*2-1,Part-2,burning/3f-1,Math.Clamp(Vector2.Distance(feet,At)/100-1,-1,1),
             hero.Moving?MathF.Cos(angle):0,hero.Moving?MathF.Sin(angle):0,Math.Clamp(since,0,4)/2-1,last/2f-1,Math.Clamp(still,0,2)-1,
-            Math.Clamp(Enumerable.Range(0,6).Where(i=>Lit[i]).Select(i=>Vector2.Distance(feet,SetTables.Candles[i])).DefaultIfEmpty(200).Min()/75-1,-1,1)};
+            Math.Clamp(near/75-1,-1,1)};
     }
 
     // ---- What a simulated player reads
     public Vector2? Target=>Open?flesh.Enemy:null;
     public Vector2 Post=>new(240,170);
-    public IEnumerable<Threat> Threats()
+    public void Threats(List<Threat> into)
     {
-        if(Stroke is {Down:false} one)yield return new(one,one.Covers,one.Time);
+        if(Stroke is {Down:false} one)into.Add(new(this,one,0,one.Time));
     }
+    public bool Covers(in Threat one,Vector2 p)=>((Mark)one.Key).Covers(p);
     public Vector2 Path(Vector2 from,Vector2 to)=>SetTables.Path(from,to);
 
     // ---- Before the fight
@@ -198,8 +202,9 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
             case Turn.Change:
                 // The candles go out one after another: the two in the south, and later all but one.
                 if(Smoke is not {Age:<.3f}){
-                    int next=Enumerable.Range(0,6).Where(i=>Lit[i] && (Part==2?i>=4:i!=LastCandle)).DefaultIfEmpty(-1).First();
-                    if(next>=0)Snuff(next,next%2==0?1:-1);
+                    int next=0;
+                    while(next<6 && !(Lit[next] && (Part==2?next>=4:next!=LastCandle)))next++;
+                    if(next<6)Snuff(next,next%2==0?1:-1);
                 }
                 if(Time<=0){Settle();Begin(Turn.Rest,.4f);}
                 break;
@@ -279,7 +284,7 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
         }
         flesh.Life=Math.Max(flesh.Life,floors[Part]);
         // The next part begins when nothing is on its way.
-        if(flesh.Life<=floors[Part] && Now is Turn.Rest or Turn.Tired or Turn.Reach or Turn.Listen && !Threats().Any()){
+        if(flesh.Life<=floors[Part] && Now is Turn.Rest or Turn.Tired or Turn.Reach or Turn.Listen && !this.Threatens()){
             Shut();turn=light=null;Candle=-1;Hushing=false;
             Enter(Part+1);
             Begin(Turn.Change,Part==3?2.6f:1.4f);
@@ -288,6 +293,8 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
     /// <summary>A plate breaks if a blade goes through it. He cannot have that.</summary>
     void Plates(StreetRun hero,Inventory gear)
     {
+        // Only a blade in motion can touch a plate.
+        if(hero.SwingTime<=0)return;
         for(int i=0;i<Broken.Length;i++){
             // Every blade can reach a plate from the edge of its table.
             var plate=SetTables.Plates[i];
@@ -386,7 +393,7 @@ internal sealed class DinnerTrial(Visit visit):Trial(visit),IBossFight
         var feet=Eye;
         int d=side.Pick==0?-1:1;
         Vector2 best=At;float most=float.MinValue;
-        for(int i=0;i<24;i++)foreach(float far in new[]{125f,95,65}){
+        for(int i=0;i<24;i++)foreach(float far in (ReadOnlySpan<float>)[125,95,65]){
             float a=i*MathF.Tau/24;
             var p=feet+new Vector2(MathF.Cos(a),MathF.Sin(a))*far;
             if(!Inside(p) || SetTables.Blocks(p) || SetTables.Between(p,feet))continue;

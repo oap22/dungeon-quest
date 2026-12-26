@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using Vector3=Point3;
 using V=System.Numerics.Vector2;
 
 static partial class Bestiary
@@ -132,7 +133,7 @@ public partial class Room
                     frame.SetPixel(x,y,cloth[Math.Clamp(tone,0,4)]);
                     continue;
                 }
-                if(tied&&Math.Abs(o.Run-band-q)<1.5f){frame.SetPixel(x,y,Canvas.Ink(tone>=3?"e08a78":tone==2?"b04a50":tone==1?"7a2a3a":"4a1626"));continue;}
+                if(tied&&Math.Abs(o.Run-band-q)<1.5f){frame.FillRect(x,y,1,1,Canvas.Bits(tone>=3?"e08a78":tone==2?"b04a50":tone==1?"7a2a3a":"4a1626"));continue;}
                 if(o.Joint<7){
                     // Skin in rings over the joint, with a bright cap of bone.
                     if(o.Joint>2&&(int)o.Run%3==0)tone--;
@@ -184,7 +185,7 @@ public partial class Room
         float n=Math.Max(1,way.Length());way/=n;
         for(float t=0;t<=n+1.5f;t+=.5f){
             var q=from+way*t;float wide=Math.Max(0,b.Z*.7f*(1-t/(n+1.5f)));
-            for(float k=-wide;k<=wide;k+=.6f)frame.SetPixel((int)MathF.Round(q.X-way.Y*k),(int)MathF.Round(q.Y+way.X*k),Canvas.Ink(k<-wide*.3f?"b8a490":t<1?"d8c8b0":"54404a"));
+            for(float k=-wide;k<=wide;k+=.6f)frame.FillRect((int)MathF.Round(q.X-way.Y*k),(int)MathF.Round(q.Y+way.X*k),1,1,Canvas.Bits(k<-wide*.3f?"b8a490":t<1?"d8c8b0":"54404a"));
         }
     }
     /// <summary>The back of a hand, with a cord to each finger.</summary>

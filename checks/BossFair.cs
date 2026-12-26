@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 
 /// <summary>The same questions for every boss that can be read through IBossFight: hard for a careless traveller, fair to a careful one.</summary>
@@ -28,7 +30,20 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
             save["Items"][20]="sword";save["Items"][21]="shield";
             save["Progress"]["Traded"]=true;
         }
-        var v=Visit.Resume(save.ToJsonString());
+        return Open(save.ToJsonString(),weapon,victories);
+    }
+    static readonly ConcurrentDictionary<(Func<JsonNode> Save,bool Rusty),string> doors=new();
+    /// <summary>The same for a save that never changes. Hundreds of fights start from it, so its text is written once.</summary>
+    internal static Visit Open(Func<JsonNode> save,string weapon,params string[] victories)=>
+        Open(doors.GetOrAdd((save,weapon=="rusty-sword"),key=>{
+            var made=key.Save();
+            if(!key.Rusty){made["Items"][20]="sword";made["Items"][21]="shield";made["Progress"]["Traded"]=true;}
+            return made.ToJsonString();
+        }),weapon,victories);
+    static Visit Open(string save,string weapon,string[] victories)
+    {
+        bool rusty=weapon=="rusty-sword";
+        var v=Visit.Resume(save);
         if(victories.Length>0){v.Progress.Victories=victories;v.EnterHall();}
         // Other weapons are found in other places, so they go straight into the hand.
         if(!rusty && weapon!="sword"){v.Gear.Slots[20]=weapon;if(Inventory.TwoHanded(weapon))v.Gear.Slots[21]=null;}
@@ -60,12 +75,20 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
         float lost=0;int deepest=0;var ends=new float[5];
         // When was each piece of ground first marked?
         var marked=new Dictionary<object,float>();
+        var threats=new List<Threat>();
+        // The keys of the last frame. Most ground stays marked for many frames, and then nobody has to look it up.
+        var known=new List<object>();
         for(int i=0;i<60*limit;i++){
             // Somebody says something in the middle of the fight.
             if(v.Line!="" && t.Alive){v.Step(1f/60,default,true);continue;}
             float now=i/60f,before=v.Hero.Hearts;
-            var threats=t.Threats().ToArray();
-            foreach(var one in threats)marked.TryAdd(one.Key,now);
+            threats.Clear();t.Threats(threats);
+            var ground=CollectionsMarshal.AsSpan(threats);
+            for(int k=0;k<ground.Length;k++){
+                object key=ground[k].Key;
+                if(k==known.Count)known.Add(null);else if(ReferenceEquals(known[k],key))continue;
+                marked.TryAdd(known[k]=key,now);
+            }
             // Two blows at once are fine when one step leaves both. They are not when the ground of both is everywhere.
             var pad=player(v,t);
             var feet=v.Feet;
@@ -73,12 +96,11 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
             if(v.Hero.Hearts<before-.01f){
                 lost+=before-v.Hero.Hearts;
                 if(talk)Console.WriteLine($"  {now:F1}s -{before-v.Hero.Hearts:F1} at {v.Feet}, {Tell(t)} part {t.Part}");
-                // Whatever hurt was drawn on the floor, for the full warning, under the feet.
-                var blow=threats.Where(one=>one.In<.1f && (one.Covers(feet) || one.Covers(v.Feet))).ToArray();
-                Require(blow.Length>0,"a blow from ground that was not marked at "+feet+" during "+Tell(t));
-                Require(blow.Any(one=>now-marked[one.Key]>=Least),"a blow without a full warning during "+Tell(t));
+                Warned(v,t,threats,marked,feet,now);
             }
-            Require(threats.Count(one=>one.In is >0 and <.12f && one.Covers(v.Feet))<2,"two blows at the same moment during "+Tell(t));
+            int falling=0;
+            foreach(ref readonly var one in CollectionsMarshal.AsSpan(threats))if(one.In is >0 and <.12f && one.Covers(v.Feet))falling++;
+            if(falling>=2)Require(false,"two blows at the same moment during "+Tell(t));
             v.Hero.ChangeHealth(9);
             if(t.Part>deepest)ends[t.Part]=now;
             deepest=Math.Max(deepest,t.Part);
@@ -86,10 +108,17 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
         }
         return (limit,lost,deepest);
     }
+    /// <summary>Whatever hurt was drawn on the floor, for the full warning, under the feet.</summary>
+    void Warned(Visit v,IBossFight t,List<Threat> threats,Dictionary<object,float> marked,Vector2 feet,float now)
+    {
+        var blow=threats.Where(one=>one.In<.1f && (one.Covers(feet) || one.Covers(v.Feet))).ToArray();
+        Require(blow.Length>0,"a blow from ground that was not marked at "+feet+" during "+Tell(t));
+        Require(blow.Any(one=>now-marked[one.Key]>=Least),"a blow without a full warning during "+Tell(t));
+    }
     /// <summary>A forbidden attack never begins, and the fight goes on without it.</summary>
     void Forbidden()
     {
-        Together(Attacks.Length*3,n=>{
+        Split(Attacks.Length*3,n=>{
             string name=Attacks[n/3];int part=n%3+1;
             var v=Door("sword",true);
             var t=(IBossFight)v.Challenge;
@@ -111,7 +140,7 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
     /// <summary>However clever a net is, a careful traveller must be able to answer it, and standing still must not be safe from it.</summary>
     internal void Level(string name,Brain brain)
     {
-        foreach(float lost in Together(2,n=>{
+        foreach(float lost in Split(2,n=>{
             float total=0;
             const int fights=4;
             // The same traveller comes back, so the net and the lessons know it better each time.
@@ -133,7 +162,7 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
         Visit.CarryLimit=0;
         try{
             // Six travellers move for four fights and then stop. Three stand still in all five.
-            Together(9,n=>{
+            Split(9,n=>{
                 bool moves=n<6;
                 int part=n%3+1;
                 Visit before=null;
@@ -195,10 +224,11 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
         }
     }
     /// <summary>Plays several fights at the same time, one on each core. Each fight has a visit of its own.</summary>
-    static T[] Together<T>(int count,Func<int,T> fight)
+    static T[] Split<T>(int count,Func<int,T> fight)
     {
-        try{return Enumerable.Range(0,count).AsParallel().AsOrdered().WithMergeOptions(ParallelMergeOptions.FullyBuffered).Select(fight).ToArray();}
-        catch(AggregateException e){throw e.InnerExceptions[0];}
+        var ends=new T[count];
+        Together.Run(Enumerable.Range(0,count).Select(n=>(Action)(()=>ends[n]=fight(n))).ToArray());
+        return ends;
     }
     internal void Run()
     {
@@ -206,7 +236,7 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
         foreach(bool late in new[]{false,true})foreach(string weapon in Weapons){
             float total=0,longest=0,shortest=999,worst=0;
             const int fights=8;
-            foreach(var (seconds,lost,part) in Together(fights,n=>{
+            foreach(var (seconds,lost,part) in Split(fights,n=>{
                 var v=Door(weapon,late);
                 v.Progress.Deaths=n;v.EnterHall();v.Hero.ChangeHealth(9);
                 return Fight(v,Footwork.Careful);
@@ -219,7 +249,7 @@ sealed record BossFair(string Name,Func<string,bool,Visit> Door,string[] Attacks
             Require(shortest>Shortest,$"{weapon} wins after only {shortest:F0} s");
         }
         // Someone who walks and swings at random is hurt often, but only on marked ground.
-        float wounds=Together(24,n=>{
+        float wounds=Split(24,n=>{
             bool late=n>=12;int seed=n%12;
             var random=new Random(seed);
             var way=Vector2.Zero;int wait=0;

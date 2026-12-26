@@ -110,7 +110,7 @@ internal sealed class RiverTrial(Visit visit):Trial(visit)
     }
 
     internal override bool SortsFurniture=>true;
-    internal override string Prompt=>World.BrambleNear!=null?"Burn the brambles":World.DryWall is {} dry?World.Marked(dry.Id)?"Three old marks":"Burn the dry roots":WestDoor?"":!Alive?"":Lantern && Recharge<=0?"Ember Lantern":"";
+    internal override string Prompt=>World.BrambleNear!=null?"Burn the brambles":World.DryWall is {} dry?Visit.Marked(dry.Id)?"Three old marks":"Burn the dry roots":WestDoor?"":!Alive?"":Lantern && Recharge<=0?"Ember Lantern":"";
 
     // The brambles at the west door burn before the lantern turns on a foe.
     bool WestDoor=>World.Brambles && World.AtObject;

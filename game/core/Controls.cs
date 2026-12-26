@@ -47,22 +47,45 @@ public partial class Room
         }
         return default;
     }
-    bool Held(Deed deed)=>Enumerable.Range(0,Buttons.Places).Any(place=>Down(buttons[deed,place]));
+    bool Held(Deed deed)
+    {
+        for(int place=0;place<Buttons.Places;place++)if(Down(buttons[deed,place]))return true;
+        return false;
+    }
+    // The engine makes a new list for each question, so one frame asks once and keeps the numbers of the pads.
+    readonly System.Collections.Generic.List<int> pads=new();
+    // Nothing goes up or down in the middle of a frame. In most frames one question answers for every button.
+    bool? anything;
+    bool Anything=>anything??=Input.IsAnythingPressed();
+    void ReadPads()
+    {
+        anything=null;
+        using var list=(Godot.Collections.Array)Input.GetConnectedJoypads();
+        pads.Clear();
+        for(int i=0,count=list.Count;i<count;i++)pads.Add(list[i].AsInt32());
+    }
+    bool PadDown(JoyButton button)
+    {
+        foreach(int pad in pads)if(Input.IsJoyButtonPressed(pad,button))return true;
+        return false;
+    }
     bool Down(Bind bind)=>bind.Kind switch{
         't'=>pulled.Contains(bind.Code),
-        'k'=>Input.IsKeyPressed((Key)bind.Code),
-        'm'=>Input.IsMouseButtonPressed((MouseButton)bind.Code),
-        'b'=>Input.GetConnectedJoypads().Any(pad=>Input.IsJoyButtonPressed(pad,(JoyButton)bind.Code)),
+        'k'=>Anything && Input.IsKeyPressed((Key)bind.Code),
+        'm'=>Anything && Input.IsMouseButtonPressed((MouseButton)bind.Code),
+        'b'=>Anything && PadDown((JoyButton)bind.Code),
         _=>false
     };
 
+    // The engine makes a new string for each question, and the prompts ask in every frame.
+    static readonly System.Collections.Generic.Dictionary<int,string> keyNames=new();
     static string Named(Bind bind)=>bind.Kind switch{
         'b'=>(JoyButton)bind.Code switch{
             JoyButton.Back=>"View",JoyButton.Start=>"Menu",JoyButton.LeftShoulder=>"LB",JoyButton.RightShoulder=>"RB",
             JoyButton.LeftStick=>"L3",JoyButton.RightStick=>"R3",JoyButton.DpadUp=>"Pad up",JoyButton.DpadRight=>"Pad right",
             JoyButton.DpadDown=>"Pad down",JoyButton.DpadLeft=>"Pad left",var other=>other.ToString()},
         't'=>(JoyAxis)bind.Code==JoyAxis.TriggerLeft?"LT":"RT",
-        'k'=>OS.GetKeycodeString((Key)bind.Code),
+        'k'=>keyNames.TryGetValue(bind.Code,out var name)?name:keyNames[bind.Code]=OS.GetKeycodeString((Key)bind.Code),
         'm'=>(MouseButton)bind.Code switch{MouseButton.Left=>"Left click",MouseButton.Right=>"Right click",MouseButton.Middle=>"Middle click",var side=>"Mouse "+(side-MouseButton.Xbutton1+4)},
         _=>""
     };

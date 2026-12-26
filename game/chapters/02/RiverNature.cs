@@ -1,4 +1,6 @@
 using System;
+using System.Buffers;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 
 // Plants, stones, cliffs and water of the river lands.
@@ -7,6 +9,7 @@ internal sealed partial class RiverPaint
     int Leaf(bool fir)=>dawn?fir?0x3f6b45:0x5b8a45:relieved?fir?0x34604a:0x4b7a48:blight?fir?0x2f4f4a:0x41604a:fir?0x30584a:0x44704c;
 
     // One crown is built from many leaf masses that share an outline and a light side.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Oak(int x,int y,int h,int far)
     {
         int c=Shade(Leaf(false),far+Next(15)-7),n=7+h/7;
@@ -38,6 +41,7 @@ internal sealed partial class RiverPaint
         if(blight && x%3==0)for(int i=0;i<count;i+=3)Rect(leaf[i].X,leaf[i].Y,3,2,0x9a4f78);
         if(dawn && x%4==0)for(int i=0;i<count;i+=2)Rect(leaf[i].X-3,leaf[i].Y-2,2,2,0xf2d690);
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Trunk(int x,int y,int h,int w,int far)
     {
         int c=Shade(0x6a4a3a,far);
@@ -49,6 +53,7 @@ internal sealed partial class RiverPaint
             if(j%5<2)Rect(x-half/2,y-j,1,1,Shade(c,-30));
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Fir(int x,int y,int h,int far)
     {
         int c=Shade(Leaf(true),far+Next(13)-6),tiers=4+h/26;
@@ -73,6 +78,7 @@ internal sealed partial class RiverPaint
             }
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Bush(int x,int y,int r)
     {
         int c=Shade(Leaf(false),Next(13)-3);
@@ -82,6 +88,7 @@ internal sealed partial class RiverPaint
         Rect(x-r,y,2*r,1,Shade(c,-84));
         if(Next(3)==0)for(int i=0;i<4;i++)Rect(x-r+2+Next(2*r-4),y-r/2-Next(r/2+1),2,2,blight?0xa04c78:relieved?0xf0c872:0xb0524c);
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Boulder(int x,int y,int r)
     {
         int c=Shade(dawn?0x8a8080:0x756b78,Next(17)-9),tall=r+Next(r/2+1),lean=Next(5)-2;
@@ -122,38 +129,104 @@ internal sealed partial class RiverPaint
         Disc(x,y-7,4,6,Ink);Disc(x,y-7,3,5,0xb18858);Disc(x,y-7,1,3,0x86603f);
     }
 
+    // How the noise runs up a face. It is the same for every column: the square of the lattice, and how far into it.
+    const int climb=128,tiers=24;
+    readonly struct Face(int cell,float up,float down)
+    {
+        internal readonly int Cell=cell;
+        internal readonly float Up=up,Down=down;
+    }
+    static readonly Face[] faces=Faces();
+    static Face[] Faces()
+    {
+        var all=new Face[tiers*climb];
+        for(int i=0;i<all.Length;i++){
+            float y=(i/climb*71+i%climb*.3f)/29;
+            int b=(int)MathF.Floor(y);
+            float v=y-b;
+            v*=v*(3-2*v);
+            all[i]=new(b,1-v,v);
+        }
+        return all;
+    }
     // Each column climbs in steps. A face turned left is lit, a face turned right is not.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    void Cliff(int x,ReadOnlySpan<bool> stone,Span<int> tones,int c,bool red,bool high,ReadOnlySpan<int> shades,ReadOnlySpan<int> snows)
+    {
+        int rise=0,tier=0,tall=0,known=-1,ledge=0,lift=0,cell=int.MinValue,ninth=-1,speck=0;
+        float rightTop=0,rightLow=0,leftTop=0,leftLow=0;
+        Upright grain=new(this,x,9);
+        for(int y=height+36;y>=0;y--){
+            if(y<height && !stone[y]){rise=0;tier=0;continue;}
+            if(rise==0){
+                tall=(int)(46+20*Noise(x,tier*61+(y<260?0:900),70)+6*Noise(x,tier*37,17));
+                if(y>=height)tall+=20;
+                ninth=-1;
+            }
+            if(known!=tier){known=tier;ledge=12+(int)(6*Noise(x,tier*53,29));lift=(int)(5*Noise(x,tier*19,31));}
+            if(y<height){
+                int far=-Math.Min(26,tier*7),tone;
+                bool rim=y>0 && !stone[y-1];
+                if(rise>=tall-ledge && rise<tall || y>8 && !stone[y-7]){
+                    tone=rim || rise==tall-1?52:grain.At(y)>.2f?27:20;
+                }else{
+                    ref readonly Face at=ref faces[tier*climb+rise];
+                    if(at.Cell!=cell){
+                        cell=at.Cell;
+                        (rightTop,rightLow)=Across(x+3,cell);(leftTop,leftLow)=Across(x-3,cell);
+                    }
+                    float turn=rightTop*at.Up+rightLow*at.Down-(leftTop*at.Up+leftLow*at.Down);
+                    int face=turn>.07f?-22:turn<-.07f?11:-5,strata=(rise+lift)%12;
+                    tone=face-(rise<4?34:rise<9?16:0)+(rise>tall-ledge-3?-20:0)+(strata==0?-22:strata==1?9:0);
+                    if(rise/9!=ninth){ninth=rise/9;speck=Lattice(x/3,tier*7+ninth)>.93f?16:0;}
+                    tone+=speck;
+                }
+                tones[y]=tone>=20 && high?snows[Math.Max(0,118+(tone>40?30:tone>22?6:-12)+far-(blight?22:0))]:
+                    red?Shade(Cliff(x,y,c),tone+far):shades[Math.Max(0,118+tone+far)];
+            }
+            if(++rise>=tall){rise=0;tier++;}
+        }
+    }
+    // One row of the lattice at a column, mixed for noise of size 29.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    (float Top,float Low) Across(float x,int b)
+    {
+        float along=x/29;
+        int a=(int)MathF.Floor(along);
+        float u=along-a;
+        u*=u*(3-2*u);
+        return (Lattice(a,b)*(1-u)+Lattice(a+1,b)*u,Lattice(a,b+1)*(1-u)+Lattice(a+1,b+1)*u);
+    }
+    // One colour in every tone from black up.
+    static int[] Shades(int c)
+    {
+        var all=new int[256];
+        for(int i=0;i<all.Length;i++)all[i]=Shade(c,i-118);
+        return all;
+    }
     void Cliffs(bool[] mask,string area)
     {
         bool inside(int x,int y)=>x>=0 && y>=0 && x<width && y<height && mask[y*width+x];
         int c=dawn?0x857a80:blight?0x62566a:0x6c6170;
-        Parallel.For(0,width,x=>{
-            int rise=0,tier=0,tall=0;
-            for(int y=height+36;y>=0;y--){
-                if(y<height && !inside(x,y)){rise=0;tier=0;continue;}
-                if(rise==0){
-                    tall=(int)(46+20*Noise(x,tier*61+(y<260?0:900),70)+6*Noise(x,tier*37,17));
-                    if(y>=height)tall+=20;
-                }
-                int ledge=12+(int)(6*Noise(x,tier*53,29));
-                if(y<height){
-                    float turn=Noise(x+3,tier*71+rise*.3f,29)-Noise(x-3,tier*71+rise*.3f,29);
-                    int face=turn>.07f?-22:turn<-.07f?11:-5;
-                    int far=-Math.Min(26,tier*7),tone;
-                    bool rim=y>0 && !inside(x,y-1);
-                    if(rise>=tall-ledge && rise<tall || !inside(x,Math.Max(0,y-7)) && y>8){
-                        tone=rim || rise==tall-1?52:Noise(x,y,9)>.2f?27:20;
-                    }else{
-                        int strata=(rise+(int)(5*Noise(x,tier*19,31)))%12;
-                        tone=face-(rise<4?34:rise<9?16:0)+(rise>tall-ledge-3?-20:0)+(strata==0?-22:strata==1?9:0);
-                        if(Lattice(x/3,tier*7+rise/9)>.93f)tone+=16;
-                    }
-                    bool snow=tone>=20 && area=="pass";
-                    pixels[y*width+x]=snow?Shade(0xbccada,(tone>40?30:tone>22?6:-12)+far-(blight?22:0)):Shade(Cliff(area,x,y,c),tone+far);
-                    solid[y*width+x]=true;
-                }
-                if(++rise>=tall){rise=0;tier++;}
+        bool red=area=="mines",high=area=="pass";
+        const int strip=32;
+        int[] shades=Shades(c),snows=Shades(0xbccada);
+        Parallel.For(0,(width+strip-1)/strip,[MethodImpl(MethodImplOptions.AggressiveOptimization)](part)=>{
+            // Down a column, each pixel is far from the next in memory. A strip is turned on its side first.
+            int start=part*strip,many=Math.Min(strip,width-start);
+            var stone=ArrayPool<bool>.Shared.Rent(many*height);
+            var tones=ArrayPool<int>.Shared.Rent(many*height);
+            for(int y=0;y<height;y++){var row=mask.AsSpan(y*width+start,many);for(int i=0;i<row.Length;i++)stone[i*height+y]=row[i];}
+            for(int i=0;i<many;i++){
+                var up=stone.AsSpan(i*height,height);
+                if(up.IndexOf(true)>=0)Cliff(start+i,up,tones.AsSpan(i*height,height),c,red,high,shades,snows);
             }
+            for(int y=0;y<height;y++)for(int i=0;i<many;i++){
+                if(!stone[i*height+y])continue;
+                int k=y*width+start+i;
+                pixels[k]=tones[i*height+y];solid[k]=true;
+            }
+            ArrayPool<bool>.Shared.Return(stone);ArrayPool<int>.Shared.Return(tones);
         });
         // Pines hold on in small groups.
         for(int i=0;i<34;i++){
@@ -174,16 +247,18 @@ internal sealed partial class RiverPaint
     void Chasm()
     {
         int far=dawn?0x9db4c4:0x3d4662;
-        Parallel.For(0,width,x=>{
+        Parallel.For(0,width,[MethodImpl(MethodImplOptions.AggressiveOptimization)](x)=>{
             int up=0,fall=52+(int)(18*Noise(x,3,39)+7*Noise(x,8,9)),c;
-            var crests=new int[3];
+            Span<int> crests=stackalloc int[3];
+            Upright shore=new(this,x,13),right=new(this,x+2,14),left=new(this,x-2,14);
+            float seam=4*Noise(x,5,30);
             for(int r=0;r<3;r++)crests[r]=386+r*42-(int)(26*Noise(x+r*300,r*50,64)+9*Noise(x,r*70,17));
             for(int y=300;y<height;y++){
-                if(Edge(x,y)>-6+5*Noise(x,y,13)){up=0;continue;}
+                if(edge[y*width+x]>-6+5*shore.At(y)){up=0;continue;}
                 up++;
                 if(up<fall){
-                    float turn=Noise(x+2,up*.2f,14)-Noise(x-2,up*.2f,14);
-                    c=Shade(0x695e6c,(up<2?48:up<5?20:0)+(turn>.05f?-26:turn<-.05f?10:-7)-up*2/3-((up+(int)(4*Noise(x,5,30)))%13==0?15:0));
+                    float turn=right.At(up*.2f)-left.At(up*.2f);
+                    c=Shade(0x695e6c,(up<2?48:up<5?20:0)+(turn>.05f?-26:turn<-.05f?10:-7)-up*2/3-((up+(int)seam)%13==0?15:0));
                 }else{
                     // Three ridges stand in flat bands of mist.
                     c=Shade(far,-34+(y-340)/22*3);
@@ -197,6 +272,7 @@ internal sealed partial class RiverPaint
             }
         });
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void River()
     {
         int deep=dawn?0x3d7590:0x2b4a62;

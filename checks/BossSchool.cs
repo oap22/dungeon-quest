@@ -127,8 +127,9 @@ static class BossSchool
                 var one=shelf[random.Next(shelf.Count)];
                 net.Train(one.Seen,one.Output,one.Harm,rate);
             }
+            var hiddenNow=new float[hidden];
             double error=0,mean=test.Average(l=>l.Harm),spread=test.Average(l=>(l.Harm-mean)*(l.Harm-mean));
-            foreach(var l in test){float e=net.Value(net.Features(l.Seen),l.Output)-l.Harm;error+=e*e/test.Length;}
+            foreach(var l in test){net.Features(l.Seen,hiddenNow);float e=net.Value(hiddenNow,l.Output)-l.Harm;error+=e*e/test.Length;}
             if(!double.IsFinite(error))throw new Exception("The net broke. Try another seed or fewer passes.");
             Console.WriteLine($"round {round+1}/{rounds}: {shelf.Count} choices, exam error {error:F4} (guessing the mean {spread:F4}), mean harm {mean:F3}");
             if(round==0 || round==rounds/3 || round==rounds-1)

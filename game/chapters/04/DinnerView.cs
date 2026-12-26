@@ -51,11 +51,7 @@ public partial class Room
         float dark=!t.Alive?left>0?.9f:.62f:t.Kneeling?.4f:t.Part switch{1=>.45f,2=>.9f-.05f*lights,_=>.93f};
         dinnerDark=fresh?dark:Mathf.MoveToward(dinnerDark,dark,Math.Max(0,dt)*.5f);
         nearer.Add(()=>{
-            if(dinnerDark>.01f){
-                var pools=new List<(V,float,float)>{(visit.Feet-new V(0,12),58,.72f)};
-                for(int i=0;i<6;i++)if(dinnerFlames[i]>.05f)pools.Add((SetTables.Candles[i]+new V(0,8),SetTables.Light,dinnerFlames[i]));
-                CandleDark(dinnerDark,pools.ToArray());
-            }
+            if(dinnerDark>.01f)CandleDark(dinnerDark,visit.Feet-new V(0,12),dinnerFlames);
             DinnerGuests();
             if(one is {Down:false})MarkGround(one,.2f,true);
             if(one is {Down:true})Swept(one);
@@ -85,6 +81,7 @@ public partial class Room
             _=>new(t.Moving?walk:idle,t.Hushing?Bestiary.Hurries:t.Part==1?Bestiary.Guarded:Bestiary.Unguarded)};
     }
     /// <summary>The exact ground of one blow. After the dark it is drawn again, but not over the people.</summary>
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void MarkGround(DinnerTrial.Mark one,float fill,bool over=false)
     {
         const int n=MarkWide;

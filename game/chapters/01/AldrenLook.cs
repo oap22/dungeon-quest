@@ -22,7 +22,7 @@ public partial class Room
             visit.Step(dt,move,false,attack:swing,aim:aim);
             clock+=dt;
         }
-        void Save(string name){Render();frame.SavePng(Path.Combine(folder,name+".png"));}
+        void Save(string name){Render();frame.Keep(Path.Combine(folder,name+".png"));}
         const float dt=1f/60;
         if(words.Length>0){
             Meet(int.Parse(words[0]));

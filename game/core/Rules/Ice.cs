@@ -115,5 +115,10 @@ public sealed partial class Encounter
             hero.ReceiveBlow((away.LengthSquared()<.01f?Vector2.UnitY:Vector2.Normalize(away))*50,false,hero.Gifts.Absorb(1));
         }
     }
-    bool OverHole(Vector2 p,Vector2 from)=>Icy && Holes.Exists(h=>Apart(p,h.At)<h.Radius && Apart(p,h.At)<Apart(from,h.At));
+    bool OverHole(Vector2 p,Vector2 from)
+    {
+        if(!Icy)return false;
+        foreach(var h in Holes)if(Apart(p,h.At)<h.Radius && Apart(p,h.At)<Apart(from,h.At))return true;
+        return false;
+    }
 }

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Numerics;
 
 /// <summary>The way around solid things, for anyone who walks. The floor is a grid of small squares.</summary>
@@ -8,44 +7,73 @@ using System.Numerics;
 internal sealed class Trail(Vector2 low,Vector2 high,Func<Vector2,bool> blocked,Func<Vector2,Vector2,float,bool> free)
 {
     const int Cell=10;
-    readonly int columns=(int)(high.X-low.X)/Cell+1,rows=(int)(high.Y-low.Y)/Cell+1;
-    // Steps from each square to the goal. 0 is not known yet, and a wall stays at the largest number.
+    // The grid has a wall of one square all around, so that nobody has to look for its ends.
+    readonly int columns=(int)(high.X-low.X)/Cell+1,rows=(int)(high.Y-low.Y)/Cell+1,wide=(int)(high.X-low.X)/Cell+3;
+    // Steps from each square to the goal. -1 is not known, and a wall stays at the largest number.
     int[] far;
-    int aim=-1;
-    // Whether a square is solid does not change while this trail lives.
-    sbyte[] solid;
+    // The same before anyone has walked, and -2 until somebody first asks for the square. After that the answer stays while this trail lives.
+    int[] bare;
+    Vector2[] middles;
+    int aim=-1,sight;
+    int[] pending;
 
-    Vector2 Middle(int k)=>new(Math.Min(high.X,low.X+k%columns*Cell),Math.Min(high.Y,low.Y+k/columns*Cell));
-    int Square(Vector2 p)=>Math.Clamp((int)MathF.Round((p.Y-low.Y)/Cell),0,rows-1)*columns+Math.Clamp((int)MathF.Round((p.X-low.X)/Cell),0,columns-1);
-    bool Blocked(int k)
-    {
-        solid??=new sbyte[columns*rows];
-        if(solid[k]==0)solid[k]=(sbyte)(blocked(Middle(k))?1:-1);
-        return solid[k]>0;
-    }
+    int Square(Vector2 p)=>(Math.Clamp((int)MathF.Round((p.Y-low.Y)/Cell),0,rows-1)+1)*wide+Math.Clamp((int)MathF.Round((p.X-low.X)/Cell),0,columns-1)+1;
     bool Known(int k)=>far[k] is >=0 and <int.MaxValue;
+    void Survey()
+    {
+        int all=wide*(rows+2);
+        (far,bare,middles,pending)=(new int[all],new int[all],new Vector2[all],new int[all]);
+        Array.Fill(bare,int.MaxValue);
+        for(int y=0;y<rows;y++)for(int x=0;x<columns;x++){
+            int k=(y+1)*wide+x+1;
+            middles[k]=new(Math.Min(high.X,low.X+x*Cell),Math.Min(high.Y,low.Y+y*Cell));
+            bare[k]=-2;
+        }
+    }
+    bool Open(int k)
+    {
+        if(bare[k]==-2)bare[k]=blocked(middles[k])?int.MaxValue:-1;
+        return bare[k]<0;
+    }
+    // Two goals in one square can have other squares in sight. A trail that is asked again must answer like a new one.
+    Vector2 exact;
+    int call,flooded;
+    /// <summary>The next question comes from somebody else, who may only use the steps to the same point.</summary>
+    internal void Again()=>call++;
     void Flood(Vector2 goal)
     {
         int start=Square(goal);
-        if(aim==start)return;
-        aim=start;
-        far??=new int[columns*rows];
-        Array.Fill(far,-1);
-        var next=new Queue<int>();
-        far[start]=0;next.Enqueue(start);
+        if(aim==start && (flooded==call || goal==exact)){flooded=call;return;}
+        if(far==null)Survey();
+        exact=goal;flooded=call;
         // Someone can stand in a gap that is narrower than a square. Start from every square that they can see close by.
-        for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){
-            int n=start+y*columns+x;
-            if(n<0 || n>=far.Length || far[n]>=0 || Math.Abs(n%columns-start%columns)>2 || Blocked(n) || !free(Middle(n),goal,0))continue;
-            far[n]=Math.Abs(x)+Math.Abs(y);next.Enqueue(n);
+        int seen=0,column=start%wide,row=start/wide;
+        for(int y=-2,bit=0;y<=2;y++)for(int x=-2;x<=2;x++,bit++){
+            if((x|y)==0 || column+x<1 || column+x>columns || row+y<1 || row+y>rows)continue;
+            int n=start+y*wide+x;
+            if(Open(n) && free(middles[n],goal,0))seen|=1<<bit;
         }
-        while(next.Count>0){
-            int k=next.Dequeue();
-            foreach(int step in stackalloc[]{-1,1,-columns,columns}){
-                int n=k+step;
-                if(n<0 || n>=far.Length || far[n]>=0 || Math.Abs(step)==1 && n/columns!=k/columns)continue;
-                far[n]=Blocked(n)?int.MaxValue:far[k]+1;
-                if(far[n]!=int.MaxValue)next.Enqueue(n);
+        // The steps come only from the square of the goal and from the squares in its sight.
+        if(aim==start && sight==seen)return;
+        aim=start;sight=seen;
+        Array.Copy(bare,far,far.Length);
+        int[] next=pending,steps=far;
+        int first=0,last=0;
+        steps[start]=0;next[last++]=start;
+        for(int y=-2,bit=0;y<=2;y++)for(int x=-2;x<=2;x++,bit++)if((seen>>bit&1)!=0){
+            int n=start+y*wide+x;
+            steps[n]=Math.Abs(x)+Math.Abs(y);next[last++]=n;
+        }
+        while(first<last){
+            int k=next[first++],then=steps[k]+1;
+            if(steps[k-1]<0)Enter(k-1);
+            if(steps[k+1]<0)Enter(k+1);
+            if(steps[k-wide]<0)Enter(k-wide);
+            if(steps[k+wide]<0)Enter(k+wide);
+            void Enter(int n)
+            {
+                if(steps[n]==-2 && !Open(n)){steps[n]=int.MaxValue;return;}
+                steps[n]=then;next[last++]=n;
             }
         }
     }
@@ -55,28 +83,37 @@ internal sealed class Trail(Vector2 low,Vector2 high,Func<Vector2,bool> blocked,
         Vector2 To(Vector2 to)=>Vector2.DistanceSquared(from,to)<.0001f?Vector2.Zero:Vector2.Normalize(to-from);
         if(free(from,goal,1))return To(goal);
         Flood(goal);
-        // The nearest square that leads there, but not one behind a wall.
-        int here=-1,at=Square(from);
-        for(int y=-4;y<=4;y++)for(int x=-4;x<=4;x++){
-            int k=at+y*columns+x;
-            if(k<0 || k>=far.Length || Math.Abs(k%columns-at%columns)>4 || !Known(k))continue;
-            float gap=Vector2.DistanceSquared(Middle(k),from);
-            if(gap<=1600 && (here<0 || gap<Vector2.DistanceSquared(Middle(here),from)) && free(from,Middle(k),0))here=k;
+        // The nearest square that leads there, but not one behind a wall. Of two that are as near, the first one.
+        int here=-1,at=Square(from),column=at%wide,row=at/wide,count=0;
+        Span<(float Gap,int Square)> near=stackalloc (float,int)[81];
+        for(int y=Math.Max(-4,1-row);y<=Math.Min(4,rows-row);y++)for(int x=Math.Max(-4,1-column);x<=Math.Min(4,columns-column);x++){
+            int k=at+y*wide+x;
+            if(!Known(k))continue;
+            float gap=Vector2.DistanceSquared(middles[k],from);
+            if(gap<=1600)near[count++]=(gap,k);
+        }
+        while(count>0){
+            int nearest=0;
+            for(int i=1;i<count;i++)if(near[i].Gap<near[nearest].Gap)nearest=i;
+            if(free(from,middles[near[nearest].Square],0)){here=near[nearest].Square;break;}
+            near[(nearest+1)..count].CopyTo(near[nearest..]);
+            count--;
         }
         if(here<0)return null;
         // Follow the squares towards the goal, and cut each corner that lies in plain sight.
         int best=here;
+        ReadOnlySpan<int> steps=stackalloc[]{-1,1,-wide,wide};
         for(int i=0,k=here;i<14 && far[k]>0;i++){
             int from0=k;
-            foreach(int step in stackalloc[]{-1,1,-columns,columns}){
+            foreach(int step in steps){
                 int n=from0+step;
-                if(n>=0 && n<far.Length && Known(n) && far[n]<far[k] && (Math.Abs(step)!=1 || n/columns==from0/columns))k=n;
+                if(Known(n) && far[n]<far[k])k=n;
             }
             if(k==from0)break;
-            if(i==0 && Vector2.Distance(Middle(here),from)<Cell || free(from,Middle(k),2))best=k;
+            if(i==0 && Vector2.Distance(middles[here],from)<Cell || free(from,middles[k],2))best=k;
         }
         // The last square lies beside the goal, in plain sight of it.
-        return To(far[best]==0 && Vector2.Distance(Middle(best),from)<4?goal:Middle(best));
+        return To(far[best]==0 && Vector2.Distance(middles[best],from)<4?goal:middles[best]);
     }
 
     /// <summary>The way that a foe walks. When walls close every way, it comes as near as it can and waits there.</summary>
@@ -85,9 +122,13 @@ internal sealed class Trail(Vector2 low,Vector2 high,Func<Vector2,bool> blocked,
         if(Way(from,goal) is {} way)return way;
         Flood(from);
         int near=-1;
-        for(int k=0;k<far.Length;k++)
-            if(Known(k) && !Blocked(k) && (near<0 || Vector2.DistanceSquared(Middle(k),goal)<Vector2.DistanceSquared(Middle(near),goal)))near=k;
-        return near<0 || Vector2.Distance(Middle(near),from)<6?Vector2.Zero:Way(from,Middle(near)) ?? Vector2.Zero;
+        float least=0;
+        for(int k=0;k<far.Length;k++){
+            if(!Known(k) || !Open(k))continue;
+            float gap=Vector2.DistanceSquared(middles[k],goal);
+            if(near<0 || gap<least)(near,least)=(k,gap);
+        }
+        return near<0 || Vector2.Distance(middles[near],from)<6?Vector2.Zero:Way(from,middles[near]) ?? Vector2.Zero;
     }
 
     /// <summary>A straight walk over ground that only knows whether a point is open.</summary>

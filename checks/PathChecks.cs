@@ -10,6 +10,11 @@ static class PathChecks
     static readonly string[] waits={"Spitter","Siren","Hound","Aldren","Caelan"};
     static readonly Vector2[] sides={new(3,0),new(-3,0),new(0,3),new(0,-3)};
     static bool Open(Encounter fight,Vector2 p)=>Vector2.Distance(fight.Constrain(p),p)<.01f;
+    static bool Wide(Encounter fight,Vector2 p)
+    {
+        foreach(var d in sides)if(!Open(fight,p+d))return false;
+        return true;
+    }
     /// <summary>Whether something solid lies on the straight line.</summary>
     static bool Blocked(Encounter fight,Vector2 a,Vector2 b)
     {
@@ -25,9 +30,10 @@ static class PathChecks
         while(next.Count>0){
             var k=next.Dequeue();
             if(Vector2.Distance(a+new Vector2(k.X,k.Y)*6,b)<7)return true;
-            foreach(var n in new[]{(k.X+1,k.Y),(k.X-1,k.Y),(k.X,k.Y+1),(k.X,k.Y-1)}){
+            for(int side=0;side<4;side++){
+                (int,int) n=side switch{0=>(k.X+1,k.Y),1=>(k.X-1,k.Y),2=>(k.X,k.Y+1),_=>(k.X,k.Y-1)};
                 var to=a+new Vector2(n.Item1,n.Item2)*6;
-                if(Vector2.Distance(to,a)<400 && seen.Add(n) && sides.All(d=>Open(fight,to+d)))next.Enqueue(n);
+                if(Vector2.Distance(to,a)<400 && seen.Add(n) && Wide(fight,to))next.Enqueue(n);
             }
         }
         return false;

@@ -46,12 +46,21 @@ public partial class Room
         if(t.FaceOpen)Ring(t.Face+new V(0,DeepTrial.FaceReach-14),30+1.5f*MathF.Sin(clock*6),t.FaceFlash>0?"ffffff":"ffd25e");
         if(t.Rope is {} hook)Stroke((int)visit.Feet.X,(int)visit.Feet.Y-12,(int)hook.X,(int)hook.Y-8,1,"ffda86");
         float level=t.Part==1?.42f:t.Part==2?.2f:.16f,bank=t.Part==1?72:-60;
-        Func<int,int,float> clear=t.Sweeps.Count+t.Presses.Count==0?null:(x,y)=>{
-            float open=0;
-            foreach(var one in t.Sweeps)open=Math.Max(open,SweepClear(y,one.At.Y,one.Down?1:one.Progress));
+        Func<int,float[],bool> clear=t.Sweeps.Count+t.Presses.Count==0?null:(y,row)=>{
+            float band=0;
+            foreach(var one in t.Sweeps)band=Math.Max(band,SweepClear(y,one.At.Y,one.Down?1:one.Progress));
+            bool any=band>0;
+            if(any)Array.Fill(row,band);
             // An arm that comes down pushes the fog away from its place.
-            foreach(var one in t.Presses)open=Math.Max(open,Math.Clamp((DeepArms.Press+12-V.Distance(new(x,y),one.At))/12,0,1)*(one.Down?1:Math.Min(1,one.Progress*2)));
-            return open;
+            foreach(var one in t.Presses){
+                const float far=DeepArms.Press+12;
+                if(MathF.Abs(y-one.At.Y)>far+1)continue;
+                if(!any){Array.Clear(row);any=true;}
+                float part=one.Down?1:Math.Min(1,one.Progress*2);
+                for(int x=Math.Max(View.Left,(int)(one.At.X-far)-1);x<=Math.Min(View.Right-1,(int)(one.At.X+far)+1);x++)
+                    row[x-View.Left]=Math.Max(row[x-View.Left],Math.Clamp((far-V.Distance(new(x,y),one.At))/12,0,1)*part);
+            }
+            return any;
         };
         nearer.Add(()=>{
             DeepFog(level,bank,clear,t.Holding);

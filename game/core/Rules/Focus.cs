@@ -42,10 +42,20 @@ public sealed partial class StreetRun
         if (Mark != null && !Keeps(Mark)) Mark = null;
         if (Mark == null)
         {
-            var near = Fight.Foes.Where(f => Fight.CanMark(f) && Far(f) <= MarkRange).OrderBy(Far).ToArray();
-            // Two quick presses go to the next foe around the traveller.
-            bool again = pressed && Clock - letGo < AgainSeconds && near.Length > 1 && near.Contains(lastMark);
-            Mark = again ? near.Where(f => f != lastMark).MinBy(f => Around(lastMark, f)) : near.FirstOrDefault();
+            // Two quick presses go to the next foe around the traveller, and of two at the same angle to the nearer one.
+            bool again = pressed && Clock - letGo < AgainSeconds && lastMark != null && Near(lastMark) && Array.IndexOf(Fight.Foes, lastMark) >= 0;
+            Foe next = null;
+            float least = 0, turn = 0;
+            foreach (var foe in Fight.Foes)
+            {
+                if (!Near(foe)) continue;
+                float far = Far(foe);
+                if (Mark == null || far < least) (Mark, least) = (foe, far);
+                if (!again || foe == lastMark) continue;
+                float around = Around(lastMark, foe);
+                if (next == null || around < turn || around == turn && far < Far(next)) (next, turn) = (foe, around);
+            }
+            Mark = next ?? Mark;
             byHand = false;
         }
         float tilt = aim.Length();
@@ -62,6 +72,7 @@ public sealed partial class StreetRun
     }
     void DropMark() { Mark = lastMark = null; holding = flicked = byHand = false; }
 
+    bool Near(Foe foe) => Fight.CanMark(foe) && Far(foe) <= MarkRange;
     float Far(Foe foe) => Vector2.Distance(foe.Enemy, Feet);
     bool Keeps(Foe foe) => Array.IndexOf(Fight.Foes, foe) >= 0 && Fight.CanMark(foe) && Far(foe) <= KeepRange;
     static float Angle(Vector2 v) => MathF.Atan2(v.Y, v.X);
@@ -82,7 +93,7 @@ public sealed partial class StreetRun
     {
         if (way.LengthSquared() < 1) return;
         float octant = Angle(way) / Octant;
-        if (Math.Abs(Math.IEEERemainder(octant - Facing, 8)) <= .58) return;
+        if (Math.Abs(WrapEight(octant - Facing)) <= .58) return;
         Facing = ((int)MathF.Round(octant) + 8) % 8;
         poseAngle = MathF.IEEERemainder(Facing * Octant, MathF.Tau);
     }

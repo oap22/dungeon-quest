@@ -11,12 +11,21 @@ public partial class Room
     Image Lit(Image body)
     {
         if(litBodies.TryGetValue(body,out var lit))return lit;
-        lit=Image.CreateEmpty(body.GetWidth(),body.GetHeight(),false,Image.Format.Rgba8);
-        for(int y=0;y<body.GetHeight();y++)for(int x=0;x<body.GetWidth();x++){
-            var c=body.GetPixel(x,y);
-            if(c.A<.3f)continue;
-            lit.SetPixel(x,y,Canvas.Ink("e09b3c").Lerp(Canvas.Ink("fffbe0"),Math.Clamp(c.Luminance*1.5f+.12f,0,1)));
+        var sheet=Canvas.Read(body);
+        var made=new uint[sheet.Pixels.Length];
+        // Bodies have a few flat tones, so most pixels repeat the one before.
+        uint last=0,light=0;
+        for(int i=0;i<made.Length;i++){
+            uint p=sheet.Pixels[i];
+            if(p==0)continue;
+            if(p!=last){
+                var c=Canvas.Unpack(p);
+                light=c.A<.3f?0:Canvas.Stored(Canvas.Ink("e09b3c").Lerp(Canvas.Ink("fffbe0"),Math.Clamp(c.Luminance*1.5f+.12f,0,1)));
+                last=p;
+            }
+            made[i]=light;
         }
+        lit=Canvas.Finish(new(made,sheet.Width,sheet.Height));
         return litBodies[body]=lit;
     }
     /// <summary>From 1 when the light opens to 0 when it is gone.</summary>
@@ -30,10 +39,11 @@ public partial class Room
         int x=(int)one.Body.Enemy.X-cx,y=(int)one.Body.Enemy.Y-cy;
         float left=Math.Clamp(one.Body.Shown/StreetRun.DawnSeconds*1.8f,0,1);
         frame.Glow(x,y-20,40,38,Canvas.Ink("ffe178"),.55f*left);
-        var body=one.Body.Flash>0?Flash(Model(name,HordePose(one),one.Aim.X>=0?1:-1).Body):Lit(Model(name,HordePose(one),one.Aim.X>=0?1:-1).Body);
+        var body=Canvas.Read(one.Body.Flash>0?Flash(Model(name,HordePose(one),one.Aim.X>=0?1:-1).Body):Lit(Model(name,HordePose(one),one.Aim.X>=0?1:-1).Body));
+        int weight=Canvas.Weight(.92f*left);
         for(int j=0;j<kind.Height;j++)for(int i=0;i<kind.Width;i++){
-            var ink=body.GetPixel(i,j);
-            if(ink.A>0)frame.Tint(x-kind.Width/2+i,y-kind.Foot+j,ink,.92f*left);
+            uint ink=body.Pixels[j*body.Width+i];
+            if(ink>>24!=0)frame.Tint(x-kind.Width/2+i,y-kind.Foot+j,Canvas.Trip(ink),weight);
         }
     }
 

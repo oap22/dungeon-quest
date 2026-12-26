@@ -24,7 +24,7 @@ internal sealed class AbyssalLancer(Visit visit):Bout(visit,"undertow")
     internal bool Taut=>State is Do.Tight or Do.Gone || State==Do.Empty;
     internal static readonly Vector2[] Chairs={new(54,122),new(22,176),new(450,86),new(462,234),new(28,250)};
     static readonly (Vector2,Vector2)[] blocks=Array.ConvertAll(Chairs,c=>(c+new Vector2(0,-3),new Vector2(12,7)));
-    internal override System.Collections.Generic.IReadOnlyList<(Vector2 At,Vector2 Half)> Blocks=>blocks;
+    internal override (Vector2 At,Vector2 Half)[] Blocks=>blocks;
     int thrust,lead,last=-1;
     bool spent;
     Vector2 before;

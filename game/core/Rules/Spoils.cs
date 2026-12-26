@@ -24,7 +24,7 @@ public sealed partial class Visit
     internal const int HoardGold=3,MostFoes=10;
     static readonly Dictionary<string,Vector2> hoards=new(){["grove/3"]=new(372,108),["mines/2"]=new(372,108),
         ["grove/9"]=new(420,120),["grove/13"]=new(240,112),["mines/7"]=new(420,206)};
-    internal Vector2? HoardAt=>Chamber!=null && hoards.TryGetValue(Progress.Area,out var at)?at:null;
+    internal Vector2? HoardAt=>Chamber is {} hall?Facts(hall).Hoard:null;
     internal bool HoardOpen=>Progress.Hoards.Contains(Progress.Area);
     internal bool AtHoard=>HoardAt is Vector2 at && !HoardOpen && Hero.Fight.Cleared && Vector2.Distance(Feet,at)<38;
     void OpenHoard()
@@ -48,12 +48,22 @@ public sealed partial class Visit
         return owned.ToArray();
     }
     /// <summary>The relic in use: the one the traveller chose, or else the newest.</summary>
-    internal string Boon=>Boons() is var owned && Array.IndexOf(owned,Progress.Boon)>=0?Progress.Boon:owned.LastOrDefault()??"";
+    internal string Boon
+    {
+        get {
+            // The same order as Boons, without a list, because every frame asks.
+            string newest="";
+            bool Mine(string relic){newest=relic;return relic==Progress.Boon;}
+            if(Progress.Spring && Mine("Relic of Spring") || Progress.Taken.Contains("grove:Relic of Growth") && Mine("Relic of Growth") ||
+               Progress.Taken.Contains("mines:Relic of Flame") && Mine("Relic of Flame"))return Progress.Boon;
+            return newest;
+        }
+    }
     internal bool Choose(string relic)
     {
         if(Array.IndexOf(Boons(),relic)<0)return false;
         Progress.Boon=relic;
-        if(Chamber!=null && Hero.Fight!=null)Hero.Fight.ShotHearts=ShotCost;
+        if(Chamber is not null && Hero.Fight!=null)Hero.Fight.ShotHearts=ShotCost;
         return true;
     }
     float ShotCost=>(Flame && Chamber.Enemy!="Archer"?.5f:1)*(MajorFight?BlowCost(Rank):1);
@@ -85,7 +95,8 @@ public sealed partial class Visit
     {
         var foes=Hero.Fight.Foes;
         bool regular=Chamber.Guardian=="" && !Memory;
-        var standing=foes.Select(foe=>foe.Life>0).ToArray();
+        Span<bool> standing=foes.Length<=64?stackalloc bool[foes.Length]:new bool[foes.Length];
+        for(int i=0;i<foes.Length;i++)standing[i]=foes[i].Life>0;
         Hero.Step(input,false,dt,Gear);
         // A beaten miniboss takes its minions along.
         if(Led && foes.Length>1 && standing[0] && foes[0].Life<=0)foreach(var minion in foes)minion.Life=0;
@@ -96,7 +107,10 @@ public sealed partial class Visit
     }
     void GatherSpoils()
     {
-        if(Hero.Hearts<=0)return;
+        if(Hero.Hearts<=0 || Progress.Spoils.Count==0)return;
+        bool any=false;
+        foreach(var (_,drop) in Progress.Spoils)any|=drop.Hall==Progress.Area && !(Vector2.Distance(Feet,new(drop.X,drop.Y))>27);
+        if(!any)return;
         foreach(var (foe,drop) in Progress.Spoils.ToArray()){
             if(drop.Hall!=Progress.Area || Vector2.Distance(Feet,new(drop.X,drop.Y))>27)continue;
             if(drop.Gold){Progress.Purse.Add(foe);GainGold(1);}

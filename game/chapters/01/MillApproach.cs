@@ -4,8 +4,7 @@ using System;
 // The mill seen from the road: dry banks, the river, and a wheel that Aldren's magic holds still.
 partial class Mill
 {
-    Canvas approach;
-    bool approachFree;
+    static readonly Early<bool,Canvas> approach=new(Approach);
     static readonly string[] dry={"59582f","66643a","757040","857d44","9a8f4e","b1a35c"},
         fresh={"4b6533","5a7439","698440","7f9548","9aa754","b9bb64"};
     static readonly string[] rapids={"28546a","2d5c70","336779","3b7480"};
@@ -21,26 +20,28 @@ partial class Mill
     }
     static int Bank(int y)=>418+(int)((315-y)*.86f+Room.Noise(4,y,29)*20+Room.Noise(9,y,7)*5);
 
-    Canvas Approach(bool free)
+    static Canvas Approach(bool free)
     {
+        // The wheel is a very large picture, so another core unpacks it while this one paints.
+        var wheel=System.Threading.Tasks.Task.Run(()=>Canvas.Read(Art("mill/wheel")));
         var plate=Art("mill/approach");
         var g=new Canvas(plate.GetWidth(),plate.GetHeight(),-View.Left,-View.Top);
         g.BlitRect(plate,new(Vector2I.Zero,plate.GetSize()),Canvas.Window.Position);
-        for(int y=View.Top;y<View.Bottom;y++)for(int x=View.Left;x<View.Right;x++){
-            int out_=x-Bank(y);
+        System.Threading.Tasks.Parallel.For(View.Top,View.Bottom,[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] (y)=>{int bank=Bank(y);for(int x=View.Left;x<View.Right;x++){
+            int out_=x-bank;
             if(out_<-74 || y<138){g.SetPixel(x,y,Ground(g.GetPixel(x,y),x,y,free));continue;}
             if(out_<-10){
                 // Open bank between the clearing and the water.
                 if(y<198-out_/3 && out_<-40){g.SetPixel(x,y,Ground(g.GetPixel(x,y),x,y,free));continue;}
                 int tone=Math.Clamp((int)(Room.Noise(x+(y>>1),y*3/2,31)*4+(Room.Hash(x>>2,y>>1)&7)*.13f),0,4);
-                g.SetPixel(x,y,Canvas.Ink((free && Room.Noise(x+90,y,37)>.38f?fresh:dry)[tone]));
-            }else if(out_<0)g.SetPixel(x,y,Canvas.Ink(out_<-6?"6e5a3a":out_<-3?"54452f":"33383c"));
+                g.FillRect(x,y,1,1,Canvas.Bits((free && Room.Noise(x+90,y,37)>.38f?fresh:dry)[tone]));
+            }else if(out_<0)g.FillRect(x,y,1,1,Canvas.Bits(out_<-6?"6e5a3a":out_<-3?"54452f":"33383c"));
             else{
                 bool foam=out_<3 && Room.Noise(x,y,6)>.36f;
                 int tone=Math.Clamp((int)(Room.Noise(x,y*2,34)*3.4f),0,3);
-                g.SetPixel(x,y,Canvas.Ink(foam?"7fb0ac":out_<8?"234a5a":rapids[tone]));
+                g.FillRect(x,y,1,1,Canvas.Bits(foam?"7fb0ac":out_<8?"234a5a":rapids[tone]));
             }
-        }
+        }});
         for(int i=0;i<90;i++){
             int y=140+Room.Hash(i,21)%172,x=Bank(y)+12+Room.Hash(i,22)%150;
             if(x<View.Right-14)Room.Dab(g,x,y,5+i%9,1,i%4==0?"7fb0ac":"437a8a");
@@ -57,12 +58,12 @@ partial class Mill
             Room.Tuft(g,x,y,Room.Hash(i,33),free?"c3c069":"b7a75e",free?"8a9c4a":"8f854a",free?"4b6533":"59582f");
         }
         // The race below the wheel takes the light of the moving water above it.
-        var spin=Art("mill/wheel");
+        var spin=wheel.Result;
         for(int x=70;x<166;x++){
             Color above=default,below=default;
             for(int k=-5;k<=5;k++)for(int j=0;j<4;j++){
                 int a=Math.Clamp(x+k,72,163);
-                above+=spin.GetPixel(a-52,146+j)/44f;below+=g.GetPixel(a,190+j)/44f;
+                above+=Canvas.Unpack(spin.Pixels[(146+j)*spin.Width+a-52])/44f;below+=g.GetPixel(a,190+j)/44f;
             }
             for(int y=190;y<222;y++){
                 var c=g.GetPixel(x,y);
@@ -90,7 +91,7 @@ partial class Mill
             Box(x,y,1,1,x is 366 or 387?"231d28":joint?"413d48":x<373?"a39a90":block%2==0?"7f7a7c":"6b666d");
         }
         Box(362,-25,30,6,"231d28");Box(363,-24,28,4,"8d8788");Box(363,-24,28,1,"c5bcae");
-        for(int i=0;i<14;i++)for(int j=0;j<20-i;j++)g.Tint(388+i,6+i/2+j,Canvas.Ink("15121f"),.4f);
+        for(int i=0;i<14;i++)for(int j=0;j<20-i;j++)g.Tint(388+i,6+i/2+j,Canvas.Bits("15121f"),Canvas.Weight(.4f));
         // A gap in the roof shows rafters until the mill runs again.
         for(int j=0;j<23;j++){
             int l=212+Room.Hash(j/3,4)%6,r=243-Room.Hash(j/3,6)%7;
@@ -182,7 +183,7 @@ partial class Mill
                 if(layer==2 && i%5<3)Room.Dab(grip,p.X-w/2,p.Y-w/2,1,1,"9c5a48");
             }
         }
-        img.BlendRect(grip.Image,new(0,0,160,190),new(44,20));
+        img.BlendRect(grip,new(0,0,160,190),new(44,20));
         // Light crawls up every root and gathers at its tip.
         for(int k=0;k<roots.Length;k++){
             for(int j=0;j<3;j++){
@@ -195,7 +196,7 @@ partial class Mill
         for(int i=0;i<26;i++){
             int rise=(f+i*23)%120;
             int x=72+i*37%100+(int)(5*Math.Sin(i+f*.05)),y=190-rise;
-            img.Tint(x,y,new("c79bff"),.8f*(1-rise/120f));img.Tint(x,y+1,new("8a4fd0"),.5f*(1-rise/120f));
+            img.Tint(x,y,Canvas.Bits("c79bff"),Canvas.Weight(.8f*(1-rise/120f)));img.Tint(x,y+1,Canvas.Bits("8a4fd0"),Canvas.Weight(.5f*(1-rise/120f)));
         }
     }
 
@@ -204,7 +205,7 @@ partial class Mill
     {
         for(int i=0;i<34;i++){
             int x=74+i*37%88,y=192+i*53%118;
-            for(int k=0;k<5+i%6;k++)img.Tint(x+k+(int)(2*Math.Sin(f*.02+i)),y,new("7f8f4e"),.5f);
+            for(int k=0;k<5+i%6;k++)img.Tint(x+k+(int)(2*Math.Sin(f*.02+i)),y,Canvas.Bits("7f8f4e"),Canvas.Weight(.5f));
         }
     }
     void Freed(Canvas img,int f)
@@ -214,7 +215,7 @@ partial class Mill
             int r=2+(int)(t*7);
             int a=377+(int)(t*30+Math.Sin(f*.03+i*2)*3*t),b=-26-(int)(t*30);
             for(int y=-r;y<=r;y++)for(int x=-r;x<=r;x++)
-                if(x*x+y*y*2<=r*r)img.Tint(a+x,b+y,new(y<0?"d2ced2":"8d8a9a"),.3f*(1-t));
+                if(x*x+y*y*2<=r*r)img.Tint(a+x,b+y,Canvas.Bits(y<0?"d2ced2":"8d8a9a"),Canvas.Weight(.3f*(1-t)));
         }
     }
 }

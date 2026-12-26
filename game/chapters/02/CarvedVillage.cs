@@ -1,19 +1,28 @@
 using System;
+using System.Threading.Tasks;
+using System.Runtime.CompilerServices;
 
 // The hall of Old Hollow: Willowbrook, carved in wood by something that has only felt it through its roots.
 internal sealed partial class RiverPaint
 {
     /// <param name="still">The fight is over. The windows go dark, and nothing else changes.</param>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void CarvedVillage(bool still)
     {
         const int earth=0x3d342b,night=0x141a2c;
         // Trodden earth, with a worn track from the south door to the tree.
-        for(int y=T;y<=B;y++)for(int x=L;x<=R;x++){
-            float n=Noise(x,y,17)*.6f+Noise(x+90,y*2,6)*.4f;
-            float track=Math.Abs(x-240-9*Noise(3,y,40))-20-7*Noise(x,y,9);
-            int tone=n>.42f?9:n>.2f?4:n<-.4f?-15:n<-.15f?-7:0;
-            Rect(x,y,1,1,Shade(earth,tone+(track<0?10:track<5?4:0)-(y<T+26?(T+26-y)/2:0)));
-        }
+        const int span=R-L+1;
+        Parallel.For(T,B+1,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
+            Span<float> broad=stackalloc float[span],fine=stackalloc float[span],side=stackalloc float[span];
+            Noise(broad,L,y,17);Noise(fine,L+90,y*2,6);Noise(side,L,y,9);
+            float bend=Noise(3,y,40);
+            for(int x=L;x<=R;x++){
+                float n=broad[x-L]*.6f+fine[x-L]*.4f;
+                float track=Math.Abs(x-240-9*bend)-20-7*side[x-L];
+                int tone=n>.42f?9:n>.2f?4:n<-.4f?-15:n<-.15f?-7:0;
+                Dot(x,y,Shade(earth,tone+(track<0?10:track<5?4:0)-(y<T+26?(T+26-y)/2:0)));
+            }
+        });
         // Shavings lie everywhere. Somebody has been carving for a long time.
         for(int i=0;i<230;i++){
             int x=L+6+Next(R-L-14),y=T+12+Next(B-T-16),c=new[]{0x7a5a40,0x94704c,0x5e4634}[Next(3)];
@@ -24,18 +33,20 @@ internal sealed partial class RiverPaint
         Rect(View.Left,View.Top,View.Width,T-View.Top+2,night);
         for(int row=0;row<3;row++)for(int x=View.Left-Next(8);x<View.Right;x+=(row==2?21:12)+Next(row==2?16:9)){
             int w=row==2?7+Next(5):3+Next(4),c=new[]{0x1c2438,0x18202f,0x231f28}[row],foot=T-8+row*4;
+            var sways=new Upright(this,x,23);
             for(int y=View.Top;y<foot;y++){
-                int sway=(int)(2*Noise(x,y,23)),flare=Math.Max(0,(y-foot+9)/3);
+                int sway=(int)(2*sways.At(y)),flare=Math.Max(0,(y-foot+9)/3);
                 Rect(x+sway-flare,y,w+2*flare,1,c);Rect(x+sway-flare,y,1,1,Shade(c,13));Rect(x+sway+w+flare-1,y,1,1,Shade(c,-22));
                 if(row==2 && (y+x)%7==0)Rect(x+sway+2,y,w-3,1,Shade(c,-20));
             }
         }
-        for(int x=View.Left;x<View.Right;x++)for(int y=T-7;y<T+2+(int)(3*Noise(x,5,9));y++)Rect(x,y,1,1,Shade(earth,-52+(y-T)*2));
+        for(int x=View.Left;x<View.Right;x++)for(int y=T-7,end=T+2+(int)(3*Noise(x,5,9));y<end;y++)Rect(x,y,1,1,Shade(earth,-52+(y-T)*2));
         // The side walls are the same wood, grown shut.
         foreach(int d in new[]{-1,1})for(int i=0;i<4;i++){
             int x=d<0?L-13-i*15:R+13+i*15,w=11+Next(4);
+            var bends=new Upright(this,x,19);
             for(int y=T-12-i*3;y<View.Bottom;y++){
-                int u=x+(int)(3*Noise(x,y,19)),c=Shade(0x2c2226,-i*13);
+                int u=x+(int)(3*bends.At(y)),c=Shade(0x2c2226,-i*13);
                 Rect(u-w/2-1,y,w+2,1,0x120e16);Rect(u-w/2,y,w,1,c);
                 Rect(u-w/2,y,2,1,Shade(c,d>0?17:7));Rect(u+w/2-2,y,2,1,Shade(c,-24));
                 if((y*3+i*7)%11<3)Rect(u-1+(y/11+i)%3*2-2,y,1,1,Shade(c,-26));

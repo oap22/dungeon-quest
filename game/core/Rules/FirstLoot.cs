@@ -35,6 +35,14 @@ public sealed partial class Visit
                 throw new InvalidDataException("Invalid drop");
         }
     }
+    /// <summary>A coin or a heart. In practice the seed of the fight decides, so the same fight happens again.</summary>
+    bool Coin(int id)
+    {
+        if(Practice==null)return Random.Shared.Next(2)==0;
+        uint z=(uint)Progress.Deaths*2654435761u+(uint)id;
+        z=(z^z>>16)*0x21F0AAAD;
+        return (z^z>>15)%2==0;
+    }
     void FightWithLoot(Vector2 input,float dt,int group)
     {
         int alive=0;
@@ -57,7 +65,7 @@ public sealed partial class Visit
             int id=group>=RoadLoot?group:group+i;
             if(!Progress.FallenFoes.Add(id))continue;
             if(LootRoom==-1)p=RiverBounds(p);
-            bool gold=id is not (20 or 30) && Random.Shared.Next(2)==0;
+            bool gold=id is not (20 or 30) && Coin(id);
             Progress.Prizes[id]=new(LootRoom,p.X,p.Y,gold);
         }
         if(Hero.Hearts<=0)return;

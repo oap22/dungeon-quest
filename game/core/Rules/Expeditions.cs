@@ -16,7 +16,7 @@ public sealed partial class Visit
         get {
             if(Map!=Place.Country)return null;
             // Asked many times in every frame, nearly always about the same place.
-            if(!ReferenceEquals(lastArea,Progress.Area) || lastHall==null){
+            if(!ReferenceEquals(lastArea,Progress.Area) || lastHall is null){
                 lastHall=chambers.TryGetValue(Progress.Area,out var pair)?pair.Hall:null;
                 lastArea=Progress.Area;
             }
@@ -25,7 +25,15 @@ public sealed partial class Visit
     }
     string lastArea;
     Hall lastHall;
-    internal Site Temple=>chambers[Progress.Area].Site;
+    internal Site Temple
+    {
+        get {
+            if(!ReferenceEquals(templeArea,Progress.Area) || temple is null){temple=chambers[Progress.Area].Site;templeArea=Progress.Area;}
+            return temple;
+        }
+    }
+    string templeArea;
+    Site temple;
     static string Key(Site site,Hall hall)=>site.Door+"/"+Array.IndexOf(site.Rooms,hall);
     static void RegisterSite(int chapter,string name,string door,Func<Visit,Trial> create,params Hall[] rooms)
     {
@@ -55,8 +63,18 @@ public sealed partial class Visit
 
     // The chart case holds the hook. Keep the original Anchor Court key for saved trident ownership.
     internal bool Tidehook=>Progress.Taken.Contains("undertow:Map") || Progress.Taken.Contains("undertow:Tidehook");
-    internal bool Has(string item)=>Progress.Taken.Contains(Temple.Door+":"+item);
-    internal bool Available=>!Challenge.Sealed && Chamber.Object!="" && (Calm || Brambles) && !Has(Chamber.Object);
+    internal bool Has(string item)
+    {
+        // Asked for the same few things many times in every frame, so their names are not joined again each time.
+        string door=Temple.Door;
+        foreach(var (its,what,key) in asked)if(ReferenceEquals(its,door) && ReferenceEquals(what,item))return Progress.Taken.Contains(key);
+        string full=door+":"+item;
+        asked[askedNext++%asked.Length]=(door,item,full);
+        return Progress.Taken.Contains(full);
+    }
+    readonly (string Door,string Item,string Key)[] asked=new (string,string,string)[6];
+    uint askedNext;
+    internal bool Available=>Chamber.Object!="" && (Calm || Brambles) && !Challenge.Sealed && !Has(Chamber.Object);
     /// <summary>Nobody in this hall wants to fight.</summary>
     internal bool Calm=>Hero.Fight.Cleared || Challenge.Yields;
     internal sealed partial class Journey
@@ -70,7 +88,7 @@ public sealed partial class Visit
     internal (string Id,Vector2 At,int Side)? HiddenDoor
     {
         get {
-            if(Chamber==null)return null;
+            if(Chamber is null)return null;
             var here=Current;
             string[] ways={here.North,here.South,here.West,here.East};
             for(int i=0;i<4;i++)if(Hidden(ways[i]))
@@ -82,7 +100,7 @@ public sealed partial class Visit
     /// <summary>The dry wall within reach of the lantern.</summary>
     internal (string Id,Vector2 At,int Side)? DryWall=>HiddenDoor is {} door && Has("Ember Lantern") && Hero.Fight?.Cleared!=false && Vector2.Distance(Feet,door.At)<(Marked(door.Id)?30:62)?door:null;
     /// <summary>A room with a weapon is a deep secret. Three old marks on the wall are its only sign.</summary>
-    internal bool Marked(string id)=>chambers.TryGetValue(id,out var room) && room.Hall.Secret && room.Hall.Gear!="";
+    internal static bool Marked(string id)=>chambers.TryGetValue(id,out var room) && room.Hall.Secret && room.Hall.Gear!="";
     internal void OpenWall()
     {
         if(DryWall is not {} door)return;
@@ -94,15 +112,19 @@ public sealed partial class Visit
     internal static Vector2 FloorPoint(Vector2 p)=>Vector2.Clamp(p,new(Arena.Left,Arena.Top),new(Arena.Right,Arena.Bottom));
     internal Trial Challenge {get;private set;}
     /// <summary>Fire reaches farther than a hand.</summary>
-    internal bool AtObject=>Chamber!=null && Vector2.Distance(Feet,Spot)<(Brambles?82:34);
+    internal bool AtObject=>Chamber is not null && Vector2.Distance(Feet,Spot)<(Brambles?82:34);
     // The stone can be read again, and the spring still runs for a hurt traveller.
     bool Reusable=>Hero.Fight.Cleared && Has(Chamber.Object) &&
         (Leaves || Chamber.Object=="Inscription" || Chamber.Object=="Fountain" && Hero.Hearts<Hero.MaxHearts);
     /// <summary>A beaten guardian leaves a way straight back to the road.</summary>
     internal bool Leaves=>Chamber is {Guardian.Length:>0} && Has(Chamber.Object) && Current.Chapter<=3 && !Memory && Hero.Fight.Cleared;
     /// <summary>What lies past the door of the first room.</summary>
-    internal string Beyond=>Chamber==null || Current.South!=Temple.Door?"":SecretHomes.TryGetValue(Temple.Door,out string home)?
+    internal string Beyond=>Chamber is null || Current.South!=Temple.Door?"":SecretHomes.TryGetValue(Temple.Door,out string home)?
         home=="green"?"Willowbrook":country[home].Name:country[Temple.Door].Name;
+    /// <summary>The land where the door of this site stands, or "green" for the village.</summary>
+    internal string Outside=>SecretHomes.TryGetValue(Temple.Door,out string home)?home:Temple.Door;
+    internal static bool Indoors(string area)=>chambers.ContainsKey(area);
+    internal static (Site Site,Hall Hall) Indoor(string area)=>chambers[area];
     void LeaveSite()
     {
         string door=Temple.Door;
@@ -193,7 +215,7 @@ public sealed partial class Visit
     internal void EnterHall()
     {
         heart=null;
-        burnt.Clear();
+        burnt.Clear();standingIn=null;
         Camera=Vector2.Zero;
         if(!Progress.Clears.Contains(Progress.Area))SweepHearts();
         var battle=new Encounter{Boundary=Ground,Foes=Array.Empty<Foe>(),
@@ -209,9 +231,13 @@ public sealed partial class Visit
         battle.Armoured=Challenge.Armoured;
         battle.Icy=Temple.Door is "glacier" or "crystalabyss";
         battle.KindOf=Challenge.Kind;
-        if(Challenge is IBossFight boss)battle.Poised=_=>!boss.Threats().Any();
+        if(Challenge is IBossFight boss)battle.Poised=_=>!boss.Threatens();
         // A trial can bring its own floor. The furniture stands on it all the same.
-        if(battle.Boundary is {} floor && floor!=Ground)battle.Boundary=p=>floor(Ground(floor(p)));
+        if(battle.Boundary is {} floor && floor!=Ground)battle.Boundary=p=>{
+            Vector2 on=floor(p),beside=Ground(on);
+            // Whoever ends where they began stands on the same floor again.
+            return beside==p?on:floor(beside);
+        };
         // An older save may stand where something solid is now.
         var free=Clear(Hero.Feet);
         if(free!=Hero.Feet){

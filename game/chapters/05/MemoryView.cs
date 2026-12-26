@@ -97,9 +97,9 @@ public partial class Room
         const float r=MemoryTrial.FallWide,flat=MemoryTrial.Flat;
         string edge=Warning(one.Progress);
         bool late=Late(one.Progress);
-        var warm=Canvas.Ink(edge);
+        uint warm=Canvas.Bits(edge);
         for(int y=(int)(-r*flat);y<=r*flat;y++)for(int x=(int)-r;x<=r;x++)
-            if(new V(x,y/flat).Length()<r*one.Progress)frame.Tint((int)one.At.X+x,(int)one.At.Y+y,warm,.2f);
+            if(new V(x,y/flat).Length()<r*one.Progress)frame.Tint((int)one.At.X+x,(int)one.At.Y+y,warm,(int)(.2f*256));
         for(int i=0;i<180;i++){
             float a=i*MathF.Tau/180;
             if(i%10<7 || late)Box((int)(one.At.X+r*MathF.Cos(a)),(int)(one.At.Y+r*flat*MathF.Sin(a)),late?2:1,late?2:1,edge);
@@ -110,23 +110,25 @@ public partial class Room
         const int wide=(int)MemoryTrial.StepWide;
         string edge=Warning(one.Progress);
         bool late=Late(one.Progress);
-        var warm=Canvas.Ink(edge);
+        uint warm=Canvas.Bits(edge);
         var side=new V(-one.Way.Y,one.Way.X);
         float end=one.Long+10,run=-8+(end+8)*one.Progress;
         for(float d=-8;d<=end;d+=.7f)for(float k=-wide;k<=wide;k+=.7f){
             var p=one.At+one.Way*d+side*k;
             bool rim=MathF.Abs(k)>wide-1 || d<-7 || d>end-1;
             if(rim){if(late || (int)(d+k+90)%9<6)Box((int)p.X,(int)p.Y,late?2:1,late?2:1,edge);}
-            else if(d<run && ((int)p.X+(int)p.Y&1)==0)frame.Tint((int)p.X,(int)p.Y,warm,.2f);
+            else if(d<run && ((int)p.X+(int)p.Y&1)==0)frame.Tint((int)p.X,(int)p.Y,warm,(int)(.2f*256));
         }
     }
     /// <summary>The line that the needle went.</summary>
     void RedCut(MemoryTrial.Mark one,float age)
     {
         var side=new V(-one.Way.Y,one.Way.X);
+        uint core=Canvas.Bits("ffffff"),edge=Canvas.Bits("f0967a");
+        int strong=Part((1-age)*.95f),weak=Part((1-age)*.5f);
         for(float d=one.Long*age;d<one.Long+8;d+=.7f)for(int k=-2;k<=2;k++){
             var p=one.At+one.Way*d+side*k*(d/one.Long)-new V(0,20);
-            frame.Tint((int)p.X,(int)p.Y,Canvas.Ink(k==0?"ffffff":"f0967a"),(1-age)*(k==0?.95f:.5f));
+            frame.Tint((int)p.X,(int)p.Y,k==0?core:edge,k==0?strong:weak);
         }
     }
     /// <summary>Red rings like a glass, and gold like a heavy door. A traveller can hear who comes next.</summary>
@@ -165,14 +167,15 @@ public partial class Room
     void BackToPaint(MemoryTrial.Age a)
     {
         var kind=Bestiary.All[a.Name];
-        var body=Model(a.Name,new(12),a.Side).Body;
+        var body=Canvas.Read(Model(a.Name,new(12),a.Side).Body);
+        var paint=Canvas.Ink("b48ec4");
         float age=a.Fallen/1.4f;
         int left=(int)a.At.X-kind.Width/2,top=(int)a.At.Y-kind.Foot;
         for(int y=0;y<kind.Height;y++)for(int x=0;x<kind.Width;x++){
-            var c=body.GetPixel(x,y);
-            if(c.A<=0 || Speck(x>>1,y>>1)<age*1.1f)continue;
+            uint c=body.Pixels[y*body.Width+x];
+            if(c>>24==0 || Speck(x>>1,y>>1)<age*1.1f)continue;
             int low=(int)(age*age*(60+90*Speck(x>>1,5)));
-            frame.SetPixel(left+x,Math.Min(top+y+low,(int)a.At.Y+(int)(Speck(x,y)*6)),c.Lerp(Canvas.Ink("b48ec4"),age*.6f));
+            frame.SetPixel(left+x,Math.Min(top+y+low,(int)a.At.Y+(int)(Speck(x,y)*6)),Canvas.Unpack(c).Lerp(paint,age*.6f));
         }
     }
 

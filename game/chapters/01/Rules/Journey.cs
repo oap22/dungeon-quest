@@ -78,7 +78,7 @@ public sealed partial class Visit
             _=>null
         };
         if(Mill.Room==5)Shrine=new Sanctuary(battle,AldrenFallen && !Memory,Progress.Habits,Progress.Deaths,this);
-        if(Shrine is {} shrine)battle.Poised=_=>!shrine.Threats().Any();
+        if(Shrine is {} shrine)battle.Poised=_=>!shrine.Threatens();
         else if(battle!=null){
             if(Mill.Room==3)battle.FlightSeed=471;
             Copy=null;Toad=null;

@@ -13,7 +13,7 @@ public sealed partial class Visit
     static readonly float[] blows={1,1.5f,1.5f,2,2,2.5f,3,3.5f};
     internal static float BlowCost(int rank)=>blows[Math.Clamp(rank,0,blows.Length-1)];
     /// <summary>A guardian, Auren or the boss of a hidden dungeon. Everyone else hits as hard as ever.</summary>
-    internal bool MajorFight=>Chamber!=null && (Chamber.Guardian!="" || Chamber.Enemy=="Auren" || SecretBosses.ContainsValue(Chamber.Enemy));
+    internal bool MajorFight=>Chamber is not null && (Chamber.Guardian!="" || Chamber.Enemy=="Auren" || SecretBosses.ContainsValue(Chamber.Enemy));
 
     const float BlessingPause=.9f;
     string blessing="";

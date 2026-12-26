@@ -122,7 +122,17 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
     }
 
     // ---- What a simulated player reads
-    public Vector2? Target=>Lights.Where(l=>l.Warm).Select(l=>(Vector2?)l.Body.Enemy).MinBy(p=>Vector2.DistanceSquared(p.Value,World.Hero.Feet));
+    public Vector2? Target
+    {
+        get{
+            Vector2? best=null;float least=0;
+            foreach(var one in Lights)if(one.Warm){
+                float far=Vector2.DistanceSquared(one.Body.Enemy,World.Hero.Feet);
+                if(best==null || far<least)(best,least)=(one.Body.Enemy,far);
+            }
+            return best;
+        }
+    }
     public Vector2 Post
     {
         get{
@@ -137,8 +147,15 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
             if(!Sparks && Now!=Turn.Freeze)return new(240,196);
             // Behind the nearest anvil that is not in front of his teeth.
             var mouth=Mouth;
-            return HeartRing.Anvils.Where(a=>Vector2.Distance(a,mouth)>80).Select(a=>a+new Vector2(0,3)+Vector2.Normalize(a-mouth)*27)
-                .MinBy(p=>Vector2.DistanceSquared(p,World.Hero.Feet));
+            var feet=World.Hero.Feet;
+            Vector2 best=default;float least=float.MaxValue;
+            foreach(var a in HeartRing.Anvils){
+                if(!(Vector2.Distance(a,mouth)>80))continue;
+                var p=a+new Vector2(0,3)+Vector2.Normalize(a-mouth)*27;
+                float far=Vector2.DistanceSquared(p,feet);
+                if(far<least)(best,least)=(p,far);
+            }
+            return best;
         }
     }
     /// <summary>The way to a place, or to the side of an anvil that stands between.</summary>
@@ -166,14 +183,15 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
         }
         return to;
     }
-    public IEnumerable<Threat> Threats()
+    public void Threats(List<Threat> into)
     {
-        foreach(var fall in Falls)if(!fall.Down)yield return new(fall,fall.Covers,fall.Time);
-        if(Now==Turn.Dive && Time>0)yield return new(lane,p=>HeartRing.Lane(p,From,To),Time);
-        if(Now==Turn.Squeeze && Time>0)yield return new(side,p=>HeartRing.Takes(Side,p),Time);
-        if(Sparks)yield return new(turn,Gulps,Time);
-        if(Now==Turn.Freeze && !struck){var mouth=Mouth;var aim=Aim;yield return new(lead,p=>HeartRing.Cold(p,mouth,aim),Math.Max(0,Time));}
+        foreach(var fall in Falls)if(!fall.Down)into.Add(new(this,fall,0,fall.Time));
+        if(Now==Turn.Dive && Time>0)into.Add(new(this,lane,1,Time));
+        if(Now==Turn.Squeeze && Time>0)into.Add(new(this,side,2,Time));
+        if(Sparks)into.Add(new(this,turn,3,Time));
+        if(Now==Turn.Freeze && !struck)into.Add(new(this,lead,4,Math.Max(0,Time),false,Mouth,Aim));
     }
+    public bool Covers(in Threat one,Vector2 p)=>one.Kind switch{0=>((Fall)one.Key).Covers(p),1=>HeartRing.Lane(p,From,To),2=>HeartRing.Takes(Side,p),3=>Gulps(p),_=>HeartRing.Cold(p,one.A,one.B)};
 
     // ---- The floor
     static readonly Vector2 AnvilSize=new(21,15);
@@ -196,20 +214,30 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
         }
         return p;
     }
+    /// <summary>A side comes in and pushes.</summary>
+    internal bool Closing=>Part==2 && Shut>0;
+    /// <summary>Where the end of his body lies in a dive, counted from its start like Head.</summary>
+    internal float Tail=>Head-Length+80;
+    /// <summary>He lies on a part of the floor.</summary>
+    internal bool Lying=>Closing || Now==Turn.Dive && Time<=0 && Head>0;
+    /// <summary>True if he lies on this place of the floor while he dives.</summary>
+    internal bool Lies(Vector2 p)
+    {
+        var way=Vector2.Normalize(To-From);
+        float along=Vector2.Dot(p-From,way);
+        return !(along>Head || along<Tail) && !(MathF.Abs(Vector2.Dot(p-From,new(-way.Y,way.X)))>=HeartRing.Body);
+    }
     /// <summary>The floor while he lies on a part of it.</summary>
     Vector2 Free(Vector2 p)
     {
         p=Floor(p);
-        if(Part==2 && Shut>0){
+        if(Closing){
             var middle=new Vector2(240,172);
             for(int i=0;i<60 && HeartRing.Holds(Side,Shut,p);i++)p+=Vector2.Normalize(middle-p)*3;
-        }else if(Now==Turn.Dive && Time<=0 && Head>0){
+        }else if(Lying && Lies(p)){
             var way=Vector2.Normalize(To-From);
-            float along=Vector2.Dot(p-From,way);
-            if(along>Head || along<Head-Length+80)return p;
             var across=new Vector2(-way.Y,way.X);
             float off=Vector2.Dot(p-From,across);
-            if(MathF.Abs(off)>=HeartRing.Body)return p;
             float sign=off<0?-1:1;
             var out_=Floor(p+across*(sign*HeartRing.Body-off));
             if(MathF.Abs(Vector2.Dot(out_-From,across))<HeartRing.Body-1)out_=Floor(p+across*(-sign*HeartRing.Body-off));
@@ -244,7 +272,9 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
     }
     void Tally()
     {
-        Life=(3-Part)*LightsPerPart+Lights.Sum(l=>l.Gone?0:Math.Max(0,l.Body.Life)/(Part==3?IcedLife:LightLife));
+        double lights=0;
+        foreach(var l in Lights)lights+=l.Gone?0:Math.Max(0,l.Body.Life)/(Part==3?IcedLife:LightLife);
+        Life=(3-Part)*LightsPerPart+(float)lights;
         wyrm.Life=Life;
     }
     internal override string[] Parts=>parts;
@@ -326,7 +356,7 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
             if(one.Body.Life<=0)Free(one);
         }
         Tally();
-        if(Lights.All(l=>l.Gone)){
+        if(Next==null){
             if(Part==3)Finish();
             else if(Now==Turn.Rest){int part=Part+1;Hide(()=>{Enter(part);Begin(Turn.Rest,.6f);});}
         }

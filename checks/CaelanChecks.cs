@@ -8,7 +8,7 @@ static class CaelanChecks
 {
     /// <summary>A save before the door of the Chamber of the Oath.</summary>
     internal static JsonNode Oath()=>NerathChecks.Below("gardens",9,new[]{0,1,2,3,4,5,6,7,8,9},new[]{"Map","Force","Wisdom","Resolve","Wardens' arms","Vigil","Rest"},"saber","greatshield");
-    internal static Visit Door(string weapon,bool late)=>BossFair.Open(Oath(),weapon,late?new[]{"Aldren","Sylvaran","Varkun","Nerath","Azhar","Ylvara"}:new[]{"Aldren","Sylvaran","Varkun"});
+    internal static Visit Door(string weapon,bool late)=>BossFair.Open(Oath,weapon,late?new[]{"Aldren","Sylvaran","Varkun","Nerath","Azhar","Ylvara"}:new[]{"Aldren","Sylvaran","Varkun"});
     internal static readonly BossFair Fair=new("Caelan",Door,new[]{"Charge","Long Swing","One Candle","Waiting Sword","Hush","Hard Swing","Hard Cut"},1.1f){Tell=t=>((DinnerTrial)t).Now.ToString()};
     static void Require(bool ok,string message){if(!ok)throw new Exception("Caelan check: "+message);}
     /// <summary>Plays with these hands until the test is over or the time is up.</summary>

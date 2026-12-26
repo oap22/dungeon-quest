@@ -1,12 +1,14 @@
 using Godot;
 using System;
+using System.Runtime.CompilerServices;
 using System.Collections.Generic;
+using System.Numerics;
 using V=System.Numerics.Vector2;
 
 // The live parts of the hall at the bottom of the mine: the stars, the heart, the forges and what moves in the air.
 public partial class Room
 {
-    readonly record struct Star(short X,short Y,byte Size,bool Below,string Bright,string Dim,float Phase);
+    readonly record struct Star(short X,short Y,byte Size,bool Below,uint Bright,uint Dim,float Phase);
     Star[] skyStars;
     static readonly float[] openRing=new float[4];
     /// <summary>Every star in the hall. Some shine up from the floor, because the stone is worn smooth.</summary>
@@ -21,7 +23,7 @@ public partial class Room
                 int x=pick.Next(View.Left,View.Right),y=pick.Next(View.Top,View.Bottom),roll=pick.Next(100);
                 bool below=HeartRing.Edge(new(x,y))>1;
                 var (bright,dim)=(roll%5) switch{0=>("ffd8a0","8a6a50"),1=>("ffb080","7a4a3c"),2=>("ffffff","8890b8"),_=>("b4ccff","54669c")};
-                all[i]=new((short)x,(short)y,(byte)(roll<4?3:roll<16?2:1),below,bright,dim,(float)pick.NextDouble()*6.28f);
+                all[i]=new((short)x,(short)y,(byte)(roll<4?3:roll<16?2:1),below,Canvas.Bits(bright),Canvas.Bits(dim),(float)pick.NextDouble()*6.28f);
             }
             skyStars=all;
         }
@@ -29,38 +31,44 @@ public partial class Room
             float power=lit?.Invoke(new(s.X,s.Y))??1;
             if(power<.08f)continue;
             bool high=power>.45f && MathF.Sin(clock*(1.2f+s.Phase*.3f)+s.Phase*7)>-.55f;
-            var ink=Canvas.Ink(high?s.Bright:s.Dim);
+            uint ink=high?s.Bright:s.Dim;
             if(shut>0){
                 // The lid comes down over the light, and only a line is left.
-                if(shut<.85f && s.Size>1){for(int i=-s.Size;i<=s.Size;i++)frame.SetPixel(s.X+i,s.Y,ink);}
+                if(shut<.85f && s.Size>1){frame.FillRect(s.X-s.Size,s.Y,2*s.Size+1,1,ink);}
                 continue;
             }
             if(s.Below){
                 // A reflection is long and weak.
-                frame.Tint(s.X,s.Y,ink,high?.5f:.28f);
-                if(s.Size>1){frame.Tint(s.X,s.Y+1,ink,.26f);frame.Tint(s.X,s.Y-1,ink,.26f);frame.Tint(s.X,s.Y+2,ink,.12f);}
+                frame.Tint(s.X,s.Y,ink,(int)((high?.5f:.28f)*256));
+                if(s.Size>1){frame.Tint(s.X,s.Y+1,ink,(int)(.26f*256));frame.Tint(s.X,s.Y-1,ink,(int)(.26f*256));frame.Tint(s.X,s.Y+2,ink,(int)(.12f*256));}
                 continue;
             }
-            frame.SetPixel(s.X,s.Y,ink);
-            if(s.Size>1){var c=Canvas.Ink(s.Dim);frame.SetPixel(s.X-1,s.Y,c);frame.SetPixel(s.X+1,s.Y,c);frame.SetPixel(s.X,s.Y-1,c);frame.SetPixel(s.X,s.Y+1,c);}
-            if(s.Size>2 && high){var c=Canvas.Ink(s.Dim);frame.SetPixel(s.X-2,s.Y,c);frame.SetPixel(s.X+2,s.Y,c);frame.SetPixel(s.X,s.Y-2,c);frame.SetPixel(s.X,s.Y+2,c);frame.SetPixel(s.X,s.Y-3,c);}
+            frame.FillRect(s.X,s.Y,1,1,ink);
+            if(s.Size>1){uint c=s.Dim;frame.FillRect(s.X-1,s.Y,1,1,c);frame.FillRect(s.X+1,s.Y,1,1,c);frame.FillRect(s.X,s.Y-1,1,1,c);frame.FillRect(s.X,s.Y+1,1,1,c);}
+            if(s.Size>2 && high){uint c=s.Dim;frame.FillRect(s.X-2,s.Y,1,1,c);frame.FillRect(s.X+2,s.Y,1,1,c);frame.FillRect(s.X,s.Y-3,1,2,c);frame.FillRect(s.X,s.Y+2,1,1,c);}
         }
     }
+    static readonly (int,int,float)[] vessels={(-13,-46,4.2f),(12,52,4.6f),(-3,-14,5.4f),(7,20,3.2f),(-19,-84,2.6f),(20,92,2.8f)};
+    static readonly uint vesselHot=Canvas.Bits("ffb060"),vesselLit=Canvas.Bits("8a3c48"),vesselMid=Canvas.Bits("642a40"),vesselLow=Canvas.Bits("431c34"),vesselDark=Canvas.Bits("2a1228"),flameLow=Canvas.Bits("ffd080"),flameHigh=Canvas.Bits("ff7a34");
+    // From the coldest tone of the heart to the hottest, and where each one ends.
+    static readonly uint[] heartTones={Canvas.Bits("4c1a1c"),Canvas.Bits("86301f"),Canvas.Bits("c25628"),Canvas.Bits("ea8638"),Canvas.Bits("fbb562"),Canvas.Bits("ffd796"),Canvas.Bits("ffecc4"),Canvas.Bits("fffaea")};
+    static readonly float[] heartSteps={.08f,.22f,.36f,.5f,.64f,.8f,.95f};
     /// <summary>The heart. It is a star that beats, and it hangs from its own vessels.</summary>
     /// <param name="beat">0 at rest, 1 at the top of a beat.</param>
     /// <param name="power">How much heat is left in it.</param>
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void StarHeart(float beat,float power=1)
     {
         int cx=(int)HeartRing.Heart.X,cy=(int)HeartRing.Heart.Y;
         float r=25+2.2f*beat;
         // Vessels run up out of sight. The beat climbs them.
-        foreach(var (u,bend,thick) in new[]{(-13,-46,4.2f),(12,52,4.6f),(-3,-14,5.4f),(7,20,3.2f),(-19,-84,2.6f),(20,92,2.8f)})
+        foreach(var (u,bend,thick) in vessels)
             for(int j=0;j<110;j++){
                 float t=j/109f,x=cx+u*(1-t*.4f)+bend*t*t+3*MathF.Sin(t*7+u),y=cy-13-t*92,w=thick*(1-t*.35f)+(MathF.Sin(t*9-clock*5+u)>.8f?1:0);
                 bool pulse=((t*2-clock*.9f+u*.01f)%1+1)%1<.13f;
                 for(float k=-w;k<=w;k++){
                     float q=k/w;
-                    frame.SetPixel((int)(x+k),(int)y,Canvas.Ink(pulse&&MathF.Abs(q)<.5f?"ffb060":q<-.55f?"8a3c48":q<.2f?"642a40":q<.65f?"431c34":"2a1228"));
+                    frame.FillRect((int)(x+k),(int)y,1,1,pulse&&MathF.Abs(q)<.5f?vesselHot:q<-.55f?vesselLit:q<.2f?vesselMid:q<.65f?vesselLow:vesselDark);
                 }
             }
         // Light first, so that the ball sits inside it.
@@ -69,21 +77,21 @@ public partial class Room
         for(int i=0;i<26;i++){
             // Thin flames stand on the surface.
             float a=i*MathF.Tau/26+.1f*MathF.Sin(clock+i),h=(4+5*(.5f+.5f*MathF.Sin(clock*3+i*2.1f)))*power;
-            for(float k=0;k<h;k+=.7f){float x=cx+(r+k)*MathF.Cos(a+k*.02f),y=cy+(r+k)*MathF.Sin(a+k*.02f);frame.Tint((int)x,(int)y,Canvas.Ink(k<h*.5f?"ffd080":"ff7a34"),.8f-.6f*k/h);}
+            for(float k=0;k<h;k+=.7f){float x=cx+(r+k)*MathF.Cos(a+k*.02f),y=cy+(r+k)*MathF.Sin(a+k*.02f);frame.Tint((int)x,(int)y,k<h*.5f?flameLow:flameHigh,(int)(Math.Clamp(.8f-.6f*k/h,0,1)*256));}
         }
         int reach=(int)r+1;
-        for(int j=-reach;j<=reach;j++)for(int i=-reach;i<=reach;i++){
-            float d=(i*i+j*j)/(r*r);
-            if(d>1)continue;
-            float z=MathF.Sqrt(1-d),nx=i/r,ny=j/r;
-            // Slow currents roll across the ball.
-            float a=nx/(z+.55f)*3.1f+clock*.13f,b=ny/(z+.55f)*3.1f;
-            float w=MathF.Sin(a*1.7f+MathF.Sin(b*2.1f+clock*.4f)*1.3f)+MathF.Sin(b*2.6f-a+MathF.Sin(a*3.1f)*.9f+clock*.23f);
-            float vein=MathF.Abs(MathF.Sin(a*2.3f+1.4f*MathF.Sin(b*1.9f+1)))+.35f*MathF.Abs(MathF.Sin(b*4+a));
-            float grain=((cx+i&1)*2+(cy+j&1)*3&3)*.06f;
-            float heat=.34f+z*.42f+w*.12f-(nx+ny)*.13f+beat*.12f+grain-(1-power)*.45f;
-            if(vein<.13f+.08f*beat)heat-=.3f;
-            frame.SetPixel(cx+i,cy+j,Canvas.Ink(heat>.95f?"fffaea":heat>.8f?"ffecc4":heat>.64f?"ffd796":heat>.5f?"fbb562":heat>.36f?"ea8638":heat>.22f?"c25628":heat>.08f?"86301f":"4c1a1c"));
+        // The ball hangs well inside the picture.
+        int step=Vector<float>.Count;
+        bool quick=clock<Waves.Far;
+        for(int j=-reach;j<=reach;j++){
+            var row=frame.Pixels.AsSpan((cy+j+frame.OffsetY)*frame.Width+cx-reach+frame.OffsetX,2*reach+1);
+            int i=-reach;
+            if(quick)for(;i+step<=reach+1;i+=step){
+                var ink=HeartRow(i,j,r,beat,power,new(row[(i+reach)..]),out bool close);
+                if(close)for(int k=0;k<step;k++)HeartDot(i+k,j,r,beat,power,ref row[i+k+reach]);
+                else ink.CopyTo(row[(i+reach)..]);
+            }
+            for(;i<=reach;i++)HeartDot(i,j,r,beat,power,ref row[i+reach]);
         }
         // Sparks fall upward, like the ash in the rest of the mine.
         for(int i=0;i<34;i++){
@@ -91,6 +99,67 @@ public partial class Room
             int x=cx+(int)((r+4+i%7*7)*MathF.Cos(a)+5*MathF.Sin(clock+i)),y=cy+(int)((r*.7f)*MathF.Sin(a))+34-(int)(t*104);
             Box(x,y,1,i%4==0?2:1,t>.8f?"7a3a30":i%3==0?"ffd9a0":"ff8a48");
         }
+    }
+    /// <summary>One pixel of the ball.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    void HeartDot(int i,int j,float r,float beat,float power,ref uint pixel)
+    {
+        float d=(i*i+j*j)/(r*r);
+        if(d>1)return;
+        float z=MathF.Sqrt(1-d),nx=i/r,ny=j/r;
+        // Slow currents roll across the ball.
+        float a=nx/(z+.55f)*3.1f+clock*.13f,b=ny/(z+.55f)*3.1f;
+        float w=MathF.Sin(a*1.7f+MathF.Sin(b*2.1f+clock*.4f)*1.3f)+MathF.Sin(b*2.6f-a+MathF.Sin(a*3.1f)*.9f+clock*.23f);
+        float vein=MathF.Abs(MathF.Sin(a*2.3f+1.4f*MathF.Sin(b*1.9f+1)))+.35f*MathF.Abs(MathF.Sin(b*4+a));
+        float grain=((240+i&1)*2+(52+j&1)*3&3)*.06f;
+        float heat=.34f+z*.42f+w*.12f-(nx+ny)*.13f+beat*.12f+grain-(1-power)*.45f;
+        if(vein<.13f+.08f*beat)heat-=.3f;
+        int tone=0;
+        while(tone<heartSteps.Length && heat>heartSteps[tone])tone++;
+        pixel=heartTones[tone];
+    }
+    /// <summary>The same sum for a strip of pixels.</summary>
+    /// <param name="close">True if a pixel is too near a step between two tones to trust the quick sines.</param>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    Vector<uint> HeartRow(int i,int j,float r,float beat,float power,Vector<uint> under,out bool close)
+    {
+        Vector<float> X=Waves.Steps+new Vector<float>(i),one=Vector<float>.One,edge=new(5e-5f);
+        Vector<float> F(float v)=>new(v);
+        close=false;
+        var d=(X*X+F(j*j))/F(r*r);
+        var inside=Vector.LessThanOrEqual(d,one);
+        if(Vector.EqualsAll(inside,Vector<int>.Zero))return under;
+        var z=Vector.SquareRoot(Vector.Max(Vector<float>.Zero,one-d));
+        var nx=X/F(r);float ny=j/r;
+        var a=nx/(z+F(.55f))*3.1f+F(clock*.13f);var b=F(ny)/(z+F(.55f))*3.1f;
+        var w=Waves.Sine(a*1.7f+Waves.Sine(b*2.1f+F(clock*.4f))*1.3f)+Waves.Sine(b*2.6f-a+Waves.Sine(a*3.1f)*.9f+F(clock*.23f));
+        var vein=Vector.Abs(Waves.Sine(a*2.3f+1.4f*Waves.Sine(b*1.9f+one)))+.35f*Vector.Abs(Waves.Sine(b*4+a));
+        // The pattern of a row repeats every two pixels.
+        float even=((240+i&1)*2+(52+j&1)*3&3)*.06f,odd=((241+i&1)*2+(52+j&1)*3&3)*.06f;
+        var half=Waves.Steps*.5f;
+        var grain=Vector.ConditionalSelect(Vector.Equals(Vector.Floor(half),half),F(even),F(odd));
+        var heat=F(.34f)+z*.42f+w*.12f-(nx+F(ny))*.13f+F(beat*.12f)+grain-F((1-power)*.45f);
+        var dry=F(.13f+.08f*beat);
+        heat-=Vector.ConditionalSelect(Vector.LessThan(vein,dry),F(.3f),Vector<float>.Zero);
+        var near=Vector.LessThan(Vector.Abs(vein-dry),edge);
+        var ink=new Vector<uint>(heartTones[0]);
+        for(int k=0;k<heartSteps.Length;k++){
+            var over=heat-F(heartSteps[k]);
+            near|=Vector.LessThan(Vector.Abs(over),edge);
+            ink=Vector.ConditionalSelect(Vector.AsVectorUInt32(Vector.GreaterThan(over,Vector<float>.Zero)),new(heartTones[k+1]),ink);
+        }
+        close=!Vector.EqualsAll(near&inside,Vector<int>.Zero);
+        return Vector.ConditionalSelect(Vector.AsVectorUInt32(inside),ink,under);
+    }
+    // Where the floor is stone, for every pixel of the arena and one row and column more.
+    static bool[] ringStone;
+    const int RingWide=Arena.Right-Arena.Left+1,RingHigh=Arena.Bottom-Arena.Top+1;
+    static bool[] RingStone()
+    {
+        if(ringStone!=null)return ringStone;
+        var all=new bool[RingWide*RingHigh];
+        for(int y=0;y<RingHigh;y++)for(int x=0;x<RingWide;x++)all[y*RingWide+x]=HeartRing.Edge(new(x+Arena.Left,y+Arena.Top))>=0;
+        return ringStone=all;
     }
     /// <summary>Warm light on the floor that swells with the beat.</summary>
     void HeartLight(float beat,float power=1)=>frame.Glow(240,120,210,120,Canvas.Ink("e8803c"),(.26f+.14f*beat)*power);
@@ -119,17 +188,27 @@ public partial class Room
     {
         var way=V.Normalize(to-from);var side=new V(-way.Y,way.X);
         float length=V.Distance(from,to),half=HeartRing.Body+3,seen=length*MathF.Min(1,progress*1.8f);
-        for(int y=Arena.Top;y<=Arena.Bottom;y++)for(int x=Arena.Left;x<=Arena.Right;x++){
+        var ground=RingStone();
+        uint dark=Canvas.Bits("03030a");
+        for(int y=Arena.Top;y<=Arena.Bottom;y++){
+            // Only a part of the row can lie in the lane.
+            int x0=Arena.Left,x1=Arena.Right;
+            if(MathF.Abs(side.X)>.01f){
+                float middle=from.X-(y-from.Y)*side.Y/side.X,reach=half/MathF.Abs(side.X)+2;
+                x0=Math.Max(x0,(int)Math.Max(x0,middle-reach));x1=Math.Min(x1,(int)Math.Min(x1,middle+reach)+1);
+            }
+            for(int x=x0;x<=x1;x++){
             var d=new V(x,y)-from;
             float t=V.Dot(d,way),k=V.Dot(d,side);
-            if(t<0||t>seen||MathF.Abs(k)>half || HeartRing.Edge(new(x,y))<0)continue;
+            if(t<0||t>seen||MathF.Abs(k)>half || !ground[(y-Arena.Top)*RingWide+x-Arena.Left])continue;
             // The floor under him loses its light as well.
             float deep=.34f+.34f*progress-(MathF.Abs(k)>half-5?.15f:0);
-            if(((x&1)*2+(y&1)*3&3)*.25f<deep*1.5f)frame.Tint(x,y,Canvas.Ink("03030a"),deep);
+            if(((x&1)*2+(y&1)*3&3)*.25f<deep*1.5f)frame.Tint(x,y,dark,(int)(Math.Clamp(deep,0,1)*256));
+            }
         }
         for(float t=0;t<seen;t+=1){
             if((int)(t/7)%3==2 && !Late(progress))continue;
-            foreach(int d in new[]{-1,1}){
+            for(int d=-1;d<=1;d+=2){
                 var p=from+way*t+side*(d*half);
                 if(HeartRing.Edge(p)>0)Box((int)p.X,(int)p.Y,Late(progress)?2:1,Late(progress)?2:1,Warning(progress));
             }
@@ -148,6 +227,8 @@ public partial class Room
     {
         const int step=HeartRing.Cell,wide=HeartRing.Wide,high=HeartRing.High;
         var taken=HeartRing.Taken(side);
+        uint frost=Canvas.Bits("9ed4f0");
+        int weight=(int)(Math.Clamp(.10f+.22f*progress,0,1)*256);
         bool At(int a,int b)=>a<0||b<0||a>=wide||b>=high||taken[b*wide+a];
         for(int b=0;b<high;b++)for(int a=0;a<wide;a++){
             if(!taken[b*wide+a])continue;
@@ -156,7 +237,7 @@ public partial class Room
             bool rim=!At(a-1,b)||!At(a+1,b)||!At(a,b-1)||!At(a,b+1);
             if(rim){Box(x,y,Late(progress)?3:2,2,Warning(progress));continue;}
             float h=Speck(a,b+300);
-            for(int j=0;j<step;j++)for(int i=0;i<step;i++)frame.Tint(x+i,y+j,Canvas.Ink("9ed4f0"),.10f+.22f*progress);
+            for(int j=0;j<step;j++)for(int i=0;i<step;i++)frame.Tint(x+i,y+j,frost,weight);
             if(h>progress*.13f)continue;
             // Frost flowers open on the stone.
             int arm=2+(int)(h*37%3);
@@ -188,8 +269,9 @@ public partial class Room
     void ColdBreath(V mouth,V aim,float progress)
     {
         bool now=progress>1;
+        var ground=RingStone();
         Color line=Canvas.Ink(now?"ffffff":Warning(progress)),pale=Canvas.Ink("cfeeff"),white=Canvas.Ink("ffffff"),light=Canvas.Ink("d4f2ff"),blue=Canvas.Ink("8cc8ec"),deep=Canvas.Ink("5a9ccc");
-        System.Threading.Tasks.Parallel.For(Arena.Top,Arena.Bottom+1,y=>{
+        System.Threading.Tasks.Parallel.For(Arena.Top,Arena.Bottom+1,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
             bool left=false,here=HeartRing.Cold(new(Arena.Left,y),mouth,aim);
             for(int x=Arena.Left;x<=Arena.Right;x++){
                 var p=new V(x,y);
@@ -197,7 +279,7 @@ public partial class Room
                 left=here;here=right;
                 if(!cold)continue;
                 edge|=!HeartRing.Cold(new(x,y+1),mouth,aim)||!HeartRing.Cold(new(x,y-1),mouth,aim);
-                bool stone=HeartRing.Edge(p)>=0;
+                bool stone=ground[(y-Arena.Top)*RingWide+x-Arena.Left];
                 if(!now){
                     if(edge && stone)frame.SetPixel(x,y,line);
                     else if(stone && (x+y*2)%5==0)frame.Tint(x,y,pale,.12f+.2f*progress);

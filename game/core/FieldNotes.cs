@@ -35,7 +35,7 @@ public partial class Room
         string coins=visit.Coins.ToString();
         int x=264-Width(coins);
         TextAt(x,54,coins);
-        ItemIcons.Draw(board,"coin",x-9,60);
+        Icon("coin",x-9,60);
     }
     protected override string Description(string id)=>id=="potion"?$"Gives two hearts back. {visit.Filled} of {visit.Bottles} bottles filled.":
         id=="rapier" && visit.Progress.Blessed?"The plate has a name again. Answer a blow.":Inventory.Text(id);
@@ -46,8 +46,10 @@ public partial class Room
     }
     protected override void TextAt(int x,int y,string text,int size=11,string color="f5e4bf")
     {
-        PrintOn(board,text,x,y+2,color switch{"f5e4bf"=>"type",DarkInk=>"dark",FaintInk=>"faint",_=>"gold"});
+        Print(x,y+2,text,color switch{"f5e4bf"=>"type",DarkInk=>"dark",FaintInk=>"faint",_=>"gold"});
     }
+    protected override void LayText(int x,int y,string text,string tone)=>PrintOn(board,text,x,y,tone);
+    protected override void LayFace(string name,int x,int y)=>Portrait(name,x,y,board);
 
     protected override int TextWidth(string text)=>Width(text);
     protected override string[] Lines(string text,int width)=>Wrap(text,width).ToArray();
@@ -145,8 +147,8 @@ public partial class Room
             Hint(("A","Enter","Read"),("B","Backspace","Close"));
             return;
         }
-        if(journalRow>=topics.Length)Portrait(speakers[journalRow-topics.Length].Key,78,97,board);
-        else ItemIcons.Draw(board,"map",78,97);
+        if(journalRow>=topics.Length)Face(speakers[journalRow-topics.Length].Key,78,97);
+        else Icon("map",78,97);
         string title=Name(journalRow);
         TextAt(116,61,Short(title,300),11,"ffda79");
         Ink(new(116,75,304,1),"71513f");
@@ -185,7 +187,7 @@ public partial class Room
             var doors=Enumerable.Range(0,5).Select(i=>new DungeonChart.Door(i,i+1)).Append(new DungeonChart.Door(1,6)).ToArray();
             DrawRooms(new DungeonChart(rooms,doors,m.Room,m.Map).Visible(),"Old Mill");
             if(m.Map && !visit.Progress.Cache){
-                ItemIcons.Draw(board,"coin",189,167);
+                Icon("coin",189,167);
                 TextAt(299,191,"Coin   Treasure");
             }
         }

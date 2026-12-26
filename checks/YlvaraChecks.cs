@@ -8,7 +8,7 @@ static class YlvaraChecks
 {
     /// <summary>A save before the door of the frozen lake.</summary>
     internal static JsonNode Lake()=>NerathChecks.Below("glacier",5,new[]{0,1,2,3,4,5},new[]{"Map","Frostwalker Greaves","Ember Brazier","Four Braziers"},"winter");
-    internal static Visit Door(string weapon,bool late)=>BossFair.Open(Lake(),weapon,late?new[]{"Aldren","Sylvaran","Varkun","Nerath","Azhar"}:new[]{"Aldren","Sylvaran","Varkun"});
+    internal static Visit Door(string weapon,bool late)=>BossFair.Open(Lake,weapon,late?new[]{"Aldren","Sylvaran","Varkun","Nerath","Azhar"}:new[]{"Aldren","Sylvaran","Varkun"});
     internal static readonly BossFair Fair=new("Ylvara",Door,new[]{"Reach","Ice Spikes","White Wind","Two Hands","Own Steps"},.9f){Tell=t=>((LakeTrial)t).Now.ToString()};
     static void Require(bool ok,string message){if(!ok)throw new Exception("Ylvara check: "+message);}
     /// <summary>Plays the second part until the snow hangs still, then puts the traveller on this ground and waits for the wind.</summary>

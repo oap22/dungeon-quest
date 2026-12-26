@@ -9,7 +9,7 @@ public sealed partial class Visit
     static readonly string[] carved={"Rootling","Briarwolf","Sporecap","Archer","Spitter"};
     partial void ShowCopy(Vector2 at,bool now,ref bool noticed)
     {
-        var pack=(Band as WealdBand)?.Wilds ?? (Chamber!=null?(Challenge as RiverTrial)?.Pack:null);
+        var pack=(Band as WealdBand)?.Wilds ?? (Chamber is not null?(Challenge as RiverTrial)?.Pack:null);
         var one=pack?.Pack.Where(w=>w.Body.Life>0 && !w.Buried && w.Daze<=0 && Array.IndexOf(carved,w.Kind)>=0 && Vector2.Distance(w.Body.Enemy,at)<StudyReach)
             .MinBy(w=>Vector2.DistanceSquared(w.Body.Enemy,at));
         if(one==null)return;

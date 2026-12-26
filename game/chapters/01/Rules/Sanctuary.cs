@@ -46,7 +46,16 @@ internal sealed class Sanctuary:IBossFight
     internal Shade? Shadow {get;private set;}
 
     public int Part=>Broken>=4?3:Broken>=2?2:1;
-    int Broken=>Enumerable.Range(2,4).Count(i=>arms[i].Life<=0);
+    // Asked many times a frame, so it is a plain loop.
+    int Broken
+    {
+        get{
+            int gone=0;
+            for(int i=2;i<6;i++)if(arms[i].Life<=0)gone++;
+            return gone;
+        }
+    }
+    bool AllBroken{get{foreach(var arm in arms)if(arm.Life>0)return false;return true;}}
     internal bool Vulnerable=>Phase is Move.Stuck or Move.Caught or Move.Buried or Move.Hold;
     /// <summary>0 is shut, 1 is open by a crack, 2 is open by one finger.</summary>
     internal float Door {get;private set;}
@@ -67,6 +76,8 @@ internal sealed class Sanctuary:IBossFight
     Vector2 palm;
     float height;
     int way,post,last=-1,before=-1;
+    /// <summary>Where a sweep goes: 1 is east.</summary>
+    internal int Way=>way;
     // Each warning is a new thing to look at.
     object warning=new();
     bool swung;
@@ -126,7 +137,12 @@ internal sealed class Sanctuary:IBossFight
         }
         return p;
     }
-    bool HandPasses(Vector2 p)=>Encounter.Inside(p)==p && !Enumerable.Range(0,4).Any(i=>!Fallen[i] && Vector2.Distance(p,Pillars[i])<22);
+    bool HandPasses(Vector2 p)
+    {
+        if(Encounter.Inside(p)!=p)return false;
+        for(int i=0;i<4;i++)if(!Fallen[i] && Vector2.Distance(p,Pillars[i])<22)return false;
+        return true;
+    }
 
     /// <summary>His small net. It chooses only while the door is open, among moves that are all fair. It knows one thing about the traveller: the side they step to.
     /// Turn: a plain reach, a false one, a sweep or a pillar. Cover: the second line of a false reach goes to the feet, or a step to the usual side.
@@ -162,17 +178,31 @@ internal sealed class Sanctuary:IBossFight
     // ---- What a simulated player reads
     public bool Alive=>!Ending && Phase!=Move.Quiet;
     public Vector2 Post=>new(240,178);
-    public Vector2? Target=>arms.Where(a=>!a.Below).Select(a=>(Vector2?)a.Enemy).MinBy(p=>Vector2.Distance(p.Value,traveller?.Feet ?? Post));
-    public IEnumerable<Threat> Threats()
+    public Vector2? Target
+    {
+        get{
+            Vector2? best=null;float least=0;
+            foreach(var one in arms)if(!one.Below){
+                float far=Vector2.Distance(one.Enemy,traveller?.Feet ?? Post);
+                if(best==null || far<least)(best,least)=(one.Enemy,far);
+            }
+            return best;
+        }
+    }
+    public void Threats(List<Threat> into)
     {
         if(Phase==Move.Reach && reach is {Open:false,Struck:false} r)
-            yield return new(warning,p=>LongReach.Gap(p,r.Palm,r.To)<LongReach.HalfWidth+2,(1-r.Progress)*Warning+Vector2.Distance(traveller.Feet,r.Palm)/LongReach.Speed);
+            into.Add(new(this,warning,0,(1-r.Progress)*Warning+Vector2.Distance(traveller.Feet,r.Palm)/LongReach.Speed){Of=r});
         if(Dust is {} d && !swung){
             float from=Time>0?d.X0:palm.X-way*Wide;
-            yield return new(warning,p=>(p.X-from)*way>-2 && (d.X1-p.X)*way>-2,Time+Math.Max(0,(traveller.Feet.X-palm.X)*way-Wide)/SweepSpeed);
+            into.Add(new(this,warning,1,Time+Math.Max(0,(traveller.Feet.X-palm.X)*way-Wide)/SweepSpeed,false,new(from,d.X1)));
         }
-        if(Shadow is {} s)yield return new(warning,p=>new Vector2(p.X-s.Center.X,(p.Y-s.Center.Y)/Shade.Flat).Length()<s.Radius+2,Time);
+        if(Shadow is {} s)into.Add(new(this,warning,2,Time,false,s.Center,default,s.Radius));
     }
+    public bool Covers(in Threat one,Vector2 p)=>one.Kind switch{
+        0=>one.Of is LongReach r && LongReach.Gap(p,r.Palm,r.To)<LongReach.HalfWidth+2,
+        1=>(p.X-one.A.X)*way>-2 && (one.A.Y-p.X)*way>-2,
+        _=>new Vector2(p.X-one.A.X,(p.Y-one.A.Y)/Shade.Flat).Length()<one.C+2};
 
     internal Sanctuary(Encounter encounter,bool defeated,float[] habits=null,int seed=0,Visit visit=null)
     {
@@ -318,7 +348,7 @@ internal sealed class Sanctuary:IBossFight
         }
         Place();
         Swings(hero,gear);
-        if(arms.All(a=>a.Life<=0)){Clear();Begin(Move.Bow,BowSeconds);return;}
+        if(AllBroken){Clear();Begin(Move.Bow,BowSeconds);return;}
         // Poison can break a hand at any moment, so look at the life and not at the blow.
         if(Phase is not (Move.Break or Move.Crack or Move.Settle or Move.Hold) && arms[Fighter].Life<=0){
             Clear();
@@ -328,11 +358,6 @@ internal sealed class Sanctuary:IBossFight
             return;
         }
         if(Wounded)Time=Math.Min(Time,.25f);
-        void Hurt(Vector2 from)
-        {
-            var toward=from-hero.Feet;
-            room.ResolveHit(hero,gear,toward.LengthSquared()<1?-Vector2.UnitY:Vector2.Normalize(toward),Encounter.AttackKind.Melee,1);
-        }
         switch(Phase){
             case Move.Wait or Move.Rest:
                 Withdraw(dt);
@@ -349,7 +374,7 @@ internal sealed class Sanctuary:IBossFight
                 bool warning=reach.Now is LongReach.Stage.Lie or LongReach.Stage.Line;
                 palm=warning?Glide(palm,reach.From,dt*320):reach.Palm;
                 height=warning?Math.Max(reach.Open?6:0,height-dt*50):0;
-                if(hit)Hurt(reach.From);
+                if(hit)Hurt(hero,gear,reach.From);
                 if(reach.Now!=LongReach.Stage.Landed)break;
                 // He learns from the first part on, but uses it only when the door is open.
                 if(reach.Stepped is float step && Math.Abs(step)>10){
@@ -360,7 +385,7 @@ internal sealed class Sanctuary:IBossFight
                 Begin(Move.Stuck,Opening);
                 break;
             case Move.Sweep:
-                Sweep(hero,dt,Hurt);
+                Sweep(hero,gear,dt);
                 break;
             case Move.Pull:
                 var shade=Shadow.Value;
@@ -368,7 +393,7 @@ internal sealed class Sanctuary:IBossFight
                 Shadow=shade with{Progress=1-Time/Warning};
                 if(Time>0)break;
                 bool under=shade.Covers(hero.Feet);
-                if(under)Hurt(Pillars[post]);
+                if(under)Hurt(hero,gear,Pillars[post]);
                 Learned(under);
                 Fallen[post]=true;Struck=post;CrashTime=CrashSeconds;Shadow=null;
                 palm=Pillars[post];height=0;
@@ -392,7 +417,12 @@ internal sealed class Sanctuary:IBossFight
     /// <summary>One full wound in one opening. Then the hand tears itself free.</summary>
     bool Wounded=>Phase is Move.Stuck or Move.Caught or Move.Buried && arms[Fighter].Life<=torn-1;
     void Clear(){Dust=null;Shadow=null;reach=null;turn=cover=side=null;}
-    void Sweep(StreetRun hero,float dt,Action<Vector2> hurt)
+    void Hurt(StreetRun hero,Inventory gear,Vector2 from)
+    {
+        var toward=from-hero.Feet;
+        room.ResolveHit(hero,gear,toward.LengthSquared()<1?-Vector2.UnitY:Vector2.Normalize(toward),Encounter.AttackKind.Melee,1);
+    }
+    void Sweep(StreetRun hero,Inventory gear,float dt)
     {
         var swath=Dust.Value;
         int stop=Stop(way);
@@ -406,7 +436,7 @@ internal sealed class Sanctuary:IBossFight
         palm=new(palm.X+way*SweepSpeed*dt,y);height=0;
         float end=SweepEnd(way);
         if((end-palm.X)*way<=0)palm=new(end,y);
-        if(!swung && Math.Abs(hero.Feet.X-palm.X)<Wide){swung=true;hurt(new(palm.X-way*30,hero.Feet.Y));}
+        if(!swung && Math.Abs(hero.Feet.X-palm.X)<Wide){swung=true;Hurt(hero,gear,new(palm.X-way*30,hero.Feet.Y));}
         if(palm.X!=end)return;
         Dust=null;
         Learned(swung);
@@ -443,7 +473,8 @@ internal sealed class Sanctuary:IBossFight
             room.Landed(arm,hero,weapon,away,true);
             return;
         }
-        if(Glance>0 || arms.Any(a=>a.HitThisSwing))return;
+        if(Glance>0)return;
+        foreach(var arm in arms)if(arm.HitThisSwing)return;
         // Everything else turns the blade.
         var side=Flank(hero.Feet);
         bool hand=!Vulnerable && height<12 && Phase is Move.Reach or Move.Sweep && Reaches(palm,PalmRadius);

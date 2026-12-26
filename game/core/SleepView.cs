@@ -4,11 +4,24 @@ using System;
 // The stairs, the guest room and the card that names the new day.
 public partial class Room
 {
+    // The stairs with their name board, and the rope that closes them.
+    Canvas stairwell,rope;
     void DrawStairwell()
     {
         const int left=484,right=544,top=16,foot=99;
         if(right-cx<View.Left || left-cx>View.Right)return;
-        void Part(int x,int y,int w,int h,string hex)=>Box(x-cx,y-cy,w,h,hex);
+        if(stairwell==null)PaintStairwell(left,right,top,foot);
+        var all=new Rect2I(left-12,0,right-left+24,112);
+        frame.BlendRect(stairwell,all,new(all.Position.X-cx,-cy));
+        frame.Glow((left+right)/2-cx,46-cy,30,30,new("ffb45a"),.35f);
+        // The rope hangs until Bram offers a room.
+        if(visit.Scene!=Visit.Beat.Sleep)frame.BlendRect(rope,all,new(all.Position.X-cx,-cy));
+    }
+    void PaintStairwell(int left,int right,int top,int foot)
+    {
+        stairwell=new Canvas(right-left+24,112,12-left);rope=new Canvas(right-left+24,112,12-left);
+        var g=stairwell;
+        void Part(int x,int y,int w,int h,string hex)=>g.FillRect(x,y,w,h,Canvas.Bits(hex));
         Part(left-3,top-4,right-left+6,foot-top+4,"1d1420");
         Part(left,top,right-left,foot-top,"2a1b22");
         // Each tread is a little narrower and dimmer than the one below it.
@@ -30,10 +43,8 @@ public partial class Room
         // Name board over the opening.
         int wide=Width("Rooms")+12,mid=(left+right)/2;
         Part(mid-wide/2,top-3,wide,15,"2f1f24");Part(mid-wide/2+1,top-2,wide-2,13,"6d4336");Part(mid-wide/2+1,top-2,wide-2,1,"c98f5c");
-        Label("Rooms",mid-wide/2+6-cx,top+1-cy,"gold");
-        frame.Glow(mid-cx,46-cy,30,30,new("ffb45a"),.35f);
-        // A rope closes the stairs until Bram offers a room.
-        if(visit.Scene==Visit.Beat.Sleep)return;
+        PrintOn(g,"Rooms",mid-wide/2+6,top+1,"gold");
+        g=rope;
         for(int i=0;i<=right-left-4;i++){
             float t=i/(float)(right-left-4);
             int y=foot-20+(int)(28*t*(1-t));
@@ -98,68 +109,129 @@ public partial class Room
         g.CastBlock(246,112,16,8,10,.4f);
         Dab(g,243,92,21,21,"24161e");Dab(g,244,93,19,5,"b07a4a");Dab(g,244,93,19,1,"e0aa70");Dab(g,245,98,17,13,"6d4634");Dab(g,252,103,3,2,"ffc25e");
     }
+    // The still parts of the room before and after its light. Only the moving parts are lit again in each frame.
+    Canvas roomPlain,roomLit;
+    (bool Dawn,bool Lamp,bool InBed,Canvas Room)? roomKey;
+    readonly Canvas paneTile=new(54,43,-186,-33),lampTile=new(9,35,-249,-57),bedTile=new(54,104,26-BedX,8-BedY);
+    (int,int,int) bedShown;
     void DrawBedroom()
     {
-        bool dawn=visit.Night is Visit.Nap.Wake or Visit.Nap.Rise;
+        bool dawn=visit.Night is Visit.Nap.Wake or Visit.Nap.Rise,lamp=visit.LampLit;
         if(bedroom==null || bedroomDawn!=dawn)PaintBedroom(dawn);
         cx=cy=0;
-        frame.Blit(bedroom);
-        // Night and rain, or a grey wet morning, behind the glass.
+        var key=(dawn,lamp,visit.InBed,bedroom);
+        if(roomKey!=key){
+            frame.Blit(bedroom);
+            Pane(dawn);PaneBars();LampFoot(lamp);
+            if(!visit.InBed)Quilt(BedY+42,0);
+            roomPlain??=new();roomLit??=new();
+            roomPlain.Blit(frame);roomLit.Blit(frame);
+            Light(roomLit,dawn,lamp);
+            roomKey=key;bedShown=default;
+        }
+        // Put the unlit room under every part that moves, draw the parts, then light those places again.
+        frame.Blit(roomLit);
         bool dry=visit.Progress.Blessed || dawn && visit.StillMorning;
+        if(!dry)Bare(paneTile);
+        Bare(lampTile);
+        Canvas body=null;
+        (int Cover,int Breath,int Head) pose=bedShown;
+        if(visit.InBed){
+            float down=visit.Night==Visit.Nap.Bed?Math.Clamp(visit.NightTime/.45f,0,1):1;
+            pose=(BedY+19+(int)(26*(1-down)),(int)(1.4f+MathF.Sin(clock*1.7f)),BedY-2-(int)(4*(1-down)));
+            // The sleeper lies still between two breaths.
+            if(pose!=bedShown)Bare(bedTile);
+        }else Bare(body=new Canvas(90,72,30-(int)visit.RoomFeet.X,50-(int)visit.RoomFeet.Y));
+        // Night and rain, or a grey wet morning, behind the glass.
+        if(!dry){
+            uint drop=Canvas.Bits("c5e5f2");
+            int thin=Canvas.Weight(dawn?.4f:.55f);
+            for(int i=0;i<34;i++){
+                int fall=(int)(clock*(64+i%4*13)+i*19)%36,x=191+(i*17+44-fall/5)%44;
+                for(int j=0;j<3+i%3 && fall+j<36;j++)frame.Tint(x,35+fall+j,drop,thin);
+            }
+            PaneBars();
+        }
+        if(lamp){int f=(int)(clock*9)%2;Box(252,82-f,3,6+f,"fff6ae");}
+        else if(visit.Night is Visit.Nap.Lamp or Visit.Nap.Dark)for(int i=0;i<5;i++){
+            float t=(clock*.5f+i*.2f)%1;
+            frame.Tint(253+(int)(3*MathF.Sin(t*7+i)),76-(int)(t*18),Canvas.Bits("b6b3bd"),Canvas.Weight(.5f*(1-t)));
+        }
+        if(body!=null){
+            var p=visit.RoomFeet;
+            Actor((visit.Moving?"run-":"idle-")+visit.RoomFacing,(int)p.X,(int)p.Y,0,
+                visit.Moving?(int)(visit.Distance/1.5f)%24:(int)(clock*12)%48);
+        }else if(pose!=bedShown){
+            // Head on the pillow, then the blanket with a fold and the shape of a sleeper.
+            frame.BlendRect(art["idle-s"],new(15,2,24,13),new(BedX-12,pose.Head));
+            Quilt(pose.Cover,pose.Breath);
+            Take(bedTile);
+            bedShown=pose;
+        }
+        if(!dry)Take(paneTile);
+        Take(lampTile);
+        if(body!=null)Take(body);
+        // Two places may overlap, so no light goes back before all are taken.
+        if(!dry)frame.Blit(paneTile);
+        frame.Blit(lampTile);
+        frame.Blit(body ?? bedTile);
+
+        void Bare(Canvas tile)=>frame.BlitRect(roomPlain,tile.Bounds,tile.Bounds.Position);
+        void Take(Canvas tile){tile.BlitRect(frame,tile.Bounds,tile.Bounds.Position);Light(tile,dawn,lamp);}
+    }
+    void Pane(bool dawn)
+    {
         for(int y=35;y<71;y++){
             float t=(y-35)/36f;
             frame.FillRect(new(191,y,44,1),dawn?Canvas.Ink("6f8ea6").Lerp(Canvas.Ink("c9cdb8"),t):Canvas.Ink("0e1630").Lerp(Canvas.Ink("26415e"),t));
         }
-        if(!dry)for(int i=0;i<34;i++){
-            int fall=(int)(clock*(64+i%4*13)+i*19)%36,x=191+(i*17+44-fall/5)%44;
-            for(int j=0;j<3+i%3 && fall+j<36;j++)frame.Tint(x,35+fall+j,Canvas.Ink("c5e5f2"),dawn?.4f:.55f);
-        }
+    }
+    void PaneBars()
+    {
         Box(212,33,3,39,"5b382b");Box(212,33,1,39,"b07a4a");Box(191,52,44,2,"5b382b");Box(186,72,54,4,"5b382b");Box(186,72,54,1,"d09a62");
         // Hold the curtains over the edges of the glass.
         for(int i=0;i<5;i++){Box(187+i,33,1,34-i*2,i%2==0?"7c2b38":"a83c48");Box(234+i,33,1,26+i*2,i%2==0?"7c2b38":"4c1a2c");}
-        // Lamp: brass foot, glass and flame.
-        Box(249,89,9,3,"8a6a35");Box(249,89,9,1,"ffd98a");Box(251,79,5,10,visit.LampLit?"ffd27a":"51586c");Box(252,77,3,2,"8a6a35");
-        if(visit.LampLit){int f=(int)(clock*9)%2;Box(252,82-f,3,6+f,"fff6ae");}
-        else if(visit.Night is Visit.Nap.Lamp or Visit.Nap.Dark)for(int i=0;i<5;i++){
-            float t=(clock*.5f+i*.2f)%1;
-            frame.Tint(253+(int)(3*MathF.Sin(t*7+i)),76-(int)(t*18),Canvas.Ink("b6b3bd"),.5f*(1-t));
-        }
-        if(visit.InBed){
-            // Head on the pillow, then the blanket with a fold and the shape of a sleeper.
-            float down=visit.Night==Visit.Nap.Bed?Math.Clamp(visit.NightTime/.45f,0,1):1;
-            frame.BlendRect(art["idle-s"],new(15,2,24,13),new(BedX-12,BedY-2-(int)(4*(1-down))));
-            int cover=BedY+19+(int)(26*(1-down)),breath=(int)(1.4f+MathF.Sin(clock*1.7f));
-            Quilt(cover,breath);
-        }else{
-            Quilt(BedY+42,0);
-            var p=visit.RoomFeet;
-            Actor((visit.Moving?"run-":"idle-")+visit.RoomFacing,(int)p.X,(int)p.Y,0,
-                visit.Moving?(int)(visit.Distance/1.5f)%24:(int)(clock*12)%48);
-        }
-        if(visit.LampLit){
-            frame.Grade(.74f,.66f,.72f);
-            frame.Glow(253,84,150,112,new("ffb45a"),.75f);frame.Glow(253,84,40,32,new("ffd98a"),.5f);
+    }
+    // Brass foot and glass. The flame is drawn each frame.
+    void LampFoot(bool lit)
+    {
+        Box(249,89,9,3,"8a6a35");Box(249,89,9,1,"ffd98a");Box(251,79,5,10,lit?"ffd27a":"51586c");Box(252,77,3,2,"8a6a35");
+    }
+    /// <summary>The light of the room on a picture of it, or on a part of that picture.</summary>
+    static void Light(Canvas g,bool dawn,bool lamp)
+    {
+        if(lamp){
+            g.Grade(.74f,.66f,.72f);
+            g.Glow(253,84,150,112,new("ffb45a"),.75f);g.Glow(253,84,40,32,new("ffd98a"),.5f);
         }else if(dawn){
-            frame.Grade(.98f,.96f,.98f);
+            g.Grade(.98f,.96f,.98f);
             // Daylight falls from the window across the boards.
-            for(int y=96;y<196;y++)for(int i=0;i<44;i++)if(i is not(>20 and <25) && y is not(>142 and <147))frame.Tint(191+i+(y-96)/3,y,Canvas.Ink("e8e6cc"),.13f);
+            uint day=Canvas.Bits("e8e6cc");
+            int thin=Canvas.Weight(.13f);
+            for(int y=96;y<196;y++)if(y is not(>142 and <147)){
+                int x=191+(y-96)/3;
+                g.Shade(x,y,21,1,day,thin);g.Shade(x+25,y,19,1,day,thin);
+            }
         }else{
-            frame.Grade(.36f,.4f,.62f);
-            frame.Glow(213,56,60,46,new("7f9fd0"),.35f);
+            g.Grade(.36f,.4f,.62f);
+            g.Glow(213,56,60,46,new("7f9fd0"),.35f);
         }
     }
     void Quilt(int top,int breath)
     {
         int end=BedY+86;
-        for(int y=top;y<end;y++)for(int i=-24;i<=25;i++){
-            int u=(i+48)/8,v=(y-BedY)/8;
-            bool seam=(i+48)%8==0 || (y-BedY)%8==0,ridge=Math.Abs(i)<11+breath && y<end-12;
-            string tone=seam?"35476b":(u+v)%2==0?ridge?"6f8fb5":"5a779c":ridge?"b4524c":"96403f";
-            Box(BedX+i,y,1,1,tone);
+        uint thread=Canvas.Bits("35476b"),blue=Canvas.Bits("6f8fb5"),deep=Canvas.Bits("5a779c"),red=Canvas.Bits("b4524c"),dark=Canvas.Bits("96403f");
+        for(int y=top;y<end;y++){
+            var row=frame.Row(BedX-24,y,50);
+            for(int i=-24;i<=25;i++){
+                int u=(i+48)/8,v=(y-BedY)/8;
+                bool seam=(i+48)%8==0 || (y-BedY)%8==0,ridge=Math.Abs(i)<11+breath && y<end-12;
+                row[i+24]=seam?thread:(u+v)%2==0?ridge?blue:deep:ridge?red:dark;
+            }
         }
         Box(BedX-24,top-4,50,6,"8f8378");Box(BedX-24,top-5,50,5,"f0e6cf");Box(BedX-24,top-5,50,1,"fffaf0");
         Box(BedX-25,top-4,1,end-top+4,"24161e");Box(BedX+26,top-4,1,end-top+4,"24161e");
-        for(int y=top;y<end;y++)frame.Tint(BedX+24,y,Canvas.Ink("14102a"),.4f);
+        frame.Shade(BedX+24,top,1,end-top,Canvas.Bits("14102a"),Canvas.Weight(.4f));
         Box(BedX-25,end,52,8,"24161e");Box(BedX-24,end,50,6,"8a5a38");Box(BedX-24,end,50,1,"d9a268");
     }
 
@@ -168,19 +240,20 @@ public partial class Room
     {
         float shade=visit.CardShade;
         if(shade<=0)return;
-        var under=shade<1?frame.Duplicate():null;
         string rest="Fully rested";
         bool black=visit.Night==Visit.Nap.Card;
         int width=Math.Max(Width(visit.DayCard),Width(rest))+58,x=240-width/2,y=black?104:Head(18);
+        // Keep what the plate covers while it fades.
+        Canvas under=null;
+        if(shade<1){under=new Canvas(width+2,48,1-x,1-y);under.BlitRect(frame,under.Bounds,under.Bounds.Position);}
         Box(x-1,y-1,width+2,48,"0e0b18");Box(x,y,width,46,"8a5a35");Box(x+1,y,width-2,1,"e2ae68");
         Box(x+1,y+1,width-2,44,"2a1f30");Box(x+1,y+1,width-2,1,"150f1e");Box(x+1,y+42,width-2,3,"352739");
         // A low sun between two lines.
-        for(int i=0;i<width/2-24;i++){Box(240-14-i,y+22,1,1,"8a5a35");Box(240+14+i,y+22,1,1,"8a5a35");}
+        Box(240-14-(width/2-25),y+22,width/2-24,1,"8a5a35");Box(240+14,y+22,width/2-24,1,"8a5a35");
         for(int j=0;j<5;j++){int r=(int)MathF.Sqrt(25-j*j);Box(240-r,y+24-j,r*2+1,1,j<2?"ffb45a":"ffd98a");}
         foreach(var (a,b) in new[]{(-9,22),(9,22),(-7,17),(7,17),(0,15)})Box(240+a,y+b,1,1,"ffd98a");
         Label(visit.DayCard,240-Width(visit.DayCard)/2,y+6,"gold");
         Label(rest,240-Width(rest)/2,y+30);
-        if(under==null)return;
-        for(int j=y-1;j<y+47;j++)for(int i=x-1;i<x+width+1;i++)frame.SetPixel(i,j,under.GetPixel(i,j).Lerp(frame.GetPixel(i,j),shade));
+        if(under!=null)for(int j=y-1;j<y+47;j++)Canvas.Lerp(under.Row(x-1,j,width+2),frame.Row(x-1,j,width+2),shade);
     }
 }

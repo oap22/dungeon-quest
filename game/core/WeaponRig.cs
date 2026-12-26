@@ -1,6 +1,8 @@
 using Godot;
 using System;
-using static Godot.Mathf;
+using static Mathf;
+using Vector2=Point2;
+using Vector3=Point3;
 
 /// <summary>What the traveller does with the weapon. T runs from 0 to 1.</summary>
 /// <param name="Third">The third swing of the warrior sword, which is a thrust.</param>
@@ -96,9 +98,8 @@ static class WeaponRig
     };
 
     static float Away(float heading) => Max(0, -Sin(heading));
-    static Vector3 Carry(string id, float heading, int d, bool running, float phase, out float yaw, out float rise)
+    static Vector3 Carry(Style style, string id, int d, bool running, float phase, out float yaw, out float rise)
     {
-        var style = For(id);
         var rest = (style.Second != 0 ? TwoHand : OneHand)[d];
         yaw = rest.Yaw; rise = rest.Rise;
         var place = new Vector3(rest.F, rest.R, rest.U);
@@ -132,78 +133,120 @@ static class WeaponRig
     public static float Spin(string id, Act act) => id == "crescent" && act.Do == Act.Kind.Release
         ? -Tau * SmoothStep(0, .5f, act.T) : 0;
 
-    public static Hold Sample(string id, int facing, Act act, bool running, float phase, Vector2 body)
+    /// <param name="both">False skips the search for the second fist, for callers that follow only the blade.</param>
+    public static Hold Sample(string id, int facing, Act act, bool running, float phase, Vector2 body, bool both = true) =>
+        Bow(id) ? Bent(id, facing, act, running, phase, body) : new Blow(id, facing, act, running, phase, body).At(act.T, both);
+
+    static Hold Bent(string id, int facing, Act act, bool running, float phase, Vector2 body)
     {
         float spin = Spin(id, act), heading = facing * Pi / 4 + spin;
         int d = PosMod(facing + RoundToInt(spin / (Pi / 4)), 8);
-        if (Bow(id)) return Archer(heading, d, act, running, phase, body);
-        var style = For(id);
-        var place = Carry(id, heading, d, running, phase, out float yaw, out float rise);
-        float lean = 0, turn = 0;
-        if (!act.Idle)
+        return Archer(heading, d, act, running, phase, body);
+    }
+
+    [System.Runtime.CompilerServices.InlineArray(7)]
+    struct Keys { Key first; }
+
+    /// <summary>One move of a weapon, worked out once and then asked for many moments. Not for the bow.</summary>
+    /// <remarks>The spin of the crescent changes its heading all the time, so each moment of it needs its own Blow.</remarks>
+    public readonly struct Blow
+    {
+        readonly Act act;
+        readonly Style style;
+        readonly Move move;
+        // The first and the last key are the carried weapon.
+        readonly Keys keys;
+        readonly int count;
+        readonly float yaw, rise, spin, cos, sin;
+        readonly Vector3 place;
+        readonly Vector2 body;
+
+        public Blow(string id, int facing, Act act, bool running, float phase, Vector2 body)
         {
-            var move = Now(id, act);
-            var keys = move switch { Move.Sweep => Sweep, Move.Slam => Slam, Move.Thrust => Thrust, Move.Stab => Stab, Move.Guard => Guard, _ => Cut };
+            this.act = act; this.body = body;
+            spin = Spin(id, act);
+            float heading = facing * Pi / 4 + spin;
+            int d = PosMod(facing + RoundToInt(spin / (Pi / 4)), 8);
+            cos = Cos(heading); sin = Sin(heading);
+            style = For(id);
+            place = Carry(style, id, d, running, phase, out yaw, out rise);
+            if (act.Idle) return;
+            move = act.Third ? Move.Stab : act.Do == Act.Kind.Swing ? style.Swing : style.Signature;
+            var from = move switch { Move.Sweep => Sweep, Move.Slam => Slam, Move.Thrust => Thrust, Move.Stab => Stab, Move.Guard => Guard, _ => Cut };
             int side = move is Move.Cut or Move.Sweep or Move.Lash ? Side(facing) : 1;
-            float away = Away(heading), t = SwingTime(act);
+            float away = Away(heading);
             bool late = id is "axe" or "hammer";
-            Key At(int i)
+            count = from.Length;
+            keys[0] = new(0, yaw, rise, place.X, place.Y, place.Z, 0, 0);
+            keys[count + 1] = new(1, yaw, rise, place.X, place.Y, place.Z, 0, 0);
+            for (int i = 0; i < count; i++)
             {
-                if (i < 0 || i >= keys.Length) return new(i < 0 ? 0 : 1, yaw, rise, place.X, place.Y, place.Z, 0, 0);
-                var k = keys[i];
+                var k = from[i];
                 // Seen from behind, a low blade would vanish in front of the body. Keep it higher there.
                 if (k.Rise < 20) k = k with { Rise = k.Rise + away * move switch { Move.Slam => 62, Move.Thrust or Move.Stab => 17, _ => 34 }, U = k.U + 3 * away };
                 if (late && k.T is > .3f and < .5f) k = k with { T = k.T + .05f };
-                return k with { Yaw = k.Yaw * side, R = k.R * side, Turn = k.Turn * side };
+                keys[i + 1] = k with { Yaw = k.Yaw * side, R = k.R * side, Turn = k.Turn * side };
             }
-            if (spin != 0 && act.T < .5f)
-            {
-                // Hold the blade level and let the body carry it round.
-                (yaw, rise, place, lean) = (35, 2, new(11, 3, 21), 1);
-            }
-            else
-            {
-                int i = -1;
-                while (i < keys.Length - 1 && At(i + 1).T <= t) i++;
-                Key a = At(i), b = At(i + 1);
-                float f = Clamp((t - a.T) / Max(.001f, b.T - a.T), 0, 1);
-                // The strike runs at full speed. Everything else eases.
-                if (i is < 1 or > 2 || move == Move.Guard) f = SmoothStep(0, 1, f);
-                yaw = Lerp(a.Yaw, b.Yaw, f); rise = Lerp(a.Rise, b.Rise, f);
-                place = new(Lerp(a.F, b.F, f), Lerp(a.R, b.R, f), Lerp(a.U, b.U, f));
-                lean = Lerp(a.Lean, b.Lean, f); turn = Lerp(a.Turn, b.Turn, f);
-            }
-            if (act.Do == Act.Kind.Charge && act.T > .45f) place.Z += .6f * Sin(act.T * 90);
         }
-        // Keep the right fist within the reach of its shoulder.
-        var shoulder = new Vector3(0, 5, 27);
-        if (place.DistanceTo(shoulder) > ArmReach + 1.5f) place = shoulder + (place - shoulder).Normalized() * (ArmReach + 1.5f);
-        float y = DegToRad(yaw), r = DegToRad(rise);
-        var axis = new Vector3(Cos(r) * Cos(y), Cos(r) * Sin(y), Sin(r));
-        // The second fist slides along the shaft to the closest place that the left arm can reach.
-        float second = style.Second;
-        if (second != 0)
+
+        public Hold At(float moment, bool both)
         {
-            var left = new Vector3(0, -5, 27);
-            float best = float.MaxValue;
-            for (float a = style.Second; Math.Abs(a) >= 4; a -= Math.Sign(style.Second) * .5f)
+            float yaw = this.yaw, rise = this.rise, lean = 0, turn = 0;
+            var place = this.place;
+            if (!act.Idle)
             {
-                float miss = Max(0, (place + axis * a).DistanceTo(left) - ArmReach);
-                if (miss < best - .01f) { best = miss; second = a; }
+                float t = SwingTime(act with { T = moment });
+                if (spin != 0 && moment < .5f)
+                {
+                    // Hold the blade level and let the body carry it round.
+                    (yaw, rise, place, lean) = (35, 2, new(11, 3, 21), 1);
+                }
+                else
+                {
+                    int i = -1;
+                    while (i < count - 1 && keys[i + 2].T <= t) i++;
+                    ref readonly Key a = ref keys[i + 1], b = ref keys[i + 2];
+                    float f = Clamp((t - a.T) / Max(.001f, b.T - a.T), 0, 1);
+                    // The strike runs at full speed. Everything else eases.
+                    if (i is < 1 or > 2 || move == Move.Guard) f = SmoothStep(0, 1, f);
+                    yaw = Lerp(a.Yaw, b.Yaw, f); rise = Lerp(a.Rise, b.Rise, f);
+                    place = new(Lerp(a.F, b.F, f), Lerp(a.R, b.R, f), Lerp(a.U, b.U, f));
+                    lean = Lerp(a.Lean, b.Lean, f); turn = Lerp(a.Turn, b.Turn, f);
+                }
+                if (act.Do == Act.Kind.Charge && moment > .45f) place.Z += .6f * Sin(moment * 90);
             }
+            // Keep the right fist within the reach of its shoulder.
+            var shoulder = new Vector3(0, 5, 27);
+            if (place.DistanceTo(shoulder) > ArmReach + 1.5f) place = shoulder + (place - shoulder).Normalized() * (ArmReach + 1.5f);
+            float y = DegToRad(yaw), r = DegToRad(rise), flat = Cos(r);
+            var axis = new Vector3(flat * Cos(y), flat * Sin(y), Sin(r));
+            // The second fist slides along the shaft to the closest place that the left arm can reach.
+            float second = style.Second;
+            if (second != 0 && both)
+            {
+                var left = new Vector3(0, -5, 27);
+                float best = float.MaxValue;
+                for (float a = style.Second; Math.Abs(a) >= 4; a -= Math.Sign(style.Second) * .5f)
+                {
+                    float miss = Max(0, (place + axis * a).DistanceTo(left) - ArmReach);
+                    if (miss < best - .01f) { best = miss; second = a; }
+                }
+            }
+            return new(Project(place, cos, sin, body), Project(place + axis * second, cos, sin, body), Turned(axis, cos, sin), style.Second != 0, lean, turn);
         }
-        return new(Project(place, heading, body), Project(place + axis * second, heading, body), Turned(axis, heading), second != 0, lean, turn);
     }
 
     /// <summary>Screen position and depth of a place beside the body.</summary>
-    public static Vector3 Project(Vector3 place, float heading, Vector2 body)
+    public static Vector3 Project(Vector3 place, float heading, Vector2 body) => Project(place, Cos(heading), Sin(heading), body);
+    static Vector3 Project(Vector3 place, float c, float s, Vector2 body)
     {
-        var p = Turned(place, heading);
+        var p = Turned(place, c, s);
         return new(24 + body.X + p.X, 46 + body.Y + p.Y, p.Z);
     }
-    static Vector3 Turned(Vector3 v, float heading)
+    static Vector3 Turned(Vector3 v, float heading) => Turned(v, Cos(heading), Sin(heading));
+    static Vector3 Turned(Vector3 v, float c, float s)
     {
-        float c = Cos(heading), s = Sin(heading), deep = v.X * s + v.Y * c;
+        float deep = v.X * s + v.Y * c;
         return new(v.X * c - v.Y * s, deep * Flat - v.Z, deep);
     }
     public static Vector3 Shoulder(bool right, float heading, Vector2 body) => Project(new(0, right ? 5 : -5, 27), heading, body);

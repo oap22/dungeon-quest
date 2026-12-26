@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using System.Threading.Tasks;
 using V=System.Numerics.Vector2;
 
@@ -190,17 +191,24 @@ public partial class Room
         var p=SetTables.Candles[index]+new V(0,-19);
         if(age<.5f){Box((int)p.X,(int)p.Y,1,1,"ff8040");Box((int)p.X,(int)p.Y-1,1,1,"c04020");}
         float tall=62*MathF.Min(1,age*3+.25f);
+        uint core=Canvas.Bits("e8e2ec"),edge=Canvas.Bits("a49cb4");
         for(float t=0;t<tall;t+=.6f){
             float u=t/62,bend=lean*46*u*u+4*u*MathF.Sin(t*.16f-clock*2.6f+index),w=.8f+u*2.4f;
-            for(float k=-w;k<=w;k+=.8f)frame.Tint((int)(p.X+bend+k),(int)(p.Y-t),Canvas.Ink(MathF.Abs(k)<w*.5f?"e8e2ec":"a49cb4"),(1-age)*(1-u*.7f)*.85f);
+            int weight=Part((1-age)*(1-u*.7f)*.85f);
+            for(float k=-w;k<=w;k+=.8f)frame.Tint((int)(p.X+bend+k),(int)(p.Y-t),MathF.Abs(k)<w*.5f?core:edge,weight);
         }
     }
+    /// <summary>An amount from 0 to 1 as the weight of a tint.</summary>
+    static int Part(float amount)=>(int)(Math.Clamp(amount,0,1)*256);
+    static readonly float[] steam=System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(System.Linq.Enumerable.Range(0,17),j=>{float t=j/17f;return .34f*MathF.Sin(t*MathF.PI);}));
     /// <summary>Steam from a plate. The dinner is still warm.</summary>
     void DinnerSteam()
     {
+        uint ink=Canvas.Bits("d8d0dc");
         for(int n=0;n<SetTables.Plates.Length;n++)for(int i=0;i<2;i++){
             var p=SetTables.Plates[n];
-            for(int j=0;j<17;j++){float t=j/17f,x=p.X-3+i*5+2.4f*MathF.Sin(j*.45f-clock*2+n+i);frame.Tint((int)x,(int)p.Y-5-j,Canvas.Ink("d8d0dc"),.34f*MathF.Sin(t*MathF.PI)*(.6f+.4f*MathF.Sin(clock+n*2+i)));}
+            float thick=.6f+.4f*MathF.Sin(clock+n*2+i);
+            for(int j=0;j<17;j++){float x=p.X-3+i*5+2.4f*MathF.Sin(j*.45f-clock*2+n+i);frame.Tint((int)x,(int)p.Y-5-j,ink,Part(steam[j]*thick));}
         }
     }
     /// <summary>A plate that has been broken.</summary>
@@ -225,40 +233,98 @@ public partial class Room
             if(r<=2)continue;
             float fade=1-age*.75f-k*.12f;
             if(fade<=0)continue;
-            int n=(int)(r*4.4f);
+            int n=(int)(r*4.4f),weight=Part(fade),less=Part(fade*.6f);
+            uint ink=Canvas.Bits(k==0?"fff2d0":"e8c890"),low=Canvas.Bits("d8b888");
             for(int i=0;i<n;i++){
                 if(i%9>5)continue;
                 float a=i*MathF.Tau/n;
                 int x=(int)(at.X+r*MathF.Cos(a)),y=(int)(at.Y+r*.62f*MathF.Sin(a));
-                if(y>SetTables.WallFoot){frame.Tint(x,y,Canvas.Ink(k==0?"fff2d0":"e8c890"),fade);frame.Tint(x+1,y,Canvas.Ink(k==0?"fff2d0":"e8c890"),fade);}
-                if(k==0&&y>SetTables.WallFoot)frame.Tint(x,y+1,Canvas.Ink("d8b888"),fade*.6f);
+                if(y>SetTables.WallFoot){frame.Tint(x,y,ink,weight);frame.Tint(x+1,y,ink,weight);}
+                if(k==0&&y>SetTables.WallFoot)frame.Tint(x,y+1,low,less);
             }
         }
     }
-    /// <summary>The dark in the room. Each light keeps a pool of its own, and yours is small but never goes out.</summary>
+    // The light of the candles for every pixel, and how far each pixel then goes towards the night and towards orange.
+    readonly float[] candleLight=new float[View.Width*View.Height],candleFire=new float[View.Width*View.Height];
+    readonly uint[] candleShade=new uint[View.Width*View.Height],heroShade=new uint[View.Width];
+    readonly float[] heroLight=new float[View.Width];
+    readonly float[] shadePowers=new float[6];
+    float shadeAmount=-1;
+    /// <summary>The dark in the room. Each candle keeps a pool of its own, and yours is small but never goes out.</summary>
     /// <param name="amount">0 is the room as painted. 1 is the last part.</param>
-    /// <param name="lights">Where each light is, how far it reaches, and how strong it is.</param>
-    void CandleDark(float amount,params (V At,float Reach,float Power)[] lights)
+    /// <param name="hero">Where the traveller's own light is. It reaches 58 and never burns like a candle.</param>
+    /// <param name="powers">How strong each candle is.</param>
+    void CandleDark(float amount,V hero,float[] powers)
     {
-        Color night=Canvas.Ink("06050e"),warm=Canvas.Ink("ff9a48");
-        Parallel.For(View.Top,View.Bottom,y=>{
-            for(int x=View.Left;x<View.Right;x++){
-                float light=0,fire=0;
-                foreach(var one in lights){
-                    float dx=x-one.At.X,dy=(y-one.At.Y)/.72f,d=1-MathF.Sqrt(dx*dx+dy*dy)/one.Reach;
-                    if(d<=0)continue;
-                    light=MathF.Max(light,MathF.Min(1,d*1.9f)*one.Power);
-                    // A full light is a candle, and a candle is orange.
-                    if(one.Power>=1)fire=MathF.Max(fire,d);
+        const float Reach=58,Power=.72f;
+        uint night=Canvas.Bits("06050e"),warm=Canvas.Bits("ff9a48");
+        bool same=powers.AsSpan().SequenceEqual(shadePowers);
+        // The candles stand still, so their light changes only when one goes out or is lit.
+        if(!same || shadeAmount!=amount){
+            powers.CopyTo(shadePowers,0);
+            bool light=!same || shadeAmount<0;
+            shadeAmount=amount;
+            Parallel.For(0,View.Height,j=>{
+                int at=j*View.Width;
+                var pool=candleLight.AsSpan(at,View.Width);var fire=candleFire.AsSpan(at,View.Width);
+                if(light){
+                    pool.Clear();fire.Clear();
+                    for(int i=0;i<6;i++)if(powers[i]>.05f)Pool(j,SetTables.Candles[i]+new V(0,8),SetTables.Light,powers[i],pool,powers[i]>=1?fire:default);
                 }
-                // Flat steps with an ordered edge, like the other light in the game.
-                float grain=((x&1)*2+(y&1)*3&3)*.25f;
-                light=MathF.Min(1,MathF.Floor(light*6+grain)/6);
-                float dark=amount*(1-light);
-                if(dark>0)frame.Tint(x,y,night,dark*.93f);
-                if(fire>0)frame.Tint(x,y,warm,MathF.Floor(MathF.Min(1,fire*1.7f+grain*.2f)*5)*.034f*amount);
+                Shades(j,amount,pool,fire,candleShade.AsSpan(at,View.Width));
+            });
+        }
+        var pixels=frame.Pixels;
+        for(int j=0;j<View.Height;j++){
+            int at=j*View.Width;
+            var shade=candleShade.AsSpan(at,View.Width);
+            float dy=(j+View.Top-hero.Y)/.72f;
+            if(MathF.Abs(dy)<Reach+1){
+                // His own light moves with him. Whole vectors of 16 pixels keep the ordered edge in step.
+                int from=Math.Clamp((int)(hero.X-Reach-View.Left)-2,0,View.Width)&~15,to=Math.Min(View.Width,Math.Clamp((int)(hero.X+Reach-View.Left)+3,0,View.Width)+15&~15);
+                if(to>from){
+                    shade.CopyTo(heroShade);
+                    candleLight.AsSpan(at,View.Width).CopyTo(heroLight);
+                    Pool(j,hero,Reach,Power,heroLight,default);
+                    Shades(j,amount,heroLight.AsSpan(from,to-from),candleFire.AsSpan(at+from,to-from),heroShade.AsSpan(from,to-from));
+                    shade=heroShade;
+                }
             }
-        });
+            Canvas.Mix(pixels.AsSpan(at,View.Width),night,warm,shade);
+        }
+    }
+    // One light on one row of the window.
+    static void Pool(int j,V at,float reach,float power,Span<float> pool,Span<float> fire)
+    {
+        int wide=Vector<float>.Count;
+        float dy=(j+View.Top-at.Y)/.72f;
+        if(MathF.Abs(dy)>=reach+1)return;
+        int from=Math.Clamp((int)(at.X-reach-View.Left)-2,0,View.Width)&~15,to=Math.Min(View.Width,Math.Clamp((int)(at.X+reach-View.Left)+3,0,View.Width)+15&~15);
+        Span<float> across=stackalloc float[wide];
+        for(int i=0;i<wide;i++)across[i]=View.Left+from+i;
+        var x=new Vector<float>(across);
+        Vector<float> cx=new(at.X),high=new(dy*dy),far=new(reach),one=Vector<float>.One;
+        for(int i=from;i<to;i+=wide,x+=new Vector<float>(wide)){
+            var dx=x-cx;
+            var d=one-Vector.SquareRoot(dx*dx+high)/far;
+            Vector.Max(new Vector<float>(pool[i..]),Vector.Min(one,d*1.9f)*power).CopyTo(pool[i..]);
+            // A full light is a candle, and a candle is orange.
+            if(!fire.IsEmpty)Vector.Max(new Vector<float>(fire[i..]),d).CopyTo(fire[i..]);
+        }
+    }
+    // Flat steps with an ordered edge, like the other light in the game.
+    static void Shades(int j,float amount,ReadOnlySpan<float> pool,ReadOnlySpan<float> fire,Span<uint> shade)
+    {
+        int wide=Vector<float>.Count,down=j+View.Top&1;
+        Span<float> steps=stackalloc float[wide];
+        for(int i=0;i<wide;i++)steps[i]=((i&1)*2+down*3&3)*.25f;
+        Vector<float> grain=new(steps),soft=grain*.2f,one=Vector<float>.One,strong=new(amount),none=Vector<float>.Zero;
+        for(int i=0;i<pool.Length;i+=wide){
+            var light=Vector.Min(one,Vector.Floor(new Vector<float>(pool[i..])*6f+grain)/new Vector<float>(6));
+            var dark=Vector.Min(one,Vector.Max(none,strong*(one-light)*.93f))*256f;
+            var glow=Vector.Min(one,Vector.Max(none,Vector.Floor(Vector.Min(one,new Vector<float>(fire[i..])*1.7f+soft)*5f)*.034f*strong))*256f;
+            (Vector.AsVectorUInt32(Vector.ConvertToInt32(dark))|Vector.AsVectorUInt32(Vector.ConvertToInt32(glow))<<8).CopyTo(shade[i..]);
+        }
     }
     /// <summary>He is waiting in the dark, and only his sword gives him away.</summary>
     void WaitingEdge(V at,int side,Pose pose)
@@ -266,10 +332,12 @@ public partial class Room
         SwordEdge(at,side,pose);
         var kind=Bestiary.All["Caelan"];
         // A rim of light along his shape, as faint as it can be and still be seen.
-        var body=Model("Caelan",pose,side).Body;
-        for(int y=1;y<kind.Height-1;y++)for(int x=1;x<kind.Width-1;x++){
-            if(body.GetPixel(x,y).A<=0||body.GetPixel(x-side,y).A>0&&body.GetPixel(x,y-1).A>0)continue;
-            frame.Tint((int)at.X-kind.Width/2+x,(int)at.Y-kind.Foot+y,Canvas.Ink("6c7ca4"),.34f);
+        var body=Canvas.Read(Model("Caelan",pose,side).Body);
+        var bits=body.Pixels;
+        uint rim=Canvas.Bits("6c7ca4");
+        for(int y=1;y<kind.Height-1;y++)for(int x=1,i=y*body.Width+1;x<kind.Width-1;x++,i++){
+            if(bits[i]>>24==0||bits[i-side]>>24>0&&bits[i-body.Width]>>24>0)continue;
+            frame.Tint((int)at.X-kind.Width/2+x,(int)at.Y-kind.Foot+y,rim,(int)(.34f*256));
         }
     }
 }

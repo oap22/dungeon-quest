@@ -15,7 +15,7 @@ internal static class HeroPad
     internal const int Moves=9;
     internal enum Deed { None,Attack,Guard,Special,Heal,Use }
     internal const int Deeds=6;
-    internal static Vector2 Way(int move)=>move==0?default:new(MathF.Cos((move-1)*MathF.PI/4),MathF.Sin((move-1)*MathF.PI/4));
+    internal static Vector2 Way(int move)=>move==0?default:StreetRun.Way(move-1);
     /// <summary>The nearest of the eight directions. The tiny steps with which a scripted player only turns count as none.</summary>
     internal static int Toward(Vector2 way)=>way.LengthSquared()<StreetRun.StickDeadZoneSquared?0:((int)MathF.Round(MathF.Atan2(way.Y,way.X)*4/MathF.PI)+8)%8+1;
 }
@@ -43,37 +43,29 @@ internal static class HeroSight
         .Concat(Enumerable.Range(0,Cells).Select(i=>$"blow_{i/Side}_{i%Side}"))
         .Concat(Enumerable.Range(0,Cells).Select(i=>$"wall_{i/Side}_{i%Side}")).ToArray();
 
-    /// <summary>Marked ground of any fight in one form.</summary>
-    /// <param name="In">Seconds until it hurts. 0 hurts now.</param>
-    internal readonly record struct Mark(Func<Vector2,bool> Covers,float In,bool Shield);
     /// <returns>True if the traveller must not move at all.</returns>
-    internal static bool Marks(Visit v,List<Mark> marks)
+    internal static bool Marks(Visit v,List<HeroMark> marks)
     {
         marks.Clear();
-        if(v.Boss is {} boss)foreach(var t in boss.Threats())marks.Add(new(t.Covers,Math.Max(0,t.In),t.Shield));
-        else if(v.Challenge is Bout bout)Add(bout.Blows,marks,bout is IronColossus?bout.Threat:null);
+        if(v.Boss is {} boss)foreach(ref readonly var t in CollectionsMarshal.AsSpan(ThreatReader.Now(boss)))marks.Add(new(t));
+        else if(v.Challenge is Bout bout){Add(bout.Blows,marks);if(bout is IronColossus eye)marks.Add(new(eye));}
         else if(v.Challenge is RiverTrial or OathTrial or ThirdTrial)Plain(v,marks);
-        else if(v.Map==Visit.Place.Mill && v.Toad is {} toad)Add(toad.Blows,marks,null);
+        else if(v.Map==Visit.Place.Mill && v.Toad is {} toad)Add(toad.Blows,marks);
         else if(v.Deep?.Blow is {Landed:false,False:false} blow){
             if(blow.Kind==Blow.Form.Still)return blow.Time>blow.Warn-.4f;
-            marks.Add(new(blow.Covers,Math.Max(0,blow.Warn-blow.Time),!blow.Grab));
+            marks.Add(new(blow));
         }
         return false;
     }
-    static void Add(List<Danger> blows,List<Mark> marks,Func<Vector2,float,bool> more)
+    static void Add(List<Danger> blows,List<HeroMark> marks)
     {
-        foreach(var b in blows)if(!b.Landed || b.Age<b.Live)marks.Add(new(p=>b.Holds(p),b.Landed?0:Math.Max(0,b.Left),false));
-        // The eye of the Colossus burns without a mark of its own.
-        if(more!=null)marks.Add(new(p=>more(p,0) && !blows.Any(b=>b.Holds(p)),.5f,false));
+        foreach(var b in blows)if(!b.Landed || b.Age<b.Live)marks.Add(new(b));
     }
     /// <summary>The five older champions keep no list of blows. A player reads theirs from the raised arm, the line or the
     /// anchor, so the ground that the blow will cross is worked out here from the same numbers.</summary>
-    static void Plain(Visit v,List<Mark> marks)
+    static void Plain(Visit v,List<HeroMark> marks)
     {
-        void Path(Vector2 from,Vector2 way,float wide,float soon)=>marks.Add(new(p=>{
-            float long2=way.LengthSquared(),part=long2<1?0:Math.Clamp(Vector2.Dot(p-from,way)/long2,0,1);
-            return Vector2.Distance(p,from+way*part)<wide;
-        },Math.Max(0,soon),false));
+        void Path(Vector2 from,Vector2 way,float wide,float soon)=>marks.Add(new(from,way,wide,soon));
         var foes=v.Hero.Fight.Foes;
         for(int i=0;i<foes.Length;i++){
             var foe=foes[i];
@@ -92,25 +84,45 @@ internal static class HeroSight
         }
     }
     /// <summary>The nearest foe of an older champion that a blade can hurt now.</summary>
-    static Vector2? Bare(Visit v)=>v.Challenge is RiverTrial {Healing:true} or ThirdTrial {Sentinel:true,ShieldGone:false}?null:
-        v.Hero.Fight.Foes.Where((f,i)=>f.Life>0 && !(v.Challenge is OathTrial oath && oath.Kind(f)=="Sentinel" && i==0 && f.Attack<=0 && !f.Pierced && v.Gear.Item(Inventory.WeaponSlot)!="hammer"))
-            .Select(f=>(Vector2?)f.Enemy).MinBy(p=>Vector2.DistanceSquared(p.Value,v.Hero.Feet));
+    static Vector2? Bare(Visit v)
+    {
+        if(v.Challenge is RiverTrial {Healing:true} or ThirdTrial {Sentinel:true,ShieldGone:false})return null;
+        Vector2? best=null;float least=0;
+        var foes=v.Hero.Fight.Foes;var feet=v.Hero.Feet;
+        for(int i=0;i<foes.Length;i++){
+            var f=foes[i];
+            if(f.Life<=0 || i==0 && f.Attack<=0 && !f.Pierced && v.Challenge is OathTrial oath && oath.Kind(f)=="Sentinel" && v.Gear.Item(Inventory.WeaponSlot)!="hammer")continue;
+            float far=Vector2.DistanceSquared(f.Enemy,feet);
+            if(best==null || far<least)(best,least)=(f.Enemy,far);
+        }
+        return best;
+    }
     /// <summary>A person sees a shape that fills, not a clock: eight steps, 1 for ground that hurts now.</summary>
-    static float Soon(float seconds)=>MathF.Ceiling((1-Math.Min(seconds/Ahead,.99f))*8)/8;
+    internal static float Soon(float seconds)=>MathF.Ceiling((1-Math.Min(seconds/Ahead,.99f))*8)/8;
     /// <summary>A place to walk to for something other than a strike at a body: a light, a thread, a hook.</summary>
     static Vector2? Thing(Visit v)
     {
         if(v.Challenge is Bout bout)return bout.Handy ?? bout.Errand(v.Hero.Feet);
         if(v.Deep is {} deep){
             if(deep.Now==Below.Part.Walk)return Below.Middle;
-            if(deep.Now==Below.Part.Give)return Enumerable.Range(0,Below.Count).Where(deep.Ready).Select(i=>(Vector2?)Below.Place(i)).MinBy(p=>Vector2.DistanceSquared(p.Value,v.Hero.Feet));
+            if(deep.Now==Below.Part.Give){
+                Vector2? best=null;float least=0;
+                for(int i=0;i<Below.Count;i++)if(deep.Ready(i)){
+                    var place=Below.Place(i);
+                    float far=Vector2.DistanceSquared(place,v.Hero.Feet);
+                    if(best==null || far<least)(best,least)=(place,far);
+                }
+                return best;
+            }
         }
         return null;
     }
     internal static Vector2? Target(Visit v)=>v.Boss!=null?v.Boss.Target:v.Challenge is RiverTrial or OathTrial or ThirdTrial?Bare(v):v.Challenge is Bout bout?bout.Open && bout.Hurtable?bout.At:null:
         v.Map==Visit.Place.Mill && v.Toad is {Open:true} or {Full:true}?v.Toad.Near(v.Hero.Feet):v.Deep is {} deep?deep.Shape>=0 && deep.ShapeUp>=1 && deep.ShapeFall<=0?deep.ShapeAt:deep.YouStands && !deep.Kneeling?deep.You.Enemy:null:null;
 
-    internal static void See(HeroFight fight,Span<float> to)
+    static readonly Vector2[] eight=Array.ConvertAll(Enumerable.Range(0,8).ToArray(),i=>{float a=i*MathF.PI/4;return new Vector2(MathF.Cos(a),MathF.Sin(a));});
+    /// <returns>True if the use button does something now.</returns>
+    internal static bool See(HeroFight fight,Span<float> to)
     {
         var v=fight.Game;var hero=v.Hero;var battle=hero.Fight;var feet=hero.Feet;
         to.Clear();
@@ -122,7 +134,7 @@ internal static class HeroSight
         float soonest=float.MaxValue;bool shield=false;
         foreach(var m in marks)if(m.In<soonest && m.Covers(feet)){soonest=m.In;shield=m.Shield;}
         void Put(Span<float> s,float value)=>s[at++]=value;
-        void Look(Span<float> s,int angle){float a=angle*MathF.PI/4;Put(s,MathF.Cos(a));Put(s,MathF.Sin(a));}
+        void Look(Span<float> s,int angle){var way=StreetRun.Way(angle);Put(s,way.X);Put(s,way.Y);}
         void Point(Span<float> s,Vector2? place)
         {
             if(place is not {} p){at+=4;return;}
@@ -138,9 +150,9 @@ internal static class HeroSight
         Put(to,hero.Guarding(v.Gear)?1:0);Put(to,v.Gear.Item(Inventory.ShieldSlot)!=""?1:0);Put(to,profile.Hands-1);
         Put(to,hero.Falter);Put(to,hero.Tangled?1:0);Put(to,hero.Shaken/StreetRun.ShakeSeconds);
         Put(to,battle?.PushTime>0?1:0);Put(to,battle?.HitStop>0?1:0);Put(to,hero.Radiance/3f);Put(to,profile.Range/100);Put(to,profile.Damage/2);
-        int part=fight.Part;
+        int part=fight.Part;bool prompt=fight.Prompt;
         Put(to,part==1?1:0);Put(to,part==2?1:0);Put(to,part==3?1:0);Put(to,fight.Left);
-        Put(to,fight.Prompt?1:0);Put(to,still?1:0);
+        Put(to,prompt?1:0);Put(to,still?1:0);
         Put(to,soonest<float.MaxValue?1:0);Put(to,soonest<float.MaxValue?Soon(soonest):0);Put(to,shield?1:0);
         Point(to,Target(v));Point(to,Thing(v));
         if(battle?.Shot is {} shot){
@@ -153,22 +165,34 @@ internal static class HeroSight
         if(battle!=null){
             // The nearest first. A foe that cannot be marked with the guard button is hidden.
             int n=0;
-            foreach(var foe in battle.Foes.Where(battle.CanMark).OrderBy(f=>Vector2.DistanceSquared(f.Enemy,feet)).Take(Foes)){
-                var s=to.Slice(at+PerFoe*n++,PerFoe);
+            Span<(float Far,int Foe)> near=stackalloc (float,int)[Foes];
+            for(int i=0;i<battle.Foes.Length;i++){
+                if(!battle.CanMark(battle.Foes[i]))continue;
+                float far=Vector2.DistanceSquared(battle.Foes[i].Enemy,feet);
+                if(n==Foes && near[n-1].Far<=far)continue;
+                int k=n<Foes?n++:n-1;
+                for(;k>0 && near[k-1].Far>far;k--)near[k]=near[k-1];
+                near[k]=(far,i);
+            }
+            for(int i=0;i<n;i++){
+                var foe=battle.Foes[near[i].Foe];
+                var s=to.Slice(at+PerFoe*i,PerFoe);
                 var d=foe.Enemy-feet;
                 s[0]=1;s[1]=Math.Clamp(d.X/240,-1,1);s[2]=Math.Clamp(d.Y/240,-1,1);s[3]=Math.Min(1,d.Length()/240);
                 s[4]=Math.Min(1,foe.Life/10);s[5]=d.Length()<=profile.Range?1:0;s[6]=foe.Flash>0?1:0;
             }
         }
         at+=Foes*PerFoe;
-        var blow=to.Slice(at,Cells);var wall=to.Slice(at+Cells,Cells);
-        for(int i=0;i<Cells;i++){
-            var p=feet+new Vector2(i%Side-Side/2,i/Side-Side/2)*Cell;
-            if(battle!=null && Vector2.DistanceSquared(battle.Constrain(p),p)>.25f){wall[i]=1;continue;}
-            float least=float.MaxValue;
-            foreach(var m in marks)if(m.In<least && m.Covers(p))least=m.In;
-            if(least<float.MaxValue)blow[i]=Soon(least);
-        }
+        Maps(v,marks,feet,to[at..]);
+        return prompt;
+    }
+    internal static void Maps(Visit v,List<HeroMark> marks,Vector2 feet,Span<float> to)
+    {
+        var blow=to[..Cells];
+        if(marks.Count>0)HeroGround.Blows(CollectionsMarshal.AsSpan(marks),feet,blow);
+        Span<uint> shut=stackalloc uint[Side];
+        HeroGround.Walls(v,feet,shut);
+        HeroGround.Fill(shut,to.Slice(Cells,Cells),blow);
     }
 }
 
@@ -179,7 +203,7 @@ internal sealed class HeroFight
     internal enum End { None,Won,Fell,Late }
     readonly HeroPlan plan;
     readonly Random dice;
-    internal readonly List<HeroSight.Mark> Marks=new();
+    internal readonly List<HeroMark> Marks=new();
     internal Visit Game {get;private set;}
     internal PracticeFoe Foe {get;private set;}
     internal int Task {get;private set;}
@@ -215,9 +239,14 @@ internal sealed class HeroFight
         for(int i=dice.Next(31);i>0;i--)Tick(way,false,false);
         Measure();
     }
-    float Life()=>Game.Hero.Fight?.Foes.Sum(f=>f.Life) ?? 0;
+    float Life()
+    {
+        double sum=0;
+        if(Game.Hero.Fight is {} battle)foreach(var foe in battle.Foes)sum+=foe.Life;
+        return (float)sum;
+    }
     internal int Part=>Game.Boss?.Part ?? (Game.Deep is {} deep?Math.Clamp((int)deep.Now,1,3):Left>2/3f?1:Left>1/3f?2:3);
-    internal bool Prompt=>Game.Chamber!=null && Game.Challenge!=null && Game.RoomPrompt!="";
+    internal bool Prompt=>Game.Chamber is not null && Game.Challenge!=null && Game.RoomPrompt!="";
     internal bool Won=>Game.PracticeWon || Game.Hero.Hearts>0 && !Gone && (Game.Boss is {Alive:false} || Game.Challenge is Bout {Beaten:true});
     bool Gone=>Game.Hero.Fight==null || Game.Transitioning || (Game.Map,Game.Progress.Area)!=door;
     void Measure()
@@ -249,6 +278,22 @@ internal sealed class HeroFight
             HeroPad.Deed.Use=>Prompt,
             _=>true};
     }
+    /// <summary>1 for each deed that does something now.</summary>
+    /// <param name="prompt">What Prompt says now.</param>
+    internal void Allowed(Span<byte> deeds,bool prompt)
+    {
+        var hero=Game.Hero;
+        string weapon=Game.Gear.Item(Inventory.WeaponSlot);
+        // Two deeds ask the same of the arms.
+        bool free=!hero.Tangled && hero.Falter<=0;
+        static byte One(bool yes)=>yes?(byte)1:(byte)0;
+        deeds[(int)HeroPad.Deed.None]=1;
+        deeds[(int)HeroPad.Deed.Attack]=One(free && hero.SwingTime<=.1f && (hero.SpecialCooldown<=0 || weapon!="starfall"));
+        deeds[(int)HeroPad.Deed.Guard]=One(Allows(HeroPad.Deed.Guard));
+        deeds[(int)HeroPad.Deed.Special]=One(hero.SpecialCharging || free && hero.SpecialCooldown<=0 && WeaponCombat.For(weapon).SpecialSeconds>0);
+        deeds[(int)HeroPad.Deed.Heal]=One(Allows(HeroPad.Deed.Heal));
+        deeds[(int)HeroPad.Deed.Use]=One(prompt);
+    }
     /// <summary>One decision. A press counts once, on the first frame. Guard and special stay down for all of them.</summary>
     /// <returns>How the fight ended, if it did.</returns>
     internal End Act(int move,HeroPad.Deed deed)
@@ -278,7 +323,7 @@ internal sealed class HeroFight
 internal sealed class HeroGuide(Visit v)
 {
     readonly BoutPlayer bout=new(0);
-    readonly System.Collections.Generic.List<HeroSight.Mark> marks=new();
+    readonly System.Collections.Generic.List<HeroMark> marks=new();
     BelowProof below;
     internal (int,HeroPad.Deed) Play(float dt)
     {
@@ -287,7 +332,7 @@ internal sealed class HeroGuide(Visit v)
         if(hero.Hearts<=2 && hero.Hearts<hero.MaxHearts-1 && v.Filled>0)return (0,HeroPad.Deed.Heal);
         if(v.Boss is {} boss)(move,attack,guard,aim)=Footwork.Careful(v,boss);
         else if(v.Challenge is Bout){(move,aim,attack)=bout.Play(v,dt);use=bout.Use;}
-        else if(v.Challenge is RiverTrial or OathTrial or ThirdTrial)(move,attack,aim,use)=Plain();
+        else if(v.Challenge is RiverTrial or OathTrial or ThirdTrial){v.HoldFloor();(move,attack,aim,use)=Plain();v.LetFloor();}
         else if(v.Map==Visit.Place.Mill && v.Toad is {} toad)(move,attack,aim)=MillProof.Answer(toad,v);
         else if(v.Deep!=null){below??=new(v){Plans=true};below.Act();(move,attack,guard,aim)=below.Asked;}
         // The agent has no stick for the aim, so it turns to a foe before it strikes.
@@ -300,14 +345,23 @@ internal sealed class HeroGuide(Visit v)
         var hero=v.Hero;var feet=hero.Feet;
         HeroSight.Marks(v,marks);
         bool Hot(Vector2 p)=>marks.Exists(m=>m.Covers(p) || m.Covers(p+new Vector2(8,0)) || m.Covers(p-new Vector2(8,0)) || m.Covers(p+new Vector2(0,8)) || m.Covers(p-new Vector2(0,8)));
-        var foe=hero.Fight.Foes.Where(f=>f.Life>0).Select(f=>f.Enemy).DefaultIfEmpty(feet).MinBy(p=>Vector2.DistanceSquared(p,feet));
+        var foe=feet;float least=float.MaxValue;
+        foreach(var f in hero.Fight.Foes)if(f.Life>0 && Vector2.DistanceSquared(f.Enemy,feet) is var gap2 && gap2<least)(foe,least)=(f.Enemy,gap2);
         bool Free(Vector2 p)=>!Hot(p) && Vector2.Distance(hero.Fight.Constrain(p),p)<1;
-        if(Hot(feet)){
-            // The shortest way out, and of two the one that stays closer to the foe.
-            for(int far=8;far<=160;far+=8)
-                if(Enumerable.Range(1,HeroPad.Moves-1).Select(HeroPad.Way).Where(w=>Free(feet+w*far)).OrderBy(w=>Vector2.Distance(feet+w*far,foe)).FirstOrDefault() is var way && way!=default)return (way,false,default,false);
+        // The free direction whose end is closest to a place, if it is closer than this. Of two equal ones the first.
+        Vector2 Closest(Vector2 to,float far,float near)
+        {
+            Vector2 best=default;
+            for(int i=1;i<HeroPad.Moves;i++){
+                var p=feet+HeroPad.Way(i)*far;
+                float d=Vector2.Distance(p,to);
+                if(d<near && Free(p))(best,near)=(HeroPad.Way(i),d);
+            }
+            return best;
         }
-        Vector2 Near(Vector2 to)=>Enumerable.Range(1,HeroPad.Moves-1).Select(HeroPad.Way).Where(w=>Free(feet+w*12) && Vector2.Distance(feet+w*12,to)<Vector2.Distance(feet,to)-2).OrderBy(w=>Vector2.Distance(feet+w*12,to)).FirstOrDefault();
+        // The shortest way out, and of two the one that stays closer to the foe.
+        if(Hot(feet))for(int far=8;far<=160;far+=8)if(Closest(foe,far,float.MaxValue) is var way && way!=default)return (way,false,default,false);
+        Vector2 Near(Vector2 to)=>Closest(to,12,Vector2.Distance(feet,to)-2);
         if(v.Challenge is ThirdTrial {Sentinel:true,ShieldGone:false} shield)return shield.Prompt!=""?(default,false,default,true):(Near(foe),false,default,false);
         if(HeroSight.Target(v) is not {} goal)return default;
         var gap=goal-feet;
@@ -336,6 +390,8 @@ public sealed class HeroBatch
     readonly int[] actions,ends,tasks,frames,script;
     readonly byte[] allowed;
     readonly float[] before;
+    /// <summary>A fight that ended stays over: it costs nothing more, and "ends" keeps how it went. For a measurement of one fight each.</summary>
+    public bool Once {get;set;}
     static T[] Pinned<T>(int size)=>GC.AllocateArray<T>(size,true);
 
     /// <summary>Every boss of the practice room: the guardians and the champions.</summary>
@@ -385,14 +441,15 @@ public sealed class HeroBatch
     Span<float> Row(float[] from,int i)=>from.AsSpan(i*HeroSight.Size,HeroSight.Size);
     void Show(int i)
     {
-        HeroSight.See(fights[i],Row(seen,i));
+        bool prompt=HeroSight.See(fights[i],Row(seen,i));
         var row=allowed.AsSpan(i*(HeroPad.Moves+HeroPad.Deeds),HeroPad.Moves+HeroPad.Deeds);
         row.Fill(1);
-        for(int d=0;d<HeroPad.Deeds;d++)row[HeroPad.Moves+d]=(byte)(fights[i].Allows((HeroPad.Deed)d)?1:0);
+        fights[i].Allowed(row[HeroPad.Moves..],prompt);
     }
     /// <summary>One decision in every fight. A fight that ends starts again at once: "seen" shows the new one and "last" the end of the old one.
     /// "frames" and "progress" are those of the fight that the action went to.</summary>
     public void Step()=>Parallel.For(0,fights.Length,threads,i=>{
+        if(Once && ends[i]!=0)return;
         var f=fights[i];
         int move=actions[i*2],deed=actions[i*2+1];
         if(move is <0 or >=HeroPad.Moves || deed is <0 or >=HeroPad.Deeds)throw new ArgumentException($"Fight {i} has no action {move}, {deed}");
@@ -404,13 +461,14 @@ public sealed class HeroBatch
         ends[i]=(int)end;tasks[i]=f.Task;frames[i]=f.Frames;progress[i]=1-f.Left;
         if(end!=HeroFight.End.None){
             HeroSight.See(f,Row(last,i));
+            if(Once)return;
             f.Begin();now=Worth(f);
         }
         before[i]=now;
         Show(i);
     });
     /// <summary>Fills "script" with what the careful scripted player would press now.</summary>
-    public void Script()=>Parallel.For(0,fights.Length,threads,i=>{var (move,deed)=fights[i].Script();script[i*2]=move;script[i*2+1]=(int)deed;});
+    public void Script()=>Parallel.For(0,fights.Length,threads,i=>{if(Once && ends[i]!=0)return;var (move,deed)=fights[i].Script();script[i*2]=move;script[i*2+1]=(int)deed;});
     internal HeroFight Fight(int i)=>fights[i];
     internal ReadOnlySpan<float> Seen=>seen;
     internal ReadOnlySpan<float> Rewards=>reward;

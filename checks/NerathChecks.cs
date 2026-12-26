@@ -20,7 +20,7 @@ static class NerathChecks
         for(int i=0;i<gear.Length;i++)save["Items"][i]=gear[i];
         return save;
     }
-    internal static Visit Door(string weapon,bool late)=>BossFair.Open(Deep(),weapon,late?new[]{"Aldren","Sylvaran","Varkun","Azhar","Ylvara"}:new[]{"Aldren","Sylvaran","Varkun"});
+    internal static Visit Door(string weapon,bool late)=>BossFair.Open(Deep,weapon,late?new[]{"Aldren","Sylvaran","Varkun","Azhar","Ylvara"}:new[]{"Aldren","Sylvaran","Varkun"});
     internal static readonly BossFair Fair=new("Nerath",Door,new[]{"Press","Sweep","Held Breath","Ink","Beak"},1.1f){Tell=t=>((DeepTrial)t).Now.ToString()};
     internal static void Run()=>Fair.Run();
 }

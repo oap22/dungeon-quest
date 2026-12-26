@@ -7,10 +7,16 @@ public partial class Room
     // Sow the bare patches from the healthy end of the field.
     void Regrow(Canvas g)
     {
-        var source=new Canvas(art["meadow"]);
-        for(int y=0;y<128;y++)for(int x=434+Hash(y,3)%4;x<702;x++){
-            if(y>107 && x is >488 and <626)continue; // The apothecary roof.
-            g.SetPixel(x,y,source.GetPixel(702+Fold(702-x,96),y));
+        var source=Canvas.Read(art["meadow"]);
+        Span<int> from=stackalloc int[702-434];
+        for(int i=0;i<from.Length;i++)from[i]=702+Fold(702-434-i,96);
+        for(int y=0;y<128;y++){
+            var row=source.Pixels.AsSpan(y*source.Width,source.Width);
+            var to=g.Pixels.AsSpan(y*g.Width,g.Width);
+            for(int x=434+Hash(y,3)%4;x<702;x++){
+                if(y>107 && x is >488 and <626)continue; // The apothecary roof.
+                to[x]=Canvas.Trip(row[from[x-434]]);
+            }
         }
     }
     static readonly (int X,int Y,int U,int V)[] bunting={(268,186,498,186),(286,418,500,376),(576,376,656,362)};
@@ -18,9 +24,11 @@ public partial class Room
     void Harvest(Canvas g)
     {
         // The channel runs high and bright.
-        for(int y=60;y<170;y++)for(int x=0;x<900;x++){
-            var c=g.GetPixel(x,y);
-            if(Watery(c) && (y<82 || y>145 || x is >260 and <285))g.SetPixel(x,y,c.Lerp(Canvas.Ink("5fc0cc"),.3f));
+        for(int y=60;y<170;y++){
+            bool all=y is <82 or >145;
+            var row=g.Pixels.AsSpan(y*g.Width,g.Width);
+            for(int x=all?0:261;x<(all?900:285);x++)
+                if(Watery(row[x]))row[x]=Canvas.Bits(Canvas.Unpack(row[x]).Lerp(Canvas.Ink("5fc0cc"),.3f));
         }
         void Sheaf(int x,int y)
         {
@@ -38,6 +46,7 @@ public partial class Room
         foreach(var (x,y) in new[]{(238,284),(250,286),(244,277),(600,443),(612,445),(606,436),(94,296),(306,508),(317,510)})Sack(x,y);
     }
     static readonly string[] flags={"d8604a","f3d79a","5fa3a8","e6b64c"};
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void Festival()
     {
         if(!visit.AldrenFallen)return;
@@ -64,7 +73,7 @@ public partial class Room
         for(int i=0;i<44;i++){
             int x=(int)(284+(i*71+clock*46)%552),y=150+i*7%14;
             if(x is >368 and <406)continue;
-            for(int k=0;k<5+i%4;k++)frame.Tint(x+k-cx,y-cy,Colors.White,.34f);
+            for(int k=0;k<5+i%4;k++)frame.Tint(x+k-cx,y-cy,0xffffffff,Canvas.Weight(.34f));
         }
         if(visit.Fallen>3 && !visit.Progress.Blessed)return;
         // A small flock has come back to the fields.
@@ -73,7 +82,7 @@ public partial class Room
             int x=(int)(t*1200)-90+i%3*17-cx,y=60+i*13%60+(int)(18*MathF.Sin(t*9+i*.4f))-cy,flap=(int)(clock*9+i)%4;
             Box(x,y,2,1,"2a2433");
             for(int k=1;k<4;k++){int rise=flap==0?-k:flap==2?k/2:-k/2;Box(x-k,y+rise,1,1,"2a2433");Box(x+1+k,y+rise,1,1,"2a2433");}
-            frame.Tint(x+12,y+46,Colors.Black,.22f);frame.Tint(x+13,y+46,Colors.Black,.22f);
+            frame.Tint(x+12,y+46,0xff000000,Canvas.Weight(.22f));frame.Tint(x+13,y+46,0xff000000,Canvas.Weight(.22f));
         }
     }
 }

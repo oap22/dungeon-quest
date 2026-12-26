@@ -9,23 +9,26 @@ public partial class Room
 {
     static readonly Rect2I Paper=new(44,62,392,144);
     const int Across=66,Up=35,NameWidth=Across+2;
-    Image chartSheet;
+    Canvas chartSheet;
     string chartKey="";
     void DrawRegion()
     {
         // The drawing only changes when the traveller does, so keep it while the page is open.
         var p=visit.Progress;
         string key=$"{visit.ChartPlace} {string.Join(',',p.Visited)} {p.SecondDream} {p.RegionMap} {p.FirstDream} {p.BankClears>0} {p.MillVisits>0} {visit.Mill.Map}";
-        var whole=new Rect2I(40,58,400,152);
-        if(chartKey!=key || chartSheet==null){
-            DrawChart(whole);
-            chartSheet?.Dispose();
-            chartSheet=board.GetRegion(whole);
-            chartKey=key;
-        }else board.BlitRect(chartSheet,new(Vector2I.Zero,whole.Size),whole.Position);
+        Chart(key,chartKey!=key || chartSheet==null);
         Hint(("B","Backspace","Close"));
         Pin(246,231);TextAt(255,225,"You are here");
         Ink(new(346,227,9,9),"4a2c28");Ink(new(347,228,7,7),"d2ae72");TextAt(359,225,"Not visited");
+    }
+    protected override void LayChart(string key,bool fresh)
+    {
+        var whole=new Rect2I(40,58,400,152);
+        if(!fresh){board.BlitRect(chartSheet,new(Vector2I.Zero,whole.Size),whole.Position);return;}
+        DrawChart(whole);
+        chartSheet??=new Canvas(whole.Size.X,whole.Size.Y);
+        chartSheet.BlitRect(board,whole,Vector2I.Zero);
+        chartKey=key;
     }
     void DrawChart(Rect2I whole)
     {

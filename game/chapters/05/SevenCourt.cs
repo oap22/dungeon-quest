@@ -2,10 +2,10 @@ using Godot;
 
 internal partial class Stonework
 {
-    internal static Image SevenCourt(Visit visit)
+    internal static Image SevenCourt(LandFacts facts)
     {
-        var s=new Stonework(new(820,520),917,visit.Progress.Blessed);
-        s.Roads(visit.Current,"keep");
+        var s=new Stonework(new(820,520),917,facts.Blessed);
+        s.Roads(Visit.Country("keep"),"keep");
         s.Palace();
         return s.Sunrise();
     }

@@ -4,7 +4,7 @@ using System.IO;
 // Both scenes share the timber menu and its input. Each owns its world and save format.
 public abstract partial class SatchelScreen : Node2D
 {
-    protected readonly Canvas frame = new();
+    protected Canvas frame = new();
     // Child nodes and pointer events use stage coordinates, like the drawing code.
     protected ImageTexture ShowFrame()
     {
@@ -82,5 +82,5 @@ public partial class Street
         status.Visible=help.Visible=!open;
     }
     protected override void WeaponChanged()=>run.CancelSwing();
-    protected override void DrawCurrency(){if(run.HasKey)ItemIcons.Draw(board,"key",423,85);}
+    protected override void DrawCurrency(){if(run.HasKey)Icon("key",423,85);}
 }

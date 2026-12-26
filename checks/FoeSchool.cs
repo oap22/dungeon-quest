@@ -32,7 +32,13 @@ sealed class FoeSparring
         const float dt=1f/60;
         var battle=v.Hero.Fight;
         var feet=v.Hero.Feet;
-        var foe=battle.Foes.Where(f=>f.Life>0).OrderBy(f=>f.Below).ThenBy(f=>Vector2.Distance(f.Enemy,feet)).FirstOrDefault();
+        // The nearest one, but whoever is under the ground comes last.
+        Foe foe=null;float nearest=0;
+        foreach(var f in battle.Foes){
+            if(f.Life<=0)continue;
+            float far=Vector2.Distance(f.Enemy,feet);
+            if(foe==null || f.Below.CompareTo(foe.Below)<0 || f.Below==foe.Below && far.CompareTo(nearest)<0)(foe,nearest)=(f,far);
+        }
         if(foe==null){v.Step(dt,default,false);return;}
         var gap=foe.Enemy-feet;
         // Half of those who never move still strike at whatever comes near. A Rootling only answers a blow.

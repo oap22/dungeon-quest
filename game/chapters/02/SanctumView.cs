@@ -19,7 +19,7 @@ public partial class Room
             int top=Math.Max(View.Top,foot-high);
             bool Behind(System.Numerics.Vector2 p)=>p.Y<edge && Math.Abs(p.X-x)<wide+30 && p.Y>foot-high-8;
             if(!Behind(visit.Feet) && !Array.Exists(visit.Hero.Fight.Foes,foe=>foe.Life>0 && !foe.Below && Behind(foe.Enemy)))continue;
-            standing.Add((edge,()=>frame.BlitRect(hallShell,new(x-wide-View.Left,top-View.Top,wide*2,foot-top),new Vector2I(x-wide,top)-new Vector2I(View.Left,View.Top)+Canvas.Window.Position)));
+            standing.Add((edge,()=>frame.BlitRect(hallShell,new(x-wide,top,wide*2,foot-top),new(x-wide,top))));
         }
     }
     partial void RiverLantern(ref float wait)
@@ -56,6 +56,7 @@ public partial class Room
         new[]{"........#........",".......###.......",".......###.......",".......###.......","......##.##......","...####.#.####...","..##...###...##..",".##..##.#.##..##.",".#..##..#..##..#.","....#..###..#....","...##..#.#..##...","......##.##......","......#...#......"},
         new[]{"............####.",".........#####.#.",".......###...#.#.",".....###....#..#.","....##.#...#..##.","...##..#..#...#..","...#...#.#...##..","...#...##...##...","...#..#######....","...##.#..###.....","....###.##.......","...##.###........","..##............."},
         new[]{"......#####......",".....##...##.....",".....#.....#.....","..####.....####..",".##..##.#.##..##.",".#.....###.....#.",".#....#####....#.",".#.....###.....#.",".##..##.#.##..##.","..####.....####..",".....#.....#.....",".....##...##.....","......#####......"}};
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void HeartStones(RiverTrial t)
     {
         for(int i=0;i<RiverTrial.Stones.Length;i++){
@@ -338,7 +339,7 @@ internal sealed partial class RiverPaint
         Disc(240,T-19,7,7,Ink);Disc(240,T-19,6,6,0x2f6a58);Disc(239,T-20,4,4,0x7fe0b4);Rect(237,T-23,2,2,0xeafff0);
         Wash(240,T-14,40,26,0x7fe0b4,.16);
     }
-    void Sanctum(Visit visit)
+    void Sanctum(HallLook visit)
     {
         if(visit.Chamber.Name=="Atrium")GreatDoor(visit.Has("West brazier") && visit.Has("East brazier"));
         switch(visit.Chamber.Name){

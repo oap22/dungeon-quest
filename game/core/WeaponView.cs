@@ -38,10 +38,12 @@ public partial class Room
         void Wave(float radius,float half,string color,int width,float? strength=null)
         {
             float glow=strength??Math.Clamp((1-p)*1.8f,0,.95f);
-            for(float a=-half;a<=half;a+=.7f/radius)for(int j=0;j<width;j++){
+            uint ink=Canvas.Bits(color);
+            int weight=Canvas.Weight(glow);
+            for(float a=-half;a<=half;a+=.7f/radius){
                 if(((int)(a*14+40)&3)==0)continue;
-                frame.Tint(x+(int)(MathF.Cos(angle+a)*(radius-j)),y+(int)(MathF.Sin(angle+a)*(radius-j)*WeaponRig.Flat),
-                    Canvas.Ink(color),glow);
+                float c=MathF.Cos(angle+a),s=MathF.Sin(angle+a);
+                for(int j=0;j<width;j++)frame.Tint(x+(int)(c*(radius-j)),y+(int)(s*(radius-j)*WeaponRig.Flat),ink,weight);
             }
         }
         switch(hero.SpecialKind)

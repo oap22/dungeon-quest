@@ -1,19 +1,26 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using Godot;
+using System.Numerics;
+using System.Threading.Tasks;
 using V=System.Numerics.Vector2;
+using System.Runtime.CompilerServices;
 
 /// <summary>What lies under the ice. Each picture shows another part of the same body, because it is never all there.</summary>
 static class BelowIce
 {
     const int W=Visit.District.Width,H=Visit.District.Height;
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static float Capsule(float x,float y,float ax,float ay,float bx,float by,float r)
     {
         float dx=bx-ax,dy=by-ay,t=Math.Clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy),0,1);
         return MathF.Sqrt((x-ax-t*dx)*(x-ax-t*dx)+(y-ay-t*dy)*(y-ay-t*dy))-r;
     }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static float Oval(float x,float y,float cx,float cy,float rx,float ry)=>(MathF.Sqrt((x-cx)*(x-cx)/(rx*rx)+(y-cy)*(y-cy)/(ry*ry))-1)*MathF.Min(rx,ry);
     /// <summary>How far a point is from the body, and a number above 0 where a pale line runs over it.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static (float Far,float Line) Body(int place,float x,float y)
     {
         float far=999,line=0;
@@ -60,18 +67,43 @@ static class BelowIce
         }
         return (far,line);
     }
-    static readonly Dictionary<(string,int),Image> known=new();
+    static readonly ConcurrentDictionary<(string,int),Lazy<Canvas>> known=new();
+    static readonly ConcurrentDictionary<string,Lazy<int[]>> shores=new();
+    internal static bool Known(string area,int place)=>known.ContainsKey((area,place));
+    // The engine's own rounding of a colour.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    static uint Ink(Color c)=>Byte(c.R)|Byte(c.G)<<8|Byte(c.B)<<16|Byte(c.A)<<24;
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    static uint Byte(float v)=>(uint)Math.Clamp(v*255.0,0,255);
     /// <summary>A picture to lay over the ice. Place -1 is the empty bottom of the lake.</summary>
-    internal static Image Picture(string area,bool[] ice,int place)
+    internal static Canvas Picture(string area,bool[] ice,int place)=>Promise(area,ice,place).Value;
+    static Lazy<Canvas> Promise(string area,bool[] ice,int place)=>
+        known.TryGetValue((area,place),out var made)?made:known.GetOrAdd((area,place),new Lazy<Canvas>(()=>Paint(shores.GetOrAdd(area,new Lazy<int[]>(()=>Shore(ice))).Value,place)));
+    /// <summary>Paint a picture on another thread, before the shape moves there.</summary>
+    internal static void Ahead(string area,bool[] ice,int place,Shelf shelf)
     {
-        if(known.TryGetValue((area,place),out var image))return image;
-        image=Image.CreateEmpty(W,H,false,Image.Format.Rgba8);
-        var random=new Random(place*31+7);
-        // How far each pixel lies from the shore. The ice is white there, and hides more.
+        if(known.ContainsKey((area,place)))return;
+        var next=Promise(area,ice,place);
+        shelf.Soon(()=>_=next.Value);
+    }
+    /// <summary>How far each pixel lies from the shore. The ice is white there, and hides more.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    static int[] Shore(bool[] ice)
+    {
         var shore=new int[W*H];
         for(int i=0;i<shore.Length;i++)shore[i]=!ice[i]?0:i<W || i%W==0?20:Math.Min(20,1+Math.Min(shore[i-1],shore[i-W]));
         for(int i=shore.Length-1;i>=0;i--)if(shore[i]>0)shore[i]=Math.Min(shore[i],1+Math.Min(i%W==W-1?20:shore[i+1],i>=W*(H-1)?20:shore[i+W]));
-        for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+        return shore;
+    }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    static Canvas Paint(int[] shore,int place)
+    {
+        var image=new Canvas(W,H);
+        var to=image.Pixels;
+        var random=new Random(place*31+7);
+        Color lying=new("2b5a72"),empty=new("173e58"),mark=new("4b86a0"),deep=new("071c33");
+        // Each row stands alone.
+        Parallel.For(0,H,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=0;x<W;x++){
             int off=shore[y*W+x];
             if(off<4)continue;
             float thick=off<7?.35f:off<11?.6f:off<16?.82f:1;
@@ -79,20 +111,20 @@ static class BelowIce
             if(place<0){
                 // The bottom: stones everywhere, except where it lay.
                 float bed=Capsule(x,y,60,330,660,200,72)+wave*2;
-                image.SetPixel(x,y,new Color(bed<0?"2b5a72":"173e58",((bed<0?.62f:.72f)-(MathF.Abs(bed)<3?.2f:0))*thick));
+                to[y*W+x]=Ink(new Color(bed<0?lying:empty,((bed<0?.62f:.72f)-(MathF.Abs(bed)<3?.2f:0))*thick));
                 continue;
             }
             var (far,line)=Body(place,x,y);
             far+=wave;
             float dark=far<-16?.8f:far<-6?.66f:far<5?.48f:far<18?.3f:.2f;
-            image.SetPixel(x,y,line>0 && far<-4?new Color("4b86a0",(line>1.2f?.75f:.5f)*thick):new Color("071c33",(dark-(far is >-24 and <24?shade:0))*thick));
-        }
+            to[y*W+x]=Ink(line>0 && far<-4?new Color(mark,(line>1.2f?.75f:.5f)*thick):new Color(deep,(dark-(far is >-24 and <24?shade:0))*thick));
+        }});
         if(place<0)for(int n=0;n<420;n++){
             int x=random.Next(6,W-8),y=random.Next(6,H-6),r=random.Next(1,4);
-            if(Capsule(x,y,60,330,660,200,80)<0 || image.GetPixel(x,y).A<.1f || image.GetPixel(Math.Min(W-1,x+r+3),y).A<.1f)continue;
-            for(int j=0;j<=r;j++)for(int i=-r-j/2;i<=r;i++)image.SetPixel(x+i,y+j,new Color(j==0?"7fb0bd":"3f7389",.8f));
+            if(Capsule(x,y,60,330,660,200,80)<0 || (to[y*W+x]>>24)/255f<.1f || (to[y*W+Math.Min(W-1,x+r+3)]>>24)/255f<.1f)continue;
+            for(int j=0;j<=r;j++)for(int i=-r-j/2;i<=r;i++)to[(y+j)*W+x+i]=Ink(new Color(j==0?"7fb0bd":"3f7389",.8f));
         }
-        return known[(area,place)]=image;
+        return image;
     }
 }
 
@@ -133,7 +165,7 @@ internal sealed partial class ThirdLandscape
 public partial class Room
 {
     AudioStreamPlayer iceVoice;
-    AudioStreamWav iceGroan;
+    Lazy<AudioStreamWav> iceGroan;
     int heardPlace=-1;
     static readonly (int X,int Y)[] lakeFlags={(478,303),(534,300),(592,303),(646,299),(700,304),(752,300),(800,303)},townFlags={(26,303),(82,300),(136,304),(188,300)};
     void SmallFlag(int x,int y,bool old)
@@ -151,23 +183,39 @@ public partial class Room
         if(area=="greyhold" && visit.LakeClear && !visit.Progress.Blessed)stand(336,()=>SmallFlag(446-cx,336-cy,false));
         if(visit.OnDarkIce)foreach(var mark in visit.ShapeMarks.ToArray())stand((int)mark.Y,()=>SmallFlag((int)mark.X-cx,(int)mark.Y-cy,false));
     }
+    (string Area,int Place) iceAhead;
+    partial void IceAhead(string area)
+    {
+        if(area is not ("watch" or "caverns"))return;
+        int place=visit.LakeClear?-1:visit.ShapePlace;
+        if(iceAhead==(area,place) || BelowIce.Known(area,place))return;
+        iceAhead=(area,place);
+        Lands.After(LandNow(area),land=>{if(land.Ice!=null)BelowIce.Picture(area,land.Ice,place);},art);
+    }
     /// <summary>The ice of the lake, before anybody stands on it.</summary>
     void DarkIce()
     {
-        if(!visit.OnDarkIce || section is not FracturedLands {Ice:{} ice})return;
+        if(!visit.OnDarkIce || ground.Ice is not {} ice)return;
         string area=visit.Progress.Area;
         // There is no lake bed in the caverns, only rock.
         int place=visit.LakeClear?-1:visit.ShapePlace;
         frame.BlendRect(BelowIce.Picture(area,ice,place),new(cx+View.Left,cy+View.Top,View.Width,View.Height),new(View.Left,View.Top));
+        if(art.Eager && !visit.LakeClear)BelowIce.Ahead(area,ice,visit.NextShape,art);
+        // Another thread mixes the sound, because the ice stays quiet at first.
+        if(iceGroan==null && !visit.LakeClear){
+            var mixed=iceGroan=new(()=>OneShot(2.4f,Groan));
+            if(art.Eager)art.Soon(()=>_=mixed.Value);
+        }
         if(heardPlace!=place){
             // The ice groans a moment after. By then it is over.
             if(heardPlace>=0 && place>=0 && !titleActive){
-                if(iceVoice==null){iceVoice=new AudioStreamPlayer{Bus="Effects"};AddChild(iceVoice);iceGroan=OneShot(2.4f,Groan);}
-                iceVoice.Stream=iceGroan;iceVoice.VolumeDb=-7;iceVoice.PitchScale=.85f+place*.07f;iceVoice.Play();
+                if(iceVoice==null){iceVoice=new AudioStreamPlayer{Bus="Effects"};AddChild(iceVoice);}
+                iceVoice.Stream=iceGroan.Value;iceVoice.VolumeDb=-7;iceVoice.PitchScale=.85f+place*.07f;iceVoice.Play();
             }
             heardPlace=place;
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void Groan(float[] s)
     {
         // A long low note that slides down, and two cracks that run away over the lake.
@@ -188,7 +236,7 @@ public partial class Room
     /// <summary>Held over the ice, the lens takes the frost away. Snow hides the rest for a moment.</summary>
     void OverIce()
     {
-        if(!visit.OnDarkIce || section is not FracturedLands {Ice:{} ice})return;
+        if(!visit.OnDarkIce || ground.Ice is not {} ice)return;
         int x=(int)visit.Feet.X-cx,y=(int)visit.Feet.Y-cy;
         if(visit.Holds(Visit.IceLens) && visit.Hero.Fight is not {Cleared:false}){
             var under=BelowIce.Picture(visit.Progress.Area,ice,visit.LakeClear?-1:visit.ShapePlace);
@@ -205,11 +253,23 @@ public partial class Room
         }
         float snow=visit.Squall;
         if(snow<=0)return;
-        var white=Canvas.Ink("dcebf4");
-        for(int b=View.Top;b<View.Bottom;b++)for(int a=View.Left;a<View.Right;a++){
-            float drift=MathF.Sin((a+cx)*.031f+b*.05f-clock*9)*.16f+MathF.Sin(a*.013f-b*.021f-clock*5)*.14f;
-            float cover=snow*1.75f-.45f+drift;
-            if(cover>.04f)frame.Tint(a,b,white,MathF.Min(cover,.98f));
+        var white=new Vector<uint>(Canvas.Bits("dcebf4"));
+        static Vector<float> F(float v)=>new(v);
+        static bool Near(Vector<float> a,float b)=>Vector.LessThanAny(Vector.Abs(a-F(b)),F(3e-6f));
+        var to=frame.Pixels;
+        float now=clock*9,later=clock*5,base1=snow*1.75f-.45f;
+        for(int b=View.Top,row=0;b<View.Bottom;b++,row+=View.Width)for(int x1=0;x1<View.Width;x1+=Vector<float>.Count){
+            var a=F(View.Left+x1)+Wave.Steps;
+            Vector<float> one=(a+F(cx))*.031f+F(b*.05f)-F(now),two=a*.013f-F(b*.021f)-F(later);
+            var cover=F(base1)+(Wave.Near(one)*.16f+Wave.Near(two)*.14f);
+            // Close to a whole step the quick sine could fall on the wrong side.
+            var part=cover*256;
+            if(Near(cover,.04f) || Vector.LessThanAny(Vector.Abs(part-Vector.ConvertToSingle(Vector.ConvertToInt32(part+F(.5f)))),F(1e-3f)))
+                cover=F(base1)+(Wave.Exact(one)*.16f+Wave.Exact(two)*.14f);
+            var seen=Vector.GreaterThan(cover,F(.04f));
+            if(seen==Vector<int>.Zero)continue;
+            var weight=Vector.AsVectorUInt32(Vector.ConvertToInt32(Vector.Min(cover,F(.98f))*256)&seen);
+            Canvas.Mix(new Vector<uint>(to,row+x1),white,weight).CopyTo(to,row+x1);
         }
     }
     bool ReachOddity(string name,int x,int y)

@@ -178,7 +178,9 @@ public partial class Room
             Pair(x,-44,true,kind,.9f+kind*.07f);
             // Their shadows are down here, where nobody stands.
             float a=danceClock*(.9f+kind*.07f)+kind*1.7f;
-            for(int j=-3;j<=3;j++)for(int i=-15;i<=15;i++)if(i*i/225f+j*j/9f<1)frame.Tint(x+(int)(7*MathF.Sin(danceClock*(.9f+kind*.07f)*.4f+kind))+i,24+j,Canvas.Ink("0b0a18"),.3f+.05f*MathF.Cos(a));
+            int under=x+(int)(7*MathF.Sin(danceClock*(.9f+kind*.07f)*.4f+kind)),weight=Part(.3f+.05f*MathF.Cos(a));
+            uint ink=Canvas.Bits("0b0a18");
+            for(int j=-3;j<=3;j++)for(int i=-15;i<=15;i++)if(i*i/225f+j*j/9f<1)frame.Tint(under+i,24+j,ink,weight);
         }
     }
     /// <summary>The king's own mask, with a needle through the forehead. The gold thread moves, and there is no wind.</summary>
@@ -215,7 +217,7 @@ public partial class Room
             float v=j/(22*Math.Max(.05f,open));
             if(v*v>=1)continue;
             int half=(int)(44*(1-v*v));
-            for(int i=-half;i<=half;i++)frame.Tint(x+i,y+j,Canvas.Ink("05040d"),.72f);
+            frame.Veil(x-half,y+j,half*2+1,1,Canvas.Bits("05040d"),(int)(.72f*256));
         }
         if(open<.2f)return;
         for(int k=0;k<7;k++){

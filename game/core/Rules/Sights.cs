@@ -29,7 +29,13 @@ public sealed partial class Visit
     internal static readonly List<Oddment> Oddments=new();
     internal bool Holds(string oddment)=>Progress.Found.Contains(oddment);
 
-    Oddment OddmentHere=>Oddments.Find(o=>o.Area==Progress.Area && !Holds(o.Name) && Vector2.Distance(Feet,o.At)<30);
+    Oddment OddmentHere
+    {
+        get{
+            foreach(var o in Oddments)if(o.Area==Progress.Area && !Holds(o.Name) && Vector2.Distance(Feet,o.At)<30)return o;
+            return null;
+        }
+    }
     Sight SightHere()
     {
         Sight best=null;
@@ -43,7 +49,7 @@ public sealed partial class Visit
     /// <summary>The name of what can be looked at from here. Nobody looks around in the middle of a fight.</summary>
     string SightNear()
     {
-        if(Map!=Place.Country || Chamber!=null && Hero.Fight?.Cleared==false)return "";
+        if(Map!=Place.Country || Chamber is not null && Hero.Fight?.Cleared==false)return "";
         return OddmentHere is {} thing?"Take the "+thing.Name:SightHere()?.Name??"";
     }
     bool SightStory(string who)

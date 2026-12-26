@@ -286,7 +286,7 @@ public partial class Room
             TextAt(177,r.Position.Y+17,on && confirm!=Operation.None?confirm==Operation.Save?"Save over this one?":"Leave this journey and load?":slotDates[i]??"Empty",11,"bfc8d2");
             if(savedGear[i]==null || on && confirm!=Operation.None)continue;
             for(int item=0;item<3;item++)if(savedGear[i].Item(Inventory.WeaponSlot+item) is {Length:>0} id)
-                ItemIcons.Draw(board,id,350+item*28,r.Position.Y+17);
+                Icon(id,350+item*28,r.Position.Y+17);
         }
     }
     void DrawControls()

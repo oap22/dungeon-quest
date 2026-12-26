@@ -96,13 +96,23 @@ public partial class Room
     /// <summary>One heart. The part between fill and lost turns white: the player just lost it.</summary>
     void Heart(int x,int y,float fill,float lost=0)
     {
+        int full=Math.Clamp((int)MathF.Ceiling(fill*11),0,11),white=Math.Max(full,Math.Clamp((int)MathF.Ceiling(lost*11),0,11));
+        var drawn=heartCells[full*12+white]??=PaintHeart(full,white);
+        frame.BlendRect(drawn,drawn.Bounds,new(x,y));
+    }
+    // Every heart by its full columns and the last white one.
+    static readonly Canvas[] heartCells=new Canvas[144];
+    static Canvas PaintHeart(int fill,int lost)
+    {
+        var cell=new Canvas(12,12);
         for(int row=0;row<heart.Length;row++)for(int j=0;j<11;j++){
             char k=heart[row][j];
             if(k=='.')continue;
-            bool full=j<fill*11,white=!full && j<lost*11;
-            Box(x+j+1,y+row+1,1,1,"120c1a");
-            Box(x+j,y+row,1,1,k=='k'?"2c1226":white?"fff3c8":k switch{'h'=>full?"ffe0cf":"6d5468",'d'=>full?"8f1f3c":"3a2a40",_=>full?row<4?"f0525a":"d43148":"4d3a50"});
+            bool full=j<fill,white=!full && j<lost;
+            cell.FillRect(j+1,row+1,1,1,Canvas.Bits("120c1a"));
+            cell.FillRect(j,row,1,1,Canvas.Bits(k=='k'?"2c1226":white?"fff3c8":k switch{'h'=>full?"ffe0cf":"6d5468",'d'=>full?"8f1f3c":"3a2a40",_=>full?row<4?"f0525a":"d43148":"4d3a50"}));
         }
+        return cell;
     }
 
     // The potion and the lantern hang under the hearts, once the player owns them.
@@ -130,7 +140,7 @@ public partial class Room
         Box(x,y,Slot,Slot,"140e1a");Box(x+1,y+1,Slot-2,Slot-2,bright?"e2ae68":"6e4530");Box(x+2,y+2,Slot-4,Slot-4,"241a28");
         ItemIcons.Draw(frame,item,x+10,y+10);
         int dark=(int)MathF.Ceiling((Slot-4)*shade);
-        for(int b=0;b<dark;b++)for(int a=0;a<Slot-4;a++)frame.Tint(x+2+a,y+2+b,Canvas.Ink("0d0a14"),.72f);
+        if(dark>0)frame.Shade(x+2,y+2,Slot-4,dark,Canvas.Bits("0d0a14"),Canvas.Weight(.72f));
     }
     void Tag(int x,int y,string text)
     {
@@ -157,8 +167,7 @@ public partial class Room
         bossTrail=Math.Max(bossTrail,bossLife);
         float age=clock-bossAt,rise=1-MathF.Pow(1-Math.Clamp(age/.5f,0,1),3),fill=Math.Clamp((age-.35f)/.6f,0,1);
         int x=240-BossWidth/2,y=Foot(249)+(int)MathF.Round((1-rise)*21),wide=Width(name);
-        if(wide>0)for(int b=0;b<12;b++)for(int a=0;a<wide+12;a++)
-            if(y-15+b<View.Bottom)frame.Tint(240-wide/2-6+a,y-15+b,Canvas.Ink("0d0a14"),.72f);
+        if(wide>0)frame.Shade(240-wide/2-6,y-15,wide+12,12,Canvas.Bits("0d0a14"),Canvas.Weight(.72f));
         Label(name,240-wide/2,y-13,"gold");
         Box(x-3,y,BossWidth+6,9,"130d1c");Box(x-2,y+1,BossWidth+4,7,"8a5a35");Box(x-2,y+1,BossWidth+4,1,"dca25c");
         Box(x-1,y+2,BossWidth+2,5,"2a1826");

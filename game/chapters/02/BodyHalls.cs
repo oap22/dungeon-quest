@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Godot;
 using V=System.Numerics.Vector2;
@@ -22,11 +23,17 @@ internal sealed partial class RiverPaint
         return list.ToArray();
     }
     // Wet red flesh, or the night with a red rim.
-    int Meat(int x,int y,int c,bool night)
+    (Weave Broad,Weave Fine) MeatRows(int wide,int x,int top,int bottom,bool night)=>night?
+        (new(this,wide,x+700,1,38,top*1.3f,bottom*1.3f),new(this,wide,x+50,1,11,top,bottom)):
+        (new(this,wide,x,.8f,23,top*1.4f,bottom*1.4f),new(this,wide,x,1,7,top*1.7f,bottom*1.7f));
+    static void MeatRow((Weave Broad,Weave Fine) meat,Span<float> broad,Span<float> fine,int y,bool night)
     {
-        float broad=Noise(x*.8f,y*1.4f,23),fine=Noise(x,y*1.7f,7);
+        meat.Broad.Row(broad,y*(night?1.3f:1.4f));meat.Fine.Row(fine,night?y:y*1.7f);
+    }
+    static int Meat(float broad,float fine,int c,bool night)
+    {
         if(night){
-            float cloud=Noise(x+700,y*1.3f,38)+.35f*Noise(x+50,y,11);
+            float cloud=broad+.35f*fine;
             int tone=cloud>.75f?30:cloud>.45f?19:cloud>.15f?9:cloud<-.6f?-7:0;
             return Shade(cloud>.45f?0x251a48:0x120d28,tone/2);
         }
@@ -57,19 +64,23 @@ internal sealed partial class RiverPaint
         }
         Rect(x-thick/2-4,foot-1,thick+8,3,0x1c0e18);Rect(x-thick/2-3,foot-1,thick+6,2,Shade(c,-30));
     }
-    partial void PaintBody(HallStone s,Visit visit)
+    partial void PaintBody(HallStone s,HallLook visit)
     {
-        int depth=Visit.Depth(visit.Progress.Area);
+        int depth=Visit.Depth(visit.Area);
         if(depth<2)return;
         bool night=depth==3,last=visit.Chamber.Guardian!="",beds=visit.Chamber.Secret;
         int wall=s.Wall,bone=night?0x8d7f92:0xc3ab95;
         // Walls and wall tops are one skin. Only a ridge shows where the wall turns up.
-        Parallel.For(View.Top,View.Bottom,y=>{
+        var skin=MeatRows(View.Width,View.Left,View.Top,View.Bottom,night);
+        var ragged=new Weave(this,View.Width,View.Left,1,9,View.Top,View.Bottom);
+        Parallel.For(View.Top,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
+            Span<float> broad=stackalloc float[View.Width],fine=stackalloc float[View.Width],rough=stackalloc float[View.Width];
+            MeatRow(skin,broad,fine,y,night);ragged.Row(rough,y);
             for(int x=View.Left;x<View.Right;x++){
                 bool floor=x>=L && x<=R && y>=T && y<=B;
                 if(floor)continue;
                 bool face=y>=Crown && y<T && x>=L-20 && x<=R+20,side=!face && y>=Crown && y<=B+4 && (x>=L-21 && x<L || x>R && x<=R+21);
-                int c=Meat(x,y,wall,night);
+                int c=Meat(broad[x-View.Left],fine[x-View.Left],wall,night);
                 if(!night){
                     c=Shade(c,face?(y<Crown+12?6:y<T-10?0:-16):side?x<L?-24:-4:-30);
                     // Wet light runs along the folds.
@@ -77,7 +88,7 @@ internal sealed partial class RiverPaint
                 }else if(!face && !side)c=Shade(c,-5);
                 int ridge=Math.Min(Math.Abs(y-Crown),(y>=Crown && y<=B+4)?Math.Min(Math.Abs(x-(L-22)),Math.Abs(x-(R+22))):99);
                 if(x<L-24 || x>R+24)ridge=y>=Crown && y<=B+4?Math.Min(Math.Abs(x-(L-22)),Math.Abs(x-(R+22))):99;
-                ridge+=(int)(1.6f*Noise(x,y,9));
+                ridge+=(int)(1.6f*rough[x-View.Left]);
                 if(ridge<4)c=Shade(night?0x3d2038:wall,ridge<1?30:ridge<2?12:-26);
                 Pix(x,y,c);
             }
@@ -110,17 +121,22 @@ internal sealed partial class RiverPaint
     }
     void Pix(int x,int y,int c){x+=left;y+=top;if(x>=0 && y>=0 && x<width && y<height)pixels[y*width+x]=c;}
 
-    void BodyFloor(HallStone s,Visit visit,bool night,bool last,bool beds)
+    void BodyFloor(HallStone s,HallLook visit,bool night,bool last,bool beds)
     {
         if(last)return;
         if(night && !beds){
             // Black glass over a sky. The seams of the plates are the only sign that there is a floor.
-            for(int y=T;y<=B;y++)for(int x=L;x<=R;x++){
-                int c=Meat(x+311,y+97,0,true);
+            var sky=MeatRows(R-L+1,L+311,T+97,B+97,true);
+            Parallel.For(T,B+1,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
+                Span<float> broad=stackalloc float[R-L+1],fine=stackalloc float[R-L+1];
+                MeatRow(sky,broad,fine,y+97,true);
+                for(int x=L;x<=R;x++){
+                int c=Meat(broad[x-L],fine[x-L],0,true);
                 float lean=((x-y*.8f)%67+67)%67;
                 if(lean<5)c=Shade(c,9);
                 Pix(x,y,c);
-            }
+                }
+            });
             for(int i=0;i<230;i++){int x=L+2+Next(R-L-4),y=T+3+Next(B-T-5);Pix(x,y,i%7==0?0xf4ecd4:i%3==0?0x8f86b8:0x564c80);}
             for(int k=0;k<5;k++)for(int x=L;x<=R;x++){
                 int y=T+9+k*43+(int)(9*Noise(x,k*50,44));
@@ -148,11 +164,16 @@ internal sealed partial class RiverPaint
             return;
         }
         // Soft dark ground, ridged like a palate. The miners laid boards over it.
-        for(int y=T;y<=B;y++)for(int x=L;x<=R;x++){
-            float ridge=MathF.Sin((y+5*Noise(x,y,37))*.42f);
-            int c=Shade(Meat(x+90,y+400,s.Floor,false),ridge>.75f?8:ridge<-.8f?-9:0);
-            Pix(x,y,c);
-        }
+        var ground=MeatRows(R-L+1,L+90,T+400,B+400,false);
+        var bends=new Weave(this,R-L+1,L,1,37,T,B);
+        Parallel.For(T,B+1,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
+            Span<float> broad=stackalloc float[R-L+1],fine=stackalloc float[R-L+1],bend=stackalloc float[R-L+1];
+            MeatRow(ground,broad,fine,y+400,false);bends.Row(bend,y);
+            for(int x=L;x<=R;x++){
+                float ridge=MathF.Sin((y+5*bend[x-L])*.42f);
+                Pix(x,y,Shade(Meat(broad[x-L],fine[x-L],s.Floor,false),ridge>.75f?8:ridge<-.8f?-9:0));
+            }
+        });
         for(int i=0;i<9;i++)Vein(L+20+Next(R-L-40),T+20+Next(B-T-40),Next(60)*.1,20+Next(16),Shade(s.Floor,20));
         void Boards(int x,int y,int w,int h,bool across)
         {
@@ -218,6 +239,8 @@ public partial class Room
         if(glass)for(int i=0;i<16;i++){float t=i*MathF.Tau/16;Box(x+(int)MathF.Round(9*MathF.Cos(t)),y+(int)MathF.Round(7*MathF.Sin(t)),1,1,"ffc36a");}
         frame.Glow(x,y,15,12,Canvas.Ink("c9b4ff"),.2f+.2f*beat);
     }
+    /// <summary>A light that follows the beat. Between two beats it is too weak to change a pixel.</summary>
+    void Swell(int x,int y,int rx,int ry,Color color,float amount){if(amount*256>=1)frame.Glow(x,y,rx,ry,color,amount);}
     void BodyMotion()
     {
         int depth=Visit.Depth(visit.Progress.Area);
@@ -225,7 +248,7 @@ public partial class Room
         HearBeat(visit.Progress.Area);
         float beat=Beat();
         // Every lamp swells with the beat.
-        foreach(int x in new[]{Arena.Left+12,86,394,Arena.Right-12})frame.Glow(x,18,34,30,Canvas.Ink("ffb060"),.3f*beat);
+        foreach(int x in new[]{Arena.Left+12,86,394,Arena.Right-12})Swell(x,18,34,30,Canvas.Ink("ffb060"),.3f*beat);
         if(depth>=2){
             if(starDepth!=depth){starDepth=depth;wallStars=RiverPaint.WallStars(depth);}
             // After the win every star is lit, and now and then they all blink at once.
@@ -239,13 +262,14 @@ public partial class Room
                 Box(x,y,1,1,glint+beat>.8f?"ffffff":"a99ec8");
                 if(size==2 && glint+beat>1.1f){Box(x-1,y,3,1,"d8d0f0");Box(x,y-1,1,3,"d8d0f0");}
             }
-            foreach(int x in new[]{43,125,355,437})frame.Glow(x,20,44,30,Canvas.Ink(depth==3?"8d6cff":"ff4a4a"),(depth==3?.26f:.34f)*beat);
-            foreach(int y in new[]{40,240}){frame.Glow(-28,y,30,60,Canvas.Ink(depth==3?"8d6cff":"ff4a4a"),.3f*Beat(.08f));frame.Glow(508,y,30,60,Canvas.Ink(depth==3?"8d6cff":"ff4a4a"),.3f*Beat(.08f));}
+            foreach(int x in new[]{43,125,355,437})Swell(x,20,44,30,Canvas.Ink(depth==3?"8d6cff":"ff4a4a"),(depth==3?.26f:.34f)*beat);
+            foreach(int y in new[]{40,240}){Swell(-28,y,30,60,Canvas.Ink(depth==3?"8d6cff":"ff4a4a"),.3f*Beat(.08f));Swell(508,y,30,60,Canvas.Ink(depth==3?"8d6cff":"ff4a4a"),.3f*Beat(.08f));}
         }
         if(visit.Progress.Area=="mines/5")SkyBelow(beat);
         if(visit.Hidden("mines/7") && visit.Progress.Area=="mines/5")BrokenArch();
     }
     /// <summary>Under the glass something long passes and hides the stars. After the win nothing hides them.</summary>
+    [Ready,MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void SkyBelow(float beat)
     {
         bool won=visit.MinesQuiet,blink=won && clock%8.5f is >6.9f and <7.12f;
@@ -260,10 +284,19 @@ public partial class Room
         }
         if(won)return;
         // The dark back of it, a little darker than the sky.
+        uint dark=Canvas.Bits("020106");
+        const int weight=(int)(.6f*256);
+        var pixels=frame.Pixels;
         for(int x=Arena.Left;x<=Arena.Right;x+=2){
             if(x is >204 and <276)continue;
             int y=(int)(145+70*MathF.Sin(x*.011f+clock*.21f)),half=13+(int)(4*MathF.Sin(x*.05f+clock*.6f));
-            for(int j=-half;j<=half;j+=2)if(y+j>Arena.Top+3 && y+j<Arena.Bottom){frame.Tint(x,y+j,Canvas.Ink("020106"),.6f);frame.Tint(x+1,y+j,Canvas.Ink("020106"),.6f);frame.Tint(x,y+j+1,Canvas.Ink("020106"),.6f);frame.Tint(x+1,y+j+1,Canvas.Ink("020106"),.6f);}
+            // Each step darkens two rows of this pair of columns.
+            for(int j=-half;j<=half;j+=2)if(y+j>Arena.Top+3 && y+j<Arena.Bottom){
+                int at=(y+j+frame.OffsetY)*frame.Width+x+frame.OffsetX;
+                pixels[at]=Canvas.Mix(pixels[at],dark,weight);pixels[at+1]=Canvas.Mix(pixels[at+1],dark,weight);
+                at+=frame.Width;
+                pixels[at]=Canvas.Mix(pixels[at],dark,weight);pixels[at+1]=Canvas.Mix(pixels[at+1],dark,weight);
+            }
         }
     }
     /// <summary>The gap in the east wall, with the stump of a bridge.</summary>

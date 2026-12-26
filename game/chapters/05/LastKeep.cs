@@ -3,7 +3,7 @@ using System;
 
 public partial class LastKeep:CountryLayer
 {
-    internal override Image Terrain(Visit visit,Image tree,Image meadow)=>Stonework.SevenCourt(visit);
+    internal override Func<LandFacts,Image,Terrain> Painter=>(facts,_)=>new(Stonework.SevenCourt(facts));
 }
 
 public partial class Room

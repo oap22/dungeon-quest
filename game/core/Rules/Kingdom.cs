@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 public sealed partial class Visit
 {
@@ -16,9 +17,11 @@ public sealed partial class Visit
             return Road(p);
         }
         /// <summary>An arm of the crossing that leads nowhere is left to the forest.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         internal bool Overgrown(Vector2 p)=>Blind!="" && (p.Y<183 && Blind.Contains('N') || p.Y>340 && Blind.Contains('S') ||
             p.X<280 && Blind.Contains('W') || p.X>540 && Blind.Contains('E'));
         /// <summary>The shape of the roads, without the things that stand on them.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         internal bool Road(Vector2 p)
         {
             if(p.X<8 || p.Y<8 || p.X>Width-8 || p.Y>Height-8)return false;
@@ -41,6 +44,9 @@ public sealed partial class Visit
     static partial void RegisterSecond();
     internal static bool HasCrossroads=>country.ContainsKey("crossroads");
     string destinationArea;
+    internal static District Country(string area)=>country[area];
+    /// <summary>The land or hall that the fade leads to. Empty when nobody travels, and after the arrival.</summary>
+    internal string Bound=>Transitioning && !arrived && destination==Place.Country?destinationArea:"";
 
     void ToDistrict(string area,Vector2 point,string facing)
     {
@@ -53,7 +59,7 @@ public sealed partial class Visit
         Progress.Area=destinationArea;
         if(Current.Settlement)Progress.LastInn=Progress.Area;
         if(!Progress.Visited.Contains(Progress.Area))Progress.Visited.Add(Progress.Area);
-        if(Chamber!=null)EnterHall();
+        if(Chamber is not null)EnterHall();
         else {
             Hero.EnterEncounter(null,Feet,Array.IndexOf(Directions,Facing));
             EnterPatrol();
@@ -77,14 +83,14 @@ public sealed partial class Visit
         ValidateWeald();
         ValidateMinds();
         ValidateHaunts();
-        if(Map==Place.Country && Progress.Area!=null && country.ContainsKey(Progress.Area) && Chamber==null)Feet=Clear(Current,Feet);
+        if(Map==Place.Country && Progress.Area!=null && country.ContainsKey(Progress.Area) && Chamber is null)Feet=Clear(Current,Feet);
         if(Progress.Area==null || Progress.Visited==null || Progress.Visited.Count>country.Count ||
            Progress.Visited.Exists(a=>a==null || !country.ContainsKey(a)) ||
            new HashSet<string>(Progress.Visited).Count!=Progress.Visited.Count ||
            Progress.LastInn==null || Progress.LastInn!="home" &&
                (!Progress.Visited.Contains(Progress.LastInn) || !country[Progress.LastInn].Settlement) ||
            !Progress.FirstDream && Progress.Visited.Count!=0 ||
-           Map==Place.Country && (!country.ContainsKey(Progress.Area) || !Progress.FirstDream || !Progress.Visited.Contains(Progress.Area) || (Chamber!=null?FloorPoint(Feet)!=Feet:!Current.Open(Feet))) ||
+           Map==Place.Country && (!country.ContainsKey(Progress.Area) || !Progress.FirstDream || !Progress.Visited.Contains(Progress.Area) || (Chamber is not null?FloorPoint(Feet)!=Feet:!Current.Open(Feet))) ||
            Map!=Place.Country && Progress.Area!="")
             throw new System.IO.InvalidDataException("Invalid road or settlement");
         if(Progress.ElowenBottle && !Progress.Visited.Contains("elderhollow"))throw new System.IO.InvalidDataException("Invalid bottle");

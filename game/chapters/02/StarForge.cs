@@ -1,4 +1,6 @@
 using System;
+using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 using V=System.Numerics.Vector2;
 
 // The bottom of the mine. The floor has ended, and the sky is below it.
@@ -16,32 +18,49 @@ internal sealed partial class RiverPaint
             int h=(a*7349+b*9151+a*b*31&0x7fffffff)%997;
             return (new((a+.5f+(b&1)*.5f)*cell+h%15-7,(b+.5f)*cell*.62f+h/15%9-4),h%19-9);
         }
-        for(int y=T-6;y<View.Bottom;y++)for(int x=View.Left;x<View.Right;x++){
-            var p=new V(x,y);
-            float edge=HeartRing.Edge(p);
+        const int a0=-8,b0=-4,across=40,down=40;
+        var stones=new (V At,int Tone)[across*down];
+        for(int b=0;b<down;b++)for(int a=0;a<across;a++)stones[b*across+a]=Stone(a+a0,b+b0);
+        const int wide=View.Width;
+        Parallel.For(T-6,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
+            Span<float> broad=stackalloc float[wide],fine=stackalloc float[wide];
+            Noise(broad,View.Left,y,11);Noise(fine,View.Left+60,y*2,5);
+            float path=34+8*Noise(3,y,30);
+            // The twelve stones around a cell, and how far below them this row is.
+            Span<(float X,float Down,int Tone)> close=stackalloc (float,float,int)[12];
+            int b=(int)MathF.Floor(y/(cell*.62f)),known=int.MinValue;
+            for(int x=View.Left;x<View.Right;x++){
+            float edge=HeartRing.Edge(new V(x,y));
             if(edge<0)continue;
-            int a=(int)MathF.Floor(x/(float)cell),b=(int)MathF.Floor(y/(cell*.62f));
-            float near=1e9f,next=1e9f;V at=default;int tone=0;
-            for(int j=-1;j<=1;j++)for(int i=-2;i<=1;i++){
-                var s=Stone(a+i,b+j);
-                var d=p-s.At;d.Y*=1.5f;
-                float far=d.Length();
-                if(far<near){next=near;near=far;at=s.At;tone=s.Tone;}else if(far<next)next=far;
+            int a=(int)MathF.Floor(x/(float)cell);
+            if(a!=known){
+                known=a;
+                int n0=0;
+                for(int j=-1;j<=1;j++)for(int i=-2;i<=1;i++){
+                    ref readonly var s=ref stones[(b+j-b0)*across+a+i-a0];
+                    float down=y-s.At.Y;down*=1.5f;
+                    close[n0++]=(s.At.X,down*down,s.Tone);
+                }
             }
-            float joint=next-near;
-            var from=p-at;
-            float n=Noise(x,y,11)*.6f+Noise(x+60,y*2,5)*.4f;
+            float near=1e18f,next=1e18f;int found=0;
+            for(int i=0;i<close.Length;i++){
+                float aside=x-close[i].X,far=aside*aside+close[i].Down;
+                if(far<near){next=near;near=far;found=i;}else if(far<next)next=far;
+            }
+            float joint=MathF.Sqrt(next)-MathF.Sqrt(near);
+            int tone=close[found].Tone;
+            float n=broad[x-View.Left]*.6f+fine[x-View.Left]*.4f;
             int c=tone+(n>.4f?6:n<-.4f?-6:0);
             // The upper left side of a stone catches light. The lower right side falls away.
             if(joint<1.3f)c=-34;
-            else if(joint<3.2f)c+=from.X*.5f+from.Y<0?15:-13;
+            else if(joint<3.2f)c+=(x-close[found].X)*.5f+(y-stones[(b+found/4-1-b0)*across+a+found%4-2-a0].At.Y)<0?15:-13;
             // Worn paths are smoother and paler.
-            if(joint>=1.3f && Math.Abs(x-240)<34+8*Noise(3,y,30) && y>110)c+=5;
+            if(joint>=1.3f && Math.Abs(x-240)<path && y>110)c+=5;
             // The broken lip.
             bool south=y>240;
             if(edge<1.2f)c=south?26:46;else if(edge<3)c+=south?10:18;else if(edge<7)c-=9;
-            Rect(x,y,1,1,Shade(edge<1.2f && !south?0x5a4a48:slate,c));
-        }
+            Dot(x,y,Shade(edge<1.2f && !south?0x5a4a48:slate,c));
+        }});
         // Old cracks run in from the edge, and there is sky in them.
         foreach(var (x0,y0,dx,dy,n) in new[]{(168,72,-1f,.7f,46),(318,70,1f,.6f,52),(250,104,.3f,1f,40),(-10,190,1f,-.2f,38),(492,160,-1f,.35f,44),(60,278,.6f,-1f,30),(420,276,-.5f,-1f,34)}){
             float x=x0,y=y0;
@@ -80,17 +99,26 @@ internal sealed partial class RiverPaint
     // The body of the mine has turned into night: thin clouds, old ribs, and red threads that once were flesh.
     void Night(bool still)
     {
-        for(int y=View.Top;y<View.Bottom;y++)for(int x=View.Left;x<View.Right;x++){
-            float a=Noise(x+300,y+300,70)*.55f+Noise(x+90,y+500,31)*.3f+Noise(x,y+40,13)*.15f;
-            float red=Noise(x+700,y+100,46)*.7f+Noise(x+20,y+900,17)*.3f;
+        var clouds=new[]{0x05050f,0x080818,0x0d0c24,0x141033,0x1e1744,0x2b2158};
+        const int wide=View.Width;
+        Weave Cloud(int x,int y,float size)=>new(this,wide,View.Left+x,1,size,View.Top+y,View.Bottom+y);
+        Weave w70=Cloud(300,300,70),w31=Cloud(90,500,31),w13=Cloud(0,40,13),w46=Cloud(700,100,46),w17=Cloud(20,900,17);
+        Parallel.For(View.Top,View.Bottom,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{
+            Span<float> n70=stackalloc float[wide],n31=stackalloc float[wide],n13=stackalloc float[wide],n46=stackalloc float[wide],n17=stackalloc float[wide];
+            w70.Row(n70,y+300);w31.Row(n31,y+500);w13.Row(n13,y+40);w46.Row(n46,y+100);w17.Row(n17,y+900);
+            for(int x=View.Left;x<View.Right;x++){
+            int k=x-View.Left;
+            float a=n70[k]*.55f+n31[k]*.3f+n13[k]*.15f;
+            float red=n46[k]*.7f+n17[k]*.3f;
             // An ordered pattern keeps the clouds in clean steps.
             float grain=((x&1)*2+(y&1)*3&3)*.045f;
             int level=(int)Math.Clamp(MathF.Floor((a+grain+.35f)*5),0,5);
-            int c=new[]{0x05050f,0x080818,0x0d0c24,0x141033,0x1e1744,0x2b2158}[level];
+            int c=clouds[level];
             if(red+grain>.28f)c=Shade(c,0)+(red+grain>.5f?0x180408:0x0c0204);
             if(still)c=Shade(c,7);
             Rect(x,y,1,1,c);
-        }
+            }
+        });
         // Ribs stand around the heart, so large that they look like cliffs.
         foreach(int d in new[]{-1,1})for(int i=3;i>=0;i--){
             for(int k=0;k<150;k++){

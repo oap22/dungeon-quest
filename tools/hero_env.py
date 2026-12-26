@@ -18,6 +18,7 @@ A fight that ends starts again at once. `seen` is then the first view of the new
 """
 import argparse
 import ctypes
+import os
 import pathlib
 import time
 
@@ -30,6 +31,10 @@ WON, FELL, LATE = 1, 2, 3
 def _rules():
     if not (BUILT / "Checks.dll").exists():
         raise FileNotFoundError("Build the rules first: dotnet build checks -c Release")
+    # .NET then compiles busy code once more with what it saw at the first try. That is slower for seconds and faster for hours. The numbers stay the same.
+    os.environ.setdefault("DOTNET_TieredCompilation", "1")
+    # It may do so at once. By default it waits until no new code has run for a while, and in a fight there is new code for minutes.
+    os.environ.setdefault("DOTNET_TC_CallCountingDelayMs", "0")
     from pythonnet import load
     try:
         load("coreclr", runtime_config=str(BUILT / "Checks.runtimeconfig.json"))
@@ -43,9 +48,10 @@ def _rules():
 
 
 class HeroEnv:
-    def __init__(self, count, bosses=(), weapons=(), seed=0, repeat=4, seconds=240.0, potions=1, late_starts=False, discount=0.995, cores=0):
+    def __init__(self, count, bosses=(), weapons=(), seed=0, repeat=4, seconds=240.0, potions=1, late_starts=False, discount=0.995, cores=0, once=False):
         """bosses: names, none for all of them. weapons: each fight takes one, none for the sword.
-        repeat: frames for one decision. discount: that of the learner. cores: 0 uses all."""
+        repeat: frames for one decision. discount: that of the learner. cores: 0 uses all.
+        once: a fight that ended stays over and costs nothing more. `ends` keeps how it went."""
         rules = _rules()
         from System import Array, String  # Only there once the rules are loaded.
         self.count = count
@@ -53,6 +59,7 @@ class HeroEnv:
         self.names = list(rules.SightNames())
         self.moves, self.deeds, self.size, self.side = rules.Moves, rules.Deeds, rules.SightSize, rules.GridSide
         self._batch = rules(count, seed, Array[String](list(bosses)), Array[String](list(weapons)), repeat, float(seconds), potions, late_starts, float(discount), cores)
+        self._batch.Once = once
         self.seen = self._view("seen", ctypes.c_float, self.size)
         self.last = self._view("last", ctypes.c_float, self.size)
         self.reward = self._view("reward", ctypes.c_float)
@@ -93,12 +100,10 @@ def measure(player, each, seconds, seed=1):
     """The first `each` fights of every boss: won, fell, late."""
     result = {}
     for boss in HeroEnv(1).bosses:
-        env = HeroEnv(each, [boss], seed=seed, seconds=seconds)
-        ends = np.zeros(each, int)
-        while (ends == 0).any():
+        env = HeroEnv(each, [boss], seed=seed, seconds=seconds, once=True)
+        while (env.ends == 0).any():
             env.step(player(env))
-            ends = np.where(ends == 0, env.ends, ends)
-        result[boss] = [(ends == end).sum() for end in (WON, FELL, LATE)]
+        result[boss] = [(env.ends == end).sum() for end in (WON, FELL, LATE)]
     return result
 
 

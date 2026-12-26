@@ -1,6 +1,8 @@
 using Godot;
 using System;
+using System.Threading.Tasks;
 using V=System.Numerics.Vector2;
+using System.Runtime.CompilerServices;
 
 // Rosethorn, the Briar Queen: a porcelain mask that needs a flower to be somebody.
 static partial class Bestiary
@@ -188,7 +190,7 @@ public partial class Room
         int open=wilt?k==0?3:0:flower.Shut<=0?3:flower.Shut<.5f?2:flower.Shut<1?1:0;
         int foot=k==0?8:0;
         if(k==0){
-            var back=Sculpt($"rose-b{beat}{wilt}",250,150,120,1,c=>Bestiary.GreatRose(c,false,beat,wilt));
+            var back=Sculpt("rose-b"+wilt,beat,250,150,120,1,(c,k)=>Bestiary.GreatRose(c,false,k,wilt));
             frame.Contact(x,y-24,84,24,.55f);
             Lay(back,120,x,y-foot);
         }else{
@@ -196,7 +198,7 @@ public partial class Room
             Lay(Sculpt($"bloom-b{k}{open}{look}{wilt}",90,60,44,1,c=>Bestiary.SmallFlower(c,false,open,look,k,wilt)),44,x,y);
         }
         if(here)QueenHere(queen,k,x,y,crack);
-        if(k==0)Lay(Sculpt($"rose-f{beat}{wilt}",250,150,120,1,c=>Bestiary.GreatRose(c,true,beat,wilt)),120,x,y-foot);
+        if(k==0)Lay(Sculpt("rose-f"+wilt,beat,250,150,120,1,(c,k)=>Bestiary.GreatRose(c,true,k,wilt)),120,x,y-foot);
         else if(open>0)Lay(Sculpt($"bloom-f{k}{open}{look}{wilt}",90,60,44,1,c=>Bestiary.SmallFlower(c,true,open,look,k,wilt)),44,x,y);
         if(!gone && !flower.Open && flower.Shut>1)for(int i=0;i<4;i++){float t=(clock*.8f+i*.25f)%1;Box(x-6+i*4,(int)(y-24-t*14),1,2,"ffd98a");}
     }
@@ -288,13 +290,13 @@ public partial class Room
     }
 
     // A garden that somebody planted on old graves.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void BriarCourt(Brush b)
     {
         const int T=Arena.Top;
         var random=new Random(21);
         // Trunks behind trunks, and mist between them. No star shows here. The flowers have them all.
-        for(int y=-45;y<T+4;y++)for(int x=-80;x<560;x++){
-            if(x<Arena.Left || x>=Arena.Right)continue;
+        Parallel.For(-45,T+4,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=Arena.Left;x<Arena.Right;x++){
             float mist=MathF.Sin(x*.021f+1)*4+MathF.Sin(x*.057f)*3;
             float light=(y+45+mist)/60f*3+(((x&1)*2+(y&1)*3)&3)*.22f;
             string[] air={"0b1020","101a2c","16283a","1f3a46"};
@@ -306,15 +308,15 @@ public partial class Room
                 ink=layer switch{0=>u==0?"1b3040":"132433",1=>u==0?"203444":u>4?"0a1220":"101d2b",_=>u<2?"2f4a50":u>9?"070b16":u%4==0?"16232c":"0f1a24"};
             }
             b.Box(x,y,1,1,ink);
-        }
+        }});
         // Earth, moss and old grass.
-        string[] soil={"171820","20231f","2c3026","3a3d2c","4c4a33"};
-        for(int y=T;y<=Arena.Bottom+2;y++)for(int x=Arena.Left;x<Arena.Right;x++){
+        var soil=Brush.Inks("171820","20231f","2c3026","3a3d2c","4c4a33");
+        Parallel.For(T,Arena.Bottom+3,[MethodImpl(MethodImplOptions.AggressiveOptimization)](y)=>{for(int x=Arena.Left;x<Arena.Right;x++){
             float n=MathF.Sin(x*.043f+MathF.Sin(y*.061f)*2)+MathF.Sin(y*.07f+MathF.Sin(x*.037f)*2.3f)+.6f*MathF.Sin(x*.19f+y*.13f);
             float d=MathF.Sqrt((x-240)*(x-240)/3.4f+(y-150)*(y-150)*1.2f);
             float light=1.7f+n*.36f+Math.Max(0,1.2f-d/100)-Math.Max(0,(MathF.Abs(x-240)-190)/60f)+(((x&1)*2+(y&1)*3)&3)*.24f-.36f-(y<T+14?.7f:0);
-            b.Box(x,y,1,1,soil[Math.Clamp((int)light,0,4)]);
-        }
+            b.Dot(x,y,soil[Math.Clamp((int)light,0,4)]);
+        }});
         for(int i=0;i<520;i++){
             int x=random.Next(Arena.Left+2,Arena.Right-4),y=random.Next(T+6,Arena.Bottom),h=random.Next(2,5);
             string ink=i%5==0?"5f7a48":i%2==0?"3d5236":"2b3d2e";

@@ -34,7 +34,7 @@ public sealed partial class Visit
             if(one.Area==Progress.Area && Vector2.Distance(Feet,one.At)<34)return one.Name;
         if(ClosedPass && Feet.Y<SlideFoot+30)return Slide;
         if(Progress.Area=="deepwood" && Vector2.Distance(Feet,HollowTree)<62)return Eyes;
-        return CopyNear() is {Length:>0} copy?copy:Chamber==null?SightNear():"";
+        return CopyNear() is {Length:>0} copy?copy:Chamber is null?SightNear():"";
     }
 
     bool WealdStory(string who)

@@ -1,4 +1,6 @@
 using System;
+using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 
 // Azhar's Rest. Every stone has a name in it, except where the sand has worn it smooth.
 internal sealed partial class RiverPaint
@@ -16,6 +18,7 @@ internal sealed partial class RiverPaint
     {
         const int slab=0x7e5b34,wall=0x5f4329,foot=TombDoors.WallFoot;
         // Large floor slabs. Rows of names are cut into them, and feet have worn a path from door to door.
+        var marks=new float[160];
         for(int y=foot,row=0;y<B+5;row++){
             int h=18+row%3*3;
             for(int x=L-1-(row*37)%50;x<=R;){
@@ -23,12 +26,15 @@ internal sealed partial class RiverPaint
                 x+=w;
                 if(q<3)continue;
                 int tone=(row*29+x*13&15)-8;
-                for(int j=0;j<h&&y+j<B+5;j++)for(int i=0;i<q;i++){
-                    float n=Noise(a+i,y+j,13)*.6f+Noise(a+i+40,(y+j)*2,5)*.4f;
+                for(int j=0;j<h&&y+j<B+5;j++){
+                    var broad=marks.AsSpan(0,q);var fine=marks.AsSpan(q,q);
+                    Noise(broad,a,y+j,13);Noise(fine,a+40,(y+j)*2,5);
+                    for(int i=0;i<q;i++){
+                    float n=broad[i]*.6f+fine[i]*.4f;
                     int c=tone+(n>.38f?6:n<-.4f?-7:0);
                     if(j==h-1||i==q-1)c=-34;else if(j==0||i==0)c+=11;else if(j==h-2)c-=9;
-                    Rect(a+i,y+j,1,1,Shade(slab,c));
-                }
+                    Dot(a+i,y+j,Shade(slab,c));
+                }}
                 // Names stay along the edges. The middle has gone smooth.
                 bool worn=Math.Abs(a+q/2-240)<70 || Next(5)==0;
                 if(!worn && q>30)for(int k=0;k<2;k++){int u=a+5+Next(5),v=y+4+k*6;Word(u,v+1,q-14-Next(8),Shade(slab,tone+16),x+k);Word(u,v,q-14-Next(8),Shade(slab,tone-30),x+k);}
@@ -36,13 +42,16 @@ internal sealed partial class RiverPaint
             y+=h;
         }
         // The back wall is higher than any hand could reach.
-        for(int y=View.Top;y<foot;y++)for(int x=View.Left;x<View.Right;x++){
+        Parallel.For(View.Top,foot,[MethodImpl(MethodImplOptions.AggressiveOptimization)] (y)=>{
+            Span<float> stain=stackalloc float[View.Width];
+            Noise(stain,View.Left,y,17);
+            for(int x=View.Left;x<View.Right;x++){
             int row=(y-View.Top)/13,shift=row%2*19,k=(x-View.Left+shift)%38,j=(y-View.Top)%13;
             int c=((x-View.Left+shift)/38*23+row*11)%9-4;
             if(j==0||k==0)c-=15;else if(j==1)c+=8;
-            float n=Noise(x,y,17);
-            Rect(x,y,1,1,Shade(wall,c+(n>.35f?6:n<-.35f?-8:0)-Math.Max(0,(y-foot+16))));
-        }
+            float n=stain[x-View.Left];
+            Dot(x,y,Shade(wall,c+(n>.35f?6:n<-.35f?-8:0)-Math.Max(0,(y-foot+16))));
+        }});
         for(int i=0;i<34;i++){int x=View.Left+Next(View.Width-30),y=View.Top+3+Next(6)*13+Next(5);if(y<foot-12)Word(x,y,16+Next(16),Shade(wall,-26),i);}
         for(int i=0;i<TombDoors.Stones;i++){
             var p=TombDoors.Stone(i);
@@ -52,13 +61,16 @@ internal sealed partial class RiverPaint
         for(int i=0;i<6;i++){var f=TombDoors.Frame(i);TallDoor((int)f.X,(int)f.Y,15,84);}
         TallDoor(240,foot,34,91);
         // Sand has drifted into the corners, thin at its edges.
-        for(int y=foot;y<=B+4;y++)for(int x=L-1;x<=R;x++){
-            float side=Math.Min(x-L,R-x),end=Math.Min((y-foot)*1.6f,(B+4-y)*1.6f),n=Noise(x,y*2,31)*22+Noise(x+90,y*3,11)*9;
+        Parallel.For(foot,B+4+1,[MethodImpl(MethodImplOptions.AggressiveOptimization)] (y)=>{
+            Span<float> wide=stackalloc float[R-L+2],small=stackalloc float[R-L+2],ripple=stackalloc float[R-L+2];
+            Noise(wide,L-1,y*2,31);Noise(small,L+89,y*3,11);Noise(ripple,L-1,y,23);
+            for(int x=L-1;x<=R;x++){
+            float side=Math.Min(x-L,R-x),end=Math.Min((y-foot)*1.6f,(B+4-y)*1.6f),n=wide[x-L+1]*22+small[x-L+1]*9;
             float deep=54-MathF.Sqrt(side*side+end*end)*.86f+n;
             if(deep<=0||deep<13&&((x&1)*2+(y&1)*3&3)*3.2f>deep)continue;
-            float wave=MathF.Sin(y*.62f+Noise(x,y,23)*4+x*.05f);
-            Rect(x,y,1,1,Shade(0xa67e4a,(wave>.6f?13:wave<-.6f?-11:0)+(deep<13?-7:0)));
-        }
+            float wave=MathF.Sin(y*.62f+ripple[x-L+1]*4+x*.05f);
+            Dot(x,y,Shade(0xa67e4a,(wave>.6f?13:wave<-.6f?-11:0)+(deep<13?-7:0)));
+        }});
         for(int x=L-1;x<=R;x++)for(int y=foot;y<foot+13+(int)(4*Noise(x,3,13));y++)Dim(x,y,y<foot+5?.5:.27);
         // Bowls of fire stand between the doors.
         foreach(int x in new[]{66,190,290,414}){

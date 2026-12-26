@@ -31,7 +31,7 @@ internal sealed class Danger
         if(Hollow>0 && d.Length()<Hollow-margin)return false;
         switch(Shape){
             case Form.Disc:return d.Length()<Size+margin;
-            case Form.Fan:return d.Length()<Size+margin && (d.Length()<margin+1 || Math.Abs(MathF.IEEERemainder(MathF.Atan2(d.Y,d.X)-Angle,MathF.Tau))<Half+margin/Math.Max(12,d.Length()));
+            case Form.Fan:return d.Length()<Size+margin && (d.Length()<margin+1 || Math.Abs(StreetRun.Wrap(MathF.Atan2(d.Y,d.X)-Angle))<Half+margin/Math.Max(12,d.Length()));
             default:
                 var way=To-At;
                 float t=Math.Clamp(Vector2.Dot(d,way)/Math.Max(.01f,way.LengthSquared()),0,1);
@@ -88,46 +88,76 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     private protected bool Swung {get;private set;}
 
     /// <summary>True if a blow that is already marked will hit this place.</summary>
-    internal virtual bool Threat(Vector2 p,float margin=6)=>Blows.Any(b=>(!b.Landed || b.Age<b.Live) && b.Holds(p,margin));
+    internal virtual bool Threat(Vector2 p,float margin=6)
+    {
+        foreach(var b in Blows)if((!b.Landed || b.Age<b.Live) && b.Holds(p,margin))return true;
+        return false;
+    }
     /// <summary>The nearest free place without a mark. The practice players step there.</summary>
     internal Vector2 Refuge(Vector2 from)
     {
         if(!Threat(from))return from;
         Vector2 best=from;
         float near=float.MaxValue;
+        World.HoldFloor();
         for(int ring=1;ring<=14;ring++)for(int i=0;i<16;i++){
-            float a=i*MathF.Tau/16;
-            var p=from+new Vector2(MathF.Cos(a),MathF.Sin(a))*ring*9;
-            if(Battle.Constrain(p)!=p || Threat(p) || Vector2.Distance(p,Me.Enemy)<22 || Crosses(from,p))continue;
-            float cost=ring*9+(p.X<8 || p.X>472 || p.Y<34 || p.Y>262?14:0)+Vector2.Distance(p,Me.Enemy)*.15f+(Around(Vector2.Lerp(from,p,.5f))!=Vector2.Lerp(from,p,.5f)?60:0);
+            var p=from+sixteen[i]*ring*9;
+            float cost=ring*9+(p.X<8 || p.X>472 || p.Y<34 || p.Y>262?14:0)+Vector2.Distance(p,Me.Enemy)*.15f;
+            // Nothing makes it cheaper, so the ground of a far place need not be looked at.
+            if(cost>=near || Battle.Constrain(p)!=p || Threat(p) || Vector2.Distance(p,Me.Enemy)<22 || Crosses(from,p))continue;
+            var half=Vector2.Lerp(from,p,.5f);
+            cost+=Around(half)!=half?60:0;
             if(cost<near){near=cost;best=p;}
         }
+        World.LetFloor();
         return best;
     }
 
+    static readonly Vector2[] sixteen=Array.ConvertAll(Enumerable.Range(0,16).ToArray(),i=>{float a=i*MathF.Tau/16;return new Vector2(MathF.Cos(a),MathF.Sin(a));});
+    // No hall is wider than this many steps, counted from any place in it.
+    const int Most=64,Row=2*Most+1,Middle=Most*Row+Most;
+    static readonly int[] beside={Row,-Row,1,-1,Row+1,Row-1,-Row+1,-Row-1};
+    [ThreadStatic] static int[] came;
+    [ThreadStatic] static Queue<int> afoot;
     /// <summary>The next place on the shortest walk to safe ground, around everything solid. Null when there is none.</summary>
     internal Vector2? Escape(Vector2 from)
     {
+        World.HoldFloor();
+        var way=Search(from);
+        World.LetFloor();
+        return way;
+    }
+    Vector2? Search(Vector2 from)
+    {
         const float step=8;
-        var came=new Dictionary<(int,int),(int,int)>{[(0,0)]=(0,0)};
-        var next=new Queue<(int X,int Y)>();next.Enqueue((0,0));
-        while(next.Count>0 && came.Count<900){
-            var k=next.Dequeue();
-            var p=from+new Vector2(k.X,k.Y)*step;
-            if(k!=(0,0) && !Threat(p)){
-                while(came[k]!=(0,0))k=came[k];
-                return from+new Vector2(k.X,k.Y)*step;
+        // The square before each square, plus one. 0 is a square that nobody has reached.
+        came??=new int[Row*Row];afoot??=new();
+        Array.Clear(came);afoot.Clear();
+        came[Middle]=Middle+1;afoot.Enqueue(Middle);
+        int met=1;
+        Vector2 Place(int k)=>from+new Vector2(k/Row-Most,k%Row-Most)*step;
+        while(afoot.Count>0 && met<900){
+            int k=afoot.Dequeue();
+            var p=Place(k);
+            if(k!=Middle && !Threat(p)){
+                while(came[k]-1!=Middle)k=came[k]-1;
+                return Place(k);
             }
-            foreach(var (x,y) in new[]{(1,0),(-1,0),(0,1),(0,-1),(1,1),(1,-1),(-1,1),(-1,-1)}){
-                var n=(k.X+x,k.Y+y);
-                var to=from+new Vector2(n.Item1,n.Item2)*step;
+            foreach(int side in beside){
+                int n=k+side;
+                if(Math.Abs(k/Row-Most)==Most || Math.Abs(k%Row-Most)==Most || came[n]!=0)continue;
+                var to=Place(n);
                 // The whole step must be free, not only its end: the traveller walks in much smaller ones.
-                bool Free(float t){var q=Vector2.Lerp(p,to,t);return Vector2.Distance(Battle.Constrain(q),q)<=.01f && Vector2.Distance(Around(q),q)<=.01f && Battle.Clear(q,p);}
-                if(came.ContainsKey(n) || !Free(.15f) || !Free(.4f) || !Free(.7f) || !Free(1) || Crosses(p,to))continue;
-                came[n]=k;next.Enqueue(n);
+                if(!Free(p,to,.15f) || !Free(p,to,.4f) || !Free(p,to,.7f) || !Free(p,to,1) || Crosses(p,to))continue;
+                came[n]=k+1;met++;afoot.Enqueue(n);
             }
         }
         return null;
+    }
+    bool Free(Vector2 p,Vector2 to,float t)
+    {
+        var q=Vector2.Lerp(p,to,t);
+        return Vector2.Distance(Battle.Constrain(q),q)<=.01f && Vector2.Distance(Around(q),q)<=.01f && Battle.Clear(q,p);
     }
     // Ground that burns now is a wall. A mark that still counts down is not.
     bool Crosses(Vector2 from,Vector2 to)
@@ -139,7 +169,10 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
         return false;
     }
     /// <summary>No mark counts down and no ground burns.</summary>
-    private protected bool Quiet=>Blows.All(b=>b.Landed && b.Age>=b.Live);
+    private protected bool Quiet
+    {
+        get{foreach(var b in Blows)if(!(b.Landed && b.Age>=b.Live))return false;return true;}
+    }
 
     internal override bool SignatureAllowed(Foe foe)=>foe.Life>0 && Hurtable;
     /// <summary>Something else to strike now, such as a thread or a claw. The practice players go there.</summary>
@@ -153,10 +186,11 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     /// <summary>Behind this line stands scenery. Nobody walks there.</summary>
     internal virtual float Shore=>Arena.Top;
     /// <summary>More places where nobody walks: a mast, a hole.</summary>
-    internal virtual IReadOnlyList<(Vector2 At,Vector2 Half)> Blocks=>Array.Empty<(Vector2,Vector2)>();
+    internal virtual (Vector2 At,Vector2 Half)[] Blocks=>Array.Empty<(Vector2,Vector2)>();
     Vector2 Around(Vector2 p)
     {
-        foreach(var block in Blocks)p=Outside(p,block);
+        var blocks=Blocks;
+        for(int i=0;i<blocks.Length;i++)p=Outside(p,blocks[i]);
         p.Y=Math.Max(p.Y,Shore);
         return World.Ground(Bulk is {} body?Outside(p,body):p);
     }
@@ -190,6 +224,7 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     private protected void Say(string line,float seconds=1.9f){Cry=line;CryAge=0;CryFor=seconds;}
     private protected Danger Mark(Danger blow){blow.Left=blow.Warn;Blows.Add(blow);return blow;}
 
+    readonly List<Danger> standing=new();
     internal override void Tick(StreetRun hero,Inventory gear,float dt)
     {
         Swung=hero.SwingTime>swing;
@@ -216,7 +251,10 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
         if(dt<=0)return;
         float step=Battle.Pace(Me,dt);
         if(Dizzy>0){Dizzy-=dt;return;}
-        foreach(var blow in Blows.ToArray()){
+        // A blow that falls can bring new ones. They wait for the next frame.
+        standing.Clear();
+        foreach(var blow in Blows)standing.Add(blow);
+        foreach(var blow in standing){
             if(!blow.Landed){
                 blow.Left-=step;
                 if(blow.Left>0)continue;
@@ -264,22 +302,39 @@ internal abstract class Bout(Visit visit,string door):SecretTrial(visit,door)
     }
     Trail route;
     int solid;
+    (Vector2 At,Vector2 Half)[] inWay;
+    bool Clearing(Vector2 p,float room)
+    {
+        if(Visit.FloorPoint(p)!=p)return false;
+        for(int i=0;i<inWay.Length;i++)if(!(((p-inWay[i].At)/(inWay[i].Half+new Vector2(room))).LengthSquared()>=1))return false;
+        return true;
+    }
+    /// <summary>The straight walk of Trail.Free, with this much room around each block.</summary>
+    bool Straight(Vector2 a,Vector2 b,float room)
+    {
+        float far=Vector2.Distance(a,b);
+        if(far<.01f)return true;
+        var way=(b-a)/far;
+        for(float t=1;t<far;t+=2)if(!Clearing(a+way*t,room))return false;
+        return true;
+    }
     /// <summary>The way that the boss walks to a place: around a mast or a mirror, not through it.</summary>
     private protected Vector2 Route(Vector2 goal)
     {
-        if(Blocks.Count==0)return World.Steer(At,goal);
-        if(route==null || solid!=Blocks.Count){
-            solid=Blocks.Count;
-            bool Open(Vector2 p,float room)=>Visit.FloorPoint(p)==p && Blocks.All(b=>((p-b.At)/(b.Half+new Vector2(room))).LengthSquared()>=1);
-            route=new(new(Arena.Left,Arena.Top),new(Arena.Right,Arena.Bottom),p=>!Open(p,3),
-                (a,b,margin)=>{float room=Open(a,margin+.5f) && Open(b,margin+.5f)?margin:0;return Trail.Free(p=>Open(p,room),a,b,0);});
+        inWay=Blocks;
+        if(inWay.Length==0)return World.Steer(At,goal);
+        if(route==null || solid!=inWay.Length){
+            solid=inWay.Length;
+            route=new(new(Arena.Left,Arena.Top),new(Arena.Right,Arena.Bottom),p=>!Clearing(p,3),
+                (a,b,margin)=>{float room=Clearing(a,margin+.5f) && Clearing(b,margin+.5f)?margin:0;return Straight(a,b,room);});
         }
         return route.Way(At,goal) ?? World.Steer(At,goal);
     }
     /// <summary>A step ends beside a mast or a mirror. A leap may still land behind it, and the boss walks out from there.</summary>
     private protected Vector2 Beside(Vector2 p)
     {
-        foreach(var block in Blocks)if(((At-block.At)/block.Half).LengthSquared()>=1)p=Outside(p,block);
+        var blocks=Blocks;
+        for(int i=0;i<blocks.Length;i++)if(((At-blocks[i].At)/blocks[i].Half).LengthSquared()>=1)p=Outside(p,blocks[i]);
         return p;
     }
     /// <summary>The far end of a straight run from one place through another, to the wall.</summary>

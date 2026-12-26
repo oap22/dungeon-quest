@@ -187,6 +187,7 @@ public partial class Room
     }
     /// <summary>A small black star. It bends its own light, so that the ring behind it shows above it.</summary>
     /// <param name="pull">0 is quiet. 1 draws everything in.</param>
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void BlackStar(V at,float radius,float pull=0)
     {
         if(radius<1)return;
@@ -292,6 +293,7 @@ public partial class Room
     }
     /// <summary>The line-up: all three weapons and the star stand in one line. The marks inside show the order of the blows.</summary>
     /// <param name="half">Half of the width that hurts.</param>
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void LineUp(V from,V to,float half,float progress)
     {
         var way=V.Normalize(to-from);V across=new(-way.Y,way.X);

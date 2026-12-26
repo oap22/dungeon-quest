@@ -24,7 +24,7 @@ public sealed partial class Visit
             if(!Holds(MeasuringCord) || Map!=Place.Country)return false;
             if(HiddenDoor is {} door)return Vector2.Distance(Feet,door.At)<150;
             foreach(var (id,area) in SecretHomes)
-                if(Chamber==null && area==Progress.Area && !Progress.Visited.Contains(id+"/0"))return Vector2.Distance(Feet,Stair)<130;
+                if(Chamber is null && area==Progress.Area && !Progress.Visited.Contains(id+"/0"))return Vector2.Distance(Feet,Stair)<130;
             return false;
         }
     }

@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 /// <summary>Paints rounded, lit bodies in five flat tones around a foot point at (0,0).</summary>
 internal class ThirdForm
@@ -14,13 +15,15 @@ internal class ThirdForm
     }
     protected ThirdForm(Canvas sheet)=>this.sheet=sheet;
 
-    static readonly Dictionary<string,Color[]> palettes=new();
+    // Halls are painted on other threads too.
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string,Color[]> palettes=new();
     // Outline, shadow, middle, light, glint.
     static Color[] Tones(string hues)
     {
         if(!palettes.TryGetValue(hues,out var tones))palettes[hues]=tones=Array.ConvertAll(hues.Split(' '),h=>new Color(h));
         return tones;
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static int Lit(float u,float v)
     {
         // The light stands to the upper left and a little in front.
@@ -28,7 +31,7 @@ internal class ThirdForm
         return shine>.9f?4:shine>.55f?3:shine>.06f?2:1;
     }
     internal void Clear()=>sheet.Fill(Colors.Transparent);
-    internal void Box(int x,int y,int w,int h,string color)=>sheet.FillRect(new(x,y,w,h),Canvas.Ink(color));
+    internal void Box(int x,int y,int w,int h,string color)=>sheet.FillRect(x,y,w,h,Canvas.Bits(color));
     internal void Oval(int x,int y,int w,int h,string color)
     {
         for(int i=-h;i<=h;i++){
@@ -41,6 +44,7 @@ internal class ThirdForm
         int steps=Math.Max(1,Math.Max(Math.Abs(u-x),Math.Abs(v-y)));
         for(int i=0;i<=steps;i++)Box(x+(u-x)*i/steps-size/2,y+(v-y)*i/steps-size/2,size,size,color);
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal void Orb(int x,int y,int rx,int ry,string hues)
     {
         var tones=Tones(hues);
@@ -121,12 +125,7 @@ internal class ThirdForm
     {
         frame.Contact(x+lift/2,y+lift/5,foot,Math.Max(3,foot/3),lift>12?.32f:.5f);
         var at=new Vector2I(x-half,y-tall);
-        var all=new Rect2I(0,0,sheet.Width,sheet.Height);
-        if(lift<=12){
-            var image=sheet.Image;
-            Canvas.Forget(image);
-            frame.Cast(image,all,at,tall+1,.42f,.4f);
-        }
+        if(lift<=12)frame.Cast(sheet,at.X,at.Y,tall+1,.42f,.4f);
         frame.BlendRect(sheet,new(-half,-tall,sheet.Width,sheet.Height),new(at.X,at.Y-lift));
     }
 }

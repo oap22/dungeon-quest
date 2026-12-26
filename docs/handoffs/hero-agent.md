@@ -19,7 +19,7 @@ The last line prints how often the script and random presses beat each boss, and
 | [checks/HeroEnv.cs](../../checks/HeroEnv.cs) | The buttons, the view, one fight, and many fights at once |
 | [tools/hero_env.py](../../tools/hero_env.py) | The same for Python, with NumPy arrays that share the memory of the game |
 | [tools/train_hero.py](../../tools/train_hero.py) | The trainer |
-| [tools/test_train_hero.py](../../tools/test_train_hero.py) | Checks of its arithmetic, against numbers worked out by hand |
+| [tools/test_train_hero.py](../../tools/test_train_hero.py) | Checks of its arithmetic, against numbers worked out by hand and against the plain way to play a stretch |
 | [checks/HeroChecks.cs](../../checks/HeroChecks.cs) | The checks. `QUEST_ONLY=hero dotnet run -c Release --project checks` |
 
 Every fight runs in the C# rules, through `PracticeRoom.Start`. There is no second copy of a rule. The nets of the bosses run as in the game.
@@ -69,6 +69,53 @@ The first command trains one net on all bosses. The second goes on after a stop.
 - Watch `judge_knows`: it should climb towards 1. `spread` should fall slowly. If it drops to nearly 0 early, raise `--spread`.
 - Train at least three seeds before you call one setting better than another.
 
+## Speed
+
+These always count, and change no number that is learned:
+
+- `hero_env.py` lets .NET compile busy code a second time, with what it saw at the first try (`DOTNET_TieredCompilation=1`). This gives nearly all of the gain in a stretch. Set the variable to 0 to turn it off.
+- `hero_env.py` also lets it do so at once (`DOTNET_TC_CallCountingDelayMs=0`). Without it the first 130,000 decisions or so run in slow code.
+- `HeroEnv(..., once=True)` lets a fight that ended rest. Every measurement uses it.
+- The judge looks at a whole stretch at once, and rewards travel to the card in one piece. Only the view and the presses travel at each decision.
+- Without a card, the trainer keeps its memory from one batch to the next (`keep_memory`, only on Linux). With the usual batch of 8,192, learning on two threads went from about 357 to 298 us of CPU time for each decision. With batches of 2,048 the gain was 4 to 12% in three pairs of runs. It takes up to 110 MB more memory.
+- The thread sleeps while it waits for the card, and so do the helpers of PyTorch. The script thinks while the card answers.
+
+CPU time on a busy cloud machine with 4 x64 cores, old and new in turn, all bosses but Mudbell:
+
+| | Before | Now |
+| --- | --- | --- |
+| A stretch without the net, for each decision | 62 to 68 us | 42 to 48 us |
+| The same with the script | 61 to 73 us | 38 to 44 us |
+| A measurement without the net, 8 fights for each boss | 9.7 to 10.5 s | 4.1 to 4.6 s |
+
+These are off, because the same seed then learns another net. None has been measured on a graphics card, and nobody has compared how well they learn:
+
+| Option | What it does |
+| --- | --- |
+| `--ahead` | Fights the next stretch while the net learns. The net that fights is one round older, and the chances of its presses are kept, as PPO needs. It holds two stretches on the card. |
+| `--halves` | One half of the fights goes on while the card answers the other. |
+| `--fused` | The fused form of Adam |
+| `--short-floats` | Learns with 16-bit numbers where PyTorch thinks it safe |
+| `--compile` | Lets PyTorch compile the net for learning. The first rounds are slow. |
+| `--pin` | The card reads the memory of the game itself. It changes no number. It says so if the machine cannot do it. |
+
+With a pretended card that takes 15 ms for an answer to 512 fights and 40 ms for a batch, one decision took 178 to 229 us on the clock, 149 with `--halves`, 98 to 102 with `--ahead` and 91 to 97 with both. Real times depend on the card. Try `--ahead` first.
+
+Learning itself can not become much faster on the processor with the same sums. Measured on one x64 core with batches of 2,048:
+
+| Learning, CPU time for each decision | |
+| --- | --- |
+| All of it | about 270 us |
+| Only its matrix products and filters, in PyTorch's own form | about 175 us |
+| The same with the slowest filter step written as matrix products | about 125 us |
+| Its 5.25 million multiply-adds at the best speed of this core | about 75 us |
+
+So the same net for the same seed can be learned 2 times faster at most, and 3.5 times is the end for 32-bit numbers on this processor. A version by hand of the two filters gave the same bits and took 14% less time. It is not in the trainer: it needs 45 lines, and real training runs on the card. The order of the sums also depends on the number of threads, so another `--cores` learns another net on the processor.
+
+On the card, compare the time of a round of learning with and without `--fused`, `--short-floats` and `--compile`, each alone, and look at how busy the card is.
+
+The maps stay 32-bit numbers. Copying a view costs far less than its fight, and packing it into bytes would cost the cores more than it saves.
+
 ## Results
 
 Eight fights for each boss, blank nets, sword:
@@ -82,6 +129,7 @@ Eight fights for each boss, blank nets, sword:
 ## Not done
 
 - a long training run
+- any measurement of the trainer on a graphics card
 - a reaction delay
 - fights against trained boss nets. No standard nets are in the repo, so the bosses use blank ones
 - the agent inside the Godot game

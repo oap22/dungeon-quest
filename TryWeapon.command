@@ -11,6 +11,5 @@ folder="$PWD/.local/try-weapon"; mkdir -p "$folder"
 fights="wolves troll hall ylvara supper hound rats watchmen ballroom guards binder"
 [[ -z "${2:-}" || " $fights " == *" $2 "* ]] || { echo "usage: ./TryWeapon.command [WEAPON] [FIGHT]"; echo "The fights are: $fights"; exit 1; }
 grep -q "new(\"${1:-winter}\"," game/core/Rules/WeaponCombat.cs || { echo "No weapon is called $1"; exit 1; }
-# Stop on a failed build: the old game would start and hide the mistake.
-log=$(dotnet build game 2>&1) || { print -r -- "$log" | grep " error " | sort -u | cut -c1-220; echo "BUILD FAILED"; exit 1; }
+tools/build.sh quiet
 QUEST_SAVES="$folder" QUEST_WEAPON="${1:-winter}" QUEST_FIGHT="${2:-}" ./Play.command

@@ -1,20 +1,30 @@
 using Godot;
 using System;
+using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 
 public partial class Room
 {
     Canvas thirdMasonry;
-    string thirdHall;
+    /// <param name="Open">The way out of the lake or the desert is free.</param>
+    readonly record struct Masonry(string Area,bool Open);
+    // The old hall stays on the screen while the next one is painted, so there are two.
+    Several<Masonry,Canvas> thirdBaked;
+    Several<Masonry,Canvas> ThirdBaked=>thirdBaked??=new(2,facts=>{
+        var (site,room)=Visit.Indoor(facts.Area);
+        return new ThirdHall(room,site.Door=="undertow",site.Door=="tomb",facts.Open).Paint(Visit.Country(facts.Area));
+    },old=>{if(old!=thirdMasonry)Canvas.Retire(old);});
+    Masonry MasonryNow(string area)=>new(area,Visit.Indoor(area).Site.Door switch{"undertow"=>false,"tomb"=>visit.DoorOpen,_=>visit.LakeClear});
+    partial void ThirdAhead(string area)
+    {
+        // The rooms of the three guardians have walls of their own.
+        var (site,room)=Visit.Indoor(area);
+        if(site.Door is "undertow" or "tomb" or "glacier" && room.Guardian=="")ThirdBaked.Promise(MasonryNow(area),art);
+    }
 
     void SanctuaryStone(bool sea,bool sand)
     {
-        var room=visit.Chamber;
-        bool open=sea?false:sand?visit.DoorOpen:visit.LakeClear;
-        string state=room.Name+open;
-        if(thirdHall!=state){
-            thirdHall=state;
-            thirdMasonry=new ThirdHall(room,sea,sand,open).Paint(visit.Current);
-        }
+        thirdMasonry=Veiled(ThirdBaked,MasonryNow(visit.Progress.Area),thirdMasonry??Night());
         // Door bars and locks are dynamic and already rendered by DrawHall.
         void Copy(int x,int y,int right,int bottom)=>frame.BlitRect(thirdMasonry,new(x,y,right-x,bottom-y),new(x,y));
         const int west=Arena.Left-40,east=Arena.Right+41,north=Arena.Top-52,south=Arena.Bottom+36;
@@ -57,7 +67,7 @@ internal sealed partial class ThirdHall:ThirdForm
     readonly string trim,glint,edge;
     const int Left=Arena.Left,Right=Arena.Right,Top=Arena.Top,Bottom=Arena.Bottom;
 
-    internal ThirdHall(Visit.Hall room,bool sea,bool sand,bool open):base(new Canvas())
+    internal ThirdHall(Visit.Hall room,bool sea,bool sand,bool open):base(Canvas.Raw())
     {
         this.room=room;this.sea=sea;this.sand=sand;this.open=open;
         random=new Random(73*room.X+311*room.Y);
@@ -68,10 +78,13 @@ internal sealed partial class ThirdHall:ThirdForm
         glint=sea?"73d6cc":sand?"ffce76":"b4e5ff";
         edge=stone[0];
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Dark(int x,int y,int w,int h,float amount)
     {
-        var night=Canvas.Ink("0b0d1f");
-        for(int j=0;j<h;j++)for(int i=0;i<w;i++)sheet.Tint(x+i,y+j,night,amount);
+        uint night=Canvas.Bits("0b0d1f");
+        int from=Math.Max(x,View.Left),to=Math.Min(x+w,View.Right),end=Math.Min(y+h,View.Bottom);
+        if(to<=from)return;
+        for(int b=Math.Max(y,View.Top);b<end;b++)Canvas.Mix(sheet.Pixels.AsSpan((b-View.Top)*View.Width+from-View.Left,to-from),night,Canvas.Weight(amount));
     }
     internal Canvas Paint(Visit.District doors)
     {
@@ -88,6 +101,7 @@ internal sealed partial class ThirdHall:ThirdForm
         Frames(doors);
         return sheet;
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Floor()
     {
         int row=sand?18:sea?13:15;
@@ -138,6 +152,7 @@ internal sealed partial class ThirdHall:ThirdForm
             }
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Bricks(int x,int y,int w,int h,int lift)
     {
         for(int b=0;b<h;b+=9)for(int a=-random.Next(12);a<w;){
@@ -150,6 +165,7 @@ internal sealed partial class ThirdHall:ThirdForm
             if(tall>5)Box(x+from+1,y+b+tall-2,to-from-1,1,wall[1]);
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void North()
     {
         Bricks(View.Left,View.Top,View.Width,Top-View.Top-6,0);
@@ -176,6 +192,7 @@ internal sealed partial class ThirdHall:ThirdForm
         Box(x-8,Top-9,17,9,wall[0]);Box(x-7,Top-8,15,6,wall[3]);Box(x-7,Top-8,15,1,wall[5]);
         Dark(x+7,-31,4,Top+20,.32f);
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Niche(int a)
     {
         // Each house keeps its own window: sea glass, a sun disc or arrow slits.
@@ -210,6 +227,7 @@ internal sealed partial class ThirdHall:ThirdForm
         Box(x-8,-17,17,3,edge);Box(x-7,-17,15,1,trim);
         Box(x-5,7,11,3,wall[0]);Box(x-4,7,9,1,trim);
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Side(bool west)
     {
         int x=west?View.Left:Right,w=west?Left-View.Left:View.Right-Right;
@@ -262,6 +280,7 @@ internal sealed partial class ThirdHall:ThirdForm
             for(int s=-1;s<=1;s+=2)for(int j=0;j<3;j++)Line(x,y+3-j*7,x+s*6,y-4-j*7,2,j==0?"f4fdff":trim);
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void South()
     {
         // The near wall is seen from behind, so only its worn top catches light.
@@ -280,16 +299,30 @@ internal sealed partial class ThirdHall:ThirdForm
             }else{Box(a-8,Bottom+13,17,20,wall[1]);Box(a-6,Bottom+15,13,16,wall[2]);Box(a-6,Bottom+15,13,1,trim);Oval(a,Bottom+23,4,5,wall[0]);Oval(a,Bottom+23,2,3,trim);}
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Edges()
     {
         // Silt and weed, blown sand or snow gather where nobody walks.
         string low=sea?"254b4b":sand?"8a5540":"7f9db5",high=sea?"3a6a5c":sand?"b57a4e":"c3dbe6";
-        for(int y=Top;y<Bottom;y++)for(int x=Left;x<Right;x++){
-            int d=Math.Min(Math.Min(x-Left,Right-1-x),Math.Min(y-Top,Bottom-1-y));
-            if(d>26)continue;
-            int corner=Math.Min(Math.Min(x-Left,Right-1-x)*2/3+Math.Min(y-Top,Bottom-1-y),99);
-            double reach=5+4*Math.Sin(x*.09+room.X)+4*Math.Sin(y*.11+x*.031)+2*Math.Sin(x*.31+y*.27)+Math.Max(0,20-corner*.5);
-            if(d<reach-3)Box(x,y,1,1,high);else if(d<reach)Box(x,y,1,1,low);
+        uint pale=Canvas.Bits(high),dull=Canvas.Bits(low);
+        var waves=new double[Right-Left];
+        for(int i=0;i<waves.Length;i++)waves[i]=4*Math.Sin((i+Left)*.09+room.X);
+        for(int y=Top;y<Bottom;y++){
+            int end=Math.Min(y-Top,Bottom-1-y);
+            var row=sheet.Pixels.AsSpan((y-View.Top)*View.Width+Left-View.Left,Right-Left);
+            for(int x=Left;x<Right;x++){
+                int side=Math.Min(x-Left,Right-1-x),d=Math.Min(side,end);
+                // Nothing reaches this far in, so the middle of a row is left out.
+                if(d>26){x=Right-28;continue;}
+                int corner=Math.Min(side*2/3+end,99);
+                double wave=waves[x-Left],more=Math.Max(0,20-corner*.5);
+                // The other two waves add 6 at most. Often it does not matter what they are.
+                if(d>5+wave+6.001+more)continue;
+                if(d>=5+wave-9.001+more){
+                    double reach=5+wave+4*Math.Sin(y*.11+x*.031)+2*Math.Sin(x*.31+y*.27)+more;
+                    if(d<reach-3)row[x-Left]=pale;else if(d<reach)row[x-Left]=dull;
+                }else row[x-Left]=pale;
+            }
         }
         for(int k=0;k<4;k++){
             int x=k%2==0?Left+20:Right-22,y=k<2?Top+24:Bottom-9;
@@ -331,6 +364,7 @@ internal sealed partial class ThirdHall:ThirdForm
             for(int i=-15;i<16;i+=3)Box(x+i,y-1-random.Next(2),4,3,"d5ecf3");
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Light()
     {
         // Every window lays a slanted, paned patch of light on the floor.

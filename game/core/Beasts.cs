@@ -57,28 +57,33 @@ public partial class Room
     {
         for(int i=0;i<nearer.Count;i++)nearer[i]();
         nearer.Clear();
+        ReadyAttribute.Begin();
     }
     // A beaten creature breaks into rising flecks where it last stood.
     record struct Stand(string Name,Pose Pose,int Side,V Feet,int Lift,string Place,float Seen,float Fell);
     readonly Dictionary<Foe,Stand> lastSeen=new();
     string Place=>visit.Map+visit.Progress.Area+(visit.Map==Visit.Place.Mill?visit.Mill.Room:"");
+    readonly List<KeyValuePair<Foe,Stand>> fallen=new();
     void DrawFallen()
     {
-        foreach(var (foe,last) in new List<KeyValuePair<Foe,Stand>>(lastSeen)){
-            if(last.Seen==clock)continue;
+        fallen.Clear();
+        foreach(var pair in lastSeen)if(pair.Value.Seen!=clock)fallen.Add(pair);
+        foreach(var (foe,last) in fallen){
             float fell=last.Fell<0?clock:last.Fell,age=(clock-fell)/.45f;
             if(foe.Life>0 || last.Place!=Place || age is <0 or >=1){lastSeen.Remove(foe);continue;}
             lastSeen[foe]=last with {Fell=fell};
             var kind=Bestiary.All[last.Name];
-            var body=new Canvas(Flash(Model(last.Name,last.Pose,last.Side).Body));
+            var body=Canvas.Read(Flash(Model(last.Name,last.Pose,last.Side).Body));
+            int weight=Canvas.Weight(1-age*.5f);
             int x=(int)last.Feet.X-cx,y=(int)last.Feet.Y-cy;
             for(int j=0;j<kind.Height;j++)for(int i=0;i<kind.Width;i++){
-                var ink=body.GetPixel(i,j);
+                uint ink=body.Pixels[j*body.Width+i];
+                if(ink>>24==0)continue;
                 uint grain=(uint)(i/2*73856093^j/2*19349663);
                 grain=(grain^grain>>13)*2654435761>>28;
-                if(ink.A==0 || grain<age*17)continue;
+                if(grain<age*17)continue;
                 int rise=(int)(age*age*(10+grain));
-                frame.Tint(x-kind.Width/2+i,y-kind.Foot-last.Lift+j-rise,ink,1-age*.5f);
+                frame.Tint(x-kind.Width/2+i,y-kind.Foot-last.Lift+j-rise,Canvas.Trip(ink),weight);
             }
             Dust(x,y,age,0);
         }
@@ -91,10 +96,35 @@ public partial class Room
     {
         if(beasts.TryGetValue((name,pose,side),out var frame))return frame;
         var kind=Bestiary.All[name];
-        var clay=new Clay(kind.Width,kind.Height,kind.Foot,side);
-        kind.Build(clay,pose);
-        return beasts[(name,pose,side)]=(clay.Bake(),kind.Crown>0?kind.Crown:clay.Crown);
+        if(pose.Frame>0)lively.Add(name);
+        if(lively.Contains(name)){
+            // An idle creature goes on to the next pose, or it raises its arm.
+            if(pose.Frame<8){Foresee(pose.Frame+1&7);Foresee(8);}
+            else if(pose.Frame<12)Foresee(pose.Frame+1);
+        }
+        if(!beastMolds.Take((name,pose,side),out frame)){
+            var clay=new Clay(kind.Width,kind.Height,kind.Foot,side);
+            kind.Build(clay,pose);
+            frame=(clay.Bake(),clay.Crown);
+        }
+        if(kind.Crown>0)frame.Crown=kind.Crown;
+        return beasts[(name,pose,side)]=frame;
+        // It can turn round at any time, so both sides wait.
+        void Foresee(int next)
+        {
+            for(int way=-1;way<=1;way+=2){
+                int side=way;var then=pose with{Frame=next};
+                if(!beasts.ContainsKey((name,then,side)))beastMolds.Soon((name,then,side),()=>{
+                    var clay=new Clay(kind.Width,kind.Height,kind.Foot,side);
+                    kind.Build(clay,then);
+                    return clay;
+                });
+            }
+        }
     }
+    readonly Molds<(string,Pose,int)> beastMolds=new();
+    // The names that move. Some bodies use the rank for a turn or a crack, and they never leave frame 0.
+    readonly HashSet<string> lively=new();
     Image Flash(Image body)=>hurts.TryGetValue(body,out var white)?white:hurts[body]=Struck(body);
     /// <summary>Stand a sculpted frame on the ground.</summary>
     /// <param name="lift">Height above the ground. The shadow stays below and shrinks.</param>
@@ -107,7 +137,7 @@ public partial class Room
         int girth=Math.Max(4,kind.Girth*(70-lift)/70);
         if(lift>0)frame.Contact(x+lift/5,y,girth,girth/3,.44f-lift*.004f);
         else{
-            frame.Cast(model.Body,cell,at,kind.Foot,.34f,.5f);
+            frame.Cast(Canvas.Read(model.Body),cell,at,kind.Foot,kind.Foot,.34f,.5f);
             frame.Contact(x,y,girth,Math.Max(3,girth/4),.5f);
         }
         frame.BlendRect(hurt?Flash(model.Body):model.Body,cell,at);
@@ -125,8 +155,9 @@ public partial class Room
         var feet=foe.Enemy-(foe.Flash>0?recoil*knock*knock:V.Zero);
         int x=(int)MathF.Round(feet.X)-cx,y=(int)MathF.Round(feet.Y)-cy;
         Pedestal(name,pose,side,x,y,lift,foe.Flash>.09f);
-        Rime(foe,Model(name,pose,side).Body,x-Bestiary.All[name].Width/2,y-Bestiary.All[name].Foot-lift);
-        int crown=Model(name,pose,side).Crown+lift;
+        var model=Model(name,pose,side);
+        Rime(foe,model.Body,x-Bestiary.All[name].Width/2,y-Bestiary.All[name].Foot-lift);
+        int crown=model.Crown+lift;
         if(pose.Hit>0 && lift==0)Dust(x-side*8,y,(clock*2.6f)%1,side);
         if(foe.Flash>0){
             if(lift==0)Dust(x,y,1-foe.Flash/.16f,0);
@@ -147,12 +178,14 @@ public partial class Room
     void Dust(int x,int y,float age,int side)
     {
         if(age is <0 or >=1)return;
+        uint light=Canvas.Bits("e2d5ba"),dark=Canvas.Bits("a9987f");
+        int weight=Canvas.Weight(.75f*(1-age*.6f));
         for(int i=0;i<(side==0?6:4);i++){
             int way=side==0?i%2*2-1:-side;
             int a=x+way*(int)(4+i*(side==0?1.6f:4)+i*i%3+(6+i*2)*age),b=y-(int)((3+i%3*3)*age)+i%3-1;
             int r=Math.Max(1,3-i/3-(int)(age*2.2f));
             for(int v=-r;v<=0;v++)for(int u=-r;u<=r;u++)
-                if(u*u+v*v<=r*r)frame.Tint(a+u,b+v,Canvas.Ink(v<=-r+1 && u<=0?"e2d5ba":"a9987f"),.75f*(1-age*.6f));
+                if(u*u+v*v<=r*r)frame.Tint(a+u,b+v,v<=-r+1 && u<=0?light:dark,weight);
         }
     }
     // A sharp star on contact, then sparks that fly out and thin.

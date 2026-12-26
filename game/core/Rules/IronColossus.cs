@@ -28,9 +28,10 @@ internal sealed class IronColossus(Visit visit):Bout(visit,"crucible")
     internal override float Shore=>82;
     internal override bool Open=>State is Do.Blink || Dizzy>0;
     bool Angry=>Me.Life<=FullLife/2;
+    internal bool Burns=>State==Do.Look || State==Do.Open && Part>.4f;
     /// <summary>The gaze itself is a threat too: whoever stays near it burns next.</summary>
     internal override bool Threat(Vector2 p,float margin=6)=>base.Threat(p,margin) ||
-        (State==Do.Look || State==Do.Open && Part>.4f) && Vector2.Distance(p,Eye)<BurnSize+26;
+        Burns && Vector2.Distance(p,Eye)<BurnSize+26;
     void Enter(Do state,float lasts){State=state;T=0;Lasts=lasts;}
     protected override void Arrive(){Me.Enemy=Front;left=1;Enter(Do.Wake,1.6f);}
     protected override void Wounded()

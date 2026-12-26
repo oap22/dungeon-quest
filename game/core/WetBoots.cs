@@ -85,14 +85,19 @@ sealed class WetBoots
         }
     }
 
+    static readonly uint cyan=Canvas.Bits(Colors.LightCyan);
+    static readonly Vector2[] ring=Ring();
+    static Vector2[] Ring()
+    {
+        var all=new Vector2[128];
+        for(int k=0;k<128;k++){float a=MathF.Tau*k/128;all[k]=new(MathF.Cos(a),MathF.Sin(a));}
+        return all;
+    }
     public void Draw(Canvas img, int tick, Vector2I camera,bool foreground)
     {
+        if(marks.Count==0)return;
         marks.RemoveAll(m=>tick-m.Tick>=m.Life);
-        void Tint(Vector2I p,Color color,float alpha)
-        {
-            p-=camera;
-            img.Tint(p.X,p.Y,color,alpha);
-        }
+        void Tint(Vector2I p,uint color,float alpha)=>img.Tint(p.X-camera.X,p.Y-camera.Y,color,Canvas.Weight(alpha));
         foreach (var m in marks)
         {
             int age=tick-m.Tick;
@@ -116,13 +121,13 @@ sealed class WetBoots
                         int grain=Math.Abs(x*17+y*11+m.Point.X)%7;
                         if (grain==0 || (!m.Damp && grain==3)) continue;
                         float dust=fade*(grain==1?.14f:.27f);
-                        Tint(p,new Color("e4d9c5"),dust);
+                        Tint(p,Canvas.Bits("e4d9c5"),dust);
                         if (grain==2 && across>1)
-                            Tint(p+Vector2I.Down,new Color("ede0ce"),dust*.32f);
+                            Tint(p+Vector2I.Down,Canvas.Bits("ede0ce"),dust*.32f);
                         continue;
                     }
                     bool shine=along>=1 && along<=3 && across>=1.3f && (y<0 || (y==0 && x<0));
-                    Tint(p,shine?new Color("99c4cd"):new Color("101626"),fade*(shine?.64f:.94f));
+                    Tint(p,shine?Canvas.Bits("99c4cd"):Canvas.Bits("101626"),fade*(shine?.64f:.94f));
                 }
                 continue;
             }
@@ -138,8 +143,8 @@ sealed class WetBoots
                     int x=(int)Math.Round(side*(2+t*(7+i%4*3))+m.Direction.X*t*5);
                     int y=(int)Math.Round(t*(i%3-1)*6-4*t*(1-t)*(5+i%4*2));
                     var p=m.Point+new Vector2I(x,y);
-                    Tint(p,Colors.LightCyan,1-t*.7f);
-                    if (i%3!=0) Tint(p+Vector2I.Down,new Color("83c0db"),.8f*(1-t));
+                    Tint(p,cyan,1-t*.7f);
+                    if (i%3!=0) Tint(p+Vector2I.Down,Canvas.Bits("83c0db"),.8f*(1-t));
                 }
                 continue;
             }
@@ -152,10 +157,9 @@ sealed class WetBoots
                 Vector2I last=new(-999,-999);
                 for(int k=0;k<128;k++)
                 {
-                    float a=MathF.Tau*k/128;
-                    var p=m.Point+new Vector2I(Mathf.RoundToInt(radius*MathF.Cos(a)),
-                        Mathf.RoundToInt(radius*.45f*MathF.Sin(a)));
-                    if (last!=p && wet(p.X,p.Y)) Tint(p,Colors.LightCyan,opacity);
+                    var p=m.Point+new Vector2I(Mathf.RoundToInt(radius*ring[k].X),
+                        Mathf.RoundToInt(radius*.45f*ring[k].Y));
+                    if (last!=p && wet(p.X,p.Y)) Tint(p,cyan,opacity);
                     last=p;
                 }
             }

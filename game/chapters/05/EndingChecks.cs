@@ -12,7 +12,7 @@ public partial class Room
         {
             visit=game;
             Render();
-            if(frame.SavePng(Path.Combine(directory,id+".png"))!=Error.Ok)throw new Exception(id);
+            frame.Keep(Path.Combine(directory,id+".png"));
         }
         if(artRoute)Visit.ArtViews(start,Capture);
         EndingProof proof=null;

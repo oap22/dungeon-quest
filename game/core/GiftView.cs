@@ -5,24 +5,27 @@ using System;
 public partial class Room
 {
     /// <summary>The traveller, changed by the blessing at work.</summary>
-    void Traveller(Image figure,int x,int y)
+    void Traveller(Outfit.Look figure,int x,int y)
     {
         var gifts=visit.Hero.Gifts;
         var fight=visit.Hero.Fight;
         bool braced=fight?.Impact>0 && fight.Blocked && gifts.Planted,grown=gifts.Grace>0;
         if(fight==null || gifts.Unseen<=0 && !gifts.Ice && !braced && !grown){
-            Figure(figure,new(0,0,Outfit.Width,Outfit.Height),x,y,foot:Outfit.Foot);
+            Figure(figure,x,y);
             return;
         }
-        var body=new Canvas(figure);
-        int left=x-Outfit.Width/2,top=y-Outfit.Foot;
-        bool Solid(int i,int j)=>i>=0 && j>=0 && i<Outfit.Width && j<Outfit.Height && body.GetPixel(i,j).A>.5f;
-        bool Edge(int i,int j)=>Solid(i,j) && (!Solid(i-1,j) || !Solid(i+1,j) || !Solid(i,j-1) || !Solid(i,j+1));
+        var body=figure.Sheet.Pixels;
+        int line=figure.Sheet.Width,start=figure.Crop.Position.Y*line+figure.Crop.Position.X,wide=figure.Crop.Size.X,high=figure.Crop.Size.Y;
+        int left=x-Outfit.Width/2+figure.At.X,top=y-Outfit.Foot+figure.At.Y;
+        // More than half solid.
+        bool Solid(int i,int j)=>i>=0 && j>=0 && i<wide && j<high && body[start+j*line+i]>=0x80000000;
+        bool Edge(int i,int j)=>!Solid(i-1,j) || !Solid(i+1,j) || !Solid(i,j-1) || !Solid(i,j+1);
         void Shape(int dx,int dy,string ink,float amount,bool rim=false)
         {
-            var color=Canvas.Ink(ink);
-            for(int j=0;j<Outfit.Height;j++)for(int i=0;i<Outfit.Width;i++)
-                if(rim?Edge(i,j):Solid(i,j))frame.Tint(left+i+dx,top+j+dy,color,amount);
+            uint color=Canvas.Bits(ink);
+            int weight=(int)(Math.Clamp(amount,0,1)*256);
+            for(int j=0;j<high;j++)for(int i=0;i<wide;i++)
+                if(body[start+j*line+i]>=0x80000000 && (!rim || Edge(i,j)))frame.Tint(left+i+dx,top+j+dy,color,weight);
         }
         if(gifts.Unseen>0){
             // Only the edge stays, and it comes back in the last second.
@@ -38,7 +41,7 @@ public partial class Room
             Shape(dx,dy,"d8e6c0",.5f*left1);
             Shape(dx,dy,"f6ffdf",.7f*left1,true);
         }
-        Figure(figure,new(0,0,Outfit.Width,Outfit.Height),x,y,foot:Outfit.Foot);
+        Figure(figure,x,y);
         if(grown){
             float amount=Math.Clamp(gifts.Grace/Gifts.GraceSeconds,0,1);
             Shape(0,0,"6b4a2a",.55f*amount);

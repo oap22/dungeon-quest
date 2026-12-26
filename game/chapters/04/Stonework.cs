@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Runtime.CompilerServices;
 
 // Flat pixel brushes for the baked castle. Light falls from the upper left.
 internal partial class Stonework
@@ -21,14 +22,21 @@ internal partial class Stonework
     // Lighter tones lean towards the sun and darker ones towards the night.
     static int Tone(int v,int d)
     {
-        int Up(int shift,double k)=>Math.Clamp((v>>shift&255)+(int)(d*k),0,255)<<shift;
-        if(d>0)return Up(16,1.05)|Up(8,.95)|Up(0,.8);
+        // Thousands of stones share a few steps, so each step is worked out once for every byte.
+        var step=d is >=-256 and <256?tones[d+256]??=Steps(d):Steps(d);
+        return step[v>>16&255]<<16|step[256+(v>>8&255)]<<8|step[512+(v&255)];
+    }
+    static readonly byte[][] tones=new byte[512][];
+    static byte[] Steps(int d)
+    {
+        var all=new byte[768];
         double keep=Math.Max(.08,1+d/112.0);
-        int Down(int shift,int night)=>(int)((v>>shift&255)*keep+night*(1-keep))<<shift;
-        return Down(16,0x12)|Down(8,0x12)|Down(0,0x24);
+        for(int k=0;k<3;k++)for(int i=0;i<256;i++)
+            all[k*256+i]=(byte)(d>0?Math.Clamp(i+(int)(d*(k==0?1.05:k==1?.95:.8)),0,255):(int)(i*keep+(k==2?0x24:0x12)*(1-keep)));
+        return all;
     }
     // Broad flat patches, from 0 to 1, for wear and damp.
-    static double Cloud(int x,int y,int size)
+    double Cloud(int x,int y,int size)
     {
         static double At(int a,int b)
         {
@@ -40,23 +48,26 @@ internal partial class Stonework
         int u=x/size,v=y/size;
         double s=x%size/(double)size,t=y%size/(double)size;
         s=s*s*(3-2*s);t=t*t*(3-2*t);
-        return (At(u,v)*(1-s)+At(u+1,v)*s)*(1-t)+(At(u,v+1)*(1-s)+At(u+1,v+1)*s)*t;
+        // Neighbours lie in the same patch. Two patches are kept, because some floors ask for two sizes in turn.
+        int k=size&1^size>>1&1;
+        ref var near=ref (k==0?ref even:ref odd);
+        if(near.U!=u || near.V!=v)near=(u,v,At(u,v),At(u+1,v),At(u,v+1),At(u+1,v+1));
+        return (near.A*(1-s)+near.B*s)*(1-t)+(near.C*(1-s)+near.D*s)*t;
     }
-    static int Patch(int x,int y,int size,int step)=>((int)(Cloud(x,y,size)*4.99)-2)*step;
+    (int U,int V,double A,double B,double C,double D) even=(-1,0,0,0,0,0),odd=(-1,0,0,0,0,0);
+    int Patch(int x,int y,int size,int step)=>((int)(Cloud(x,y,size)*4.99)-2)*step;
 
-    void Rect(int x,int y,int w,int h,int color)=>c.FillRect(new(x,y,w,h),Hue(color));
-    void Clear(int x,int y,int w,int h)=>c.FillRect(new(x,y,w,h),new Color(0,0,0,0));
-    void Tint(int x,int y,int w,int h,int color,double amount)
-    {
-        var hue=Hue(color);
-        for(int j=y;j<y+h;j++)for(int i=x;i<x+w;i++)c.Tint(i,j,hue,(float)amount);
-    }
+    void Rect(int x,int y,int w,int h,int color)=>c.FillRect(x,y,w,h,Canvas.Dye(color));
+    void Clear(int x,int y,int w,int h)=>c.FillRect(x,y,w,h,0);
+    void Tint(int x,int y,int w,int h,int color,double amount)=>c.Veil(x,y,w,h,Canvas.Dye(color),(int)(Math.Clamp((float)amount,0,1)*256));
     void Shade(int x,int y,int w,int h,double amount)=>Tint(x,y,w,h,0x12142b,amount);
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Line(int x,int y,int u,int v,int color,int w=1)
     {
         int n=Math.Max(1,Math.Max(Math.Abs(u-x),Math.Abs(v-y)));
         for(int i=0;i<=n;i++)Rect(x+(u-x)*i/n-w/2,y+(v-y)*i/n-w/2,w,w,color);
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Disc(int x,int y,int w,int h,int color)
     {
         for(int i=-h;i<=h;i++){
@@ -67,6 +78,7 @@ internal partial class Stonework
     void Glow(int x,int y,int rx,int ry,int color,double amount)=>c.Glow(x,y,rx,ry,Hue(color),(float)amount);
 
     /// <summary>Dressed stone with a lit top course and a dark foot.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Wall(int x,int y,int w,int h,int color,int course=9)
     {
         Rect(x,y,w,h,Tone(color,-34));
@@ -88,6 +100,7 @@ internal partial class Stonework
         }
     }
     /// <summary>Large paving stones, worn into broad lighter and darker patches.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Slabs(int x,int y,int w,int h,int color,int course,bool polished=false)
     {
         Rect(x,y,w,h,Tone(color,polished?-16:-24));
@@ -110,6 +123,7 @@ internal partial class Stonework
             i+=span;
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Cobbles(int x,int y,int w,int h,int color)
     {
         Rect(x,y,w,h,Tone(color,-20));
@@ -140,6 +154,7 @@ internal partial class Stonework
     {
         for(int i=x;i<x+w;i+=3+R(4))if(R(5)>0)Tuft(i,y+R(3)-1,tall);
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Pool(int x,int y,int w,int h,int color=0x24556a)
     {
         for(int j=y;j<y+h;j++){
@@ -159,6 +174,7 @@ internal partial class Stonework
     }
     /// <summary>A round column with its capital, base and shadow.</summary>
     /// <param name="foot">Row where the base meets the ground.</param>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Column(int x,int foot,int h,int r=10,int color=Stone,bool cast=true)
     {
         if(cast)c.CastBlock(x-r-1,foot,2*r+2,r,Math.Min(46,h/2+6),.3f);
@@ -175,6 +191,7 @@ internal partial class Stonework
         Ledge(x-r-3,foot-6,2*r+6,Tone(color,-4));
     }
     /// <summary>A pointed window set deep into the wall.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Lancet(int x,int bottom,int h,int r,int glass)
     {
         int Rise(int i,int k)=>h+k-(int)(1.35*(r+k)*Math.Pow(Math.Abs(i)/(double)(r+k),1.9));
@@ -214,6 +231,7 @@ internal partial class Stonework
     int Lamplight=>dark?0x3d4a63:0xe59f56;
     int Glass=>dawn?0xffcf7e:0x4a6d8c;
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Wheel(int x,int y,int r,int n,int color)
     {
         Disc(x+2,y+3,r+4,r+4,Tone(Stone,-66));
@@ -260,6 +278,7 @@ internal partial class Stonework
         for(int i=-s;i<=s;i++)Rect(x-s+Math.Abs(i),y+17+i,2*(s-Math.Abs(i))+1,1,i<0?Gold:Brass);
         Rect(x-1,y+15,3,5,hue);
     }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     void Roof(int x,int y,int w,int h,int inset,int tint)
     {
         for(int i=0;i<h;i+=7){

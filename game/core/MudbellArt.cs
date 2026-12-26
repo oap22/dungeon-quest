@@ -3,6 +3,7 @@ using System;
 using System.IO;
 using System.Linq;
 using V=System.Numerics.Vector2;
+using System.Runtime.CompilerServices;
 
 // Mudbell. It has sat in the mud below the mill for so long that the village set its clocks by it.
 static partial class Bestiary
@@ -112,6 +113,7 @@ public partial class Room
 {
     Canvas mudFloor;
     /// <summary>Wet mud over the old stone, with the marks of the last two hundred years.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     static void MudPool(Brush b)
     {
         string[] mud={"0e0c10","1a1618","2a2220","3e322a","564636","75624a"};
@@ -184,7 +186,7 @@ public partial class Room
                 if(lift>=399)return;
             }
             int squash=toad.State==BellToad.Do.Crouch?(int)(p*7):toad.State==BellToad.Do.Land && toad.T<.18f?6:0;
-            var model=Sculpt($"toad{full}{mouth}{eyes}{look}{beat}{leap}{stars}",210,150,120,1,c=>Bestiary.Toad(c,full,mouth,eyes,look,beat,leap,stars));
+            var model=Sculpt($"toad{full}{mouth}{eyes}{look}{leap}{stars}",beat,210,150,120,1,(c,k)=>Bestiary.Toad(c,full,mouth,eyes,look,k,leap,stars));
             bool hurt=foe.Flash>.09f && !over;
             var body=hurt?Flash(model.Body):model.Body;
             if(lift==0){frame.Contact(x,y-4,74,17,.6f);if(sink<60)Wallow(x,y,82-sink*.4f);}

@@ -1,20 +1,6 @@
 using Godot;
 using System;
 
-// Sky colour for a whole scene. Multiplying keeps the contrast that a flat wash removes.
-public sealed partial class Canvas
-{
-    public void Grade(float red,float green,float blue)
-    {
-        uint r=(uint)(red*256),g=(uint)(green*256),b=(uint)(blue*256);
-        for(int i=0;i<pixels.Length;i++){
-            uint p=pixels[i];
-            uint R=Math.Min(255,(p&255)*r>>8),G=Math.Min(255,(p>>8&255)*g>>8),B=Math.Min(255,(p>>16&255)*b>>8);
-            pixels[i]=R|G<<8|B<<16|p&0xff000000;
-        }
-    }
-}
-
 public partial class Room
 {
     internal static int Hash(int x,int y)
@@ -24,20 +10,54 @@ public partial class Room
         return (int)((h^h>>16)&0x7fffffff);
     }
     /// <summary>Slow patches from 0 to 1.</summary>
+    // The first pictures ask for it a million times before the runtime would tune it.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     internal static float Noise(int x,int y,int cell)
     {
         int a=(int)MathF.Floor(x/(float)cell),b=(int)MathF.Floor(y/(float)cell);
         float u=x/(float)cell-a,v=y/(float)cell-b;
         u=u*u*(3-2*u);v=v*v*(3-2*v);
-        float N(int i,int j)=>(Hash(a+i,b+j)&1023)/1023f;
-        return (N(0,0)*(1-u)+N(1,0)*u)*(1-v)+(N(0,1)*(1-u)+N(1,1)*u)*v;
+        // The four corners as Hash makes them.
+        uint k=(uint)(a*374761393+b*668265263);
+        float n00=Corner(k),n10=Corner(k+374761393),n01=Corner(k+668265263),n11=Corner(k+374761393+668265263);
+        return (n00*(1-u)+n10*u)*(1-v)+(n01*(1-u)+n11*u)*v;
     }
-    internal static void Dab(Canvas g,int x,int y,int w,int h,string hex)=>g.FillRect(new(x,y,w,h),Canvas.Ink(hex));
+    /// <summary>A row or a column of Noise: every point is some steps after the last one. The numbers are the same.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    static void NoiseLine(Span<float> to,int x,int y,int cell,int step,bool down)
+    {
+        const uint Right=374761393,Below=668265263;
+        int still=down?x:y,move=down?y:x;
+        int b=(int)MathF.Floor(still/(float)cell),last=int.MinValue;
+        float v=still/(float)cell-b,n00=0,n10=0,n01=0,n11=0;
+        v=v*v*(3-2*v);
+        for(int i=0;i<to.Length;i++,move+=step){
+            float part=move/(float)cell;
+            int a=(int)MathF.Floor(part);
+            float u=part-a;
+            u=u*u*(3-2*u);
+            if(a!=last){
+                last=a;
+                uint k=down?(uint)b*Right+(uint)a*Below:(uint)a*Right+(uint)b*Below;
+                n00=Corner(k);n10=Corner(k+Right);n01=Corner(k+Below);n11=Corner(k+Right+Below);
+            }
+            to[i]=down?(n00*(1-v)+n10*v)*(1-u)+(n01*(1-v)+n11*v)*u:(n00*(1-u)+n10*u)*(1-v)+(n01*(1-u)+n11*u)*v;
+        }
+    }
+    static float Corner(uint h)
+    {
+        h=(h^h>>13)*1274126177;
+        return (int)((h^h>>16)&1023)/1023f;
+    }
+    // Paint rows or columns that do not touch each other on every core.
+    static void Spread(int from,int to,Action<int> paint)=>System.Threading.Tasks.Parallel.For(from,to,paint);
+    internal static void Dab(Canvas g,int x,int y,int w,int h,string hex)=>g.FillRect(x,y,w,h,Canvas.Bits(hex));
     internal static void Disc(Canvas g,int x,int y,int rx,int ry,string hex)
     {
+        uint ink=Canvas.Bits(hex);
         for(int j=-ry;j<=ry;j++){
             int r=(int)(rx*MathF.Sqrt(1-j*j/(ry*ry+.7f)));
-            Dab(g,x-r,y+j,r*2+1,1,hex);
+            g.FillRect(x-r,y+j,r*2+1,1,ink);
         }
     }
     // A clump of grass in the same strokes as the painted meadow.
@@ -76,10 +96,10 @@ public partial class Room
         for(int j=-ry-2;j<=ry+2;j++)for(int i=-rx-4;i<=rx+4;i++){
             float d=MathF.Sqrt(i*i/(float)(rx*rx)+j*j/(float)(ry*ry))+(Noise(x+i,(y+j)*2,7)-.5f)*.34f;
             if(d>1.22f)continue;
-            if(d>1){g.Tint(x+i,y+j,Canvas.Ink("4c3a35"),.42f);continue;}
+            if(d>1){g.Tint(x+i,y+j,Canvas.Bits("4c3a35"),Canvas.Weight(.42f));continue;}
             bool rim=d>.84f;
             string ink=rim?j<0?"3a4a52":"8fa9a2":j<-ry/3?"4e6b75":(i-j*3+Hash(j,x)%5)/9%3==0?"a3c0be":"7298a0";
-            g.SetPixel(x+i,y+j,Canvas.Ink(ink));
+            g.FillRect(x+i,y+j,1,1,Canvas.Bits(ink));
         }
         Dab(g,x-rx/2,y-1,rx/2,1,"d3e3d2");
         Dab(g,x+rx/4,y+ry/2,rx/4,1,"b9d3cc");
@@ -92,26 +112,29 @@ public partial class Room
         g.Cast(shape.Image,new(0,0,200,height),new(x,y-height),height,amount);
     }
     static bool Watery(Color c)=>c.B>c.R+.1f;
+    // Most pixels have less blue than red, and that shows without the floats.
+    static bool Watery(uint p)=>(p>>16&255)>(p&255) && Watery(Canvas.Unpack(p));
 
-    Canvas village;
-    (bool Harvest,bool Lowered,bool Shut) villageState;
+    readonly record struct Town(bool Harvest,bool Lowered,bool Shut);
+    Town TownNow=>new(visit.AldrenFallen,visit.Progress.BridgeDown,visit.DoorsShut);
+    Early<Town,Canvas> village;
     Canvas Willowbrook()
     {
-        var state=(visit.AldrenFallen,visit.Progress.BridgeDown,visit.DoorsShut);
-        if(village!=null && villageState==(state.AldrenFallen,false,state.DoorsShut) && state.BridgeDown){
+        var state=TownNow;
+        village??=new(Village);
+        if(state.Lowered && village.Shows(state with {Lowered=false})){
             // Lay the leaf on the finished picture. A new picture would stall the landing.
-            villageState=state;
-            PaintLeaf(village,0,0,0);
+            PaintLeaf(village.For(state with {Lowered=false}),0,0,0);
+            village.Mend(state);
         }
-        if(village==null || villageState!=state){villageState=state;village=Village();}
-        return village;
+        return village.For(state);
     }
     // Depth, borders and planting for the painted town. Baked once over a copy of the plate.
-    Canvas Village()
+    Canvas Village(Town state)
     {
         var g=Meadow();
-        if(villageState.Harvest)Regrow(g);
-        Crossing(g,villageState.Lowered);
+        if(state.Harvest)Regrow(g);
+        Crossing(g,state.Lowered);
         Fields(g);
         // Eaves hang over the walls, so a house is no longer one flat rectangle.
         void House(int x,int top,int eave,int width,int foot,int reach,string sun="c08a72",string dim="94645c")
@@ -127,9 +150,9 @@ public partial class Room
                 Dab(g,i,top-2,1,1,"2a2438");
                 Dab(g,i,top-1,1,2,(i-x)%7==0?"4a3548":i<x+width*2/3?sun:dim);
                 if(i<x || i>=x+width)continue;
-                for(int j=0;j<5;j++)g.Tint(i,eave+j,Canvas.Ink("14152c"),.5f-j*.09f);
+                for(int j=0;j<5;j++)g.Tint(i,eave+j,Canvas.Bits("14152c"),Canvas.Weight(.5f-j*.09f));
             }
-            for(int j=eave;j<foot;j++)for(int i=0;i<4;i++)g.Tint(x+width-1-i,j,Canvas.Ink("14152c"),.3f-i*.06f);
+            for(int j=eave;j<foot;j++)for(int i=0;i<4;i++)g.Tint(x+width-1-i,j,Canvas.Bits("14152c"),Canvas.Weight(.3f-i*.06f));
         }
         House(110,109,184,160,271,40);
         House(494,111,177,126,267,36,"8fb0a4","5f8580");
@@ -140,7 +163,7 @@ public partial class Room
         // Bread stand, market stalls and handcart.
         Shadow(g,113,298,22,.4f,new Rect2I(0,2,47,20));
         g.Contact(136,299,25,2,.4f);
-        bool sold=villageState.Harvest;
+        bool sold=state.Harvest;
         // The bread stand always looks full. While the village starves, that bread is painted wood.
         g.BlitRect(art["meadow"],new(113,275,46,22),new(113,275));
         string[] empty={"","","",""};
@@ -171,11 +194,11 @@ public partial class Room
         }
         foreach(var tree in Visit.Trees)
             g.Cast(art[Kind(tree)],new(0,0,64,63),new((int)tree.X-32,(int)tree.Y-63),63,.4f,.5f);
-        if(villageState.Harvest){
+        if(state.Harvest){
             // Full heads on straight stalks.
             GreenWheat(-6,902,(x,y,s)=>Stalk(g,x,y+s%4,Math.Min(50+s%11,y+30),s%5-2,s));
             Harvest(g);
-            if(villageState.Shut)ShutShops(g);
+            if(state.Shut)ShutShops(g);
         }else HungryFields(g);
         return g;
     }
@@ -200,7 +223,7 @@ public partial class Room
             int a=x-half+1+i*7;
             Dab(g,a,y-15,i==11?5:6,14,i%3==0?"7a4c34":i%3==1?"84543a":"6f4430");Dab(g,a,y-15,1,14,"a8714a");
         }
-        for(int i=x-half+1;i<x+half-1;i++)for(int j=0;j<3;j++)g.Tint(i,y-13+j,Canvas.Ink("14102a"),.42f-j*.12f);
+        for(int i=x-half+1;i<x+half-1;i++)for(int j=0;j<3;j++)g.Tint(i,y-13+j,Canvas.Bits("14102a"),Canvas.Weight(.42f-j*.12f));
         Dab(g,x-half-2,y-18,half*2+4,5,"2b1b20");Dab(g,x-half-1,y-17,half*2+2,3,"b07a4a");Dab(g,x-half-1,y-17,half*2+2,1,"e8b87c");
         // Crates.
         for(int k=0;k<goods.Length;k++)Crate(g,x-half+3+k*20,y-17,goods[k],k+x);
@@ -220,7 +243,7 @@ public partial class Room
             }
         }
         Dab(g,x-half,y-78,half*2,3,"2b1b20");Dab(g,x-half+1,y-78,half*2-2,2,"b07a4a");Dab(g,x-half+1,y-78,half*2-2,1,"e8b87c");
-        for(int i=x-half+4;i<x+half-4;i++)for(int j=0;j<4;j++)g.Tint(i,y-54+j,Canvas.Ink("0e0b18"),.5f-j*.1f);
+        for(int i=x-half+4;i<x+half-4;i++)for(int j=0;j<4;j++)g.Tint(i,y-54+j,Canvas.Bits("0e0b18"),Canvas.Weight(.5f-j*.1f));
     }
     // An open crate 19 wide. The back is higher, so the goods face the street.
     static void Crate(Canvas g,int x,int y,string goods,int seed)
@@ -274,8 +297,8 @@ public partial class Room
                 int a=x+(dx==0?k*inward:0),b=y+(dy==0?k*inward:0);
                 if(!Watery(g.GetPixel(a,b)))continue;
                 string ink=k<grow-1?Hash(a,b/2)%3==0?"87a243":"5f8a3b":k==grow-1?"3d5f38":k==grow?"5c4636":"";
-                if(ink!="")g.SetPixel(a,b,Canvas.Ink(ink));
-                else if(inward>0)g.Tint(a,b,Canvas.Ink("18304a"),.45f);
+                if(ink!="")g.FillRect(a,b,1,1,Canvas.Bits(ink));
+                else if(inward>0)g.Tint(a,b,Canvas.Bits("18304a"),Canvas.Weight(.45f));
             }
         }
         for(int x=0;x<282;x++){Bank(x,62,1,0,1);if(x<264)Bank(x,79,1,0,-1);}
@@ -286,7 +309,7 @@ public partial class Room
             for(int x=from;x<to;x++)for(int j=0;j<3;j++)
                 if((x-from)%24<5 || j==0){
                     int a=x+4+j*2,b=161+j;
-                    if(Watery(g.GetPixel(a,b)))g.Tint(a,b,Canvas.Ink("18304a"),.5f);
+                    if(Watery(g.GetPixel(a,b)))g.Tint(a,b,Canvas.Bits("18304a"),Canvas.Weight(.5f));
                 }
         g.CastBlock(365,181,45,40,7,.34f);
         for(int i=0;i<64;i++){
@@ -305,7 +328,7 @@ public partial class Room
         var plate=art["meadow"];
         for(int y=0;y<140;y+=4){
             int s=Hash(y,9);
-            for(int k=0;k<6;k++)g.Tint(354+k+s%3,y+3,Canvas.Ink("1d3140"),.3f);
+            for(int k=0;k<6;k++)g.Tint(354+k+s%3,y+3,Canvas.Bits("1d3140"),Canvas.Weight(.3f));
             if(y<130){
                 g.BlendRect(plate,new(560+s%60,8+s%50,5+s%4,8),new(427+s%5,y-3));
                 Dab(g,428+s%5,y+5,6,1,"5b4030");
@@ -329,10 +352,10 @@ public partial class Room
             int deep=4+(int)(Noise(i,foot,11)*6);
             for(int j=0;j<deep;j++){
                 var c=g.GetPixel(i,foot+j);
-                if(c.G>c.R)g.Tint(i,foot+j,Canvas.Ink("6e5238"),j<deep-2?.62f:.34f);
+                if(c.G>c.R)g.Tint(i,foot+j,Canvas.Bits("6e5238"),Canvas.Weight(j<deep-2?.62f:.34f));
             }
-            g.Tint(i,foot,Canvas.Ink("14152c"),.5f);
-            g.Tint(i,foot+1,Canvas.Ink("14152c"),.28f);
+            g.Tint(i,foot,Canvas.Bits("14152c"),Canvas.Weight(.5f));
+            g.Tint(i,foot+1,Canvas.Bits("14152c"),Canvas.Weight(.28f));
         }
         for(int i=0;i<width/7;i++){
             int a=x+i*7+Hash(i,x)%5;
@@ -357,21 +380,21 @@ public partial class Room
             bool finger=x is >134 and <173 || x is >242 and <281;
             if(finger)continue;
             Dab(g,x,565,1,4,x%9==0?"3b2530":"5c3830");
-            for(int j=0;j<9;j++)g.Tint(x+3,569+j,Canvas.Ink("12142b"),.5f-j*.045f);
+            for(int j=0;j<9;j++)g.Tint(x+3,569+j,Canvas.Bits("12142b"),Canvas.Weight(.5f-j*.045f));
         }
         foreach(int x in new[]{135,243}){
             Dab(g,x,614,37,4,"5c3830");Dab(g,x,617,37,1,"32202c");
             for(int k=0;k<2;k++){Dab(g,x+2+k*29,617,4,7,"43292c");Dab(g,x+2+k*29,617,1,7,"85563a");}
             for(int j=0;j<40;j++)for(int i=0;i<9;i++)
-                if(g.GetPixel(x+37+i,582+j).B>.3f || j<8)g.Tint(x+37+i,582+j,Canvas.Ink("12142b"),.42f-i*.03f);
-            for(int i=0;i<40;i++)for(int j=0;j<7;j++)g.Tint(x+4+i,618+j,Canvas.Ink("12142b"),.42f-j*.04f);
+                if(g.GetPixel(x+37+i,582+j).B>.3f || j<8)g.Tint(x+37+i,582+j,Canvas.Bits("12142b"),Canvas.Weight(.42f-i*.03f));
+            for(int i=0;i<40;i++)for(int j=0;j<7;j++)g.Tint(x+4+i,618+j,Canvas.Bits("12142b"),Canvas.Weight(.42f-j*.04f));
         }
         // The bank drops to a pale waterline with stones, reeds and lilies.
         for(int x=0;x<800;x++)for(int y=530;y<638;y++){
-            if(!Watery(g.GetPixel(x,y)) || Watery(g.GetPixel(x,y-1)))continue;
+            if(!Watery(g.Pixels[y*g.Width+x]) || Watery(g.Pixels[(y-1)*g.Width+x]))continue;
             if(x is >116 and <300 && y<575)break;
-            for(int j=0;j<6;j++)g.Tint(x,y+j,Canvas.Ink("16283f"),.5f-j*.07f);
-            if((x/5+Hash(x/5,1))%3!=0)g.Tint(x,y+7+Hash(x/6,2)%3,Canvas.Ink("a8cfc8"),.55f);
+            for(int j=0;j<6;j++)g.Tint(x,y+j,Canvas.Bits("16283f"),Canvas.Weight(.5f-j*.07f));
+            if((x/5+Hash(x/5,1))%3!=0)g.Tint(x,y+7+Hash(x/6,2)%3,Canvas.Bits("a8cfc8"),Canvas.Weight(.55f));
             int s=Hash(x,8);
             if(x%13==0 && x is <120 or >300){
                 if(s%3==0)Rock(g,x,y+1,4+s%3,3);
@@ -394,6 +417,7 @@ public partial class Room
         if(dusk==0)return;
         float breath=1+.05f*MathF.Sin(clock*5)+.03f*MathF.Sin(clock*13);
         Color warm=new("ffb45a");
+        uint streak=Canvas.Bits(warm);
         void Pool(int x,int y,int rx,int ry,float amount)
         {
             x-=cx;y-=cy;
@@ -401,9 +425,9 @@ public partial class Room
             frame.Glow(x,y,rx,ry,warm,amount*dusk*breath);
             // Broken streaks on the wet ground below the light.
             for(int j=0;j<4;j++){
-                int w=rx/3-j*2;
+                int w=rx/3-j*2,sway=(int)(MathF.Sin(clock*2+j)*1.5f),part=Canvas.Weight(.2f*amount*dusk);
                 if(w>1)for(int i=-w;i<w;i++)
-                    if((i+j*3+100)%7<5)frame.Tint(x+i+(int)(MathF.Sin(clock*2+j)*1.5f),y+ry/3+j*3,warm,.2f*amount*dusk);
+                    if((i+j*3+100)%7<5)frame.Tint(x+i+sway,y+ry/3+j*3,streak,part);
             }
         }
         if(visit.Starving){
@@ -431,16 +455,21 @@ public partial class Room
     }
     /// <summary>The lantern on the leaning post at the mill road.</summary>
     static readonly Vector2I Lamp=new((int)Visit.Post.X+22,(int)Visit.Post.Y-36);
+    static Canvas shaft;
     void Well(int x,int y)
     {
         if(x<View.Left-30 || x>View.Right+30 || y<View.Top-10 || y>View.Bottom+60)return;
         // Round shaft: lit left stones, dark right side, thick rim around the water.
-        for(int j=0;j<13;j++)for(int i=-20;i<=20;i++){
-            int b=y-10+j+(int)(6*MathF.Sqrt(1-i*i/441f));
-            int block=(i+40+(j/4%2)*5)/10;
-            bool joint=j%4==3 || (i+40+(j/4%2)*5)%10==0;
-            Box(x+i,b,1,1,joint?"3d3a44":i<-9?block%2==0?"a39a8a":"958c80":i<8?block%2==0?"857d78":"79726f":"585460");
+        if(shaft==null){
+            shaft=new Canvas(41,24,20,10);
+            for(int j=0;j<13;j++)for(int i=-20;i<=20;i++){
+                int b=-10+j+(int)(6*MathF.Sqrt(1-i*i/441f));
+                int block=(i+40+(j/4%2)*5)/10;
+                bool joint=j%4==3 || (i+40+(j/4%2)*5)%10==0;
+                Dab(shaft,i,b,1,1,joint?"3d3a44":i<-9?block%2==0?"a39a8a":"958c80":i<8?block%2==0?"857d78":"79726f":"585460");
+            }
         }
+        frame.BlendRect(shaft,new(-20,-10,41,24),new(x-20,y-10));
         Oval(x,y-11,21,9,"4a4650");Oval(x,y-12,21,9,"8f887f");Oval(x-1,y-13,19,7,"b9ae98");
         Oval(x,y-12,15,6,"241f33");
         Oval(x,y-11,13,4,visit.AldrenFallen?"2f8c94":"262237");
@@ -474,7 +503,7 @@ public partial class Room
         for(int i=0;i<11;i++){
             float t=(clock*.7f+i*.091f)%1;
             int x=u+(int)((i-5)*5*(1+t*.6f));
-            for(int k=-4;k<=4;k++)frame.Tint(x+k,v+40+(int)(t*9)-Math.Abs(k)/3,Canvas.Ink("d8f2ea"),.75f*(1-t));
+            for(int k=-4;k<=4;k++)frame.Tint(x+k,v+40+(int)(t*9)-Math.Abs(k)/3,Canvas.Bits("d8f2ea"),Canvas.Weight(.75f*(1-t)));
         }
         for(int i=-5;i<=5;i++){
             int x=u+i*7,y=v+24+i*i/3,r=6+Hash(i,9)%3;
@@ -483,6 +512,7 @@ public partial class Room
             if(i%2!=0){Oval(x+1,y-3,3,1,"6f8f45");Box(x-1,y-4,3,1,"a9b957");}
         }
     }
+    [Ready,System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     void Smoke(int x,int y)
     {
         for(int i=0;i<7;i++){
@@ -491,8 +521,9 @@ public partial class Room
             // Smoke from every chimney on the green finds the mill road.
             float drift=visit.Map==Visit.Place.Green && !visit.Progress.Blessed?Math.Clamp((387-x)*.32f,-60,60):26;
             int a=x-cx+(int)(t*drift+MathF.Sin(clock*.8f+i*2)*3*t),b=y-cy-(int)(t*44);
+            uint lit=Canvas.Bits("b6b3bd"),dull=Canvas.Bits("77748a");int part=Canvas.Weight(.34f*(1-t));
             for(int j=-r;j<=r;j++)for(int k=-r;k<=r;k++)
-                if(k*k+j*j*2<=r*r)frame.Tint(a+k,b+j,Canvas.Ink(j<0 && k<1?"b6b3bd":"77748a"),.34f*(1-t));
+                if(k*k+j*j*2<=r*r)frame.Tint(a+k,b+j,j<0 && k<1?lit:dull,part);
         }
     }
 
@@ -520,7 +551,7 @@ public partial class Room
             if(phase>.55f)continue;
             int x=20+Hash(i,31)%760+(int)(MathF.Sin(clock*.7f+i)*6)-cx;
             int y=180+Hash(i,32)%350+(int)(MathF.Sin(clock*1.1f+i*2)*5)-cy;
-            frame.Tint(x-1,y,Canvas.Ink("f5d985"),.35f);frame.Tint(x+1,y,Canvas.Ink("f5d985"),.35f);
+            frame.Tint(x-1,y,Canvas.Bits("f5d985"),Canvas.Weight(.35f));frame.Tint(x+1,y,Canvas.Bits("f5d985"),Canvas.Weight(.35f));
             Box(x,y,1,1,phase<.32f?"fff0a8":"bb9f59");
         }
     }

@@ -49,6 +49,7 @@ public partial class Room
         }
         if(folk.Joined)Hands(folk);
     }
+    void Mark(V p,uint ink,float strength)=>frame.Tint((int)MathF.Round(p.X)-cx,(int)MathF.Round(p.Y)-cy,ink,Canvas.Weight(strength));
     void Mark(V p,Color ink,float strength)=>frame.Tint((int)MathF.Round(p.X)-cx,(int)MathF.Round(p.Y)-cy,ink,strength);
 
     // Wheat stands up in the ground that the scythe will cross. The gap at the feet stays clear.
@@ -109,7 +110,7 @@ public partial class Room
             var p=from+(hand-from)*t+side*(3*MathF.Sin(t*6));
             int thick=t>.88f?5:4;
             for(int k=-thick;k<=thick;k++)
-                Mark(p+side*k,Canvas.Ink(Math.Abs(k)==thick?"2a1a24":(int)i%28<3?"947c78":k<-1?"ead9c0":k<2?"c9b3a0":"947c78"),1);
+                Mark(p+side*k,Canvas.Bits(Math.Abs(k)==thick?"2a1a24":(int)i%28<3?"947c78":k<-1?"ead9c0":k<2?"c9b3a0":"947c78"),1);
         }
         if(back<1)return;
         for(int f=-2;f<=2;f++)for(float i=0;i<13-Math.Abs(f)*2;i+=.5f){
