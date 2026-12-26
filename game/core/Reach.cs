@@ -13,8 +13,8 @@ using System.Text;
 /// </remarks>
 sealed class Reach
 {
-    // Three calls deep finds nearly everything that a step or a picture needs. Each further call costs more and finds less.
-    const int Deep=3;
+    // Two calls deep finds most of what a step or a picture needs. Each further call costs more time and memory and finds less.
+    const int Deep=2;
     const BindingFlags members=BindingFlags.Instance|BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly;
     static readonly Assembly engine=typeof(Godot.Node).Assembly;
     readonly Dictionary<short,OpCode> codes=typeof(OpCodes).GetFields(BindingFlags.Public|BindingFlags.Static).Select(field=>(OpCode)field.GetValue(null)).ToDictionary(code=>code.Value);
