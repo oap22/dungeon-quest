@@ -88,12 +88,13 @@ static class Warmth
         var types=typeof(Room).Assembly.GetTypes().Where(type=>!type.ContainsGenericParameters && !type.IsSubclassOf(typeof(Delegate))).OrderBy(Turn)
             // The first sound of a place comes in the middle of the game.
             .Concat([typeof(AudioStream),typeof(AudioStreamWav),typeof(AudioStream.MethodName),typeof(AudioStreamWav.MethodName),typeof(AudioStreamPlayer),typeof(AudioStreamPlayer.MethodName)]).ToArray();
+        var methods=types.SelectMany(type=>type.GetMethods(all).Concat<MethodBase>(type.GetConstructors(all))).Where(Whole).ToArray();
         // Code that is tuned from the start comes out better after its class is ready, so it goes last.
-        foreach(bool tuned in new[]{false,true})foreach(var type in types)
-            foreach(var method in type.GetMethods(all).Concat<MethodBase>(type.GetConstructors(all)).Where(method=>Whole(method) && Tuned(method)==tuned)){
-                if(closed())return;
-                RuntimeHelpers.PrepareMethod(method.MethodHandle);
-            }
+        foreach(var method in methods.OrderBy(Tuned)){
+            if(closed())return;
+            RuntimeHelpers.PrepareMethod(method.MethodHandle);
+        }
+        Reach.Compile(methods,closed);
     }
     const BindingFlags all=BindingFlags.Instance|BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly;
     static bool Whole(MethodBase method)=>!method.IsAbstract && !method.ContainsGenericParameters;
