@@ -186,11 +186,11 @@ internal static class HeroSight
     }
     internal static void Maps(Visit v,List<HeroMark> marks,Vector2 feet,Span<float> to)
     {
-        var blow=to[..Cells];var wall=to.Slice(Cells,Cells);
-        HeroGround.Walls(v,feet,wall);
-        if(marks.Count==0)return;
-        HeroGround.Blows(CollectionsMarshal.AsSpan(marks),feet,blow);
-        for(int i=0;i<Cells;i++)if(wall[i]!=0)blow[i]=0;
+        var blow=to[..Cells];
+        if(marks.Count>0)HeroGround.Blows(CollectionsMarshal.AsSpan(marks),feet,blow);
+        Span<uint> shut=stackalloc uint[Side];
+        HeroGround.Walls(v,feet,shut);
+        HeroGround.Fill(shut,to.Slice(Cells,Cells),blow);
     }
 }
 

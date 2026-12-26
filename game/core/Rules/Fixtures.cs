@@ -114,6 +114,8 @@ public sealed partial class Visit
         return solids;
     }
     readonly List<Solid> standingNow=new();
+    /// <summary>The same as Solids, in a list that is used again.</summary>
+    internal List<Solid> Standing{get{Stand();return standingNow;}}
     // The hall and the state of its things that the list was made for.
     Hall standingIn;
     int standingAs;
