@@ -78,6 +78,20 @@ internal static class HeartRing
     public static bool Takes(int side,Vector2 p)=>On(Taken(side),p);
     /// <summary>True where his body lies while this side is shut that far.</summary>
     public static bool Holds(int side,float shut,Vector2 p)=>shut>0 && On(Held(side,(int)MathF.Round(Math.Clamp(shut,0,1)*Levels)),p);
+    /// <summary>The same for many places: a bit in each row for each column where his body lies.</summary>
+    internal static void Holds(int side,float shut,ReadOnlySpan<float> xs,ReadOnlySpan<float> ys,Span<uint> rows)
+    {
+        rows.Clear();
+        if(!(shut>0))return;
+        var grid=Held(side,(int)MathF.Round(Math.Clamp(shut,0,1)*Levels));
+        Span<int> columns=stackalloc int[xs.Length];
+        for(int c=0;c<xs.Length;c++)columns[c]=(int)MathF.Round((xs[c]-Arena.Left)/Cell);
+        for(int r=0;r<ys.Length;r++){
+            int b=(int)MathF.Round((ys[r]-Arena.Top)/Cell);
+            if(b<0 || b>=High)continue;
+            for(int c=0;c<xs.Length;c++){int a=columns[c];if(a>=0 && a<Wide && grid[b*Wide+a])rows[r]|=1u<<c;}
+        }
+    }
 
     const float NotchWide=88,NotchDeep=88;
     /// <summary>True over the bay that has fallen out of the floor below the heart. Nobody can stand there.</summary>

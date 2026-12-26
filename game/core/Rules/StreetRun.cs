@@ -527,7 +527,8 @@ public sealed partial class StreetRun
         var delta = headingWay * pace * dt;
         var old = Feet;
         var x = Feet + new Vector2(delta.X, 0);
-        bool Clear(Vector2 p) => CanStand(p) &&
+        // Straight along one axis the other one does not change, and then nothing has to be asked.
+        bool Clear(Vector2 p) => Same(p, Feet) || CanStand(p) &&
             (Fight == null || Fight.Clear(p, Feet));
         if (Clear(x)) Feet = x;
         var y = Feet + new Vector2(0, delta.Y);

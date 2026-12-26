@@ -121,7 +121,8 @@ internal static class HeroSight
         v.Map==Visit.Place.Mill && v.Toad is {Open:true} or {Full:true}?v.Toad.Near(v.Hero.Feet):v.Deep is {} deep?deep.Shape>=0 && deep.ShapeUp>=1 && deep.ShapeFall<=0?deep.ShapeAt:deep.YouStands && !deep.Kneeling?deep.You.Enemy:null:null;
 
     static readonly Vector2[] eight=Array.ConvertAll(Enumerable.Range(0,8).ToArray(),i=>{float a=i*MathF.PI/4;return new Vector2(MathF.Cos(a),MathF.Sin(a));});
-    internal static void See(HeroFight fight,Span<float> to)
+    /// <returns>True if the use button does something now.</returns>
+    internal static bool See(HeroFight fight,Span<float> to)
     {
         var v=fight.Game;var hero=v.Hero;var battle=hero.Fight;var feet=hero.Feet;
         to.Clear();
@@ -149,9 +150,9 @@ internal static class HeroSight
         Put(to,hero.Guarding(v.Gear)?1:0);Put(to,v.Gear.Item(Inventory.ShieldSlot)!=""?1:0);Put(to,profile.Hands-1);
         Put(to,hero.Falter);Put(to,hero.Tangled?1:0);Put(to,hero.Shaken/StreetRun.ShakeSeconds);
         Put(to,battle?.PushTime>0?1:0);Put(to,battle?.HitStop>0?1:0);Put(to,hero.Radiance/3f);Put(to,profile.Range/100);Put(to,profile.Damage/2);
-        int part=fight.Part;
+        int part=fight.Part;bool prompt=fight.Prompt;
         Put(to,part==1?1:0);Put(to,part==2?1:0);Put(to,part==3?1:0);Put(to,fight.Left);
-        Put(to,fight.Prompt?1:0);Put(to,still?1:0);
+        Put(to,prompt?1:0);Put(to,still?1:0);
         Put(to,soonest<float.MaxValue?1:0);Put(to,soonest<float.MaxValue?Soon(soonest):0);Put(to,shield?1:0);
         Point(to,Target(v));Point(to,Thing(v));
         if(battle?.Shot is {} shot){
@@ -183,6 +184,7 @@ internal static class HeroSight
         }
         at+=Foes*PerFoe;
         Maps(v,marks,feet,to[at..]);
+        return prompt;
     }
     internal static void Maps(Visit v,List<HeroMark> marks,Vector2 feet,Span<float> to)
     {
@@ -277,7 +279,8 @@ internal sealed class HeroFight
             _=>true};
     }
     /// <summary>1 for each deed that does something now.</summary>
-    internal void Allowed(Span<byte> deeds)
+    /// <param name="prompt">What Prompt says now.</param>
+    internal void Allowed(Span<byte> deeds,bool prompt)
     {
         var hero=Game.Hero;
         string weapon=Game.Gear.Item(Inventory.WeaponSlot);
@@ -289,7 +292,7 @@ internal sealed class HeroFight
         deeds[(int)HeroPad.Deed.Guard]=One(Allows(HeroPad.Deed.Guard));
         deeds[(int)HeroPad.Deed.Special]=One(hero.SpecialCharging || free && hero.SpecialCooldown<=0 && WeaponCombat.For(weapon).SpecialSeconds>0);
         deeds[(int)HeroPad.Deed.Heal]=One(Allows(HeroPad.Deed.Heal));
-        deeds[(int)HeroPad.Deed.Use]=One(Prompt);
+        deeds[(int)HeroPad.Deed.Use]=One(prompt);
     }
     /// <summary>One decision. A press counts once, on the first frame. Guard and special stay down for all of them.</summary>
     /// <returns>How the fight ended, if it did.</returns>
@@ -438,10 +441,10 @@ public sealed class HeroBatch
     Span<float> Row(float[] from,int i)=>from.AsSpan(i*HeroSight.Size,HeroSight.Size);
     void Show(int i)
     {
-        HeroSight.See(fights[i],Row(seen,i));
+        bool prompt=HeroSight.See(fights[i],Row(seen,i));
         var row=allowed.AsSpan(i*(HeroPad.Moves+HeroPad.Deeds),HeroPad.Moves+HeroPad.Deeds);
         row.Fill(1);
-        fights[i].Allowed(row[HeroPad.Moves..]);
+        fights[i].Allowed(row[HeroPad.Moves..],prompt);
     }
     /// <summary>One decision in every fight. A fight that ends starts again at once: "seen" shows the new one and "last" the end of the old one.
     /// "frames" and "progress" are those of the fight that the action went to.</summary>

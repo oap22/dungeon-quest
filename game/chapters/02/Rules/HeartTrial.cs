@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.Intrinsics;
 
 /// <summary>Varkun, the star swallower. Nine stars that he drank still shine in him, and each one that is struck goes back to the sky.
 /// Part 1: a gap in the stars dives through the room. Part 2: he lies around the heart and pulls tight. Part 3: he breathes in, and then out.</summary>
@@ -195,11 +196,19 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
 
     // ---- The floor
     static readonly Vector2 AnvilSize=new(21,15);
+    // The middle of the foot of each anvil.
+    static readonly Vector128<float> feetX=Vector128.Create(Array.ConvertAll(HeartRing.Anvils,a=>a.X)),feetY=Vector128.Create(Array.ConvertAll(HeartRing.Anvils,a=>a.Y+2));
+    /// <summary>False if this place is surely away from every anvil. All four are looked at in one go, because most places are free.</summary>
+    static bool Touches(Vector2 p)
+    {
+        Vector128<float> x=(Vector128.Create(p.X)-feetX)*(1/AnvilSize.X),y=(Vector128.Create(p.Y)-feetY)*(1/AnvilSize.Y);
+        return Vector128.LessThanAny(x*x+y*y,Vector128.Create(1.01f));
+    }
     /// <summary>Nobody walks into the sky below the heart, or through an anvil.</summary>
     internal static Vector2 Floor(Vector2 p)
     {
         p=Visit.FloorPoint(p);
-        foreach(var anvil in HeartRing.Anvils){
+        if(Touches(p))foreach(var anvil in HeartRing.Anvils){
             var size=AnvilSize;
             var d=(p-anvil-new Vector2(0,2))/size;
             if(d.LengthSquared()>=1)continue;
@@ -216,15 +225,16 @@ internal sealed class HeartTrial(Visit visit):Trial(visit),IBossFight
     }
     /// <summary>A side comes in and pushes.</summary>
     internal bool Closing=>Part==2 && Shut>0;
+    /// <summary>Where the end of his body lies in a dive, counted from its start like Head.</summary>
+    internal float Tail=>Head-Length+80;
     /// <summary>He lies on a part of the floor.</summary>
     internal bool Lying=>Closing || Now==Turn.Dive && Time<=0 && Head>0;
-    /// <summary>True if he lies on this place of the floor.</summary>
+    /// <summary>True if he lies on this place of the floor while he dives.</summary>
     internal bool Lies(Vector2 p)
     {
-        if(Closing)return HeartRing.Holds(Side,Shut,p);
         var way=Vector2.Normalize(To-From);
         float along=Vector2.Dot(p-From,way);
-        return !(along>Head || along<Head-Length+80) && !(MathF.Abs(Vector2.Dot(p-From,new(-way.Y,way.X)))>=HeartRing.Body);
+        return !(along>Head || along<Tail) && !(MathF.Abs(Vector2.Dot(p-From,new(-way.Y,way.X)))>=HeartRing.Body);
     }
     /// <summary>The floor while he lies on a part of it.</summary>
     Vector2 Free(Vector2 p)

@@ -256,6 +256,17 @@ internal ref struct Sheet
         this.feet=feet;this.xs=xs;this.cells=cells;
         for(int c=0;c<Long;c++)xs[c]=feet.X+(c-Half)*HeroSight.Cell;
     }
+    /// <summary>A bit in each row for each cell that the shape may cover.</summary>
+    internal static void Near<T>(in T shape,ReadOnlySpan<float> xs,ReadOnlySpan<float> ys,Span<uint> rows) where T:struct,IShape
+    {
+        Span<float> wide=stackalloc float[Long],off=stackalloc float[Long];
+        wide.Fill(float.NaN);xs.CopyTo(wide);
+        for(int r=0;r<ys.Length;r++){
+            var y=new Vector<float>(ys[r]);
+            for(int c=0;c<Long;c+=Wide)shape.Off(new Vector<float>(wide[c..]),y).CopyTo(off[c..]);
+            for(int c=0;c<xs.Length;c++)if(off[c]<Rim)rows[r]|=1u<<c;
+        }
+    }
     /// <summary>Raises each cell that the shape covers. A cell closer to the rim than this many pixels asks the rule itself.</summary>
     const float Rim=.02f;
     /// <param name="whole">False if the shape is only larger than the mark. Then every cell in it asks.</param>
@@ -346,11 +357,12 @@ internal static class HeroGround
                 if(add)rows[r]|=cells;else rows[r]&=~cells;
             }
         }
-        internal void Box(Vector2 low,Vector2 high,bool add=true)
+        internal void Box(Vector2 low,Vector2 high)=>Box(feet,low,high,ask);
+        internal static void Box(Vector2 feet,Vector2 low,Vector2 high,Span<uint> rows)
         {
             var (top,bottom)=Between(feet.Y,low.Y,high.Y);
             uint cells=Bits(Between(feet.X,low.X,high.X));
-            for(int r=top;r<=bottom;r++)if(add)ask[r]|=cells;else ask[r]&=~cells;
+            for(int r=top;r<=bottom;r++)rows[r]|=cells;
         }
     }
 
@@ -367,25 +379,38 @@ internal static class HeroGround
         // The floor, and the box that nobody is ever pushed out of.
         Vector2 low=new(Arena.Left,Arena.Top),high=new(Arena.Right,Arena.Bottom),least=low,most=high;
         bool known=true;
-        HeartTrial lies=null;
+        // Where a long body lies, and whether it pushes everybody off that place for sure.
+        Span<uint> body=stackalloc uint[Side];
+        body.Clear();
+        bool lies=false,pushes=false;
         // Cells deep in here are shut for sure.
         Span<uint> deep=stackalloc uint[Side];
         deep.Clear();
-        if(v.Boss is Sanctuary){
+        if(v.Boss is Sanctuary room){
             low=Encounter.Inside(new(-999));high=Encounter.Inside(new(999));
             // His coat is close to the wall, and it may push past the edge.
             least=low-new Vector2(9);most=high+new Vector2(9);
             foreach(var pillar in Sanctuary.Pillars)solids.Near(pillar,new(16));
             Vector2 west=Sanctuary.Flank(new(-999)),east=Sanctuary.Flank(new(999));
             solids.Box(west-new Vector2(6),east+new Vector2(6));
-        }else if(battle.Boundary==null){low=Encounter.Inside(new(-999));high=Encounter.Inside(new(999));}
-        else if(v.Deep is {Now:not Below.Part.Walk}){
+            // Whoever stands closer to him than this is pushed for more than half a pixel, unless he is gone.
+            const float push=4.2f;
+            if(room.Phase is not (Sanctuary.Move.Release or Sanctuary.Move.Quiet)){
+                float north=Math.Max(low.Y,west.Y),south=Math.Min(high.Y,east.Y);
+                Solids.Box(feet,new(west.X-push,north),new(east.X+push,south),deep);
+                Solids.Box(feet,new(west.X,Math.Max(low.Y,west.Y-push)),new(east.X,Math.Min(high.Y,east.Y+push)),deep);
+                foreach(var pillar in Sanctuary.Pillars)solids.Oval(pillar,new(18),deep,false);
+            }
+        }else if(v.Deep is {Now:Below.Part.Walk}){low=least=new(60,60);high=most=new(420,820);}
+        else if(battle.Boundary==null){low=Encounter.Inside(new(-999));high=Encounter.Inside(new(999));}
+        else if(v.Deep!=null){
             // One round floor. Only its edge asks.
             var half=new Vector2(Below.FloorX,Below.FloorY);
             shut.Fill(Whole);
-            solids.Oval(Below.Middle,half*1.01f,shut,false);
-            solids.Oval(Below.Middle,half*1.01f,ask,true);
-            solids.Oval(Below.Middle,half*.99f,ask,false);
+            // Even where the oval is narrowest, half a pixel is less than this much of it.
+            solids.Oval(Below.Middle,half*1.006f,shut,false);
+            solids.Oval(Below.Middle,half*1.006f,ask,true);
+            solids.Oval(Below.Middle,half*.998f,ask,false);
             for(int r=0;r<Side;r++)for(uint left=ask[r];left!=0;left&=left-1){
                 int c=BitOperations.TrailingZeroCount(left);
                 var p=new Vector2(xs[c],ys[r]);
@@ -399,7 +424,7 @@ internal static class HeroGround
                     low.Y=Math.Max(low.Y,bout.Shore);
                     var blocks=bout.Blocks;
                     for(int i=0;i<blocks.Length;i++)solids.Near(blocks[i].At,blocks[i].Half);
-                    if(bout.Bulk is {} body)solids.Near(body.At,body.Half);
+                    if(bout.Bulk is {} bulk)solids.Near(bulk.At,bulk.Half);
                     break;
                 case DinnerTrial:
                     low.Y=SetTables.WallFoot+3;
@@ -409,16 +434,16 @@ internal static class HeroGround
                         solids.Box(from,to);
                         if(standing.Count>0)continue;
                         from+=new Vector2(4);to-=new Vector2(4);
-                        var (top,bottom)=Between(feet.Y,from.Y,to.Y);
-                        uint cells=Bits(Between(feet.X,from.X,to.X));
-                        for(int r=top;r<=bottom;r++)deep[r]|=cells;
+                        Solids.Box(feet,from,to,deep);
                     }
                     break;
                 case HeartTrial heart:
                     foreach(var anvil in HeartRing.Anvils)solids.Near(anvil+new Vector2(0,2),new(21,15));
                     solids.Near(new(240,8),new(101));
                     // Where his body lies, it is solid too. When a side comes in, it may push back over the sky.
-                    if(heart.Lying)lies=heart;
+                    lies=heart.Lying;pushes=heart.Closing;
+                    if(pushes)HeartRing.Holds(heart.Side,heart.Shut,xs,ys,body);
+                    else if(lies)Sheet.Near(new Beam(heart.From,Vector2.Normalize(heart.To-heart.From),heart.Tail,heart.Head,-HeartRing.Body,HeartRing.Body),xs,ys,body);
                     if(!heart.Closing)solids.Oval(new(240,8),new(97),deep,true);
                     break;
                 case HollowTrial:low.Y=82;solids.Near(HollowTrial.Trunk,new(44,16));break;
@@ -448,10 +473,12 @@ internal static class HeroGround
             if(d>.25f)row=Whole;
             else if(d>0)for(int c=0;c<Side;c++){float aside=Math.Clamp(xs[c],low.X,high.X)-xs[c];if(aside*aside+d>.25f)row|=1u<<c;}
             uint left=known?y<least.Y-.5f || y>most.Y+.5f?0:ask[r]&~never:Whole;
-            if(lies!=null)for(uint rest=Whole&~row&~left;rest!=0;rest&=rest-1){
-                int c=BitOperations.TrailingZeroCount(rest);
-                var p=new Vector2(xs[c],y);
-                if(d>0 || p.X<low.X || p.X>high.X || lies.Lies(p))left|=1u<<c;
+            if(lies){
+                uint on=0;
+                if(d==0)for(int c=0;c<Side;c++)if(xs[c]>=low.X && xs[c]<=high.X)on|=1u<<c;
+                // He pushes in long steps to the middle. Only close to it a step may lead back.
+                if(pushes && MathF.Abs(y-172)>9)row|=body[r]&on&~left;
+                left|=Whole&~row&(body[r]|~on);
             }
             row|=deep[r];
             left&=~deep[r];
