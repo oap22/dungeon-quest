@@ -292,7 +292,7 @@ internal sealed class Brush(Canvas sheet)
         build(clay);
         if(girth>0)for(int j=-girth/3-1;j<=girth/3+1;j++)for(int i=-girth;i<=girth+6;i++)
             if((i-3)*(i-3)/(float)(girth*girth)+j*j/(girth*girth/9f+1)<=1 && Sheet.GetPixel(x+i,y+j).A==0)Sheet.SetPixel(x+i,y+j,new Color(.05f,.05f,.13f,.5f));
-        Sheet.BlendRect(clay.Bake(),new(0,0,width,height),new(x-width/2,y-height+8));
+        Sheet.BlendRect(clay.Done(),new(0,0,width,height),new(x-width/2,y-height+8));
     }
     /// <summary>A hole into a sky that does not belong here.</summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]

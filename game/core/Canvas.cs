@@ -34,7 +34,14 @@ public sealed partial class Canvas
         this.pixels=pixels;
     }
     /// <summary>A full window layer with anything in it, for a painter who covers every pixel first.</summary>
-    internal static Canvas Raw()=>new(GC.AllocateUninitializedArray<uint>(View.Width*View.Height));
+    internal static Canvas Raw()=>new(used.TryTake(out var old)?old:GC.AllocateUninitializedArray<uint>(View.Width*View.Height));
+    // The memory of layers that nobody shows any more. Fresh memory costs more than the paint on it.
+    static readonly System.Collections.Concurrent.ConcurrentBag<uint[]> used=new();
+    /// <summary>Hand on the memory of a full window layer. Nobody may look at that layer again.</summary>
+    internal static void Retire(Canvas layer)
+    {
+        if(layer.pixels.Length==View.Width*View.Height && used.Count<4)used.Add(layer.pixels);
+    }
     /// <summary>Copy an engine image so it can be painted.</summary>
     public Canvas(Image source):this(Read(source)) {}
     Canvas(Sheet source):this(source.Width,source.Height)=>source.Pixels.CopyTo(pixels,0);

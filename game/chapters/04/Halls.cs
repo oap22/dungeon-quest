@@ -9,7 +9,7 @@ public partial class Room
     Canvas.Decal relief;
     // The old hall stays on the screen while the next one is painted, so there are two.
     Several<Chapel,Canvas.Decal> reliefBaked;
-    Several<Chapel,Canvas.Decal> ReliefBaked=>reliefBaked??=new(2,facts=>new(Stonework.Hall(new(new(){Area=facts.Area}),facts.Dawn,facts.Dark)));
+    Several<Chapel,Canvas.Decal> ReliefBaked=>reliefBaked??=new(2,facts=>new(Stonework.Hall(new(new(){Area=facts.Area}),facts.Dawn,facts.Dark)),old=>{if(old!=relief)Canvas.Retire(old.Art);});
     Chapel ChapelNow(string area)=>new(area,visit.Progress.Blessed,!visit.Progress.Blessed && AllDark(area));
     partial void FourthAhead(string area)
     {
@@ -48,7 +48,7 @@ internal partial class Stonework
     internal static Canvas Hall(HallLook visit,bool restored,bool unlit)
     {
         var h=visit.Chamber;
-        var s=new Stonework(new(),132+h.X*7+h.Y*89,restored){dark=unlit};
+        var s=new Stonework(Canvas.Raw(),132+h.X*7+h.Y*89,restored){dark=unlit};
         s.Interior(visit);
         return s.c;
     }
