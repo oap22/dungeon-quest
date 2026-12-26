@@ -14,14 +14,22 @@ internal sealed partial class RiverPaint
         Finish(all);
         return Canvas.Made(new(all,width,height));
     }
-    /// <summary>Put the finished picture on a canvas of the same size.</summary>
-    internal void Finish(Canvas target)=>Finish(target.Pixels);
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    void Finish(uint[] target)
+    /// <summary>Paint a full window layer in the memory of its canvas. Finish gives the canvas back.</summary>
+    /// <remarks>The canvas holds anything at first, so the first stroke must cover all of it.</remarks>
+    internal static RiverPaint On(Canvas target,int seed)=>new(View.Width,View.Height,seed,-View.Left,-View.Top,(int[])(object)target.Pixels){ground=target};
+    Canvas ground;
+    internal Canvas Finish()
     {
-        // Painters keep red in the high byte. Pixels keep it in the low one.
-        var from=MemoryMarshal.Cast<int,Vector<uint>>(pixels.AsSpan());
-        var to=MemoryMarshal.Cast<uint,Vector<uint>>(target.AsSpan(0,pixels.Length));
+        Finish(ground.Pixels);
+        return ground;
+    }
+    void Finish(uint[] target)=>Finish(pixels,target);
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    static void Finish(ReadOnlySpan<int> pixels,Span<uint> target)
+    {
+        // Painters keep red in the high byte. Pixels keep it in the low one. Both may lie in the same memory.
+        var from=MemoryMarshal.Cast<int,Vector<uint>>(pixels);
+        var to=MemoryMarshal.Cast<uint,Vector<uint>>(target);
         Vector<uint> low=new(255),middle=new(0xff00),solid=new(0xff000000);
         for(int i=0;i<from.Length;i++){var c=from[i];to[i]=c>>>16&low|c&middle|(c&low)<<16|solid;}
         for(int i=from.Length*Vector<uint>.Count;i<pixels.Length;i++){uint c=(uint)pixels[i];target[i]=c>>16&255|c&0xff00|(c&255)<<16|0xff000000;}

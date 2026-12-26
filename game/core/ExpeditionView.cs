@@ -45,6 +45,12 @@ public partial class Room
     // The painted hall, and the same hall with its light on it. The second one is what the player sees.
     Canvas hallShell,hallLit;
     Several<HallFacts,(Canvas Shell,Canvas Lit)> hallBaked;
+    void Drop((Canvas Shell,Canvas Lit) hall)
+    {
+        if(hall.Lit==hallLit)return;
+        Canvas.Retire(hall.Lit);
+        if(hall.Shell!=hall.Lit)Canvas.Retire(hall.Shell);
+    }
     HallFacts HallNow()
     {
         var hall=visit.Chamber;
@@ -55,21 +61,18 @@ public partial class Room
         return new(visit.Progress.Area,open,hidden,visit.Has(hall.Object),visit.Has("West brazier"),visit.Has("East brazier"),
             visit.Hero.Fight.Cleared,visit.Progress.Blessed,visit.Furnished,visit.Challenge is SecretTrial,visit.BurnedAway);
     }
-    // The painters of the halls hand on one array, because fresh memory costs more than the strokes in it.
-    static int[] spare;
     static (Canvas,Canvas) BakeHall(HallFacts facts)
     {
         var look=new HallLook(facts);
         var hall=look.Chamber;
         // Shell covers the whole window first.
-        var work=System.Threading.Interlocked.Exchange(ref spare,null)??new int[View.Width*View.Height];
-        var paint=new RiverPaint(View.Width,View.Height,107+hall.X*37+hall.Y*179,-View.Left,-View.Top,work).Shell(look);
+        var paint=RiverPaint.On(Canvas.Raw(),107+hall.X*37+hall.Y*179).Shell(look);
         if(facts.Secret)paint.Secret(look);
         PaintHall(paint,look);
-        Canvas shell=Canvas.Raw(),lit=Canvas.Raw();
-        paint.Finish(shell);
-        spare=work;
-        lit.Blit(shell);lit.Blend(Shaft(look.Temple.Door));
+        Canvas lit=paint.Finish(),shell=lit;
+        // Only the furniture of the sanctum is drawn a second time, without the light.
+        if(look.Temple.Door=="grove"){shell=Canvas.Raw();shell.Blit(lit);}
+        Shaft(lit,look.Temple.Door);
         return (shell,lit);
     }
     /// <summary>A picture of a hall. While the fade hides everything, another thread paints it, and the old one stays in its place.</summary>
@@ -86,40 +89,48 @@ public partial class Room
         Array.Fill(night.Pixels,0xff000000u);
         return night;
     }
-    static Tuple<string,Canvas> lastShaft;
     void LightMasonry()
     {
-        frame.Blend(Shaft(visit.Temple.Door));
+        Shaft(frame,visit.Temple.Door);
         Motes();
     }
-    /// <summary>One shaft falls from the upper left in three flat steps.</summary>
-    static Canvas Shaft(string door)
-    {
-        // Two threads may both paint it. Then one of the two stays.
-        if(lastShaft is {} known && known.Item1==door)return known.Item2;
-        var light=new Canvas();
-        var tint=new Color((uint)HallStone.For(door).Light<<8);
-        // The strength is always one of a few steps.
-        var inks=new uint[7];
-        for(int i=0;i<inks.Length;i++)inks[i]=Canvas.Bits(new Color(tint,.15f*Math.Min(1,i/5f)));
-        Beam(light.Pixels,inks);
-        lastShaft=new(door,light);
-        return light;
-    }
+    // The step of light on every pixel of the beam, from View.Top down. The beam lies the same in every hall.
+    static readonly (int From,byte[] Steps)[] beam=Beam();
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    static void Beam(uint[] pixels,uint[] inks)
+    static (int,byte[])[] Beam()
     {
-        // Below 250 rows the light is gone, and outside the beam there is nothing to lay.
-        for(int y=View.Top;y<Math.Min(View.Bottom,View.Top+250);y++){
-            int from=Math.Max(View.Left,(int)(y*.55f+38)),to=Math.Min(View.Right,(int)(y*.55f+134));
-            float fade=Math.Max(0,1-(y-View.Top)/250f);
+        // Below 250 rows the light is gone.
+        var rows=new (int,byte[])[Math.Min(View.Height,250)];
+        for(int i=0;i<rows.Length;i++){
+            int y=View.Top+i,from=Math.Max(View.Left,(int)(y*.55f+38)),to=Math.Min(View.Right,(int)(y*.55f+134));
+            float fade=Math.Max(0,1-i/250f);
             // Two grains take turns along a row.
             float even=(y&1)*3*.25f,odd=(2+(y&1)*3&3)*.25f;
+            var steps=new byte[to-from];
             for(int x=from;x<to;x++){
-                float beam=(x-y*.55f-86)/46,strength=Math.Max(0,1-beam*beam)*fade;
+                float across=(x-y*.55f-86)/46,strength=Math.Max(0,1-across*across)*fade;
                 // The sum is never below zero, so the whole part is the floor.
-                int step=(int)(strength*5+((x&1)==0?even:odd));
-                if(step>0)pixels[(y-View.Top)*View.Width+x-View.Left]=inks[step];
+                steps[x-from]=(byte)(strength*5+((x&1)==0?even:odd));
+            }
+            rows[i]=(from,steps);
+        }
+        return rows;
+    }
+    /// <summary>One shaft falls from the upper left in three flat steps. The ground under it is solid.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    static void Shaft(Canvas hall,string door)
+    {
+        var tint=new Color((uint)HallStone.For(door).Light<<8);
+        // The strength is always one of a few steps. The first one is no light at all.
+        Span<uint> inks=stackalloc uint[8];
+        for(int i=1;i<inks.Length;i++)inks[i]=Canvas.Bits(new Color(tint,.15f*Math.Min(1,i/5f)));
+        inks[0]=0;
+        for(int i=0;i<beam.Length;i++){
+            var (from,steps)=beam[i];
+            var row=hall.Pixels.AsSpan(i*View.Width+from-View.Left,steps.Length);
+            for(int x=0;x<row.Length;x++){
+                uint ink=inks[steps[x]&7],a=ink>>24;
+                row[x]=Canvas.Mix(row[x],ink,(int)(a+(a>>7)));
             }
         }
     }
@@ -135,7 +146,7 @@ public partial class Room
     {
         var hall=visit.Chamber;
         var now=HallNow();
-        hallBaked??=new(2,BakeHall);
+        hallBaked??=new(2,BakeHall,Drop);
         // Nobody painted this hall ahead. Its other layers start on other threads, next to this one.
         if(!hallBaked.Shows(now)){ThirdAhead(now.Area);FourthAhead(now.Area);}
         (hallShell,hallLit)=Veiled(hallBaked,now,(hallShell??Night(),hallLit??Night()));

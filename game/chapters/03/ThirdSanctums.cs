@@ -13,7 +13,7 @@ public partial class Room
     Several<Masonry,Canvas> ThirdBaked=>thirdBaked??=new(2,facts=>{
         var (site,room)=Visit.Indoor(facts.Area);
         return new ThirdHall(room,site.Door=="undertow",site.Door=="tomb",facts.Open).Paint(Visit.Country(facts.Area));
-    });
+    },old=>{if(old!=thirdMasonry)Canvas.Retire(old);});
     Masonry MasonryNow(string area)=>new(area,Visit.Indoor(area).Site.Door switch{"undertow"=>false,"tomb"=>visit.DoorOpen,_=>visit.LakeClear});
     partial void ThirdAhead(string area)
     {
